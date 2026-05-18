@@ -1,0 +1,157 @@
+import { create } from "zustand";
+import { apiClient } from "@/lib/api-client";
+
+export type CRMStage = {
+  id: string;
+  name: string;
+  color: string;
+  order_index?: number;
+};
+
+export type CRMInvestor = {
+  id: string;
+  name: string;
+  organization: string;
+  stageId: string;
+  lastContact?: string;
+  notes?: string;
+  amount?: string;
+  email?: string;
+  website?: string;
+  investor_listing_id?: string;
+  primaryContact?: { name: string; email: string; linkedin?: string; role: string };
+  scouts?: { name: string; linkedin?: string; email?: string }[];
+  portfolioBenchmarks?: { company: string; contact: string; raiseDate?: string; amount?: string; details?: string; linkedin?: string }[];
+};
+
+const DEFAULT_STAGES: CRMStage[] = [
+  { id: "lead",          name: "Lead",          color: "#94a3b8", order_index: 0 },
+  { id: "outreach",      name: "Outreach Sent", color: "#38bdf8", order_index: 1 },
+  { id: "first-call",    name: "First Call",    color: "#818cf8", order_index: 2 },
+  { id: "due-diligence", name: "Due Diligence", color: "#fbbf24", order_index: 3 },
+  { id: "term-sheet",    name: "Term Sheet",    color: "#f472b6", order_index: 4 },
+  { id: "closed",        name: "Closed / Won",  color: "#10b981", order_index: 5 },
+];
+
+interface InvestorCRMState {
+  stages: CRMStage[];
+  investors: CRMInvestor[];
+  loaded: boolean;
+  loadFromAPI: () => Promise<void>;
+  addInvestor: (investor: Omit<CRMInvestor, "id"> & { id?: string }) => Promise<CRMInvestor>;
+  moveInvestor: (investorId: string, stageId: string) => Promise<void>;
+  removeInvestor: (investorId: string) => Promise<void>;
+  updateInvestor: (investorId: string, updates: Partial<CRMInvestor>) => Promise<void>;
+  addStage: (name: string, color: string) => Promise<void>;
+  removeStage: (stageId: string) => Promise<void>;
+}
+
+export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
+  stages: DEFAULT_STAGES,
+  investors: [],
+  loaded: false,
+
+  loadFromAPI: async () => {
+    try {
+      const [investors, stages] = await Promise.all([
+        apiClient.get<CRMInvestor[]>("/crm/investors"),
+        apiClient.get<CRMStage[]>("/crm/stages"),
+      ]);
+      set({
+        investors: investors || [],
+        stages: (stages && stages.length > 0) ? stages : DEFAULT_STAGES,
+        loaded: true,
+      });
+    } catch {
+      // Backend unavailable — keep current state, mark as loaded
+      set({ loaded: true });
+    }
+  },
+
+  addInvestor: async (investor) => {
+    // Optimistic local update
+    const tempId = investor.id || `temp-${Date.now()}`;
+    const tempEntry: CRMInvestor = { ...investor, id: tempId } as CRMInvestor;
+    set((state) => {
+      if (state.investors.find((i) => i.id === tempId)) return state;
+      return { investors: [...state.investors, tempEntry] };
+    });
+
+    try {
+      const created = await apiClient.post<CRMInvestor>("/crm/investors", {
+        name: investor.name,
+        organization: investor.organization || "",
+        stageId: investor.stageId || "lead",
+        lastContact: investor.lastContact,
+        notes: investor.notes,
+        amount: investor.amount,
+        email: investor.email,
+        website: investor.website,
+        primaryContact: investor.primaryContact,
+        scouts: investor.scouts,
+        portfolioBenchmarks: investor.portfolioBenchmarks,
+        investor_listing_id: investor.investor_listing_id,
+      });
+      // Replace temp entry with real persisted one
+      set((state) => ({
+        investors: state.investors.map((i) => i.id === tempId ? created : i),
+      }));
+      return created;
+    } catch {
+      return tempEntry;
+    }
+  },
+
+  moveInvestor: async (investorId, stageId) => {
+    set((state) => ({
+      investors: state.investors.map((i) =>
+        i.id === investorId ? { ...i, stageId } : i
+      ),
+    }));
+    try {
+      await apiClient.patch(`/crm/investors/${investorId}`, { stageId });
+    } catch { /* optimistic — ignore */ }
+  },
+
+  removeInvestor: async (investorId) => {
+    set((state) => ({
+      investors: state.investors.filter((i) => i.id !== investorId),
+    }));
+    try {
+      await apiClient.delete(`/crm/investors/${investorId}`);
+    } catch { /* optimistic — ignore */ }
+  },
+
+  updateInvestor: async (investorId, updates) => {
+    set((state) => ({
+      investors: state.investors.map((i) =>
+        i.id === investorId ? { ...i, ...updates } : i
+      ),
+    }));
+    try {
+      await apiClient.patch(`/crm/investors/${investorId}`, updates);
+    } catch { /* optimistic — ignore */ }
+  },
+
+  addStage: async (name, color) => {
+    const stage_id = name.toLowerCase().replace(/\s+/g, "-");
+    set((state) => ({
+      stages: [...state.stages, { id: stage_id, name, color, order_index: 100 }],
+    }));
+    try {
+      await apiClient.post("/crm/stages", { name, color });
+    } catch { /* optimistic */ }
+  },
+
+  removeStage: async (stageId) => {
+    set((state) => ({
+      stages: state.stages.filter((s) => s.id !== stageId),
+      investors: state.investors.map((i) =>
+        i.stageId === stageId ? { ...i, stageId: "lead" } : i
+      ),
+    }));
+    try {
+      await apiClient.delete(`/crm/stages/${stageId}`);
+    } catch { /* optimistic */ }
+  },
+}));

@@ -1,0 +1,157 @@
+import asyncio
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.database import get_db
+from app.auth import get_current_user
+from app.models.users import FounderProfile
+from app.models.sessions import VideoSession
+from app.schemas.sessions import VideoSessionSchema
+from app.tasks.report_tasks import generate_video_report_task, async_generate_video_report
+from sqlalchemy.future import select
+from pydantic import BaseModel
+from typing import Optional
+import uuid
+from app.routers.credits import deduct_credits
+
+router = APIRouter()
+
+
+@router.post("/start", response_model=VideoSessionSchema)
+async def start_video_session(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Initialize a video analysis session."""
+    user_id = current_user.get("id")
+    result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
+    founder = result.scalars().first()
+
+    if not founder:
+        user_uuid = uuid.UUID(user_id) if user_id else None
+        if user_uuid:
+            founder_id = uuid.uuid4()
+            founder = FounderProfile(id=founder_id, user_id=user_uuid, full_name="Founder")
+            db.add(founder)
+            await db.commit()
+        else:
+            raise HTTPException(status_code=401, detail="Unauthorized")
+
+    session_id = uuid.uuid4()
+    session = VideoSession(id=session_id, founder_id=founder.id, status="active")
+    db.add(session)
+    await db.commit()
+
+    return {"id": str(session_id), "status": session.status, "duration_seconds": 0, "report": None}
+
+
+@router.post("/upload")
+async def upload_video_file(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    """Accept video upload. Returns file URL for reference."""
+    return {
+        "message": "Video uploaded successfully",
+        "file_url": f"local://{file.filename}",
+        "transcript": "",
+    }
+
+
+class VideoPitchContextRequest(BaseModel):
+    session_id: str
+    startup_name: Optional[str] = None
+    sector: Optional[str] = None
+    stage: Optional[str] = None
+    target_raise_usd: Optional[str] = None
+    traction_summary: Optional[str] = None
+    investor_persona: Optional[str] = None
+    hardest_objection: Optional[str] = None
+    feedback_tone: Optional[str] = "balanced"
+    has_slides: Optional[bool] = False
+    main_message: Optional[str] = None
+
+
+@router.post("/context")
+async def save_video_context(
+    body: VideoPitchContextRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Save pre-analysis context to the video session."""
+    result = await db.execute(
+        select(VideoSession).where(VideoSession.id == body.session_id)
+    )
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session.pitch_context = {
+        "startup_name": body.startup_name,
+        "sector": body.sector,
+        "stage": body.stage,
+        "target_raise_usd": body.target_raise_usd,
+        "traction_summary": body.traction_summary,
+        "investor_persona": body.investor_persona,
+        "hardest_objection": body.hardest_objection,
+        "feedback_tone": body.feedback_tone,
+        "has_slides": body.has_slides,
+        "main_message": body.main_message,
+    }
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(session, "pitch_context")
+    await db.commit()
+    return {"message": "Context saved", "session_id": body.session_id}
+
+
+class EndVideoRequest(BaseModel):
+    video_url: str
+    duration_seconds: float
+    transcript: Optional[str] = None
+    provider: str = "gemini"  # "gemini" | "claude" | "openai"
+
+
+@router.post("/{session_id}/end")
+async def end_video_session(
+    session_id: str,
+    request: EndVideoRequest,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user_id = current_user.get("id")
+    await deduct_credits(user_id, "video", db)
+    
+    result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session.status = "processing"
+    await db.commit()
+
+    transcript = request.transcript or f"No transcript available. Video pitch recorded for {round(request.duration_seconds)}s — please review the delivery and presence metrics."
+
+    # Always respond immediately — run analysis in background
+    background_tasks.add_task(async_generate_video_report, str(session.id), transcript, request.provider)
+
+    return {"message": "Video analysis started", "provider": request.provider}
+
+
+@router.get("/{session_id}/report", response_model=VideoSessionSchema)
+async def get_video_report(
+    session_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    return {
+        "id": str(session.id),
+        "status": session.status,
+        "duration_seconds": 0,
+        "report": session.dimensions_score if session.dimensions_score else None,
+        "deep_analysis": session.deep_analysis if session.deep_analysis else None,
+    }

@@ -1,0 +1,258 @@
+import asyncio
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+import uuid
+from typing import Optional, List
+from pydantic import BaseModel
+from datetime import datetime
+
+from app.database import get_db
+from app.auth import get_current_user
+from app.models.sessions import VoiceSession
+from app.models.users import FounderProfile
+from app.schemas.sessions import VoiceSessionSchema
+from app.services.audio_service import audio_service
+from app.tasks.report_tasks import generate_voice_report_task, async_generate_voice_report
+from app.routers.credits import deduct_credits
+
+router = APIRouter()
+
+# ── In-memory scripts store (lightweight; no extra DB migration needed) ──────
+# Scripts are stored in a dict keyed by founder_id → list of script dicts.
+_scripts_store: dict = {}
+
+
+@router.post("/start", response_model=VoiceSessionSchema)
+async def start_voice_session(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Initialize a voice analysis session."""
+    user_id = current_user.get("id")
+    result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
+    founder = result.scalars().first()
+
+    if not founder:
+        user_uuid = uuid.UUID(user_id) if user_id else None
+        if user_uuid:
+            founder_id = uuid.uuid4()
+            founder = FounderProfile(id=founder_id, user_id=user_uuid, full_name="Founder")
+            db.add(founder)
+            await db.commit()
+        else:
+            raise HTTPException(status_code=401, detail="Unauthorized")
+
+    session_id = uuid.uuid4()
+    session = VoiceSession(id=session_id, founder_id=founder.id, status="active")
+    db.add(session)
+    await db.commit()
+
+    return {"id": str(session_id), "status": session.status, "duration_seconds": 0, "hints": [], "report": None}
+
+
+@router.post("/upload")
+async def upload_voice_audio(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    """Transcribe an uploaded voice file via Deepgram."""
+    audio_bytes = await file.read()
+    transcript = await audio_service.transcribe_audio_file(audio_bytes, file.content_type)
+    return {"message": "Audio processed successfully", "transcript": transcript}
+
+
+class PitchContextRequest(BaseModel):
+    session_id: str
+    startup_name: Optional[str] = None
+    sector: Optional[str] = None
+    stage: Optional[str] = None
+    target_raise_usd: Optional[str] = None
+    traction_summary: Optional[str] = None
+    investor_persona: Optional[str] = None
+    pitch_duration_target: Optional[str] = None
+    hardest_objection: Optional[str] = None
+    feedback_tone: Optional[str] = "balanced"
+
+
+@router.post("/context")
+async def save_voice_context(
+    body: PitchContextRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Save pre-analysis context to the session for use in deep analysis."""
+    result = await db.execute(
+        select(VoiceSession).where(VoiceSession.id == body.session_id)
+    )
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    session.pitch_context = {
+        "startup_name": body.startup_name,
+        "sector": body.sector,
+        "stage": body.stage,
+        "target_raise_usd": body.target_raise_usd,
+        "traction_summary": body.traction_summary,
+        "investor_persona": body.investor_persona,
+        "pitch_duration_target": body.pitch_duration_target,
+        "hardest_objection": body.hardest_objection,
+        "feedback_tone": body.feedback_tone,
+    }
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(session, "pitch_context")
+    await db.commit()
+    return {"message": "Context saved", "session_id": body.session_id}
+
+
+class EndVoiceRequest(BaseModel):
+    transcript: Optional[str] = None
+    duration_seconds: float
+    provider: str = "claude"  # "claude" | "gemini" | "openai"
+
+
+@router.post("/{session_id}/end")
+async def end_voice_session(
+    session_id: str,
+    request: EndVoiceRequest,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    user_id = current_user.get("id")
+    await deduct_credits(user_id, "voice", db)
+    
+    result = await db.execute(select(VoiceSession).where(VoiceSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    transcript = request.transcript or f"No transcript available. Brief pitch recorded for {round(request.duration_seconds)}s — please review the duration-based scores."
+
+    # Store transcript for later retrieval in report
+    ctx = session.pitch_context or {}
+    ctx["transcript"] = transcript
+    session.pitch_context = ctx
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(session, "pitch_context")
+    session.status = "processing"
+    await db.commit()
+
+    # Always respond immediately — run analysis in background
+    background_tasks.add_task(
+        async_generate_voice_report, str(session.id), transcript, request.duration_seconds, request.provider
+    )
+
+    return {"message": "Voice analysis started", "provider": request.provider}
+
+
+@router.get("/{session_id}/report", response_model=VoiceSessionSchema)
+async def get_voice_report(
+    session_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(VoiceSession).where(VoiceSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    ctx = session.pitch_context or {}
+    deep = session.deep_analysis or {}
+    return {
+        "id": str(session.id),
+        "status": session.status,
+        "duration_seconds": 0,
+        "hints": [],
+        "report": session.dimensions_score if session.dimensions_score else None,
+        "deep_analysis": session.deep_analysis if session.deep_analysis else None,
+        "transcript": ctx.get("transcript"),
+        "filler_instances": deep.get("filler_instances", []),
+    }
+
+
+@router.get("/sessions")
+async def get_voice_sessions(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return last 10 completed voice sessions for history and trend display."""
+    user_id = current_user.get("id")
+    result_founder = await db.execute(
+        select(FounderProfile).where(FounderProfile.user_id == user_id)
+    )
+    founder = result_founder.scalars().first()
+    if not founder:
+        return []
+
+    result = await db.execute(
+        select(VoiceSession)
+        .where(VoiceSession.founder_id == founder.id)
+        .where(VoiceSession.status == "completed")
+        .order_by(VoiceSession.created_at.desc())
+        .limit(10)
+    )
+    sessions_list = result.scalars().all()
+    return [
+        {
+            "id": str(s.id),
+            "overall_score": float(s.overall_score) if s.overall_score else None,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "pacing": (s.dimensions_score or {}).get("pacing"),
+            "filler_words": (s.dimensions_score or {}).get("filler_words"),
+            "clarity": (s.dimensions_score or {}).get("clarity"),
+            "energy": (s.dimensions_score or {}).get("energy"),
+        }
+        for s in sessions_list
+    ]
+
+
+# ── Saved Scripts ─────────────────────────────────────────────────────────────
+
+class SaveScriptRequest(BaseModel):
+    name: str
+    startup_name: Optional[str] = None
+    sector: Optional[str] = None
+    stage: Optional[str] = None
+    target_raise_usd: Optional[str] = None
+    traction_summary: Optional[str] = None
+    investor_persona: Optional[str] = None
+    hardest_objection: Optional[str] = None
+    feedback_tone: Optional[str] = "balanced"
+
+
+@router.post("/scripts")
+async def save_pitch_script(
+    body: SaveScriptRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Save a named pitch context preset."""
+    user_id = current_user.get("id")
+    if user_id not in _scripts_store:
+        _scripts_store[user_id] = []
+
+    script = {
+        "id": str(uuid.uuid4()),
+        "name": body.name,
+        "startup_name": body.startup_name,
+        "sector": body.sector,
+        "stage": body.stage,
+        "target_raise_usd": body.target_raise_usd,
+        "traction_summary": body.traction_summary,
+        "investor_persona": body.investor_persona,
+        "hardest_objection": body.hardest_objection,
+        "feedback_tone": body.feedback_tone,
+        "created_at": datetime.utcnow().isoformat(),
+    }
+    _scripts_store[user_id].append(script)
+    return script
+
+
+@router.get("/scripts")
+async def list_pitch_scripts(
+    current_user: dict = Depends(get_current_user),
+):
+    """List all saved pitch context presets."""
+    user_id = current_user.get("id")
+    return _scripts_store.get(user_id, [])

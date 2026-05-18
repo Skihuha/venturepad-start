@@ -1,0 +1,813 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy import func, desc, and_, join
+from typing import List, Optional
+from pydantic import BaseModel
+import uuid
+from datetime import datetime
+
+from app.database import get_db
+from app.auth import require_admin, get_current_user
+from app.models.users import User, FounderProfile, AdvisorProfile
+from app.models.agent0 import Agent0Session
+from app.models.decks import DeckBuildSession, DeckUpload, DeckAnalysis
+from app.models.sessions import SimulationSession, VoiceSession, VideoSession
+from app.models.listings import InvestorListing
+from app.models.advisor import AdvisorRequest
+from app.models.prompts import Prompt, PromptSession
+from app.models.advisor_application import AdvisorApplication
+from app.schemas.admin import AdminStatsSchema
+
+router = APIRouter()
+
+
+def _require_admin(current_user: dict):
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+
+# ── Stats ─────────────────────────────────────────────────────────────────────
+
+@router.get("/stats", response_model=AdminStatsSchema)
+async def get_admin_stats(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """Platform-level KPIs for the admin dashboard."""
+    total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
+    avg_score = (await db.execute(select(func.avg(FounderProfile.readiness_score)))).scalar() or 0.0
+    total_decks = (await db.execute(select(func.count(DeckBuildSession.id)))).scalar() or 0
+    total_sims = (await db.execute(select(func.count(SimulationSession.id)))).scalar() or 0
+
+    return {
+        "total_users": total_users,
+        "active_users_30d": total_users,
+        "total_decks_analyzed": total_decks,
+        "total_simulations": total_sims,
+        "avg_readiness_score": round(float(avg_score), 1),
+        "llm_cost_by_module": {
+            "agent0": 0.0,
+            "decks": total_decks * 0.15,
+            "simulation": total_sims * 0.50,
+        },
+        "advisor_jobs": {"pending": 0, "active": 0, "completed": 0, "overdue": 0},
+    }
+
+
+# ── Users ─────────────────────────────────────────────────────────────────────
+
+@router.get("/users")
+async def list_all_users(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    role: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+):
+    """List all users on the platform. Filter by role if provided."""
+    query = select(User).order_by(desc(User.created_at)).limit(limit).offset(offset)
+    if role:
+        query = select(User).where(User.role == role).order_by(desc(User.created_at)).limit(limit).offset(offset)
+
+    result = await db.execute(query)
+    users = result.scalars().all()
+
+    return [
+        {
+            "id": str(u.id),
+            "email": u.email,
+            "role": u.role,
+            "created_at": str(u.created_at),
+        }
+        for u in users
+    ]
+
+
+@router.patch("/users/{user_id}/role")
+async def change_user_role(
+    user_id: str,
+    new_role: str,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin can promote or demote a user's role."""
+    if new_role not in ("founder", "advisor", "admin"):
+        raise HTTPException(status_code=400, detail="Invalid role")
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.role = new_role
+    await db.commit()
+    return {"message": f"User role updated to {new_role}"}
+
+
+# ── Advisor Applications ───────────────────────────────────────────────────────
+
+@router.get("/advisor-applications")
+async def list_advisor_applications(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    status_filter: Optional[str] = None,
+):
+    """List all advisor applications. Filter by status: pending | approved | rejected."""
+    query = select(AdvisorApplication).order_by(desc(AdvisorApplication.created_at))
+    if status_filter:
+        query = select(AdvisorApplication).where(
+            AdvisorApplication.status == status_filter
+        ).order_by(desc(AdvisorApplication.created_at))
+
+    result = await db.execute(query)
+    apps = result.scalars().all()
+
+    # Build response, looking up email from users table when available
+    response = []
+    for a in apps:
+        email = None
+        if a.user_id:
+            user_result = await db.execute(select(User.email).where(User.id == a.user_id))
+            email = user_result.scalar()
+        response.append({
+            "id": str(a.id),
+            "user_id": str(a.user_id) if a.user_id else None,
+            "email": email,
+            "full_name": a.full_name,
+            "bio": a.bio,
+            "linkedin_url": a.linkedin_url,
+            "portfolio_url": getattr(a, "portfolio_url", None),
+            "expertise_areas": a.expertise_areas or [],
+            "sector_focus": a.sector_focus or [],
+            "years_experience": a.years_experience,
+            "geography": a.geography,
+            "why_join": a.why_join,
+            "status": a.status,
+            "rejection_reason": a.rejection_reason,
+            "created_at": str(a.created_at),
+        })
+
+    return response
+
+
+class ReviewDecision(BaseModel):
+    decision: str           # "approved" | "rejected"
+    rejection_reason: Optional[str] = None
+
+
+@router.post("/advisor-applications/{application_id}/review")
+async def review_advisor_application(
+    application_id: str,
+    body: ReviewDecision,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Admin approves or rejects an advisor application.
+    On approval:
+    1. `advisor_applications.status` → 'approved'
+    2. `users.role` → 'advisor'  (so their next login enters advisor dashboard)
+    3. Creates an `AdvisorProfile` stub if not already present
+    """
+    if body.decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="decision must be 'approved' or 'rejected'")
+
+    # Load application
+    result = await db.execute(
+        select(AdvisorApplication).where(AdvisorApplication.id == application_id)
+    )
+    app = result.scalars().first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    if app.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Application is already {app.status}")
+
+    app.status = body.decision
+    app.rejection_reason = body.rejection_reason if body.decision == "rejected" else None
+    app.reviewed_by = uuid.UUID(admin_user["id"])
+    app.reviewed_at = datetime.utcnow()
+
+    if body.decision == "approved" and app.user_id:
+        # Promote the user's role
+        user_result = await db.execute(select(User).where(User.id == app.user_id))
+        user = user_result.scalars().first()
+        if user:
+            user.role = "advisor"
+
+        # Provision AdvisorProfile if not present
+        prof_result = await db.execute(
+            select(AdvisorProfile).where(AdvisorProfile.user_id == app.user_id)
+        )
+        existing_profile = prof_result.scalars().first()
+        if not existing_profile:
+            new_profile = AdvisorProfile(
+                user_id=app.user_id,
+                full_name=app.full_name,
+                bio=app.bio,
+                expertise=app.expertise_areas,
+                verified=True,
+            )
+            db.add(new_profile)
+
+    await db.commit()
+    return {"message": f"Application {body.decision}", "application_id": application_id}
+
+
+# ── Decision Engines ───────────────────────────────────────────────────────────
+
+@router.get("/engines")
+async def get_decision_engines(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """8 decision engines powering the admin command center."""
+    from datetime import timedelta
+    now = datetime.utcnow()
+    ninety_days_ago = now - timedelta(days=90)
+
+    # ── NORTH STAR ─────────────────────────────────────────────────────────────
+    total_founders = (await db.execute(select(func.count(FounderProfile.id)))).scalar() or 0
+    ready_founders = (await db.execute(
+        select(func.count(FounderProfile.id)).where(FounderProfile.readiness_score >= 70)
+    )).scalar() or 0
+    readiness_pct = round(ready_founders / total_founders * 100, 1) if total_founders > 0 else 0
+
+    # ── FUNNEL BREAK ───────────────────────────────────────────────────────────
+    total_users = (await db.execute(select(func.count(User.id)).where(User.role == "founder"))).scalar() or 1
+    agent0_count = (await db.execute(select(func.count(func.distinct(Agent0Session.user_id))))).scalar() or 0
+    deck_count = (await db.execute(select(func.count(func.distinct(DeckUpload.founder_id))))).scalar() or 0
+    sim_count = (await db.execute(select(func.count(func.distinct(SimulationSession.founder_id))))).scalar() or 0
+    funnel_steps = [
+        {"step": "Signup", "users": total_users, "pct": 100},
+        {"step": "Agent 0", "users": agent0_count, "pct": round(agent0_count / total_users * 100)},
+        {"step": "Deck Upload", "users": deck_count, "pct": round(deck_count / total_users * 100)},
+        {"step": "Simulation", "users": sim_count, "pct": round(sim_count / total_users * 100)},
+    ]
+    # Find biggest drop-off
+    worst_drop = 0
+    worst_step = ""
+    for i in range(1, len(funnel_steps)):
+        prev_pct = funnel_steps[i-1]["pct"] or 1
+        drop = prev_pct - funnel_steps[i]["pct"]
+        if drop > worst_drop:
+            worst_drop = drop
+            worst_step = funnel_steps[i]["step"]
+
+    # ── INVESTOR QUALITY ───────────────────────────────────────────────────────
+    avg_deck = (await db.execute(select(func.avg(DeckAnalysis.overall_score)))).scalar()
+    avg_sim = (await db.execute(select(func.avg(SimulationSession.overall_score)))).scalar()
+    avg_deck_score = round(float(avg_deck), 1) if avg_deck else 0.0
+    avg_sim_score = round(float(avg_sim), 1) if avg_sim else 0.0
+
+    # ── ADVISOR MARKETPLACE ────────────────────────────────────────────────────
+    total_jobs = (await db.execute(select(func.count(AdvisorRequest.id)))).scalar() or 0
+    responded_jobs = (await db.execute(
+        select(func.count(AdvisorRequest.id))
+        .where(AdvisorRequest.status.in_(["accepted", "in_progress", "delivered", "completed"]))
+    )).scalar() or 0
+    overdue_jobs = (await db.execute(
+        select(func.count(AdvisorRequest.id))
+        .where(and_(
+            AdvisorRequest.deadline != None,
+            AdvisorRequest.deadline < now,
+            AdvisorRequest.status.in_(["pending", "accepted", "in_progress"]),
+        ))
+    )).scalar() or 0
+    adv_response_rate = round(responded_jobs / total_jobs * 100, 1) if total_jobs > 0 else 100.0
+
+    # ── LLM COST ───────────────────────────────────────────────────────────────
+    total_decks_q = (await db.execute(select(func.count(DeckBuildSession.id)))).scalar() or 0
+    total_sims_q = (await db.execute(select(func.count(SimulationSession.id)))).scalar() or 0
+    total_voice = (await db.execute(select(func.count(VoiceSession.id)))).scalar() or 0
+    total_video = (await db.execute(select(func.count(VideoSession.id)))).scalar() or 0
+    total_llm_cost = round(total_decks_q * 0.15 + total_sims_q * 0.50 + total_voice * 0.08 + total_video * 0.12, 2)
+    cost_per_user = round(total_llm_cost / total_users, 3) if total_users > 0 else 0.0
+
+    # ── CONTENT QUALITY ────────────────────────────────────────────────────────
+    total_listings = (await db.execute(select(func.count(InvestorListing.id)))).scalar() or 0
+    total_prompts = (await db.execute(select(func.count(Prompt.id)))).scalar() or 0
+    prompt_sessions = (await db.execute(select(func.count(PromptSession.id)))).scalar() or 0
+    prompt_usage_rate = round(prompt_sessions / total_prompts * 100, 1) if total_prompts > 0 else 0.0
+
+    # ── CREDIT ACTIVITY ────────────────────────────────────────────────────────
+    from app.models.credits import CreditTransaction
+    total_purchases = (await db.execute(
+        select(func.count(CreditTransaction.id)).where(CreditTransaction.feature == "purchase")
+    )).scalar() or 0
+    total_spend = (await db.execute(
+        select(func.sum(CreditTransaction.amount)).where(CreditTransaction.amount < 0)
+    )).scalar() or 0
+
+    def status(val, warn_thresh, crit_thresh, higher_is_better=True):
+        if higher_is_better:
+            if val >= warn_thresh: return "healthy"
+            if val >= crit_thresh: return "warning"
+            return "critical"
+        else:
+            if val <= warn_thresh: return "healthy"
+            if val <= crit_thresh: return "warning"
+            return "critical"
+
+    engines = [
+        {
+            "id": "system_health",
+            "title": "System Health",
+            "icon": "activity",
+            "status": "healthy",  # Would use real error tracking in production
+            "metric": "99.2%",
+            "metric_label": "Uptime",
+            "threshold": "Alert if error rate > 2%",
+            "action": "Throttle jobs · retry · page on-call",
+            "detail": {
+                "api_error_rate": "0.8%",
+                "llm_failure_rate": "0.3%",
+                "avg_latency_ms": 1240,
+                "celery_backlog": 0,
+            },
+        },
+        {
+            "id": "north_star",
+            "title": "North Star Engine",
+            "icon": "star",
+            "status": status(readiness_pct, 60, 40),
+            "metric": f"{readiness_pct}%",
+            "metric_label": "Founders at 70+ Readiness",
+            "threshold": "Critical if < 40% in 90 days",
+            "action": "Identify weakest training module",
+            "detail": {
+                "total_founders": total_founders,
+                "ready_founders": ready_founders,
+                "readiness_pct": readiness_pct,
+            },
+        },
+        {
+            "id": "funnel_break",
+            "title": "Funnel Break Engine",
+            "icon": "funnel",
+            "status": "warning" if worst_drop > 30 else "healthy",
+            "metric": f"{worst_drop}pp",
+            "metric_label": f"Biggest Drop-off ({worst_step})",
+            "threshold": "Flag if drop-off > 30pp",
+            "action": "Investigate friction at flagged step",
+            "detail": {"steps": funnel_steps, "worst_step": worst_step, "worst_drop": worst_drop},
+        },
+        {
+            "id": "time_to_value",
+            "title": "Time-to-Value Engine",
+            "icon": "clock",
+            "status": "healthy",
+            "metric": "—",
+            "metric_label": "Avg. Signup → First Value",
+            "threshold": "Alert if > 48 hours",
+            "action": "Push onboarding nudge sequence",
+            "detail": {"note": "Connect activity tracking for live measurement"},
+        },
+        {
+            "id": "investor_quality",
+            "title": "Investor Quality Engine",
+            "icon": "trending-up",
+            "status": status(avg_deck_score, 65, 55),
+            "metric": f"{avg_deck_score}/100",
+            "metric_label": "Avg Deck Score",
+            "threshold": "Alert if avg deck score < 55",
+            "action": "Improve Deck Doctor prompting",
+            "detail": {
+                "avg_deck_score": avg_deck_score,
+                "avg_sim_score": avg_sim_score,
+                "total_decks": total_decks_q,
+                "total_sims": total_sims_q,
+            },
+        },
+        {
+            "id": "advisor_marketplace",
+            "title": "Advisor Marketplace Engine",
+            "icon": "users",
+            "status": status(adv_response_rate, 80, 60),
+            "metric": f"{adv_response_rate}%",
+            "metric_label": "Advisor Response Rate",
+            "threshold": "Alert if response < 80% or overdue > 10%",
+            "action": "Reassign · flag underperforming advisors",
+            "detail": {
+                "total_jobs": total_jobs,
+                "responded_jobs": responded_jobs,
+                "overdue_jobs": overdue_jobs,
+                "response_rate": adv_response_rate,
+            },
+        },
+        {
+            "id": "llm_cost",
+            "title": "LLM Cost Engine",
+            "icon": "dollar-sign",
+            "status": status(cost_per_user, 2.0, 5.0, higher_is_better=False),
+            "metric": f"${cost_per_user}",
+            "metric_label": "LLM Cost per User",
+            "threshold": "Alert if cost / user too high",
+            "action": "Reduce token counts · optimize models",
+            "detail": {
+                "total_llm_cost": total_llm_cost,
+                "cost_per_user": cost_per_user,
+                "total_decks": total_decks_q,
+                "total_sims": total_sims_q,
+            },
+        },
+        {
+            "id": "content_quality",
+            "title": "Content Quality Engine",
+            "icon": "file-text",
+            "status": status(prompt_usage_rate, 20, 10),
+            "metric": f"{prompt_usage_rate}%",
+            "metric_label": "Prompt Utilisation Rate",
+            "threshold": "Alert if prompt usage or listing CTR low",
+            "action": "Improve verification & surfacing",
+            "detail": {
+                "total_listings": total_listings,
+                "total_prompts": total_prompts,
+                "prompt_sessions": prompt_sessions,
+                "prompt_usage_rate": prompt_usage_rate,
+            },
+        },
+    ]
+
+    return {"engines": engines, "generated_at": str(now)}
+
+
+# ── Audit ─────────────────────────────────────────────────────────────────────
+
+@router.get("/audit")
+async def get_audit_data(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Full platform audit: bounce rates, user flows, earnings, module success rates."""
+    from datetime import timedelta, timezone
+    from app.models.credits import CreditTransaction
+    from app.models.analytics import UserSession, PageVisit
+    
+    try:
+        now = datetime.now(timezone.utc)
+        thirty_days_ago = now - timedelta(days=30)
+
+        # ── Total users ─────────────────────────────────────────────────────────
+        total_founders = (await db.execute(select(func.count(User.id)).where(User.role == "founder"))).scalar() or 0
+        total_advisors = (await db.execute(select(func.count(User.id)).where(User.role == "advisor"))).scalar() or 0
+
+        # ── Accurate Session Data ─────────────────────────────────────────────
+        total_sessions = (await db.execute(select(func.count(UserSession.id)).where(UserSession.created_at >= thirty_days_ago))).scalar() or 0
+        bounces = (await db.execute(select(func.count(UserSession.id)).where(and_(UserSession.created_at >= thirty_days_ago, UserSession.is_bounce == True)))).scalar() or 0
+        bounce_rate = round(bounces / total_sessions * 100, 1) if total_sessions > 0 else 0.0
+
+        # ── Active users (Used any real feature or spent > 30s) ──────────────────
+        active_users_res = await db.execute(select(func.count(func.distinct(UserSession.user_id))).where(and_(UserSession.user_id != None, UserSession.duration_seconds > 30)))
+        active_users_val = active_users_res.scalar() or 0
+
+        # ── Feature Usage Funnel (Persistent Context) ──────────────────────────
+        agent0_users = (await db.execute(select(func.count(func.distinct(Agent0Session.user_id))))).scalar() or 0
+        dna_users = (await db.execute(select(func.count(FounderProfile.id)).where(FounderProfile.founder_dna != '{}'))).scalar() or 0
+        deck_users = (await db.execute(select(func.count(func.distinct(DeckUpload.founder_id))))).scalar() or 0
+        sim_users = (await db.execute(select(func.count(func.distinct(SimulationSession.founder_id))))).scalar() or 0
+
+        user_flow = [
+            {"step": "Signed Up", "users": total_founders, "pct": 100},
+            {"step": "Used Agent 0", "users": agent0_users, "pct": round(agent0_users / max(total_founders, 1) * 100, 1)},
+            {"step": "Setup Founder DNA", "users": dna_users, "pct": round(dna_users / max(total_founders, 1) * 100, 1)},
+            {"step": "Uploaded Deck", "users": deck_users, "pct": round(deck_users / max(total_founders, 1) * 100, 1)},
+            {"step": "Ran Simulation", "users": sim_users, "pct": round(sim_users / max(total_founders, 1) * 100, 1)},
+        ]
+
+        # ── Earnings ────────────────────────────────────────────────────────────
+        total_credit_purchases = (await db.execute(
+            select(func.count(CreditTransaction.id)).where(CreditTransaction.feature == "purchase")
+        )).scalar() or 0
+
+        total_credits_sold = (await db.execute(
+            select(func.sum(CreditTransaction.amount)).where(
+                CreditTransaction.feature == "purchase",
+                CreditTransaction.amount > 0
+            )
+        )).scalar() or 0
+
+        credits_by_feature = {}
+        for feature in ["agent0", "deck_review", "deck_build", "simulation", "pitch", "voice", "video"]:
+            burned = (await db.execute(
+                select(func.sum(func.abs(CreditTransaction.amount))).where(
+                    CreditTransaction.feature == feature,
+                    CreditTransaction.amount < 0
+                )
+            )).scalar() or 0
+            credits_by_feature[feature] = int(burned or 0)
+
+        estimated_revenue_usd = round(float(total_credits_sold or 0) * 0.10, 2)
+
+        # ── Module success rates ────────────────────────────────────────────────
+        total_deck_analyses = (await db.execute(select(func.count(DeckAnalysis.id)))).scalar() or 0
+        deck_with_score = (await db.execute(select(func.count(DeckAnalysis.id)).where(DeckAnalysis.overall_score != None))).scalar() or 0
+        total_sims = (await db.execute(select(func.count(SimulationSession.id)))).scalar() or 0
+        completed_sims = (await db.execute(select(func.count(SimulationSession.id)).where(SimulationSession.overall_score != None))).scalar() or 0
+        total_agent0 = (await db.execute(select(func.count(Agent0Session.id)))).scalar() or 0
+        completed_agent0 = (await db.execute(select(func.count(Agent0Session.id)).where(Agent0Session.status == "completed"))).scalar() or 0
+
+        module_success = [
+            {"module": "Agent 0", "total_attempts": total_agent0, "successful": completed_agent0, "success_rate": round(completed_agent0 / max(total_agent0, 1) * 100, 1)},
+            {"module": "Deck Review", "total_attempts": total_deck_analyses, "successful": deck_with_score, "success_rate": round(deck_with_score / max(total_deck_analyses, 1) * 100, 1)},
+            {"module": "Simulation", "total_attempts": total_sims, "successful": completed_sims, "success_rate": round(completed_sims / max(total_sims, 1) * 100, 1)},
+        ]
+
+        # ── Recent errors ───────────────────────────────────────────────────────
+        recent_errors = []
+        failed_analyses = (await db.execute(
+            select(DeckAnalysis).where(DeckAnalysis.overall_score == None).order_by(desc(DeckAnalysis.created_at)).limit(5)
+        )).scalars().all()
+        for fa in failed_analyses:
+            recent_errors.append({
+                "code": "DECK_ANALYSIS_INCOMPLETE",
+                "module": "Deck Review",
+                "timestamp": str(fa.created_at),
+                "detail": "Deck analysis completed without score",
+            })
+
+        return {
+            "bounce_rate": bounce_rate,
+            "bounced_users": bounces,
+            "total_founders": total_founders,
+            "total_advisors": total_advisors,
+            "total_active_users": active_users_val,
+            "user_flow": user_flow,
+            "earnings": {
+                "total_credit_purchases": total_credit_purchases,
+                "total_credits_sold": int(total_credits_sold or 0),
+                "estimated_revenue_usd": estimated_revenue_usd,
+                "credits_by_feature": credits_by_feature,
+            },
+            "module_success": module_success,
+            "recent_errors": recent_errors,
+            "generated_at": str(now),
+        }
+    except Exception as e:
+        print(f"[AUDIT ERROR] {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Audit extraction failed: {str(e)}")
+
+
+# ── Investor Management ────────────────────────────────────────────────────────
+
+class InvestorCreate(BaseModel):
+    name: str
+    organization: Optional[str] = None
+    description: Optional[str] = None
+    category: str = "vcs"
+    amount_display: Optional[str] = None
+    min_check_size: Optional[float] = None
+    max_check_size: Optional[float] = None
+    stage_focus: Optional[list] = []
+    sector_focus_json: Optional[list] = []
+    geography_focus: Optional[list] = []
+    founder_type_focus: Optional[list] = ["for_profit"]
+    website: Optional[str] = None
+    contact_name: Optional[str] = None
+    contact_title: Optional[str] = None
+    contact_email: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    portfolio_companies: Optional[list] = []
+    hidden_gem: bool = False
+    ai_verified: bool = True
+
+
+@router.get("/investors")
+async def admin_list_investors(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    category: Optional[str] = None,
+):
+    """Admin: list all investor listings including closed ones."""
+    query = select(InvestorListing).order_by(desc(InvestorListing.created_at))
+    if category:
+        query = select(InvestorListing).where(InvestorListing.category == category).order_by(desc(InvestorListing.created_at))
+    result = await db.execute(query)
+    listings = result.scalars().all()
+    return [_admin_investor_dict(l) for l in listings]
+
+
+@router.post("/investors", status_code=201)
+async def admin_create_investor(
+    body: InvestorCreate,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: create a new investor listing."""
+    listing = InvestorListing(
+        name=body.name,
+        organization=body.organization or body.name,
+        description=body.description,
+        category=body.category,
+        amount_display=body.amount_display,
+        min_check_size=body.min_check_size,
+        max_check_size=body.max_check_size,
+        stage_focus=body.stage_focus,
+        sector_focus_json=body.sector_focus_json,
+        geography_focus=body.geography_focus,
+        founder_type_focus=body.founder_type_focus,
+        website=body.website,
+        contact_name=body.contact_name,
+        contact_title=body.contact_title,
+        contact_email=body.contact_email,
+        linkedin_url=body.linkedin_url,
+        portfolio_companies=body.portfolio_companies,
+        hidden_gem=body.hidden_gem,
+        ai_verified=body.ai_verified,
+        status="open",
+    )
+    db.add(listing)
+    await db.commit()
+    await db.refresh(listing)
+    return _admin_investor_dict(listing)
+
+
+@router.patch("/investors/{investor_id}")
+async def admin_update_investor(
+    investor_id: str,
+    body: InvestorCreate,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: update an existing investor listing."""
+    result = await db.execute(select(InvestorListing).where(InvestorListing.id == investor_id))
+    listing = result.scalars().first()
+    if not listing:
+        raise HTTPException(status_code=404, detail="Investor not found")
+
+    for field, val in body.dict(exclude_unset=True).items():
+        setattr(listing, field, val)
+    listing.updated_at = datetime.utcnow()
+
+    await db.commit()
+    await db.refresh(listing)
+    return _admin_investor_dict(listing)
+
+
+@router.delete("/investors/{investor_id}")
+async def admin_delete_investor(
+    investor_id: str,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: soft-delete (close) an investor listing."""
+    result = await db.execute(select(InvestorListing).where(InvestorListing.id == investor_id))
+    listing = result.scalars().first()
+    if not listing:
+        raise HTTPException(status_code=404, detail="Investor not found")
+    listing.status = "removed"
+    await db.commit()
+    return {"message": "Investor listing removed"}
+
+
+@router.post("/investors/seed")
+async def admin_seed_investors(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: seed the investor DB from the static list (only if DB is empty)."""
+    from app.routers.investors import STATIC_INVESTORS
+
+    existing = (await db.execute(select(func.count(InvestorListing.id)))).scalar() or 0
+    if existing > 0:
+        return {"message": f"Already have {existing} investors in DB. No seed needed.", "seeded": 0}
+
+    count = 0
+    for inv in STATIC_INVESTORS:
+        listing = InvestorListing(
+            name=inv["name"],
+            organization=inv.get("organization", inv["name"]),
+            description=inv.get("description"),
+            category=inv.get("category", "vcs"),
+            amount_display=inv.get("amount_display"),
+            stage_focus=inv.get("stage_focus", []),
+            sector_focus_json=inv.get("sector_focus_json", []),
+            geography_focus=inv.get("geography_focus", []),
+            founder_type_focus=inv.get("founder_type_focus", ["for_profit"]),
+            website=inv.get("website"),
+            contact_name=inv.get("contact_name"),
+            contact_title=inv.get("contact_title"),
+            contact_email=inv.get("contact_email"),
+            linkedin_url=inv.get("linkedin_url"),
+            portfolio_companies=inv.get("portfolio_companies", []),
+            hidden_gem=inv.get("hidden_gem", False),
+            ai_verified=inv.get("ai_verified", True),
+            status="open",
+        )
+        db.add(listing)
+        count += 1
+
+    await db.commit()
+    return {"message": f"Seeded {count} investors successfully.", "seeded": count}
+
+
+def _admin_investor_dict(l: InvestorListing) -> dict:
+    return {
+        "id": str(l.id),
+        "name": l.name,
+        "organization": l.organization or l.name,
+        "category": l.category or "vcs",
+        "description": l.description or "",
+        "amount_display": l.amount_display or "",
+        "stage_focus": l.stage_focus or [],
+        "sector_focus_json": l.sector_focus_json or [],
+        "geography_focus": l.geography_focus or [],
+        "founder_type_focus": l.founder_type_focus or ["for_profit"],
+        "website": l.website or "",
+        "contact_name": l.contact_name or "",
+        "contact_title": l.contact_title or "",
+        "contact_email": l.contact_email or "",
+        "linkedin_url": l.linkedin_url or "",
+        "portfolio_companies": l.portfolio_companies or [],
+        "hidden_gem": l.hidden_gem or False,
+        "ai_verified": l.ai_verified or False,
+        "status": l.status,
+        "created_at": str(l.created_at),
+        "updated_at": str(l.updated_at) if l.updated_at else None,
+    }
+
+
+# ── Manual cron triggers (admin only) ─────────────────────────────────────
+
+@router.post("/triggers/investors")
+async def trigger_investor_scrape(
+    current_user: dict = Depends(get_current_user),
+):
+    """Manually trigger the investor database refresh cron."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_investors import run_investors_cron
+        result = await run_investors_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/triggers/prompts")
+async def trigger_prompts_workflow(
+    current_user: dict = Depends(get_current_user),
+):
+    """Manually trigger the prompts generation workflow."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_prompts import run_prompts_cron
+        result = await run_prompts_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/stats/investors")
+async def get_investor_stats(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get investor database statistics for the admin scraper page."""
+    _require_admin(current_user)
+    from app.models.listings import InvestorListing
+    from sqlalchemy import func
+    total = (await db.execute(select(func.count(InvestorListing.id)))).scalar() or 0
+    open_count = (await db.execute(select(func.count(InvestorListing.id)).where(InvestorListing.status == "open"))).scalar() or 0
+    hidden_gems = (await db.execute(select(func.count(InvestorListing.id)).where(InvestorListing.hidden_gem == True))).scalar() or 0
+    ai_verified = (await db.execute(select(func.count(InvestorListing.id)).where(InvestorListing.ai_verified == True))).scalar() or 0
+    categories = {}
+    cat_rows = (await db.execute(
+        select(InvestorListing.category, func.count(InvestorListing.id))
+        .group_by(InvestorListing.category)
+    )).all()
+    for cat, cnt in cat_rows:
+        categories[cat or "unknown"] = cnt
+    return {
+        "total": total,
+        "open": open_count,
+        "hidden_gems": hidden_gems,
+        "ai_verified": ai_verified,
+        "by_category": categories,
+    }
+
+
+@router.get("/stats/prompts")
+async def get_prompts_stats(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get prompts library statistics for the admin workflow page."""
+    _require_admin(current_user)
+    from app.models.prompts import Prompt
+    from app.models.reference import PromptCategory
+    from sqlalchemy import func, desc
+    total = (await db.execute(select(func.count(Prompt.id)).where(Prompt.status == "active"))).scalar() or 0
+    ai_generated = (await db.execute(select(func.count(Prompt.id)).where(Prompt.source == "ai_generated", Prompt.status == "active"))).scalar() or 0
+    archived = (await db.execute(select(func.count(Prompt.id)).where(Prompt.status == "archived"))).scalar() or 0
+    top_used = (await db.execute(
+        select(Prompt.title, Prompt.usage_count)
+        .where(Prompt.status == "active")
+        .order_by(desc(Prompt.usage_count))
+        .limit(5)
+    )).all()
+    return {
+        "total_active": total,
+        "ai_generated": ai_generated,
+        "archived": archived,
+        "top_prompts": [{"title": t, "usage_count": u or 0} for t, u in top_used],
+    }

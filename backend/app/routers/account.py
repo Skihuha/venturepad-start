@@ -1,0 +1,100 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy import update
+from sqlalchemy.orm import selectinload
+
+from app.database import get_db
+from app.auth import get_current_user
+from app.models.users import User, FounderProfile
+from app.schemas.account import AccountSettingsSchema, UpdateAccountSettingsSchema, NotificationPreferences
+
+router = APIRouter()
+
+@router.get("/settings", response_model=AccountSettingsSchema)
+async def get_account_settings(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get user account settings and subscription info.
+    """
+    user_id = current_user.get("id")
+    
+    query = select(User).options(selectinload(User.founder_profile)).where(User.id == user_id)
+    result = await db.execute(query)
+    user_record = result.scalars().first()
+    
+    if not user_record:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    founder = user_record.founder_profile
+    full_name = founder.full_name if founder else "User"
+    
+    # In a full implementation, these would be fetched from a Stripe DB table or User metadata
+    return {
+        "full_name": full_name,
+        "email": user_record.email,
+        "avatar_url": None,
+        "notification_preferences": {
+            "email_deck_analysis": True,
+            "email_advisor_updates": True,
+            "email_score_changes": True
+        },
+        "subscription": {
+            "plan": "free",
+            "status": "active",
+            "current_period_end": "2026-12-31T23:59:59Z"
+        }
+    }
+
+@router.put("/settings", response_model=AccountSettingsSchema)
+async def update_account_settings(
+    settings_data: UpdateAccountSettingsSchema,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Update user account settings.
+    """
+    user_id = current_user.get("id")
+    
+    query = select(FounderProfile).where(FounderProfile.user_id == user_id)
+    result = await db.execute(query)
+    founder = result.scalars().first()
+    
+    if not founder:
+        raise HTTPException(status_code=404, detail="Profile not found")
+        
+    if settings_data.full_name is not None:
+        founder.full_name = settings_data.full_name
+        
+    await db.commit()
+    
+    # Return updated settings
+    return await get_account_settings(current_user, db)
+
+@router.delete("/delete")
+async def delete_account(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Delete the user's account and all associated data.
+    """
+    user_id = current_user.get("id")
+    
+    query = select(User).where(User.id == user_id)
+    result = await db.execute(query)
+    user_record = result.scalars().first()
+    
+    if not user_record:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    await db.delete(user_record)
+    await db.commit()
+    
+    # Needs a call to Supabase Admin API to delete auth user as well
+    # Needs a call to Stripe to cancel subscription
+    
+    return {"message": "Account successfully deleted"}

@@ -1,0 +1,501 @@
+{
+  "version": "5.0",
+  "stages": {
+    "idea": {
+      "levels": [
+        {
+          "level": 1,
+          "label": "The Conception",
+          "emoji": "💡",
+          "tagline": "Where the real founders separate from the wannabes.",
+          "description": "Before a single line of code, your instincts and conviction determine your trajectory. These questions reveal where your idea actually comes from.",
+          "questions": [
+            {
+              "id": 101,
+              "level": 1,
+              "text": "What triggered you to pursue this specific idea right now — not 2 years ago, not 2 years from now, but now?",
+              "choices": [
+                { "id": "a", "label": "I identified a white space in a market trend and moved before anyone else could.", "weight": 3, "archetype_signal": "strategist" },
+                { "id": "b", "label": "I personally experienced this problem and refused to accept there was no solution.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "c", "label": "A technology shift happened that nobody else in the room was responding to.", "weight": 4, "archetype_signal": "visionary" },
+                { "id": "d", "label": "I saw someone else doing a version of it and knew I could execute it significantly better.", "weight": 3, "archetype_signal": "hustler" }
+              ]
+            },
+            {
+              "id": 102,
+              "level": 1,
+              "text": "When you explain your startup to someone completely outside your industry, they:",
+              "choices": [
+                { "id": "a", "label": "Immediately get it and ask 'why doesn't this already exist?' — that reaction is exactly right.", "weight": 4, "archetype_signal": "visionary" },
+                { "id": "b", "label": "Ask 'who would pay for that?' — which proves they missed the point entirely.", "weight": 2, "archetype_signal": "contrarian" },
+                { "id": "c", "label": "Get excited and immediately start suggesting three people I should meet.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "Ask detailed questions about how the technical mechanism actually works.", "weight": 2, "archetype_signal": "builder" }
+              ]
+            },
+            {
+              "id": 103,
+              "level": 1,
+              "text": "Your biggest competitive advantage right now — be honest — is:",
+              "choices": [
+                { "id": "a", "label": "I understand the customer's pain more deeply than any investor or competitor ever will.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "b", "label": "I've mapped a 10-year technology roadmap that will make current competitors structurally irrelevant.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "c", "label": "I move 10x faster than any corporate trying to solve the same problem.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "I've built a working prototype that already proves the core mechanism actually functions.", "weight": 3, "archetype_signal": "builder" }
+              ]
+            },
+            {
+              "id": 104,
+              "level": 1,
+              "is_open_ended": true,
+              "text": "Describe the exact moment you knew this problem was worth the next 10 years of your life. Not the market thesis — the real moment. Be specific.",
+              "choices": []
+            },
+            {
+              "id": 105,
+              "level": 1,
+              "text": "A well-funded competitor announces they're entering your exact space tomorrow. Your first, honest thought is:",
+              "choices": [
+                { "id": "a", "label": "Good — it validates the market. We just have to move faster and own the segment they'll ignore.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "b", "label": "Their version will miss what actually matters — we know something they don't, and they can't buy that.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "c", "label": "Our long-term moat is structural — they're optimising for today's problem, not tomorrow's.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "d", "label": "Let me study their product launch carefully and find the gap they inevitably left open.", "weight": 3, "archetype_signal": "strategist" }
+              ]
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "label": "The Foundation",
+          "emoji": "🏗️",
+          "tagline": "Do you know what you don't know?",
+          "description": "How you build the gap between conviction and a working system reveals more about you as a founder than any vision document ever will.",
+          "questions": [
+            {
+              "id": 106,
+              "level": 2,
+              "text": "You have 60 days, one co-founder, and $20K. What gets built first?",
+              "choices": [
+                { "id": "a", "label": "The smallest possible version a real customer can pay for — even if it's embarrassing.", "weight": 4, "archetype_signal": "hustler" },
+                { "id": "b", "label": "50 customer conversations. I don't write a line of code until someone can't stop asking for it.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "One paying deal, closed manually — revenue before product tells me what to build.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "The core architecture — we build it right once or we rebuild it expensively later.", "weight": 2, "archetype_signal": "builder" }
+              ]
+            },
+            {
+              "id": 107,
+              "level": 2,
+              "text": "When you picked your co-founder, what mattered most?",
+              "choices": [
+                { "id": "a", "label": "They're strongest exactly where I'm weakest — the company runs on our differences.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "b", "label": "They believe in the mission with the same intensity I do — without that, nothing else works.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "They move at the same pace as me — I can't afford someone who slows down for comfort.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "They can build the product without me — I needed technical depth I couldn't provide myself.", "weight": 3, "archetype_signal": "builder" }
+              ]
+            },
+            {
+              "id": 108,
+              "level": 2,
+              "text": "A mentor you deeply respect tells you your idea is '10 years too early.' You:",
+              "choices": [
+                { "id": "a", "label": "Take it seriously — timing kills more companies than bad products, and they've probably seen this.", "weight": 2, "archetype_signal": "strategist" },
+                { "id": "b", "label": "Disagree, but go build the specific evidence that proves the timing is right now.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "c", "label": "Use it as fuel — the best founders hear 'too early' right before they're proven right.", "weight": 3, "archetype_signal": "contrarian" },
+                { "id": "d", "label": "Pivot to a version of the problem with less timing risk — smaller scope, same insight.", "weight": 3, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 109,
+              "level": 2,
+              "is_open_ended": true,
+              "text": "What is the single assumption underlying your entire business model that, if proven wrong tomorrow, would force you to shut down? How are you specifically testing it right now?",
+              "choices": []
+            },
+            {
+              "id": 110,
+              "level": 2,
+              "text": "When the data is incomplete and the decision can't wait, you:",
+              "choices": [
+                { "id": "a", "label": "Pattern-match against industries I know well and move on conviction.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "b", "label": "Build a decision framework — even an imperfect one — so the team can decide consistently without me.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "c", "label": "Move fast, observe what breaks, correct with the next decision.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "Wait until I have enough data to feel genuinely confident — a bad decision is worse than a slow one.", "weight": 2, "archetype_signal": "strategist" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "mvp": {
+      "levels": [
+        {
+          "level": 1,
+          "label": "The Reality Check",
+          "emoji": "🛠️",
+          "tagline": "First contact with users who have no obligation to like you.",
+          "description": "Your MVP is live. Users are real people, not hypotheses. What you do in the next 30 days reveals whether you're building a company or a prototype.",
+          "questions": [
+            {
+              "id": 201,
+              "level": 1,
+              "text": "MVP is live. 50 signups. After 2 weeks, 35 have never returned. Your immediate move?",
+              "choices": [
+                { "id": "a", "label": "Study the 15 who came back first — they're already telling me something the others won't.", "weight": 4, "archetype_signal": "strategist" },
+                { "id": "b", "label": "Call the 35 who left — I need to hear the rejection directly, not infer it from data.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "Look at the drop-off in the funnel — which exact step loses them and why.", "weight": 3, "archetype_signal": "operator" },
+                { "id": "d", "label": "Ship 3 quick product fixes based on what I think the problem is and watch what changes.", "weight": 2, "archetype_signal": "builder" }
+              ]
+            },
+            {
+              "id": 202,
+              "level": 1,
+              "text": "An investor asks: 'What have your early users told you that surprised you and changed how you built the product?' You answer closest to:",
+              "choices": [
+                { "id": "a", "label": "'They validated exactly what we expected — which tells me we understood the customer well from the start.'", "weight": 1, "archetype_signal": "builder" },
+                { "id": "b", "label": "'Our core onboarding assumption was wrong — so we rebuilt the entire first 5 minutes from scratch.'", "weight": 4, "archetype_signal": "operator" },
+                { "id": "c", "label": "'They told us they want it faster and simpler, so we cut 4 features we thought were essential.'", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "'They're using it for something we didn't design for — and that use case is actually more interesting.'", "weight": 4, "archetype_signal": "visionary" }
+              ]
+            },
+            {
+              "id": 203,
+              "level": 1,
+              "is_open_ended": true,
+              "text": "Describe your single best current customer — the one who would be genuinely devastated if you shut down tomorrow. What do they use your product for, why does it matter to them personally, and what would they do instead?",
+              "choices": []
+            },
+            {
+              "id": 204,
+              "level": 1,
+              "text": "You have 90 days of runway. You can fix retention for existing users or push to acquire new ones. You:",
+              "choices": [
+                { "id": "a", "label": "Fix retention first — a leaky bucket doesn't scale, and PMF comes before growth.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "b", "label": "Acquire — I need more data points and momentum matters for the story I'm about to tell investors.", "weight": 2, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Both simultaneously — retention in the morning, outreach at night. Sleep is a later problem.", "weight": 1, "archetype_signal": "hustler" },
+                { "id": "d", "label": "Go deep with the top 5 users — make them love it so much they become my acquisition engine.", "weight": 3, "archetype_signal": "missionary" }
+              ]
+            },
+            {
+              "id": 205,
+              "level": 1,
+              "text": "Your best early user refers a friend who signs up, tries it once, and disappears. The most likely explanation is:",
+              "choices": [
+                { "id": "a", "label": "The product isn't solving a real enough pain point yet — love from one person doesn't prove demand.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "b", "label": "The onboarding doesn't communicate value fast enough — the product's fine, the first minute isn't.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "c", "label": "Word-of-mouth only works when it spreads through a specific community, not random referrals.", "weight": 3, "archetype_signal": "community_catalyst" },
+                { "id": "d", "label": "The referral was warm but the friend isn't in the right segment — my best user is an outlier.", "weight": 4, "archetype_signal": "strategist" }
+              ]
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "label": "The Iteration",
+          "emoji": "🔄",
+          "tagline": "The decisions that separate founders from feature managers.",
+          "description": "When things don't work, your iteration instinct reveals your operating system. How you respond to failure is how you'll respond to everything.",
+          "questions": [
+            {
+              "id": 206,
+              "level": 2,
+              "text": "Product isn't converting. Three different customers give you three different reasons. You:",
+              "choices": [
+                { "id": "a", "label": "Run structured tests on all three hypotheses simultaneously — let data pick the winner.", "weight": 3, "archetype_signal": "strategist" },
+                { "id": "b", "label": "Ask which of the three problems, if solved, would make the other two irrelevant.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "c", "label": "Go with my gut — I know this customer better than they know how to diagnose their own problem.", "weight": 2, "archetype_signal": "contrarian" },
+                { "id": "d", "label": "Fix all three — none of them should exist in a product I'm proud of shipping.", "weight": 2, "archetype_signal": "builder" }
+              ]
+            },
+            {
+              "id": 207,
+              "level": 2,
+              "text": "Your co-founder wants to completely rebuild from scratch — the technical debt is real. You:",
+              "choices": [
+                { "id": "a", "label": "Agree only if they can show the rebuild produces a measurable improvement within 30 days.", "weight": 3, "archetype_signal": "operator" },
+                { "id": "b", "label": "Refuse until we have 10 paying customers who are willing to wait for it.", "weight": 4, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Agree — a product you're ashamed of is a ceiling on everything else you're trying to build.", "weight": 3, "archetype_signal": "builder" },
+                { "id": "d", "label": "Propose a middle path — refactor the worst parts incrementally while still shipping.", "weight": 4, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 208,
+              "level": 2,
+              "text": "You discover the feature users love most wasn't in your roadmap — they hacked it together themselves. You:",
+              "choices": [
+                { "id": "a", "label": "Kill everything else and go deep on that feature — the market just told me the product.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "b", "label": "Rebuild it properly as the core of V2 and use it as the centrepiece of the next investor update.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Take it as proof my original thesis was right — different vector, same destination.", "weight": 2, "archetype_signal": "contrarian" },
+                { "id": "d", "label": "Survey 50 more users to confirm it's a pattern before I pivot the entire roadmap.", "weight": 4, "archetype_signal": "strategist" }
+              ]
+            },
+            {
+              "id": 209,
+              "level": 2,
+              "is_open_ended": true,
+              "text": "Describe a specific decision you made in the last 90 days that you reversed. What did you decide, why did you reverse it, what did it cost you, and what would you do differently?",
+              "choices": []
+            },
+            {
+              "id": 210,
+              "level": 2,
+              "text": "Early users love the product but nobody is paying after 3 months of free access. That tells you:",
+              "choices": [
+                { "id": "a", "label": "The value proposition is real but the pricing model or purchase process is broken.", "weight": 3, "archetype_signal": "operator" },
+                { "id": "b", "label": "The people who love it are not the people with budget — I'm targeting the wrong customer.", "weight": 4, "archetype_signal": "strategist" },
+                { "id": "c", "label": "I haven't actually asked them to pay yet — most of this problem is in my own willingness to charge.", "weight": 4, "archetype_signal": "hustler" },
+                { "id": "d", "label": "Free users are traction data — I'll convert once I have enough social proof to justify the ask.", "weight": 2, "archetype_signal": "visionary" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "traction": {
+      "levels": [
+        {
+          "level": 1,
+          "label": "The Engine",
+          "emoji": "📈",
+          "tagline": "Can you scale what's working without breaking everything that made it work?",
+          "description": "You've found something. Now the question is whether you can turn a moment into a machine without losing what made it real.",
+          "questions": [
+            {
+              "id": 301,
+              "level": 1,
+              "text": "You've found a channel converting at 35%. How do you scale it?",
+              "choices": [
+                { "id": "a", "label": "Document every step, build a playbook, then hire someone to run the playbook.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "b", "label": "Double the budget and watch what breaks — the constraint will tell me exactly what to fix.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Reverse-engineer why it converts and turn that insight into a product feature that automates the conversion.", "weight": 4, "archetype_signal": "builder" },
+                { "id": "d", "label": "Open a second version of the channel in a different market segment simultaneously.", "weight": 2, "archetype_signal": "visionary" }
+              ]
+            },
+            {
+              "id": 302,
+              "level": 1,
+              "text": "Your best acquisition channel has a CAC of $300. Your current average LTV is $250. You:",
+              "choices": [
+                { "id": "a", "label": "Shut the channel down — negative unit economics are not a bet I'm willing to make at this stage.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "b", "label": "Keep it running if I can fix LTV within 90 days — the relationship capital is worth the cost.", "weight": 2, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Fix the product's retention first — the math problem is actually a product problem.", "weight": 4, "archetype_signal": "strategist" },
+                { "id": "d", "label": "Build an organic content track to lower CAC while the channel runs in parallel.", "weight": 3, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 303,
+              "level": 1,
+              "text": "You need to hire your first Head of Growth. Your non-negotiable requirement is:",
+              "choices": [
+                { "id": "a", "label": "They've built a repeatable growth loop before — I can't afford first-timers in this seat.", "weight": 3, "archetype_signal": "operator" },
+                { "id": "b", "label": "They believe in the mission, not just the metrics — I can teach tactics, I can't teach conviction.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "c", "label": "They're willing to try unconventional things and defend them clearly in a board meeting.", "weight": 3, "archetype_signal": "contrarian" },
+                { "id": "d", "label": "They can build a growth model in Excel and run a sales call in the same afternoon.", "weight": 4, "archetype_signal": "hustler" }
+              ]
+            },
+            {
+              "id": 304,
+              "level": 1,
+              "is_open_ended": true,
+              "text": "What is the one growth lever you know you should be using but aren't? Be specific — what is it, why would it work, and what is actually stopping you from executing on it right now?",
+              "choices": []
+            },
+            {
+              "id": 305,
+              "level": 1,
+              "text": "An enterprise client approaches you — $500K contract, but requires 6 months of custom work and a dedicated CSM. You:",
+              "choices": [
+                { "id": "a", "label": "Take it — revenue at this scale funds 2+ years of runway and validates the enterprise market.", "weight": 2, "archetype_signal": "hustler" },
+                { "id": "b", "label": "Pass — enterprise distorts the product away from the core thesis at our stage and I'm not ready.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "c", "label": "Negotiate a smaller 90-day pilot that proves enterprise viability without the full commitment.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "d", "label": "Ask: will this build or destroy the core product? Let the honest answer decide.", "weight": 4, "archetype_signal": "strategist" }
+              ]
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "label": "The Bottleneck",
+          "emoji": "⏳",
+          "tagline": "The version of you that limits the company.",
+          "description": "At traction stage, the most expensive risk in your company is usually you. This level is about your self-awareness as a leader, not your vision as a founder.",
+          "questions": [
+            {
+              "id": 306,
+              "level": 2,
+              "text": "If you disappeared for 2 weeks right now with zero contact, what would break first?",
+              "choices": [
+                { "id": "a", "label": "The product roadmap — I'm the only one who holds the full context of where we're going.", "weight": 2, "archetype_signal": "visionary" },
+                { "id": "b", "label": "The sales pipeline — too many key relationships are still personal to me, not to the company.", "weight": 2, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Team morale and decisions — people look to me to break ties and hold the culture.", "weight": 2, "archetype_signal": "missionary" },
+                { "id": "d", "label": "Nothing major — I've spent the last quarter building systems, not creating dependencies.", "weight": 4, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 307,
+              "level": 2,
+              "text": "The team tells you you're micro-managing. What's actually happening?",
+              "choices": [
+                { "id": "a", "label": "I am, but only because nobody else has the full context to make these decisions well yet.", "weight": 2, "archetype_signal": "visionary" },
+                { "id": "b", "label": "I'm not micro-managing, I'm holding the quality bar — and there's a meaningful difference.", "weight": 2, "archetype_signal": "builder" },
+                { "id": "c", "label": "They're right, and I've been meaning to document these processes so I don't have to be in every room.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "d", "label": "I'm moving fast and they're interpreting pace as control — I need to communicate intent better.", "weight": 3, "archetype_signal": "hustler" }
+              ]
+            },
+            {
+              "id": 308,
+              "level": 2,
+              "text": "A key early employee — who built most of your core product — asks for equity you believe is too high. You:",
+              "choices": [
+                { "id": "a", "label": "Hold firm and walk them through the cap table math — dilution affects everyone, including them.", "weight": 3, "archetype_signal": "operator" },
+                { "id": "b", "label": "Give it — losing them right now costs me more than the equity ever will.", "weight": 2, "archetype_signal": "hustler" },
+                { "id": "c", "label": "Counter with a milestone-based top-up instead of a flat grant — earn it going forward.", "weight": 4, "archetype_signal": "strategist" },
+                { "id": "d", "label": "Have a real conversation about what they're actually asking for — it might not be about the equity.", "weight": 4, "archetype_signal": "missionary" }
+              ]
+            },
+            {
+              "id": 309,
+              "level": 2,
+              "is_open_ended": true,
+              "text": "Name one decision you've been putting off about your team or company structure — not because the answer is unclear, but because you don't want to have the conversation. What is it, and what's actually holding you back?",
+              "choices": []
+            },
+            {
+              "id": 310,
+              "level": 2,
+              "text": "Your investors suggest bringing in a professional COO to 'free you up for the vision.' You:",
+              "choices": [
+                { "id": "a", "label": "Agree — the company needs an operator and I'm genuinely better at building than managing systems.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "b", "label": "Resist — it only works if we first agree clearly on what decisions they own, which nobody is offering.", "weight": 3, "archetype_signal": "operator" },
+                { "id": "c", "label": "Consider it seriously, but it's my hire, not the board's — that boundary matters.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "d", "label": "Ask them to name a company at our exact stage that did this well — then model what they actually did.", "weight": 4, "archetype_signal": "strategist" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "seed": {
+      "levels": [
+        {
+          "level": 1,
+          "label": "The Raise",
+          "emoji": "💸",
+          "tagline": "What investors actually see when they look at you — versus what you think you're showing them.",
+          "description": "Fundraising is a mirror. Institutional capital forces clarity you've been avoiding. These questions reveal how ready you actually are.",
+          "questions": [
+            {
+              "id": 401,
+              "level": 1,
+              "text": "In the first 10 minutes of a Tier 1 VC meeting, you're primarily trying to establish:",
+              "choices": [
+                { "id": "a", "label": "That the market is real and the timing is a structural shift — not a trend, not a moment.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "b", "label": "That I understand this problem more deeply than anyone else in this room, including the investor.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "c", "label": "That the numbers are real, the growth is not an accident, and I can tell you exactly why.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "d", "label": "That there is no version of this problem being solved without the specific insight that only we have.", "weight": 3, "archetype_signal": "contrarian" }
+              ]
+            },
+            {
+              "id": 402,
+              "level": 1,
+              "text": "An investor says: 'The market is real, but I'm not sure you're the right team to build this.' You:",
+              "choices": [
+                { "id": "a", "label": "Agree to disagree and pivot immediately to traction — let the numbers make the case for me.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "b", "label": "Ask directly: 'What would the right team look like to you?' — then use their answer to reframe.", "weight": 4, "archetype_signal": "strategist" },
+                { "id": "c", "label": "Tell them exactly why the insight that created this company can only come from people with our specific history.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "d", "label": "Introduce the rest of the team in depth — this is a presentation gap, not a team gap.", "weight": 2, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 403,
+              "level": 1,
+              "text": "You have 3 term sheets. One from a top-tier fund at a high valuation with board control. One from a smaller fund at fair valuation with a deeply operational partner in your sector. One from a strategic investor who is also your biggest potential customer. You take:",
+              "choices": [
+                { "id": "a", "label": "The top-tier fund — brand and valuation signal gives me the strongest position for Series A.", "weight": 2, "archetype_signal": "hustler" },
+                { "id": "b", "label": "The operational partner — the right board member creates more value than the right valuation at this stage.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "c", "label": "The strategic investor — converting capital into a customer changes the entire narrative.", "weight": 3, "archetype_signal": "strategist" },
+                { "id": "d", "label": "None immediately — I need a lawyer who has done 50 of these to explain every clause before I decide.", "weight": 3, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 404,
+              "level": 1,
+              "is_open_ended": true,
+              "text": "Write the one paragraph that would make a sophisticated investor immediately want to take a meeting with you. Not the pitch deck version — the real story behind it. No adjectives, no market size projections. Just the truth.",
+              "choices": []
+            },
+            {
+              "id": 405,
+              "level": 1,
+              "text": "Above all else, this round of funding needs to prove:",
+              "choices": [
+                { "id": "a", "label": "That we can scale CAC predictably — there is a repeatable, measurable growth engine here.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "b", "label": "That we can attract and retain the kind of talent that makes this company genuinely impossible to copy.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "That the product has real moat — usage data that shows we're embedded, not just adopted.", "weight": 4, "archetype_signal": "builder" },
+                { "id": "d", "label": "That we deserve to raise the next round in 18 months at 3x this valuation.", "weight": 2, "archetype_signal": "hustler" }
+              ]
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "label": "The Board",
+          "emoji": "👔",
+          "tagline": "Accountability to others without losing the company to consensus.",
+          "description": "Post-raise, the people you're accountable to change. This level tests whether you can hold governance and still hold your vision.",
+          "questions": [
+            {
+              "id": 406,
+              "level": 2,
+              "text": "Your board asks for a weekly KPI dashboard. You currently run on founder instinct and a weekly team call. You:",
+              "choices": [
+                { "id": "a", "label": "Build it — but first ask which 3 metrics actually matter to them vs. what they're used to seeing.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "b", "label": "Share what I already track and ask them to add to it — this should be a partnership, not a report.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "Hire a fractional CFO to own reporting and keep myself focused on building the company.", "weight": 3, "archetype_signal": "visionary" },
+                { "id": "d", "label": "Spend 2 weeks defining what 'good' looks like for our specific model — then build a dashboard that reflects us, not a template.", "weight": 4, "archetype_signal": "strategist" }
+              ]
+            },
+            {
+              "id": 407,
+              "level": 2,
+              "text": "A board member publicly contradicts your strategy during a company all-hands in front of the full team. You:",
+              "choices": [
+                { "id": "a", "label": "Address it directly in the room — the team is watching how I handle this, and it can't wait.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "b", "label": "Finish professionally, then have a private, documented conversation with that board member within 24 hours.", "weight": 4, "archetype_signal": "operator" },
+                { "id": "c", "label": "Let it go in the room, but raise it formally with the full board as a governance violation — this crossed a line.", "weight": 3, "archetype_signal": "strategist" },
+                { "id": "d", "label": "Call a board session immediately to realign on decision authority before this pattern repeats.", "weight": 3, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 408,
+              "level": 2,
+              "text": "You've hired 10 people in 90 days. The energy has shifted — slower, more meetings, less scrappy. Your first move:",
+              "choices": [
+                { "id": "a", "label": "Write the culture document you should have written before hiring — and live it loudly, don't just post it.", "weight": 4, "archetype_signal": "missionary" },
+                { "id": "b", "label": "1:1 with every new hire this month — understand what they thought they were joining vs. what they found.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "Kill one obvious process that's making things slower — visibly, as a signal to the whole company.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "d", "label": "Stop hiring for 30 days and let the team absorb before the culture breaks under the weight.", "weight": 4, "archetype_signal": "operator" }
+              ]
+            },
+            {
+              "id": 409,
+              "level": 2,
+              "is_open_ended": true,
+              "text": "If you could restart this company with everything you know now, what is the one structural decision — about your cap table, co-founder arrangement, board composition, or company culture — that you would make differently? Be specific about what it cost you.",
+              "choices": []
+            },
+            {
+              "id": 410,
+              "level": 2,
+              "text": "In 10 years, if this company becomes exactly what you want it to be, what's the form of failure that still happened along the way?",
+              "choices": [
+                { "id": "a", "label": "I ran out of runway once and had to lay people off and rebuild from a smaller foundation.", "weight": 3, "archetype_signal": "hustler" },
+                { "id": "b", "label": "I made the wrong co-founder call and had to navigate a very expensive separation.", "weight": 3, "archetype_signal": "missionary" },
+                { "id": "c", "label": "The first product completely failed — and the real company came from what I learned in that wreckage.", "weight": 4, "archetype_signal": "builder" },
+                { "id": "d", "label": "I almost sold the company in year 4 for $50M and came within 48 hours of taking it.", "weight": 3, "archetype_signal": "visionary" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

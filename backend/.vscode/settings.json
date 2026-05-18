@@ -1,0 +1,8 @@
+{
+  "python.defaultInterpreterPath": "c:\\Users\\Admin\\Desktop\\VprepClaude\\backend\\.venv\\Scripts\\python.exe",
+  "python.analysis.extraPaths": ["c:\\Users\\Admin\\Desktop\\VprepClaude\\backend"],
+  "python.envFile": "c:\\Users\\Admin\\Desktop\\VprepClaude\\.env",
+  "python.terminal.activateEnvInCurrentTerminal": true,
+  "python.terminal.useEnvFile": true,
+  "python.analysis.typeCheckingMode": "basic"
+}

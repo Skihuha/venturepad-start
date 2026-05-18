@@ -1,0 +1,256 @@
+import { lazy, Suspense } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppLayout } from "@/components/layout/AppLayout";
+import Index from "./pages/Index";
+import ProductsPage from "./pages/ProductsPage";
+import NotFound from "./pages/NotFound";
+import AuthPage from "./pages/AuthPage";
+import { useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import { apiClient } from "@/lib/api-client";
+import { useAuthStore } from "@/stores/auth-store";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { PublicLayout } from "@/components/layout/PublicLayout";
+import { useAnalytics } from "@/hooks/use-analytics";
+
+// Lazy-loaded module pages
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const Agent0Page = lazy(() => import("./pages/Agent0Page"));
+const DeckPage = lazy(() => import("./pages/DeckPage"));
+const SimulationPage = lazy(() => import("./pages/SimulationPage"));
+const VoicePage = lazy(() => import("./pages/VoicePage"));
+const VideoPage = lazy(() => import("./pages/VideoPage"));
+const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
+const InvestorsPage = lazy(() => import("./pages/InvestorsPage"));
+const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
+const AdvisorPanelPage = lazy(() => import("./pages/AdvisorPanelPage"));
+const AdvisorsPage = lazy(() => import("./pages/AdvisorsPage"));
+const AdvisorApplyPage = lazy(() => import("./pages/AdvisorApplyPage"));
+const PromptsPage = lazy(() => import("./pages/PromptsPage"));
+const SkillsPage  = lazy(() => import("./pages/SkillsPage"));
+const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
+const HowToGuide  = lazy(() => import("./pages/HowToGuide"));
+const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
+const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
+const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflowPage"));
+const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
+const ProjectKnowledgePage = lazy(() => import("./pages/ProjectKnowledgePage"));
+const CreditsPage = lazy(() => import("./pages/CreditsPage"));
+const SolutionsPage = lazy(() => import("./pages/SolutionsPage"));
+const RunwayCalculatorPage = lazy(() => import("./pages/RunwayCalculatorPage"));
+const DilutionCalculatorPage = lazy(() => import("./pages/DilutionCalculatorPage"));
+const InvestorCRMPage = lazy(() => import("./pages/InvestorCRMPage"));
+const ToolboxPage = lazy(() => import("./pages/ToolboxPage"));
+const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
+const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
+const ReferralPage = lazy(() => import("./pages/ReferralPage"));
+const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
+const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 0,                    // No retries — fail immediately and show error state.
+                                   // Users can manually refresh; this avoids 25-second wait.
+      staleTime: 30_000,
+      refetchOnWindowFocus: false, // Prevent surprise re-fetches when tab regains focus
+    },
+  },
+});
+
+// Agent0 renders inside AppLayout when authenticated, PublicLayout when not logged in.
+// This means the sidebar stays visible when a logged-in founder navigates to /agent0.
+function Agent0LayoutRoute() {
+  const user = useAuthStore((s) => s.user);
+  const content = (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
+      <Agent0Page />
+    </Suspense>
+  );
+  if (user) {
+    return <AppLayout>{content}</AppLayout>;
+  }
+  return <PublicLayout>{content}</PublicLayout>;
+}
+
+function AppRoutes() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
+      <Routes>
+        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["founder"]}><DashboardPage /></ProtectedRoute>} />
+        <Route path="/deck" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
+        <Route path="/deck/review" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
+        <Route path="/deck/build" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
+        <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
+        <Route path="/pitch" element={<ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute>} />
+        <Route path="/voice" element={<ProtectedRoute allowedRoles={["founder"]}><VoicePage /></ProtectedRoute>} />
+        <Route path="/video" element={<ProtectedRoute allowedRoles={["founder"]}><VideoPage /></ProtectedRoute>} />
+        <Route path="/runway" element={<ProtectedRoute allowedRoles={["founder"]}><RunwayCalculatorPage /></ProtectedRoute>} />
+        <Route path="/dilution" element={<ProtectedRoute allowedRoles={["founder"]}><DilutionCalculatorPage /></ProtectedRoute>} />
+        <Route path="/toolbox" element={<ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute>} />
+        <Route path="/investors" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorsPage /></ProtectedRoute>} />
+        {/* Advisor marketplace — founders browse experts */}
+        <Route path="/advisor/dashboard" element={<ProtectedRoute allowedRoles={["advisor", "founder"]}><AdvisorDashboardPage /></ProtectedRoute>} />
+        {/* Founder-side advisor discovery */}
+        <Route path="/advisors" element={<ProtectedRoute allowedRoles={["founder"]}><AdvisorsPage /></ProtectedRoute>} />
+        {/* Advisor command centre — advisors manage their own work */}
+        <Route path="/advisor/panel" element={<ProtectedRoute allowedRoles={["advisor"]}><AdvisorPanelPage /></ProtectedRoute>} />
+        <Route path="/prompts" element={<ProtectedRoute><PromptsPage /></ProtectedRoute>} />
+        <Route path="/skills"  element={<ProtectedRoute><SkillsPage /></ProtectedRoute>} />
+        <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
+        <Route path="/diy"     element={<ProtectedRoute><DIYKingPage /></ProtectedRoute>} />
+        <Route path="/guide"   element={<ProtectedRoute><HowToGuide /></ProtectedRoute>} />
+        <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
+        <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
+        <Route path="/admin/prompts/workflow" element={<ProtectedRoute allowedRoles={["admin"]}><AdminPromptsWorkflowPage /></ProtectedRoute>} />
+        <Route path="/account/settings" element={<ProtectedRoute><AccountSettingsPage /></ProtectedRoute>} />
+        <Route path="/credits" element={<ProtectedRoute allowedRoles={["founder"]}><CreditsPage /></ProtectedRoute>} />
+        <Route path="/project" element={<ProtectedRoute allowedRoles={["founder"]}><ProjectKnowledgePage /></ProtectedRoute>} />
+        <Route path="/sessions" element={<ProtectedRoute><GroupSessionsPage /></ProtectedRoute>} />
+        <Route path="/referrals" element={<ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute>} />
+        <Route path="/insights" element={<ProtectedRoute><AdvisorInsightsPage /></ProtectedRoute>} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  );
+}
+
+function GlobalTracking() {
+  useAnalytics();
+  return null;
+}
+
+const App = () => {
+  useEffect(() => {
+    const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+
+    // Hydrates the auth store from a Supabase session.
+    // Tries to get the authoritative role from our backend /auth/me endpoint.
+    const hydrateUser = async (session: any) => {
+      // Guard: session.user might be null in edge cases
+      if (!session?.user || !session?.access_token) {
+        useAuthStore.getState().logout();
+        return;
+      }
+
+      const token = session.access_token;
+      apiClient.setTokenProvider(() => token);
+
+      // Build user object from Supabase metadata as the immediate fallback
+      const metaUser = {
+        id: session.user.id,
+        email: session.user.email || "",
+        role: session.user.user_metadata?.role || "founder",
+        full_name: session.user.user_metadata?.full_name || "New User",
+        founder_type: session.user.user_metadata?.founder_type || "for_profit",
+        sector: session.user.user_metadata?.sector || "",
+        stage: session.user.user_metadata?.stage || "",
+        country: session.user.user_metadata?.country || "",
+      };
+
+      // Set immediately so the UI doesn't block waiting for the backend
+      useAuthStore.getState().setUser(metaUser as any, token);
+
+      // Then upgrade with authoritative DB role (auto-provisions user if new).
+      // Hard 5-second timeout so a slow/down backend never hangs the UI.
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const resp = await fetch(`${API_BASE}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const me = await resp.json();
+          useAuthStore.getState().setUser({
+            ...metaUser,
+            role: me.role || metaUser.role,
+            full_name: me.full_name || metaUser.full_name,
+          } as any, token);
+        }
+      } catch {
+        // Backend unreachable or timed out — keep metadata-derived user
+      }
+    };
+
+    // 1. Resolve existing session on page load
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.access_token) {
+        hydrateUser(session);
+      } else {
+        useAuthStore.getState().logout();
+      }
+    }).catch(() => {
+      // Supabase unreachable — ensure we exit loading state
+      useAuthStore.getState().logout();
+    });
+
+    // 2. Listen for subsequent sign-in / sign-out events
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.access_token) {
+        hydrateUser(session);
+      } else {
+        useAuthStore.getState().logout();
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <GlobalTracking />
+          <Routes>
+            {/* Public routes — no layout */}
+            <Route path="/" element={<Index />} />
+            <Route path="/events" element={
+              <PublicLayout>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading events...</div>}>
+                  <PublicEventsPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/login" element={<AuthPage />} />
+            <Route path="/verify-email" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Verifying...</div>}>
+                <VerifyEmailPage />
+              </Suspense>
+            } />
+            <Route path="/agent0" element={<Agent0LayoutRoute />} />
+            <Route path="/solutions/:audience" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading solutions...</div>}>
+                <SolutionsPage />
+              </Suspense>
+            } />
+            <Route path="/advisor/apply" element={
+              <PublicLayout>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading application page...</div>}>
+                  <AdvisorApplyPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+
+            {/* App routes — with sidebar layout */}
+            <Route path="/*" element={
+              <AppLayout>
+                <AppRoutes />
+              </AppLayout>
+            } />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+};
+
+export default App;

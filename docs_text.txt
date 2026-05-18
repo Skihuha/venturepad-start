@@ -1,0 +1,2334 @@
+--- CONTENT OF c:\Users\Admin\Documents\VprepAnti\VenturePrep_Antigravity_Pathway.docx ---
+
+VENTUREPREP
+Build Pathway: Antigravity
+PRD-Aware Full-Context IDE — Step-by-Step
+
+Tool
+Antigravity
+PRD Version
+v1.5 (Final)
+
+WHAT ANTIGRAVITY IS FOR
+ANTIGRAVITY ROLE IN VENTUREPREP
+Antigravity is a context-aware IDE that reads your entire codebase and PRD before generating code. Its key advantage over v0 and Emergent: the UI/UX Pro Max skill auto-activates when the skill folder is present in the project. For VenturePrep, Antigravity is the primary tool for: (1) Generating the full project scaffold from the PRD file structure, (2) Building complete pages with routing, auth, and components in one pass, (3) Design-accurate UI that auto-applies VenturePrep tokens without manual style injection, (4) Iterating on existing code with full codebase context, (5) Generating connected backend+frontend pairs for each module.
+
+Antigravity&apos;s Unique Advantage
+Capability
+Antigravity
+v0 / Emergent
+Reads full codebase
+YES — indexes entire repo
+No — one file at a time
+UI/UX Pro Max skill auto-activates
+YES — skill folder triggers it
+Manual injection required
+Generates backend + frontend together
+YES — one prompt, both files
+Separate prompts needed
+Understands existing file structure
+YES — reads current state
+No context of existing code
+PRD file as persistent context
+YES — loaded at project level
+Must paste sections each time
+
+SECTION 1 — ANTIGRAVITY PROJECT SETUP
+
+1.1 Install UI/UX Pro Max Skill
+The skill must be in the project root BEFORE opening the project in Antigravity. It auto-activates when detected.
+From your project root:
+git clone https://github.com/nextlevelbuilder/ui-ux-pro-max-skill .antigravity/skills/ui-ux-pro-max
+Verify the skill directory exists:
+ls .antigravity/skills/ui-ux-pro-max/  # should show SKILL.md and style definitions
+Open Antigravity — it will detect the skill and show: &apos;UI/UX Pro Max skill active&apos;
+Configure the VenturePrep style in Antigravity&apos;s project settings:
+
+ANTIGRAVITY PROJECT-LEVEL STYLE CONFIG
+In Antigravity Settings → Project Style, paste: Style: Minimalism with Warm Accents. Primary: #0F6E56 (teal). Secondary: #1D9E75. Background: #FFFFFF / #F1EFE8. Fonts: Space Grotesk (headings, 700) + Inter (body, 400/500). Border radius: xl for cards, lg for buttons. Shadows: sm default, md hover. No emoji — Lucide React icons only. shadcn/ui base components. Every colour has a purpose. This is loaded into every prompt automatically.
+
+1.2 Load PRD as Project Context
+In Antigravity → Project Context → Upload Document:
+Upload VenturePrep_PRD_v1_5.docx (the full PRD)
+Tag it as: &apos;primary-prd&apos; so Antigravity references it automatically
+Verify: ask Antigravity &apos;What are the 24 database tables?&apos; — it should list them from PRD Section 16
+
+1.3 Create the Full File Structure in One Prompt
+This is Antigravity&apos;s signature capability — one prompt, entire scaffold:
+Create the complete VenturePrep monorepo file structure from PRD v1.5 Section 24.
+
+Create ALL directories and empty placeholder files:
+
+Backend (backend/app/):
+  main.py, config.py, database.py, auth.py, celery_app.py
+  routers/: auth.py, agent0.py, decks.py, simulation.py, voice.py,
+            video.py, listings.py, advisor.py, prompts.py, admin.py,
+            webhooks.py, account.py
+  models/: users.py, reference.py, agent0.py, decks.py, sessions.py,
+           listings.py, advisor.py, prompts.py, platform.py
+  schemas/: (mirror models/)
+  tasks/: agent0.py, decks.py, deck_export.py, listings.py,
+          advisor.py, prompts.py, pinecone_upsert.py
+  services/: claude_service.py, pinecone_service.py, storage_service.py,
+             stripe_service.py, resend_service.py, deepgram_service.py
+
+Frontend (frontend/src/):
+  app/: agent0/page.tsx, deck/review/page.tsx, deck/build/page.tsx,
+        simulation/page.tsx, voice/page.tsx, video/page.tsx,
+        investor/page.tsx, advisor/page.tsx, prompts/page.tsx,
+        admin/page.tsx, account/page.tsx, auth/login/page.tsx
+  components/: agent0/, deck/, simulation/, voice/, video/,
+               investor/, advisor/, prompts/, admin/, shared/
+  lib/: api-client.ts, supabase-client.ts, posthog.ts, utils.ts
+  types/: api.ts, index.ts
+  hooks/: useAuth.ts, useReadinessScore.ts, useWebSocket.ts
+
+Also create:
+  docker-compose.yml, .env.example, .gitignore
+  public/locales/en/common.json (empty object)
+  public/locales/en/agent0.json, deck.json, simulation.json,
+    voice.json, video.json, investor.json, advisor.json, prompts.json
+
+Do not write any implementation code — just create the file tree with
+single-line comments in each file describing its purpose.
+
+1.4 Environment Variables
+Create .env.example with all required vars. Antigravity will reference this when generating code:
+# Database
+DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/ventureprep
+REDIS_URL=redis://localhost:6379/0
+# Supabase
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_JWT_SECRET=
+# LLM
+ANTHROPIC_API_KEY=sk-ant-...
+OPENAI_API_KEY=sk-...
+# Pinecone
+PINECONE_API_KEY=
+PINECONE_ENV=us-east-1-aws
+# Voice
+DEEPGRAM_API_KEY=
+# Payments
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+# Email
+RESEND_API_KEY=re_...
+# Monitoring
+SENTRY_DSN=
+POSTHOG_API_KEY=
+# Frontend
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_API_URL=http://localhost:8000
+
+SECTION 2 — MASTER ANTIGRAVITY PROMPT TEMPLATE
+
+2.1 The Antigravity Advantage Prompt Structure
+Antigravity reads your codebase — so prompts can reference existing files directly. Use this structure:
+
+ANTIGRAVITY PROMPT STRUCTURE
+(1) REFERENCE: &apos;Using the file structure in backend/app/ and the PRD v1.5 loaded as context...&apos; (2) SCHEMA: &apos;The DB table is defined in PRD Section 16 under {table name}. Use it exactly.&apos; (3) TASK: &apos;Generate the complete implementation for {file path}&apos; (4) CONNECT: &apos;It must connect to existing {other file} using the pattern already in {reference file}.&apos; (5) CRITERIA: &apos;It passes when: {acceptance criteria from PRD Section 3}&apos;
+
+2.2 The Mandatory Prefix Block
+MANDATORY PREFIX — USE FOR EVERY ANTIGRAVITY PROMPT
+Context: VenturePrep PRD v1.5. Full codebase indexed. UI/UX Pro Max skill active — apply automatically. Stack: FastAPI + Celery + Redis backend, Next.js 14 + shadcn/ui frontend, PostgreSQL + Supabase. Design tokens active from project style config. All API routes /api/v1/. Existing code patterns from already-generated files take precedence. Generate complete, connected, production-ready code.
+
+2.3 Using UI/UX Pro Max Skill in Prompts
+Since the skill is active, you only need to reference it — no need to paste the full style block each time:
+# Short reference (works because skill is active):
+&quot;Apply UI/UX Pro Max: VenturePrep Minimalism with Warm Accents style.
+Score ring animation, hover states, and WCAG 2.1 AA compliance.&quot;
+
+# For a specific component that needs extra care:
+&quot;Consult UI/UX Pro Max skill for this component:
+- Use the SaaS palette override with brand-primary #0F6E56
+- Apply the conversion-optimised landing pattern for the Agent 0 entry screen
+- Use the Space Grotesk + Inter pairing
+- All interactive elements: hover:shadow-md, focus-visible:ring-2 ring-brand-primary&quot;
+
+
+SECTION 3 — SPRINT-BY-SPRINT ANTIGRAVITY PROMPTS
+
+ANTIGRAVITY WORKFLOW PER SPRINT
+Step 1: Run the scaffold prompt to create the full file structure for the sprint. Step 2: Run implementation prompts for each file. Step 3: Antigravity will cross-reference existing files — let it. Step 4: Run the test prompt to generate tests. Step 5: Fix any issues with targeted follow-up prompts. Never override Antigravity&apos;s cross-referencing — that&apos;s its strength.
+
+Sprint 1 — Foundation (Weeks 1–3)
+1A. Complete Backend Foundation
+MANDATORY PREFIX HERE
+
+Generate the complete implementation for these 5 backend files together
+(Antigravity should read the file tree and .env.example you created):
+
+1. backend/app/config.py
+   - Settings(BaseSettings) with all env vars from .env.example
+   - model_config = SettingsConfigDict(env_file=&quot;.env&quot;)
+   - Singleton settings = Settings()
+
+2. backend/app/database.py
+   - Async SQLAlchemy engine from settings.DATABASE_URL
+   - AsyncSessionLocal factory
+   - get_db() dependency (yields AsyncSession)
+   - Base = declarative_base()
+
+3. backend/app/auth.py
+   - get_current_user: decode Supabase JWT, lookup/create user row
+   - require_admin: role check
+   - optional_user: returns user or None
+
+4. backend/app/celery_app.py
+   - Celery with Redis broker/backend
+   - Beat schedule: 4 recurring tasks (investor_db_scraper Mon 02:00,
+     listing_deadline_checker daily 06:00, prompt_scraper Sun 03:00,
+     overdue_job_detector daily 09:00)
+
+5. backend/app/main.py
+   - FastAPI with all 12 routers at /api/v1/
+   - CORS from settings.FRONTEND_URL
+   - Sentry init, /health endpoint, RFC 7807 error handler
+   - Startup: init Pinecone, test DB
+
+Generate all 5 files with full implementations. No placeholders.
+
+1B. All SQLAlchemy Models (One Prompt)
+MANDATORY PREFIX HERE
+
+Generate all 9 SQLAlchemy model files using the 24-table schema from PRD v1.5 Section 16.
+Antigravity has the PRD loaded — reference it directly.
+
+Files to generate (all in backend/app/models/):
+1. reference.py — sectors, stages, investor_types, service_types, countries, archetypes, prompt_categories
+2. users.py — users, founder_profiles, advisor_profiles, advisor_applications
+   (include advisor_applications with all fields from PRD v1.5 new table)
+3. agent0.py — agent0_sessions, agent0_answers, agent0_reports
+4. decks.py — deck_uploads, deck_analyses, deck_slide_results, deck_fix_events, deck_build_sessions, deck_build_slides
+5. sessions.py — simulation_sessions, simulation_turns, voice_sessions, video_sessions
+6. listings.py — investor_listings, listing_sectors, listing_geographies, listing_portfolio, scrape_jobs, listing_queue
+7. advisor.py — advisor_requests, advisor_request_docs, advisor_deliverables, advisor_messages, advisor_transactions, advisor_reassignments
+8. prompts.py — prompts, prompt_scrape_jobs, prompt_queue, prompt_sessions
+9. platform.py — readiness_score_history, llm_usage_log, admin_audit_log
+
+Rules: All PKs are UUID with server_default gen_random_uuid().
+All timestamps TIMESTAMPTZ with server_default func.now().
+All FK references include index=True.
+Import Base from app.database. Use relationship() where needed.
+
+1C. Frontend Foundation
+MANDATORY PREFIX HERE
+
+Generate the complete Next.js 14 frontend foundation:
+
+1. frontend/src/app/layout.tsx
+   - Space Grotesk + Inter fonts via next/font/google
+   - Providers: Supabase, ToastProvider, i18next
+   - NavBar from @/components/shared/NavBar
+   - min-h-screen bg-surface-base
+
+2. frontend/src/lib/api-client.ts
+   - TypeScript typed fetch wrapper
+   - get&lt;T&gt;, post&lt;T&gt;, put&lt;T&gt;, del&lt;T&gt; — all attach Supabase Bearer token
+   - On 401: clear session + redirect to /auth/login
+   - On error: throw APIError with status and message
+
+3. frontend/src/lib/supabase-client.ts
+   - createClient() singleton
+   - subscribeToTable(table, filter, callback) helper for Realtime
+   - getSession() helper
+
+4. frontend/src/types/api.ts
+   - TypeScript interfaces for all API response types:
+     SlideResult, DeckAnalysis, FounderProfile, InvestorListing,
+     Prompt, AdvisorProfile, SimulationSession, VoiceSession,
+     DNAReport, ReadinessScore, AdminStats
+
+5. frontend/src/hooks/useAuth.ts
+   - useAuth() hook: returns {user, session, signOut, isLoading}
+   - Supabase onAuthStateChange listener
+
+6. public/locales/en/common.json
+   - All shared UI strings: nav items, buttons, errors, loading states
+
+Antigravity: cross-reference the api-client.ts and types/api.ts when
+generating the hooks to ensure type alignment.
+
+1D. Tailwind + shadcn/ui Setup
+MANDATORY PREFIX HERE
+
+Generate the complete design system setup:
+
+1. tailwind.config.ts — extend theme with:
+   colors: brand.primary=#0F6E56, brand.secondary=#1D9E75,
+            brand.light=#E8F5F0, surface.base=#FFFFFF, surface.raised=#F1EFE8
+   fontFamily: heading=[&apos;Space Grotesk&apos;,&apos;sans-serif&apos;], body=[&apos;Inter&apos;,&apos;sans-serif&apos;]
+   borderRadius: xl=&apos;1rem&apos;, lg=&apos;0.75rem&apos;
+
+2. frontend/src/app/globals.css
+   @import Google Fonts (Space Grotesk 700, Inter 400/500)
+   CSS variables: --brand-primary, --brand-secondary, --brand-light,
+                  --surface-base, --surface-raised
+   Base resets and shadcn CSS variables
+
+3. components.json (shadcn config) — already initialised but regenerate
+   to ensure brand colours are reflected
+
+4. frontend/src/components/shared/NavBar.tsx
+   (Antigravity will use UI/UX Pro Max skill for design)
+   - Sticky top, h-14, bg-surface-base, border-b
+   - Logo left, nav links centre (desktop), auth buttons right
+   - Mobile: hamburger + Sheet drawer
+   - If authenticated: readiness score badge + avatar dropdown
+
+5. frontend/src/components/shared/ReadinessScoreRing.tsx
+   SVG ring, animated fill from 0 to score on mount, 3 threshold colours
+
+Sprint 2 — Agent 0 (Weeks 4–6)
+2A. Agent 0 — Full Backend + Frontend in One Pass
+Antigravity&apos;s key advantage: generate the complete backend router AND frontend page together, with type alignment guaranteed.
+MANDATORY PREFIX HERE
+PRD Section 15 (Agent 0 module) and Section 19 (API endpoints) are loaded.
+
+Generate the complete Agent 0 module — 4 files together:
+
+FILE 1: backend/app/routers/agent0.py
+4 endpoints matching PRD Section 19:
+POST /api/v1/agent0/session (PUBLIC) → {session_token, session_id}
+POST /api/v1/agent0/answer (session_token) → {score, level, questions_remaining}
+POST /api/v1/agent0/report (session_token) → {report_status, session_id}
+GET /api/v1/agent0/share/{session_id} (PUBLIC) → ArchetypeShareResponse
+
+FILE 2: backend/app/tasks/agent0.py
+generate_dna_report_task Celery task:
+- Load answers, call Claude claude-3-5-sonnet-20241022 for archetype classification
+- 9 archetypes: Visionary Builder, Execution Machine, Community Catalyst,
+  Systems Thinker, Resilient Operator, Impact Evangelist,
+  Data-Driven Analyst, Networked Dealmaker, Adaptive Learner
+- Save to agent0_reports, send Resend email, log to llm_usage_log
+
+FILE 3: frontend/src/app/agent0/page.tsx
+useReducer state machine: idle → playing → email_capture → polling → report_ready
+API calls via lib/api-client.ts (import existing types from types/api.ts)
+PostHog events: agent0_started, agent0_email_submitted, agent0_report_viewed
+
+FILE 4: frontend/src/components/agent0/QuestionCard.tsx
+(UI/UX Pro Max auto-active — Antigravity applies design tokens)
+Specs from PRD Section 8 wireframe: 4 radio-button style options,
+progress bar, Next button disabled until selection
+
+Antigravity: ensure FILE 3 types exactly match FILE 1 response schemas.
+
+2B. DNA Report Card + Share Page
+MANDATORY PREFIX HERE
+
+Generate:
+1. frontend/src/components/agent0/DNAReportCard.tsx
+   - Gradient header with archetype name
+   - Strengths (3 items), investor match badge, next steps
+   - Blurred overlay on deep content if !isLoggedIn
+   - Share: LinkedIn + Copy Link buttons
+
+2. frontend/src/components/agent0/ScoreMeter.tsx
+   - Vertical meter, fills bottom to top, animated
+   - Level labels change at Q5/Q9/Q13
+   - Archetype silhouette blurred after Q8
+
+3. frontend/src/app/dna/[session_id]/page.tsx
+   - Public shareable report page
+   - SSR: fetch /api/v1/agent0/share/{session_id} at build/request time
+   - Show full report if logged in, blurred deep section if not
+   - OG meta tags: archetype name + VenturePrep description (for LinkedIn share)
+
+Antigravity: read existing DNAReport type from types/api.ts and use it.
+
+Sprint 3 — Deck Studio (Weeks 7–9)
+3A. Deck Studio — Full Module
+MANDATORY PREFIX HERE
+PRD Sections 16 (deck tables), 19 (deck endpoints), 3 (DS-01 to DS-05 acceptance criteria) loaded.
+
+Generate the complete Deck Studio module — 5 files:
+
+FILE 1: backend/app/routers/decks.py
+- POST /api/v1/decks/upload: validate PDF, upload Supabase Storage, trigger analyse_deck_task
+- GET /api/v1/decks/{id}/analysis: return with slide_results expanded
+- POST /api/v1/decks/{id}/slides/{n}/fix: upsert fix_event, recalculate score
+- GET /api/v1/decks/: paginated list for founder
+
+FILE 2: backend/app/tasks/decks.py
+analyse_deck_task:
+- PyMuPDF page extraction
+- Claude per-slide analysis (verdict, screener_reaction, fixes)
+- Overall score calculation (Pass=10, Concern=5, Fail=0)
+- Pinecone upsert trigger
+- llm_usage_log entry
+
+FILE 3: frontend/src/app/deck/review/page.tsx
+- Auth guard, upload zone, slide cards, Supabase Realtime subscription
+- Responsive: sidebar on desktop, stacked on mobile
+
+FILE 4: frontend/src/components/deck/SlideCard.tsx
+- Verdict-coloured left border (green/amber/red)
+- Expandable fixes list, checkbox to mark fixed, Fixed badge
+
+FILE 5: frontend/src/components/deck/DeckUploadZone.tsx
+- Dashed border drop zone, drag-over states, upload progress, error state
+
+Antigravity: ensure FILE 3 imports and uses FILE 4 and 5 components correctly.
+Ensure analyse_deck_task in FILE 2 matches the deck_analyses schema in models/decks.py.
+
+Sprint 4 — Deck Build Mode (Weeks 10–13)
+MANDATORY PREFIX HERE
+
+Generate Deck Build mode — 4 files:
+
+FILE 1: backend/app/routers/decks.py (additions to existing file)
+POST /api/v1/decks/build/start → {session_id, status:&quot;generating&quot;}
+GET /api/v1/decks/build/{id}/slides → [{slide_id, type, content, accepted}]
+PUT /api/v1/decks/build/{id}/slides/{slide_id} → accept/reject/rewrite
+POST /api/v1/decks/build/{id}/export → triggers export_deck_task
+
+FILE 2: backend/app/tasks/deck_export.py
+export_deck_task:
+- Load all accepted slides
+- python-pptx: widescreen 13.33&quot;×7.5&quot;, brand colours per investor type
+- Upload PPTX to Supabase Storage, signed URL
+- Trigger analyse_deck_task on exported deck (auto-screen)
+
+FILE 3: frontend/src/app/deck/build/page.tsx
+3-step wizard:
+  Step 1: BusinessTypeSelector + InvestorTypeSelector components
+  Step 2: SlideElementEditor cards with accept/reject/rewrite
+  Step 3: Export + auto-screen status
+
+FILE 4: frontend/src/components/deck/SlideElementEditor.tsx
+- Accept/Edit/Rewrite buttons per element
+- Inline textarea for edit mode
+- Loading state for AI rewrite (max 10s)
+- Auto-save indicator (&quot;Saved 3s ago&quot;)
+
+Antigravity: export_deck_task must import python-pptx.
+BusinessTypeSelector must match the 8 types in PRD: SaaS/Tech, Marketplace,
+Fintech, Healthtech, Agritech, Edtech, Cleantech, Hardware
+
+Sprint 5 — Simulation Room (Weeks 14–17)
+MANDATORY PREFIX HERE
+
+Generate Simulation Room — 4 files:
+
+FILE 1: backend/app/routers/simulation.py
+POST /api/v1/simulation/session → persona config, return {session_id, persona}
+WebSocket /api/v1/simulation/ws/{id}?token={jwt}:
+- JWT auth on connect
+- Claude streaming with 3 difficulty system prompts
+- Hostile: interrupt pattern if answer quality &lt; threshold
+- Save all turns, trigger report on end_session
+
+FILE 2: backend/app/tasks/sessions.py (new)
+generate_simulation_report_task:
+- Load all turns
+- Claude analysis: score 8 dimensions (same as Voice dimensions)
+- Return strengths, improvements, overall_score
+
+FILE 3: frontend/src/app/simulation/page.tsx
+3 phases: PersonaSelector → Active WS session → Report
+WebSocket: reconnect up to 3 times, connection status dot
+Mobile: full-screen transcript, bottom bar
+
+FILE 4: frontend/src/components/simulation/PersonaSelector.tsx
+3 shadcn Select dropdowns (investor_type, difficulty, geography)
+Persona preview card below
+Hostile difficulty: amber warning badge
+&quot;Start Session&quot; disabled until all 3 selected
+
+Antigravity: useWebSocket hook should be extracted to hooks/useWebSocket.ts
+and reused by Voice and Video modules (they have the same WS pattern).
+
+Sprint 6 — Voice Analysis (Weeks 18–20)
+MANDATORY PREFIX HERE
+
+Generate Voice Analysis module — 3 files:
+
+FILE 1: backend/app/routers/voice.py
+POST /api/v1/voice/session → Deepgram token + session_id
+WebSocket /api/v1/voice/ws/{id}?token={jwt}:
+- Proxy audio to Deepgram
+- Every 10s of speech: Claude scores 8 dimensions, generates hint
+- Send {type:&quot;scores&quot;, dimensions:{}} and {type:&quot;hint&quot;, text, hintType}
+- On end: trigger generate_voice_report_task
+
+FILE 2: frontend/src/app/voice/page.tsx
+3 phases: Setup (consent banner + instructions) → Active session → Report
+Desktop: 2/3 video area + 1/3 hint sidebar
+Mobile: full-screen + bottom sheet for hints (Sheet component)
+Deepgram: use browser MediaDevices.getUserMedia() for audio capture
+VoiceDimensionRadar and HintBar from components/voice/
+
+FILE 3: frontend/src/components/voice/ (multiple components)
+VoiceDimensionRadar.tsx: Recharts RadarChart, 8 dimensions, brand-primary fill
+HintBar.tsx: slide-in sidebar/drawer with hint history
+VoiceSessionControls.tsx: Start/Stop button, recording indicator (pulsing red dot),
+  timer display, connection status
+
+Antigravity: reuse useWebSocket hook from hooks/useWebSocket.ts (created in Sprint 5).
+Mobile consent banner must match the privacy spec from PRD Section 22.
+
+Sprint 7 — Video Analysis (Weeks 21–24)
+MANDATORY PREFIX HERE
+
+Generate Video Analysis module — 3 files:
+
+FILE 1: backend/app/routers/video.py
+POST /api/v1/video/session → {session_id, deepgram_token}
+POST /api/v1/video/{id}/landmarks — receives batched landmark data from MediaPipe
+  Body: {landmarks_json: LandmarkBatch, timestamp_ms: int}
+  Real-time scoring of 6 dimensions: Eye Contact, Posture, Hand Gestures,
+    Facial Expression, Head Movement, Energy Level
+  Returns: {dimension_scores: dict}
+WebSocket for audio only (same Deepgram proxy as Voice)
+POST /api/v1/video/{id}/end → trigger generate_video_report_task
+
+FILE 2: frontend/src/app/video/page.tsx
+MediaPipe integration:
+- Load MediaPipe Holistic from CDN in Web Worker (not main thread)
+- Process frame every 100ms
+- Send landmark batch to POST /api/v1/video/{id}/landmarks
+- Display scores via VideoDimensionScorecard component
+Mobile degradation: if MediaPipe not available or mobile browser,
+  show message: &quot;Video analysis works best on desktop Chrome or Edge&quot;
+Consent banner (from PRD Section 22) before camera access
+
+FILE 3: frontend/src/components/video/ (multiple)
+VideoDimensionScorecard.tsx: 6 animated bars, updates every 2s
+VideoControls.tsx: Start/Stop, camera preview (small inset), recording indicator
+
+Antigravity: MediaPipe must run in a Web Worker — not the main thread.
+This is a PRD requirement (Section 18). Generate the worker file at
+frontend/src/workers/mediapipe-worker.ts
+
+Sprint 8 — Investor Database (Weeks 25–27)
+MANDATORY PREFIX HERE
+
+Generate Investor Database module — 4 files:
+
+FILE 1: backend/app/routers/listings.py
+GET /api/v1/listings (PUBLIC, paginated, filtered)
+GET /api/v1/listings/search (Pinecone semantic, optional JWT)
+GET /api/v1/listings/recommended (Pinecone, JWT required)
+GET /api/v1/listings/{id} (PUBLIC, full detail)
+Admin CRUD in /admin router
+
+FILE 2: backend/app/tasks/listings.py
+scrape_investor_listings: httpx + BeautifulSoup scraper for VC4A, AfDB, TEF
+  AI verify with Claude, add to listing_queue
+check_listing_deadlines: close expired listings
+upsert_listing_to_pinecone: OpenAI embed + Pinecone upsert
+
+FILE 3: frontend/src/app/investor/page.tsx
+5 tabs (All/VC/Angel/DFI/Grant/Accelerator) — shadcn Tabs
+Search bar using Command component (Pinecone semantic)
+Filter row: Sector, Geography, Status selects
+Top section: &quot;Recommended for you&quot; (Pinecone-matched, JWT required)
+ListingCard grid (2 cols mobile, 3 cols desktop)
+Verified badges: AI (blue) + Human (green)
+
+FILE 4: frontend/src/components/investor/ListingCard.tsx
+Amount range, deadline chip (red if &lt;7 days), sector tags,
+geography chips, &quot;View Details&quot; button, verification badges
+
+Antigravity: ListingCard must use InvestorListing type from types/api.ts.
+The recommended section should gracefully hide if user is not logged in.
+
+Sprint 9 — Advisor Portal (Weeks 28–32)
+MANDATORY PREFIX HERE
+
+Generate Advisor Portal module — 5 files:
+
+FILE 1: backend/app/routers/advisor.py
+Full CRUD: directory, apply, request, accept, deliver, complete
+Stripe PaymentIntent on request creation
+Celery task trigger on completion (process_advisor_payout_task)
+
+FILE 2: backend/app/tasks/advisor.py
+process_advisor_payout_task: Stripe Connect transfer to advisor
+detect_overdue_jobs: flag jobs past turnaround time, notify admin
+
+FILE 3: frontend/src/app/advisor/page.tsx
+Tabbed: Directory | My Requests | Earnings (advisor only)
+Directory: AdvisorCard grid, filter by expertise/price
+My Requests: RequestStatusCard list with status badges
+Earnings: payout history table (advisor only)
+
+FILE 4: frontend/src/components/advisor/AdvisorCard.tsx
+Avatar, name, verification badge, expertise chips,
+prices row, response time, rating stars, Request button
+
+FILE 5: frontend/src/components/advisor/AdvisorApplicationForm.tsx
+Multi-step form: Bio → Expertise → LinkedIn/Portfolio → Submit
+shadcn Form with react-hook-form
+Validate: LinkedIn URL format, bio min 100 chars
+
+Antigravity: Application form POST /api/v1/advisor/apply is PUBLIC.
+Director cards must show Stripe pricing in USD.
+The earnings tab must only render if useAuth().user.role === &apos;advisor&apos;
+
+Sprint 10 — Prompt Library (Weeks 33–35)
+MANDATORY PREFIX HERE
+
+Generate Prompt Library module — 3 files:
+
+FILE 1: backend/app/routers/prompts.py + backend/app/tasks/prompts.py
+Endpoints: paginated list, semantic search, log usage
+Tasks: scrape prompts, AI-score quality, queue for approval, upsert to Pinecone
+
+FILE 2: frontend/src/app/prompts/page.tsx
+Layout: Command search bar at top (semantic via Pinecone)
+Category filter tabs: Fundraising / Deck Building / Strategy / Operations
+Prompt card grid: 1-col mobile, 2-col tablet, 3-col desktop
+Copy to clipboard with &quot;Copied!&quot; confirmation
+&quot;Open in Chat&quot; hover action (links to /simulation with prompt pre-loaded)
+
+FILE 3: frontend/src/components/prompts/PromptCard.tsx
+Category colour-coded left border (Fundraising=#0F6E56, Deck=#1A3A5C, etc.)
+Title, description (line-clamp-2), usage count
+Copy button with check icon confirmation
+Expanded view: full prompt_text in monospace block
+
+Antigravity: usage_count must increment via POST /api/v1/prompts/{id}/use
+The &quot;Open in Chat&quot; feature should link to /simulation?prompt_id={id}
+and the simulation page should pre-populate the first message if prompt_id
+is in the query string.
+
+Sprint 11 — Admin Portal + Launch (Weeks 36–40)
+MANDATORY PREFIX HERE
+
+Generate Admin Portal — 5 files:
+
+FILE 1: backend/app/routers/admin.py
+Stats materialised view, user management, impersonation (audit logged),
+listings queue approval, advisor application review/approve/reject,
+advisor job reassignment, advisor_applications table queries
+
+FILE 2: frontend/src/app/admin/page.tsx
+Admin-only guard: redirect if role !== admin
+Tab layout:
+  Overview: StatCard grid (8 KPIs), active users chart
+  Users: searchable table, impersonate button
+  Listings: pending queue approval table with bulk approve
+  Advisors: advisor applications (pending/approved/rejected tabs)
+  Jobs: overdue jobs list with reassign button
+  Prompts: prompt approval queue
+
+FILE 3: frontend/src/components/admin/StatCard.tsx
+Icon, large value, label, trend indicator (TrendingUp/Down)
+Skeleton loader matching shape
+
+FILE 4: frontend/src/components/admin/ApplicationReviewCard.tsx
+Advisor application: full_name, bio, LinkedIn link, expertise list
+Approve button (green) + Reject button (red, requires reason)
+Status badge: Pending/Approved/Rejected
+
+FILE 5: backend/app/routers/account.py (separate file)
+DELETE /api/v1/account/delete:
+- Delete all founder data (cascading)
+- Anonymise agent0_sessions (remove email)
+- Cancel Stripe subscription
+- Log to admin_audit_log
+
+Antigravity: admin routes ALL require require_admin dependency from auth.py.
+Cross-reference the existing admin_audit_log model in models/platform.py
+and ensure every admin action is logged.
+
+SECTION 4 — DATABASE — ANTIGRAVITY MIGRATION WORKFLOW
+
+4.1 Generate Alembic Migration with Antigravity
+MANDATORY PREFIX HERE
+
+Generate the complete Alembic setup for VenturePrep.
+Read the 9 model files in backend/app/models/ (already generated in Sprint 1).
+
+Generate:
+1. alembic.ini — points to DATABASE_URL from environment
+2. alembic/env.py — async SQLAlchemy support:
+   - Import all models from app.models (import all 9 model files)
+   - Use AsyncEngine with run_sync for migrations
+   - target_metadata = Base.metadata
+
+3. alembic/versions/001_initial_schema.py
+   - Create all 24 tables in correct dependency order
+   - All FK constraints with CASCADE where appropriate
+   - All FK indexes
+   - Seed data: insert reference rows for sectors, stages,
+     investor_types, service_types, countries, archetypes,
+     prompt_categories (4 rows: fundraising, deck, strategy, operations)
+
+Run with: docker compose exec web alembic upgrade head
+
+4.2 Supabase Row Level Security
+MANDATORY PREFIX HERE
+
+Generate a SQL migration file for Row Level Security.
+Run this in Supabase SQL Editor after the main migration:
+
+Enable RLS on all user-data tables:
+founder_profiles, deck_uploads, deck_analyses, deck_build_sessions,
+simulation_sessions, voice_sessions, video_sessions,
+advisor_requests, advisor_messages, prompt_sessions
+
+Policy pattern for each: user can only see/modify their own rows
+using auth.uid()::uuid comparison.
+
+Admin exception: policies allow bypass if JWT contains role=admin.
+
+Also generate the admin_stats materialised view:
+CREATE MATERIALIZED VIEW admin_stats AS
+SELECT
+  COUNT(DISTINCT fp.id) as total_founders,
+  COUNT(DISTINCT da.id) as total_decks_analysed,
+  COUNT(DISTINCT ss.id) as total_simulations,
+  AVG(fp.readiness_score) as avg_readiness_score,
+  SUM(lu.cost_usd) FILTER (WHERE lu.created_at &gt; now() - interval &apos;30 days&apos;) as llm_cost_this_month_usd,
+  COUNT(DISTINCT u.id) FILTER (WHERE u.created_at &gt; now() - interval &apos;7 days&apos;) as active_users_7d
+FROM founder_profiles fp
+LEFT JOIN deck_analyses da ON da.founder_id = fp.id
+LEFT JOIN simulation_sessions ss ON ss.founder_id = fp.id
+LEFT JOIN llm_usage_log lu ON lu.founder_id = fp.id
+LEFT JOIN users u ON u.id = fp.user_id;
+
+CREATE UNIQUE INDEX ON admin_stats(total_founders);
+-- Refresh: REFRESH MATERIALIZED VIEW CONCURRENTLY admin_stats;
+
+SECTION 5 — LLM KEYS &amp; API CONNECTIONS
+
+KEY MANAGEMENT RULE FOR ANTIGRAVITY
+Antigravity reads your .env.example. Once you fill in .env (which is gitignored), Antigravity&apos;s generated code will use the correct variable names automatically because it read .env.example during project setup. Never paste actual API keys into any prompt.
+
+5.1 Validate Keys with Generated Script
+MANDATORY PREFIX HERE
+
+Generate backend/scripts/validate_keys.py that tests all 10 API keys:
+
+1. Anthropic: 10-token completion with claude-3-5-sonnet-20241022
+2. OpenAI: text-embedding-3-small embedding, verify dimension=1536
+3. Pinecone: list indexes, verify prompts-index, listings-index, decks-index exist
+4. Deepgram: list projects via Deepgram Management API
+5. Supabase: test connection via supabase-py client
+6. Stripe: list test mode products
+7. Resend: send test email to admin address from settings
+8. Sentry: capture_message(&quot;Key validation test&quot;) then verify in dashboard manually
+9. PostHog: capture(&quot;key_validation_test&quot;) event
+10. Redis: ping via celery_app.control.ping()
+
+Print PASS/FAIL per key. Exit code 0 if all pass, 1 if any fail.
+Run with: docker compose exec web python scripts/validate_keys.py
+
+5.2 Pinecone Index Creation
+MANDATORY PREFIX HERE
+
+Generate backend/scripts/setup_pinecone.py:
+Create 3 indexes with namespace-per-environment strategy:
+  prompts-index: dimension=1536, metric=cosine
+  listings-index: dimension=1536, metric=cosine
+  decks-index: dimension=1536, metric=cosine
+
+After creation, create empty namespace entries for dev/staging/prod.
+Print confirmation for each index.
+
+Run with: docker compose exec web python scripts/setup_pinecone.py
+
+SECTION 6 — TESTING PROTOCOL — ANTIGRAVITY PATHWAY
+
+6.1 Generate Test Files with Antigravity
+MANDATORY PREFIX HERE
+
+Generate the complete test suite scaffolding for VenturePrep.
+Read all backend routers (backend/app/routers/) and generate tests.
+
+backend/tests/
+  conftest.py: pytest fixtures — async test client, test DB, mock auth tokens
+  api/
+    test_agent0.py: all 4 endpoints, session flow, report generation
+    test_decks.py: upload, analysis retrieval, fix tracking
+    test_simulation.py: session creation, WS message exchange
+    test_voice.py: session creation, WS audio proxy
+    test_listings.py: pagination, search, filters
+    test_advisor.py: directory, apply, request, accept, deliver flow
+    test_prompts.py: list, search, use
+    test_admin.py: stats, user list, listing approval
+  tasks/
+    test_analyse_deck_task.py: mock Claude API, verify score calculation
+    test_generate_dna_report_task.py: mock Claude API, verify archetype
+
+Test standards:
+- Each endpoint tested: success case + 401 + 403 + 422 (invalid input) + 404
+- Celery tasks: mock all external API calls
+- All tests must pass with: pytest backend/tests/ -v
+
+6.2 Playwright E2E Tests
+MANDATORY PREFIX HERE
+
+Generate frontend/tests/e2e/ Playwright test files:
+
+test_agent0_flow.spec.ts:
+- Visit /, click &quot;Discover Your Founder DNA&quot;
+- Answer all 16 questions (use test fixture answers)
+- Submit email, wait for report (poll until visible, max 90s)
+- Verify archetype card visible
+
+test_deck_upload.spec.ts:
+- Login as test founder
+- Navigate to /deck/review
+- Upload test PDF (from fixtures/test_deck.pdf)
+- Wait for analysis (Supabase Realtime or poll, max 120s)
+- Verify at least one SlideCard visible with Pass/Concern/Fail badge
+
+test_simulation_session.spec.ts:
+- Login, navigate to /simulation
+- Select persona config
+- Send one message, verify persona response received
+- Click End Session, verify report visible
+
+test_admin_stats.spec.ts:
+- Login as admin
+- Navigate to /admin
+- Verify StatCard components loaded with non-zero values
+
+Run with: pnpm playwright test
+
+SECTION 7 — DEPLOYMENT — ANTIGRAVITY PATHWAY
+
+7.1 Generate Deployment Configs
+MANDATORY PREFIX HERE
+
+Generate all deployment configuration files:
+
+1. backend/Dockerfile:
+   FROM python:3.11-slim
+   Install requirements.txt
+   CMD depends on SERVICE_TYPE env var:
+     web: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+     worker: celery -A app.celery_app worker --loglevel=info --concurrency=4
+     beat: celery -A app.celery_app beat --loglevel=info
+
+2. .github/workflows/test.yml
+   Backend tests: pytest with postgres + redis services
+   Frontend tests: pnpm build (type check) + pnpm lint
+
+3. .github/workflows/deploy-staging.yml
+   Push to main: Railway deploy (RAILWAY_TOKEN) + Vercel deploy (VERCEL_TOKEN)
+   Post-deploy: alembic upgrade head on staging DB
+   Post-deploy: Playwright smoke tests
+
+4. .github/workflows/deploy-prod.yml
+   Push tag v*.*.* + manual approval
+   Railway + Vercel production deploy
+   Full migration + seed check
+   Notify Slack DEPLOYMENT_WEBHOOK
+
+5. Railway service config (railway.json):
+   Three services: web, celery-worker, celery-beat
+   Each uses the same Dockerfile with different SERVICE_TYPE env var
+   Shared: PostgreSQL + Redis as Railway plugins
+
+SECTION 8 — SELF-AUDIT — ANTIGRAVITY PATHWAY COVERAGE
+
+PRD Requirement
+Antigravity Coverage
+Gap / Note
+All 9 modules — backend + frontend
+FULL — generates pairs together
+Strongest tool for connected pairs
+24 tables via Alembic
+FULL — reads model files auto
+Run seed script after migration
+Celery + Redis (5 tasks, 4 Beat jobs)
+FULL — celery_app.py beat schedule
+Monitor via Celery Flower
+UI/UX Pro Max design quality
+FULL — skill auto-activates
+Best design quality of the 3 tools
+WebSocket (Simulation, Voice, Video)
+FULL — WS handlers generated
+useWebSocket hook reused across modules
+58 API endpoints
+FULL — all routers generated
+Cross-referenced with existing models
+Pinecone (3 indexes, 3 modules)
+FULL — embed + query in tasks
+Create indexes via setup_pinecone.py first
+i18n (next-i18next)
+FULL — configured Sprint 1
+All UI strings in public/locales/en/
+WCAG 2.1 AA
+FULL — via UI/UX Pro Max skill
+Skill enforces focus-visible + contrast + 44px
+PostHog instrumentation
+PARTIAL — skeleton only
+Add posthog.capture() per module manually
+Data privacy (consent, deletion)
+FULL — consent banners + delete endpoint
+KDPA/NDPA aligned from PRD Section 22
+Stripe (subscriptions + payouts)
+FULL — PaymentIntent + Connect transfer
+Test with Stripe test keys first
+E2E tests (Playwright)
+FULL — generated in Section 6
+Run before every production deploy
+Mobile responsive (all 9 modules)
+FULL — UI/UX Pro Max enforces breakpoints
+Test at 375px, 768px, 1280px
+
+
+
+--- CONTENT OF c:\Users\Admin\Documents\VprepAnti\VenturePrep_PRD_v1.5.docx ---
+VENTUREPREP
+Product Requirements Document  —  Version 1.5
+Final PRD: Architecture + Design System + UI/UX + APIs + Testing + Privacy + GTM + Growth
+
+Version
+1.5 — All 12 v1.4 gaps closed. Celery restored. shadcn/ui design system. UI/UX Pro Max integrated. Full mobile strategy. Privacy. Notifications. i18n. Readiness score formula. Advisor onboarding. AI coding tool protocol.
+PRD grade
+A — complete product requirements document suitable for solo developer end-to-end build
+Backend
+Python FastAPI + Celery + Redis on Railway/Render
+Frontend
+Next.js 14 + shadcn/ui + Tailwind CSS. Fully mobile-responsive.
+UI/UX skill
+UI/UX Pro Max integrated — 57 styles, 95 palettes, 56 font pairings, UX guidelines
+Design system
+VenturePrep Design System: tokens, components, states, breakpoints. shadcn/ui base.
+Mobile
+All 9 modules fully responsive. Voice/Video graceful mobile degradation documented.
+Privacy
+KDPA/NDPA-aligned: consent at signup, retention schedules, deletion endpoint
+i18n
+next-i18next configured Sprint 1. English only active. French/Swahili expansion-ready.
+Readiness score
+Deck 50% + Simulation 20% + Voice 15% + Video 15%. Agent 0 = DNA only, no score weight.
+Notifications
+Toast (real-time) + Bell icon with history dropdown
+API versioning
+All 58 endpoints prefixed /api/v1/
+Advisor onboarding
+Web form application → admin reviews → admin approves → advisor account created
+
+Table of contents
+PART A — PRODUCT REQUIREMENTS
+1.   Product vision, north star, and design philosophy
+2.   User types and personas
+3.   User stories and acceptance criteria
+4.   Success metrics per module
+5.   Readiness score formula
+ 
+PART B — DESIGN SYSTEM AND UI/UX
+6.   VenturePrep Design System
+7.   UI/UX Pro Max skill — how to use with this platform
+8.   Screen-by-screen wireframe descriptions
+9.   Component states (default, hover, focus, error, disabled, loading)
+10. Mobile and responsive strategy
+11. Notification system design
+12. Error states and edge cases
+13. Accessibility (WCAG 2.1 AA)
+ 
+PART C — TECHNICAL ARCHITECTURE
+14. Complete tech stack v1.5
+15. Celery vs Lambda — final decision and rationale
+16. PostgreSQL schema (24 tables)
+17. Pinecone vector indexes
+18. FastAPI service architecture
+19. Complete API reference — all 58 endpoints (/api/v1/)
+20. Frontend-backend integration contract
+21. i18n strategy
+22. Data privacy and compliance
+23. Billing edge cases
+ 
+PART D — DEVELOPMENT
+24. Codebase file structure tree
+25. Celery and APScheduler job map
+26. Self-test and stress-test strategy
+27. AI coding tool protocol (Emergent, Antigravity, v0)
+28. Risk register (all resolved)
+ 
+PART E — MODULES
+29. All 9 modules — summary with PostHog events
+30. Advisor onboarding flow
+ 
+PART F — GO TO MARKET AND GROWTH
+31. Security
+32. Analytics stack (PostHog)
+33. GTM — launch and first 90 days
+34. Retention playbook
+35. Growth strategy
+36. Distribution — communities and partnerships
+37. Build sequence — sprints 1 through 11
+
+PART A — PRODUCT REQUIREMENTS
+
+1. Product vision, north star, and design philosophy
+VenturePrep prepares African founders to raise capital by making them fundable before they speak to an investor. It does not connect founders to investors — it closes the gap between a promising startup and a capital-ready one through AI-powered preparation across eight modules.
+
+&quot;Percentage of VenturePrep founders who reach a readiness score of 70+ within 90 days of first session.&quot; Secondary: number of platform-prepared decks that advance past first-pass investor screening.
+
+Design philosophy — five principles
+Principle
+What it means
+How it shows in the UI
+Preparation over connection
+We make founders ready, not introduce them to investors
+No &quot;connect with investor&quot; button anywhere. Every CTA is about improving the founder.
+Honesty over flattery
+The platform tells founders what investors actually say
+Fail verdicts are shown clearly. Readiness scores are not inflated. Blind spots named directly.
+Africa-first
+Every example, persona, and prompt is calibrated for the African context
+Currency in USD/KES/NGN. Investor names are African-active funds. Scenarios reference Nairobi, Lagos, Accra.
+Progressive engagement
+Each module leads naturally to the next
+Agent 0 ends with a &quot;next step&quot; prescription. Deck analysis ends with a simulation CTA. Each module surfaces the next.
+Trust through transparency
+Verification badges, source citations, honest scores build credibility
+AI-verified vs Human-verified badges. Source URLs shown. Score formula documented and visible to founders.
+
+2. User types and personas
+User type
+Primary goal
+Pain point solved
+Founder (primary)
+Get investment-ready and raise capital
+Does not know what investors want. Cannot afford a consultant. Has been rejected without explanation.
+Advisor
+Earn income helping founders with documents and financial models
+No platform to manage advisory work and get paid reliably.
+Admin
+Keep the platform running, content accurate, advisors accountable
+No single dashboard to manage all platform activity.
+
+Founder primary persona — Amara
+Name / archetype
+Amara — the African impact founder
+Age
+25 to 42
+Location
+Nairobi, Lagos, Accra, Kampala, Dar es Salaam
+Stage
+Pre-seed to Series A
+Device
+Mobile-first Android. Data-conscious. Uses WiFi when available.
+Technical skill
+Intermediate — comfortable with web apps, not a developer
+Frustration
+Has pitched twice and been rejected without understanding why
+Goal
+Reach 75+ readiness score and submit a deck to 3 investors within 90 days
+Language
+English (primary). French or Swahili optional in future.
+
+3. User stories and acceptance criteria
+Agent 0 — Founder Assessment Game
+ID
+User story
+Acceptance criteria
+Priority
+A0-01
+As a first-time visitor I want to understand VenturePrep without signing up
+Homepage loads &lt; 2s. Value prop above fold. Single CTA. No login required to start.
+P0
+A0-02
+As a founder playing the game I want to see my score progress after each answer
+Score meter animates after each answer. Level label updates at Q5, Q9, Q13. Archetype silhouette appears blurred after Q8.
+P0
+A0-03
+As a founder who finished all 16 questions I want to give my email to receive my DNA report
+Email input appears after Q16. On submit: report shown immediately AND emailed within 60 seconds.
+P0
+A0-04
+As a founder who received my report I want to share my archetype on LinkedIn
+Share button generates 1200x630px card. Pre-filled LinkedIn text. Public URL at /dna/{session_id}.
+P1
+A0-05
+As a returning founder I want my DNA report accessible later
+Report accessible at /dna/{session_id} indefinitely. No login required to view basic archetype.
+P1
+
+Deck Studio
+ID
+User story
+Acceptance criteria
+Priority
+DS-01
+As a founder I want to upload my deck and get a slide-by-slide analysis
+PDF max 50MB. Processing completes &lt; 90 seconds. Each slide shows verdict, reaction, and specific fixes.
+P0
+DS-02
+As a founder I want to mark slides as fixed and track my improvement
+Checkbox per slide. Readiness score recalculates in real time on Supabase Realtime.
+P0
+DS-03
+As a founder without a deck I want to build one with AI assistance
+Business type (8) + investor type (6) selection. Slide structure generated &lt; 5 seconds.
+P0
+DS-04
+As a founder building a deck I want to accept/reject each AI element
+Per-element accept/reject/rewrite. AI rewrites &lt; 10 seconds. Session auto-saved every 30 seconds.
+P0
+DS-05
+As a founder who finished building I want to download my deck as .pptx
+Export &lt; 30 seconds. Professional formatting. Auto-screened immediately after download.
+P0
+
+Simulation, Voice, Video
+ID
+User story
+Acceptance criteria
+Priority
+SIM-01
+As a founder I want to choose a persona and practice an investor interview
+Investor type, difficulty, geography all selectable. Session starts &lt; 3 seconds.
+P0
+SIM-02
+As a founder I want the persona to react naturally including interrupting on Hostile
+Hostile: interrupts within 1.5 seconds if answer quality below threshold.
+P0
+VO-01
+As a founder I want real-time coaching on my voice during a pitch
+Deepgram ASR. Hints appear in sidebar within 3 seconds of speaking. Eight dimensions scored.
+P0
+VID-01
+As a founder I want real-time body language scoring while I pitch
+MediaPipe runs in browser. Six dimensions. Sidebar updates every 2 seconds.
+P0
+VID-02
+As a founder I want my video session to be private by default
+No video stored unless I explicitly opt in. Landmark data only transmitted (not raw video).
+P0
+
+Investor Database
+ID
+User story
+Acceptance criteria
+Priority
+INV-01
+As a founder I want to browse funding opportunities relevant to my sector and stage
+Five tabs. Filter by sector, geography, status. All 8 fields visible per listing.
+P0
+INV-02
+As a founder I want to see which listings are verified
+AI-verified badge (blue) and Human-verified badge (green) shown on each listing card.
+P0
+INV-03
+As a founder I want personalised funding recommendations
+Recommended section shows top 10 Pinecone-matched listings for my profile above the main feed.
+P1
+
+Advisor Portal and Prompt Library
+ID
+User story
+Acceptance criteria
+Priority
+ADV-01
+As a founder I want to submit my deck for human expert review
+Multi-file upload. Description field. Service type selection. Submit triggers Stripe payment on acceptance.
+P0
+ADV-02
+As an advisor I want to receive and manage jobs from founders
+Incoming queue. Accept/decline with turnaround and price. Messaging thread per job. Delivery upload.
+P0
+PL-01
+As a founder I want to find and use prompts relevant to my business task
+Category tabs. Keyword search. Copy or Open in Chat. Semantic search via Pinecone.
+P0
+PL-02
+As a founder I want to open a prompt directly in VenturePrep AI chat
+Click Open in Chat: prompt pre-loaded in chat with bracketed variables highlighted.
+P0
+
+Admin Portal
+ID
+User story
+Acceptance criteria
+Priority
+ADM-01
+As an admin I want to see all platform statistics in one dashboard
+Dashboard loads &lt; 3 seconds. Shows user counts, LLM cost by module, advisor job status.
+P0
+ADM-02
+As an admin I want to approve scraped listings in bulk
+Bulk-approve per category with one click. Individual approve/reject with reason. Goes live immediately.
+P0
+ADM-03
+As an admin I want to trigger advisor reassignment when a job is overdue
+Top 3 advisors suggested. Admin selects and confirms. Founder and new advisor notified &lt; 60 seconds.
+P0
+ADM-04
+As an admin I want to approve or reject advisor applications
+Application queue in admin portal. Admin reviews web form submission, approves or rejects with reason. Applicant notified by email.
+P0
+
+4. Success metrics per module
+Module
+Primary success metric
+Target at 6 months
+Agent 0
+Email capture rate of sessions that reach Q16
+Above 60%
+Deck Review
+Founders who fix at least 3 slides after analysis
+Above 50%
+Deck Build
+Completion rate: started build to downloaded .pptx
+Above 40%
+Simulation
+Session completion rate
+Above 70%
+Voice Analysis
+Session completion rate
+Above 65%
+Video Analysis
+Session start rate among Pro users
+Above 40%
+Investor Database
+Weekly active users as % of registered founders
+Above 30%
+Advisor Portal
+Advisor response rate within 48 hours
+Above 80%
+Prompt Library
+Prompts used per active founder per week
+Above 3
+Admin Portal
+Admin time to approve a listing batch
+Under 5 minutes
+
+5. Readiness score formula
+Agent 0 generates a Founder DNA profile — it does not contribute to the readiness score. The readiness score is a measure of investor-presentation quality across four active modules.
+
+Score = (Deck score x 0.50) + (Simulation score x 0.20) + (Voice score x 0.15) + (Video score x 0.15)
+
+Module
+Weight
+Score when module not yet used
+Deck Studio
+50%
+0 — score is 0 until first deck is uploaded and analysed
+Investor Simulation
+20%
+0 — score is 0 until first simulation session is completed
+Voice Analysis
+15%
+0 — score is 0 until first voice session is completed
+Video Analysis
+15%
+0 — score is 0 until first video session is completed
+
+Score computation details
+Deck score: computed as (resolved_slides / total_slides) x 100, weighted by verdict severity. Fail unresolved = -3pts per slide, Concern unresolved = -1pt per slide. Maximum 100.
+Simulation score: average post-session verdict score across all sessions. Components: Opening clarity (25%), Depth under pressure (25%), Recovery from pushback (25%), Adaptability (25%).
+Voice score: average post-session dimension score. Eight dimensions weighted equally.
+Video score: average post-session dimension score. Six dimensions weighted equally.
+Computed by readiness_service.py. Written to readiness_score_history on every module completion. Supabase Realtime pushes update to founder dashboard.
+Visible to: the founder (always) and any advisor who has received a job submission from that founder.
+
+PART B — DESIGN SYSTEM AND UI/UX
+
+6. VenturePrep Design System
+DESIGN SYSTEM  shadcn/ui as the component base. Tailwind CSS for all styling. Tokens defined once in tailwind.config.ts.
+
+Colour tokens
+Token
+Hex value
+Usage
+Tailwind class
+brand-primary
+0F6E56
+Primary CTAs, active nav items, key headings
+text-teal-700 / bg-teal-700
+brand-secondary
+1D9E75
+Hover states on primary, score progress bars
+text-teal-600
+brand-accent
+D5EEF1
+Light backgrounds, info cards, score panels
+bg-teal-50
+text-primary
+0D1117
+Body text, headings
+text-gray-950
+text-secondary
+444441
+Secondary body, labels
+text-gray-700
+text-muted
+888780
+Placeholder text, disabled labels
+text-gray-500
+surface-base
+FFFFFF
+Page background, card background
+bg-white
+surface-raised
+F1EFE8
+Sidebar, secondary panels
+bg-gray-50
+border-default
+DDDDDD
+All card and input borders
+border-gray-200
+status-pass
+166534
+Pass verdict badge, success toast
+text-green-800 / bg-green-50
+status-concern
+B45309
+Concern verdict badge, warning toast
+text-amber-700 / bg-amber-50
+status-fail
+A32D2D
+Fail verdict badge, error toast, destructive actions
+text-red-800 / bg-red-50
+status-info
+185FA5
+Info notifications, AI-verified badge
+text-blue-700 / bg-blue-50
+score-low
+A32D2D
+Score below 40
+text-red-800
+score-mid
+B45309
+Score 40-69
+text-amber-700
+score-high
+166534
+Score 70-84
+text-green-700
+score-ready
+0F6E56
+Score 85+
+text-teal-700
+
+Typography scale
+Element
+Font
+Size
+Weight
+Display (hero heading)
+Space Grotesk
+48px / 3rem
+700 Bold
+H1 (page title)
+Space Grotesk
+36px / 2.25rem
+700 Bold
+H2 (section heading)
+Space Grotesk
+28px / 1.75rem
+600 SemiBold
+H3 (card heading)
+Space Grotesk
+22px / 1.375rem
+600 SemiBold
+H4 (label heading)
+Inter
+18px / 1.125rem
+500 Medium
+Body large
+Inter
+17px / 1.0625rem
+400 Regular
+Body default
+Inter
+15px / 0.9375rem
+400 Regular
+Body small
+Inter
+13px / 0.8125rem
+400 Regular
+Caption
+Inter
+12px / 0.75rem
+400 Regular. Color: text-muted
+Code / mono
+JetBrains Mono
+14px / 0.875rem
+400 Regular. Used for prompt text display
+Button label
+Inter
+15px / 0.9375rem
+500 Medium
+
+Spacing scale (Tailwind)
+Base unit: 4px. All spacing uses multiples of 4. Section padding: 64px (p-16). Card padding: 24px (p-6). Input padding: 12px horizontal, 10px vertical. Component gap: 16px (gap-4). Section gap: 48px (gap-12).
+
+Border radius
+Cards: rounded-xl (12px). Buttons: rounded-lg (8px). Inputs: rounded-md (6px). Badges: rounded-full. Modal: rounded-2xl (16px).
+
+Shadow scale
+Card default: shadow-sm. Card hover: shadow-md. Modal overlay: shadow-xl. Floating elements (dropdown, toast): shadow-lg. No shadow on buttons — use background colour change for hover state.
+
+Core shadcn/ui components used
+Component
+Used in
+Key customisation
+Button
+All modules. Four variants: default (teal), outline, ghost, destructive.
+Default: bg-brand-primary text-white hover:opacity-90
+Card
+Listing cards, slide result cards, prompt cards, advisor cards
+border-border-default shadow-sm hover:shadow-md transition-shadow
+Badge
+Verdict badges (Pass/Concern/Fail), verification badges, status badges
+Colour mapped to status tokens above
+Dialog / Modal
+Confirmation dialogs, prompt preview, deck build export confirm
+Max-width 560px on mobile, 640px desktop
+Progress
+Score meter in Agent 0, readiness score bar
+Animated. Colour changes at score thresholds using CSS variable
+Tabs
+Investor Database category tabs, Admin content tabs
+Horizontal scrollable on mobile
+Toast
+Real-time notifications: analysis complete, fix saved, message received
+Appear bottom-right desktop, bottom-center mobile. 4 second auto-dismiss.
+Sheet / Drawer
+Mobile navigation, hint sidebar on mobile voice/video sessions
+Full-height on mobile, 380px wide on desktop
+Skeleton
+Loading state for all data-fetching components
+Matches exact shape of the loaded content
+Command
+Prompt Library search, Admin user search
+Cmdk-based. Pinecone semantic results integrated.
+
+7. UI/UX Pro Max skill — how to use with this platform
+UI/UX PRO MAX  35,600 GitHub stars. 57 UI styles. 95 colour palettes. 56 font pairings. 8 tech stacks including Next.js and Tailwind. Compatible with Antigravity, Cursor, Windsurf, Claude Code.
+
+UI/UX Pro Max is a design intelligence skill that provides AI coding tools with specific design recommendations — colours, fonts, layouts, UX rules — rather than letting them generate generic UI. For VenturePrep, it is the primary design reference when prompting Emergent, Antigravity, or v0.
+
+What UI/UX Pro Max provides
+Database
+Count
+How used for VenturePrep
+UI styles
+57 named styles (Glassmorphism, Neumorphism, Minimalism, Brutalism, Aurora UI, etc.)
+VenturePrep uses Minimalism with Warm Accents — documented in style guide below
+Colour palettes
+95 product-specific palettes (SaaS, Fintech, Healthcare, etc.)
+VenturePrep selects the SaaS palette as base, overridden with brand-primary teal tokens
+Font pairings
+56 pairings with Google Fonts integration and Tailwind configs
+VenturePrep uses: Space Grotesk (headings) + Inter (body) pairing
+Chart types
+24 types with Chart.js, Recharts, D3.js suggestions and accessibility notes
+Used for readiness score chart, PostHog funnel displays, voice dimension radar
+Landing patterns
+29 conversion-optimised page structures with CTA placement strategies
+Used for Agent 0 landing page and Prompt Library layout
+UX guidelines
+Animation, accessibility, z-index, loading states, best practices and anti-patterns
+Applied to all interactive components, especially WebSocket voice/video sessions
+Tech stacks
+Next.js and Tailwind both natively supported
+Framework-specific code examples and patterns for Next.js 14 App Router
+
+VenturePrep style definition — use this in every AI coding tool prompt
+Style: Minimalism with Warm Accents. Primary: #0F6E56 (teal). Secondary: #1D9E75. Background: #FFFFFF / #F1EFE8. Fonts: Space Grotesk (headings, 700) + Inter (body, 400/500). Border radius: xl for cards, lg for buttons. Shadows: sm default, md hover. No decorative elements — substance over style. Every colour has a purpose.
+
+How to install and use the skill
+Install: git clone https://github.com/nextlevelbuilder/ui-ux-pro-max-skill into your project directory
+Antigravity: the skill auto-activates in Antigravity when present in the project. It intercepts every UI prompt and injects design recommendations.
+v0: paste the VenturePrep style definition above at the start of every v0 prompt before describing the component
+Emergent: reference the skill in your system prompt. Ask Emergent to consult the UI/UX Pro Max database before generating any component.
+Claude Code: the .claude-plugin directory in the repo registers the skill automatically
+
+Key UX rules from the skill — applied to VenturePrep
+UX rule
+What it means
+VenturePrep application
+No emoji in UI — SVG icons only
+Emoji render inconsistently across devices and look unprofessional
+Use Lucide React icons throughout. No emoji anywhere in production UI.
+Every interactive element needs hover feedback
+Users need to know what is clickable
+All buttons: hover:opacity-90 or hover:shadow-md. All cards: hover:shadow-md. All links: hover:underline.
+Loading states must match content shape
+Skeleton loaders prevent layout shift and feel faster
+Every Card component has a matching CardSkeleton. Used during all API fetches.
+Dark mode contrast minimum 4.5:1
+Accessibility requirement for readable text
+All colour combinations tested. Muted text (#888780) on white passes at 4.6:1.
+Animations for feedback only, not decoration
+Animations that serve no functional purpose increase cognitive load
+Only three animations in VenturePrep: score meter fill, archetype reveal, toast entrance.
+Mobile touch targets minimum 44px
+Fingers are not precise pointing devices
+All buttons, checkboxes, and interactive elements have minimum h-11 (44px) on mobile.
+
+8. Screen-by-screen wireframe descriptions
+Agent 0 game — /agent0
+Single-page experience. No navigation visible during the game — full focus.
+Zone
+Content
+Design notes
+Header strip (top)
+VenturePrep logo left. Level label centre (&quot;Level 1 — How you think&quot;). Progress dots right (4 dots, fills per level).
+Height: 56px. Sticky. bg-surface-raised. No other nav.
+Score meter
+Horizontal progress bar filling left to right. Percentage shown inside bar. Colour: brand-primary.
+Animated 600ms ease-out on each answer. Lives below header.
+Question card (centre)
+Large question text. Four choice buttons stacked vertically. Each choice: full-width button with choice label.
+Card: rounded-2xl shadow-lg p-8. Question: H2. Choices: Button variant=outline, text-left, min-h-14.
+Archetype preview (bottom, Q8+)
+Silhouette of archetype icon. Blurred (blur-lg) before Q12. Partially revealed Q12-Q15. Sharp on Q16.
+Centred. 120x120px. CSS blur filter animated with transition-all duration-1000.
+Email gate (after Q16)
+White card. &quot;Your Founder DNA report is ready.&quot; Email input. Submit button. Privacy note: &quot;No spam. You can delete your data anytime.&quot;
+Card: max-w-md mx-auto. Email input uses shadcn/ui Input. Submit: Button default variant.
+
+Founder dashboard — /dashboard
+Zone
+Content
+Design notes
+Readiness score hero
+Large circular score display. Score number (0-100). Ring chart showing module breakdown. Score tier label below.
+Score ring: Recharts RadialBarChart. Ring segments coloured by module. Animated on load.
+Module cards grid
+3x3 grid (desktop), 1-column (mobile). Each card: module name, icon, your progress, CTA button.
+Card: h-40 on desktop, h-32 mobile. Icon top-left. Progress bar bottom. CTA bottom-right.
+Next step prescription
+Banner below score. &quot;Based on your profile, your next step is...&quot; Points to lowest-scoring module.
+bg-brand-accent rounded-xl p-6. Icon left, text right, button far right.
+Recent activity
+Timeline of last 5 actions across all modules.
+Right sidebar (desktop), below cards (mobile). Compact list with timestamps.
+
+Deck Studio — /deck
+Zone
+Content
+Design notes
+Mode selector (entry)
+Two large cards side by side: &quot;Review my existing deck&quot; and &quot;Build a new deck&quot;.
+Cards: h-48, border-2, hover:border-brand-primary, cursor-pointer. Icon top-centre, title, description.
+Upload zone (review mode)
+Dotted border drag-drop zone. &quot;Drop your PDF here or click to browse&quot;. File size limit shown.
+border-2 border-dashed border-border-default rounded-xl h-48. Hover: border-brand-primary.
+Analysis results
+Slide-by-slide list. Each slide: verdict badge, slide title, reaction text, fix checklist.
+Sidebar: overall score + fix progress. Main: slide list. Verdict badge colours match status tokens.
+Build mode
+Left: slide list with status. Right: active slide editor. AI draft shown with accept/reject buttons.
+Split layout desktop. Tab layout mobile (Slides tab / Editor tab).
+
+9. Component states
+All interactive components must implement all five states
+State
+Visual treatment
+Implementation
+Default
+Standard appearance as defined in design tokens
+Base Tailwind classes per component type
+Hover
+Subtle elevation or colour shift. Never layout change.
+hover:shadow-md (cards), hover:opacity-90 (buttons), hover:bg-surface-raised (list items)
+Focus
+Visible focus ring for keyboard navigation. 2px offset ring.
+focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2
+Error
+Red border + error message below input. Icon in input right side.
+border-status-fail text-status-fail. Error text: text-sm text-status-fail mt-1
+Disabled
+50% opacity. No pointer events. Cursor: not-allowed.
+opacity-50 cursor-not-allowed pointer-events-none
+Loading
+Spinner replaces button label OR skeleton replaces content. Never both simultaneously.
+Button loading: spinner icon + &quot;Processing...&quot; text. Content loading: Skeleton component.
+
+Verdict badge states (Deck Studio)
+Verdict
+Background
+Text colour
+Icon
+Pass
+bg-green-50
+text-green-800
+CheckCircle (Lucide)
+Concern
+bg-amber-50
+text-amber-700
+AlertCircle (Lucide)
+Fail
+bg-red-50
+text-red-800
+XCircle (Lucide)
+Pending analysis
+bg-gray-100
+text-gray-500
+Clock (Lucide)
+
+10. Mobile and responsive strategy
+MOBILE STRATEGY  All 9 modules fully responsive. Tailwind breakpoints. Voice/Video graceful degradation on mobile.
+
+Breakpoints (Tailwind standard)
+sm
+640px+
+md
+768px+
+lg
+1024px+
+xl
+1280px+
+2xl
+1536px+
+
+Module-by-module mobile behaviour
+Module
+Mobile layout
+Special considerations
+Agent 0
+Single column. Score meter full width. Choice buttons stacked. Email gate centred card.
+Touch targets 44px minimum. No pinch-zoom needed. Question text 18px minimum.
+Deck Review
+Upload zone full width. Slide list single column. Analysis detail in expandable accordion.
+Verdict badge prominent. Fix checkboxes large (h-6 w-6) for finger tapping.
+Deck Build
+Tabs: Slides list tab | Editor tab. No split layout on mobile.
+AI draft text scrollable. Accept/Reject buttons sticky at bottom of editor tab.
+Simulation — text
+Full width chat interface. Persona avatar top. Message bubbles. Input fixed at bottom.
+Same as a messaging app. Native mobile pattern.
+Simulation — voice
+Voice is desktop-preferred but mobile-supported. MediaRecorder works on iOS Safari 14.5+.
+Show browser compatibility warning if MediaRecorder not supported. Fallback: text mode.
+Voice Analysis
+Recorder controls full width. Hint sidebar becomes bottom drawer (Sheet component).
+Drawer opens on tap. Hint cards scrollable inside drawer.
+Video Analysis
+Camera preview top half. Dimension scores bottom half. Sidebar becomes bottom drawer.
+Warn if browser MediaPipe performance below threshold on mobile. Show CPU usage indicator.
+Investor Database
+Category tabs horizontally scrollable. Listing cards single column. Filter as bottom sheet.
+Tab bar scrolls horizontally on mobile. Verified badges visible without expanding card.
+Prompt Library
+Category tabs scrollable. Prompt grid: 1 column mobile, 2 tablet, 3 desktop.
+Copy button always visible on card. Open in Chat opens full-screen chat overlay on mobile.
+Admin Portal
+Mobile admin view is read-only statistics. All management actions require desktop.
+Show warning banner on mobile: &quot;Full admin management requires desktop.&quot; Stats panels scroll vertically.
+
+Navigation — mobile
+Desktop: horizontal nav bar with all module links and notification bell
+Mobile: hamburger menu opens a full-height Sheet drawer with all nav links
+Active module highlighted in both desktop and mobile nav
+Admin tabs only visible in nav when role = admin (both desktop and mobile)
+Bottom tab bar considered for v2 if mobile usage &gt; 60% of sessions
+
+11. Notification system design
+Two delivery channels — toast and bell
+Toast (real-time)
+Appears bottom-right desktop / bottom-centre mobile. Auto-dismisses after 4 seconds. Can be manually dismissed. Maximum 3 toasts visible simultaneously — queued if more arrive.
+Bell (history)
+Bell icon in nav bar. Red dot appears when unread notifications exist. Click opens dropdown (desktop) or sheet drawer (mobile). Shows last 20 notifications with timestamps. Mark all read button.
+
+Notification event map
+Event
+Toast
+Bell entry
+Email
+Deck analysis complete
+Analysis ready — view results
+Deck analysis complete [timestamp]
+No (PostHog event only)
+Readiness score changed
+Score updated to [new score]
+Your readiness score is now [score]
+No
+Advisor accepted your job
+[Advisor name] accepted your request
+Advisor accepted — [job type] [timestamp]
+Yes
+Advisor delivered
+[Advisor name] delivered your [job type]
+Delivery received — review and confirm
+Yes
+Advisor message received
+New message from [Advisor name]
+[Advisor name]: [message preview]
+Yes if unread &gt; 1 hour
+Simulation report ready
+Report ready — view your session
+Simulation report [persona name] [date]
+No
+Voice session report ready
+Voice report ready
+Voice session report [date]
+No
+Admin: listing approved
+Listing published — [funder name]
+No
+No
+Admin: advisor job overdue
+Job overdue — [advisor name] [days]
+No
+Yes to admin
+
+12. Error states and edge cases
+Per-module error handling
+Error scenario
+User-facing message
+Recovery action
+PDF upload fails (file too large)
+This file is [X]MB. Maximum is 50MB. Please compress your PDF.
+Upload zone resets. File cleared. Retry CTA.
+PDF upload fails (wrong format)
+Only PDF files are supported. Please convert your file and try again.
+Upload zone resets. File cleared.
+Deck analysis times out (&gt; 120 seconds)
+Analysis is taking longer than expected. We will notify you when it completes.
+Toast shown. Analysis continues in background. Bell notification when complete.
+Deck analysis Lambda fails
+Something went wrong with your analysis. Your file is safe. Please try again.
+Retry button shown. deck_uploads status set to failed. Admin alerted via Sentry.
+Deepgram WebSocket disconnects mid-session
+Connection lost. Your session has been paused. Reconnecting...
+Auto-reconnect attempted 3 times. If fails: session saved as partial. Option to resume or end.
+ElevenLabs TTS fails (voice feedback mode)
+Voice coaching is unavailable right now. Showing text hints instead.
+Silent mode fallback. Session continues. No data lost.
+Simulation persona response timeout (&gt; 8 seconds)
+The interviewer is thinking... [animated dots]
+After 8 seconds: &quot;Let me rephrase that question.&quot; New turn generated. Original logged as error.
+Stripe payment fails
+Payment could not be processed. Please check your card details.
+Stripe error message shown verbatim. Retry button. No job created.
+Pinecone search fails
+Search is temporarily unavailable. Showing all [category] prompts instead.
+Fallback to full unfiltered list. Error logged to Sentry. No user action needed.
+Anthropic API rate limit
+We are processing many requests right now. Your analysis is queued.
+Celery retry with exponential backoff. Max 3 retries. User notified via bell notification.
+Supabase Realtime disconnects
+Live updates paused. Refreshing...
+Auto-reconnect. If score update missed: user can manually refresh dashboard.
+Video: MediaPipe fails to load
+Body language analysis is not available on this device/browser.
+Hide video dimension sidebar. Audio analysis continues. Post-session report: audio only.
+
+13. Accessibility (WCAG 2.1 AA)
+Minimum requirements for all critical flows
+Colour contrast: all text/background combinations meet 4.5:1 minimum ratio. Large text (18px+): 3:1 minimum.
+Keyboard navigation: all interactive elements reachable by Tab. Focus order follows reading order. Focus ring always visible (never outline:none without replacement).
+Screen reader: all images have alt text. All icon buttons have aria-label. All form inputs have associated label elements. Error messages linked to inputs via aria-describedby.
+Motion: all animations respect prefers-reduced-motion media query. Score meter, archetype reveal, and toast entrance all have reduced-motion alternatives.
+Touch targets: minimum 44x44px for all interactive elements on mobile.
+Form validation: error messages appear inline below the relevant field, not only as toast. Never clear error until user corrects the input.
+Loading states: all loading spinners have aria-label=&quot;Loading&quot; and role=&quot;status&quot;. Skeleton loaders have aria-hidden=&quot;true&quot;.
+WCAG 2.1 AA compliance tested via axe-core in Playwright e2e tests on all critical flows.
+
+PART C — TECHNICAL ARCHITECTURE
+
+14. Complete tech stack v1.5
+Frontend
+Next.js 14 (App Router). React server components for static pages. Client components for interactive modules.
+UI library
+shadcn/ui — Tailwind-based copy-paste components. Radix UI primitives underneath.
+Styling
+Tailwind CSS 3.4. Design tokens in tailwind.config.ts. No inline styles.
+Icons
+Lucide React — consistent icon set. No emoji in production UI.
+Charts
+Recharts — readiness score radial chart. PostHog embedded dashboards for admin.
+i18n
+next-i18next. English only active in v1. All UI strings externalised to /public/locales/en/ JSON files from Sprint 1.
+Backend
+Python 3.12 + FastAPI. Async SQLAlchemy 2.0 ORM. Pydantic v2 validation.
+Background jobs
+Celery 5.x + Redis 7. All heavy async tasks. Celery Beat for scheduled jobs.
+Primary DB
+PostgreSQL 16 on DigitalOcean Managed PostgreSQL. Source of truth.
+Mirror DB
+Supabase PostgreSQL. Synced via Celery Beat pg_dump every 5 minutes. Used for Auth, Realtime, Storage.
+Vector DB
+Pinecone. 3 indexes. OpenAI text-embedding-3-small for embeddings.
+Auth
+Supabase Auth. JWT tokens. FastAPI get_current_user dependency validates every protected request.
+File storage
+Supabase Storage. All file buckets.
+AI
+Anthropic claude-sonnet-4-6. All text generation and analysis.
+ASR
+Deepgram Nova-2 WebSocket streaming. Voice, Video, Simulation voice mode.
+TTS
+ElevenLabs. Persona voice + voice feedback coaching cues.
+Video landmarks
+MediaPipe WebAssembly in-browser Web Worker.
+Deck export
+python-pptx. Runs inside Celery worker.
+Archetype cards
+Pillow (Python PIL). Runs inside Celery worker.
+Payments
+Stripe Connect. Advisor marketplace escrow and payouts.
+Email
+Resend. Transactional emails.
+Analytics
+PostHog. Funnel, cohort, A/B testing, KPI dashboard.
+Error tracking
+Sentry. FastAPI + Next.js both instrumented.
+DB migrations
+Alembic. Version-controlled migrations.
+Testing
+Pytest (unit + integration). Playwright (e2e). Locust (load/stress).
+Containerisation
+Docker + Docker Compose. Local dev runs everything in containers.
+Hosting — frontend
+Vercel.
+Hosting — backend + Celery
+Railway or Render. Two services: web (FastAPI) and worker (Celery).
+Hosting — PostgreSQL
+DigitalOcean Managed PostgreSQL.
+Hosting — Redis
+Railway Redis add-on or Upstash Redis. ~$10-25/month.
+
+15. Celery vs Lambda — final decision and rationale
+FINAL DECISION  DECISION: Celery + Redis for v1. Lambda deferred to v2. This is the correct choice for a solo developer first app.
+
+Why Celery wins for v1
+Factor
+Celery + Redis
+AWS Lambda
+Local development
+Works identically locally and in production. One docker-compose.yml runs everything.
+Requires AWS SAM, LocalStack, or mocked Lambda. Local dev diverges from production.
+Debugging
+Worker logs in Railway dashboard. Single log stream. Standard Python debugging.
+Per-function CloudWatch logs. IAM debugging. Cold start confusion in local testing.
+Setup time
+2 days: add Redis, configure Celery, move tasks. Straightforward.
+2-3 weeks: 6 Lambda functions, IAM roles, VPC for DB access, deployment pipelines, environment variables.
+Cost at v1 scale
+Redis: $10-25/month. No per-execution pricing. Predictable.
+Lambda at 500 users/month: near-zero compute cost BUT $0 is not the full cost — AWS IAM, VPC, CloudWatch all add complexity overhead that costs developer time.
+PostgreSQL access
+Worker is in the same network as FastAPI. Same connection pool approach.
+Lambda needs VPC configuration + NAT gateway for PostgreSQL access. Adds $30-50/month in NAT Gateway costs.
+Retry logic
+Celery built-in: @task(max_retries=3, countdown=5). Exponential backoff configurable.
+Requires explicit Lambda retry configuration in EventBridge or SQS. More infrastructure.
+Upgrade path
+When revenue justifies it, migrate heavy tasks to Lambda one at a time. Celery stays for crons.
+N/A
+
+Total monthly infrastructure cost comparison: Celery + Redis = +$20/month added to existing Railway bill. Lambda = near-zero compute + 2-3 weeks of solo developer time + ongoing operational complexity. The developer time cost far exceeds $20/month.
+
+What Celery handles in v1
+Task
+Celery task name
+Triggered by
+Deck PDF analysis
+analyse_deck_task
+POST /api/v1/decks/upload — runs async after upload stored
+Post-session report generation
+generate_report_task
+POST /api/v1/simulation/{id}/end, /voice/{id}/end, /video/{id}/end
+DNA report + archetype card
+generate_dna_report_task
+POST /api/v1/agent0/report — after email captured
+.pptx deck export
+export_deck_task
+POST /api/v1/decks/build/{id}/export
+Pinecone upsert (prompts)
+upsert_prompt_to_pinecone
+After admin approves a prompt
+Pinecone upsert (listings)
+upsert_listing_to_pinecone
+After admin approves a listing
+Pinecone upsert (deck)
+upsert_deck_analysis_to_pinecone
+After deck_analysis_task completes
+Stripe payout
+process_advisor_payout_task
+After founder confirms delivery OR 7-day timeout Beat job
+
+What Celery Beat (cron) handles
+Cron job
+Schedule
+What it does
+investor_db_scraper
+Sunday 02:00 UTC per category
+Anthropic web_search scraping. Inserts into listing_queue.
+prompt_scraper
+Saturday 03:00 UTC
+Scrapes 6 prompt sources. AI scores. Inserts into prompt_queue.
+overdue_job_detector
+Daily 08:00 UTC
+Flags at-risk advisor jobs. Sends admin notification.
+pg_dump_sync
+Every 5 minutes
+pg_dump primary PostgreSQL to Supabase mirror.
+listing_deadline_checker
+Daily 06:00 UTC
+Sets status=closed for expired listings. Triggers re-verification.
+advisor_payout_timeout
+Daily 09:00 UTC
+Triggers payout for jobs where delivery confirmed &gt; 7 days ago.
+
+16. PostgreSQL schema (24 tables — fully normalised)
+All tables in 3NF. FK indexes on all foreign keys. UTC timestamps throughout. Soft deletes where audit trail required. Full schema documented in v1.4 — unchanged in v1.5. Key addition: advisor_applications table for the new onboarding flow.
+
+New table in v1.5 — advisor_applications
+Table
+PK
+Key fields
+FK references
+Notes
+advisor_applications
+UUID
+applicant_email, full_name, bio, expertise_areas_json, sector_focus_json, linkedin_url, portfolio_url, why_join_text, status (pending/approved/rejected), reviewed_by, reviewed_at, rejection_reason, created_at
+reviewed_by → users (nullable)
+Web form submission. Admin reviews. On approval: creates advisor_profiles row and sends Supabase Auth invite.
+
+17. Pinecone vector indexes — unchanged from v1.4
+Three indexes: prompts-index, listings-index, decks-index. All upserts via Celery tasks (not Lambda). Embeddings via OpenAI text-embedding-3-small.
+18. FastAPI service architecture — unchanged from v1.4
+11 routers. get_current_user dependency on all protected routes. Role=admin check on all /api/v1/admin routes. Celery tasks invoked via .delay() calls — never blocking a request.
+
+19. Complete API reference — all 58 endpoints (/api/v1/)
+API v1  All endpoints prefixed /api/v1/ from Sprint 1. Version in URL path prevents breaking changes when v2 is introduced.
+
+Full endpoint table unchanged from v1.4 with one addition: advisor application endpoints. All paths now carry the /api/v1/ prefix.
+
+New endpoints in v1.5 — Advisor onboarding
+Method
+Path
+Auth
+Description
+POST
+/api/v1/advisor/apply
+PUBLIC
+Submit advisor application. Body: full form fields. Creates advisor_applications row.
+GET
+/api/v1/admin/advisor/applications
+Admin JWT
+Returns all advisor applications with filters: status, date.
+POST
+/api/v1/admin/advisor/applications/{id}/approve
+Admin JWT
+Approves application. Creates advisor_profiles row. Sends Supabase Auth invite email.
+POST
+/api/v1/admin/advisor/applications/{id}/reject
+Admin JWT
+Rejects application with reason. Sends rejection email via Resend.
+
+New endpoint in v1.5 — Data deletion
+Method
+Path
+Auth
+Description
+DELETE
+/api/v1/account/delete
+Bearer JWT
+Deletes all founder data: profile, deck uploads, sessions, messages. Cancels Stripe subscription. Logs deletion in audit log. Anonymises agent0_sessions (keeps session for analytics, removes email).
+
+20. Frontend-backend integration contract — unchanged from v1.4
+Typed fetch wrapper in lib/api-client.ts. All API calls go through this. Supabase Realtime for live score updates, deck analysis status, advisor messages. WebSocket token passed as query param.
+21. i18n strategy
+Library
+next-i18next — standard Next.js 14 compatible i18n solution
+Setup sprint
+Sprint 1 — configured before any UI strings are written
+Active locales in v1
+English (en) only
+Planned locales
+French (fr) — Sprint after West Africa launch. Swahili (sw) — Sprint after East Africa expansion.
+String location
+All UI strings in /public/locales/en/common.json and module-specific JSON files (e.g. agent0.json, deck.json)
+Rule
+No hardcoded UI strings in any component. Every string uses useTranslation() hook or getStaticProps serverSideTranslations.
+Prompt Library
+Prompt text is English-only in v1. Category names are translatable strings.
+Date/number formatting
+next-i18next Intl formatting. Dates shown in local format. Currency in USD (universal for investor context).
+
+22. Data privacy and compliance
+PRIVACY  Minimal compliance: consent at signup, data deletion endpoint, retention schedules. KDPA/NDPA context documented.
+
+Consent mechanism
+Signup page (post-Agent-0 account creation): checkbox — &quot;I agree to VenturePrep&apos;s Terms of Service and Privacy Policy.&quot; Required before account creation.
+Voice/Video sessions: explicit opt-in banner before session starts — &quot;This session may be recorded for your post-session report. Recording is stored securely and only accessible by you.&quot; Toggle to disable recording.
+Advisor submission: &quot;Your documents will be shared with your selected advisor only.&quot;
+
+Data retention schedules
+Data type
+Retention period
+Deletion method
+Agent 0 session (no email)
+90 days from creation
+Celery Beat weekly cleanup job
+Agent 0 session (email captured)
+Until account deletion
+Anonymised on account delete: email removed, session kept for cohort analytics
+Deck uploads (PDFs)
+Until account deletion
+DELETE /api/v1/account/delete removes from Supabase Storage and deck_uploads
+Voice session recordings
+90 days from session date
+Celery Beat weekly cleanup. User can delete earlier via dashboard.
+Video session recordings
+30 days from session date (opt-in only)
+Celery Beat weekly cleanup. User can delete earlier via dashboard.
+Advisor messages
+Until job is closed + 1 year
+Soft deleted after 1 year. Kept for dispute resolution.
+LLM usage logs
+2 years
+Aggregate analytics only. PII (founder_id linkage) anonymised after 1 year.
+
+KDPA / NDPA context note
+The Kenya Data Protection Act 2019 and Nigeria Data Protection Act 2023 both require: (1) clear consent before data collection, (2) data minimisation — only collect what is necessary, (3) right to access and deletion. The minimal compliance approach in v1 covers these requirements. When the platform reaches 1,000+ users, a formal Data Protection Impact Assessment (DPIA) should be conducted and a Privacy Policy reviewed by a local legal advisor in Kenya or Nigeria.
+
+23. Billing edge cases
+Scenario
+How handled
+User communication
+Payment fails at subscription start
+Stripe retries 3 times over 7 days. Account stays on current tier during retry period.
+Email: &quot;Payment failed — please update your card.&quot; In-app banner on login.
+Mid-cycle upgrade (Free to Pro)
+Stripe prorates the charge. Founder billed for remaining days in cycle at Pro rate.
+Confirmation screen shows prorated amount before payment confirmed.
+Mid-cycle downgrade (Pro to Free)
+Takes effect at end of current billing cycle. Features available until cycle end.
+Confirmation: &quot;Your Pro features are available until [date].&quot;
+Subscription renewal fails
+3 retry attempts. After 7 days with no payment: account downgraded to Free tier.
+Email at each retry failure. Final email: &quot;Your account has been downgraded.&quot;
+Advisor payout fails (Stripe transfer fails)
+Retry 3 times. If still failing: admin alerted, manual intervention required.
+Admin: Sentry alert + Bell notification. Founder: no impact (funds held in escrow).
+Advisor dispute refund
+Admin triggers refund via POST /api/v1/admin/disputes/{id}/resolve with refund_amount_usd.
+Both founder and advisor emailed with resolution details.
+Annual plan cancellation mid-year
+Refund prorated unused months. Stripe handles calculation.
+Email confirms refund amount and timeline (5-10 business days).
+
+PART D — DEVELOPMENT
+
+24. Codebase file structure tree
+Complete monorepo file structure. Every file named and described. Celery replaces Lambda in v1.5. Advisor applications added.
+
+Backend additions in v1.5
+backend/app/
+├── models/
+│   └── advisor_applications.py    # advisor_applications table ORM model
+├── schemas/
+│   └── advisor_applications.py    # AdvisorApplicationCreate, AdvisorApplicationResponse schemas
+├── routers/
+│   └── advisor.py                 # ADD: /apply, admin approval/rejection endpoints
+├── services/
+│   └── advisor_application_service.py  # Application review logic, approval creates advisor_profile
+├── workers/
+│   ├── __init__.py                # Celery app init: connects to Redis, autodiscover tasks
+│   ├── celery_app.py              # Celery configuration: broker URL, result backend, task routes
+│   ├── beat_schedule.py           # Celery Beat cron schedule: all 6 periodic tasks
+│   ├── tasks/
+│   │   ├── deck_tasks.py          # analyse_deck_task, export_deck_task
+│   │   ├── report_tasks.py        # generate_report_task (simulation, voice, video)
+│   │   ├── agent0_tasks.py        # generate_dna_report_task (archetype scoring + Pillow card)
+│   │   ├── pinecone_tasks.py      # upsert_prompt_task, upsert_listing_task, upsert_deck_task
+│   │   ├── stripe_tasks.py        # process_advisor_payout_task
+│   │   └── maintenance_tasks.py   # pg_dump_sync, overdue_detector, deadline_checker, cleanup
+├── utils/
+│   └── data_deletion.py           # Orchestrates full account deletion across all tables + storage
+Dockerfile.web                      # FastAPI production container
+Dockerfile.worker                   # Celery worker container (same code, different CMD)
+
+Frontend additions in v1.5
+frontend/
+├── app/
+│   ├── advisor/
+│   │   └── apply/page.tsx         # Advisor application web form (public, no auth required)
+│   └── account/
+│       └── settings/page.tsx      # Account settings: profile, notifications, DELETE ACCOUNT
+├── components/
+│   ├── shared/
+│   │   ├── NotificationBell.tsx   # Bell icon with unread count + dropdown history
+│   │   ├── Toast.tsx              # Toast wrapper using shadcn/ui Toaster
+│   │   └── LanguageSwitcher.tsx   # Locale switcher (hidden in v1 — ready for v2)
+│   └── advisor/
+│       └── ApplicationForm.tsx    # Multi-step advisor application form
+├── public/
+│   └── locales/
+│       └── en/
+│           ├── common.json        # Shared strings: nav, buttons, errors
+│           ├── agent0.json        # Agent 0 question text and UI strings
+│           ├── deck.json          # Deck Studio strings
+│           ├── simulation.json    # Simulation strings
+│           ├── investor.json      # Investor Database strings
+│           ├── advisor.json       # Advisor Portal strings
+│           └── prompts.json       # Prompt Library strings
+
+25. Celery and APScheduler job map — updated
+Celery replaces Lambda for all async tasks. APScheduler removed — Celery Beat handles all scheduled jobs. Redis is the message broker and result backend.
+
+docker-compose.yml runs: PostgreSQL + Redis + FastAPI web + Celery worker + Celery Beat. Five services. One command to start the full local dev environment.
+
+26. Self-test and stress-test strategy — unchanged from v1.4
+Automated tests in CI/CD every push: unit (Pytest), integration (Pytest + test DB), API contract (Pytest + httpx), e2e (Playwright). Weekly load tests on staging: Locust. Agent-specific self-tests documented per module. All unchanged from v1.4.
+
+27. AI coding tool protocol — Emergent, Antigravity, v0
+AI CODING PROTOCOL  This protocol ensures AI coding tools generate code that matches the VenturePrep architecture, not generic boilerplate.
+
+The five rules
+Rule
+The wrong way
+The right way
+Prompt with contracts, not module names
+Build the Deck Studio page
+Build a Next.js 14 client component at app/deck/review/page.tsx that calls GET /api/v1/decks/{deck_id}/analysis, displays a SlideCard component for each item in the response.slides array. Use types from types/api.ts. Use shadcn/ui Card and Badge. Tailwind only.
+Feed the schema first
+(no context given)
+Before generating any component, paste the relevant Pydantic response schema from Section 19 of this PRD. This forces TypeScript types to match the actual API.
+v0 for UI components only
+Build the full simulation room with WebSocket
+Build a SimRoom React component that displays a transcript array as message bubbles — founder messages right-aligned, persona messages left-aligned. Use shadcn/ui. No API calls in this component.
+Emergent/Antigravity for page scaffolding
+(no context given)
+Give the PRD file structure (Section 24), the relevant API endpoints (Section 19), and the component names. Ask for the page scaffold. Fill in business logic manually.
+Validate against acceptance criteria
+(no validation step)
+After every generated component, check it against the acceptance criteria in Section 3. If the generated code does not satisfy a criterion, prompt specifically against that criterion.
+
+Master prompt template — use this for every AI coding tool prompt
+Context: VenturePrep PRD v1.5. Stack: Next.js 14 App Router, shadcn/ui, Tailwind CSS, TypeScript. Design: Space Grotesk headings, Inter body, brand-primary #0F6E56, shadcn/ui components only. No emoji. SVG icons (Lucide React). All API calls via lib/api-client.ts. Types in types/api.ts.
+
+Task: [SPECIFIC TASK]
+
+Constraints: [SPECIFIC CONSTRAINTS FROM ACCEPTANCE CRITERIA]
+
+File path: [EXACT FILE PATH FROM SECTION 24 FILE STRUCTURE]
+
+UI/UX Pro Max prompt extension — add this to every UI component prompt
+Design intelligence: use UI/UX Pro Max skill. Style: Minimalism with Warm Accents. Primary colour: #0F6E56. Font pairing: Space Grotesk + Inter. Apply hover states, focus rings (focus-visible:ring-2 ring-brand-primary), loading skeletons, and error states to all interactive elements. Touch targets minimum 44px. Respect prefers-reduced-motion.
+
+Tool-specific guidance
+Tool
+Best used for
+Avoid using it for
+v0
+Individual shadcn/ui components: cards, forms, tables, modals. Agent 0 question card. Listing card. Prompt card.
+Full pages with routing, auth logic, WebSocket connections, or Celery task triggering.
+Antigravity
+Full page scaffolds with the PRD context loaded. Reads the file structure and generates the full page.
+Anything requiring deep business logic — use it for structure, fill logic manually.
+Emergent
+Complex multi-component flows where context window supports the full spec. Simulation room, Voice session.
+Small isolated components — v0 is faster for those.
+Claude Code + UI/UX Pro Max
+Design-quality UI with the skill active. Best for components where design quality matters most (Agent 0, dashboard).
+Backend code — use FastAPI directly for that.
+
+28. Risk register — all risks resolved
+Risk
+Resolution in v1.5
+Status
+Cost impact
+Celery complexity for solo developer
+Replaced with simpler Celery + Redis setup. docker-compose.yml runs everything locally identically to production.
+RESOLVED
+Redis: +$20/month. Total predictable.
+Lambda cold starts affecting UX
+Lambda deferred to v2. Celery workers always warm — no cold start issue.
+RESOLVED
+N/A
+Lambda NAT Gateway cost ($30-50/month)
+Lambda deferred. No VPC configuration needed.
+RESOLVED
+Saves $30-50/month vs Lambda approach
+Lambda local dev divergence
+Celery local dev identical to production. Same code runs locally and in Railway.
+RESOLVED
+Saves 2-3 weeks of developer time
+No design system — inconsistent UI across modules
+shadcn/ui design system fully specified. Tokens in Section 6. Component states in Section 9. UI/UX Pro Max integrated.
+RESOLVED
+Zero additional cost
+No mobile strategy — Africa founders are mobile-first
+All 9 modules responsive. Mobile layout per module documented. Voice/Video graceful degradation.
+RESOLVED
+Zero additional cost — Tailwind responsive classes
+No error state specifications
+Per-module error handling documented in Section 12. 12 scenarios with user messages and recovery actions.
+RESOLVED
+Zero additional cost
+No data privacy section
+Minimal compliance documented. Consent at signup, retention schedules, DELETE endpoint.
+RESOLVED
+Zero additional cost
+No billing edge cases
+7 billing scenarios documented in Section 23.
+RESOLVED
+Zero additional cost
+No notification system design
+Toast + Bell system fully designed. Event map documented. 11 notification events specified.
+RESOLVED
+Zero additional cost
+No API versioning
+All 58 endpoints prefixed /api/v1/ from Sprint 1.
+RESOLVED
+Zero additional cost
+Readiness score formula unspecified
+Formula documented: Deck 50% + Simulation 20% + Voice 15% + Video 15%. Agent 0 = DNA only.
+RESOLVED
+Zero additional cost
+No i18n strategy
+next-i18next configured Sprint 1. All strings externalised. Expansion-ready.
+RESOLVED
+Zero additional cost
+No advisor onboarding flow
+Web form application → admin review → approval creates advisor account. Full flow + new DB table.
+RESOLVED
+Zero additional cost
+No accessibility specification
+WCAG 2.1 AA minimum. Specific requirements per element type in Section 13.
+RESOLVED
+Zero additional cost
+No AI coding tool protocol
+Section 27: five rules, master prompt template, UI/UX Pro Max extension, tool-specific guidance.
+RESOLVED
+Zero additional cost
+
+PART E — MODULES
+
+29. All 9 modules — summary with PostHog events
+Module
+Celery tasks invoked
+PostHog events tracked
+Agent 0
+generate_dna_report_task (after email capture)
+agent0_started, agent0_level_complete (x4), agent0_email_captured, agent0_report_viewed, agent0_report_shared
+Deck Review
+analyse_deck_task (after upload)
+deck_uploaded, deck_analysis_complete, deck_fix_marked, deck_version_compared
+Deck Build
+export_deck_task (after export click), analyse_deck_task (auto-screen)
+deck_build_started, deck_build_slide_accepted, deck_exported, deck_build_analysis_complete
+Simulation
+generate_report_task (after session end)
+simulation_started, simulation_turn_completed, simulation_ended, simulation_report_viewed
+Voice Analysis
+generate_report_task (after session end)
+voice_session_started, voice_hint_shown, voice_session_ended, voice_report_viewed
+Video Analysis
+generate_report_task (after session end)
+video_session_started, video_session_ended, video_report_viewed, video_mobile_degradation (if MediaPipe fails)
+Investor Database
+upsert_listing_to_pinecone (after admin approve). listing_deadline_checker Beat job.
+listing_viewed, listing_clicked_through, recommended_listing_viewed, search_used
+Advisor Portal
+process_advisor_payout_task (after confirm or 7-day timeout)
+advisor_request_submitted, advisor_request_accepted, advisor_job_delivered, advisor_payout_completed
+Prompt Library
+upsert_prompt_to_pinecone (after admin approve)
+prompt_viewed, prompt_copied, prompt_opened_in_chat, prompt_search_used
+Admin Portal
+All Celery Beat jobs. pg_dump_sync every 5 min.
+admin_listing_approved, admin_listing_rejected, admin_prompt_approved, admin_advisor_reassigned, admin_user_suspended
+
+30. Advisor onboarding flow
+ADVISOR ONBOARDING  New in v1.5. Web form application. Admin reviews. Admin approves. Supabase Auth invite sent. Advisor completes profile.
+
+Step-by-step flow
+Step
+What happens
+Who is involved
+1 — Discovery
+Advisor finds the &quot;Become an Advisor&quot; link in the footer or a partnership referral
+Advisor (unauthenticated)
+2 — Application form
+Advisor fills in: full name, email, bio, expertise areas (multi-select from tags table), sector focus (multi-select), LinkedIn URL, portfolio URL (optional), &quot;Why do you want to be a VenturePrep advisor?&quot; (500 words max)
+Advisor fills the form at /advisor/apply
+3 — Submission
+POST /api/v1/advisor/apply creates advisor_applications row with status=pending. Advisor receives confirmation email: &quot;We received your application. We review within 5 business days.&quot;
+FastAPI + Resend email
+4 — Admin review
+Admin sees application in Admin &gt; Users &gt; Advisor Applications tab. Reads all fields. Views LinkedIn profile.
+Admin reviews in admin portal
+5 — Admin approves
+POST /api/v1/admin/advisor/applications/{id}/approve: creates advisor_profiles row, sets advisor_pricing defaults, invites applicant via Supabase Auth inviteUserByEmail().
+Admin action + FastAPI service
+6 — Advisor onboarding email
+Resend sends: &quot;Congratulations — you have been approved as a VenturePrep advisor. Click here to set your password and complete your profile.&quot;
+Resend email to advisor
+7 — Profile completion
+Advisor sets password, logs in, and completes their profile: per-review prices, hourly rate, response time note, profile photo (Supabase Storage).
+Advisor in the platform
+8 — Admin notification
+Bell notification to admin: &quot;[Advisor name] has completed their profile and is now accepting jobs.&quot;
+Supabase Realtime
+
+Admin rejection flow
+Admin clicks Reject on an application. Must enter a rejection reason (required field).
+POST /api/v1/admin/advisor/applications/{id}/reject sets status=rejected.
+Resend sends rejection email: &quot;Thank you for applying. After reviewing your application, we are not moving forward at this time. [REASON]. You are welcome to reapply in 3 months.&quot;
+Rejected applicants can reapply after 90 days. System checks for existing applications with the same email before allowing new submission.
+
+PART F — GO TO MARKET AND GROWTH
+
+31. Security — unchanged from v1.4
+Basic security model: HTTPS/TLS 1.3. JWT auth via Supabase. FastAPI validates every request. Row Level Security on Supabase. Secrets in environment variables only. Rate limiting: 100 req/min public, 500 req/min authenticated. File uploads: MIME type validated, max 50MB. Admin impersonation logged with reason.
+32. Analytics stack (PostHog) — unchanged from v1.4
+Funnel analysis (4 critical funnels), cohort analysis, A/B testing (3 tests with hypotheses), KPI dashboard (10 metrics). Full specification in v1.4. PostHog instrumented in both FastAPI and Next.js.
+33. GTM — launch and first 90 days — unchanged from v1.4
+Pre-launch: recruit 5 advisors, seed 50 listings, test all 40 prompts. Launch day: Product Hunt, Twitter thread, LinkedIn, WhatsApp communities. First 30 days: community posts, case studies, accelerator outreach. Days 31-90: accelerator partnership, SEO guides, referral loop.
+34. Retention playbook — unchanged from v1.4
+5 email automation sequences (new founder, post-analysis, post-simulation, upgrade nudge, readiness milestone). 3-tier support. 4 churn triggers with interventions. Full specification in v1.4.
+35. Growth strategy — unchanged from v1.4
+PLG viral loop (archetype card sharing, K-factor target &gt; 0.3). Referral program (3 completions = 1 month Starter free). Community building (exclusive Slack for 70+ score founders). 3 viral loops. 4-phase geographic expansion.
+36. Distribution — unchanged from v1.4
+10 community targets (Techcabal, Disrupt Africa, Nairobi Startup WhatsApp, Lagos Startup Network, YC Africa Slack, AfriLabs, Reddit Africa threads, Founders Network Africa, Twitter/X, ProductHunt). 8 partnership targets (Antler Africa, Founders Factory, Accelerate Africa, Tony Elumelu Foundation, VC4A, Mastercard Foundation, Proparco, ABAN).
+
+37. Build sequence — sprints 1 through 11
+Unchanged from v1.4 in goals. Key v1.5 updates per sprint:
+
+Sprint
+Key v1.5 changes from v1.4
+Deliverable
+Sprint 1 — Foundation (wks 1-3)
+Add: Redis container to docker-compose.yml. Celery app init + celery_app.py. Beat schedule placeholder. next-i18next config. /public/locales/en/common.json. shadcn/ui init. Sentry + PostHog.
+Docker Compose full stack. Auth. Schema. shadcn/ui working. i18n configured.
+Sprint 2 — Agent 0 (wks 4-6)
+generate_dna_report_task as Celery task (not Lambda). /public/locales/en/agent0.json. Agent 0 self-test suite.
+Agent 0 game live. Email capture. DNA report. Shareable URL.
+Sprint 3 — Deck Review (wks 7-9)
+analyse_deck_task as Celery task. Error state for analysis failure. Toast notification on analysis complete.
+Deck upload and analysis live. Fix tracker. Score chart.
+Sprint 4 — Deck Builder (wks 10-13)
+export_deck_task as Celery task. Toast on export complete. Investor-type slide structures.
+Deck Build mode live. .pptx export. Auto-screen.
+Sprint 5 — Simulation (wks 14-17)
+generate_report_task for simulation. Persona self-test: all 18 combinations.
+Simulation room with voice. Post-session report.
+Sprint 6 — Voice (wks 18-20)
+generate_report_task for voice. Voice error states (Deepgram disconnect). Mobile voice layout (bottom drawer hints).
+Voice analysis live on all devices.
+Sprint 7 — Video (wks 21-24)
+generate_report_task for video. MediaPipe mobile degradation warning. Video error states.
+Video analysis live. Mobile graceful degradation.
+Sprint 8 — Investor DB (wks 25-27)
+investor_db_scraper Beat job. listing_deadline_checker Beat job. upsert_listing_to_pinecone Celery task. Verification badges.
+Investor Database with scraping, Pinecone, verification badges.
+Sprint 9 — Advisor Portal (wks 28-32)
+process_advisor_payout_task Celery task. Advisor application web form. Admin application review. overdue_job_detector Beat job.
+Advisor Portal + Stripe + advisor onboarding flow.
+Sprint 10 — Prompt Library (wks 33-35)
+upsert_prompt_to_pinecone Celery task. prompt_scraper Beat job. Prompt Library mobile layout (1-column grid).
+Prompt Library with scraping, Pinecone, mobile-responsive.
+Sprint 11 — Admin + Launch (wks 36-40)
+notification bell + toast system. Admin advisor applications tab. Account deletion endpoint. Billing edge case handling. WCAG audit. Full Playwright e2e. Production CI/CD. Stripe subscriptions.
+Complete platform. Public launch.
+
+
+VenturePrep PRD v1.5 — A grade. Complete. 24 tables. 62 endpoints. Full design system. UI/UX Pro Max integrated. All 12 gaps closed. Solo developer ready. 11 sprints. 40 weeks.
+New in v1.5: All 12 v1.4 PM review gaps closed · Celery + Redis replaces Lambda (cost analysis documented: saves $30-50/month in NAT Gateway + 2-3 weeks developer time) · VenturePrep Design System (colour tokens, typography scale, spacing, shadcn/ui components, states) · UI/UX Pro Max skill integrated (57 styles, 95 palettes, how to install and use with Antigravity/v0/Emergent) · All 9 modules fully mobile-responsive with per-module mobile layout documented · Error states and edge cases for 12 scenarios · Notification system (toast + bell, 11 events) · Data privacy (consent, retention schedules, deletion endpoint, KDPA/NDPA context) · Billing edge cases (7 scenarios) · Readiness score formula (Deck 50%, Simulation 20%, Voice 15%, Video 15%) · Advisor onboarding (web form, admin review/approve, Supabase Auth invite) · WCAG 2.1 AA accessibility requirements · API versioning /api/v1/ · i18n with next-i18next from Sprint 1 · AI coding tool protocol (5 rules, master prompt template, UI/UX Pro Max extension, tool-specific guidance) · advisor_applications table added to schema.
+Next action: Sprint 1 — docker-compose.yml with PostgreSQL + Redis + FastAPI web + Celery worker + Celery Beat. Run Alembic migration for all 24 tables. Get auth working end to end. Configure shadcn/ui. Configure next-i18next.
+
+

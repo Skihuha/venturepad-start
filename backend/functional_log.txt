@@ -1,0 +1,23 @@
+INFO:__main__:Initializing comprehensive module test suite...
+INFO:__main__:FastAPI TestClient loaded successfully.
+INFO:__main__:-> Testing Dashboard Feed Endpoint [GET /api/v1/dashboard/feed]
+INFO:httpx:HTTP Request: GET http://testserver/api/v1/dashboard/feed "HTTP/1.1 403 Forbidden"
+ERROR:__main__:   [FAIL] Expected 200, got 403: {"detail":"Not authenticated"}
+INFO:__main__:-> Testing Investors Search Endpoint [GET /api/v1/investors/search?page=1]
+INFO:httpx:HTTP Request: GET http://testserver/api/v1/investors/search?page=1 "HTTP/1.1 200 OK"
+INFO:__main__:   [PASS] Details valid json keys: ['items', 'total', 'page']
+INFO:__main__:-> Testing Prompts Search Endpoint [GET /api/v1/prompts/search?page=1]
+INFO:httpx:HTTP Request: GET http://testserver/api/v1/prompts/search?page=1 "HTTP/1.1 200 OK"
+INFO:__main__:   [PASS] Details valid json keys: ['items', 'total', 'page']
+INFO:__main__:-> Testing Voice Session Start Endpoint [POST /api/v1/voice/start]
+INFO:httpx:HTTP Request: POST http://testserver/api/v1/voice/start "HTTP/1.1 403 Forbidden"
+ERROR:__main__:   [FAIL] Expected 200, got 403: {"detail":"Not authenticated"}
+INFO:__main__:-> Testing Video Session Start Endpoint [POST /api/v1/video/start]
+INFO:httpx:HTTP Request: POST http://testserver/api/v1/video/start "HTTP/1.1 403 Forbidden"
+ERROR:__main__:   [FAIL] Expected 200, got 403: {"detail":"Not authenticated"}
+INFO:__main__:-> Testing Simulation Start Endpoint [POST /api/v1/simulation/start]
+INFO:httpx:HTTP Request: POST http://testserver/api/v1/simulation/start "HTTP/1.1 403 Forbidden"
+ERROR:__main__:   [FAIL] Expected 200, got 403: {"detail":"Not authenticated"}
+INFO:__main__:====================================
+INFO:__main__:TEST RUN COMPLETE: 2/6 Passed
+INFO:__main__:====================================

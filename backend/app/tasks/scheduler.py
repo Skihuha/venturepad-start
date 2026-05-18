@@ -1,0 +1,55 @@
+"""
+APScheduler setup for VenturePrep background cron jobs.
+Uses AsyncIOScheduler (asyncio-native, no extra thread).
+"""
+import logging
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
+
+logger = logging.getLogger(__name__)
+
+scheduler = AsyncIOScheduler(timezone="UTC")
+
+
+def setup_scheduler() -> AsyncIOScheduler:
+    """Register all cron jobs. Call once at startup."""
+    from app.tasks.cron_investors import run_investors_cron
+    from app.tasks.cron_prompts import run_prompts_cron
+    from app.tasks.cron_articles import run_articles_cron
+
+    # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
+    scheduler.add_job(
+        run_investors_cron,
+        CronTrigger(hour=6, minute=0),
+        id="investors_daily",
+        name="Investor DB Refresh",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
+    # ── Prompts: every Monday at 07:00 UTC ─────────────────────────────────
+    scheduler.add_job(
+        run_prompts_cron,
+        CronTrigger(day_of_week="mon", hour=7, minute=0),
+        id="prompts_weekly",
+        name="Prompts Refresh",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
+    # ── Articles: every 48 hours at 08:00 UTC ──────────────────────────────
+    scheduler.add_job(
+        run_articles_cron,
+        IntervalTrigger(hours=48),
+        id="articles_48h",
+        name="News & AI Hacks Refresh",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
+    logger.info(
+        "[scheduler] Jobs registered: "
+        "investors(daily 06:00), prompts(Mon 07:00), articles(48h)"
+    )
+    return scheduler
