@@ -1,11 +1,12 @@
 {
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/backend/api/index.py" },
+    { "source": "/health", "destination": "/backend/api/index.py" },
     { "source": "/(.*)", "destination": "/frontend/dist/$1" }
   ],
   "builds": [
     { "src": "backend/api/index.py", "use": "@vercel/python" },
-    { "src": "frontend/**", "use": "@vercel/static-build" }
+    { "src": "frontend/package.json", "use": "@vercel/static-build" }
   ],
   "buildCommand": "cd frontend && npm install && npm run build"
 }
