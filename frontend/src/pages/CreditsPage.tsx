@@ -43,6 +43,47 @@ export default function CreditsPage() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [mpesaLoading, setMpesaLoading] = useState(false);
 
+  const [customAmount, setCustomAmount] = useState("10");
+  const [customGate, setCustomGate] = useState<"card" | "mpesa">("card");
+  const [customPhone, setCustomPhone] = useState("");
+  const [customLoading, setCustomLoading] = useState(false);
+
+  const handleCustomRefill = async () => {
+    const usd = parseFloat(customAmount);
+    if (isNaN(usd) || usd < 5) {
+      toast({ title: "Invalid amount", description: "Minimum custom refill is $5.00", variant: "destructive" });
+      return;
+    }
+    if (customGate === "mpesa" && !customPhone) {
+      toast({ title: "Phone number required", description: "Please enter your Safaricom number", variant: "destructive" });
+      return;
+    }
+    setCustomLoading(true);
+    try {
+      const res = await apiClient.post<any>("/credits/purchase/custom", {
+        amount_usd: usd,
+        payment_method: customGate,
+        phone_number: customGate === "mpesa" ? customPhone : "",
+      });
+
+      if (customGate === "card" && res.checkout_url) {
+        window.location.href = res.checkout_url;
+      } else if (customGate === "mpesa" && res.status === "pending") {
+        toast({
+          title: "STK Push Sent 📲",
+          description: `Initiated STK Push for KES ${res.total_charged_kes}. Complete it on your phone to add ${res.credits} credits.`,
+        });
+        setCustomAmount("10");
+        setCustomPhone("");
+        refetch();
+      }
+    } catch (e: any) {
+      toast({ title: "Custom Refill failed", description: e.detail || e.message, variant: "destructive" });
+    } finally {
+      setCustomLoading(false);
+    }
+  };
+
   const { data: balanceData, isLoading: isBalanceLoading, refetch } = useQuery({
     queryKey: ["creditsBalance"],
     queryFn: () => apiClient.get<any>("/credits/balance"),
@@ -167,7 +208,11 @@ export default function CreditsPage() {
           <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex gap-2 items-start">
               <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
-              One credit price — same cost whether you use Claude, Gemini, or GPT
+              <strong className="text-amber-600 dark:text-amber-400">1 VPCredit ≈ $0.01 USD.</strong> Pay only for what you use, no subscriptions.
+            </li>
+            <li className="flex gap-2 items-start">
+              <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
+              One unified currency for Claude, Gemini, and GPT-4o models.
             </li>
             <li className="flex gap-2 items-start">
               <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
@@ -204,72 +249,210 @@ export default function CreditsPage() {
       </div>
 
       {/* Credit packs */}
-      <div className="space-y-4">
-        <h2 className="font-sans font-bold text-xl">Buy Credits</h2>
-        {isPacksLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="p-5 animate-pulse h-44" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {packs.map((pack: any) => (
-              <Card
-                key={pack.id}
-                className={cn(
-                  "p-5 relative flex flex-col gap-3 border-2 transition-all hover:shadow-none",
-                  pack.popular ? "border-primary bg-primary/5 shadow-sm" : "hover:border-primary/40"
-                )}
-              >
-                {pack.popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <Badge className="bg-primary text-primary-foreground text-xs px-3 py-0.5 shadow">
-                      Most Popular
-                    </Badge>
-                  </div>
-                )}
-                <div>
-                  <p className="font-bold text-sm text-muted-foreground">{pack.name}</p>
-                  <p className="text-3xl font-black text-primary mt-1 tabular-nums">
-                    {pack.credits >= 1000 ? `${pack.credits / 1000}k` : pack.credits}
-                  </p>
-                  <p className="text-xs text-muted-foreground">VPCredits</p>
+      <div className="space-y-6">
+        <h2 className="font-sans font-bold text-xl">Upload VenturePrepCredits</h2>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Custom Refill Card */}
+          <Card className="lg:col-span-1 p-5 border-2 border-primary/20 bg-muted/20 flex flex-col space-y-4">
+            <div>
+              <h3 className="font-bold text-base flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary animate-pulse" /> Custom Refill
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Refill custom points starting at $5 and above</p>
+            </div>
+
+            <div className="space-y-3">
+              {/* Refill Amount */}
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-amount" className="text-xs font-semibold">Refill Amount (USD)</Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-sm font-bold text-muted-foreground">$</span>
+                  <Input 
+                    id="custom-amount" 
+                    type="number" 
+                    min="5" 
+                    placeholder="10" 
+                    value={customAmount} 
+                    onChange={(e) => setCustomAmount(e.target.value)} 
+                    className="pl-7 h-10 font-bold font-sans text-base"
+                  />
                 </div>
-                <div className="mt-auto space-y-1">
-                  <p className="text-xs text-muted-foreground">
-                    ${(pack.price_usd / pack.credits * 100).toFixed(1)}¢ / credit
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 mt-2">
-                    <Button
-                      size="sm"
-                      className="gap-1.5"
-                      variant={pack.popular ? "default" : "outline"}
-                      onClick={() => handlePurchasePaystack(pack.id)}
-                      disabled={!!purchasing}
-                    >
-                      {purchasing === pack.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <CreditCard className="h-3 w-3" />
-                      )}
-                      Paystack
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none"
-                      onClick={() => setMpesaPack(pack)}
-                      disabled={!!purchasing}
-                    >
-                      <Smartphone className="h-3 w-3" />
-                      M-Pesa
-                    </Button>
-                  </div>
+              </div>
+
+              {/* Payment Gateway Toggle */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Select Gateway</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button 
+                    type="button" 
+                    variant={customGate === "card" ? "default" : "outline"} 
+                    className="h-9 text-xs gap-1.5 font-bold" 
+                    onClick={() => setCustomGate("card")}
+                  >
+                    <CreditCard className="h-3.5 w-3.5" /> Card
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant={customGate === "mpesa" ? "default" : "outline"} 
+                    className="h-9 text-xs gap-1.5 font-bold" 
+                    onClick={() => setCustomGate("mpesa")}
+                  >
+                    <Smartphone className="h-3.5 w-3.5" /> M-Pesa
+                  </Button>
                 </div>
-              </Card>
-            ))}
+              </div>
+
+              {customGate === "mpesa" && (
+                <div className="space-y-1.5 border p-3 rounded-lg bg-card animate-in fade-in slide-in-from-top-1">
+                  <Label htmlFor="custom-phone" className="text-xs font-semibold">Safaricom Phone Number</Label>
+                  <Input 
+                    id="custom-phone" 
+                    placeholder="e.g. 254712345678" 
+                    value={customPhone} 
+                    onChange={(e) => setCustomPhone(e.target.value)} 
+                    className="h-9 text-xs"
+                  />
+                  <p className="text-[10px] text-muted-foreground">Format: 2547XXXXXXXX or 07XXXXXXXX</p>
+                </div>
+              )}
+            </div>
+
+            {/* Balanced breakdown (Dynamic calculations) */}
+            {(() => {
+              const baseCost = parseFloat(customAmount) || 0.0;
+              const isInvalid = isNaN(baseCost) || baseCost < 5.0;
+              const credits = isInvalid ? 0 : Math.floor(baseCost * 20);
+              
+              let totalChargedText = "";
+              let feeText = "";
+              if (customGate === "card") {
+                const fee = round(baseCost * 0.035, 2);
+                feeText = `$${fee.toFixed(2)} (3.5% Card Fee)`;
+                totalChargedText = `$${(baseCost + fee).toFixed(2)}`;
+              } else {
+                const baseKes = baseCost * 130;
+                const feeKes = round(baseKes * 0.02, 2);
+                feeText = `${feeKes.toFixed(0)} KES (2% Transfer Fee)`;
+                totalChargedText = `${Math.round(baseKes + feeKes).toLocaleString()} KES`;
+              }
+
+              function round(num: number, decimalPlaces = 2) {
+                const p = Math.pow(10, decimalPlaces);
+                return Math.round((num + Number.EPSILON) * p) / p;
+              }
+
+              return (
+                <div className="space-y-3 pt-3 border-t">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Dynamic Breakdown</Label>
+                  
+                  <div className="bg-card border rounded-lg p-3 space-y-1.5 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Base Refill</span>
+                      <span className="font-semibold text-foreground">${baseCost.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Processing Fees</span>
+                      <span className="font-medium text-primary">{feeText}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-1.5 mt-1.5">
+                      <span className="font-bold text-foreground">Total Charged</span>
+                      <span className="font-bold text-primary text-sm">{totalChargedText}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-1.5 mt-1 text-[11px] font-sans">
+                      <span className="font-semibold text-muted-foreground flex items-center gap-1">Credits Allocated</span>
+                      <span className="font-extrabold text-foreground">{credits.toLocaleString()} VPCredits</span>
+                    </div>
+                  </div>
+
+                  <Button 
+                    onClick={handleCustomRefill} 
+                    disabled={customLoading || isInvalid} 
+                    className="w-full gap-2 font-bold shadow-sm"
+                    size="lg"
+                  >
+                    {customLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                    Confirm & Refill
+                  </Button>
+                </div>
+              );
+            })()}
+          </Card>
+
+          {/* Quick-refill Presets */}
+          <div className="lg:col-span-2 space-y-4">
+            <div>
+              <h3 className="font-bold text-base">Quick-Checkout Packs</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Select a pre-configured package to check out instantly</p>
+            </div>
+            
+            {isPacksLoading ? (
+              <div className="grid grid-cols-2 gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Card key={i} className="p-5 animate-pulse h-40" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-4">
+                {packs.map((pack: any) => (
+                  <Card
+                    key={pack.id}
+                    className={cn(
+                      "p-5 relative flex flex-col gap-3 border-2 transition-all hover:shadow-none bg-card",
+                      pack.popular ? "border-primary bg-primary/5 shadow-sm" : "hover:border-primary/40"
+                    )}
+                  >
+                    {pack.popular && (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                        <Badge className="bg-primary text-primary-foreground text-xs px-3 py-0.5 shadow">
+                          Most Popular
+                        </Badge>
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-bold text-xs text-muted-foreground">{pack.name}</p>
+                      <p className="text-2xl font-black text-primary mt-0.5 tabular-nums">
+                        {pack.credits >= 1000 ? `${pack.credits / 1000}k` : pack.credits}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">VPCredits</p>
+                    </div>
+                    <div className="mt-auto space-y-1">
+                      <p className="text-[10px] text-muted-foreground">
+                        ${pack.price_usd} USD · {pack.price_kes} KES
+                      </p>
+                      <div className="grid grid-cols-2 gap-2 pt-1.5">
+                        <Button
+                          size="sm"
+                          className="gap-1 px-1.5 h-8 text-[11px] font-bold"
+                          variant={pack.popular ? "default" : "outline"}
+                          onClick={() => handlePurchasePaystack(pack.id)}
+                          disabled={!!purchasing}
+                        >
+                          {purchasing === pack.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <CreditCard className="h-3 w-3" />
+                          )}
+                          Card
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="gap-1 px-1.5 h-8 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white border-none"
+                          onClick={() => setMpesaPack(pack)}
+                          disabled={!!purchasing}
+                        >
+                          <Smartphone className="h-3 w-3" />
+                          M-Pesa
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </div>
+
         <p className="text-xs text-muted-foreground text-center">
           Secure checkout via Paystack or M-Pesa · Cards, Mobile Money & Bank Transfer · No recurring charges
         </p>
@@ -336,6 +519,7 @@ export default function CreditsPage() {
               <div className="flex items-center gap-1.5 bg-primary/10 px-3 py-1 rounded-full">
                 <Zap className="h-3 w-3 text-primary" />
                 <span className="text-sm font-bold text-primary tabular-nums">{item.cost}</span>
+                <span className="text-xs text-muted-foreground ml-1 font-medium">(~${(item.cost * 0.01).toFixed(2)})</span>
               </div>
             </div>
           ))}

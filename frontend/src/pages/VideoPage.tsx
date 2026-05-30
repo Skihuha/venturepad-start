@@ -281,9 +281,41 @@ export default function VideoPage() {
     return (
       <div className="max-w-2xl mx-auto space-y-6 animate-fade-in">
         <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Video Pitch Analysis</h1>
-          <p className="text-muted-foreground mt-1">Help Claude understand your pitch so it can evaluate content, presence, and investor signals.</p>
+          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Video Pitch Coach</h1>
+          <p className="text-muted-foreground mt-1">Help the AI understand your pitch so it can evaluate content, presence, and investor signals.</p>
         </div>
+
+        <Card className="p-6 bg-gradient-to-br from-primary/5 to-transparent border-primary/20 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 bg-primary/10 rounded-lg flex items-center justify-center">
+              <Video className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">What the AI is Grading</h2>
+              <p className="text-xs text-muted-foreground">Look into the camera. We analyze your presence, delivery, and pitch content.</p>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4 pt-2">
+            <div className="bg-background rounded-lg p-3 border">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><MessageSquare className="h-3 w-3" /> Content Integrity</p>
+              <ul className="text-xs text-foreground/80 space-y-1.5 pl-1">
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Problem & Solution Clarity</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Market Size Credibility</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Traction & Proof Signals</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Addressing Key Objections</li>
+              </ul>
+            </div>
+            <div className="bg-background rounded-lg p-3 border">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><Eye className="h-3 w-3" /> Presence & Delivery</p>
+              <ul className="text-xs text-foreground/80 space-y-1.5 pl-1">
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Eye Contact & Body Language</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Pacing & Confidence Signals</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Energy & Engagement</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Clarity of Articulation</li>
+              </ul>
+            </div>
+          </div>
+        </Card>
 
         <Card className="p-6 space-y-5">
           <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Step 1 of 3 — Pitch Context</p>

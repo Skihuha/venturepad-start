@@ -71,7 +71,7 @@ def _hn_hit_to_article(hit: dict) -> dict | None:
 
 async def generate_africa_digest() -> list:
     """Use Claude to generate a fresh Africa startup + AI news digest."""
-    client = _get_anthropic()
+    from app.services.llm_service import llm_service
     today = datetime.utcnow().strftime("%B %d, %Y")
 
     prompt = f"""You are a startup news curator for African founders. Today is {today}.
@@ -92,12 +92,12 @@ Focus on: AI tools that help founders, new funding rounds, investor market shift
 Respond with ONLY the JSON array."""
 
     try:
-        response = await client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=2000,
+        raw_text = await llm_service.generate_chat_response(
             messages=[{"role": "user", "content": prompt}],
+            model="claude-3-5-sonnet-20240620",
+            max_tokens=2000,
         )
-        raw = response.content[0].text.strip()
+        raw = raw_text.strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):

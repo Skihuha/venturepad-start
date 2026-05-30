@@ -12,6 +12,7 @@ from app.database import get_db
 from app.auth import get_current_user
 from app.models.vault import VaultFile
 from app.models.users import FounderProfile
+from app.utils.security import validate_file_security
 
 router = APIRouter()
 
@@ -161,7 +162,7 @@ Return ONLY the JSON object. No explanation. No markdown code fences."""
 
     try:
         response = await client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model="claude-3-5-haiku-20241022",
             max_tokens=1500,
             messages=[{"role": "user", "content": prompt}],
         )
@@ -201,6 +202,8 @@ async def upload_vault_file(
     db: AsyncSession = Depends(get_db),
 ):
     founder = await _get_founder(current_user.get("id"), db)
+
+    await validate_file_security(file)
 
     file_id = uuid.uuid4()
     ext = os.path.splitext(file.filename)[1]

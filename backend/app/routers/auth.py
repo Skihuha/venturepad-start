@@ -9,20 +9,12 @@ import uuid
 from datetime import datetime, timedelta
 
 from app.database import get_db
-from app.auth import get_current_user, AUTO_ADMIN_EMAILS
+from app.auth import get_current_user
 from app.config import settings
-from app.models.users import User, FounderProfile
+from app.models.users import User, FounderProfile, AuthToken
 from app.schemas.users import UserBase, UserWithProfile
 
 router = APIRouter()
-
-# ── In-memory OTP store (replace with Redis for production) ──────────────────
-# { email: { code, expires, type } }
-_otp_store: dict = {}
-
-# ── In-memory email-verify token store ───────────────────────────────────────
-# { token: { user_id, email, expires } }
-_verify_store: dict = {}
 
 
 class OTPSendRequest(BaseModel):
@@ -47,10 +39,6 @@ class WelcomeRequest(BaseModel):
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _is_admin(email: str) -> bool:
-    return email.lower() in [e.lower() for e in AUTO_ADMIN_EMAILS]
-
-
 async def _send_otp(email: str, code: str) -> bool:
     try:
         from app.services.resend_service import send_login_otp_email
@@ -63,15 +51,10 @@ async def _send_otp(email: str, code: str) -> bool:
 # ── OTP: send ─────────────────────────────────────────────────────────────────
 
 @router.post("/otp/send")
-async def send_otp(body: OTPSendRequest):
+async def send_otp(body: OTPSendRequest, db: AsyncSession = Depends(get_db)):
     """
-    Send a 6-digit OTP to any non-admin email.
-    Admin emails are bypassed — they never need OTP verification.
+    Send a 6-digit OTP to the requested email.
     """
-    if _is_admin(body.email):
-        # Admins skip OTP entirely
-        return {"sent": False, "message": "Admin accounts do not require email verification", "admin": True}
-
     if not settings.EMAIL_OTP_ENABLED:
         return {
             "sent": False,
@@ -80,10 +63,11 @@ async def send_otp(body: OTPSendRequest):
         }
 
     code = f"{secrets.randbelow(1_000_000):06d}"
-    _otp_store[body.email] = {
-        "code": code,
-        "expires": datetime.utcnow() + timedelta(minutes=10),
-    }
+    expires_at = datetime.utcnow() + timedelta(minutes=10)
+    
+    new_token = AuthToken(email=body.email, token=code, token_type='otp', expires_at=expires_at)
+    db.add(new_token)
+    await db.commit()
 
     sent = await _send_otp(body.email, code)
     if not sent:
@@ -95,48 +79,51 @@ async def send_otp(body: OTPSendRequest):
 # ── OTP: verify ───────────────────────────────────────────────────────────────
 
 @router.post("/otp/verify")
-async def verify_otp(body: OTPVerifyRequest):
-    """Verify OTP. Admins are always considered verified."""
-    if _is_admin(body.email):
-        return {"verified": True, "admin": True}
-
+async def verify_otp(body: OTPVerifyRequest, db: AsyncSession = Depends(get_db)):
+    """Verify OTP."""
     if not settings.EMAIL_OTP_ENABLED:
         return {"verified": True, "disabled": True}
 
-    stored = _otp_store.get(body.email)
+    result = await db.execute(
+        select(AuthToken)
+        .where(AuthToken.email == body.email)
+        .where(AuthToken.token_type == 'otp')
+        .order_by(AuthToken.created_at.desc())
+    )
+    stored = result.scalars().first()
+
     if not stored:
         raise HTTPException(status_code=400, detail="No code found for this email. Please request a new one.")
-    if datetime.utcnow() > stored["expires"]:
-        _otp_store.pop(body.email, None)
+    if datetime.utcnow() > stored.expires_at:
+        await db.delete(stored)
+        await db.commit()
         raise HTTPException(status_code=400, detail="Code has expired. Please request a new one.")
-    if stored["code"] != body.code.strip():
+    if stored.token != body.code.strip():
         raise HTTPException(status_code=400, detail="Incorrect code. Please try again.")
 
-    _otp_store.pop(body.email, None)
+    await db.delete(stored)
+    await db.commit()
     return {"verified": True}
 
 
 # ── Email verification (post-signup) ─────────────────────────────────────────
 
 @router.post("/send-verification")
-async def send_verification(body: WelcomeRequest):
+async def send_verification(body: WelcomeRequest, db: AsyncSession = Depends(get_db)):
     """
     Called by frontend after Supabase signup.
     - Sends a welcome + email-verify link for founders/advisors.
-    - Skips for admin emails.
     """
-    if _is_admin(body.email):
-        return {"sent": False, "message": "Admin accounts do not require email verification"}
-
     try:
         from app.services.resend_service import send_verification_email, send_welcome_email
         from app.config import settings
 
         token = secrets.token_urlsafe(32)
-        _verify_store[token] = {
-            "email": body.email,
-            "expires": datetime.utcnow() + timedelta(hours=24),
-        }
+        expires_at = datetime.utcnow() + timedelta(hours=24)
+        
+        new_token = AuthToken(email=body.email, token=token, token_type='verify', expires_at=expires_at)
+        db.add(new_token)
+        await db.commit()
 
         verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
         first_name = body.full_name.split()[0] if body.full_name else "there"
@@ -153,20 +140,28 @@ async def send_verification(body: WelcomeRequest):
 @router.post("/verify-email")
 async def verify_email_token(body: VerifyEmailRequest, db: AsyncSession = Depends(get_db)):
     """Consume a verification token and mark the user's email as verified."""
-    record = _verify_store.get(body.token)
+    result = await db.execute(
+        select(AuthToken)
+        .where(AuthToken.token == body.token)
+        .where(AuthToken.token_type == 'verify')
+    )
+    record = result.scalars().first()
+
     if not record:
         raise HTTPException(status_code=400, detail="Invalid or expired verification link.")
-    if datetime.utcnow() > record["expires"]:
-        _verify_store.pop(body.token, None)
+    if datetime.utcnow() > record.expires_at:
+        await db.delete(record)
+        await db.commit()
         raise HTTPException(status_code=400, detail="This link has expired. Please request a new one.")
 
-    email = record["email"]
-    _verify_store.pop(body.token, None)
+    email = record.email
+    await db.delete(record)
+    await db.commit()
 
     # Mark email_verified in our DB if we track it
     try:
-        result = await db.execute(select(User).where(User.email == email))
-        user = result.scalars().first()
+        user_result = await db.execute(select(User).where(User.email == email))
+        user = user_result.scalars().first()
         if user and hasattr(user, "email_verified"):
             user.email_verified = True
             await db.commit()
@@ -180,9 +175,7 @@ async def verify_email_token(body: VerifyEmailRequest, db: AsyncSession = Depend
 
 @router.post("/welcome")
 async def trigger_welcome(body: WelcomeRequest):
-    """Send a welcome email. Skips for admin."""
-    if _is_admin(body.email):
-        return {"sent": False}
+    """Send a welcome email."""
     try:
         from app.services.resend_service import send_welcome_email
         first_name = body.full_name.split()[0] if body.full_name else "there"

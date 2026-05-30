@@ -59,13 +59,14 @@ FEATURE_COSTS: dict[str, int] = {
     "agent_gtm": 4,            # ~5,000 tokens * 0.75
     "agent_due_diligence": 8,  # ~10,000 tokens * 0.75
     "agent_grant_writer": 6,   # ~8,000 tokens * 0.75
+    "agent_term_sheet": 8,     # ~10,000 tokens * 0.75
 }
 
 CREDIT_PACKS = [
-    {"id": "starter", "name": "Starter",  "credits": 100,  "price_usd": 1.50,  "price_cents": 150,  "price_kes": 200,   "popular": False},
-    {"id": "builder", "name": "Builder",  "credits": 500,  "price_usd": 5.00,  "price_cents": 500,  "price_kes": 650,   "popular": True},
-    {"id": "pro",     "name": "Pro",      "credits": 1000, "price_usd": 8.00,  "price_cents": 800,  "price_kes": 1000,  "popular": False},
-    {"id": "studio",  "name": "Studio",   "credits": 5000, "price_usd": 35.00, "price_cents": 3500, "price_kes": 4500,  "popular": False},
+    {"id": "starter", "name": "Starter",  "credits": 100,  "price_usd": 5.00,  "price_cents": 500,  "price_kes": 650,   "popular": False},
+    {"id": "builder", "name": "Builder",  "credits": 200,  "price_usd": 10.00, "price_cents": 1000, "price_kes": 1300,  "popular": True},
+    {"id": "pro",     "name": "Pro",      "credits": 550,  "price_usd": 25.00, "price_cents": 2500, "price_kes": 3250,  "popular": False},
+    {"id": "studio",  "name": "Studio",   "credits": 1200, "price_usd": 50.00, "price_cents": 5000, "price_kes": 6500,  "popular": False},
 ]
 
 PAYSTACK_API = "https://api.paystack.co"
@@ -206,11 +207,15 @@ async def purchase_credits(
     user_id = current_user.get("id")
     user_email = current_user.get("email", "")
 
+    # Convert USD cents to the operational Paystack currency minor units
+    amount_usd = pack["price_cents"] / 100.0
+    paystack_amount = int(round(amount_usd * settings.PAYSTACK_CONVERSION_RATE * 100))
+
     # Paystack initialize transaction
     payload = {
         "email": user_email,
-        "amount": pack["price_cents"],   # in USD cents (currency=USD)
-        "currency": "USD",
+        "amount": paystack_amount,
+        "currency": settings.PAYSTACK_CURRENCY,
         "callback_url": f"{settings.FRONTEND_URL}/credits?success=1&credits={pack['credits']}",
         "metadata": {
             "user_id": user_id,
@@ -255,6 +260,137 @@ async def purchase_credits(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Payment setup failed: {str(e)}")
+
+
+class CustomPurchaseRequest(BaseModel):
+    amount_usd: float
+    payment_method: str  # "card" or "mpesa"
+    phone_number: str = ""
+
+@router.post("/purchase/custom")
+@limiter.limit("5/minute")
+async def purchase_custom_credits(
+    req: CustomPurchaseRequest,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Purchase custom credits (minimum $5) via Paystack Card or M-Pesa STK Push.
+    Includes the transparent fee structure:
+      - 20 credits per $1 USD.
+      - Card processing: 3.5% fee.
+      - M-Pesa processing: 2% fee (converted at 1 USD = 130 KES).
+    """
+    if req.amount_usd < 5.0:
+        raise HTTPException(status_code=400, detail="Minimum refill amount is $5.00")
+
+    user_id = current_user.get("id")
+    user_email = current_user.get("email", "")
+
+    # Calculate credits: 20 credits per $1 USD
+    credits = int(req.amount_usd * 20)
+
+    if req.payment_method == "card":
+        if not settings.PAYSTACK_SECRET_KEY:
+            raise HTTPException(status_code=503, detail="Card payment gateway not configured.")
+
+        # Card: 3.5% processing fee
+        processing_fee = round(req.amount_usd * 0.035, 2)
+        total_charged_usd = round(req.amount_usd + processing_fee, 2)
+
+        # Convert total USD price to the operational Paystack currency minor units
+        paystack_amount = int(round(total_charged_usd * settings.PAYSTACK_CONVERSION_RATE * 100))
+
+        reference = f"vp-custom-{user_id[:8]}-{uuid.uuid4().hex[:8]}"
+        payload = {
+            "email": user_email,
+            "amount": paystack_amount,
+            "currency": settings.PAYSTACK_CURRENCY,
+            "callback_url": f"{settings.FRONTEND_URL}/credits?success=1&credits={credits}",
+            "metadata": {
+                "user_id": user_id,
+                "pack_id": "custom_refill",
+                "credits": str(credits),
+                "pack_name": f"Custom Refill ${req.amount_usd:.2f}",
+                "cancel_action": f"{settings.FRONTEND_URL}/credits?cancelled=1",
+            },
+        }
+
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    f"{PAYSTACK_API}/transaction/initialize",
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}",
+                        "Content-Type": "application/json",
+                    },
+                )
+                response.raise_for_status()
+                data = response.json()
+
+            if not data.get("status"):
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Paystack error: {data.get('message', 'Unknown error')}",
+                )
+
+            return {
+                "status": "success",
+                "checkout_url": data["data"]["authorization_url"],
+                "reference": data["data"]["reference"],
+                "credits": credits,
+                "total_charged": total_charged_usd,
+            }
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Card payment setup failed: {str(e)}")
+
+    elif req.payment_method == "mpesa":
+        if not req.phone_number:
+            raise HTTPException(status_code=400, detail="Phone number is required for M-Pesa checkout.")
+
+        # Convert to KES (1 USD = 130 KES)
+        base_kes = round(req.amount_usd * 130, 2)
+        # M-Pesa transfer fee: 2%
+        processing_fee_kes = round(base_kes * 0.02, 2)
+        total_charged_kes = int(base_kes + processing_fee_kes)
+
+        try:
+            response = await mpesa_service.stk_push(
+                phone_number=req.phone_number,
+                amount=total_charged_kes,
+                account_ref=f"VPC-{user_id[:8]}",
+                transaction_desc=f"VP Refill {credits} Credits"
+            )
+            checkout_id = response.get("CheckoutRequestID")
+
+            tx = CreditTransaction(
+                id=uuid.uuid4(),
+                user_id=uuid.UUID(user_id),
+                amount=0,
+                description=f"M-Pesa Pending: {credits} credits (Custom Refill)",
+                feature="purchase_pending",
+                mpesa_checkout_id=checkout_id
+            )
+            db.add(tx)
+            await db.commit()
+
+            return {
+                "status": "pending",
+                "checkout_id": checkout_id,
+                "credits": credits,
+                "total_charged_kes": total_charged_kes,
+                "message": "STK Push initiated. Please complete on your mobile device."
+            }
+        except Exception as e:
+            if isinstance(e, HTTPException):
+                raise e
+            raise HTTPException(status_code=500, detail=f"M-Pesa custom refill failed: {str(e)}")
+
+    else:
+        raise HTTPException(status_code=400, detail="Invalid payment method. Use 'card' or 'mpesa'.")
+
 
 
 @router.post("/purchase/mpesa")
@@ -389,6 +525,7 @@ async def mpesa_webhook(
 ):
     """
     M-Pesa callback — called by Safaricom after an STK Push.
+    Handles both unified credits refills and direct advisor job payments.
     """
     try:
         data = await request.json()
@@ -401,16 +538,13 @@ async def mpesa_webhook(
     
     if result_code == 0:
         # Success!
-        # Find the pending transaction
+        # 1. Find if it's a pending Credit Refill
         result = await db.execute(
             select(CreditTransaction).where(CreditTransaction.mpesa_checkout_id == checkout_id)
         )
         tx = result.scalars().first()
         
         if tx and tx.amount == 0:
-            # Get the pack credits from description or metadata
-            # For simplicity, I'll extract it from description or just re-match pack_id if I stored it.
-            # I should have stored pack_id. Let's look at description: "M-Pesa Pending: 100 credits..."
             import re
             match = re.search(r"(\d+) credits", tx.description)
             credits = int(match.group(1)) if match else 0
@@ -425,9 +559,66 @@ async def mpesa_webhook(
                 record.balance += credits
                 
                 await db.commit()
-                print(f"[MPESA SUCCESS] Credited {credits} to user {tx.user_id}")
+                print(f"[MPESA SUCCESS] Credited {credits} credits to user {tx.user_id}")
+        else:
+            # 2. Find if it's a pending Advisor Job Payment
+            from app.models.advisor import AdvisorTransaction, AdvisorRequest, AdvisorProfile
+            from app.models.users import User, FounderProfile
+            from app.services.resend_service import send_advisor_payment_confirmed_email
+            import asyncio
+
+            adv_result = await db.execute(
+                select(AdvisorTransaction).where(AdvisorTransaction.mpesa_checkout_id == checkout_id)
+            )
+            adv_tx = adv_result.scalars().first()
+            if adv_tx and adv_tx.status == "pending":
+                adv_tx.status = "held"
+                
+                job_result = await db.execute(
+                    select(AdvisorRequest).where(AdvisorRequest.id == adv_tx.request_id)
+                )
+                job = job_result.scalars().first()
+                if job:
+                    job.status = "accepted"
+                    
+                    # Fetch advisor profile & user details
+                    advisor_res = await db.execute(
+                        select(AdvisorProfile).where(AdvisorProfile.id == job.advisor_id)
+                    )
+                    advisor_profile = advisor_res.scalars().first()
+                    
+                    adv_user = None
+                    if advisor_profile:
+                        adv_user_res = await db.execute(
+                            select(User).where(User.id == advisor_profile.user_id)
+                        )
+                        adv_user = adv_user_res.scalars().first()
+                    
+                    # Fetch founder user details
+                    founder_res = await db.execute(
+                        select(FounderProfile).where(FounderProfile.id == job.founder_id)
+                    )
+                    fp = founder_res.scalars().first()
+                    founder_name = fp.full_name if fp else "Founder"
+                    
+                    if advisor_profile and adv_user and adv_user.email:
+                        try:
+                            asyncio.create_task(send_advisor_payment_confirmed_email(
+                                advisor_email=adv_user.email,
+                                advisor_name=advisor_profile.full_name or "Advisor",
+                                founder_name=founder_name,
+                                service_type=job.service_type or "Review",
+                                job_id=str(job.id),
+                                price_usd=float(adv_tx.amount_usd or 0.0),
+                            ))
+                        except Exception as ex:
+                            print(f"[WARN] Failed to send SMTP clearing email: {ex}")
+                
+                await db.commit()
+                print(f"[MPESA SUCCESS] Direct payment confirmed for Advisor Request {adv_tx.request_id}")
     else:
         # Failed or cancelled
+        # 1. Try CreditTransaction
         result = await db.execute(
             select(CreditTransaction).where(CreditTransaction.mpesa_checkout_id == checkout_id)
         )
@@ -436,6 +627,16 @@ async def mpesa_webhook(
             tx.description = f"M-Pesa Failed: {stk_callback.get('ResultDesc', 'Unknown error')}"
             tx.feature = "purchase_failed"
             await db.commit()
+        else:
+            # 2. Try AdvisorTransaction
+            from app.models.advisor import AdvisorTransaction
+            adv_result = await db.execute(
+                select(AdvisorTransaction).where(AdvisorTransaction.mpesa_checkout_id == checkout_id)
+            )
+            adv_tx = adv_result.scalars().first()
+            if adv_tx:
+                adv_tx.status = "failed"
+                await db.commit()
 
     return {"ResultCode": 0, "ResultDesc": "Success"}
 

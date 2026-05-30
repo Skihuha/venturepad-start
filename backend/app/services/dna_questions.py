@@ -103,6 +103,30 @@ CONVICTION_QUESTIONS = [
         "text": "If this fails — and you have to explain why to someone who believed in you — what do you think you will say?",
         "is_open_ended": True,
         "choices": []
+    },
+    {
+        "id": 804,
+        "level": 3,
+        "text": "When a user tells you they love your product, but active session logs show they haven't logged in for 3 weeks and went back to manual spreadsheets, you believe:",
+        "is_open_ended": False,
+        "choices": [
+            {"id": "a", "label": "They are basically sold; they just have short-term distractions that we'll solve with push notifications.", "weight": 1, "archetype_signal": "delusion"},
+            {"id": "b", "label": "The product failed to deliver immediate utility. Polite feedback is a polite lie, and we have zero retention.", "weight": 4, "archetype_signal": "operator"},
+            {"id": "c", "label": "We need to re-engage their chama head to mandate usage of our digital ledger system.", "weight": 2, "archetype_signal": "strategist"},
+            {"id": "d", "label": "Our payment or cash-out API fee is too high, making manual spreadsheets cheaper.", "weight": 3, "archetype_signal": "builder"}
+        ]
+    },
+    {
+        "id": 805,
+        "level": 3,
+        "text": "A sophisticated investor tells you that a global, well-funded competitor could launch your exact features as a minor update next month. You respond:",
+        "is_open_ended": False,
+        "choices": [
+            {"id": "a", "label": "They won't. They are too corporate and slow, and our local passion is our unbeatable moat.", "weight": 1, "archetype_signal": "delusion"},
+            {"id": "b", "label": "Our relationship-trust networks (chamas) cannot be replicated by foreign tech code alone.", "weight": 3, "archetype_signal": "community_catalyst"},
+            {"id": "c", "label": "Acknowledge the risk. We would pivot to a deep integration that makes us a distribution node, not an app.", "weight": 4, "archetype_signal": "strategist"},
+            {"id": "d", "label": "Our technology stack has proprietary features that would take them 12 months to reverse-engineer.", "weight": 2, "archetype_signal": "builder"}
+        ]
     }
 ]
 

@@ -148,10 +148,8 @@ async def chat_with_venturebot(
 ):
     """Vee — AI Co-Founder. Context-aware, memory-persistent, RAG-grounded, WhatsApp-escalating."""
     try:
-        import anthropic
+        from app.services.llm_service import llm_service
         from app.services.rag_service import get_rag_context_for_query
-
-        client = anthropic.AsyncAnthropic()
 
         ctx      = request.context or {}
         page     = ctx.get("current_page", "/")
@@ -225,14 +223,12 @@ async def chat_with_venturebot(
             history = [{"role": m.role, "content": m.content} for m in request.messages[-12:]]
 
         # ── Call Claude Haiku ────────────────────────────────────────────────
-        response = await client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=600,
-            system=final_system,
+        reply = await llm_service.generate_chat_response(
             messages=history,
+            system_prompt=final_system,
+            model="claude-3-5-haiku-20241022",
+            max_tokens=600,
         )
-
-        reply = response.content[0].text if response.content else "I couldn't generate a response. Try again."
 
         # ── SECTION: WhatsApp escalation ──────────────────────────────────────
         escalate  = "[WHATSAPP]" in reply

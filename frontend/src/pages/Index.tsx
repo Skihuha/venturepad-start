@@ -20,6 +20,8 @@ import {
 import LandingFeaturesBento from "@/components/landing/LandingFeaturesBento";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /* ─── Theme ────────────────────────────────────────────────────────────────── */
 const THEMES = ["dark", "light", "solarized"] as const;
@@ -567,20 +569,23 @@ export default function Index() {
               <p className="text-lg text-white/50 max-w-2xl mx-auto leading-relaxed">
                 Join 1,000+ founders using VenturePrep to find the right investors and close rounds faster than ever before.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-                <Link to="/login?signup=1"
-                  className="inline-flex items-center gap-3 px-12 py-6 rounded-[2rem] text-black font-black text-xl transition-all hover:scale-105 active:scale-95 group"
-                  style={{ background: "hsl(var(--accent))", boxShadow: "0 0 80px hsl(46 91% 53% / 0.4)" }}>
-                  Start Raising Free
-                  <ArrowRight className="h-6 w-6 group-hover:translate-x-1 transition-transform" />
-                </Link>
-                <Link to="/agent0"
-                  className="inline-flex items-center gap-3 px-8 py-6 rounded-[2rem] font-black text-lg text-white/60 hover:text-white border border-white/10 hover:border-white/20 transition-all">
-                  Try Founder DNA →
-                </Link>
+              <div className="max-w-md mx-auto relative pt-4">
+                <div className="relative flex items-center">
+                  <Input 
+                    type="email" 
+                    placeholder="founder@startup.com" 
+                    className="h-14 md:h-16 pl-6 pr-40 rounded-[2rem] bg-white/5 border-white/10 text-white placeholder:text-white/30 text-lg focus-visible:ring-accent"
+                  />
+                  <Button 
+                    className="absolute right-2 h-10 md:h-12 px-6 rounded-[1.5rem] text-black font-black bg-accent hover:bg-accent/90"
+                    onClick={() => alert('Waitlist joined!')}
+                  >
+                    Join Waitlist
+                  </Button>
+                </div>
               </div>
               <p className="text-[12px] text-white/30 uppercase tracking-widest font-bold">
-                No credit card required · Free Founder DNA assessment included
+                Join the waitlist to get early access to our private beta.
               </p>
             </div>
           </div>

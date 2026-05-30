@@ -133,7 +133,6 @@ const founderNav: NavItem[] = [
   { label: "Advisors",   href: "/advisors",   icon: UserCheck       },
   { label: "Sessions",   href: "/sessions",   icon: Users           },
   { label: "CRM",        href: "/crm",        icon: Briefcase       },
-  { label: "Toolbox",    href: "/toolbox",    icon: Wrench          },
 ];
 
 const agentTools = [
@@ -142,6 +141,7 @@ const agentTools = [
   { label: "A2 · Investor Sim",     href: "/simulation", icon: Target,        description: "VC interrogation simulator" },
   { label: "A3 · Pitch Master",     href: "/pitch",      icon: AudioWaveform, description: "Pitch delivery coach" },
   { label: "A4 · DIY King",         href: "/diy",        icon: Crown,         description: "Prompts & skills for your LLM" },
+  { label: "A5 · Deal Interrogator",href: "/term-sheet", icon: Scale,         description: "VC term sheet & dilution audit" },
 ];
 
 const advisorNav: NavItem[] = [

@@ -1,4 +1,5 @@
-import { Calendar, Globe, ChevronRight, Loader2, Zap } from "lucide-react";
+import { useState } from "react";
+import { Calendar, Globe, ChevronRight, Loader2, Zap, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,26 @@ export default function PublicEventsPage() {
     staleTime: 30_000,
   });
 
+  const [rsvpEvents, setRsvpEvents] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("vp-rsvps") || "{}");
+    } catch {
+      return {};
+    }
+  });
+
+  const [activeTab, setActiveTab] = useState<"all" | "mine">("all");
+
+  const toggleRsvp = (id: string) => {
+    setRsvpEvents(prev => {
+      const next = { ...prev, [id]: !prev[id] };
+      localStorage.setItem("vp-rsvps", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const displayedEvents = networkingEvents.filter((ev: any) => activeTab === "all" || rsvpEvents[ev.id]);
+
   return (
     <div className="space-y-8 pb-16 animate-fade-in">
       {/* Visual Header */}
@@ -63,7 +84,7 @@ export default function PublicEventsPage() {
       </div>
 
       {/* Conversion Banner */}
-      <div className="p-6 rounded-[20px] bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+      <div className="p-6 rounded-[20px] bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden mb-8">
         <div className="absolute top-0 right-0 p-8 text-amber-500/5 pointer-events-none">
           <Zap className="h-28 w-28 translate-x-8 -translate-y-8" />
         </div>
@@ -82,21 +103,46 @@ export default function PublicEventsPage() {
         </Button>
       </div>
 
+      {/* Tabs */}
+      {!eventsLoading && networkingEvents.length > 0 && (
+        <div className="flex justify-center mb-6">
+          <div className="flex bg-muted/60 p-1 rounded-xl border border-border/40 w-[300px]">
+            <button
+              onClick={() => setActiveTab("all")}
+              className={cn("flex-1 py-2 text-sm font-bold rounded-lg transition-all", activeTab === "all" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+            >
+              All Events
+            </button>
+            <button
+              onClick={() => setActiveTab("mine")}
+              className={cn("flex-1 py-2 text-sm font-bold rounded-lg transition-all flex items-center justify-center gap-1.5", activeTab === "mine" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+            >
+              My RSVP'd
+              {Object.values(rsvpEvents).filter(Boolean).length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-600 text-[10px]">
+                  {Object.values(rsvpEvents).filter(Boolean).length}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
       {eventsLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i} className="p-6 animate-pulse h-60 border" />
           ))}
         </div>
-      ) : networkingEvents.length === 0 ? (
+      ) : displayedEvents.length === 0 ? (
         <Card className="p-12 text-center border">
           <Loader2 className="h-10 w-10 text-muted-foreground mx-auto mb-3 animate-spin opacity-30" />
-          <h3 className="font-semibold text-base mb-1">Scraping latest events...</h3>
-          <p className="text-muted-foreground text-sm">We are actively crawling Luma and other venture communities.</p>
+          <h3 className="font-semibold text-base mb-1">No events found.</h3>
+          <p className="text-muted-foreground text-sm">No events match your current filter.</p>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {networkingEvents.map((ev: any) => {
+          {displayedEvents.map((ev: any) => {
             const isPitch = ev.category === "pitch";
             const isMixer = ev.category === "mixer";
             const isDemo = ev.category === "demo-day";
@@ -156,16 +202,27 @@ export default function PublicEventsPage() {
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="rounded-lg h-9 text-xs font-bold gap-1 border-2"
-                    onClick={() => {
-                      window.open(getGoogleCalendarLink(ev), "_blank");
-                    }}
-                  >
-                    Add to Calendar
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant={rsvpEvents[ev.id] ? "secondary" : "outline"}
+                      size="sm"
+                      className={cn("rounded-lg h-9 text-xs font-bold gap-1 border-2", rsvpEvents[ev.id] && "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/20")}
+                      onClick={() => toggleRsvp(ev.id)}
+                    >
+                      {rsvpEvents[ev.id] ? <CheckCircle className="h-4 w-4" /> : <Calendar className="h-4 w-4" />}
+                      {rsvpEvents[ev.id] ? "RSVP'd" : "Track RSVP"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-lg h-9 text-xs font-bold gap-1 border-2 text-muted-foreground"
+                      onClick={() => {
+                        window.open(getGoogleCalendarLink(ev), "_blank");
+                      }}
+                    >
+                      Add
+                    </Button>
+                  </div>
                   <Button
                     size="sm"
                     className="rounded-lg h-9 text-xs font-black px-5 gap-1.5 bg-foreground text-background hover:bg-foreground/90"

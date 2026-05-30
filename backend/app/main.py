@@ -81,6 +81,17 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
+ALLOWED_ORIGINS = [
+    settings.FRONTEND_URL,
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "http://localhost:8081",
+    "http://localhost:3000",
+    "http://localhost:4173",
+]
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     response = JSONResponse(
@@ -89,7 +100,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
     # Manually add CORS headers for safety on error
     origin = request.headers.get("origin")
-    if origin:
+    if origin and origin in ALLOWED_ORIGINS:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
@@ -102,23 +113,14 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": f"Internal Server Error: {str(exc)}"},
     )
     origin = request.headers.get("origin")
-    if origin:
+    if origin and origin in ALLOWED_ORIGINS:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        settings.FRONTEND_URL,
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-        "http://localhost:8081",
-        "http://localhost:3000",
-        "http://localhost:4173",  # Vite preview
-    ],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -147,10 +149,12 @@ from app.routers import (
     specialized_agents as specialized_agents_router,
     testimonials as testimonials_router,
     networking_events as networking_events_router,
+    accelerator as accelerator_router,
 )
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
 app.include_router(account.router, prefix="/api/v1/account", tags=["Account"])
+app.include_router(accelerator_router.router, prefix="/api/v1/accelerator", tags=["Accelerator Portal"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboard"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin Portal"])
 app.include_router(agent0.router, prefix="/api/v1/agent0", tags=["Agent 0"])

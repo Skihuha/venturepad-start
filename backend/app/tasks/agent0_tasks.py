@@ -21,7 +21,7 @@ from app.database import AsyncSessionLocal
 from app.models.agent0 import Agent0Session, Agent0Answer, Agent0Report
 from app.models.users import FounderProfile
 from app.services.llm_service import llm_service
-from app.services.agent_config_service import get_all_questions_flat, get_agent_persona, get_agent_questions
+from app.services.agent_config_service import get_all_questions_flat, get_agent_persona, get_agent_questions, get_all_levels
 from app.services import dna_questions
 
 
@@ -90,7 +90,7 @@ def _tally_archetypes(answers: list, q_map: dict, stage: str = "idea") -> tuple[
         choices = {c["id"]: c for c in q.get("choices", [])}
         choice = choices.get(a.choice_id, {})
         signal = choice.get("archetype_signal", "")
-        if signal:
+        if signal and signal != "delusion":
             weight = 1
             if stage in ["traction", "seed"]:
                 # Safari Valley scenarios (901-904) or path execution questions (Q2-Q8 ids: 121-127, 221-227, etc.)
@@ -192,6 +192,15 @@ async def async_generate_dna_report(session_id: str, email: str):
 
         # Tally archetype signals with stage-specific double weights for team & execution
         primary_archetype, secondary_archetype, tally = _tally_archetypes(answers, q_map, stage)
+
+        # Count delusion signals from the submitted answers
+        delusion_count = 0
+        for a in answers:
+            q = q_map.get(a.question_id, {})
+            choices = {c["id"]: c for c in q.get("choices", [])}
+            choice = choices.get(a.choice_id, {})
+            if choice.get("archetype_signal") == "delusion":
+                delusion_count += 1
 
         # Compute dynamic readiness score from answer weights (used as fallback if Claude fails)
         dynamic_readiness = _compute_readiness_score(answers, q_map)
@@ -364,6 +373,7 @@ Signal Analysis:
 - Secondary archetype signal: {secondary_archetype} (second most frequent)
 - Full signal tally: {json.dumps(tally)}
 - Total questions answered: {len(answers)}
+- Delusion indicators triggered: {delusion_count} out of 2 stress-test questions.
 
 Archetype reference (from persona.md — use this to ground your report):
 {agent_persona[:3000]}
@@ -372,7 +382,10 @@ Assessment responses by level:
 {answer_narrative}
 
 Now write their Founder DNA Report. 
-IMPORTANT: Use the 'Founder's Open Expression' above as a linguistic fingerprint. Mirror their narrative style, complexity, and tone. If they are direct, be direct. If they are visionary, be expansive. If they are technical, be precise. Combine their voice with your psychological depth. Ensure the contradiction scan is rigorously run and matches MC choices with open answers. If a previous report context is provided, fill out the delta_progress block completely; otherwise leave delta_progress as null."""
+IMPORTANT: Use the 'Founder's Open Expression' above as a linguistic fingerprint. Mirror their narrative style, complexity, and tone. If they are direct, be direct. If they are visionary, be expansive. If they are technical, be precise. Combine their voice with your psychological depth. Ensure the contradiction scan is rigorously run and matches MC choices with open answers. If a previous report context is provided, fill out the delta_progress block completely; otherwise leave delta_progress as null.
+
+CRITICAL INSTRUCTION ON DELUSION DETECTED:
+If the 'Delusion indicators triggered' count above is 1 or more, this means the founder answered in a way that indicates start-up delusion (e.g. ignoring negative user retention or blind to competitors). You MUST trigger an exceptionally sharp, forensic critique in the 'brutal_check' section, call out their tendency to hide behind comfortable excuses or start-up clichés in the 'dna_portrait' or 'the_thing_they_wont_say', and list their specific delusion habits explicitly in the 'blind_spots' array."""
 
         # -----------------------------------------------------------------------
         # Call LLM using fallback hierarchy
@@ -383,10 +396,10 @@ IMPORTANT: Use the 'Founder's Open Expression' above as a linguistic fingerprint
             response = await llm_service.generate_with_fallback(
                 messages,
                 system_prompt=system_prompt,
-                primary_model="claude",
                 temperature=0.75,
             )
-        except Exception:
+        except Exception as e:
+            print(f"Error generating DNA report: {e}")
             response = ""
 
         # -----------------------------------------------------------------------

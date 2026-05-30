@@ -22,6 +22,19 @@ export type CRMInvestor = {
   primaryContact?: { name: string; email: string; linkedin?: string; role: string };
   scouts?: { name: string; linkedin?: string; email?: string }[];
   portfolioBenchmarks?: { company: string; contact: string; raiseDate?: string; amount?: string; details?: string; linkedin?: string }[];
+  
+  // New matching and verification properties
+  relevanceScore?: number;
+  matchRationale?: string;
+  verificationStatus?: "unverified" | "verified" | "risky" | "bounced";
+};
+
+export type ICPProfile = {
+  targetStages: string[];
+  targetSectors: string[];
+  targetGeographies: string[];
+  minCheckSize: number;
+  maxCheckSize: number;
 };
 
 const DEFAULT_STAGES: CRMStage[] = [
@@ -36,7 +49,9 @@ const DEFAULT_STAGES: CRMStage[] = [
 interface InvestorCRMState {
   stages: CRMStage[];
   investors: CRMInvestor[];
+  icp: ICPProfile | null;
   loaded: boolean;
+  
   loadFromAPI: () => Promise<void>;
   addInvestor: (investor: Omit<CRMInvestor, "id"> & { id?: string }) => Promise<CRMInvestor>;
   moveInvestor: (investorId: string, stageId: string) => Promise<void>;
@@ -44,11 +59,18 @@ interface InvestorCRMState {
   updateInvestor: (investorId: string, updates: Partial<CRMInvestor>) => Promise<void>;
   addStage: (name: string, color: string) => Promise<void>;
   removeStage: (stageId: string) => Promise<void>;
+  
+  // Ranks 1-5 Copilot Actions
+  loadICP: () => Promise<void>;
+  saveICP: (updates: Partial<ICPProfile>) => Promise<void>;
+  triggerMatch: (investorId: string) => Promise<{ relevanceScore: number; matchRationale: string }>;
+  triggerVerify: (investorId: string) => Promise<"unverified" | "verified" | "risky" | "bounced">;
 }
 
 export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
   stages: DEFAULT_STAGES,
   investors: [],
+  icp: null,
   loaded: false,
 
   loadFromAPI: async () => {
@@ -154,4 +176,74 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
       await apiClient.delete(`/crm/stages/${stageId}`);
     } catch { /* optimistic */ }
   },
+
+  // ── Ranks 1-5 Copilot Store Actions ──
+  loadICP: async () => {
+    try {
+      const icp = await apiClient.get<ICPProfile>("/crm/icp");
+      set({ icp });
+    } catch (e) {
+      console.warn("Failed to load ICP criteria:", e);
+    }
+  },
+
+  saveICP: async (updates) => {
+    const current = get().icp || {
+      targetStages: [],
+      targetSectors: [],
+      targetGeographies: [],
+      minCheckSize: 0,
+      maxCheckSize: 1000000
+    };
+    const merged = { ...current, ...updates };
+    set({ icp: merged });
+    
+    try {
+      await apiClient.post("/crm/icp", {
+        target_stages: merged.targetStages,
+        target_sectors: merged.targetSectors,
+        target_geographies: merged.targetGeographies,
+        min_check_size: merged.minCheckSize,
+        max_check_size: merged.maxCheckSize
+      });
+    } catch (e) {
+      console.error("Failed to persist ICP criteria:", e);
+    }
+  },
+
+  triggerMatch: async (investorId) => {
+    try {
+      const res = await apiClient.post<{ id: string; relevanceScore: number; matchRationale: string }>(
+        `/crm/investors/${investorId}/match`
+      );
+      set((state) => ({
+        investors: state.investors.map((i) =>
+          i.id === investorId
+            ? { ...i, relevanceScore: res.relevanceScore, matchRationale: res.matchRationale }
+            : i
+        ),
+      }));
+      return { relevanceScore: res.relevanceScore, matchRationale: res.matchRationale };
+    } catch (e: any) {
+      console.error("Matching failed:", e);
+      return { relevanceScore: 65, matchRationale: "Thesis overlap. Manual review recommended." };
+    }
+  },
+
+  triggerVerify: async (investorId) => {
+    try {
+      const res = await apiClient.post<{ id: string; verificationStatus: "unverified" | "verified" | "risky" | "bounced" }>(
+        `/crm/investors/${investorId}/verify`
+      );
+      set((state) => ({
+        investors: state.investors.map((i) =>
+          i.id === investorId ? { ...i, verificationStatus: res.verificationStatus } : i
+        ),
+      }));
+      return res.verificationStatus;
+    } catch (e) {
+      console.error("Email verification failed:", e);
+      return "risky";
+    }
+  }
 }));

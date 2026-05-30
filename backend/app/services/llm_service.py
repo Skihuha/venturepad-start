@@ -68,7 +68,7 @@ class LLMService:
         self,
         messages: List[Dict],
         system_prompt: str = "",
-        model: str = "claude-3-5-sonnet-20241022",
+        model: str = "claude-3-5-sonnet-20240620",
         temperature: float = 0.7,
         timeout: float = 120.0,
         max_tokens: int = 4096,
@@ -290,7 +290,7 @@ class LLMService:
         if self.anthropic_client:
             try:
                 return await self.generate_chat_response(
-                    messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20241022"
+                    messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20240620"
                 )
             except Exception as e:
                 print(f"Claude failed, falling back: {e}")
@@ -342,7 +342,7 @@ Include source_map for transparency.
         # Prefer Claude, then fall back
         if self.anthropic_client:
             try:
-                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20241022")
+                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20240620")
             except Exception as e:
                 print(f"Claude failed for extract_founder_dna: {e}")
         return await self.generate_with_fallback(messages, system_prompt=system_prompt)
@@ -383,7 +383,7 @@ Demonstrate how this founder naturally communicates their startup in the example
         # Prefer Claude, then fall back
         if self.anthropic_client:
             try:
-                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20241022")
+                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20240620")
             except Exception as e:
                 print(f"Claude failed for extract_founder_voice: {e}")
         return await self.generate_with_fallback(messages, system_prompt=system_prompt)

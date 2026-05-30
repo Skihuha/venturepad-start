@@ -188,7 +188,7 @@ Respond with ONLY the category name: market_thesis, execution, mission, capital,
     
     try:
         response = await client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model="claude-3-5-sonnet-20240620",
             max_tokens=20,
             system="You are a precise classifier. Return only the selected category string.",
             messages=[{"role": "user", "content": prompt}]
@@ -229,7 +229,7 @@ async def generate_pushback(payload: Agent0PushbackRequest):
     
     try:
         response = await client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model="claude-3-5-sonnet-20240620",
             max_tokens=150,
             system="You are a brutal, hyper-intelligent VC partner interrogating a founder. You speak in concise, sharp, intimidating single sentences.",
             messages=[{"role": "user", "content": prompt}]

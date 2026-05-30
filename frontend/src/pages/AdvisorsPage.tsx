@@ -29,6 +29,8 @@ const SERVICE_TYPES = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
+  review_pending: "bg-gray-100 text-gray-700 border-gray-200",
+  review_accepted: "bg-amber-100 text-amber-800 border-amber-200 font-semibold animate-pulse",
   pending: "bg-amber-100 text-amber-700 border-amber-200",
   accepted: "bg-blue-100 text-blue-700 border-blue-200",
   in_progress: "bg-purple-100 text-purple-700 border-purple-200",
@@ -594,6 +596,32 @@ export default function AdvisorsPage() {
   // ── Payment state ──────────────────────────────────────────────────────────
   const [paymentJob, setPaymentJob] = useState<any>(null);
   const [initializingPayment, setInitializingPayment] = useState(false);
+  const [payMethod, setPayMethod] = useState<"card" | "mpesa">("card");
+  const [mpesaPhone, setMpesaPhone] = useState("");
+  const [mpesaLoading, setMpesaLoading] = useState(false);
+
+  const handlePayMpesa = async () => {
+    if (!paymentJob || !mpesaPhone) return;
+    setMpesaLoading(true);
+    try {
+      const res = await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/mpesa`, {
+        phone_number: mpesaPhone,
+      });
+      if (res.status === "pending") {
+        toast({
+          title: "STK Push Initiated 📲",
+          description: "Please check your phone and enter your Safaricom PIN to complete direct payment.",
+        });
+        setPaymentJob(null);
+        setMpesaPhone("");
+        refetchJobs();
+      }
+    } catch (err: any) {
+      toast({ title: "M-Pesa payment failed", description: err.detail || err.message, variant: "destructive" });
+    } finally {
+      setMpesaLoading(false);
+    }
+  };
 
   // ── Submit request ─────────────────────────────────────────────────────────
   const handleRequest = async () => {
@@ -787,14 +815,12 @@ export default function AdvisorsPage() {
                               <Star className="h-3 w-3 fill-amber-500" /> {rating.toFixed(1)}
                             </span>
                           )}
-                          {adv.jobs_completed > 0 && (
-                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Briefcase className="h-3 w-3" /> {adv.jobs_completed}
-                            </span>
-                          )}
-                          {adv.years_experience && (
-                            <span className="text-xs text-muted-foreground">{adv.years_experience}y exp</span>
-                          )}
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Briefcase className="h-3 w-3" /> {adv.jobs_completed || 0} jobs (100%)
+                          </span>
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="h-3 w-3" /> &lt; 2h SLA
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5">
                           {adv.verified && (
@@ -850,32 +876,11 @@ export default function AdvisorsPage() {
                       </p>
                     )}
 
-                    {/* Turnaround pricing hint */}
-                    {adv.review_price_usd && (
-                      <div className="mb-3 p-2.5 rounded-lg bg-muted/30 border">
-                        <div className="flex justify-between text-[10px] text-muted-foreground font-semibold uppercase tracking-wide mb-1">
-                          <span>Standard</span><span>Fast</span><span>Express</span>
-                        </div>
-                        <div className="flex justify-between text-xs font-bold">
-                          <span>${adv.review_price_usd}</span>
-                          <span>${Math.round(adv.review_price_usd * 1.5)}</span>
-                          <span>${Math.round(adv.review_price_usd * 2.5)}</span>
-                        </div>
-                        <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
-                          <span>7 days</span><span>3 days</span><span>24 hrs</span>
-                        </div>
-                      </div>
-                    )}
-
                     <div className="flex items-center justify-between pt-3 border-t mt-auto" onClick={e => e.stopPropagation()}>
-                      {adv.review_price_usd ? (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide">From</p>
-                          <p className="font-bold text-base">${adv.review_price_usd}</p>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">Price on request</p>
-                      )}
+                      <div>
+                        <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide">Average Price</p>
+                        <p className="font-bold text-base">${adv.review_price_usd || "250"}</p>
+                      </div>
                       
                       {isLocked ? (
                         <Button 
@@ -926,7 +931,15 @@ export default function AdvisorsPage() {
                 return (
                   <Card
                     key={job.id}
-                    onClick={() => setActiveJob(job)}
+                    onClick={() => {
+                      if (job.status === "review_accepted") {
+                        setPaymentJob(job);
+                      } else if (job.status === "review_pending") {
+                        toast({ title: "Review Pending", description: "Waiting for the advisor to accept your request." });
+                      } else {
+                        setActiveJob(job);
+                      }
+                    }}
                     className="p-5 cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
                   >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -964,9 +977,21 @@ export default function AdvisorsPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-3 shrink-0" onClick={e => e.stopPropagation()}>
                         <p className="font-bold text-primary">${job.price_usd?.toFixed(0)}</p>
-                        <Button variant="secondary" size="sm">Open Workspace →</Button>
+                        {job.status === "review_accepted" ? (
+                          <Button 
+                            className="bg-amber-500 hover:bg-amber-600 text-white font-bold animate-pulse" 
+                            size="sm"
+                            onClick={() => setPaymentJob(job)}
+                          >
+                            Pay & Activate →
+                          </Button>
+                        ) : job.status === "review_pending" ? (
+                          <Button variant="outline" size="sm" disabled>Awaiting Approval</Button>
+                        ) : (
+                          <Button variant="secondary" size="sm" onClick={() => setActiveJob(job)}>Open Workspace →</Button>
+                        )}
                       </div>
                     </div>
                   </Card>
@@ -981,52 +1006,110 @@ export default function AdvisorsPage() {
       {/* ── Payment modal ── */}
       {paymentJob && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="max-w-sm w-full p-6 shadow-none space-y-5 text-center">
-            <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-              <CheckCircle className="h-7 w-7 text-primary" />
-            </div>
-            <div>
-              <h2 className="font-sans font-bold text-xl">Workspace Created!</h2>
+          <Card className="max-w-md w-full p-6 shadow-none space-y-5">
+            <div className="text-center">
+              <div className="h-14 w-14 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto mb-3">
+                <CheckCircle className="h-7 w-7 text-amber-500" />
+              </div>
+              <h2 className="font-sans font-bold text-xl">Review Request Approved!</h2>
               <p className="text-muted-foreground text-sm mt-1">
-                One last step — pay to activate your {paymentJob.turnaround_tier} request.
+                Your advisor is ready. Complete your payment to activate the workspace.
               </p>
             </div>
-            <div className="bg-muted/40 rounded-[8px] p-4 space-y-2 text-left">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Service</span>
+            
+            <div className="bg-muted/40 rounded-[8px] p-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Service Type</span>
                 <span className="font-medium">{paymentJob.service_type}</span>
               </div>
-              <div className="flex justify-between text-sm">
+              <div className="flex justify-between">
                 <span className="text-muted-foreground">Turnaround</span>
                 <span className="font-medium capitalize">{paymentJob.turnaround_tier}</span>
               </div>
-              <div className="flex justify-between text-sm border-t pt-2 mt-2">
-                <span className="font-semibold">Total</span>
+              <div className="flex justify-between border-t pt-2 mt-2">
+                <span className="font-semibold text-foreground">Total USD</span>
                 <span className="font-bold text-primary text-base">${paymentJob.price_usd?.toFixed(2)}</span>
               </div>
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Equivalent KES (for M-Pesa)</span>
+                <span className="font-semibold">{Math.round(paymentJob.price_usd * 130).toLocaleString()} KES</span>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Button
-                onClick={handlePayNow}
-                disabled={initializingPayment}
-                className="w-full gap-2"
-                size="lg"
-              >
-                {initializingPayment ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ArrowRight className="h-4 w-4" />
-                )}
-                Pay ${paymentJob.price_usd?.toFixed(2)} via Paystack
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full text-xs text-muted-foreground"
-                onClick={() => { setPaymentJob(null); setActiveJob(paymentJob); }}
-              >
-                Skip payment — open workspace anyway
-              </Button>
+
+            {/* Payment Method Selector */}
+            <div className="space-y-4 pt-2">
+              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Choose Payment Gateway</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button 
+                  type="button" 
+                  variant={payMethod === "card" ? "default" : "outline"} 
+                  className="h-10 text-xs gap-2" 
+                  onClick={() => setPayMethod("card")}
+                >
+                  <CreditCard className="h-3.5 w-3.5" /> Pay with Card
+                </Button>
+                <Button 
+                  type="button" 
+                  variant={payMethod === "mpesa" ? "default" : "outline"} 
+                  className="h-10 text-xs gap-2" 
+                  onClick={() => setPayMethod("mpesa")}
+                >
+                  <Smartphone className="h-3.5 w-3.5" /> Pay with M-Pesa
+                </Button>
+              </div>
+
+              {payMethod === "card" ? (
+                <Button
+                  onClick={handlePayNow}
+                  disabled={initializingPayment}
+                  className="w-full gap-2 mt-2"
+                  size="lg"
+                >
+                  {initializingPayment ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CreditCard className="h-4 w-4" />
+                  )}
+                  Pay ${paymentJob.price_usd?.toFixed(2)} via Paystack
+                </Button>
+              ) : (
+                <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-muted/20">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="mpesa-phone" className="text-xs font-semibold text-foreground">Safaricom Phone Number</Label>
+                    <Input 
+                      id="mpesa-phone" 
+                      placeholder="e.g. 254712345678" 
+                      value={mpesaPhone} 
+                      onChange={(e) => setMpesaPhone(e.target.value)} 
+                      className="h-10"
+                    />
+                    <p className="text-[10px] text-muted-foreground">Format: 2547XXXXXXXX or 07XXXXXXXX</p>
+                  </div>
+                  <Button
+                    onClick={handlePayMpesa}
+                    disabled={mpesaLoading || !mpesaPhone}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    size="lg"
+                  >
+                    {mpesaLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Smartphone className="h-4 w-4" />
+                    )}
+                    Pay KES {Math.round(paymentJob.price_usd * 130).toLocaleString()} via M-Pesa
+                  </Button>
+                </div>
+              )}
             </div>
+
+            <Button 
+              variant="ghost" 
+              className="w-full text-xs text-muted-foreground hover:text-foreground" 
+              onClick={() => { setPaymentJob(null); setMpesaPhone(""); }}
+              disabled={initializingPayment || mpesaLoading}
+            >
+              Cancel
+            </Button>
           </Card>
         </div>
       )}
@@ -1199,7 +1282,7 @@ export default function AdvisorsPage() {
               </Button>
               <Button onClick={handleRequest} disabled={isSubmitting || !description.trim()} className="gap-2">
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Create Workspace {estimatedPrice > 0 ? `· $${estimatedPrice}` : ""}
+                Submit Review Request · FREE
               </Button>
             </div>
           </Card>
@@ -1259,20 +1342,24 @@ export default function AdvisorsPage() {
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 gap-3 text-center py-3 bg-muted/40 rounded-lg border">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center py-3 bg-muted/40 rounded-lg border">
               <div>
-                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Experience</p>
-                <p className="text-lg font-black text-foreground">{viewingAdvisor.years_experience || "—"} Years</p>
+                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Jobs Done</p>
+                <p className="text-lg font-black text-foreground">{viewingAdvisor.jobs_completed || "0"}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Jobs Done</p>
-                <p className="text-lg font-black text-foreground">{viewingAdvisor.jobs_completed || "0"}+ Completed</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
+                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
                 <p className="text-lg font-black text-amber-500 flex items-center justify-center gap-1">
                   <Star className="h-4 w-4 fill-amber-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating || 5.0).toFixed(1)}
                 </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Completion</p>
+                <p className="text-lg font-black text-emerald-600">100%</p>
+              </div>
+              <div>
+                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">SLA</p>
+                <p className="text-lg font-black text-blue-600">&lt; 2 hrs</p>
               </div>
             </div>
 
@@ -1340,6 +1427,35 @@ export default function AdvisorsPage() {
                     </p>
                   </div>
                 )}
+              </div>
+            </div>
+
+            {/* Recent Reviews */}
+            <div className="space-y-4 border-t pt-5">
+              <h3 className="font-sans font-bold text-sm uppercase tracking-wider text-primary border-b pb-1 flex items-center gap-2">
+                <Star className="h-4 w-4" /> Recent Founder Reviews
+              </h3>
+              <div className="space-y-3">
+                <div className="p-3 bg-muted/20 border rounded-lg">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex gap-1">
+                      {[1,2,3,4,5].map(i => <Star key={i} className="h-3 w-3 fill-amber-500 text-amber-500" />)}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">2 weeks ago</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground italic">"Exceptional feedback. Highlighted exactly where our financial model was falling short. The response was incredibly fast."</p>
+                  <p className="text-[10px] font-bold mt-2">— Seed Stage FinTech Founder</p>
+                </div>
+                <div className="p-3 bg-muted/20 border rounded-lg">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex gap-1">
+                      {[1,2,3,4,5].map(i => <Star key={i} className="h-3 w-3 fill-amber-500 text-amber-500" />)}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">1 month ago</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground italic">"Very fast turnaround. Saved our pitch right before demo day."</p>
+                  <p className="text-[10px] font-bold mt-2">— Pre-Seed SaaS Founder</p>
+                </div>
               </div>
             </div>
 

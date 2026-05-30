@@ -500,7 +500,7 @@ async def create_advisory_job(
         price_usd=final_price,
         turnaround_tier=body.turnaround_tier,
         tier_multiplier=tier["multiplier"],
-        status="pending",
+        status="review_pending",
         deadline=deadline,
     )
     db.add(new_request)
@@ -581,7 +581,7 @@ async def update_job_status(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    allowed = ["accepted", "declined", "in_progress", "delivered", "completed", "revision_requested"]
+    allowed = ["review_pending", "review_accepted", "accepted", "declined", "in_progress", "delivered", "completed", "revision_requested"]
     if new_status not in allowed:
         raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {allowed}")
 
@@ -592,13 +592,36 @@ async def update_job_status(
     founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
 
     # Auto-assign advisor if job is unassigned and they're accepting
-    if new_status == "accepted" and advisor and not job.advisor_id:
+    if new_status in ("accepted", "review_accepted") and advisor and not job.advisor_id:
         job.advisor_id = advisor.id
 
     await db.flush()
 
     try:
-        if new_status == "accepted" and advisor:
+        if new_status == "review_accepted" and advisor:
+            founder_res = await db.execute(
+                select(FounderProfile).where(FounderProfile.id == job.founder_id)
+            )
+            fp = founder_res.scalars().first()
+            if fp:
+                founder_user = await db.execute(select(User).where(User.id == fp.user_id))
+                fu = founder_user.scalars().first()
+                if fu:
+                    try:
+                        from app.services.resend_service import send_founder_review_accepted_email
+                        import asyncio
+                        asyncio.create_task(send_founder_review_accepted_email(
+                            founder_email=fu.email,
+                            founder_name=fp.full_name or "Founder",
+                            advisor_name=advisor.full_name or "Advisor",
+                            service_type=job.service_type or "Review",
+                            job_id=str(job.id),
+                            price_usd=float(job.price_usd or 0.0),
+                        ))
+                    except Exception as ex:
+                        print(f"[WARN] Failed to send founder review accepted email: {ex}")
+
+        elif new_status == "accepted" and advisor:
             # Get advisor name
             founder_res = await db.execute(
                 select(FounderProfile).where(FounderProfile.id == job.founder_id)
@@ -1617,7 +1640,7 @@ async def initialize_payment(
 
     # Call Paystack
     try:
-        callback_url = f"{getattr(__import__('app.config', fromlist=['settings']).settings, 'FRONTEND_URL', '')}/advisor/dashboard?payment_ref={reference}"
+        callback_url = f"{getattr(__import__('app.config', fromlist=['settings']).settings, 'FRONTEND_URL', '')}/advisors?payment_ref={reference}"
         resp = await paystack_service.initialize_transaction(
             email=user.email,
             amount_usd=job.price_usd,
@@ -1682,19 +1705,41 @@ async def verify_payment(
             )
             job = job_result.scalars().first()
 
-            # Notify founder
+            # Notify founder & advisor
             try:
                 if job:
+                    job.status = "accepted"
+                    
                     adv_result = await db.execute(
                         select(AdvisorProfile).where(AdvisorProfile.id == job.advisor_id)
                     )
                     adv = adv_result.scalars().first()
                     adv_name = adv.full_name if adv else "Advisor"
+                    
+                    # Notify founder in app
                     await notification_service.notify_payment_confirmed(
                         db, str(founder.user_id), adv_name, tx.amount_usd, job_id
                     )
-            except Exception:
-                pass
+                    
+                    # Notify advisor via Gmail SMTP
+                    if adv:
+                        adv_user_res = await db.execute(
+                            select(User).where(User.id == adv.user_id)
+                        )
+                        adv_user = adv_user_res.scalars().first()
+                        if adv_user and adv_user.email:
+                            from app.services.resend_service import send_advisor_payment_confirmed_email
+                            import asyncio
+                            asyncio.create_task(send_advisor_payment_confirmed_email(
+                                advisor_email=adv_user.email,
+                                advisor_name=adv.full_name or "Advisor",
+                                founder_name=founder.full_name or "Founder",
+                                service_type=job.service_type or "Review",
+                                job_id=job_id,
+                                price_usd=float(tx.amount_usd or 0.0),
+                            ))
+            except Exception as e:
+                print(f"[WARN] Failed to send payment confirmed notifications: {e}")
 
             await db.commit()
             return {"status": "success", "amount_usd": tx.amount_usd}
@@ -1705,3 +1750,92 @@ async def verify_payment(
 
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Paystack verification failed: {str(e)[:120]}")
+
+
+# ── M-Pesa direct Job Payments ────────────────────────────────────────────────
+
+class MpesaJobPaymentRequest(BaseModel):
+    phone_number: str
+
+@router.post("/jobs/{job_id}/pay/mpesa")
+async def pay_job_mpesa(
+    job_id: str,
+    req: MpesaJobPaymentRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Founder initiates an M-Pesa STK Push for an approved advisor review job.
+    Converts USD price to KES at 1 USD = 130 KES rate.
+    """
+    from app.services.mpesa_service import mpesa_service
+    from app.models.advisor import AdvisorTransaction
+
+    user_uuid = uuid.UUID(current_user["id"])
+    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    if not founder:
+        raise HTTPException(status_code=403, detail="Only founders can initiate payments")
+
+    j_result = await db.execute(
+        select(AdvisorRequest).where(
+            AdvisorRequest.id == job_id,
+            AdvisorRequest.founder_id == founder.id,
+        )
+    )
+    job = j_result.scalars().first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if job.price_usd is None or job.price_usd <= 0:
+        raise HTTPException(status_code=400, detail="This job has no payment amount set")
+
+    # Check if already paid
+    existing_tx = await db.execute(
+        select(AdvisorTransaction).where(
+            AdvisorTransaction.request_id == job.id,
+            AdvisorTransaction.status.in_(["held", "transferred"]),
+        )
+    )
+    if existing_tx.scalars().first():
+        raise HTTPException(status_code=400, detail="This job has already been paid for")
+
+    # Convert USD price to KES (1 USD = 130 KES rate)
+    price_kes = int(job.price_usd * 130)
+
+    try:
+        # Initiate STK push
+        response = await mpesa_service.stk_push(
+            phone_number=req.phone_number,
+            amount=price_kes,
+            account_ref=f"VPJ-{job_id[:8]}",
+            transaction_desc=f"VP Review {job.service_type}"
+        )
+        
+        checkout_id = response.get("CheckoutRequestID")
+        platform_fee = round(job.price_usd * PLATFORM_FEE_PCT, 2)
+        advisor_payout = round(job.price_usd - platform_fee, 2)
+
+        # Create pending advisor transaction
+        tx = AdvisorTransaction(
+            id=uuid.uuid4(),
+            request_id=job.id,
+            mpesa_checkout_id=checkout_id,
+            amount_usd=job.price_usd,
+            platform_fee_usd=platform_fee,
+            advisor_payout_usd=advisor_payout,
+            status="pending",
+            payout_status="pending",
+        )
+        db.add(tx)
+        await db.commit()
+
+        return {
+            "status": "pending",
+            "checkout_id": checkout_id,
+            "message": "STK Push initiated. Please complete on your mobile device."
+        }
+    except Exception as e:
+        if isinstance(e, HTTPException):
+            raise e
+        raise HTTPException(status_code=500, detail=f"M-Pesa payment initiation failed: {str(e)}")
+

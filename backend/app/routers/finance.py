@@ -153,7 +153,7 @@ async def send_finance_message(
         raw_response = await llm_service.generate_chat_response(
             messages,
             system_prompt=FINANCE_SYSTEM_PROMPT,
-            model="claude-3-5-sonnet-20241022"
+            model="claude-3-5-sonnet-20240620"
         )
         data = extract_json(raw_response)
         

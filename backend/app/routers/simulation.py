@@ -439,7 +439,7 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
         raw_response = await llm_service.generate_chat_response(
             [{"role": "user", "content": "The founder just walked in."}],
             system_prompt=full_system_prompt,
-            model="claude-3-5-sonnet-20241022",
+            model="claude-3-5-sonnet-20240620",
             timeout=30.0,
         )
         import re
@@ -732,7 +732,7 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
     try:
         raw_response = await llm_service.generate_chat_response(
             messages, system_prompt=full_system_prompt,
-            model="claude-3-5-sonnet-20241022", timeout=40.0,
+            model="claude-3-5-sonnet-20240620", timeout=40.0,
         )
         
         # Remove internal monologue <think>...</think>
@@ -977,7 +977,7 @@ Extract EXACT quotes only — do not paraphrase. Include every founder statement
         haiku_raw = await llm_service.generate_chat_response(
             [{"role": "user", "content": f"Extract evidence from this transcript:\n\n{transcript}"}],
             system_prompt=haiku_system,
-            model="claude-haiku-4-5-20251001",
+            model="claude-3-5-haiku-20241022",
             timeout=20.0,
         )
         haiku_data = extract_json(haiku_raw)
@@ -1001,7 +1001,7 @@ Filler density: {haiku_data.get('filler_count', 0)} fillers, {haiku_data.get('he
         raw_response = await llm_service.generate_chat_response(
             [{"role": "user", "content": f"Analyze this pitch simulation transcript:\n\n{transcript}\n\n{quote_context}"}],
             system_prompt=report_system,
-            model="claude-3-5-sonnet-20241022",
+            model="claude-3-5-sonnet-20240620",
             timeout=60.0,
         )
         print(f"[REPORT_RAW] first 500 chars: {raw_response[:500]}")

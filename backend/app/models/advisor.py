@@ -92,9 +92,10 @@ class AdvisorTransaction(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     request_id = Column(UUID(as_uuid=True), ForeignKey("advisor_requests.id", ondelete="CASCADE"), index=True)
 
-    # Paystack references
+    # Paystack / M-Pesa references
     paystack_reference = Column(String, nullable=True)
     paystack_transfer_code = Column(String, nullable=True)
+    mpesa_checkout_id = Column(String, nullable=True)
 
     # Amounts
     amount_usd = Column(Float)

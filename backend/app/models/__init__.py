@@ -1,4 +1,4 @@
-from .users import User, FounderProfile, AdvisorProfile, TeamMember
+from .users import User, FounderProfile, AdvisorProfile, TeamMember, AuthToken
 from .reference import ReferenceTag, PromptCategory
 from .agent0 import Agent0Session, Agent0Answer, Agent0Report
 from .decks import DeckUpload, DeckAnalysis, DeckBuildSession
@@ -15,16 +15,17 @@ from .analytics import UserSession, PageVisit
 from .vault import VaultFile, VaultAccessGrant
 from .group_sessions import GroupSession, GroupSessionAttendee
 from .referral import ReferralCode, Referral
-from .crm import CRMInvestorEntry, CRMCustomStage
+from .crm import CRMInvestorEntry, CRMCustomStage, FounderICP
 from .finance import FinanceSession, FinanceTurn
 from .specialized_agents import SpecializedAgentSession, SpecializedAgentTurn
 from .chat import ChatConversation, ChatMessage, KnowledgeChunk
 from .testimonial import Testimonial
 from .networking_event import NetworkingEvent
+from .accelerator import Organization, Cohort, CohortMember
 
 # Expose all models for Alembic base
 __all__ = [
-    "User", "FounderProfile", "AdvisorProfile", "TeamMember",
+    "User", "FounderProfile", "AdvisorProfile", "TeamMember", "AuthToken",
     "ReferenceTag", "PromptCategory",
     "Agent0Session", "Agent0Answer", "Agent0Report",
     "DeckUpload", "DeckAnalysis", "DeckBuildSession",
@@ -41,10 +42,11 @@ __all__ = [
     "VaultFile", "VaultAccessGrant",
     "GroupSession", "GroupSessionAttendee",
     "ReferralCode", "Referral",
-    "CRMInvestorEntry", "CRMCustomStage",
+    "CRMInvestorEntry", "CRMCustomStage", "FounderICP",
     "FinanceSession", "FinanceTurn",
     "SpecializedAgentSession", "SpecializedAgentTurn",
     "ChatConversation", "ChatMessage", "KnowledgeChunk",
     "Testimonial",
     "NetworkingEvent",
+    "Organization", "Cohort", "CohortMember",
 ]

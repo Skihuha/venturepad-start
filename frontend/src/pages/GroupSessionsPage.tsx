@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Users, Calendar, Clock, Video, Globe, Search, ChevronRight,
-  Loader2, CheckCircle, PlayCircle, Plus, Mic, Star, Zap, ExternalLink,
+  Loader2, CheckCircle, PlayCircle, Plus, Mic, Star, Zap, ExternalLink, Linkedin, MessageSquare
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,15 @@ const SESSION_TYPES: Record<string, { label: string; color: string; icon: any }>
   ama:          { label: "AMA",          color: "bg-green-100 text-green-700", icon: Mic },
   masterclass:  { label: "Masterclass",  color: "bg-amber-100 text-amber-700", icon: Star },
 };
+
+const MOCK_PEERS = [
+  { id: 1, name: "Chioma Adebayo", startup: "PayHut", sector: "Fintech", stage: "Pre-seed", linkedin: "https://linkedin.com", location: "Lagos, NG" },
+  { id: 2, name: "David Osei", startup: "AgriConnect", sector: "Agritech", stage: "Seed", linkedin: "https://linkedin.com", location: "Accra, GH" },
+  { id: 3, name: "Sarah Njoroge", startup: "MedixAI", sector: "Healthtech", stage: "Series A", linkedin: "https://linkedin.com", location: "Nairobi, KE" },
+  { id: 4, name: "Tunde Babalola", startup: "SolarGrid", sector: "Cleantech", stage: "Pre-seed", linkedin: "https://linkedin.com", location: "Lagos, NG" },
+  { id: 5, name: "Emma Mwangi", startup: "EdVance", sector: "Edtech", stage: "Seed", linkedin: "https://linkedin.com", location: "Nairobi, KE" },
+  { id: 6, name: "Kofi Mensah", startup: "LogisFast", sector: "Logistics", stage: "Series A", linkedin: "https://linkedin.com", location: "Accra, GH" },
+];
 
 function getGoogleCalendarLink(ev: any) {
   let startStr = "20260612T150000Z"; 
@@ -362,6 +371,7 @@ export default function GroupSessionsPage() {
         <TabsList className="h-11">
           <TabsTrigger value="upcoming" className="gap-2 px-5">Upcoming Sessions</TabsTrigger>
           <TabsTrigger value="vc-events" className="gap-2 px-5">VC Events & Networking</TabsTrigger>
+          <TabsTrigger value="peer-directory" className="gap-2 px-5">Peer Directory</TabsTrigger>
           {!isAdvisor && (
             <TabsTrigger value="mine" className="gap-2 px-5">
               My Registrations
@@ -559,6 +569,46 @@ export default function GroupSessionsPage() {
             )}
           </TabsContent>
         )}
+
+        <TabsContent value="peer-directory" className="mt-6 space-y-6">
+          <div className="p-6 rounded-[16px] bg-primary/5 border border-primary/15 space-y-3 relative overflow-hidden backdrop-blur-md">
+             <div className="absolute top-0 right-0 p-8 text-primary/10 opacity-30 pointer-events-none">
+               <Users className="h-32 w-32 translate-x-12 -translate-y-12" />
+             </div>
+             <h3 className="font-sans font-black text-xl text-foreground flex items-center gap-2 relative z-10">
+               Cohort Directory
+             </h3>
+             <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl relative z-10">
+               Connect with founders in your cohort. Warm intros and peer learning are some of the highest ROI activities you can do.
+             </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {MOCK_PEERS.map(peer => (
+               <Card key={peer.id} className="p-5 flex flex-col hover:border-primary/40 transition-all border border-border/80 relative overflow-hidden group">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                       <h4 className="font-bold text-lg leading-tight">{peer.name}</h4>
+                       <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><Globe className="h-3.5 w-3.5" /> {peer.location}</p>
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-50 shrink-0" onClick={() => window.open(peer.linkedin, "_blank")}>
+                      <Linkedin className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-1 mb-4">
+                     <p className="text-sm"><strong>{peer.startup}</strong></p>
+                     <p className="text-xs text-muted-foreground">{peer.sector} · {peer.stage}</p>
+                  </div>
+                  <div className="mt-auto pt-3 border-t border-border/60">
+                     <Button size="sm" variant="outline" className="w-full gap-2 border-primary/20 hover:bg-primary/5" onClick={() => {
+                        window.open(`mailto:hello@${peer.startup.toLowerCase()}.com?subject=VP Cohort Connect: ${peer.startup}`, "_blank");
+                     }}>
+                        <MessageSquare className="h-3.5 w-3.5" /> DM Founder
+                     </Button>
+                  </div>
+               </Card>
+            ))}
+          </div>
+        </TabsContent>
       </Tabs>
 
       {showCreate && (

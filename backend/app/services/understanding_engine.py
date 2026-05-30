@@ -412,10 +412,24 @@ class UnderstandingEngine:
     VAGUE_PHRASES = [
         r"we make a difference", r"everyone is our customer",
         r"we are the best", r"no competitors", r"change the world",
-        r"\bbasically\b", r"kind of like", r"something like that",
+        r"kind of like", r"something like that",
         r"many different", r"lots of people", r"various customers",
-        r"it depends", r"\bsort of\b", r"in general", r"most people",
-        r"we are disrupting", r"and so on",
+        r"most people", r"we are disrupting", r"and so on",
+    ]
+
+    CONVERSATIONAL_FILLERS = [
+        r"\bbasically\b", r"it depends", r"\bsort of\b", r"in general",
+    ]
+
+    TECHNICAL_KEYWORDS = [
+        r"\bapi\b", r"\bsaas\b", r"\bb2b\b", r"\bb2c\b", r"\bmrr\b", r"\barr\b",
+        r"\bcac\b", r"\bltv\b", r"\bchama\b", r"\bmerchant\b", r"\breconciliation\b",
+        r"\bledger\b", r"\bdatabase\b", r"\bfrontend\b", r"\bbackend\b", r"\bpython\b",
+        r"\breact\b", r"\bpostgresql\b", r"\bsupabase\b", r"\btelecom\b", r"\bintegration\b",
+        r"\bconversion\b", r"\bcohort\b", r"\bretention\b", r"\bvolume\b", r"\bfintech\b",
+        r"\bliquidation\b", r"\bdilution\b", r"\bvaluation\b", r"\bpre-seed\b", r"\bseed\b",
+        r"\bseries-a\b", r"\bpayback\b", r"\bchannel\b", r"\bacquisition\b", r"\bproduct-market fit\b",
+        r"\bpmf\b", r"\bmvp\b", r"\bprototype\b", r"\bscalable\b", r"\barchitecture\b"
     ]
 
     METRICS_PATTERN = re.compile(
@@ -515,15 +529,30 @@ class UnderstandingEngine:
         if word_count < 5:
             return {"is_vague": True, "reason": "too_short", "severity": "high"}
 
+        # Check for technical domain keywords first. If present, bypass generic vagueness.
+        has_tech = any(re.search(p, text.lower()) for p in self.TECHNICAL_KEYWORDS)
+        if has_tech:
+            return {"is_vague": False, "reason": None, "severity": None}
+
+        # Check main vague phrases
         matched = [p for p in self.VAGUE_PHRASES if re.search(p, text.lower())]
         if matched:
             severity = "high" if len(matched) >= 2 else "medium"
             return {"is_vague": True, "reason": "generic_language", "severity": severity}
 
+        # Check conversational fillers (only trigger if it lacks specificity and is short)
+        matched_fillers = [p for p in self.CONVERSATIONAL_FILLERS if re.search(p, text.lower())]
+        
+        # Exclude the first word from proper-noun check to avoid sentence-start false positives (e.g. "Basically")
+        words = text.split()
+        remaining_text = " ".join(words[1:]) if len(words) > 1 else ""
         has_specificity = bool(
             self.METRICS_PATTERN.search(text) or
-            re.search(r'\b[A-Z][a-z]{3,}\b', text)
+            re.search(r'\b[A-Z][a-z]{3,}\b', remaining_text)
         )
+        if matched_fillers and not has_specificity and word_count < 15:
+            return {"is_vague": True, "reason": "conversational_filler_without_substance", "severity": "medium"}
+
         if word_count > 60 and not has_specificity:
             return {"is_vague": True, "reason": "long_but_generic", "severity": "medium"}
 

@@ -80,7 +80,49 @@ def _base_html(body: str, preheader: str = "") -> str:
 </html>"""
 
 
+async def send_smtp_email(to: str, subject: str, html: str, reply_to: str | None = None) -> bool:
+    import smtplib
+    import asyncio
+    from email.mime.text import MIMEText
+    from email.mime.multipart import MIMEMultipart
+
+    def _send():
+        try:
+            if not settings.SMTP_USER or not settings.SMTP_PASS:
+                print("[SMTP] Missing user or pass in config.")
+                return False
+            
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            from_name = settings.RESEND_FROM_NAME or "Vee from VenturePrep"
+            msg["From"] = f"{from_name} <{settings.SMTP_USER}>"
+            msg["To"] = to
+            if reply_to:
+                msg["Reply-To"] = reply_to
+            
+            part = MIMEText(html, "html")
+            msg.attach(part)
+            
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+                server.starttls()
+                server.login(settings.SMTP_USER, settings.SMTP_PASS)
+                server.sendmail(settings.SMTP_USER, [to], msg.as_string())
+            print(f"[SMTP SUCCESS] Email sent to {to} | Subject: {subject}")
+            return True
+        except Exception as e:
+            print(f"[SMTP ERROR] Failed to send email to {to}: {e}")
+            return False
+            
+    return await asyncio.to_thread(_send)
+
+
 async def send_email(to: str, subject: str, html: str, reply_to: str | None = None) -> bool:
+    if settings.SMTP_USER and settings.SMTP_PASS:
+        success = await send_smtp_email(to, subject, html, reply_to)
+        if success:
+            return True
+        print("[EMAIL] SMTP failed. Falling back to Resend...")
+
     if not settings.RESEND_API_KEY or settings.RESEND_API_KEY in ("", "placeholder"):
         print(f"[EMAIL STUB] To: {to} | Subject: {subject}")
         return True
@@ -417,3 +459,77 @@ async def send_advisor_notification_email(
         subject=f"[VenturePrep] New request: {service_type} from {founder_name}",
         html=_base_html(body),
     )
+
+
+# ── Direct Payments & Review Workflows ────────────────────────────────────────
+
+async def send_founder_review_accepted_email(
+    founder_email: str,
+    founder_name: str,
+    advisor_name: str,
+    service_type: str,
+    job_id: str,
+    price_usd: float,
+) -> bool:
+    body = f"""
+    <h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
+      Review Accepted! 🎉
+    </h2>
+    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
+      Hi {founder_name} — great news! <strong>{advisor_name}</strong> has reviewed and accepted your request to work on your <strong>{service_type}</strong>.
+    </p>
+    <div style="background:#fafaf8;border-radius:12px;padding:24px;margin-bottom:28px;border:1px solid #efefef;text-align:center;">
+      <p style="margin:0 0 4px;font-size:11px;color:#999;font-family:Arial,sans-serif;text-transform:uppercase;letter-spacing:0.1em;">Service Charge</p>
+      <p style="margin:0;font-size:36px;font-weight:900;color:{BRAND_BLACK};font-family:Georgia,serif;">${price_usd:.2f}</p>
+      <p style="margin:6px 0 0;font-size:13px;color:#666;font-family:Arial,sans-serif;">Approved by advisor · Awaiting checkout</p>
+    </div>
+    <p style="margin:0 0 28px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
+      You can now log in to your dashboard to complete the payment via Card or M-Pesa STK Push. Once paid, the advisor will start work immediately!
+    </p>
+    <div style="text-align:center;">
+      <a href="{FRONTEND_URL}/advisors?job={job_id}" style="display:inline-block;background:{BRAND_BLACK};color:{BRAND_GOLD};text-decoration:none;padding:14px 36px;border-radius:8px;font-size:14px;font-weight:700;font-family:Arial,sans-serif;letter-spacing:0.05em;">
+        Complete Payment Now →
+      </a>
+    </div>"""
+    return await send_email(
+        to=founder_email,
+        subject=f"[VenturePrep] Review Approved by {advisor_name} — Pay Now",
+        html=_base_html(body),
+    )
+
+
+async def send_advisor_payment_confirmed_email(
+    advisor_email: str,
+    advisor_name: str,
+    founder_name: str,
+    service_type: str,
+    job_id: str,
+    price_usd: float,
+) -> bool:
+    body = f"""
+    <h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
+      Payment Confirmed! 💳
+    </h2>
+    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
+      Hi {advisor_name} — payment of <strong>${price_usd:.2f}</strong> has been successfully cleared for <strong>{founder_name}</strong>'s <strong>{service_type}</strong> request.
+    </p>
+    <div style="background:#f0fff4;border-left:4px solid #27ae60;padding:16px 20px;border-radius:0 8px 8px 0;margin-bottom:28px;">
+      <p style="margin:0 0 4px;font-size:11px;color:#666;font-family:Arial,sans-serif;text-transform:uppercase;">Status</p>
+      <p style="margin:0;font-size:15px;font-weight:700;color:#27ae60;font-family:Arial,sans-serif;">Payment Escrowed · Ready to Begin</p>
+    </div>
+    <p style="margin:0 0 28px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
+      You can now log in to your advisor panel to enter the workspace, download their Vault highlights, and deliver the review.
+    </p>
+    <div style="text-align:center;">
+      <a href="{FRONTEND_URL}/advisor/panel?job={job_id}" style="display:inline-block;background:{BRAND_BLACK};color:{BRAND_GOLD};text-decoration:none;padding:14px 36px;border-radius:8px;font-size:14px;font-weight:700;font-family:Arial,sans-serif;letter-spacing:0.05em;">
+        Open Advisor Workspace →
+      </a>
+    </div>"""
+    return await send_email(
+        to=advisor_email,
+        subject=f"[VenturePrep] Payment Cleared: {founder_name}'s {service_type} review",
+        html=_base_html(body),
+    )
+

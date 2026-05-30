@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # Payments — Paystack
     PAYSTACK_SECRET_KEY: str = ""
     PAYSTACK_PUBLIC_KEY: str = ""
+    PAYSTACK_CURRENCY: str = "NGN"
+    PAYSTACK_CONVERSION_RATE: float = 1500.0
     
     # Payments — M-Pesa
     MPESA_CONSUMER_KEY: str = ""
@@ -48,6 +50,13 @@ class Settings(BaseSettings):
     # Optional: where "Reply" in the mail client goes (cannot use @gmail.com as From on Resend).
     RESEND_REPLY_TO_EMAIL: str = ""
     FRONTEND_URL: str = "https://ventureprep.ai"
+
+    # Email — SMTP / Gmail Fallback
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
+    SMTP_FROM: str = "noreply@ventureprep.com"
 
     # Presenton (https://github.com/presenton/presenton) — optional themed PPTX export
     PRESENTON_BASE_URL: str = ""  # e.g. http://localhost:5000 (Docker maps 5000:80)

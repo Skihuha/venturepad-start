@@ -123,3 +123,13 @@ class AdvisorProfile(Base):
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
     user = relationship("User", back_populates="advisor_profile")
+
+class AuthToken(Base):
+    __tablename__ = "auth_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    email = Column(String, index=True, nullable=False)
+    token = Column(String, index=True, nullable=False)
+    token_type = Column(String, nullable=False)  # e.g., 'otp', 'verify'
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))

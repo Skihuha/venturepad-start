@@ -10,7 +10,7 @@ async def test_complete_assessment():
         # Create a dummy user first
         user_id = uuid.uuid4()
         from app.models.users import User
-        db.add(User(id=user_id, email="test_logged_in@example.com", role="founder"))
+        db.add(User(id=user_id, email=f"test_{uuid.uuid4()}@example.com", role="founder"))
         await db.flush()
         
         session_id = uuid.uuid4()

@@ -15,8 +15,6 @@ from app.models.users import User, FounderProfile, AdvisorProfile
 
 security = HTTPBearer()
 
-# --- AUTOMATIC ADMIN BYPASS LIST ---
-AUTO_ADMIN_EMAILS = ["admin@ventureprep.com", "dev@ventureprep.com", "pwaaa@ventureprep.com"]
 
 _JWKS_CACHE: dict[str, Any] = {"keys": None, "fetched_at": 0.0}
 _JWKS_CACHE_TTL_SECONDS = 3600
@@ -58,7 +56,7 @@ _DECODE_OPTIONS = {
     "verify_aud": False,
     "verify_iss": False,
     "verify_iat": False,
-    "verify_exp": False,
+    "verify_exp": True,
     "verify_nbf": False,
 }
 
@@ -109,7 +107,6 @@ async def get_current_user(
         token_kid = header.get("kid")
 
         user_email: str = unverified.get("email", "")
-        is_admin_email = user_email.lower() in [e.lower() for e in AUTO_ADMIN_EMAILS]
 
         payload: dict | None = None
 
@@ -176,7 +173,7 @@ async def get_current_user(
         if not user_record:
             print(f"[AUTH] User {u_uuid} not found in local DB. Provisioning now...", flush=True)
             raw_role = str(user_metadata.get("role", "founder")).lower().strip().replace(" ", "_")
-            if raw_role in ("admin", "super_admin") or is_admin_email:
+            if raw_role in ("admin", "super_admin"):
                 provisioned_role = "admin"
             elif raw_role == "advisor":
                 provisioned_role = "advisor"
@@ -210,12 +207,6 @@ async def get_current_user(
                     await _provision_profile(db, user_record, full_name, user_metadata, "founder")
                     await db.commit()
 
-            if is_admin_email and user_record.role != "admin":
-                try:
-                    user_record.role = "admin"
-                    await db.commit()
-                except Exception:
-                    pass
             authoritative_role = user_record.role
 
         return {
@@ -290,3 +281,126 @@ async def optional_user(
         return await get_current_user(credentials, db)
     except HTTPException:
         return None
+
+
+async def get_cohort_member(
+    cohort_id: str,
+    user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve the CohortMember record for the current user."""
+    from app.models.accelerator import CohortMember
+    import uuid as py_uuid
+
+    try:
+        c_uuid = py_uuid.UUID(cohort_id) if isinstance(cohort_id, str) else cohort_id
+        u_uuid = py_uuid.UUID(user["id"]) if isinstance(user["id"], str) else user["id"]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+
+    stmt = select(CohortMember).where(
+        CohortMember.cohort_id == c_uuid,
+        CohortMember.user_id == u_uuid
+    )
+    res = await db.execute(stmt)
+    member = res.scalars().first()
+
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access Denied: You are not a member of this cohort."
+        )
+    return {
+        "id": str(member.id),
+        "cohort_id": str(member.cohort_id),
+        "user_id": str(member.user_id),
+        "role": member.role,
+        "credits_consumed": member.credits_consumed
+    }
+
+
+async def require_cohort_admin(member: dict = Depends(get_cohort_member)):
+    """Require cohort role to be partner/admin."""
+    if member["role"] not in ("partner", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access Denied: Partner/Admin privileges required for this cohort."
+        )
+    return member
+
+
+async def require_cohort_mentor(member: dict = Depends(get_cohort_member)):
+    """Require cohort role to be mentor/partner/admin."""
+    if member["role"] not in ("mentor", "partner", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access Denied: Mentor/Partner privileges required for this cohort."
+        )
+    return member
+
+
+async def assert_startup_visibility(
+    founder_user_id: str,
+    current_user: dict,
+    sharing_type: str,  # e.g., "share_dna", "share_deck_reviews", "share_vault"
+    db: AsyncSession
+) -> bool:
+    """Assert visibility permissions based on opt-in founder consent."""
+    import uuid as py_uuid
+    
+    # 1. Owner always has full visibility
+    if str(founder_user_id) == str(current_user["id"]):
+        return True
+
+    # 2. Program admin or mentor can view if consented
+    try:
+        founder_uuid = py_uuid.UUID(str(founder_user_id))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid founder user UUID")
+
+    # Fetch founder profile to check consent
+    result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == founder_uuid))
+    profile = result.scalars().first()
+    
+    if not profile:
+        raise HTTPException(status_code=404, detail="Founder profile not found")
+
+    # Consent toggles inside vault_data["sharing"] dict
+    sharing_settings = (profile.vault_data or {}).get("sharing", {})
+    consented = sharing_settings.get(sharing_type, False)
+    
+    if not consented:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Access Denied: Startup founder has not consented to share {sharing_type}."
+        )
+
+    # Validate that current_user is in the same cohort as the founder
+    from app.models.accelerator import CohortMember
+    
+    # Get all cohorts founder belongs to
+    founder_cohorts_res = await db.execute(
+        select(CohortMember.cohort_id).where(CohortMember.user_id == founder_uuid)
+    )
+    founder_cohort_ids = [c for c in founder_cohorts_res.scalars().all()]
+    
+    if not founder_cohort_ids:
+        raise HTTPException(status_code=403, detail="Founder does not belong to any active cohort")
+
+    # Check if current_user belongs to any of these cohorts as mentor/partner
+    current_uuid = py_uuid.UUID(str(current_user["id"]))
+    stmt = select(CohortMember).where(
+        CohortMember.cohort_id.in_(founder_cohort_ids),
+        CohortMember.user_id == current_uuid,
+        CohortMember.role.in_(["mentor", "partner", "admin"])
+    )
+    res = await db.execute(stmt)
+    is_authorized = res.scalars().first() is not None
+
+    if not is_authorized:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access Denied: You do not have mentoring access to this startup."
+        )
+        
+    return True

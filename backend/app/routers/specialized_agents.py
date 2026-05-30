@@ -92,6 +92,45 @@ RULES: Return JSON format:
   "is_ready_to_report": true/false,
   "report": null OR {"predatory_clauses": [], "dilution_summary": "...", "counter_proposals": []},
   "audit_notes": []
+}""",
+    "term_sheet": """You are the VenturePrep Term Sheet Interrogator & Dilution Simulator.
+Your goal is to act as an aggressive founder-aligned attorney and math-first VC deal specialist.
+
+PHASE 1: Ask the founder about their proposed term sheet deals: the valuation (pre-money), fundraising ask (raise size), liquidation preference terms (e.g. 1x non-participating vs participating), option pool requirement, and anti-dilution style.
+PHASE 2: Provide a comprehensive red-flag analysis, a mathematical exit dilution waterfall simulation, and professional negotiation email scripts.
+
+RULES: You must return ONLY a valid JSON object matching this format:
+{
+  "spoken_response": "Your message to the founder...",
+  "internal_model": {
+    "valuation_usd": 10000000.0,
+    "raise_usd": 2000000.0,
+    "option_pool_pct": 10.0,
+    "liquidation_preference": "1x participating"
+  },
+  "is_ready_to_report": true/false,
+  "report": null OR {
+    "headline_terms": "Pre-money valuation of $X.XM, Raise of $Y.YM, Z% Option Pool.",
+    "red_flags": [
+      "Detail of predatory or high-risk clauses found (e.g., participating preference, pre-money option pool shuffle, full-ratchet anti-dilution, aggressive board seat splits)."
+    ],
+    "dilution_sim": {
+      "founder_payout_at_10m_exit": "Founder takes home $X.XXM (Y.Y% of exit)",
+      "founder_payout_at_50m_exit": "Founder takes home $X.XXM (Y.Y% of exit)",
+      "founder_payout_at_100m_exit": "Founder takes home $X.XXM (Y.Y% of exit)",
+      "preference_overhang_note": "A highly specific, mathematically grounded warning showing how the liquidation preference and option pool shuffle impact founder cash payout."
+    },
+    "negotiation_scripts": [
+      {
+        "term": "Term Name (e.g. Liquidation Preference)",
+        "original_clause": "Original wording from input",
+        "counter_proposal_email": "Subject: Term Sheet - Alignment on [Term Name]\\n\\nDear [Investor Name],\\n\\nThank you for the partnership offer... [Professional, firm, founder-friendly email counter-wording]"
+      }
+    ]
+  },
+  "audit_notes": [
+    "Concrete, highly specific legal/financial audit warnings."
+  ]
 }"""
 }
 
@@ -99,7 +138,8 @@ AGENT_OPENINGS = {
     "gtm": "Hello. I am your Growth & GTM Agent. Let's analyze your acquisition strategy. Who is your primary target audience and what are your main acquisition channels right now?",
     "due_diligence": "I'm the Due Diligence Agent. Let's make sure your data room is bulletproof. Tell me about your legal entity structure and how you manage IP assignments.",
     "grant_writer": "Hi there! I am your Grant Writer Agent. Tell me about the specific grant or RFP you are applying for, and what your core impact mission is.",
-    "legal": "Hello. I am your Legal & Term Sheet Agent. Let's review your term sheet or cap table. What is your current pre-money valuation and option pool size?"
+    "legal": "Hello. I am your Legal & Term Sheet Agent. Let's review your term sheet or cap table. What is your current pre-money valuation and option pool size?",
+    "term_sheet": "Hello! I am your Term Sheet Interrogator & Dilution Simulator. Let's make sure you aren't signing away your company. What is your pre-money valuation, target raise amount, and what liquidation preferences or option pool sizes has the investor requested?"
 }
 
 @router.post("/start")
@@ -173,7 +213,7 @@ async def send_agent_message(
         raw_response = await llm_service.generate_chat_response(
             messages,
             system_prompt=system_prompt,
-            model="claude-3-5-sonnet-20241022"
+            model="claude-3-5-sonnet-20240620"
         )
         data = extract_json(raw_response)
         

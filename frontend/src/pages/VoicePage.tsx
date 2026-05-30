@@ -299,9 +299,41 @@ export default function VoicePage() {
     return (
       <div className="max-w-2xl mx-auto space-y-6 animate-fade-in">
         <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Voice Pitch Analysis</h1>
-          <p className="text-muted-foreground mt-1">Tell us about your startup so Claude can judge content quality — not just delivery.</p>
+          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Voice Pitch Coach</h1>
+          <p className="text-muted-foreground mt-1">Get brutally honest AI feedback on your vocal delivery and pitch content.</p>
         </div>
+
+        <Card className="p-6 bg-gradient-to-br from-primary/5 to-transparent border-primary/20 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 bg-primary/10 rounded-lg flex items-center justify-center">
+              <AudioWaveform className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">What the AI is Grading</h2>
+              <p className="text-xs text-muted-foreground">Speak naturally. We analyze both what you say and how you say it.</p>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4 pt-2">
+            <div className="bg-background rounded-lg p-3 border">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><MessageSquare className="h-3 w-3" /> Content Integrity</p>
+              <ul className="text-xs text-foreground/80 space-y-1.5 pl-1">
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Problem & Solution Clarity</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Market Size Credibility</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Traction & Proof Signals</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Addressing Key Objections</li>
+              </ul>
+            </div>
+            <div className="bg-background rounded-lg p-3 border">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><Mic className="h-3 w-3" /> Vocal Delivery</p>
+              <ul className="text-xs text-foreground/80 space-y-1.5 pl-1">
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Pacing & Confidence</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Filler Word Usage (ums, ahs)</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Energy & Engagement</li>
+                <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Hesitations & Contradictions</li>
+              </ul>
+            </div>
+          </div>
+        </Card>
 
         <Card className="p-6 space-y-5">
           <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Step 1 of 3 — Pitch Context</p>

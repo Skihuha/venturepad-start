@@ -269,7 +269,7 @@ async def generate_roadmap(
         response = await llm_service.generate_chat_response(
             [{"role": "user", "content": user_msg}],
             system_prompt=system_prompt,
-            model="claude-3-5-sonnet-20241022",
+            model="claude-3-5-sonnet-20240620",
             timeout=30.0,
         )
         start = response.find("{")

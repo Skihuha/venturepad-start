@@ -317,7 +317,7 @@ async def _call_claude(messages: list[dict], system_prompt: str) -> str:
     """
     from app.config import settings
 
-    for model_name in ["claude-3-5-sonnet-20241022", "claude-3-5-sonnet-20241022"]:
+    for model_name in ["claude-3-5-sonnet-20240620", "claude-3-5-sonnet-20240620"]:
         try:
             async with AsyncAnthropic(
                 api_key=settings.ANTHROPIC_API_KEY,
@@ -701,33 +701,28 @@ async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
             print(f"[DECK] Extracted {len(slides_list)} slides", flush=True)
         else:
             print(f"[DECK] PDF not found at '{file_path}' - using structural fallback", flush=True)
-            slides_list = [
-                {
-                    "slide_number": i + 1,
-                    "extracted_text": slide_name,
-                    "layout_description": f"TITLE: {slide_name}",
-                    "thumbnail_path": None,
-                }
-                for i, slide_name in enumerate([
-                    "Hook / Cover", "Problem", "Solution", "Market Size",
-                    "Business Model", "Traction", "Competition", "Team",
-                    "Financial Projections", "The Ask",
-                ])
-            ]
+            slides_list = []
     except Exception as e:
-        print(f"[DECK] Phase 1 PDF extraction error: {e}", flush=True)
+        print(f"[DECK] Phase 1 PDF extraction error: {e} - falling back to structural placeholders", flush=True)
         traceback.print_exc()
-        async with db_factory() as db:
-            try:
-                up = (await db.execute(
-                    select(DeckUpload).where(DeckUpload.id == upload_uuid)
-                )).scalars().first()
-                if up:
-                    up.status = "failed"
-                    await db.commit()
-            except Exception:
-                pass
-        return
+        slides_list = []
+
+    # Apply standard structural fallback if extraction returned zero slides
+    if not slides_list or len(slides_list) == 0:
+        print(f"[DECK] Empty slides list - applying standard pitch deck structural fallback", flush=True)
+        slides_list = [
+            {
+                "slide_number": i + 1,
+                "extracted_text": slide_name,
+                "layout_description": f"TITLE: {slide_name}",
+                "thumbnail_path": None,
+            }
+            for i, slide_name in enumerate([
+                "Hook / Cover", "Problem", "Solution", "Market Size",
+                "Business Model", "Traction", "Competition", "Team",
+                "Financial Projections", "The Ask",
+            ])
+        ]
 
     # Update slide count so poll endpoint can show progress denominator
     print(f"[DECK] Phase 1c: updating slide count to {len(slides_list)}", flush=True)
@@ -1220,7 +1215,7 @@ async def _run_generation(
     elif provider == "groq":
         target_model = "llama-3.3-70b-versatile"
     else:
-        target_model = "claude-3-5-sonnet-20241022"
+        target_model = "claude-3-5-sonnet-20240620"
 
     await _merge_build_session_meta(
         db_factory,

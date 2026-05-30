@@ -18,10 +18,6 @@ logger = logging.getLogger(__name__)
 
 PAYSTACK_BASE = "https://api.paystack.co"
 
-# Approximate NGN conversion rate (override via env if needed)
-NGN_PER_USD: float = float(getattr(settings, "NGN_PER_USD", 1500))
-
-
 def _headers() -> dict:
     key = getattr(settings, "PAYSTACK_SECRET_KEY", "")
     return {
@@ -31,8 +27,8 @@ def _headers() -> dict:
 
 
 def usd_to_kobo(amount_usd: float) -> int:
-    """Convert USD amount to Paystack kobo value."""
-    return int(round(amount_usd * NGN_PER_USD * 100))
+    """Convert USD amount to Paystack minor units."""
+    return int(round(amount_usd * settings.PAYSTACK_CONVERSION_RATE * 100))
 
 
 async def initialize_transaction(
@@ -50,7 +46,7 @@ async def initialize_transaction(
         "email": email,
         "amount": usd_to_kobo(amount_usd),
         "reference": reference,
-        "currency": "NGN",
+        "currency": settings.PAYSTACK_CURRENCY,
     }
     if metadata:
         payload["metadata"] = metadata
@@ -103,7 +99,7 @@ async def create_transfer_recipient(
         "name": name,
         "account_number": account_number,
         "bank_code": bank_code,
-        "currency": "NGN",
+        "currency": settings.PAYSTACK_CURRENCY,
     }
     try:
         async with httpx.AsyncClient(timeout=30) as client:
@@ -135,7 +131,7 @@ async def initiate_transfer(
         "recipient": recipient_code,
         "reason": reason,
         "reference": reference,
-        "currency": "NGN",
+        "currency": settings.PAYSTACK_CURRENCY,
     }
     try:
         async with httpx.AsyncClient(timeout=30) as client:

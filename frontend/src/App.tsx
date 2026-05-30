@@ -33,6 +33,7 @@ const AdvisorApplyPage = lazy(() => import("./pages/AdvisorApplyPage"));
 const PromptsPage = lazy(() => import("./pages/PromptsPage"));
 const SkillsPage  = lazy(() => import("./pages/SkillsPage"));
 const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
+const TermSheetPage = lazy(() => import("./pages/TermSheetPage"));
 const HowToGuide  = lazy(() => import("./pages/HowToGuide"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
@@ -50,6 +51,7 @@ const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -103,6 +105,7 @@ function AppRoutes() {
         <Route path="/skills"  element={<ProtectedRoute><SkillsPage /></ProtectedRoute>} />
         <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
         <Route path="/diy"     element={<ProtectedRoute><DIYKingPage /></ProtectedRoute>} />
+        <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><TermSheetPage /></ProtectedRoute>} />
         <Route path="/guide"   element={<ProtectedRoute><HowToGuide /></ProtectedRoute>} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
@@ -113,6 +116,7 @@ function AppRoutes() {
         <Route path="/sessions" element={<ProtectedRoute><GroupSessionsPage /></ProtectedRoute>} />
         <Route path="/referrals" element={<ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute>} />
         <Route path="/insights" element={<ProtectedRoute><AdvisorInsightsPage /></ProtectedRoute>} />
+        <Route path="/portal" element={<ProtectedRoute><CohortDashboardPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

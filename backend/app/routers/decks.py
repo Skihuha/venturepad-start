@@ -42,6 +42,7 @@ from app.tasks.deck_tasks import (
 from app.utils.activity import log_activity
 from app.utils.prompt_loader import load_prompt
 from app.routers.credits import deduct_credits
+from app.utils.security import validate_file_security
 
 router = APIRouter()
 
@@ -184,6 +185,8 @@ async def upload_deck(
     """Upload a PDF pitch deck, save it to disk, and trigger analysis."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file provided")
+
+    await validate_file_security(file)
 
     # Read file bytes
     contents = await file.read()
@@ -440,7 +443,7 @@ async def rewrite_review_slide(
     new_content = await llm_service.generate_chat_response(
         [{"role": "user", "content": f"Original slide:\n{context}\n\nInstructions: {payload.instructions}"}],
         system_prompt=system_prompt,
-        model="claude-3-5-sonnet-20241022",
+        model="claude-3-5-sonnet-20240620",
         temperature=0.5,
     )
 
@@ -681,7 +684,7 @@ async def handle_slide_action(
                 ),
             }],
             system_prompt=rewrite_system,
-            model="claude-3-5-sonnet-20241022",
+            model="claude-3-5-sonnet-20240620",
             temperature=0.5,
         )
 

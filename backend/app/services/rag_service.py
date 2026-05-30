@@ -245,6 +245,7 @@ async def embed_text(text: str) -> list[float] | None:
         response = await client.embeddings.create(
             model=EMBEDDING_MODEL,
             input=text[:8000],
+            timeout=3.0,
         )
         return response.data[0].embedding
     except Exception as e:
