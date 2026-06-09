@@ -7,6 +7,7 @@ from pydantic import BaseModel
 import secrets
 import uuid
 from datetime import datetime, timedelta
+import redis.asyncio as aioredis
 
 from app.database import get_db
 from app.auth import get_current_user
@@ -15,6 +16,7 @@ from app.models.users import User, FounderProfile, AuthToken
 from app.schemas.users import UserBase, UserWithProfile
 
 router = APIRouter()
+redis_client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
 
 
 class OTPSendRequest(BaseModel):
@@ -37,6 +39,12 @@ class WelcomeRequest(BaseModel):
     role: str = "founder"
 
 
+class OAuthRequest(BaseModel):
+    access_token: str
+    email: str
+    full_name: str
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 async def _send_otp(email: str, code: str) -> bool:
@@ -51,7 +59,7 @@ async def _send_otp(email: str, code: str) -> bool:
 # ── OTP: send ─────────────────────────────────────────────────────────────────
 
 @router.post("/otp/send")
-async def send_otp(body: OTPSendRequest, db: AsyncSession = Depends(get_db)):
+async def send_otp(body: OTPSendRequest):
     """
     Send a 6-digit OTP to the requested email.
     """
@@ -63,11 +71,10 @@ async def send_otp(body: OTPSendRequest, db: AsyncSession = Depends(get_db)):
         }
 
     code = f"{secrets.randbelow(1_000_000):06d}"
-    expires_at = datetime.utcnow() + timedelta(minutes=10)
     
-    new_token = AuthToken(email=body.email, token=code, token_type='otp', expires_at=expires_at)
-    db.add(new_token)
-    await db.commit()
+    # Store OTP in Redis with a 10-minute expiry (600 seconds)
+    redis_key = f"otp:{body.email}"
+    await redis_client.setex(redis_key, 600, code)
 
     sent = await _send_otp(body.email, code)
     if not sent:
@@ -79,31 +86,64 @@ async def send_otp(body: OTPSendRequest, db: AsyncSession = Depends(get_db)):
 # ── OTP: verify ───────────────────────────────────────────────────────────────
 
 @router.post("/otp/verify")
-async def verify_otp(body: OTPVerifyRequest, db: AsyncSession = Depends(get_db)):
+async def verify_otp(body: OTPVerifyRequest):
     """Verify OTP."""
     if not settings.EMAIL_OTP_ENABLED:
         return {"verified": True, "disabled": True}
 
-    result = await db.execute(
-        select(AuthToken)
-        .where(AuthToken.email == body.email)
-        .where(AuthToken.token_type == 'otp')
-        .order_by(AuthToken.created_at.desc())
-    )
-    stored = result.scalars().first()
+    redis_key = f"otp:{body.email}"
+    stored_code = await redis_client.get(redis_key)
 
-    if not stored:
-        raise HTTPException(status_code=400, detail="No code found for this email. Please request a new one.")
-    if datetime.utcnow() > stored.expires_at:
-        await db.delete(stored)
-        await db.commit()
-        raise HTTPException(status_code=400, detail="Code has expired. Please request a new one.")
-    if stored.token != body.code.strip():
+    if not stored_code:
+        raise HTTPException(status_code=400, detail="No code found or code has expired. Please request a new one.")
+    
+    if stored_code != body.code.strip():
         raise HTTPException(status_code=400, detail="Incorrect code. Please try again.")
 
-    await db.delete(stored)
-    await db.commit()
+    await redis_client.delete(redis_key)
     return {"verified": True}
+
+
+# ── Google OAuth Endpoint ─────────────────────────────────────────────────────
+
+@router.post("/oauth/google")
+async def oauth_google(body: OAuthRequest, db: AsyncSession = Depends(get_db)):
+    """
+    Authenticate or register a user via Google OAuth (Supabase integration).
+    """
+    # Check if user already exists
+    result = await db.execute(select(User).where(User.email == body.email))
+    user = result.scalars().first()
+    
+    if not user:
+        # Create a new user with Google Auth provider details
+        user = User(
+            id=uuid.uuid4(),
+            email=body.email,
+            role="founder"
+        )
+        db.add(user)
+        await db.commit()
+        
+        # Create default profile
+        profile = FounderProfile(
+            user_id=user.id,
+            full_name=body.full_name,
+            startup_name=f"{body.full_name}'s Startup"
+        )
+        db.add(profile)
+        await db.commit()
+    
+    return {
+        "authenticated": True,
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "role": user.role,
+            "full_name": body.full_name
+        }
+    }
+
 
 
 # ── Email verification (post-signup) ─────────────────────────────────────────

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Zap, Award, Clock, DollarSign, TrendingUp, BarChart3,
   CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft,
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
+  review_pending: "bg-amber-100 text-amber-700 border-amber-200",
   pending: "bg-amber-100 text-amber-700 border-amber-200",
   accepted: "bg-blue-100 text-blue-700 border-blue-200",
   in_progress: "bg-purple-100 text-purple-700 border-purple-200",
@@ -285,13 +287,43 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
         </Card>
       )}
 
-      {/* Job Actions (pending) */}
-      {job.status === "pending" && (
+      {/* ── Founder Documents (data room link) ──────────────────────────── */}
+      {job.dataroom_token && (
+        <Card className="p-4 border-primary/20 bg-primary/[0.03]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <Eye className="h-4 w-4 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Founder's Documents</p>
+                <p className="text-xs text-muted-foreground">
+                  {job.dataroom_file_ids?.length
+                    ? `${job.dataroom_file_ids.length} document${job.dataroom_file_ids.length !== 1 ? "s" : ""} shared for this engagement`
+                    : "Documents shared for this engagement"}
+                </p>
+              </div>
+            </div>
+            <a
+              href={`/dataroom/${job.dataroom_token}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button size="sm" className="gap-1.5 flex-shrink-0">
+                <ExternalLink className="h-3.5 w-3.5" /> View Documents
+              </Button>
+            </a>
+          </div>
+        </Card>
+      )}
+
+      {/* Job Actions (new request — status is review_pending or pending) */}
+      {(job.status === "review_pending" || job.status === "pending") && (
         <Card className="p-4 border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
           <p className="text-sm font-semibold mb-1 flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-amber-600" /> New Request
+            <Briefcase className="h-4 w-4 text-amber-600" /> New Request — Action Required
           </p>
-          <p className="text-xs text-muted-foreground mb-3">Accept to start the engagement, or send a message — replying auto-accepts.</p>
+          <p className="text-xs text-muted-foreground mb-3">Review the founder's brief above, then accept to start the engagement or decline if it's not a fit.</p>
           <div className="flex gap-3">
             <Button className="flex-1 gap-2" onClick={() => onStatusChange(job.id, "accepted")}>
               <CheckCircle className="h-4 w-4" /> Accept Job
@@ -515,9 +547,70 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
               <RefreshCw className="h-3.5 w-3.5" /> Mark In Progress
             </Button>
           )}
+
+          {/* Dispute */}
+          {["accepted", "in_progress", "revision_requested"].includes(job.status) && (
+            <DisputePanel jobId={job.id} />
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+function DisputePanel({ jobId }: { jobId: string }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    if (!reason.trim()) return;
+    setLoading(true);
+    try {
+      await apiClient.post(`/advisor/jobs/${jobId}/dispute`, { reason });
+      toast({ title: "Dispute raised ✅", description: "Our team will review within 48 hours." });
+      setOpen(false);
+      setReason("");
+    } catch (err: any) {
+      toast({ title: "Failed", description: err.detail || err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <Button
+        variant="ghost"
+        className="w-full text-xs gap-1.5 text-muted-foreground hover:text-red-600"
+        onClick={() => setOpen(true)}
+      >
+        <AlertTriangle className="h-3.5 w-3.5" /> Raise a Dispute
+      </Button>
+    );
+  }
+
+  return (
+    <Card className="p-4 border-red-200 dark:border-red-900 bg-red-50/30 dark:bg-red-950/10 space-y-3">
+      <p className="text-xs font-semibold text-red-700 dark:text-red-400 flex items-center gap-1.5">
+        <AlertTriangle className="h-3.5 w-3.5" /> Raise a Dispute
+      </p>
+      <Textarea
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Briefly describe the issue (e.g. founder unresponsive, scope creep, payment issue)..."
+        rows={3}
+        className="text-xs"
+      />
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen(false)}>Cancel</Button>
+        <Button size="sm" className="h-7 text-xs gap-1.5 bg-red-600 hover:bg-red-700" onClick={submit} disabled={loading || !reason.trim()}>
+          {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+          Submit Dispute
+        </Button>
+      </div>
+    </Card>
   );
 }
 
@@ -526,8 +619,14 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
 export default function AdvisorPanelPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeJob, setActiveJob] = useState<any>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  // Active tab driven by ?tab= query param so navbar links deep-link
+  const activeTab = searchParams.get("tab") || "dashboard";
+  const setActiveTab = useCallback((tab: string) => {
+    setSearchParams(tab === "dashboard" ? {} : { tab });
+  }, [setSearchParams]);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["advisorPanel"],
@@ -666,10 +765,10 @@ export default function AdvisorPanelPage() {
                   )}
                 </div>
               </div>
-              {showActions && job.status === "pending" && (
+              {showActions && (job.status === "review_pending" || job.status === "pending") && (
                 <div className="flex gap-2 mt-3 pt-3 border-t" onClick={(e) => e.stopPropagation()}>
-                  <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => statusMutation.mutate({ jobId: job.id, status: "accepted" })}>
-                    Accept
+                  <Button size="sm" className="flex-1 h-8 text-xs gap-1" onClick={() => statusMutation.mutate({ jobId: job.id, status: "accepted" })}>
+                    <CheckCircle className="h-3.5 w-3.5" /> Accept
                   </Button>
                   <Button size="sm" variant="outline" className="h-8 text-xs px-3 text-red-600" onClick={() => statusMutation.mutate({ jobId: job.id, status: "declined" })}>
                     Decline
@@ -731,7 +830,7 @@ export default function AdvisorPanelPage() {
         </div>
       )}
 
-      <Tabs defaultValue="dashboard" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="h-12 w-full md:w-auto px-1 bg-muted/60 mb-6">
           <TabsTrigger value="dashboard" className="text-xs px-5 font-bold">Panel Dashboard</TabsTrigger>
           <TabsTrigger value="profile" className="text-xs px-5 font-bold">Optimize Profile</TabsTrigger>
@@ -808,13 +907,18 @@ export default function AdvisorPanelPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-[8px] bg-amber-500/10 border border-amber-500/20">
-                    <p className="text-xs text-muted-foreground font-semibold mb-1">Pending Payout</p>
+                    <p className="text-xs text-muted-foreground font-semibold mb-1">In Escrow</p>
                     <p className="text-xl font-bold text-amber-700 dark:text-amber-400">${(earn.pending_payout ?? 0).toLocaleString()}</p>
                   </div>
                   <div className="p-3 rounded-[8px] bg-primary/10 border border-primary/20">
                     <p className="text-xs text-muted-foreground font-semibold mb-1">Projected</p>
                     <p className="text-xl font-bold text-primary">${(earn.projected ?? 0).toLocaleString()}</p>
                   </div>
+                </div>
+                <div className="p-3 rounded-[8px] bg-muted/40 border text-xs text-muted-foreground space-y-1">
+                  <p className="font-semibold text-foreground">💳 How payouts work</p>
+                  <p>Founder pays upfront — funds held in escrow. When you deliver and the founder accepts, payout is released within <span className="font-semibold text-foreground">3–5 business days</span>.</p>
+                  <p>Dispute? Contact support — escrow protects both sides.</p>
                 </div>
               </div>
             </Card>
@@ -1171,6 +1275,8 @@ function InsightsEditor() {
 function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refetchPanel: () => void }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     full_name: "",
     bio: "",
@@ -1179,6 +1285,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
     linkedin_url: "",
     portfolio_url: "",
     calendar_link: "",
+    video_intro_url: "",
     key_win: "",
     advising_style: "",
     min_founder_score: 0,
@@ -1203,6 +1310,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
         linkedin_url: advisor.linkedin_url || "",
         portfolio_url: advisor.portfolio_url || "",
         calendar_link: advisor.calendar_link || "",
+        video_intro_url: advisor.extra_data?.video_intro_url || advisor.video_intro_url || "",
         key_win: advisor.key_win || "",
         advising_style: advisor.advising_style || "",
         min_founder_score: advisor.min_founder_score || 0,
@@ -1219,11 +1327,35 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
     }
   }, [advisor]);
 
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast({ title: "Only JPG, PNG, or WEBP allowed", variant: "destructive" }); return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "Photo must be under 5 MB", variant: "destructive" }); return;
+    }
+    setPhotoUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await apiClient.upload<{ url: string }>("/advisor/panel/photo", fd);
+      setForm(f => ({ ...f, avatar_url: res.url }));
+      toast({ title: "Photo uploaded ✅" });
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.detail || err.message, variant: "destructive" });
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
   const handleSave = async () => {
     setLoading(true);
     try {
       const payload = {
         ...form,
+        video_intro_url: form.video_intro_url || null,
         expertise: form.expertise.split(",").map((s: string) => s.trim()).filter(Boolean),
         sector_focus: form.sector_focus.split(",").map((s: string) => s.trim()).filter(Boolean),
         stage_focus: form.stage_focus.split(",").map((s: string) => s.trim()).filter(Boolean),
@@ -1258,8 +1390,24 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Avatar / Profile Image URL</Label>
-            <Input value={form.avatar_url} onChange={e => setForm({...form, avatar_url: e.target.value})} placeholder="https://..." className="h-9" />
+            <Label className="text-xs font-semibold">Profile Photo</Label>
+            <div className="flex items-center gap-3">
+              {form.avatar_url ? (
+                <img src={form.avatar_url} alt="avatar" className="h-14 w-14 rounded-full object-cover border-2 border-primary/30 shrink-0" />
+              ) : (
+                <div className="h-14 w-14 rounded-full bg-muted border-2 border-dashed border-muted-foreground/30 flex items-center justify-center shrink-0">
+                  <Upload className="h-5 w-5 text-muted-foreground/50" />
+                </div>
+              )}
+              <div className="flex-1 space-y-1.5">
+                <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} className="hidden" />
+                <Button type="button" variant="outline" size="sm" className="h-8 text-xs gap-1.5 w-full" onClick={() => photoInputRef.current?.click()} disabled={photoUploading}>
+                  {photoUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  {photoUploading ? "Uploading…" : "Upload Photo"}
+                </Button>
+                <Input value={form.avatar_url} onChange={e => setForm({...form, avatar_url: e.target.value})} placeholder="or paste image URL..." className="h-8 text-xs" />
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1282,6 +1430,15 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
               <Label className="text-xs font-semibold">Years of Experience</Label>
               <Input type="number" value={form.years_experience} onChange={e => setForm({...form, years_experience: parseInt(e.target.value) || 0})} className="h-9" />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold flex items-center gap-1.5">
+              <Video className="h-3.5 w-3.5 text-primary" /> Video Intro URL
+              <span className="font-normal text-muted-foreground">(Loom, YouTube, Vimeo)</span>
+            </Label>
+            <Input value={form.video_intro_url} onChange={e => setForm({...form, video_intro_url: e.target.value})} placeholder="https://loom.com/share/..." className="h-9" />
+            <p className="text-[10px] text-muted-foreground">A 60–90s intro video is the #1 trust signal for founders browsing advisors.</p>
           </div>
 
           <div className="space-y-1.5">

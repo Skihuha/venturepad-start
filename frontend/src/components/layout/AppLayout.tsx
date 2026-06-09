@@ -6,7 +6,7 @@ import {
   Building2, UserCheck, BookOpen, Shield, Settings,
   Coins, BarChart3, Briefcase, Sparkles, Sun, Moon, Database,
   ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Zap, Crown,
-  TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper
+  TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +16,6 @@ import { useAuthStore } from "@/stores/auth-store";
 import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
-import { OnboardingTour, useOnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { LayoutOnboarding } from "@/components/onboarding/LayoutOnboarding";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
@@ -145,10 +144,10 @@ const agentTools = [
 ];
 
 const advisorNav: NavItem[] = [
-  { label: "Dashboard", href: "/advisor/dashboard", icon: LayoutDashboard },
-  { label: "My Panel",  href: "/advisor/panel",     icon: BarChart3 },
-  { label: "Sessions",  href: "/sessions",          icon: Users     },
-  { label: "Prompts",   href: "/prompts",           icon: BookOpen  },
+  { label: "My Panel",         href: "/advisor/panel",            icon: BarChart3     },
+  { label: "Optimize Profile", href: "/advisor/panel?tab=profile",icon: PenLine       },
+  { label: "Insights",         href: "/advisor/panel?tab=insights",icon: BookOpen     },
+  { label: "Sessions",         href: "/sessions",                 icon: Users         },
 ];
 
 const adminNav: NavItem[] = [
@@ -331,7 +330,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
-  const { showTour, completeTour } = useOnboardingTour(user?.role === "founder");
   const { theme, setTheme, toggle: toggleTheme } = useTheme();
   const { startTour } = useTourStore();
   const { layout, setLayout } = useLayoutPref();
@@ -340,15 +338,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    
-    // TEMPORARY: Re-initialize the tour per user request
-    const hasReinitialized = sessionStorage.getItem("vp-tour-reinitialized");
-    if (!hasReinitialized) {
-      localStorage.removeItem("vp-onboarding-done");
-      localStorage.removeItem(TOUR_DONE_KEY);
-      sessionStorage.setItem("vp-tour-reinitialized", "true");
-    }
-
     const layoutDone = localStorage.getItem("vp-onboarding-done");
     const tourDone   = localStorage.getItem(TOUR_DONE_KEY);
     if (!layoutDone) {
@@ -359,6 +348,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       setTimeout(() => startTour("welcome"), 800);
     }
   }, [user, startTour]);
+
+  const handleRestartTour = () => {
+    localStorage.removeItem(TOUR_DONE_KEY);
+    startTour("welcome");
+  };
 
   const handleLogout = async () => {
     navigate("/", { replace: true });
@@ -373,9 +367,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
     return allNav.map((item) => {
+      // Support hrefs with ?tab= params (e.g. /advisor/panel?tab=profile)
+      const [hrefPath, hrefQuery] = item.href.split("?");
+      const hrefParams = hrefQuery ? new URLSearchParams(hrefQuery) : null;
       const isActive =
-        location.pathname === item.href ||
-        (item.href.length > 1 && location.pathname.startsWith(item.href + "/"));
+        (location.pathname === hrefPath &&
+          (!hrefParams ||
+            [...hrefParams.entries()].every(([k, v]) => new URLSearchParams(location.search).get(k) === v)
+          )
+        ) ||
+        (!hrefQuery && hrefPath.length > 1 && location.pathname.startsWith(hrefPath + "/"));
       const Icon = item.icon;
 
       // Special case: Toolbox — rendered as dropdown with all 5 calculators
@@ -453,18 +454,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {showPrefModal && (
-        <LayoutOnboarding 
-          onComplete={(t, l) => {
-            setTheme(t as any);
-            setLayout(l as any);
-            setShowPrefModal(false);
-          }} 
-        />
-      )}
-
-      {showTour && <OnboardingTour onComplete={completeTour} />}
-
       <SidebarProvider defaultOpen={true}>
         <div className="min-h-screen flex w-full bg-background text-foreground transition-colors duration-300 relative">
           
@@ -536,6 +525,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
               {/* Right actions */}
               <div className="flex items-center gap-2">
+                {/* Tutorials button — re-fires GlobalTour */}
+                <button
+                  onClick={handleRestartTour}
+                  className="h-9 px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
+                  title="Replay platform walkthrough"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
+                </button>
+
                 {/* Theme toggle — cycles all 5 themes */}
                 <button
                   onClick={toggleTheme}

@@ -156,6 +156,27 @@ export default function AuthPage() {
   // Advisor: role(0) → background(1) → expertise(2) → bio(3) → credentials(4)
   const totalSteps = data.role === "advisor" ? 5 : 4;
 
+  // ── GOOGLE SIGN-IN ──────────────────────────────────────────────────────────
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    try {
+      // redirectTo must point to our /auth/callback page.
+      // With implicit flow, Supabase appends #access_token=... to this URL.
+      // The callback page reads the hash and lets Supabase set the session.
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) throw error;
+      // Browser navigates away here — setLoading(false) is never reached, which is fine.
+    } catch (err: any) {
+      setLoading(false);
+      toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
+    }
+  };
+
   // ── LOGIN ──────────────────────────────────────────────────────────────────
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -423,6 +444,18 @@ export default function AuthPage() {
                     style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
                     {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                     Log In to VenturePrep
+                  </Button>
+
+                  <div className="relative my-4 flex items-center justify-center">
+                    <span className="absolute w-full border-t border-border"></span>
+                    <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or continue with</span>
+                  </div>
+
+                  <Button type="button" variant="outline" onClick={handleGoogleSignIn} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
+                    <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
+                      <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.478 0-6.3-2.823-6.3-6.3 0-3.478 2.822-6.3 6.3-6.3 1.542 0 2.94.557 4.025 1.488l3.155-3.155C19.125 2.228 15.908 1 12.24 1 5.922 1 1 5.922 1 12.24s4.922 11.24 11.24 11.24c6.236 0 11.24-5.004 11.24-11.24 0-.746-.075-1.485-.24-2.203l-10.999-.052z"/>
+                    </svg>
+                    Continue with Google
                   </Button>
                 </form>
               ) : (

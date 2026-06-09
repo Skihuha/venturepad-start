@@ -19,7 +19,7 @@ def _pick_model(provider: str) -> str:
         return "llama-3.3-70b-versatile"
     if provider == "deepseek":
         return "deepseek-chat"
-    return "claude-3-5-sonnet-20240620"  # default: claude
+    return "claude-sonnet-4-5"  # default: claude
 
 
 def _tone_instruction(feedback_tone: str) -> str:

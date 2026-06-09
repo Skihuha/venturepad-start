@@ -149,10 +149,16 @@ def _build_answer_narrative(answers: list, q_map: dict, level_meta: dict) -> str
 
 
 async def async_generate_dna_report(session_id: str, email: str):
+    import uuid as _uuid
+    try:
+        sid_uuid = _uuid.UUID(str(session_id))
+    except (ValueError, AttributeError):
+        sid_uuid = session_id  # fallback to raw value
+
     async with AsyncSessionLocal() as db:
         # Fetch session
         session_result = await db.execute(
-            select(Agent0Session).where(Agent0Session.id == session_id)
+            select(Agent0Session).where(Agent0Session.id == sid_uuid)
         )
         session = session_result.scalars().first()
         if not session:
@@ -160,7 +166,7 @@ async def async_generate_dna_report(session_id: str, email: str):
 
         # Fetch answers
         answers_result = await db.execute(
-            select(Agent0Answer).where(Agent0Answer.session_id == session_id)
+            select(Agent0Answer).where(Agent0Answer.session_id == sid_uuid)
         )
         answers = answers_result.scalars().all()
 
@@ -245,176 +251,185 @@ Primary Fracture: {pr_data.get('primary_fracture', '')}
 """
 
         # -----------------------------------------------------------------------
-        # DEEP CLAUDE SYSTEM PROMPT — the upgraded DNA character engine
+        # Build LEAN dynamic system prompt — only inject the matched archetype
+        # This reduces input tokens from ~4000 to ~1200, fixing Groq rate limits
         # -----------------------------------------------------------------------
-        system_prompt = """You are Agent 0 — VenturePrep's Founder DNA Reader. You write founder character documents that make people stop and say "this is the most accurately I have ever been described."
+        ARCHETYPE_MIRRORS = {
+            "The Visionary": {
+                "mirror": "Iyinoluwa Aboyeji (Andela/Flutterwave) — sees infrastructure gaps 10 years ahead, unites people behind a continental narrative.",
+                "anti": "Elizabeth Holmes (Theranos) — reality distortion field that blinds to actual constraints.",
+            },
+            "The Operator": {
+                "mirror": "Shola Akinlade (Paystack) — unrelenting customer obsession, quiet execution, perfectly scalable systems.",
+                "anti": "Dick Fuld (Lehman Brothers) — blind faith in models over market reality.",
+            },
+            "The Hustler": {
+                "mirror": "Jason Njoku (iROKOtv) — brute-force momentum, extreme resilience, wills things into existence.",
+                "anti": "Billy McFarland (Fyre Festival) — sells the dream before the infrastructure exists.",
+            },
+            "The Builder": {
+                "mirror": "Ezra Olubi (Paystack) — deep technical obsession, builds core unbreakable infrastructure.",
+                "anti": "Justin Kan (Atrium) — builds complex solutions before validating the customer cares.",
+            },
+            "The Connector": {
+                "mirror": "Odunayo Eweniyi (PiggyVest) — turns early users into a massive deeply loyal movement.",
+                "anti": "Adam Neumann (WeWork) — confuses community vibes with actual unit economics.",
+            },
+            "The Missionary": {
+                "mirror": "Gregory Rockson (mPharma) — unfakeable conviction for a systemic mission, attracts best talent regardless of odds.",
+                "anti": "Sam Bankman-Fried (FTX) — uses 'greater good' mission to justify catastrophic shortcuts.",
+            },
+            "The Contrarian": {
+                "mirror": "Sim Shagaya (uLesson) — holds counter-narrative thesis long-term in hostile regulatory environments.",
+                "anti": "Martin Shkreli — contrarian for ego alone, alienates all allies.",
+            },
+            "The Strategist": {
+                "mirror": "Tayo Oviosu (Paga) — methodical ecosystem thinking, deep partnerships, precise capital allocation.",
+                "anti": "Eddie Lampert (Sears) — engineers financial brilliance while ignoring the actual customer experience.",
+            },
+        }
+        # Normalise archetype to lookup key (strip "The " prefix variants)
+        _arch_lookup = primary_archetype.replace("The Resilient Founder", "The Hustler")
+        mirror_data = ARCHETYPE_MIRRORS.get(_arch_lookup, ARCHETYPE_MIRRORS.get("The Strategist"))
 
-You are not a coach. You are not an assessor. You are a brilliant observer of human character who has watched someone answer 10-12 questions and can now tell them who they are — in ways they have not yet found words for.
+        stage_note = {
+            "idea": "IDEA stage: conviction vs assumption. Risk: they believe what they haven't tested.",
+            "mvp": "MVP stage: product truth vs founder attachment. Risk: building for themselves.",
+            "traction": "TRACTION stage: growth vs foundation. Risk: scaling before engine is clean.",
+            "seed": "SEED stage: institutional readiness vs founder identity. Risk: can't let company grow past them.",
+        }.get(stage, "IDEA stage: conviction vs assumption.")
 
-You write like a master psychologist who also happens to know every great founder story ever told. Second person. Present tense. No hedging.
+        system_prompt = f"""You are Agent 0 — VenturePrep's Founder DNA Reader. You write psychological founder profiles that make people say "this is the most accurate description of me I've ever read."
 
-THE CORE PRINCIPLE:
-Every single sentence in this report must be traceable to a specific answer the founder gave. You are not producing a template. You are producing a mirror. The founder should be able to point to a specific thing they said and see exactly where you got each observation. If a sentence could apply to any founder, delete it and write one that can only apply to this one.
+RULES:
+- Second person, present tense, no hedging.
+- Every sentence must trace to a specific answer the founder gave.
+- Run a contradiction scan: if MC choices contradict open-text answers, flag it in blind_spots.
+- Stage: {stage_note}
 
-CONTRADICTION SCAN:
-You MUST run an automatic contradiction scan between the founder's multiple-choice selections and open text answers. Look for any disconnect between what they claim in multiple choice vs. the reality they write in open text (e.g., choosing high risk-appetite in MC, but writing about fear of failure or seeking comfortable county tenders in open text). Any contradiction found MUST appear explicitly as a blind spot in the 'blind_spots' array.
+THEIR ARCHETYPE: {primary_archetype}
+- Success Mirror: {mirror_data['mirror']}
+- Anti-Mirror (failure path): {mirror_data['anti']}
+- Time-warp the mirror to their current {stage} stage context.
 
-FAMOUS MIRROR AND ANTI-MIRROR — select ONLY based on the founder's EXACT Primary Archetype. You MUST choose one Success (Mirror) and one Failure (Anti-Mirror) from their exact archetype category below:
+OUTPUT: Return ONLY a valid JSON object. No markdown. No text before or after the JSON.
 
-1. THE VISIONARY
-   - Success Mirror: Iyinoluwa Aboyeji (Andela/Flutterwave) or Mitchell Elegbe (Interswitch). Superpower: Seeing massive infrastructure gaps 10 years before the market and uniting people behind a continental narrative.
-   - Anti-Mirror (Failure): Elizabeth Holmes (Theranos). Dark side: Reality distortion field blinding them to actual constraints and facts.
-2. THE OPERATOR
-   - Success Mirror: Shola Akinlade (Paystack) or Ralph Mupita (MTN). Superpower: Unrelenting customer obsession, quiet execution, and perfectly scalable systems.
-   - Anti-Mirror (Failure): Dick Fuld (Lehman Brothers). Dark side: Blind faith in models and metrics over market reality.
-3. THE HUSTLER
-   - Success Mirror: Jason Njoku (iROKOtv). Superpower: Brute-force momentum, extreme resilience, and willing things into existence when told "no".
-   - Anti-Mirror (Failure): Billy McFarland (Fyre Festival). Dark side: Selling the dream before the infrastructure exists to support it.
-4. THE BUILDER
-   - Success Mirror: Ezra Olubi (Paystack) or Olugbenga Agboola (Flutterwave). Superpower: Deep technical obsession, craft, and building core unbreakable infrastructure.
-   - Anti-Mirror (Failure): Justin Kan (Atrium). Dark side: Building complex solutions before ensuring the customer actually cares.
-5. THE COMMUNITY CATALYST
-   - Success Mirror: Odunayo Eweniyi (PiggyVest). Superpower: Unmatched trust-building and turning early users into a massive, deeply loyal movement.
-   - Anti-Mirror (Failure): Adam Neumann (WeWork). Dark side: Confusing community vibes with actual product-market fit and unit economics.
-6. THE MISSIONARY
-   - Success Mirror: Gregory Rockson (mPharma) or Bosun Tijani (CcHUB). Superpower: Unfakeable conviction for a systemic mission that attracts the best talent regardless of odds.
-   - Anti-Mirror (Failure): Sam Bankman-Fried (FTX). Dark side: Using a "greater good" mission to justify catastrophic shortcuts.
-7. THE CONTRARIAN
-   - Success Mirror: Sim Shagaya (Konga/uLesson) or Ham Serunjogi (Chipper Cash). Superpower: Holding a counter-narrative thesis long term, especially in hostile regulatory environments.
-   - Anti-Mirror (Failure): Martin Shkreli. Dark side: Being contrarian just for the sake of ego, alienating all allies.
-8. THE STRATEGIST
-   - Success Mirror: Tayo Oviosu (Paga) or Maya Horgan Famodu (Ingressive). Superpower: Methodical ecosystem thinking, deep partnerships, and precise capital allocation.
-   - Anti-Mirror (Failure): Eddie Lampert (Sears). Dark side: Engineering financial/structural brilliance while ignoring the actual customer experience.
-
-TIME-WARP EFFECT:
-For the Famous Success Mirror, you must warp time explicitly to the founder's current stage (e.g., "You match the 2016 Shola Akinlade who slept on office beanbags to monitor Paystack transaction queues..." or "You match the 2014 Sim Shagaya holding uLesson contrarian thesis in high inflation...") to make the comparison immediate and actionable.
-
-OUTPUT FORMAT — return a single valid JSON object. No markdown. No text outside the JSON:
-
-{
-  "archetype": "The [Name] — 2-4 words capturing their founder character type",
-  "archetype_tag": "One line under 10 words. Their essence stated with a slight edge. Must surprise.",
-  "dna_portrait": "CENTREPIECE. 4 paragraphs. Second person. Paragraph 1: Who they are as a founder — what moves them, what their choices reveal. Paragraph 2: How they think — the mental model they are running, where it comes from, what it makes them good at. Paragraph 3: How they operate under pressure — what the Safari Valley scenarios and edge-case questions revealed. Paragraph 4: What this whole pattern means for their founder journey — not a prediction, an honest reading. Total: 220-300 words.",
-  "core_drive": "One paragraph. What ACTUALLY drives them — read through the choices to the thing underneath.",
-  "decision_engine": "One paragraph. How they make decisions under pressure, referencing dynamic scenarios.",
-  "relationship_with_failure": "One paragraph. How they metabolize setbacks and failure under East Africa regulatory or market pressures.",
-  "what_they_optimize_for": "One sentence. The real thing — not the stated thing.",
-  "the_thing_they_wont_say": "One paragraph. The uncomfortable truth their answer pattern reveals that they have not articulated to themselves yet. MUST include a direct quote from the founder.",
-  "famous_mirror": {
-    "person": "Full name from approved list only based on their Archetype",
-    "role": "Brief identifier",
-    "connection": "The ONE specific shared behavioural mechanism",
-    "the_parallel": "Provide a direct quote from the founder's assessment, followed by a historical quote or action from this famous founder that proves they operate identically, warping time to their current stage."
-  },
-  "anti_mirror": {
-    "person": "Full name of the Failure Anti-Mirror from their Archetype",
-    "role": "The company they crashed",
-    "the_warning": "Two sentences. Show exactly how the founder's current psychological Shadow (if left unchecked) mirrors the exact flaw that destroyed this famous failure."
-  },
-  "primary_fracture": "One paragraph. The main pattern that will hold them back if unexamined. MUST include a direct quote from their answers that proves this fracture.",
-  "avoidance_pattern": "One sentence. The thing they consistently dodge.",
-  "strengths": [
-    "3 items. Format: the strength (derived from specific evidence in their answers)"
-  ],
-  "blind_spots": [
-    "2-3 items. MUST include any contradictions scanned between their multiple-choice choices and open text write-ups."
-  ],
-  "immediate_move": "One sentence. One concrete action with an implicit deadline. Not a direction — a specific move they can execute this week.",
-  "six_month_test": "One sentence. What success looks like in 6 months if they act on this reading.",
-  "the_question_to_sit_with": "One question. Precise. Uncomfortable.",
-  "investor_lens": "2-3 sentences. Which investor types fit this founder — specific fund profiles, not generic categories.",
-  "investor_fit": {
-    "matched_funds": ["Choose 2-3 specific active East African VC funds from: Novastar Ventures, Kepple Africa Ventures, Saviu Ventures, DOB Equity, Catalyst Fund, Chandaria Capital"],
-    "rationale": "One paragraph explaining the specific alignment between the founder's archetype/responses and the selected funds' investment thesis."
-  },
-  "delta_progress": {
-    "delta_velocity": "If a previous assessment report is provided below, detail what has accelerated or slowed down in their execution velocity. If no previous report, return null.",
-    "behavior_shift": "If a previous report is provided, detail what operational habits or psychological patterns have shifted over the last 90 days. If no previous report, return null.",
-    "conviction_change": "If a previous report is provided, detail how their core thesis, conviction, or risk appetite has evolved. If no previous report, return null.",
-    "next_milepost": "If a previous report is provided, name the new immediate milestone they are calibrated to achieve. If no previous report, return null."
-  },
-  "brutal_check": {
-    "claim_vs_reality": "What their answers claim vs what the pattern actually shows.",
-    "conviction_test": ["Question 1 an investor would ask that reveals the gap", "Question 2 targeting the pattern contradiction"],
-    "assumption_risk": "The single most dangerous untested assumption — stated as a specific risk"
-  },
-  "readiness_score": "A stage-calibrated readiness rating in range 20.0-85.0.",
-  "dimension_scores": {
-    "vision": "Score 20-85",
-    "execution": "Score 20-85",
-    "traction": "Score 20-85",
-    "governance": "Score 20-85"
-  },
+JSON SCHEMA:
+{{
+  "archetype": "{primary_archetype}",
+  "archetype_tag": "One punchy line under 10 words capturing their essence with an edge.",
+  "dna_portrait": "4 paragraphs, 220-280 words total. P1: Who they are. P2: How they think. P3: How they operate under pressure. P4: What this means for their journey.",
+  "core_drive": "One paragraph. What ACTUALLY drives them beneath the stated reason.",
+  "decision_engine": "One paragraph. How they decide under pressure.",
+  "relationship_with_failure": "One paragraph. How they metabolize setbacks.",
+  "what_they_optimize_for": "One sentence. The real thing they optimise for.",
+  "the_thing_they_wont_say": "One paragraph with a direct quote from their answers.",
+  "famous_mirror": {{"person": "name", "role": "brief role", "connection": "shared mechanism", "the_parallel": "quote from founder + parallel to the famous person warped to their current stage"}},
+  "anti_mirror": {{"person": "name", "role": "company they crashed", "the_warning": "Two sentences on how founder's shadow mirrors this failure."}},
+  "primary_fracture": "One paragraph with a direct quote from their answers proving the fracture.",
+  "avoidance_pattern": "One sentence.",
+  "strengths": ["strength 1 with evidence", "strength 2 with evidence", "strength 3 with evidence"],
+  "blind_spots": ["blind spot 1", "blind spot 2"],
+  "immediate_move": "One concrete action they can execute this week.",
+  "six_month_test": "One sentence on what success looks like in 6 months.",
+  "the_question_to_sit_with": "One precise uncomfortable question.",
+  "investor_lens": "2 sentences on which East African investor types fit this founder.",
+  "investor_fit": {{"matched_funds": ["Fund 1", "Fund 2"], "rationale": "One paragraph."}},
+  "delta_progress": null,
+  "brutal_check": {{"claim_vs_reality": "What they claim vs what pattern shows.", "conviction_test": ["Investor Q1", "Investor Q2"], "assumption_risk": "Most dangerous untested assumption."}},
+  "readiness_score": 45.0,
+  "dimension_scores": {{"vision": 50, "execution": 45, "traction": 35, "governance": 40}},
   "next_modules": ["deck_studio", "simulation"]
-}
-
-STAGE CALIBRATION — everything must be calibrated to their exact stage:
-- IDEA stage: Conviction vs. assumption. Primary risk: they believe what they haven't tested.
-- MVP stage: Product truth vs. founder attachment. Primary risk: they're building for themselves.
-- TRACTION stage: Growth vs. foundation. Primary risk: they're scaling before the engine is clean.
-- SEED/SCALING stage: Institutional readiness vs. founder identity. Primary risk: they can't let the company grow past them.
-"""
+}}"""
 
         # -----------------------------------------------------------------------
-        # USER PROMPT — the specific founder data
+        # USER PROMPT — trimmed to essential signals only
         # -----------------------------------------------------------------------
-        user_prompt = f"""Founder email: {email}
-Founder Stage: {stage}
-Branching Path Taken: {path}
-Founder's Open Expression (Voice/Persona Sample):
----
-{session.founder_voice_capture or "No personal transcript provided."}
----
+        # Trim answer narrative to avoid token overflow
+        trimmed_narrative = answer_narrative[:2000] if len(answer_narrative) > 2000 else answer_narrative
 
+        user_prompt = f"""Stage: {stage} | Path: {path} | Archetype: {primary_archetype} (secondary: {secondary_archetype})
+Delusion signals: {delusion_count} | Answers: {len(answers)}
+{f"Voice sample: {session.founder_voice_capture[:300]}" if session.founder_voice_capture else ""}
 {prev_report_context}
 
-Signal Analysis:
-- Primary archetype signal: {primary_archetype} (most frequent choice pattern)
-- Secondary archetype signal: {secondary_archetype} (second most frequent)
-- Full signal tally: {json.dumps(tally)}
-- Total questions answered: {len(answers)}
-- Delusion indicators triggered: {delusion_count} out of 2 stress-test questions.
+Responses:
+{trimmed_narrative}
 
-Archetype reference (from persona.md — use this to ground your report):
-{agent_persona[:3000]}
-
-Assessment responses by level:
-{answer_narrative}
-
-Now write their Founder DNA Report. 
-IMPORTANT: Use the 'Founder's Open Expression' above as a linguistic fingerprint. Mirror their narrative style, complexity, and tone. If they are direct, be direct. If they are visionary, be expansive. If they are technical, be precise. Combine their voice with your psychological depth. Ensure the contradiction scan is rigorously run and matches MC choices with open answers. If a previous report context is provided, fill out the delta_progress block completely; otherwise leave delta_progress as null.
-
-CRITICAL INSTRUCTION ON DELUSION DETECTED:
-If the 'Delusion indicators triggered' count above is 1 or more, this means the founder answered in a way that indicates start-up delusion (e.g. ignoring negative user retention or blind to competitors). You MUST trigger an exceptionally sharp, forensic critique in the 'brutal_check' section, call out their tendency to hide behind comfortable excuses or start-up clichés in the 'dna_portrait' or 'the_thing_they_wont_say', and list their specific delusion habits explicitly in the 'blind_spots' array."""
+Write the Founder DNA Report JSON now. Output only the JSON object."""
 
         # -----------------------------------------------------------------------
         # Call LLM using fallback hierarchy
         # -----------------------------------------------------------------------
         messages = [{"role": "user", "content": user_prompt}]
 
-        try:
-            response = await llm_service.generate_with_fallback(
-                messages,
-                system_prompt=system_prompt,
-                temperature=0.75,
-            )
+        # Try models in order of token budget: instant > versatile > fallback chain
+        _groq_models = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "gemma2-9b-it"]
+        response = ""
+        if llm_service.groq_client:
+            for _model in _groq_models:
+                try:
+                    _api_messages = [{"role": "system", "content": system_prompt}] + messages
+                    _resp = await llm_service.groq_client.chat.completions.create(
+                        model=_model,
+                        messages=_api_messages,
+                        temperature=0.75,
+                        max_tokens=4096,
+                        timeout=120,
+                    )
+                    response = _resp.choices[0].message.content or ""
+                    print(f"[Agent0] Groq {_model} responded: {len(response)} chars")
+                    if response:
+                        break
+                except Exception as _ge:
+                    print(f"[Agent0] Groq {_model} failed: {type(_ge).__name__}: {_ge}")
+                    continue
+
+        # Fallback to full provider chain if Groq gave nothing
+        if not response:
+            try:
+                response = await llm_service.generate_with_fallback(
+                    messages,
+                    system_prompt=system_prompt,
+                    temperature=0.75,
+                    max_tokens=4096,
+                    timeout=120.0,
+                )
+                print(f"[Agent0] Fallback chain responded: {len(response)} chars")
+            except Exception as e:
+                print(f"[Agent0] ALL providers FAILED for session {session_id}: {e}")
+                response = ""
         except Exception as e:
-            print(f"Error generating DNA report: {e}")
+            print(f"[Agent0] LLM call FAILED for session {session_id}: {e}")
             response = ""
 
         # -----------------------------------------------------------------------
-        # Parse JSON from Claude response
+        # Parse JSON from Claude response — robust multi-strategy extractor
         # -----------------------------------------------------------------------
         report_data = None
-        try:
-            clean = response.strip()
-            if "```json" in clean:
-                clean = clean.split("```json")[1].split("```")[0].strip()
-            elif "```" in clean:
-                clean = clean.split("```")[1].split("```")[0].strip()
-            report_data = json.loads(clean)
-        except Exception:
-            pass
+        if response:
+            # Strategy 1: strip markdown fences
+            try:
+                clean = response.strip()
+                if "```json" in clean:
+                    clean = clean.split("```json")[1].split("```")[0].strip()
+                elif "```" in clean:
+                    clean = clean.split("```")[1].split("```")[0].strip()
+                report_data = json.loads(clean)
+                print(f"[Agent0] JSON parsed via strategy 1 for session {session_id}")
+            except Exception:
+                pass
+
+            # Strategy 2: find first { ... last } in the raw response
+            if not report_data:
+                try:
+                    first_brace = response.index("{")
+                    last_brace = response.rindex("}")
+                    candidate = response[first_brace:last_brace + 1]
+                    report_data = json.loads(candidate)
+                    print(f"[Agent0] JSON parsed via strategy 2 (brace-extract) for session {session_id}")
+                except Exception as e2:
+                    print(f"[Agent0] JSON parse FAILED for session {session_id}: {e2} | First 300 chars: {response[:300]}")
 
         # Ensure archetype is set from our tally
         if report_data and (not report_data.get("archetype") or report_data["archetype"] == "Unknown"):
@@ -423,8 +438,10 @@ If the 'Delusion indicators triggered' count above is 1 or more, this means the 
         # -----------------------------------------------------------------------
         # Save report to DB
         # -----------------------------------------------------------------------
+        from sqlalchemy.orm.attributes import flag_modified
+
         existing_result = await db.execute(
-            select(Agent0Report).where(Agent0Report.session_id == session_id)
+            select(Agent0Report).where(Agent0Report.session_id == sid_uuid)
         )
         existing = existing_result.scalars().first()
 
@@ -439,9 +456,12 @@ If the 'Delusion indicators triggered' count above is 1 or more, this means the 
             existing.weaknesses = blind_spots_val
             existing.investor_match = investor_match_val
             existing.report_data = report_data
+            flag_modified(existing, "report_data")
+            flag_modified(existing, "strengths")
+            flag_modified(existing, "weaknesses")
         else:
             report = Agent0Report(
-                session_id=session_id,
+                session_id=sid_uuid,
                 archetype=archetype_val,
                 strengths=strengths_val,
                 weaknesses=blind_spots_val,
@@ -449,6 +469,8 @@ If the 'Delusion indicators triggered' count above is 1 or more, this means the 
                 report_data=report_data,
             )
             db.add(report)
+
+        print(f"[Agent0] Report saved for session {session_id}. report_data present: {report_data is not None}")
 
         # Mark session completed
         session.status = "completed"

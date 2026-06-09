@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { HowToButton } from "@/components/ui/HowToButton";
 
 // ═══════════════════════════════════════════════════════════════════
@@ -700,10 +700,31 @@ function SignUpGate({ onSignUpStarted, onSubmitAnonymous, submitting }: {
 
 // ── SECTION: Component State Declarations ────────────────────────────────────
 
+const REPORT_CACHE_KEY = "vp_dna_report_cache";
+
+function getCachedReport(): Report | null {
+  try {
+    const raw = localStorage.getItem(REPORT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Treat cache as stale after 10 minutes
+    if (Date.now() - (parsed._ts || 0) > 10 * 60 * 1000) return null;
+    return parsed.report as Report;
+  } catch { return null; }
+}
+
+function setCachedReport(report: Report) {
+  try { localStorage.setItem(REPORT_CACHE_KEY, JSON.stringify({ report, _ts: Date.now() })); } catch {}
+}
+
 export default function Agent0Page() {
   const { user } = useAuthStore();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // If URL has ?report=SESSION_ID, jump straight to that report
+  const reportIdFromUrl = searchParams.get("report");
 
   const [screen, setScreen] = useState<Screen>("start");
   const [founderStage, setFounderStage] = useState<"idea" | "mvp" | "traction" | "seed">("idea");
@@ -733,10 +754,31 @@ export default function Agent0Page() {
   // ── SECTION: Data Fetching / API Calls ───────────────────────────────────────
   // ── Load levels + check existing report ───────────────────────────────────
   useEffect(() => {
-    setLevelsReady(true); // Always ready to show stage selector
+    setLevelsReady(true);
+
+    // ── URL param: ?report=SESSION_ID — jump directly to that report ──────
+    if (reportIdFromUrl) {
+      // Show cached data instantly if available
+      const cached = getCachedReport();
+      if (cached && cached.session_id === reportIdFromUrl) {
+        setFinalReport(cached);
+        setScreen("report");
+      }
+      // Always fetch fresh from API
+      apiClient.get<Report>(`/agent0/report/${reportIdFromUrl}`)
+        .then(report => {
+          if (report?.archetype && report.archetype !== "Processing...") {
+            setCachedReport(report);
+            setFinalReport(report);
+            setScreen("report");
+          }
+        })
+        .catch(() => {});
+      return;
+    }
 
     if (user) {
-      // Check for pending anonymous session to link (only if it's a fresh completion)
+      // Check for pending anonymous session to link
       const pendingSid = sessionStorage.getItem("vp_pending_session_id");
       if (pendingSid) {
         apiClient.post(`/agent0/link-session/${pendingSid}`)
@@ -745,34 +787,29 @@ export default function Agent0Page() {
             setPollingSessionId(pendingSid);
             setScreen("processing");
           })
-          .catch(err => {
-            console.error("Link session error:", err);
-            // Clear stale session — don't loop or redirect
+          .catch(() => {
             sessionStorage.removeItem("vp_pending_session_id");
-            // If we have a session to poll, still try to get the report
-            if (pendingSid) {
-              setPollingSessionId(pendingSid);
-              setScreen("processing");
-            }
+            setPollingSessionId(pendingSid);
+            setScreen("processing");
           });
       } else {
-        // Load previous report silently for display on start screen ONLY
-        // NEVER auto-redirect to report — always let the user decide to start fresh or view previous
+        // Show cached report instantly, then refresh in background
+        const cached = getCachedReport();
+        if (cached) {
+          setExistingReport(cached);
+        }
+
         apiClient.get<Report>("/agent0/my-report")
           .then(report => {
-            if (
-              report?.archetype &&
-              report.archetype !== "Generating..." &&
-              report.archetype !== "Processing..."
-            ) {
+            if (report?.archetype && report.archetype !== "Generating..." && report.archetype !== "Processing...") {
+              setCachedReport(report);
               setExistingReport(report);
-              // Show it on the start screen as "Your previous report" — user clicks to view
             }
           })
           .catch(() => {});
       }
     }
-  }, [user]);
+  }, [user, reportIdFromUrl]);
 
   // ── Poll for report ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -782,6 +819,7 @@ export default function Agent0Page() {
         const report = await apiClient.get<Report>(`/agent0/report/${pollingSessionId}`);
         if (report?.status === "completed" && report.archetype !== "Processing...") {
           clearInterval(interval);
+          setCachedReport(report);
           setFinalReport(report);
           setScreen("report");
         } else {
@@ -1416,8 +1454,41 @@ export default function Agent0Page() {
 
   // ── SECTION: Report Screen Render ────────────────────────────────────────────
   if (screen === "report" && finalReport) {
+    const reportIsEmpty = !finalReport.dna_portrait && !finalReport.core_drive && !finalReport.opening_hook && !finalReport.superpower;
+    const handleRegenerate = async () => {
+      if (!finalReport.session_id) return;
+      try {
+        setSubmitting(true);
+        const result = await apiClient.post<Report>(`/agent0/sessions/${finalReport.session_id}/regenerate`, {}, undefined, 200_000);
+        if (result && (result as any).dna_portrait) {
+          setCachedReport(result as Report);
+          setFinalReport(result as Report);
+        } else {
+          // Fallback: poll for result
+          setPollingSessionId(finalReport.session_id);
+          setPollAttempts(0);
+          setScreen("processing");
+        }
+      } catch (e: any) {
+        toast({ title: "Regeneration failed", description: e?.detail || "Could not restart report generation.", variant: "destructive" });
+      } finally {
+        setSubmitting(false);
+      }
+    };
     return (
       <div className="py-8">
+        {reportIsEmpty && (
+          <div className="max-w-3xl mx-auto mb-6 p-5 rounded-[8px] border border-amber-500/30 bg-amber-500/[0.06] flex items-center justify-between gap-4">
+            <div>
+              <p className="font-bold text-sm text-amber-700 dark:text-amber-400">Report content is incomplete</p>
+              <p className="text-xs text-muted-foreground mt-0.5">The AI analysis didn't save correctly. Click regenerate to rebuild the full report from your existing answers.</p>
+            </div>
+            <Button size="sm" className="gap-2 shrink-0" onClick={handleRegenerate} disabled={submitting}>
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              Regenerate
+            </Button>
+          </div>
+        )}
         <ReportCard
           report={finalReport}
           onRetake={handleRetake}

@@ -443,7 +443,7 @@ async def rewrite_review_slide(
     new_content = await llm_service.generate_chat_response(
         [{"role": "user", "content": f"Original slide:\n{context}\n\nInstructions: {payload.instructions}"}],
         system_prompt=system_prompt,
-        model="claude-3-5-sonnet-20240620",
+        model="claude-sonnet-4-5",
         temperature=0.5,
     )
 
@@ -684,7 +684,7 @@ async def handle_slide_action(
                 ),
             }],
             system_prompt=rewrite_system,
-            model="claude-3-5-sonnet-20240620",
+            model="claude-sonnet-4-5",
             temperature=0.5,
         )
 

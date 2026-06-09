@@ -2,15 +2,19 @@ import os
 import uuid
 import json
 import re
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+import secrets
+from datetime import datetime, timezone
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import desc
+from sqlalchemy import desc, func
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.database import get_db
-from app.auth import get_current_user
-from app.models.vault import VaultFile
+from app.auth import get_current_user, optional_user
+from app.models.vault import VaultFile, DataRoomShare, DataRoomView
 from app.models.users import FounderProfile
 from app.utils.security import validate_file_security
 
@@ -162,7 +166,7 @@ Return ONLY the JSON object. No explanation. No markdown code fences."""
 
     try:
         response = await client.messages.create(
-            model="claude-3-5-haiku-20241022",
+            model="claude-haiku-4-5",
             max_tokens=1500,
             messages=[{"role": "user", "content": prompt}],
         )
@@ -384,6 +388,30 @@ async def extract_file_intelligence(
     }
 
 
+@router.patch("/files/{file_id}")
+async def update_vault_file(
+    file_id: str,
+    data: dict,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Update display_name, description, section, category, is_featured for a vault file."""
+    founder = await _get_founder(current_user.get("id"), db)
+    f_uuid = uuid.UUID(file_id)
+    result = await db.execute(
+        select(VaultFile).where(VaultFile.id == f_uuid, VaultFile.founder_id == founder.id)
+    )
+    vf = result.scalars().first()
+    if not vf:
+        raise HTTPException(status_code=404, detail="File not found")
+    for field in ("display_name", "description", "section", "category", "is_featured", "version"):
+        if field in data:
+            setattr(vf, field, data[field])
+    await db.commit()
+    await db.refresh(vf)
+    return vf
+
+
 @router.delete("/files/{file_id}")
 async def delete_vault_file(
     file_id: str,
@@ -409,3 +437,321 @@ async def delete_vault_file(
     await db.delete(vault_file)
     await db.commit()
     return {"message": "File deleted"}
+
+
+# ── Data Room Share Endpoints ────────────────────────────────────────────────
+
+class ShareCreateRequest(BaseModel):
+    label: Optional[str] = None
+    investor_name: Optional[str] = None
+    investor_email: Optional[str] = None
+    investor_firm: Optional[str] = None
+    requires_nda: bool = False
+    visible_sections: List[str] = []
+    allowed_file_ids: List[str] = []
+    expires_at: Optional[str] = None  # ISO datetime string
+
+
+@router.get("/dataroom/shares")
+async def list_shares(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """List all data room share links for this founder."""
+    founder = await _get_founder(current_user.get("id"), db)
+    result = await db.execute(
+        select(DataRoomShare)
+        .where(DataRoomShare.founder_id == founder.id)
+        .order_by(desc(DataRoomShare.created_at))
+    )
+    shares = result.scalars().all()
+    out = []
+    for s in shares:
+        out.append({
+            "id": str(s.id),
+            "token": s.token,
+            "label": s.label,
+            "investor_name": s.investor_name,
+            "investor_email": s.investor_email,
+            "investor_firm": s.investor_firm,
+            "requires_nda": s.requires_nda,
+            "is_active": s.is_active,
+            "expires_at": s.expires_at.isoformat() if s.expires_at else None,
+            "total_views": s.total_views,
+            "last_viewed_at": s.last_viewed_at.isoformat() if s.last_viewed_at else None,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "visible_sections": s.visible_sections or [],
+            "allowed_file_ids": s.allowed_file_ids or [],
+        })
+    return out
+
+
+@router.post("/dataroom/shares")
+async def create_share(
+    body: ShareCreateRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Create a new shareable data room link."""
+    founder = await _get_founder(current_user.get("id"), db)
+    token = secrets.token_urlsafe(24)
+    expires = None
+    if body.expires_at:
+        try:
+            expires = datetime.fromisoformat(body.expires_at.replace("Z", "+00:00"))
+        except Exception:
+            pass
+    share = DataRoomShare(
+        founder_id=founder.id,
+        token=token,
+        label=body.label,
+        investor_name=body.investor_name,
+        investor_email=body.investor_email,
+        investor_firm=body.investor_firm,
+        requires_nda=body.requires_nda,
+        visible_sections=body.visible_sections,
+        allowed_file_ids=body.allowed_file_ids,
+        expires_at=expires,
+    )
+    db.add(share)
+    await db.commit()
+    await db.refresh(share)
+    return {
+        "id": str(share.id),
+        "token": share.token,
+        "label": share.label,
+        "investor_name": share.investor_name,
+        "investor_email": share.investor_email,
+        "investor_firm": share.investor_firm,
+        "requires_nda": share.requires_nda,
+        "is_active": share.is_active,
+        "expires_at": share.expires_at.isoformat() if share.expires_at else None,
+        "total_views": share.total_views,
+        "created_at": share.created_at.isoformat() if share.created_at else None,
+        "visible_sections": share.visible_sections or [],
+        "allowed_file_ids": share.allowed_file_ids or [],
+    }
+
+
+@router.patch("/dataroom/shares/{share_id}")
+async def update_share(
+    share_id: str,
+    data: dict,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Toggle active status or update label on a share link."""
+    founder = await _get_founder(current_user.get("id"), db)
+    s_uuid = uuid.UUID(share_id)
+    result = await db.execute(
+        select(DataRoomShare).where(DataRoomShare.id == s_uuid, DataRoomShare.founder_id == founder.id)
+    )
+    share = result.scalars().first()
+    if not share:
+        raise HTTPException(status_code=404, detail="Share not found")
+    for field in ("label", "is_active", "requires_nda", "investor_name", "investor_email", "investor_firm"):
+        if field in data:
+            setattr(share, field, data[field])
+    await db.commit()
+    return {"message": "Share updated"}
+
+
+@router.delete("/dataroom/shares/{share_id}")
+async def delete_share(
+    share_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    founder = await _get_founder(current_user.get("id"), db)
+    s_uuid = uuid.UUID(share_id)
+    result = await db.execute(
+        select(DataRoomShare).where(DataRoomShare.id == s_uuid, DataRoomShare.founder_id == founder.id)
+    )
+    share = result.scalars().first()
+    if not share:
+        raise HTTPException(status_code=404, detail="Share not found")
+    await db.delete(share)
+    await db.commit()
+    return {"message": "Share deleted"}
+
+
+@router.get("/dataroom/analytics")
+async def share_analytics(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return view events grouped by share for this founder."""
+    founder = await _get_founder(current_user.get("id"), db)
+    result = await db.execute(
+        select(DataRoomView)
+        .where(DataRoomView.founder_id == founder.id)
+        .order_by(desc(DataRoomView.created_at))
+        .limit(200)
+    )
+    views = result.scalars().all()
+    out = []
+    for v in views:
+        out.append({
+            "id": str(v.id),
+            "share_id": str(v.share_id),
+            "viewer_name": v.viewer_name,
+            "viewer_email": v.viewer_email,
+            "event": v.event,
+            "files_viewed": v.files_viewed or [],
+            "duration_seconds": v.duration_seconds,
+            "created_at": v.created_at.isoformat() if v.created_at else None,
+        })
+    return out
+
+
+# ── Public Data Room Endpoints (no auth required) ────────────────────────────
+
+class NDAAcceptRequest(BaseModel):
+    viewer_name: str
+    viewer_email: Optional[str] = None
+
+
+class ViewLogRequest(BaseModel):
+    viewer_name: Optional[str] = None
+    viewer_email: Optional[str] = None
+    event: str = "room_open"
+    files_viewed: List[str] = []
+    duration_seconds: Optional[int] = None
+
+
+@router.get("/dataroom/view/{token}")
+async def get_public_dataroom(
+    token: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Public endpoint for investors to view a shared data room.
+    Returns share metadata + visible files. No auth required.
+    """
+    result = await db.execute(select(DataRoomShare).where(DataRoomShare.token == token))
+    share = result.scalars().first()
+    if not share:
+        raise HTTPException(status_code=404, detail="Data room not found")
+    if not share.is_active:
+        raise HTTPException(status_code=403, detail="This data room link has been deactivated")
+    if share.expires_at and share.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=403, detail="This data room link has expired")
+
+    # Fetch founder profile for context
+    f_result = await db.execute(select(FounderProfile).where(FounderProfile.id == share.founder_id))
+    founder = f_result.scalars().first()
+
+    # Fetch files
+    files_query = select(VaultFile).where(VaultFile.founder_id == share.founder_id)
+    if share.allowed_file_ids:
+        file_uuids = [uuid.UUID(fid) for fid in share.allowed_file_ids if fid]
+        files_query = files_query.where(VaultFile.id.in_(file_uuids))
+    if share.visible_sections:
+        files_query = files_query.where(VaultFile.section.in_(share.visible_sections))
+    files_query = files_query.order_by(desc(VaultFile.created_at))
+
+    files_result = await db.execute(files_query)
+    files = files_result.scalars().all()
+
+    files_out = []
+    for f in files:
+        files_out.append({
+            "id": str(f.id),
+            "filename": f.filename,
+            "display_name": f.display_name or f.filename,
+            "description": f.description,
+            "file_type": f.file_type,
+            "file_size": f.file_size,
+            "category": f.category,
+            "section": f.section,
+            "is_featured": f.is_featured,
+            "created_at": f.created_at.isoformat() if f.created_at else None,
+        })
+
+    nda_required = share.requires_nda and not share.nda_accepted_at
+
+    return {
+        "share_id": str(share.id),
+        "token": token,
+        "label": share.label,
+        "investor_name": share.investor_name,
+        "investor_firm": share.investor_firm,
+        "requires_nda": share.requires_nda,
+        "nda_accepted": bool(share.nda_accepted_at),
+        "nda_required": nda_required,
+        "startup_name": founder.startup_name if founder else "",
+        "files": files_out if not nda_required else [],
+        "total_files": len(files_out),
+    }
+
+
+@router.post("/dataroom/view/{token}/nda")
+async def accept_nda(
+    token: str,
+    body: NDAAcceptRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Investor accepts the NDA to gain access to files."""
+    result = await db.execute(select(DataRoomShare).where(DataRoomShare.token == token))
+    share = result.scalars().first()
+    if not share or not share.is_active:
+        raise HTTPException(status_code=404, detail="Data room not found")
+
+    share.nda_accepted_at = datetime.now(timezone.utc)
+    share.nda_accepted_by = body.viewer_name
+    await db.commit()
+
+    # Log event
+    viewer_ip = request.client.host if request.client else None
+    f_result = await db.execute(select(FounderProfile).where(FounderProfile.id == share.founder_id))
+    founder = f_result.scalars().first()
+    view = DataRoomView(
+        share_id=share.id,
+        founder_id=founder.id if founder else share.founder_id,
+        viewer_name=body.viewer_name,
+        viewer_email=body.viewer_email,
+        viewer_ip=viewer_ip,
+        event="nda_accept",
+    )
+    db.add(view)
+    await db.commit()
+    return {"message": "NDA accepted", "access_granted": True}
+
+
+@router.post("/dataroom/view/{token}/log")
+async def log_view_event(
+    token: str,
+    body: ViewLogRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Log a view event for analytics (room_open, file_view, download)."""
+    result = await db.execute(select(DataRoomShare).where(DataRoomShare.token == token))
+    share = result.scalars().first()
+    if not share:
+        raise HTTPException(status_code=404, detail="Data room not found")
+
+    viewer_ip = request.client.host if request.client else None
+    f_result = await db.execute(select(FounderProfile).where(FounderProfile.id == share.founder_id))
+    founder = f_result.scalars().first()
+
+    view = DataRoomView(
+        share_id=share.id,
+        founder_id=founder.id if founder else share.founder_id,
+        viewer_name=body.viewer_name,
+        viewer_email=body.viewer_email,
+        viewer_ip=viewer_ip,
+        event=body.event,
+        files_viewed=body.files_viewed,
+        duration_seconds=body.duration_seconds,
+    )
+    db.add(view)
+
+    # Update share stats
+    share.total_views = (share.total_views or 0) + 1
+    share.last_viewed_at = datetime.now(timezone.utc)
+    await db.commit()
+
+    return {"message": "View logged"}

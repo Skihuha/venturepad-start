@@ -20,7 +20,7 @@ export type CRMInvestor = {
   website?: string;
   investor_listing_id?: string;
   primaryContact?: { name: string; email: string; linkedin?: string; role: string };
-  scouts?: { name: string; linkedin?: string; email?: string }[];
+  scouts?: { name: string; linkedin?: string; email?: string; role?: string }[];
   portfolioBenchmarks?: { company: string; contact: string; raiseDate?: string; amount?: string; details?: string; linkedin?: string }[];
   
   // New matching and verification properties

@@ -9,6 +9,7 @@ class ReadinessScoreSchema(BaseModel):
     video_score: float
     tier: str # low, mid, high, ready
     updated_at: str
+    breakdown: Optional[List[str]] = None
 
 class ScoreHistoryEntry(BaseModel):
     score: float

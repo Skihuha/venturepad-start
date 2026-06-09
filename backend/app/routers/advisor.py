@@ -16,9 +16,11 @@ from app.models.advisor import (
     AdvisorTransaction, AdvisorReassignment, AdvisorReview,
 )
 from app.models.advisor_application import AdvisorApplication
-from app.models.vault import VaultFile, VaultAccessGrant
+from app.models.vault import VaultFile, VaultAccessGrant, DataRoomShare
+import secrets
 from app.schemas.advisor import AdvisorProfileSchema, AdvisorJobSchema, AdvisorApplicationSchema
 from app.services import notification_service
+from sqlalchemy.orm.attributes import flag_modified
 
 router = APIRouter()
 
@@ -177,6 +179,8 @@ def _serialize_job(req: AdvisorRequest, messages: list = None, deliverables: lis
         "max_revisions": req.max_revisions or 2,
         "created_at": str(req.created_at),
         "deadline": str(req.deadline) if req.deadline else None,
+        "dataroom_token": (req.extra_data or {}).get("dataroom_token"),
+        "dataroom_file_ids": (req.extra_data or {}).get("dataroom_file_ids", []),
         "files": [],
         "messages": [_serialize_message(m) for m in (messages or [])],
         "deliverables": [_serialize_deliverable(d) for d in (deliverables or [])],
@@ -268,6 +272,12 @@ async def check_application_status(
 async def list_approved_advisors(
     db: AsyncSession = Depends(get_db),
 ):
+    from app.services.cache_service import cache
+    CACHE_KEY = "advisor_directory"
+    cached = await cache.get(CACHE_KEY)
+    if cached:
+        return cached
+
     result = await db.execute(
         select(AdvisorProfile)
         .order_by(AdvisorProfile.verified.desc(), AdvisorProfile.avg_rating.desc())
@@ -305,8 +315,10 @@ async def list_approved_advisors(
             }
             for a in advisors
         ]
-        
-    return {"advisors": db_advisors + FALLBACK_ADVISORS}
+
+    result_payload = {"advisors": db_advisors + FALLBACK_ADVISORS}
+    await cache.set(CACHE_KEY, result_payload, ttl=300)
+    return result_payload
 
 
 # ---------------------------------------------------------------------------
@@ -505,27 +517,50 @@ async def create_advisory_job(
     )
     db.add(new_request)
 
-    # Link vault files as initial messages
+    # Auto-create a scoped data room share for this job when vault files are provided
     if body.vault_file_ids:
         try:
             vault_uuids = [uuid.UUID(fid) for fid in body.vault_file_ids]
             v_result = await db.execute(
                 select(VaultFile).where(VaultFile.id.in_(vault_uuids))
             )
-            for vf in v_result.scalars().all():
-                db.add(AdvisorMessage(
-                    id=uuid.uuid4(),
-                    request_id=request_id,
-                    sender_id=user_uuid,
-                    sender_role="founder",
-                    message_type="file",
-                    content=f"📎 Shared from Vault: {vf.filename}",
-                    file_url=vf.file_url,
-                    is_read_by_advisor=False,
-                    is_read_by_founder=True,
-                ))
+            vault_files = v_result.scalars().all()
+
+            # Create a private data room share scoped to exactly these files
+            dr_token = secrets.token_urlsafe(24)
+            dr_share = DataRoomShare(
+                founder_id=founder.id,
+                token=dr_token,
+                label=f"Advisor Job: {body.service_type}",
+                investor_name=advisor_name,
+                requires_nda=False,
+                allowed_file_ids=[str(vf.id) for vf in vault_files],
+                visible_sections=[],
+                is_active=True,
+                expires_at=deadline,  # Expires when the job deadline passes
+            )
+            db.add(dr_share)
+
+            # Store token on the job for easy retrieval
+            new_request.extra_data = {
+                **(new_request.extra_data or {}),
+                "dataroom_token": dr_token,
+                "dataroom_file_ids": [str(vf.id) for vf in vault_files],
+            }
+
+            # Also post a system message in the thread so the advisor sees it
+            db.add(AdvisorMessage(
+                id=uuid.uuid4(),
+                request_id=request_id,
+                sender_id=user_uuid,
+                sender_role="founder",
+                message_type="system",
+                content=f"📂 {len(vault_files)} document(s) shared via private data room link. Use the 'View Documents' button above to access them.",
+                is_read_by_advisor=False,
+                is_read_by_founder=True,
+            ))
         except Exception as ve:
-            print(f"[WARN] Failed to link vault files: {ve}")
+            print(f"[WARN] Failed to create advisor data room: {ve}")
 
     await db.commit()
 
@@ -988,6 +1023,102 @@ async def request_revision(
 
 
 # ---------------------------------------------------------------------------
+# Job-level Data Room sharing (founder adds/updates files for an advisor job)
+# ---------------------------------------------------------------------------
+
+class ShareVaultBody(BaseModel):
+    vault_file_ids: List[str]
+
+
+@router.post("/jobs/{job_id}/share-vault")
+async def share_vault_with_advisor(
+    job_id: str,
+    body: ShareVaultBody,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Founder shares additional vault files with the advisor on a specific job.
+    If a data room already exists for this job, adds the new files to it.
+    If none exists, creates a new one.
+    """
+    user_uuid = uuid.UUID(current_user["id"])
+    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    if not founder:
+        raise HTTPException(status_code=403, detail="Only founders can share vault files")
+
+    j_uuid = uuid.UUID(job_id)
+    job_res = await db.execute(select(AdvisorRequest).where(AdvisorRequest.id == j_uuid, AdvisorRequest.founder_id == founder.id))
+    job = job_res.scalars().first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    vault_uuids = [uuid.UUID(fid) for fid in body.vault_file_ids]
+    v_result = await db.execute(select(VaultFile).where(VaultFile.id.in_(vault_uuids)))
+    vault_files = v_result.scalars().all()
+    if not vault_files:
+        raise HTTPException(status_code=400, detail="No valid vault files found")
+
+    extra = dict(job.extra_data or {})
+    existing_token = extra.get("dataroom_token")
+    existing_file_ids = extra.get("dataroom_file_ids", [])
+
+    if existing_token:
+        # Update the existing data room share — add new file IDs
+        share_res = await db.execute(select(DataRoomShare).where(DataRoomShare.token == existing_token))
+        share = share_res.scalars().first()
+        if share:
+            new_ids = list(set(existing_file_ids + [str(vf.id) for vf in vault_files]))
+            share.allowed_file_ids = new_ids
+            extra["dataroom_file_ids"] = new_ids
+            job.extra_data = extra
+            flag_modified(job, "extra_data")
+            await db.commit()
+            token = existing_token
+        else:
+            existing_token = None  # Share was deleted, recreate
+
+    if not existing_token:
+        # Create a fresh data room share for this job
+        token = secrets.token_urlsafe(24)
+        all_file_ids = list(set(existing_file_ids + [str(vf.id) for vf in vault_files]))
+        dr_share = DataRoomShare(
+            founder_id=founder.id,
+            token=token,
+            label=f"Advisor Job: {job.service_type}",
+            requires_nda=False,
+            allowed_file_ids=all_file_ids,
+            visible_sections=[],
+            is_active=True,
+        )
+        db.add(dr_share)
+        extra["dataroom_token"] = token
+        extra["dataroom_file_ids"] = all_file_ids
+        job.extra_data = extra
+        flag_modified(job, "extra_data")
+
+    # Post a system message in the thread
+    new_names = ", ".join(vf.display_name or vf.filename for vf in vault_files)
+    db.add(AdvisorMessage(
+        id=uuid.uuid4(),
+        request_id=j_uuid,
+        sender_id=user_uuid,
+        sender_role="founder",
+        message_type="system",
+        content=f"📂 Shared {len(vault_files)} additional document(s) via data room: {new_names}",
+        is_read_by_advisor=False,
+        is_read_by_founder=True,
+    ))
+    await db.commit()
+
+    return {
+        "dataroom_token": token,
+        "dataroom_url": f"/dataroom/{token}",
+        "files_shared": len(vault_files),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Vault Access Grants
 # ---------------------------------------------------------------------------
 
@@ -1245,6 +1376,109 @@ async def upload_advisor_docs(
     return {"message": "File received", "file_url": f"uploads/advisor/{file.filename}"}
 
 
+@router.post("/panel/photo")
+async def upload_advisor_photo(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Upload advisor profile photo; stores in Supabase Storage and saves URL."""
+    import io, re
+    user_uuid = uuid.UUID(current_user["id"])
+
+    # Validate file type
+    allowed = {"image/jpeg", "image/png", "image/webp"}
+    if file.content_type not in allowed:
+        raise HTTPException(status_code=400, detail="Only JPEG, PNG, or WEBP images are allowed")
+
+    contents = await file.read()
+    if len(contents) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Photo must be under 5 MB")
+
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else "jpg"
+    storage_path = f"advisor-photos/{current_user['id']}.{ext}"
+
+    # Try Supabase Storage upload
+    try:
+        from app.config import settings as _s
+        from supabase import create_client
+        _sb = create_client(_s.SUPABASE_URL, _s.SUPABASE_SERVICE_ROLE_KEY)
+        # Remove existing file silently
+        try:
+            _sb.storage.from_("advisor-photos").remove([f"{current_user['id']}.{ext}"])
+        except Exception:
+            pass
+        _sb.storage.from_("advisor-photos").upload(
+            path=storage_path,
+            file=io.BytesIO(contents),
+            file_options={"content-type": file.content_type, "upsert": "true"},
+        )
+        public_url = _sb.storage.from_("advisor-photos").get_public_url(storage_path)
+    except Exception as upload_err:
+        print(f"[ADVISOR PHOTO] Supabase upload failed: {upload_err}")
+        raise HTTPException(status_code=500, detail="Photo upload failed — please try a URL instead")
+
+    # Save URL to advisor profile
+    result = await db.execute(select(AdvisorProfile).where(AdvisorProfile.user_id == user_uuid))
+    advisor = result.scalars().first()
+    if advisor:
+        advisor.avatar_url = public_url
+        await db.commit()
+
+    return {"url": public_url}
+
+
+class DisputeRequest(BaseModel):
+    reason: str
+    details: Optional[str] = None
+
+
+@router.post("/jobs/{job_id}/dispute")
+async def raise_job_dispute(
+    job_id: str,
+    body: DisputeRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Raise a dispute on a job — flags for admin review."""
+    user_uuid = uuid.UUID(current_user["id"])
+
+    job_res = await db.execute(select(AdvisorRequest).where(AdvisorRequest.id == uuid.UUID(job_id)))
+    job = job_res.scalars().first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    # Verify requester is either the founder or the advisor
+    advisor_res = await db.execute(select(AdvisorProfile).where(AdvisorProfile.user_id == user_uuid))
+    advisor = advisor_res.scalars().first()
+    is_advisor = advisor and job.advisor_id == advisor.id
+    is_founder = job.founder_id == user_uuid
+
+    if not is_advisor and not is_founder:
+        raise HTTPException(status_code=403, detail="Not your job")
+
+    # Flag dispute in job extra_data
+    job.extra_data = {**(job.extra_data or {}), "dispute": {
+        "raised_by": "advisor" if is_advisor else "founder",
+        "reason": body.reason,
+        "details": body.details or "",
+        "raised_at": datetime.utcnow().isoformat(),
+        "status": "open",
+    }}
+    flag_modified(job, "extra_data")
+    await db.commit()
+
+    # Notify admins (fire-and-forget)
+    try:
+        from app.services.notification_service import create_notification
+        # We can't easily get all admin IDs here — log it at minimum
+        print(f"[DISPUTE] Job {job_id} disputed by {'advisor' if is_advisor else 'founder'}: {body.reason}")
+    except Exception:
+        pass
+
+    return {"message": "Dispute raised. Our team will review within 48 hours.", "job_id": job_id}
+
+
 # ---------------------------------------------------------------------------
 # Advisor Panel — Advisor's own command center
 # ---------------------------------------------------------------------------
@@ -1282,8 +1516,8 @@ async def get_advisor_panel(
         .where(
             or_(
                 AdvisorRequest.advisor_id == advisor.id,
-                # Unassigned pending jobs — visible in the marketplace
-                (AdvisorRequest.advisor_id == None) & (AdvisorRequest.status == "pending"),
+                # Unassigned new jobs — visible in the marketplace
+                (AdvisorRequest.advisor_id == None) & (AdvisorRequest.status.in_(["pending", "review_pending"])),
             )
         )
         .order_by(desc(AdvisorRequest.created_at))
@@ -1325,12 +1559,13 @@ async def get_advisor_panel(
             ),
         }
 
-    new_jobs = [j for j in all_jobs if j.status == "pending"]
+    new_jobs = [j for j in all_jobs if j.status in ("pending", "review_pending", "review_accepted")]
     active_jobs = [j for j in all_jobs if j.status in ("accepted", "in_progress", "revision_requested")]
     delivered_jobs = [j for j in all_jobs if j.status in ("delivered", "completed")]
 
     total = len(all_jobs)
-    response_rate = round(len([j for j in all_jobs if j.status != "pending"]) / total * 100) if total > 0 else 100
+    responded = len([j for j in all_jobs if j.status not in ("pending", "review_pending")])
+    response_rate = round(responded / total * 100) if total > 0 else 100
     delivery_rate = round(len(delivered_jobs) / total * 100) if total > 0 else 100
 
     total_earned = sum(j.price_usd or 0 for j in delivered_jobs)
@@ -1392,6 +1627,8 @@ async def get_advisor_panel(
             "vetting_experience": advisor.vetting_experience or "",
             "vetting_milestone": advisor.vetting_milestone or "",
             "vetting_philosophy": advisor.vetting_philosophy or "",
+            "extra_data": advisor.extra_data or {},
+            "video_intro_url": (advisor.extra_data or {}).get("video_intro_url", ""),
         },
         "today_focus": {
             "high_value_count": len(high_value_new),
@@ -1458,6 +1695,7 @@ class UpdateAdvisorProfileRequest(BaseModel):
     vetting_milestone: Optional[str] = None
     vetting_philosophy: Optional[str] = None
     availability_status: Optional[str] = None
+    video_intro_url: Optional[str] = None
 
 
 @router.put("/profile")
@@ -1515,6 +1753,9 @@ async def update_advisor_profile(
         advisor.vetting_philosophy = body.vetting_philosophy
     if body.availability_status is not None:
         advisor.availability_status = body.availability_status
+    if body.video_intro_url is not None:
+        advisor.extra_data = {**(advisor.extra_data or {}), "video_intro_url": body.video_intro_url}
+        flag_modified(advisor, "extra_data")
 
     await db.commit()
     return {"message": "Advisor profile updated successfully!"}
@@ -1765,77 +2006,10 @@ async def pay_job_mpesa(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Founder initiates an M-Pesa STK Push for an approved advisor review job.
-    Converts USD price to KES at 1 USD = 130 KES rate.
+    Founder initiates an M-Pesa STK Push for an approved advisor review job — deprecated.
     """
-    from app.services.mpesa_service import mpesa_service
-    from app.models.advisor import AdvisorTransaction
-
-    user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
-    if not founder:
-        raise HTTPException(status_code=403, detail="Only founders can initiate payments")
-
-    j_result = await db.execute(
-        select(AdvisorRequest).where(
-            AdvisorRequest.id == job_id,
-            AdvisorRequest.founder_id == founder.id,
-        )
+    raise HTTPException(
+        status_code=400,
+        detail="M-Pesa payment method is no longer supported. Please use Card payment."
     )
-    job = j_result.scalars().first()
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
-
-    if job.price_usd is None or job.price_usd <= 0:
-        raise HTTPException(status_code=400, detail="This job has no payment amount set")
-
-    # Check if already paid
-    existing_tx = await db.execute(
-        select(AdvisorTransaction).where(
-            AdvisorTransaction.request_id == job.id,
-            AdvisorTransaction.status.in_(["held", "transferred"]),
-        )
-    )
-    if existing_tx.scalars().first():
-        raise HTTPException(status_code=400, detail="This job has already been paid for")
-
-    # Convert USD price to KES (1 USD = 130 KES rate)
-    price_kes = int(job.price_usd * 130)
-
-    try:
-        # Initiate STK push
-        response = await mpesa_service.stk_push(
-            phone_number=req.phone_number,
-            amount=price_kes,
-            account_ref=f"VPJ-{job_id[:8]}",
-            transaction_desc=f"VP Review {job.service_type}"
-        )
-        
-        checkout_id = response.get("CheckoutRequestID")
-        platform_fee = round(job.price_usd * PLATFORM_FEE_PCT, 2)
-        advisor_payout = round(job.price_usd - platform_fee, 2)
-
-        # Create pending advisor transaction
-        tx = AdvisorTransaction(
-            id=uuid.uuid4(),
-            request_id=job.id,
-            mpesa_checkout_id=checkout_id,
-            amount_usd=job.price_usd,
-            platform_fee_usd=platform_fee,
-            advisor_payout_usd=advisor_payout,
-            status="pending",
-            payout_status="pending",
-        )
-        db.add(tx)
-        await db.commit()
-
-        return {
-            "status": "pending",
-            "checkout_id": checkout_id,
-            "message": "STK Push initiated. Please complete on your mobile device."
-        }
-    except Exception as e:
-        if isinstance(e, HTTPException):
-            raise e
-        raise HTTPException(status_code=500, detail=f"M-Pesa payment initiation failed: {str(e)}")
 

@@ -40,6 +40,7 @@ const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraper
 const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflowPage"));
 const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
 const ProjectKnowledgePage = lazy(() => import("./pages/ProjectKnowledgePage"));
+const DataRoomViewPage = lazy(() => import("./pages/DataRoomViewPage"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage"));
 const SolutionsPage = lazy(() => import("./pages/SolutionsPage"));
 const RunwayCalculatorPage = lazy(() => import("./pages/RunwayCalculatorPage"));
@@ -52,6 +53,7 @@ const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
 const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
+const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -117,6 +119,8 @@ function AppRoutes() {
         <Route path="/referrals" element={<ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute>} />
         <Route path="/insights" element={<ProtectedRoute><AdvisorInsightsPage /></ProtectedRoute>} />
         <Route path="/portal" element={<ProtectedRoute><CohortDashboardPage /></ProtectedRoute>} />
+        {/* Public data room — no auth required */}
+        <Route path="/dataroom/:token" element={<DataRoomViewPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
@@ -159,6 +163,26 @@ const App = () => {
       // Set immediately so the UI doesn't block waiting for the backend
       useAuthStore.getState().setUser(metaUser as any, token);
 
+      // ── Background prefetch heavy data so pages feel instant ──────────────
+      // Fire-and-forget: errors are silently ignored (they'll retry on page mount)
+      setTimeout(() => {
+        queryClient.prefetchQuery({
+          queryKey: ["investors"],
+          queryFn: () => apiClient.get<any>("/investors/all"),
+          staleTime: 5 * 60_000,
+        }).catch(() => {});
+        queryClient.prefetchQuery({
+          queryKey: ["advisorDirectory"],
+          queryFn: () => apiClient.get<any>("/advisor/directory"),
+          staleTime: 5 * 60_000,
+        }).catch(() => {});
+        queryClient.prefetchQuery({
+          queryKey: ["simulationPersonas", "all"],
+          queryFn: () => apiClient.get<any>("/simulation/personas"),
+          staleTime: 5 * 60_000,
+        }).catch(() => {});
+      }, 2000); // 2s delay so auth/dashboard requests go first
+
       // Then upgrade with authoritative DB role (auto-provisions user if new).
       // Hard 5-second timeout so a slow/down backend never hangs the UI.
       try {
@@ -194,11 +218,16 @@ const App = () => {
       useAuthStore.getState().logout();
     });
 
-    // 2. Listen for subsequent sign-in / sign-out events
+    // 2. Listen for subsequent sign-in / sign-out / token-refresh events.
+    //    SIGNED_IN fires after exchangeCodeForSession() completes on the callback page.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.access_token) {
+      if (event === "SIGNED_OUT" || event === "USER_DELETED") {
+        useAuthStore.getState().logout();
+      } else if (session?.access_token) {
+        // Covers: INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED
         hydrateUser(session);
-      } else {
+      } else if (event !== "INITIAL_SESSION") {
+        // Only logout if it's not just an initial empty session check
         useAuthStore.getState().logout();
       }
     });
@@ -225,6 +254,12 @@ const App = () => {
             } />
             <Route path="/products" element={<ProductsPage />} />
             <Route path="/login" element={<AuthPage />} />
+            {/* OAuth callback — must be public, no layout, no ProtectedRoute */}
+            <Route path="/auth/callback" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Completing sign-in…</div>}>
+                <AuthCallbackPage />
+              </Suspense>
+            } />
             <Route path="/verify-email" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Verifying...</div>}>
                 <VerifyEmailPage />

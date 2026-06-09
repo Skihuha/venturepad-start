@@ -8,7 +8,7 @@ class Agent0Session(Base):
     __tablename__ = "agent0_sessions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     email = Column(String, index=True)
     status = Column(String, default="in_progress")
     current_level = Column(Integer, default=1)

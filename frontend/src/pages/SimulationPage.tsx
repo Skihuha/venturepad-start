@@ -58,6 +58,7 @@ export default function SimulationPage() {
   const [silenceActive, setSilenceActive] = useState(false);
   const [autoEndPending, setAutoEndPending] = useState(false);
   const [vaultBriefSeen, setVaultBriefSeen] = useState(false);
+  const [reportGenerating, setReportGenerating] = useState(false);
 
   const questionTimerRef = useRef<any>(null);
   const handleTimedOutRef = useRef<() => void>(() => {});
@@ -308,14 +309,23 @@ export default function SimulationPage() {
     clearInterval(timerRef.current);
     setLoading(true);
     try {
-      const res = await apiClient.post<any>(
-        `/simulation/${session.id}/end`,
-        {},
-        undefined,
-        60_000
-      );
-      setReport(res);
-      setScreen("debrief");
+      // Kick off async report generation — returns immediately
+      await apiClient.post<any>(`/simulation/${session.id}/end`, {}, undefined, 10_000);
+      setReportGenerating(true);
+
+      // Poll for the report (up to 90s, every 3s)
+      const MAX_ATTEMPTS = 30;
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        await new Promise((r) => setTimeout(r, 3_000));
+        const res = await apiClient.get<any>(`/simulation/report/${session.id}`, undefined, undefined, 10_000);
+        if (res?.status === "processing") continue;
+        if (res?.score !== undefined) {
+          setReport(res);
+          setScreen("debrief");
+          return;
+        }
+      }
+      toast({ title: "Report is taking longer than usual", description: "Try refreshing in a moment.", variant: "destructive" });
     } catch (e: any) {
       toast({
         title: "Failed to end session",
@@ -324,6 +334,7 @@ export default function SimulationPage() {
       });
     } finally {
       setLoading(false);
+      setReportGenerating(false);
     }
   };
 
@@ -350,11 +361,24 @@ export default function SimulationPage() {
     setSelectedPersona("");
     setSelectedStage("seed");
     setStageFilter("all");
+    setReportGenerating(false);
   };
 
   // ── SECTION: Render — delegates to sub-components ────────────────────────────
   if (screen === "debrief" && report) {
     return <SimulationDebrief session={session} report={report} onReset={handleReset} />;
+  }
+
+  if (reportGenerating) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-background">
+        <div className="w-12 h-12 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+        <p className="text-lg font-semibold text-foreground">Generating your report…</p>
+        <p className="text-sm text-muted-foreground max-w-xs text-center">
+          Your brutal post-pitch analysis is being written. This usually takes 10–20 seconds.
+        </p>
+      </div>
+    );
   }
 
   if (screen === "room" && session) {

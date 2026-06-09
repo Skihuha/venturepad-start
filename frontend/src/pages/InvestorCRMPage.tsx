@@ -5,7 +5,7 @@ import {
   Trash2, MessageSquare, Copy, ChevronDown, CheckCircle,
   ExternalLink, UserPlus, Zap, Clock, Info, Linkedin,
   ShieldCheck, Share2, Send, Users, UserCheck, TrendingUp, User,
-  AlertCircle, ArrowRight, Shield, Brain, CheckCircle2, Loader2
+  AlertCircle, ArrowRight, Shield, Brain, CheckCircle2, Loader2, Sparkles, Newspaper, Check, FileText
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -151,6 +151,7 @@ export default function InvestorCRMPage() {
   const [view, setView] = useState<"board" | "list">("board");
   const [selectedInvestor, setSelectedInvestor] = useState<CRMInvestor | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showUpdateWriter, setShowUpdateWriter] = useState(false);
   const [showICP, setShowICP] = useState(false);
   const [showAddInvestor, setShowAddInvestor] = useState(false);
   const [copiedTemplate, setCopiedTemplate] = useState<string | null>(null);
@@ -164,7 +165,57 @@ export default function InvestorCRMPage() {
   const [vaultData, setVaultData] = useState<Record<string, string>>({});
   const [activeTemplateIdx, setActiveTemplateIdx] = useState(0);
   const [searchQ, setSearchQ] = useState("");
-  const [activePathwayTab, setActivePathwayTab] = useState<"portco" | "direct" | "events">("portco");
+  const [activePathwayTab, setActivePathwayTab] = useState<"portco" | "direct" | "events" | "warm" | "history">("portco");
+  const [connectionPaths, setConnectionPaths] = useState<any[]>([]);
+  const [loadingPaths, setLoadingPaths] = useState(false);
+  const [interactions, setInteractions] = useState<any[]>([]);
+  const [loadingInteractions, setLoadingInteractions] = useState(false);
+  const [showDebriefDialog, setShowDebriefDialog] = useState(false);
+  const [debriefNotes, setDebriefNotes] = useState("");
+  const [debriefDate, setDebriefDate] = useState(new Date().toISOString().slice(0, 10));
+  const [debriefDuration, setDebriefDuration] = useState(30);
+  const [isDebriefing, setIsDebriefing] = useState(false);
+  const [debriefResult, setDebriefResult] = useState<any | null>(null);
+
+  const [outreachTone, setOutreachTone] = useState("direct");
+  const [outreachFocus, setOutreachFocus] = useState("traction");
+  const [isRegeneratingOutreach, setIsRegeneratingOutreach] = useState(false);
+  const [outreachSubject, setOutreachSubject] = useState("");
+  const [outreachFollowUp, setOutreachFollowUp] = useState("");
+
+  const fetchConnections = async (listingId: string) => {
+    setLoadingPaths(true);
+    try {
+      const res = await apiClient.get<any>(`/crm/connections/${listingId}`);
+      setConnectionPaths(res.paths || []);
+    } catch {
+      setConnectionPaths([]);
+    } finally {
+      setLoadingPaths(false);
+    }
+  };
+
+  const fetchInteractions = async (investorId: string) => {
+    setLoadingInteractions(true);
+    try {
+      const res = await apiClient.get<any[]>(`/crm/investors/${investorId}/interactions`);
+      setInteractions(res);
+    } catch {
+      setInteractions([]);
+    } finally {
+      setLoadingInteractions(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedInvestor) {
+      if (activePathwayTab === "warm" && selectedInvestor.investor_listing_id) {
+        fetchConnections(selectedInvestor.investor_listing_id);
+      } else if (activePathwayTab === "history") {
+        fetchInteractions(selectedInvestor.id);
+      }
+    }
+  }, [selectedInvestor, activePathwayTab]);
 
   // Load from API on mount
   useEffect(() => {
@@ -276,6 +327,9 @@ export default function InvestorCRMPage() {
           </Button>
           <Button onClick={() => setShowTemplates(true)} variant="outline" className="gap-2 h-11 px-5 border-2 rounded-[8px]">
             <Share2 className="h-4 w-4" /> Templates
+          </Button>
+          <Button onClick={() => setShowUpdateWriter(true)} variant="outline" className="gap-2 h-11 px-5 border-2 rounded-[8px]">
+            <Newspaper className="h-4 w-4" /> Write Update
           </Button>
           <Button onClick={() => window.location.href = "/investors"} variant="outline" className="gap-2 h-11 px-5 rounded-[8px] border-2">
             <UserPlus className="h-4 w-4" /> Discover
@@ -716,27 +770,41 @@ export default function InvestorCRMPage() {
                   </div>
 
                   {/* Tabs */}
-                  <div className="flex bg-muted/60 p-0.5 rounded-lg border border-border/40">
+                  <div className="flex bg-muted/60 p-0.5 rounded-lg border border-border/40 overflow-x-auto scrollbar-hide">
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("portco")}
-                      className={cn("flex-1 py-1 text-[10px] font-bold rounded-md transition-all", activePathwayTab === "portco" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "portco" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Portfolio Intro
                     </button>
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("direct")}
-                      className={cn("flex-1 py-1 text-[10px] font-bold rounded-md transition-all", activePathwayTab === "direct" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "direct" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Directors & Scouts
                     </button>
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("events")}
-                      className={cn("flex-1 py-1 text-[10px] font-bold rounded-md transition-all", activePathwayTab === "events" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "events" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Event Meets
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePathwayTab("warm")}
+                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "warm" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                    >
+                      Warm Path Mapper
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePathwayTab("history")}
+                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "history" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                    >
+                      Call Logs & Debrief
                     </button>
                   </div>
 
@@ -772,7 +840,7 @@ export default function InvestorCRMPage() {
                                     toast({ title: "Warm intro copied!", description: "Paste this into a LinkedIn DM or email to the founder to ask for a warm intro." });
                                   }}
                                 >
-                                  Copy Intro to send via LinkedIn/Email
+                                  Copy Intro
                                 </Button>
                               </div>
                             </div>
@@ -821,10 +889,10 @@ export default function InvestorCRMPage() {
                                     className="h-7 px-2.5 text-[9px] font-black uppercase tracking-widest hover:bg-accent/10 hover:text-accent border border-transparent hover:border-accent/10"
                                     onClick={() => {
                                       navigator.clipboard.writeText(directHookText);
-                                      toast({ title: "Cold pitch copied!", description: "Paste this into a LinkedIn message or email to bypass the general partner inbox." });
+                                      toast({ title: "Cold pitch copied!", description: "Paste this into a LinkedIn message or email." });
                                     }}
                                   >
-                                    Copy Pitch to send via LinkedIn/Email
+                                    Copy Pitch
                                   </Button>
                                 </div>
                               </div>
@@ -848,8 +916,8 @@ export default function InvestorCRMPage() {
                         return events.map((ev: any, idx: number) => (
                           <div key={idx} className="flex items-center justify-between p-3 rounded-lg border bg-secondary/15 hover:border-accent/20 transition-all duration-200">
                             <div>
-                              <span className="text-xs font-black text-foreground">{ev.title}</span>
-                              <p className="text-[10px] text-muted-foreground">{ev.date} · <span className="text-accent font-bold">{ev.details}</span></p>
+                                <span className="text-xs font-black text-foreground">{ev.title}</span>
+                                <p className="text-[10px] text-muted-foreground">{ev.date} · <span className="text-accent font-bold">{ev.details}</span></p>
                             </div>
                             <Button
                               variant="ghost"
@@ -864,6 +932,98 @@ export default function InvestorCRMPage() {
                       })()}
                     </div>
                   )}
+
+                  {activePathwayTab === "warm" && (
+                    <div className="space-y-2">
+                      <p className="text-[10px] text-muted-foreground font-semibold px-1">
+                        Dynamic shortest-path mapper: finding routes to this investor listing through cohort peers, direct advisors, and marketplace experts.
+                      </p>
+                      {!selectedInvestor.investor_listing_id ? (
+                        <div className="p-4 border border-dashed rounded-lg text-center bg-secondary/10 text-muted-foreground text-xs">
+                          This entry is not linked to a global database listing. Link it to compute graph pathways.
+                        </div>
+                      ) : loadingPaths ? (
+                        <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted-foreground animate-pulse">
+                          <Loader2 className="h-4 w-4 animate-spin text-accent" /> Calculating shortest connection paths...
+                        </div>
+                      ) : connectionPaths.length === 0 ? (
+                        <div className="p-4 border border-dashed rounded-lg text-center bg-secondary/10 text-muted-foreground text-xs">
+                          No paths resolved. Grow your advisor network or cohort connections to unlock warm introduction mapping.
+                        </div>
+                      ) : (
+                        <div className="space-y-3 pt-1">
+                          {connectionPaths.map((p, idx) => (
+                            <div key={idx} className="p-3 rounded-lg border bg-card/60 space-y-2.5 text-xs">
+                              <div className="flex items-center justify-between">
+                                <Badge variant="outline" className={cn("text-[9px] font-black uppercase tracking-wider",
+                                  p.type === "advisor_direct" || p.type === "peer_founder" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/25" : "bg-blue-500/10 text-blue-500 border-blue-500/25"
+                                )}>
+                                  {p.type.replace("_", " ")}
+                                </Badge>
+                                <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">Strength: {p.strength}</span>
+                              </div>
+                              <div className="flex items-center gap-2 py-1 select-none font-medium text-[11px] overflow-x-auto whitespace-nowrap">
+                                <span className="bg-secondary px-2 py-1 rounded text-foreground">{p.path[0].name}</span>
+                                <span className="text-muted-foreground">→</span>
+                                {p.path[1].role === "advisor" ? (
+                                  <span className={cn("px-2 py-1 rounded border", p.path[1].is_direct ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-600" : "bg-blue-500/10 border-blue-500/35 text-blue-600")}>
+                                    {p.path[1].name} ({p.path[1].is_direct ? "Direct" : "Book Expert"})
+                                  </span>
+                                ) : (
+                                  <span className="bg-secondary px-2 py-1 rounded text-foreground">{p.path[1].name} ({p.path[1].company})</span>
+                                )}
+                                <span className="text-muted-foreground">→</span>
+                                <span className="bg-secondary/50 px-2 py-1 rounded text-muted-foreground">{p.path[2].organization}</span>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground leading-normal font-semibold">
+                                {p.path[1].context}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {activePathwayTab === "history" && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-[10px] text-muted-foreground font-semibold">Logs of past calls and AI debrief updates.</span>
+                        <Button
+                          size="sm"
+                          onClick={() => setShowDebriefDialog(true)}
+                          className="h-7 px-3 text-[10px] font-black uppercase tracking-widest bg-accent text-black hover:bg-accent/95 rounded-[8px]"
+                        >
+                          Log Call & AI Debrief
+                        </Button>
+                      </div>
+
+                      {loadingInteractions ? (
+                        <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted-foreground animate-pulse">
+                          <Loader2 className="h-4 w-4 animate-spin text-accent" /> Fetching logs...
+                        </div>
+                      ) : interactions.length === 0 ? (
+                        <div className="p-6 border border-dashed rounded-lg text-center bg-secondary/10 text-muted-foreground text-xs">
+                          No call logs saved yet. Click the button to log your first call.
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
+                          {interactions.map((i: any) => (
+                            <div key={i.id} className="p-3 rounded-lg border bg-card/60 space-y-1.5 text-xs">
+                              <div className="flex justify-between items-center text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                                <span>{i.interactionType}</span>
+                                <span>{i.interactionDate}</span>
+                              </div>
+                              <p className="text-foreground/90 font-medium leading-relaxed whitespace-pre-wrap">
+                                {i.notes}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-border">
@@ -1064,6 +1224,56 @@ export default function InvestorCRMPage() {
               </div>
 
               <div className="p-8 space-y-5">
+                <div className="flex flex-wrap gap-4 items-center bg-secondary/20 p-4 rounded-lg border border-border/40">
+                  <div className="flex flex-col gap-1.5 flex-1 min-w-[120px]">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Tone</span>
+                    <select 
+                      value={outreachTone} 
+                      onChange={(e) => setOutreachTone(e.target.value)}
+                      className="bg-card border border-border/40 text-xs rounded p-1.5 text-foreground focus:ring-accent"
+                    >
+                      <option value="direct">Direct & Concise</option>
+                      <option value="casual">Casual & Friendly</option>
+                      <option value="formal">Formal & Polite</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5 flex-1 min-w-[120px]">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Key Focus</span>
+                    <select 
+                      value={outreachFocus} 
+                      onChange={(e) => setOutreachFocus(e.target.value)}
+                      className="bg-card border border-border/40 text-xs rounded p-1.5 text-foreground focus:ring-accent"
+                    >
+                      <option value="traction">Traction & Growth</option>
+                      <option value="product">Product & Tech Moat</option>
+                      <option value="team">Team Pedigree</option>
+                      <option value="vision">Market Opportunity</option>
+                    </select>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={isRegeneratingOutreach}
+                    onClick={async () => {
+                      setIsRegeneratingOutreach(true);
+                      try {
+                        const res = await apiClient.post<any>(`/crm/investors/${outreachModal.investor.id}/generate-outreach`, {
+                          channel: outreachModal.type === "mail" ? "email" : "linkedin",
+                          tone: outreachTone,
+                          focus: outreachFocus
+                        });
+                        setDraftBody(res.body || "");
+                      } catch (err: any) {
+                        toast({ title: "Failed to regenerate", description: err.message, variant: "destructive" });
+                      } finally {
+                        setIsRegeneratingOutreach(false);
+                      }
+                    }}
+                    className="h-8 mt-4 rounded font-bold bg-accent text-black hover:bg-accent/90"
+                  >
+                    {isRegeneratingOutreach ? "Writing..." : "Regenerate Copy"}
+                  </Button>
+                </div>
+
                 <div className="space-y-2">
                   <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Message</label>
                   <textarea
@@ -1074,10 +1284,31 @@ export default function InvestorCRMPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-4">
-                  <Button variant="ghost" size="sm" className="rounded-[8px] h-10 px-4 font-bold border-2 border-transparent hover:border-border text-foreground hover:bg-secondary/40" onClick={() => copyTemplate(draftBody)}>
-                    {copiedTemplate ? <CheckCircle className="h-4 w-4 mr-2 text-emerald-500" /> : <Copy className="h-4 w-4 mr-2" />}
-                    {copiedTemplate ? "Copied" : "Copy"}
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" className="rounded-[8px] h-10 px-4 font-bold border-2 border-transparent hover:border-border text-foreground hover:bg-secondary/40" onClick={() => copyTemplate(draftBody)}>
+                      {copiedTemplate ? <CheckCircle className="h-4 w-4 mr-2 text-emerald-500" /> : <Copy className="h-4 w-4 mr-2" />}
+                      {copiedTemplate ? "Copied" : "Copy"}
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="rounded-[8px] h-10 px-4 font-bold border-2"
+                      onClick={async () => {
+                        try {
+                          await apiClient.post("/crm/outreach-templates", {
+                            name: `Customized Outreach for ${outreachModal.investor.organization}`,
+                            channel: outreachModal.type === "mail" ? "email" : "linkedin",
+                            body: draftBody
+                          });
+                          toast({ title: "Template Saved! 📁", description: "You can view this under templates." });
+                        } catch {
+                          toast({ title: "Could not save template", variant: "destructive" });
+                        }
+                      }}
+                    >
+                      Save to Templates
+                    </Button>
+                  </div>
                   <div className="flex gap-2">
                     <Button variant="ghost" className="rounded-[8px] font-bold h-10" onClick={() => setOutreachModal(null)}>Cancel</Button>
                     <Button
@@ -1231,6 +1462,316 @@ export default function InvestorCRMPage() {
         </DialogContent>
       </Dialog>
 
+      {/* ── Post-Call AI Debrief Dialog ── */}
+      <Dialog open={showDebriefDialog} onOpenChange={setShowDebriefDialog}>
+        <DialogContent className="max-w-lg rounded-[2rem] p-8 border-2 border-primary/20 bg-card">
+          <DialogHeader className="mb-4">
+            <DialogTitle className="text-2xl font-black flex items-center gap-2">
+              <Sparkles className="h-6 w-6 text-accent animate-pulse" />
+              <span>Log Call & AI Debrief</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Paste meeting notes, transcripts, or raw bullet points. AI will parse next steps, sentiment, and log this to CRM history.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Call Date</label>
+                <input
+                  type="date"
+                  value={debriefDate}
+                  onChange={(e) => setDebriefDate(e.target.value)}
+                  className="w-full h-10 px-3 rounded-[8px] border border-border bg-secondary/20 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Duration (Minutes)</label>
+                <input
+                  type="number"
+                  value={debriefDuration}
+                  onChange={(e) => setDebriefDuration(Number(e.target.value))}
+                  className="w-full h-10 px-3 rounded-[8px] border border-border bg-secondary/20 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Meeting Notes / Transcript</label>
+              <textarea
+                value={debriefNotes}
+                onChange={(e) => setDebriefNotes(e.target.value)}
+                placeholder="Paste raw transcript or notes here..."
+                className="w-full h-40 rounded-[8px] bg-secondary/20 border-2 border-transparent focus:border-primary/30 p-4 font-medium text-sm leading-relaxed outline-none resize-none text-foreground"
+              />
+            </div>
+
+            <Button
+              onClick={async () => {
+                if (!debriefNotes.trim() || !selectedInvestor) return;
+                setIsDebriefing(true);
+                try {
+                  const res = await apiClient.post<any>(`/crm/investors/${selectedInvestor.id}/debrief`, {
+                    notes: debriefNotes,
+                    call_date: debriefDate,
+                    duration: debriefDuration
+                  });
+                  setDebriefResult(res);
+                  setSelectedInvestor(res.investor);
+                  loadFromAPI();
+                  toast({ title: "Debrief complete! 🤖", description: "Meeting notes summarized and saved." });
+                  setDebriefNotes("");
+                  setShowDebriefDialog(false);
+                } catch (err: any) {
+                  toast({ variant: "destructive", title: "Debrief failed", description: err.message });
+                } finally {
+                  setIsDebriefing(false);
+                }
+              }}
+              disabled={isDebriefing || !debriefNotes.trim()}
+              className="w-full font-black h-12 text-black bg-accent hover:bg-accent/90 mt-2"
+            >
+              {isDebriefing ? "Running AI Forensics..." : "Log & Debrief call"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Investor Update Writer Dialog ── */}
+      <Dialog open={showUpdateWriter} onOpenChange={setShowUpdateWriter}>
+        <DialogContent className="max-w-4xl rounded-[2.5rem] border-2 border-primary/20 bg-card p-0 overflow-hidden max-h-[90vh]">
+          <InvestorUpdateWriterDialogContent onClose={() => setShowUpdateWriter(false)} />
+        </DialogContent>
+      </Dialog>
+
+    </div>
+  );
+}
+
+// ── Investor Update Writer Modal Content ──────────────────────────────────────
+interface UpdateOutput {
+  subject: string;
+  body: string;
+}
+
+function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void }) {
+  const [bullets, setBullets] = useState<string[]>([""]);
+  const [tone, setTone] = useState("professional");
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<UpdateOutput | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const handleAddBullet = () => setBullets([...bullets, ""]);
+
+  const handleRemoveBullet = (index: number) => {
+    const next = [...bullets];
+    next.splice(index, 1);
+    setBullets(next.length === 0 ? [""] : next);
+  };
+
+  const handleBulletChange = (index: number, val: string) => {
+    const next = [...bullets];
+    next[index] = val;
+    setBullets(next);
+  };
+
+  const handleGenerate = async () => {
+    const filtered = bullets.filter(b => b.trim());
+    if (filtered.length === 0) {
+      toast({
+        title: "No updates entered",
+        description: "Please enter at least one progress bullet.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setLoading(true);
+    setResults(null);
+    try {
+      const data = await apiClient.post<UpdateOutput>("/crm/generate-update", {
+        progress_bullets: filtered,
+        tone: tone
+      });
+      setResults(data);
+      toast({
+        title: "Update generated! 🚀",
+        description: "Your investor update email is ready.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Update Generation Failed",
+        description: err.message || "Failed to generate update email.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    toast({
+      title: "Copied to clipboard",
+      description: "Content is ready to paste.",
+    });
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  return (
+    <div className="flex flex-col h-[550px] overflow-hidden text-foreground">
+      {/* Header */}
+      <div className="bg-zinc-900 text-white p-6 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-zinc-800">
+            <Newspaper className="h-5 w-5 text-accent" />
+          </div>
+          <div>
+            <h3 className="font-black text-lg">Investor Update Writer</h3>
+            <p className="text-xs text-zinc-400">Craft progress updates for your pipeline</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-6 bg-card">
+        {/* Left Input */}
+        <div className="space-y-4 flex flex-col justify-between">
+          <div className="space-y-3">
+            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Progress Milestones</p>
+            <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+              {bullets.map((bullet, idx) => (
+                <div key={idx} className="flex gap-2 items-center">
+                  <Input
+                    placeholder={`Milestone #${idx + 1}`}
+                    value={bullet}
+                    onChange={(e) => handleBulletChange(idx, e.target.value)}
+                    className="h-9 bg-secondary/15 border-border/60 focus-visible:ring-accent text-xs"
+                  />
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => handleRemoveBullet(idx)}
+                    className="h-9 w-9 text-red-500 hover:bg-red-500/10 shrink-0"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleAddBullet}
+              className="w-full border-dashed border-border/60 hover:bg-secondary/50 text-xs h-9"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Milestone
+            </Button>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tone Preferences</label>
+              <select
+                value={tone}
+                onChange={e => setTone(e.target.value)}
+                className="w-full h-9 px-3 rounded-[8px] border border-border bg-background text-xs font-bold text-foreground"
+              >
+                <option value="professional">Professional & Direct</option>
+                <option value="energetic">High Growth / Energetic</option>
+                <option value="transparent">Transparent & Humble</option>
+              </select>
+            </div>
+          </div>
+
+          <Button
+            onClick={handleGenerate}
+            disabled={loading}
+            className="w-full h-10 rounded-[8px] font-black text-black bg-accent hover:bg-accent/90"
+          >
+            {loading ? (
+              <><Sparkles className="mr-2 h-4 w-4 animate-spin" /> Structuring Draft...</>
+            ) : (
+              <><Send className="mr-2 h-4 w-4" /> Generate Update Email</>
+            )}
+          </Button>
+        </div>
+
+        {/* Right Output / Preview */}
+        <div className="h-full flex flex-col justify-between overflow-hidden">
+          <AnimatePresence mode="wait">
+            {loading ? (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex-1 border border-dashed rounded-[8px] flex flex-col items-center justify-center text-center p-6 bg-secondary/5 border-border/60 h-full"
+              >
+                <div className="relative mb-4">
+                  <div className="absolute inset-0 h-10 w-10 bg-accent/20 rounded-full animate-ping" />
+                  <div className="relative h-10 w-10 bg-accent/10 border border-accent/40 rounded-full flex items-center justify-center text-accent">
+                    <Sparkles className="h-5 w-5 animate-pulse" />
+                  </div>
+                </div>
+                <h3 className="font-bold text-sm mb-0.5">Synthesizing Updates</h3>
+                <p className="text-[11px] text-muted-foreground max-w-[200px] leading-normal">
+                  Applying VC update frameworks, and optimizing structural clarity...
+                </p>
+              </motion.div>
+            ) : results ? (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex-1 flex flex-col gap-3 h-full overflow-hidden"
+              >
+                {/* Subject */}
+                <div className="p-3 bg-secondary/15 rounded-lg border border-border/60">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Subject</span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleCopy(results.subject, "subj")}
+                      className="h-6 w-6 hover:bg-accent/10 hover:text-accent"
+                    >
+                      {copiedKey === "subj" ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
+                    </Button>
+                  </div>
+                  <p className="text-xs font-bold text-foreground">{results.subject}</p>
+                </div>
+
+                {/* Body */}
+                <div className="flex-1 p-3 bg-secondary/15 rounded-lg border border-border/60 flex flex-col overflow-hidden">
+                  <div className="flex justify-between items-center mb-1 shrink-0">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Body</span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleCopy(results.body, "body")}
+                      className="h-6 w-6 hover:bg-accent/10 hover:text-accent"
+                    >
+                      {copiedKey === "body" ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
+                    </Button>
+                  </div>
+                  <pre className="flex-1 p-3 bg-background rounded border border-border/40 text-[11px] text-muted-foreground leading-relaxed overflow-y-auto whitespace-pre-wrap select-all font-sans">
+                    {results.body}
+                  </pre>
+                </div>
+              </motion.div>
+            ) : (
+              <div className="flex-1 border border-dashed rounded-[8px] flex flex-col items-center justify-center text-center p-6 bg-secondary/5 border-border/60 h-full">
+                <FileText className="h-6 w-6 text-muted-foreground/30 mb-2" />
+                <h3 className="font-bold text-xs mb-0.5">Update Preview</h3>
+                <p className="text-[11px] text-muted-foreground max-w-[200px] leading-normal">
+                  Fill in your milestones on the left and click generate to view your professional investor update.
+                </p>
+              </div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+      <div className="bg-secondary/10 px-6 py-4 flex justify-end gap-3 border-t border-border shrink-0">
+        <Button variant="ghost" onClick={onClose} className="h-9 text-xs font-bold">Close</Button>
+      </div>
     </div>
   );
 }

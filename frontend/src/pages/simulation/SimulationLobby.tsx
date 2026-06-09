@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { HowToButton } from "@/components/ui/HowToButton";
 import vcSimulatorVisual from "@/assets/vc-simulator-visual.png";
 import { stageOptions, difficultyOptions } from "./simulationConstants";
+import ObjectionPracticeDesk from "./ObjectionPracticeDesk";
 
 // ── SECTION: Props Interface ──────────────────────────────────────────────────
 interface SimulationLobbyProps {
@@ -417,6 +418,9 @@ export default function SimulationLobby({
           </>
         )}
       </Button>
+
+      {/* Objection Practice Desk */}
+      <ObjectionPracticeDesk />
     </div>
   );
 }

@@ -11,7 +11,8 @@ from app.auth import get_current_user
 from app.models.platform import DashboardActivity
 from app.models.users import FounderProfile
 from app.models.agent0 import Agent0Session, Agent0Report
-from app.models.sessions import SimulationSession
+from app.models.sessions import SimulationSession, VoiceSession, VideoSession
+from app.models.decks import DeckAnalysis
 from app.schemas.dashboard import (
     ReadinessScoreSchema, ReadinessHistorySchema,
     ActivityItemSchema, ModuleProgressSchema,
@@ -182,7 +183,7 @@ async def get_readiness_score(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Return the founder's readiness score from the database."""
+    """Return the founder's readiness score from the database, calculated dynamically."""
     user_id = current_user.get("id")
 
     result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
@@ -198,9 +199,118 @@ async def get_readiness_score(
             "video_score": 0.0,
             "tier": "low",
             "updated_at": "",
+            "breakdown": [],
         }
 
-    overall = founder.readiness_score or 0.0
+    # 1. Query Agent 0 score
+    agent0_score = 0.0
+    agent0_sessions = await db.execute(
+        select(Agent0Session)
+        .where(Agent0Session.user_id == user_id)
+        .order_by(desc(Agent0Session.created_at))
+        .limit(1)
+    )
+    latest_agent0 = agent0_sessions.scalars().first()
+    if latest_agent0:
+        report_res = await db.execute(
+            select(Agent0Report).where(Agent0Report.session_id == latest_agent0.id)
+        )
+        latest_report = report_res.scalars().first()
+        if latest_report and latest_report.report_data:
+            agent0_score = float(latest_report.report_data.get("readiness_score") or latest_agent0.score or 0.0)
+        else:
+            agent0_score = float(latest_agent0.score or 0.0)
+
+    # 2. Query Deck Doctor score
+    deck_score = 0.0
+    deck_res = await db.execute(
+        select(DeckAnalysis.overall_score)
+        .where(DeckAnalysis.founder_id == founder.id)
+        .order_by(desc(DeckAnalysis.created_at))
+        .limit(1)
+    )
+    deck_score_val = deck_res.scalar()
+    if deck_score_val is not None:
+        deck_score = float(deck_score_val)
+
+    # 3. Query Simulation score (completed only)
+    sim_score = 0.0
+    sim_res = await db.execute(
+        select(SimulationSession.overall_score)
+        .where(SimulationSession.founder_id == founder.id, SimulationSession.status == "completed")
+        .order_by(desc(SimulationSession.created_at))
+        .limit(1)
+    )
+    sim_score_val = sim_res.scalar()
+    if sim_score_val is not None:
+        sim_score = float(sim_score_val)
+
+    # 4. Query Voice score
+    voice_score = 0.0
+    voice_res = await db.execute(
+        select(VoiceSession.overall_score)
+        .where(VoiceSession.founder_id == founder.id)
+        .order_by(desc(VoiceSession.created_at))
+        .limit(1)
+    )
+    voice_score_val = voice_res.scalar()
+    if voice_score_val is not None:
+        voice_score = float(voice_score_val)
+
+    # 5. Query Video score
+    video_score = 0.0
+    video_res = await db.execute(
+        select(VideoSession.overall_score)
+        .where(VideoSession.founder_id == founder.id)
+        .order_by(desc(VideoSession.created_at))
+        .limit(1)
+    )
+    video_score_val = video_res.scalar()
+    if video_score_val is not None:
+        video_score = float(video_score_val)
+
+    # 6. Compound dynamic readiness score (Base 10 + 90 max distributed points)
+    dna_contrib = 20.0 * (agent0_score / 100.0) if agent0_score > 0 else 0.0
+    deck_contrib = 25.0 * (deck_score / 100.0) if deck_score > 0 else 0.0
+    sim_contrib = 25.0 * (sim_score / 100.0) if sim_score > 0 else 0.0
+    voice_contrib = 15.0 * (voice_score / 100.0) if voice_score > 0 else 0.0
+    video_contrib = 15.0 * (video_score / 100.0) if video_score > 0 else 0.0
+
+    overall_comp = 10.0 + dna_contrib + deck_contrib + sim_contrib + voice_contrib + video_contrib
+    overall = round(max(0.0, min(100.0, overall_comp)), 1)
+
+    # Sync back to DB founder profile readiness_score column for parity
+    if overall != founder.readiness_score:
+        founder.readiness_score = overall
+        await db.commit()
+
+    # 7. Compile explainability breakdown
+    breakdown = []
+    if agent0_score > 0:
+        breakdown.append(f"DNA Assessment: Completed ({round(dna_contrib, 1)} pts / 20.0 max)")
+    else:
+        breakdown.append("DNA Assessment: Not started (Complete DNA assessment to earn up to 20 pts)")
+
+    if deck_score > 0:
+        breakdown.append(f"Deck Doctor: Slide analysis completed ({round(deck_contrib, 1)} pts / 25.0 max)")
+    else:
+        breakdown.append("Deck Doctor: No deck analyzed (Upload deck for AI analysis to earn up to 25 pts)")
+
+    if sim_score > 0:
+        breakdown.append(f"Investor Simulator: Mock sessions completed ({round(sim_contrib, 1)} pts / 25.0 max)")
+    else:
+        breakdown.append("Investor Simulator: No simulation complete (Practice pitch simulation to earn up to 25 pts)")
+
+    if voice_score > 0:
+        breakdown.append(f"Voice Coach: Delivery practiced ({round(voice_contrib, 1)} pts / 15.0 max)")
+    else:
+        breakdown.append("Voice Coach: Not practiced (Test delivery on voice coach to earn up to 15 pts)")
+
+    if video_score > 0:
+        breakdown.append(f"Video Review: Visual presence practiced ({round(video_contrib, 1)} pts / 15.0 max)")
+    else:
+        breakdown.append("Video Review: Not practiced (Record video pitch to earn up to 15 pts)")
+
     tier = "low"
     if overall > 50:
         tier = "mid"
@@ -211,12 +321,13 @@ async def get_readiness_score(
 
     return {
         "overall": overall,
-        "deck_score": 0.0,
-        "simulation_score": 0.0,
-        "voice_score": 0.0,
-        "video_score": 0.0,
+        "deck_score": deck_score,
+        "simulation_score": sim_score,
+        "voice_score": voice_score,
+        "video_score": video_score,
         "tier": tier,
         "updated_at": str(founder.created_at),
+        "breakdown": breakdown,
     }
 
 

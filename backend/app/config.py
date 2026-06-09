@@ -69,3 +69,8 @@ class Settings(BaseSettings):
     )
 
 settings = Settings()
+
+# SQLite guard to prevent accidental production run on SQLite
+if "sqlite" in settings.DATABASE_URL.lower() and not os.getenv("TESTING"):
+    raise AssertionError("SQLite database is not permitted in production or development. Please configure DATABASE_URL to a PostgreSQL instance.")
+

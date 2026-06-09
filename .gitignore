@@ -2,3 +2,10 @@
 .claude
 .gemini
 .cursor
+
+# Scripts and developer files
+/scripts/dev/
+.venv/
+__pycache__/
+*.pyc
+ventureprep.db

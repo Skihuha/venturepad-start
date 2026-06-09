@@ -45,6 +45,14 @@ The system is built as a series of interconnected "Agents" that share a single s
     *   **Voice**: Stores communication style (Tone, Style, Paragraph examples).
 *   **Linkage**: This is the "Engine Room" — all other agents query this pool to ensure responses are context-aware and authentic to the founder.
 
+### ✨ Feature E: Agent 6 (Objection Reframer)
+*   **Function**: Generates Data-backed, Visionary, and Low-friction reframing scripts for investor pushback.
+*   **Integration**: Embedded directly as the "Objection Practice Desk" inside the **VC Simulator (Agent 2)** Lobby. This fits the flow where founders prepare for objections before entering mock pitch simulations.
+
+### ✨ Feature F: Agent 7 (Investor Update Writer)
+*   **Function**: Drafts structured monthly/quarterly progress update emails tailored to target CRM stages.
+*   **Integration**: Embedded as a "Write Update" Dialog modal in the **Investor CRM Page** toolbar. This connects update drafting directly to relationship/pipeline status management.
+
 ---
 
 ## 📊 3. Admin & Analytics Engine
@@ -80,4 +88,34 @@ The Admin Dashboard provides real-time visibility into platform health and user 
 3.  **Frontend**: `npm run dev`
 
 ### Schema Synchronization
-If the application throws an `UndefinedColumnError`, it means the database is out of sync with the models. Use the provided `force_schema_update.py` script to immediately reconcile the SQL tables with the latest AI features.
+If the application throws an `UndefinedColumnError`, it means the database is out of sync with the models. Use Alembic to reconcile the SQL tables:
+1. Generate a new migration: `alembic revision --autogenerate -m "migration_name"`
+2. Apply the migration: `alembic upgrade head`
+
+---
+
+## ⚙️ 6. System Refactoring & Optimizations (June 2026)
+
+During the Section 2 refactoring cycle, several suboptimal database patterns, security configurations, and monolith code blocks were optimized:
+
+### 🔒 Security & Database Protection
+*   **Postgres Enforcement**: Added a startup assertion in `backend/app/config.py` that rejects SQLite connection strings in development or production unless `TESTING` is active.
+*   **Redis OTP Caching**: Shifted transient 10-minute OTP codes out of the backend memory and into Redis using `redis.asyncio` with a 600-second TTL, enabling multi-process clustering.
+*   **Single Lockfile**: Cleaned up the frontend lockfile clutter by standardizing on `npm` (`package-lock.json`) and deleting duplicate `bun` lockfiles.
+
+### 🧠 Dynamic Personas & Core Engines
+*   **Seeded Skills DB**: Replaced 1,000+ lines of static Python definitions in `skills_engine.py` with a declarative `skills` database table, auto-seeded on startup if empty and cached in-memory.
+*   **Truly Dynamic Simulation Personas**: Added columns `hot_button`, `scar_tissue`, `tell`, and `sig_phrases` to `InvestorListing` and dynamically bound them in the VC Simulator prompt, eliminating hardcoded variables.
+*   **Corrected desc NameError**: Fixed a query crash in the ground truth compiler caused by calling `desc()` without importing it, resolving it using SQLAlchemy's column-level `.desc()`.
+
+### 🔀 Service Fallbacks & Authentication
+*   **Native PowerPoint Exporter**: Implemented a direct `python-pptx` generation fallback in `presenton_export_service.py` to seamlessly output PowerPoint files if the external Presenton API is unconfigured.
+*   **Google OAuth Integration**: Configured callback routers in `backend/app/routers/auth.py` and SSO Sign-in flows in the `AuthPage.tsx` UI to reduce OTP onboarding friction.
+*   **LLM Fallback priorities**: Re-ordered `generate_with_fallback` inside `backend/app/services/llm_service.py` (`claude-3-5-sonnet` -> `claude-3-haiku` -> `gemini-1.5-flash` -> `groq` -> `deepseek`) and upgraded Claude Sonnet models to `claude-3-5-sonnet-20241022`.
+*   **Deprecated M-Pesa**: Consolidated all payment routers under Paystack and disabled M-Pesa endpoints to clean up the unused `mpesa_service.py` import dependencies.
+
+### 🧱 Frontend Component Architecture
+*   **Modular Financial Workbench**: Split the 1,507-line monolith page `ToolboxPage.tsx` into clean, testable sub-calculator components (`SAFECalculator.tsx`, `LoanCalculator.tsx`, etc.) under `components/tools/`.
+*   **Corrected PromptsPage mapping**: Fixed an unexpected token syntax compilation bug on the prompts list page.
+
+

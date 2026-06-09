@@ -18,7 +18,8 @@ from typing import Optional
 # gap_tags: (matching Agent0 gap dimensions)
 # cat:      fundraising | research | marketing | operations | product | thinking | legal
 
-SKILL_LIBRARY: list[dict] = [
+SKILL_LIBRARY: list[dict] = []
+STATIC_SKILLS: list[dict] = [
 
     # ══════════════════════════════════════════════════════════════════════════
     # FUNDRAISING SKILLS
@@ -1122,6 +1123,92 @@ SKILL_LIBRARY: list[dict] = [
 ]
 
 
+# ── Database Load & Seeding ───────────────────────────────────────────────────
+
+async def load_skills_from_db():
+    """
+    Loads skills from the database. If database is empty, seeds it with
+    the static skills library.
+    """
+    global SKILL_LIBRARY
+    from app.database import engine
+    from sqlalchemy.future import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from app.models.skills import Skill
+
+    try:
+        async with AsyncSession(engine) as db:
+            result = await db.execute(select(Skill))
+            skills = result.scalars().all()
+            if not skills:
+                print("[SKILLS] Database is empty, seeding from static library...")
+                for item in STATIC_SKILLS:
+                    db_skill = Skill(
+                        id=item["id"],
+                        slug=item["slug"],
+                        title=item["title"],
+                        tagline=item.get("tagline"),
+                        category=item.get("category"),
+                        source=item.get("source"),
+                        source_skill=item.get("source_skill"),
+                        stages=item.get("stages", []),
+                        startup_types=item.get("startup_types", []),
+                        business_models=item.get("business_models", []),
+                        industries=item.get("industries", []),
+                        gap_tags=item.get("gap_tags", []),
+                        difficulty=item.get("difficulty"),
+                        time_min=item.get("time_min"),
+                        ai_tools=item.get("ai_tools", []),
+                        outcome=item.get("outcome"),
+                        why_now=item.get("why_now"),
+                        steps=item.get("steps", []),
+                        featured=item.get("featured", False),
+                        tags=item.get("tags", []),
+                    )
+                    db.add(db_skill)
+                await db.commit()
+                # Query again
+                result = await db.execute(select(Skill))
+                skills = result.scalars().all()
+            
+            # Populate cache list
+            SKILL_LIBRARY.clear()
+            for s in skills:
+                SKILL_LIBRARY.append({
+                    "id": s.id,
+                    "slug": s.slug,
+                    "title": s.title,
+                    "tagline": s.tagline,
+                    "category": s.category,
+                    "source": s.source,
+                    "source_skill": s.source_skill,
+                    "stages": s.stages,
+                    "startup_types": s.startup_types,
+                    "business_models": s.business_models,
+                    "industries": s.industries,
+                    "gap_tags": s.gap_tags,
+                    "difficulty": s.difficulty,
+                    "time_min": s.time_min,
+                    "ai_tools": s.ai_tools,
+                    "outcome": s.outcome,
+                    "why_now": s.why_now,
+                    "steps": s.steps,
+                    "featured": s.featured,
+                    "tags": s.tags,
+                })
+            print(f"[SKILLS] Loaded {len(SKILL_LIBRARY)} skills into memory cache.")
+    except Exception as e:
+        print(f"[WARN] Failed to load/seed skills: {e}")
+        # Fallback to static skills if DB fails
+        SKILL_LIBRARY.clear()
+        SKILL_LIBRARY.extend(STATIC_SKILLS)
+
+
+# Ensure cache has something even before async load runs
+if not SKILL_LIBRARY:
+    SKILL_LIBRARY.extend(STATIC_SKILLS)
+
+
 # ── Context scoring ───────────────────────────────────────────────────────────
 
 def score_skill(skill: dict, context: dict) -> float:
@@ -1165,7 +1252,8 @@ def score_skill(skill: dict, context: dict) -> float:
 
 def get_recommended_skills(context: dict, limit: int = 6) -> list[dict]:
     """Return top-N skills scored for this founder context."""
-    scored = [(skill, score_skill(skill, context)) for skill in SKILL_LIBRARY]
+    library = SKILL_LIBRARY if SKILL_LIBRARY else STATIC_SKILLS
+    scored = [(skill, score_skill(skill, context)) for skill in library]
     scored.sort(key=lambda x: x[1], reverse=True)
     result = []
     for skill, score in scored[:limit]:
@@ -1175,15 +1263,18 @@ def get_recommended_skills(context: dict, limit: int = 6) -> list[dict]:
 
 def get_skills_by_gap(gap_tag: str) -> list[dict]:
     """Return all skills that address a specific founder gap."""
-    return [s for s in SKILL_LIBRARY if gap_tag in s.get("gap_tags", [])]
+    library = SKILL_LIBRARY if SKILL_LIBRARY else STATIC_SKILLS
+    return [s for s in library if gap_tag in s.get("gap_tags", [])]
 
 
 def get_skills_by_category(category: str) -> list[dict]:
     """Return all skills in a category."""
+    library = SKILL_LIBRARY if SKILL_LIBRARY else STATIC_SKILLS
     if category == "all":
-        return SKILL_LIBRARY
-    return [s for s in SKILL_LIBRARY if s["category"] == category]
+        return library
+    return [s for s in library if s["category"] == category]
 
 
 def get_all_skills() -> list[dict]:
-    return SKILL_LIBRARY
+    return SKILL_LIBRARY if SKILL_LIBRARY else STATIC_SKILLS
+

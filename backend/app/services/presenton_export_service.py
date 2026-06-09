@@ -100,6 +100,95 @@ def _download_url(base_url: str, path: str) -> str:
     return f"{base}/{path}"
 
 
+def _generate_native_pptx(slides: list[dict], export_theme: str) -> bytes:
+    import io
+    from pptx import Presentation
+    from pptx.util import Inches, Pt
+    from pptx.dml.color import RGBColor
+
+    prs = Presentation()
+    prs.slide_width = Inches(13.33)
+    prs.slide_height = Inches(7.5)
+
+    title_layout = prs.slide_layouts[0]
+    content_layout = prs.slide_layouts[1]
+
+    palettes = {
+        "presenton_general": {
+            "bg": RGBColor(244, 244, 240),
+            "title": RGBColor(10, 10, 10),
+            "body": RGBColor(51, 51, 51),
+        },
+        "presenton_modern": {
+            "bg": RGBColor(15, 23, 42),
+            "title": RGBColor(226, 232, 240),
+            "body": RGBColor(148, 163, 184),
+        },
+        "presenton_swift": {
+            "bg": RGBColor(255, 255, 255),
+            "title": RGBColor(17, 17, 17),
+            "body": RGBColor(64, 64, 64),
+        },
+    }
+    pal = palettes.get(export_theme) or palettes["presenton_general"]
+
+    for slide_data in slides:
+        is_first = slide_data.get("slide_number", 2) == 1
+        slide = prs.slides.add_slide(title_layout if is_first else content_layout)
+
+        try:
+            slide.background.fill.solid()
+            slide.background.fill.fore_color.rgb = pal["bg"]
+        except Exception:
+            pass
+
+        if slide.shapes.title:
+            slide.shapes.title.text = slide_data.get("title", "")
+            try:
+                tf0 = slide.shapes.title.text_frame
+                tf0.paragraphs[0].font.color.rgb = pal["title"]
+                tf0.paragraphs[0].font.size = Pt(32)
+            except Exception:
+                pass
+
+        body_lines = []
+        headline = slide_data.get("headline", "")
+        if headline:
+            body_lines.append(headline)
+        bullets = slide_data.get("bullets", [])
+        if bullets:
+            body_lines.extend(bullets)
+        elif slide_data.get("content_draft"):
+            body_lines.append(slide_data["content_draft"])
+
+        try:
+            tf = slide.placeholders[1].text_frame
+            tf.clear()
+            for i, line in enumerate(body_lines):
+                if i == 0:
+                    tf.paragraphs[0].text = line
+                    try:
+                        tf.paragraphs[0].font.color.rgb = pal["body"]
+                        tf.paragraphs[0].font.size = Pt(18 if i == 0 else 14)
+                    except Exception:
+                        pass
+                else:
+                    p = tf.add_paragraph()
+                    p.text = line
+                    p.level = 1 if bullets and i > 0 else 0
+                    try:
+                        p.font.color.rgb = pal["body"]
+                        p.font.size = Pt(14)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    buf = io.BytesIO()
+    prs.save(buf)
+    return buf.getvalue()
+
+
 async def export_deck_with_presenton(
     base_url: str,
     api_key: str | None,
@@ -112,16 +201,27 @@ async def export_deck_with_presenton(
 ) -> tuple[bytes | None, str | None]:
     """
     Call Presenton generate API and download PPTX bytes.
+    If Presenton is unconfigured or fails, fall back to native python-pptx generation.
 
     Returns (pptx_bytes, error_message). On success error_message is None.
     """
     base = (base_url or "").strip().rstrip("/")
     if not base:
-        return None, "PRESENTON_BASE_URL is not set"
+        print("[DECK] Presenton base URL not set. Falling back to native pptx generation.", flush=True)
+        try:
+            pptx_bytes = _generate_native_pptx(slides, export_theme)
+            return pptx_bytes, None
+        except Exception as e:
+            return None, f"Presenton base URL not configured, and native pptx fallback failed: {e}"
 
     pack = PRESENTON_THEME_PACKS.get(export_theme)
     if not pack:
-        return None, f"Unknown Presenton theme pack: {export_theme}"
+        print(f"[DECK] Unknown Presenton theme pack: {export_theme}. Falling back to native pptx.", flush=True)
+        try:
+            pptx_bytes = _generate_native_pptx(slides, export_theme)
+            return pptx_bytes, None
+        except Exception as e:
+            return None, f"Unknown Presenton theme {export_theme}, and native pptx fallback failed: {e}"
 
     slides_md = slides_to_presenton_markdown(slides)
     if not slides_md:
@@ -156,27 +256,54 @@ async def export_deck_with_presenton(
                     detail = resp.json()
                 except Exception:
                     detail = resp.text[:500]
-                return None, f"Presenton generate HTTP {resp.status_code}: {detail}"
+                print(f"[DECK] Presenton generate failed (HTTP {resp.status_code}): {detail}. Falling back to native pptx.", flush=True)
+                try:
+                    pptx_bytes = _generate_native_pptx(slides, export_theme)
+                    return pptx_bytes, None
+                except Exception as fallback_err:
+                    return None, f"Presenton generate failed (HTTP {resp.status_code}) and native fallback failed: {fallback_err}"
 
             try:
                 data = resp.json()
             except json.JSONDecodeError:
-                return None, "Presenton returned non-JSON response"
+                print("[DECK] Presenton returned non-JSON response. Falling back to native pptx.", flush=True)
+                try:
+                    pptx_bytes = _generate_native_pptx(slides, export_theme)
+                    return pptx_bytes, None
+                except Exception as fallback_err:
+                    return None, f"Presenton non-JSON response and native fallback failed: {fallback_err}"
 
             path = data.get("path")
             if not path:
-                return None, f"Presenton response missing path: {data!r}"
+                print(f"[DECK] Presenton response missing path: {data!r}. Falling back to native pptx.", flush=True)
+                try:
+                    pptx_bytes = _generate_native_pptx(slides, export_theme)
+                    return pptx_bytes, None
+                except Exception as fallback_err:
+                    return None, f"Presenton missing path and native fallback failed: {fallback_err}"
 
             dl = _download_url(base, path)
             async with httpx.AsyncClient(timeout=timeout_download) as dl_client:
                 dl_resp = await dl_client.get(dl, headers=headers if key else {})
                 if dl_resp.status_code >= 400:
-                    return (
-                        None,
-                        f"Presenton download HTTP {dl_resp.status_code} from {dl!r}: {dl_resp.text[:300]}",
-                    )
+                    print(f"[DECK] Presenton download HTTP {dl_resp.status_code} from {dl!r}. Falling back to native pptx.", flush=True)
+                    try:
+                        pptx_bytes = _generate_native_pptx(slides, export_theme)
+                        return pptx_bytes, None
+                    except Exception as fallback_err:
+                        return None, f"Presenton download failed and native fallback failed: {fallback_err}"
                 return dl_resp.content, None
     except httpx.TimeoutException:
-        return None, "Presenton request timed out (is the server running?)"
+        print("[DECK] Presenton request timed out. Falling back to native pptx.", flush=True)
+        try:
+            pptx_bytes = _generate_native_pptx(slides, export_theme)
+            return pptx_bytes, None
+        except Exception as fallback_err:
+            return None, f"Presenton timeout and native fallback failed: {fallback_err}"
     except Exception as exc:
-        return None, f"Presenton error: {type(exc).__name__}: {exc!s}"[:500]
+        print(f"[DECK] Presenton error: {type(exc).__name__}: {exc!s}. Falling back to native pptx.", flush=True)
+        try:
+            pptx_bytes = _generate_native_pptx(slides, export_theme)
+            return pptx_bytes, None
+        except Exception as fallback_err:
+            return None, f"Presenton error and native fallback failed: {fallback_err}"

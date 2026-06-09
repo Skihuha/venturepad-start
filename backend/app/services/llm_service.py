@@ -68,7 +68,7 @@ class LLMService:
         self,
         messages: List[Dict],
         system_prompt: str = "",
-        model: str = "claude-3-5-sonnet-20240620",
+        model: str = "claude-sonnet-4-5",
         temperature: float = 0.7,
         timeout: float = 120.0,
         max_tokens: int = 4096,
@@ -127,7 +127,7 @@ class LLMService:
             return response.choices[0].message.content
 
         # ── SECTION: generate_chat_response() — Groq branch ──────────────────
-        # Groq
+        # Groq — fastest inference (250–500 tok/s), primary for live sim turns
         if "groq" in model.lower() or model.startswith("llama") or model.startswith("mixtral"):
             if not self.groq_client:
                 return "Mock Groq Response (API Key Not Configured)"
@@ -136,6 +136,8 @@ class LLMService:
                 model=model,
                 messages=api_messages,
                 temperature=temperature,
+                max_tokens=max_tokens,
+                timeout=timeout,
             )
             return response.choices[0].message.content
 
@@ -226,9 +228,42 @@ class LLMService:
         max_tokens: int = 4096,
     ) -> str:
         """
-        Tries Gemini first. Falls back to Groq. Finally falls back to DeepSeek.
+        Fallback chain:
+        1. Claude 3.5 Sonnet
+        2. Claude 3 Haiku (cheaper fallback)
+        3. Gemini 1.5 Flash
+        4. Groq (Llama 3.3)
+        5. DeepSeek
         """
-        # 1. Gemini
+        # 1. Claude 3.5 Sonnet
+        if self.anthropic_client:
+            try:
+                return await self.generate_chat_response(
+                    messages=messages,
+                    system_prompt=system_prompt,
+                    model="claude-sonnet-4-5",
+                    temperature=temperature,
+                    timeout=timeout,
+                    max_tokens=max_tokens,
+                )
+            except Exception as e:
+                print(f"Claude Sonnet failed: {e}")
+
+        # 2. Claude 3 Haiku
+        if self.anthropic_client:
+            try:
+                return await self.generate_chat_response(
+                    messages=messages,
+                    system_prompt=system_prompt,
+                    model="claude-haiku-4-5",
+                    temperature=temperature,
+                    timeout=timeout,
+                    max_tokens=max_tokens,
+                )
+            except Exception as e:
+                print(f"Claude Haiku failed: {e}")
+
+        # 3. Gemini 1.5 Flash
         if self.gemini_configured:
             try:
                 return await self.generate_chat_response(
@@ -242,13 +277,13 @@ class LLMService:
             except Exception as e:
                 print(f"Gemini failed: {e}")
 
-        # 2. Groq
+        # 4. Groq
         if self.groq_client:
             try:
                 return await self.generate_chat_response(
                     messages=messages,
                     system_prompt=system_prompt,
-                    model="llama-3.3-70b-versatile", # Updated from decommissioned llama3-8b-8192
+                    model="llama-3.3-70b-versatile",
                     temperature=temperature,
                     timeout=timeout,
                     max_tokens=max_tokens,
@@ -256,7 +291,7 @@ class LLMService:
             except Exception as e:
                 print(f"Groq failed: {e}")
 
-        # 3. DeepSeek
+        # 5. DeepSeek
         if self.deepseek_client:
             try:
                 return await self.generate_chat_response(
@@ -271,6 +306,7 @@ class LLMService:
                 print(f"DeepSeek failed: {e}")
 
         raise RuntimeError("All LLM fallback providers failed or are not configured.")
+
 
     # ── SECTION: generate_structured_report() ────────────────────────────────
     async def generate_structured_report(
@@ -290,7 +326,7 @@ class LLMService:
         if self.anthropic_client:
             try:
                 return await self.generate_chat_response(
-                    messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20240620"
+                    messages, system_prompt=system_prompt, model="claude-sonnet-4-5"
                 )
             except Exception as e:
                 print(f"Claude failed, falling back: {e}")
@@ -342,7 +378,7 @@ Include source_map for transparency.
         # Prefer Claude, then fall back
         if self.anthropic_client:
             try:
-                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20240620")
+                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-sonnet-4-5")
             except Exception as e:
                 print(f"Claude failed for extract_founder_dna: {e}")
         return await self.generate_with_fallback(messages, system_prompt=system_prompt)
@@ -383,7 +419,7 @@ Demonstrate how this founder naturally communicates their startup in the example
         # Prefer Claude, then fall back
         if self.anthropic_client:
             try:
-                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-3-5-sonnet-20240620")
+                return await self.generate_chat_response(messages, system_prompt=system_prompt, model="claude-sonnet-4-5")
             except Exception as e:
                 print(f"Claude failed for extract_founder_voice: {e}")
         return await self.generate_with_fallback(messages, system_prompt=system_prompt)

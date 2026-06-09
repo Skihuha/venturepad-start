@@ -786,6 +786,87 @@ async def get_investor_stats(
     }
 
 
+@router.get("/advisor-marketplace")
+async def admin_advisor_marketplace(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin: full advisor marketplace overview — advisors, requests, revenue."""
+    from app.models.advisor import AdvisorRequest, AdvisorMessage
+    from sqlalchemy.orm import selectinload
+
+    # All advisors
+    advisors_res = await db.execute(
+        select(AdvisorProfile, User)
+        .join(User, AdvisorProfile.user_id == User.id)
+        .order_by(desc(AdvisorProfile.avg_rating))
+    )
+    advisor_rows = advisors_res.all()
+
+    # All requests
+    reqs_res = await db.execute(
+        select(AdvisorRequest)
+        .options(selectinload(AdvisorRequest.messages))
+        .order_by(desc(AdvisorRequest.created_at))
+    )
+    all_requests = reqs_res.scalars().all()
+
+    # Revenue stats
+    completed = [r for r in all_requests if r.status in ("delivered", "completed")]
+    active = [r for r in all_requests if r.status in ("accepted", "in_progress", "revision_requested")]
+    pending = [r for r in all_requests if r.status in ("pending", "review_pending", "review_accepted")]
+    disputed = [r for r in all_requests if (r.extra_data or {}).get("dispute")]
+
+    total_gmv = sum(r.price_usd or 0 for r in completed)
+    active_gmv = sum(r.price_usd or 0 for r in active)
+
+    def _req_dict(r):
+        return {
+            "id": str(r.id),
+            "founder_id": str(r.founder_id),
+            "advisor_id": str(r.advisor_id) if r.advisor_id else None,
+            "service_type": r.service_type or "",
+            "status": r.status,
+            "price_usd": r.price_usd or 0,
+            "turnaround_tier": r.turnaround_tier or "standard",
+            "created_at": str(r.created_at),
+            "deadline": str(r.deadline) if r.deadline else None,
+            "message_count": len(r.messages or []),
+            "dispute": (r.extra_data or {}).get("dispute"),
+        }
+
+    def _adv_dict(ap, u):
+        return {
+            "id": str(ap.id),
+            "user_id": str(ap.user_id),
+            "full_name": ap.full_name or u.email or "Unnamed",
+            "email": u.email,
+            "verified": ap.verified or False,
+            "availability_status": ap.availability_status or "available",
+            "avg_rating": ap.avg_rating or 0,
+            "jobs_completed": ap.jobs_completed or 0,
+            "expertise": ap.expertise or [],
+            "sector_focus": ap.sector_focus or [],
+        }
+
+    return {
+        "summary": {
+            "total_advisors": len(advisor_rows),
+            "verified_advisors": sum(1 for ap, _ in advisor_rows if ap.verified),
+            "total_requests": len(all_requests),
+            "completed_requests": len(completed),
+            "active_requests": len(active),
+            "pending_requests": len(pending),
+            "disputed_requests": len(disputed),
+            "total_gmv": round(total_gmv, 2),
+            "active_escrow": round(active_gmv, 2),
+        },
+        "advisors": [_adv_dict(ap, u) for ap, u in advisor_rows],
+        "recent_requests": [_req_dict(r) for r in all_requests[:50]],
+        "disputed_requests": [_req_dict(r) for r in disputed],
+    }
+
+
 @router.get("/stats/prompts")
 async def get_prompts_stats(
     current_user: dict = Depends(get_current_user),

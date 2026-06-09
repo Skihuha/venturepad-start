@@ -12,7 +12,7 @@ from app.auth import get_current_user
 from app.models.sessions import VoiceSession
 from app.models.users import FounderProfile
 from app.schemas.sessions import VoiceSessionSchema
-from app.services.audio_service import audio_service
+from app.services.stt_service import stt_service
 from app.tasks.report_tasks import generate_voice_report_task, async_generate_voice_report
 from app.routers.credits import deduct_credits
 
@@ -56,9 +56,9 @@ async def upload_voice_audio(
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user),
 ):
-    """Transcribe an uploaded voice file via Deepgram."""
+    """Transcribe an uploaded voice file via Whisper."""
     audio_bytes = await file.read()
-    transcript = await audio_service.transcribe_audio_file(audio_bytes, file.content_type)
+    transcript = await stt_service.transcribe_audio(audio_bytes, file.filename)
     return {"message": "Audio processed successfully", "transcript": transcript}
 
 

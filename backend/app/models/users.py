@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Boolean, text, DateTime, Float, ForeignKey, Text, Integer
+from sqlalchemy import Column, String, Boolean, text, DateTime, Float, ForeignKey, Text, Integer, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -76,6 +76,9 @@ class TeamMember(Base):
 
 class AdvisorProfile(Base):
     __tablename__ = "advisor_profiles"
+    __table_args__ = (
+        Index("ix_advisor_profiles_verified_rating", "verified", "avg_rating"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True)
@@ -119,6 +122,9 @@ class AdvisorProfile(Base):
     vetting_experience = Column(Text, nullable=True)         # "Which sectors/industries do you have the deepest direct operational experience in?"
     vetting_milestone = Column(Text, nullable=True)          # "Can you describe a key milestone you recently helped an early-stage startup achieve?"
     vetting_philosophy = Column(Text, nullable=True)         # "What is your typical turnaround time and advisory philosophy?"
+
+    # Flexible extra metadata (video_intro_url, etc.)
+    extra_data = Column(JSONB, server_default="{}", nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 

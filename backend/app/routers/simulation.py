@@ -15,6 +15,7 @@ from app.models.listings import InvestorListing
 from app.schemas.sessions import SimSessionResponse, SimMessageSchema, SimReportSchema
 from app.services.llm_service import llm_service
 from app.services.stt_service import stt_service
+from app.services.cache_service import cache
 from app.services.agent_config_service import (
     get_simulation_persona,
     list_simulation_personas,
@@ -51,6 +52,73 @@ router = APIRouter()
 # ═══════════════════════════════════════════════════════════════════
 
 # ── SECTION: Helper functions ────────────────────────────────────────────────
+
+_SIMULATION_VC_TEMPLATE: Optional[str] = None
+
+def get_simulation_vc_template() -> str:
+    """Loads and caches the simulation_vc.txt system prompt template."""
+    global _SIMULATION_VC_TEMPLATE
+    if _SIMULATION_VC_TEMPLATE is None:
+        import os
+        prompt_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "prompts", "simulation_vc.txt")
+        with open(prompt_path, "r", encoding="utf-8") as f:
+            _SIMULATION_VC_TEMPLATE = f.read()
+    return _SIMULATION_VC_TEMPLATE
+
+
+async def get_ground_truth_context(founder: FounderProfile, db: AsyncSession) -> tuple[str, str]:
+    """Retrieves and compiles the founder's financial ground truth from their vault & toolbox sessions."""
+    vault_ctx = ""
+    ground_truth_ctx = "None (No financial models created in the Toolbox yet.)"
+    try:
+        from app.routers.vault import build_vault_context_string
+        vault_ctx = build_vault_context_string(founder)
+    except Exception:
+        pass
+
+    try:
+        from app.models.finance import FinanceSession
+        from sqlalchemy import desc
+        fin_result = await db.execute(
+            select(FinanceSession)
+            .where(FinanceSession.user_id == founder.user_id)
+            .order_by(FinanceSession.created_at.desc())
+        )
+        fin_session = fin_result.scalars().first()
+        
+        dna = founder.founder_dna or {}
+        stated_rev = dna.get("revenue_monthly") or "Not stated"
+        stated_burn = dna.get("burn_rate") or dna.get("monthly_burn") or "Not stated"
+        stated_runway = dna.get("runway") or dna.get("runway_months") or "Not stated"
+        ask_amt = dna.get("fundraising_ask_usd") or "Not stated"
+        equity_ask = dna.get("equity_ask") or dna.get("equity_offered") or "Not stated"
+        
+        burn_rate = "Not calculated"
+        runway_months = "Not calculated"
+        
+        if fin_session and fin_session.projection_data:
+            proj = fin_session.projection_data
+            if proj.get("burn") and len(proj["burn"]) > 0:
+                burn_rate = f"${proj['burn'][-1]:,.0f}"
+            elif fin_session.input_data and fin_session.input_data.get("major_costs"):
+                costs_sum = sum(float(c.get("amount", 0) or 0) for c in fin_session.input_data.get("major_costs", []) if isinstance(c, dict))
+                if costs_sum > 0:
+                    burn_rate = f"${costs_sum:,.0f}"
+            runway_months = str(proj.get("runway", "Not calculated"))
+            
+        ground_truth_ctx = f"""
+THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
+- Stated Monthly Revenue (DNA): {stated_rev}
+- Modelled Monthly Burn Rate (Toolbox): {burn_rate if burn_rate != "Not calculated" else stated_burn}
+- Calculated Runway Months (Toolbox): {runway_months if runway_months != "Not calculated" else stated_runway} months
+- Stated Fundraising Ask (DNA): {ask_amt}
+- Stated Equity Offered (DNA): {equity_ask}
+"""
+    except Exception as fe:
+        print(f"[WARN] Failed to compile financial ground truth: {fe}")
+
+    return vault_ctx, ground_truth_ctx
+
 
 def extract_json(text: str) -> dict:
     """
@@ -183,6 +251,11 @@ async def transcribe_voice(file: UploadFile = File(...)):
 
 @router.get("/personas")
 async def get_personas(stage: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+    cache_key = f"sim_personas:{stage or 'all'}"
+    cached = await cache.get(cache_key)
+    if cached:
+        return cached
+
     query = select(InvestorListing).where(InvestorListing.status == "open")
 
     result = await db.execute(
@@ -231,7 +304,9 @@ async def get_personas(stage: Optional[str] = None, db: AsyncSession = Depends(g
                 "sector_focus": [], "stage_focus": [], "focus_label": "",
                 "last_investments": [], "source": "file",
             })
-        return {"personas": enriched}
+        result_payload = {"personas": enriched}
+        await cache.set(cache_key, result_payload, ttl=300)
+        return result_payload
 
     enriched = []
     for inv in investors:
@@ -259,7 +334,9 @@ async def get_personas(stage: Optional[str] = None, db: AsyncSession = Depends(g
             "last_investments": last_investments,
             "source": "db",
         })
-    return {"personas": enriched}
+    result_payload = {"personas": enriched}
+    await cache.set(cache_key, result_payload, ttl=300)
+    return result_payload
 
 
 # ── SECTION: start_simulation endpoint ───────────────────────────────────────
@@ -311,53 +388,7 @@ async def start_simulation(
         except Exception:
             pass
 
-    vault_ctx = ""
-    ground_truth_ctx = "None (No financial models created in the Toolbox yet.)"
-    try:
-        from app.routers.vault import build_vault_context_string
-        vault_ctx = build_vault_context_string(founder)
-    except Exception:
-        pass
-
-    try:
-        from app.models.finance import FinanceSession
-        fin_result = await db.execute(
-            select(FinanceSession)
-            .where(FinanceSession.user_id == founder.user_id)
-            .order_by(desc(FinanceSession.created_at))
-        )
-        fin_session = fin_result.scalars().first()
-        
-        dna = founder.founder_dna or {}
-        stated_rev = dna.get("revenue_monthly") or "Not stated"
-        stated_burn = dna.get("burn_rate") or dna.get("monthly_burn") or "Not stated"
-        stated_runway = dna.get("runway") or dna.get("runway_months") or "Not stated"
-        ask_amt = dna.get("fundraising_ask_usd") or "Not stated"
-        equity_ask = dna.get("equity_ask") or dna.get("equity_offered") or "Not stated"
-        
-        burn_rate = "Not calculated"
-        runway_months = "Not calculated"
-        
-        if fin_session and fin_session.projection_data:
-            proj = fin_session.projection_data
-            if proj.get("burn") and len(proj["burn"]) > 0:
-                burn_rate = f"${proj['burn'][-1]:,.0f}"
-            elif fin_session.input_data and fin_session.input_data.get("major_costs"):
-                costs_sum = sum(float(c.get("amount", 0) or 0) for c in fin_session.input_data.get("major_costs", []) if isinstance(c, dict))
-                if costs_sum > 0:
-                    burn_rate = f"${costs_sum:,.0f}"
-            runway_months = str(proj.get("runway", "Not calculated"))
-            
-        ground_truth_ctx = f"""
-THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
-- Stated Monthly Revenue (DNA): {stated_rev}
-- Modelled Monthly Burn Rate (Toolbox): {burn_rate if burn_rate != "Not calculated" else stated_burn}
-- Calculated Runway Months (Toolbox): {runway_months if runway_months != "Not calculated" else stated_runway} months
-- Stated Fundraising Ask (DNA): {ask_amt}
-- Stated Equity Offered (DNA): {equity_ask}
-"""
-    except Exception as fe:
-        print(f"[WARN] Failed to compile financial ground truth: {fe}")
+    vault_ctx, ground_truth_ctx = await get_ground_truth_context(founder, db)
 
     # Create session — initialise topic state machine
     sim_id = uuid.uuid4()
@@ -384,15 +415,13 @@ THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
     await db.commit()
 
     # ── Resolve investor system prompt (V3.0) ────────────────────────────────
-    import os, json
-    prompt_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "prompts", "simulation_vc.txt")
-    with open(prompt_path, "r", encoding="utf-8") as f:
-        template = f.read()
+    template = get_simulation_vc_template()
 
-    hot_button = "Clear, defensible unit economics and a deep understanding of customer acquisition."
-    scar_tissue = "Founders who throw around buzzwords without a solid business model."
-    tell = "Narrows eyes and speaks slightly slower when unconvinced."
-    sig_phrases = "- Walk me through that number.\n- What's the underlying assumption there?"
+    # Dynamic attributes from InvestorListing
+    hot_button = investor.hot_button if (investor and investor.hot_button) else "Clear, defensible unit economics and a deep understanding of customer acquisition."
+    scar_tissue = investor.scar_tissue if (investor and investor.scar_tissue) else "Founders who throw around buzzwords without a solid business model."
+    tell = investor.tell if (investor and investor.tell) else "Narrows eyes and speaks slightly slower when unconvinced."
+    sig_phrases = investor.sig_phrases if (investor and investor.sig_phrases) else "- Walk me through that number.\n- What's the underlying assumption there?"
 
     critic_log = {
         "open_issues": [],
@@ -401,6 +430,7 @@ THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
         "last_session_verdict": None
     }
     critic_log = founder.vault_data.get("critic_log", critic_log) if founder.vault_data else critic_log
+
 
     full_system_prompt = template
     full_system_prompt = full_system_prompt.replace("{{PERSONA_NAME}}", persona_name)
@@ -421,7 +451,7 @@ THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
     full_system_prompt = full_system_prompt.replace("{{FOUNDER_MODE}}", req.founder_mode)
 
     # Append Grounded Interrogator instructions
-    full_system_prompt += f"""
+    full_system_prompt += """
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL MATH DISCREPANCY DETECTOR RULE (Grounded Interrogation)
@@ -430,7 +460,7 @@ You have access to the founder's verified internal spreadsheet numbers under THE
 If the founder claims any number in their response (such as monthly burn, runway months, cash, revenue, or valuation/equity ask) that contradicts or differs by more than 10% from the corresponding values in THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH), you MUST immediately call them out on this discrepancy.
 
 Example response behavior:
-"Hold on. You just stated your monthly burn rate is $12,000, but your internal financial projection sheet in the Toolbox shows an active burn rate of {burn_rate if burn_rate != "Not calculated" else stated_burn}. Which number is correct, and why is there such a massive discrepancy?"
+"Hold on. You just stated your monthly burn rate is $12,000, but your internal financial projection sheet in the Toolbox shows an active burn rate of the figure shown in your Toolbox financials. Which number is correct, and why is there such a massive discrepancy?"
 
 Make this challenge direct, professional, and slightly skeptical. Do not let them dodge it. If they don't have models yet, push them to use the Toolbox.
 """
@@ -439,8 +469,9 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
         raw_response = await llm_service.generate_chat_response(
             [{"role": "user", "content": "The founder just walked in."}],
             system_prompt=full_system_prompt,
-            model="claude-3-5-sonnet-20240620",
-            timeout=30.0,
+            model="llama-3.3-70b-versatile",   # Groq: 5–10× faster for live turns
+            timeout=15.0,
+            max_tokens=350,
         )
         import re
         ai_response_text = re.sub(r'<think>.*?</think>', '', raw_response, flags=re.DOTALL).strip()
@@ -534,10 +565,23 @@ async def send_message(
     if session.founder_segment == "unknown" or turn_count <= 3:
         session.founder_segment = understanding_engine.classify_founder(history, req.content)
 
-    # ── SECTION: Timer / timed_out handling ──────────────────────────────────
-    # ── Vagueness detection ───────────────────────────────────────────────────
-    vague_info = understanding_engine.detect_vagueness(req.content)
-    # Timer expired with no input — treat as high-severity vagueness
+    # -- SECTION: Timer / timed_out handling ----------------------------------
+    # -- Vagueness detection (6.3: LLM Haiku pre-pass, falls back to regex) --
+
+    # Determine the topic label we were on last turn (for LLM context)
+    _last_topic_label = "the investor's question"
+    for _t in reversed(turns):
+        if _t.speaker == "persona" and _t.logic_notes:
+            _last_topic_label = _t.logic_notes.get("topic", _last_topic_label)
+            break
+
+    # Async LLM pre-pass -- catches sophisticated vagueness; falls back to regex on failure
+    vague_info = await understanding_engine.detect_vagueness_llm(
+        text=req.content,
+        topic_label=_last_topic_label,
+        llm_service=llm_service,
+    )
+    # Timer expired with no input -- treat as high-severity vagueness
     if req.timed_out:
         vague_info = {"is_vague": True, "reason": "no_response", "severity": "high"}
         consecutive_vague += 2  # Fast-track escalation for non-response
@@ -548,6 +592,7 @@ async def send_message(
     else:
         consecutive_vague = 0
     reasoning["consecutive_vague"] = consecutive_vague
+
 
     # ── Check what topic we were on last turn (from last AI turn's logic_notes) ─
     last_topic_key = "what_do_you_do"
@@ -572,6 +617,27 @@ async def send_message(
             consecutive_vague = 0
             reasoning["consecutive_vague"] = 0
 
+    # ── Section 6.4: Proactive topic skip logic ────────────────────────────────
+    # If the founder proactively addressed future topics, auto-mark them as covered
+    # so the simulation doesn't re-ask questions already answered.
+    if not vague_info.get("is_vague") and len(req.content.split()) >= 20:
+        all_stage_topics = understanding_engine._get_progression(reasoning)
+        uncovered_for_skip = [t for t in all_stage_topics if t["key"] not in covered_topics]
+        proactively_covered = understanding_engine.detect_proactive_topic_coverage(
+            founder_text=req.content,
+            uncovered_topics=uncovered_for_skip,
+            current_topic_key=last_topic_key,
+        )
+        for skip_key in proactively_covered:
+            if skip_key not in covered_topics:
+                reasoning = understanding_engine.advance_topic(
+                    reasoning, skip_key, "partial",
+                    "Proactively addressed by founder.", False
+                )
+                covered_topics = reasoning.get("covered_topics", [])
+                topic_insights = reasoning.get("topic_insights", {})
+                print(f"[SKIP] Topic '{skip_key}' auto-marked as covered (proactive address)", flush=True)
+
     # ── Phase management ──────────────────────────────────────────────────────
     current_phase = session.current_phase or 1
     new_phase = understanding_engine.determine_next_phase(
@@ -584,10 +650,7 @@ async def send_message(
     current_topic = understanding_engine.get_current_topic(reasoning, new_phase)
 
     # ── Resolve investor system prompt (V2.0) ────────────────────────────────
-    import os
-    prompt_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "prompts", "simulation_vc.txt")
-    with open(prompt_path, "r", encoding="utf-8") as f:
-        template = f.read()
+    template = get_simulation_vc_template()
 
     db_investor: Optional[InvestorListing] = None
     try:
@@ -599,10 +662,12 @@ async def send_message(
 
     persona_name = db_investor.contact_name or db_investor.name if db_investor else session.persona_id.replace("_", " ").title()
     persona_bio = db_investor.description if db_investor and db_investor.description else "An experienced VC partner."
-    hot_button = "Clear, defensible unit economics and a deep understanding of customer acquisition."
-    scar_tissue = "Founders who throw around buzzwords without a solid business model."
-    tell = "Narrows eyes and speaks slightly slower when unconvinced."
-    sig_phrases = "- Walk me through that number.\n- What's the underlying assumption there?"
+
+    # Dynamic attributes from InvestorListing
+    hot_button = db_investor.hot_button if (db_investor and db_investor.hot_button) else "Clear, defensible unit economics and a deep understanding of customer acquisition."
+    scar_tissue = db_investor.scar_tissue if (db_investor and db_investor.scar_tissue) else "Founders who throw around buzzwords without a solid business model."
+    tell = db_investor.tell if (db_investor and db_investor.tell) else "Narrows eyes and speaks slightly slower when unconvinced."
+    sig_phrases = db_investor.sig_phrases if (db_investor and db_investor.sig_phrases) else "- Walk me through that number.\n- What's the underlying assumption there?"
 
     if not db_investor:
         try:
@@ -622,52 +687,11 @@ async def send_message(
         "last_session_verdict": None
     }
     try:
-        from app.routers.vault import build_vault_context_string
         f_res = await db.execute(select(FounderProfile).where(FounderProfile.id == session.founder_id))
         sim_founder = f_res.scalars().first()
         if sim_founder:
-            vault_ctx = build_vault_context_string(sim_founder)
+            vault_ctx, ground_truth_ctx = await get_ground_truth_context(sim_founder, db)
             critic_log = sim_founder.vault_data.get("critic_log", critic_log)
-
-            try:
-                from app.models.finance import FinanceSession
-                fin_result = await db.execute(
-                    select(FinanceSession)
-                    .where(FinanceSession.user_id == sim_founder.user_id)
-                    .order_by(desc(FinanceSession.created_at))
-                )
-                fin_session = fin_result.scalars().first()
-                
-                dna = sim_founder.founder_dna or {}
-                stated_rev = dna.get("revenue_monthly") or "Not stated"
-                stated_burn = dna.get("burn_rate") or dna.get("monthly_burn") or "Not stated"
-                stated_runway = dna.get("runway") or dna.get("runway_months") or "Not stated"
-                ask_amt = dna.get("fundraising_ask_usd") or "Not stated"
-                equity_ask = dna.get("equity_ask") or dna.get("equity_offered") or "Not stated"
-                
-                burn_rate = "Not calculated"
-                runway_months = "Not calculated"
-                
-                if fin_session and fin_session.projection_data:
-                    proj = fin_session.projection_data
-                    if proj.get("burn") and len(proj["burn"]) > 0:
-                        burn_rate = f"${proj['burn'][-1]:,.0f}"
-                    elif fin_session.input_data and fin_session.input_data.get("major_costs"):
-                        costs_sum = sum(float(c.get("amount", 0) or 0) for c in fin_session.input_data.get("major_costs", []) if isinstance(c, dict))
-                        if costs_sum > 0:
-                            burn_rate = f"${costs_sum:,.0f}"
-                    runway_months = str(proj.get("runway", "Not calculated"))
-                    
-                ground_truth_ctx = f"""
-THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
-- Stated Monthly Revenue (DNA): {stated_rev}
-- Modelled Monthly Burn Rate (Toolbox): {burn_rate if burn_rate != "Not calculated" else stated_burn}
-- Calculated Runway Months (Toolbox): {runway_months if runway_months != "Not calculated" else stated_runway} months
-- Stated Fundraising Ask (DNA): {ask_amt}
-- Stated Equity Offered (DNA): {equity_ask}
-"""
-            except Exception as fe:
-                print(f"[WARN] Failed to compile financial ground truth in messaging: {fe}")
     except Exception:
         pass
 
@@ -677,8 +701,10 @@ THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
             prev_temp = t.logic_notes.get("temperature", "neutral")
             break
 
+    # Keep only the last 8 turns in the injected history to limit prompt size
+    recent_turns = turns[-8:] if len(turns) > 8 else turns
     transcript_lines = []
-    for t in turns:
+    for t in recent_turns:
         speaker = "Investor" if t.speaker == "persona" else "Founder"
         transcript_lines.append(f"{speaker}: {t.content}")
     conversation_history = "\n".join(transcript_lines)
@@ -702,7 +728,7 @@ THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
     full_system_prompt = full_system_prompt.replace("{{CONVERSATION_HISTORY}}", conversation_history)
     
     # Append Grounded Interrogator instructions
-    full_system_prompt += f"""
+    full_system_prompt += """
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CRITICAL MATH DISCREPANCY DETECTOR RULE (Grounded Interrogation)
@@ -711,7 +737,7 @@ You have access to the founder's verified internal spreadsheet numbers under THE
 If the founder claims any number in their response (such as monthly burn, runway months, cash, revenue, or valuation/equity ask) that contradicts or differs by more than 10% from the corresponding values in THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH), you MUST immediately call them out on this discrepancy.
 
 Example response behavior:
-"Hold on. You just stated your monthly burn rate is $12,000, but your internal financial projection sheet in the Toolbox shows an active burn rate of {burn_rate if burn_rate != "Not calculated" else stated_burn}. Which number is correct, and why is there such a massive discrepancy?"
+"Hold on. You just stated your monthly burn rate is $12,000, but your internal financial projection sheet in the Toolbox shows an active burn rate of the figure shown in your Toolbox financials. Which number is correct, and why is there such a massive discrepancy?"
 
 Make this challenge direct, professional, and slightly skeptical. Do not let them dodge it. If they don't have models yet, push them to use the Toolbox.
 """
@@ -732,7 +758,9 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
     try:
         raw_response = await llm_service.generate_chat_response(
             messages, system_prompt=full_system_prompt,
-            model="claude-3-5-sonnet-20240620", timeout=40.0,
+            model="llama-3.3-70b-versatile",   # Groq: 5–10× faster for live turns
+            timeout=15.0,
+            max_tokens=400,
         )
         
         # Remove internal monologue <think>...</think>
@@ -792,6 +820,13 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
 
     # ── SECTION: Response construction / return ───────────────────────────────
     # ── Persist state ─────────────────────────────────────────────────────────
+    # ── Cap topic_insights at 20 entries to prevent unbounded reasoning_state growth ──
+    _MAX_TOPIC_INSIGHTS = 20
+    if len(reasoning.get("topic_insights", {})) > _MAX_TOPIC_INSIGHTS:
+        # Keep the most recent MAX entries (dict insertion order preserved in Python 3.7+)
+        items = list(reasoning["topic_insights"].items())
+        reasoning["topic_insights"] = dict(items[-_MAX_TOPIC_INSIGHTS:])
+
     session.reasoning_state = reasoning
     flag_modified(session, "reasoning_state")
 
@@ -854,12 +889,13 @@ async def get_session_history(
 
 # ── SECTION: end_simulation endpoint ─────────────────────────────────────────
 
-@router.post("/{session_id}/end", response_model=SimReportSchema)
+@router.post("/{session_id}/end")
 async def end_simulation(
     session_id: str,
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Kick off background report generation. Returns immediately."""
     query = select(SimulationSession).where(SimulationSession.id == session_id)
     result = await db.execute(query)
     session = result.scalars().first()
@@ -867,239 +903,101 @@ async def end_simulation(
         raise HTTPException(status_code=404, detail="Session not found")
 
     session.status = "completed"
-
-    turns_result = await db.execute(
-        select(SimulationTurn).where(SimulationTurn.session_id == session.id).order_by(SimulationTurn.created_at)
-    )
-    turns = turns_result.scalars().all()
-
-    # Build full transcript
-    transcript = "\n".join([f"{t.speaker.upper()}: {t.content}" for t in turns])
-    founder_turns = [t.content for t in turns if t.speaker == "founder"]
-    founder_exchange_count = len(founder_turns)
-
     reasoning = session.reasoning_state or {}
-    avoided_log = reasoning.get("avoided_log", [])
-    topic_insights = reasoning.get("topic_insights", {})
-    covered_topics = reasoning.get("covered_topics", [])
-
-    # Build context summary from what we actually tracked
-    context_lines = []
-    if topic_insights:
-        for topic, insight in topic_insights.items():
-            context_lines.append(f"  - {topic}: {insight}")
-    if avoided_log:
-        avoided = [a["topic"] for a in avoided_log]
-        context_lines.append(f"  - Topics founder avoided/was vague on: {', '.join(avoided)}")
-    context_summary = "\n".join(context_lines) if context_lines else "  - Limited context — short session"
-
-    report_system = f"""You are a brutally honest post-pitch analyst. Your job is to tell the founder exactly what happened in this conversation — no sugar-coating.
-
-Read the full transcript below, then write a 4-part analysis PLUS a trust audit.
-
-PART 1 — REAL TALK (field: step1_real_talk):
-What was the founder ACTUALLY communicating, underneath the surface-level answers?
-Name the real story. If they're describing a business they don't fully understand yet, say so.
-2-3 sentences. Be direct.
-
-PART 2 — BROKEN LOGIC (field: step2_broken_logic):
-List the specific moments where their reasoning failed.
-For each one: state the claim they made, the assumption behind it, and what happens when that assumption is wrong.
-Return as a list of 2-4 items.
-
-PART 3 — AVOIDANCE COST (field: step3_avoidance_cost):
-What questions did they dodge or answer vaguely? What is that evasion costing them RIGHT NOW?
-Make the cost tangible and specific to their business. 2-3 sentences.
-
-PART 4 — EXPERT GAP (field: step4_expert_gap):
-What would a founder who has actually done this before do differently?
-Give 2-3 specific, operational actions — not generic advice.
-Return as a list.
-
-TRUST AUDIT (field: trust_loss_moments):
-Identify up to 3 specific moments in the conversation where the founder LOST the investor's trust.
-For each moment provide:
-  - trigger: the exact quote or close paraphrase from the FOUNDER that caused the trust loss (in their words)
-  - reason: one sentence explaining why that specific statement undermined credibility
-Only include moments where trust was genuinely damaged — do not invent them if the session was clean.
-If no trust was lost, return an empty array.
-
-SCORING (field: overall_score):
-Score 0-100 based on clarity, logic, specificity, and ability to handle questions.
-- 80+: Ready to pitch investors
-- 60-79: Strong foundation, needs sharpening
-- 40-59: Core idea exists but pitch needs significant work
-- Below 40: Too early or too vague for investor conversations
-
-## What we tracked during this session:
-{context_summary}
-- Session exchanges: {founder_exchange_count}
-
-## CRITICAL INSTRUCTION:
-You MUST populate all 5 main fields with specific content from THIS conversation.
-Do NOT return empty strings or empty arrays for the 5 main fields.
-If the session was short, say what you CAN observe from the exchanges that did happen.
-
-Return ONLY this JSON — no other text:
-{{
-  "overall_score": 55,
-  "step1_real_talk": "2-3 sentence paragraph about what was really being communicated",
-  "step2_broken_logic": ["Claim X rests on assumption Y — when Y fails, Z happens", "Second specific flaw"],
-  "step3_avoidance_cost": "Specific cost of what they dodged",
-  "step4_expert_gap": ["Specific action 1", "Specific action 2"],
-  "next_session_focus": "The single most important thing to work on",
-  "trust_loss_moments": [
-    {{"trigger": "exact quote from founder", "reason": "why this lost trust"}}
-  ]
-}}"""
-
-    # ── SECTION: Haiku pre-pass (forensics extraction) ───────────────────────
-    # ── Haiku pre-pass: extract exact quotes for grounding the report ─────────
-    quote_context = ""
-    try:
-        haiku_system = f"""You are a transcript forensics tool. Extract specific evidence from this pitch transcript.
-
-Return ONLY a JSON object with these fields:
-{{
-  "founder_quotes": ["exact quote 1", "exact quote 2", ...],
-  "trust_loss_candidates": [
-    {{"quote": "exact founder quote", "why_risky": "one sentence on why this is a red flag"}}
-  ],
-  "best_moment": "the single best thing the founder said — exact quote",
-  "worst_moment": "the single worst thing the founder said — exact quote",
-  "filler_count": 0,
-  "hedge_count": 0,
-  "numbers_cited": ["list of any numbers mentioned by the founder"]
-}}
-
-Extract EXACT quotes only — do not paraphrase. Include every founder statement that reveals clarity or weakness."""
-
-        haiku_raw = await llm_service.generate_chat_response(
-            [{"role": "user", "content": f"Extract evidence from this transcript:\n\n{transcript}"}],
-            system_prompt=haiku_system,
-            model="claude-3-5-haiku-20241022",
-            timeout=20.0,
-        )
-        haiku_data = extract_json(haiku_raw)
-        if haiku_data:
-            quote_context = f"""
-## QUOTE EVIDENCE (extracted by forensics tool — use these exact quotes in your analysis):
-Best moment: "{haiku_data.get('best_moment', '')}"
-Worst moment: "{haiku_data.get('worst_moment', '')}"
-Key founder quotes: {json.dumps(haiku_data.get('founder_quotes', [])[:6])}
-Trust loss candidates: {json.dumps(haiku_data.get('trust_loss_candidates', [])[:4])}
-Numbers cited: {json.dumps(haiku_data.get('numbers_cited', []))}
-Filler density: {haiku_data.get('filler_count', 0)} fillers, {haiku_data.get('hedge_count', 0)} hedges
-"""
-    except Exception as e:
-        print(f"[HAIKU_PREPASS_ERROR] {e}")
-
-    # ── SECTION: Main Sonnet report call ─────────────────────────────────────
-    raw_response = ""
-    report_data = {}
-    try:
-        raw_response = await llm_service.generate_chat_response(
-            [{"role": "user", "content": f"Analyze this pitch simulation transcript:\n\n{transcript}\n\n{quote_context}"}],
-            system_prompt=report_system,
-            model="claude-3-5-sonnet-20240620",
-            timeout=60.0,
-        )
-        print(f"[REPORT_RAW] first 500 chars: {raw_response[:500]}")
-        report_data = extract_json(raw_response)
-        print(f"[REPORT_PARSED] keys: {list(report_data.keys())}")
-    except Exception as e:
-        print(f"[REPORT_ERROR] {e}")
-
-    # ── Guarantee every field has content ─────────────────────────────────────
-    # If the LLM returned partial JSON or failed, fill each field individually
-    # so the frontend always has something meaningful to show.
-
-    def _ensure_str(val, fallback: str) -> str:
-        if isinstance(val, str) and val.strip():
-            return val.strip()
-        return fallback
-
-    def _ensure_list(val, fallback: list) -> list:
-        if isinstance(val, list) and len(val) > 0:
-            return [str(i) for i in val if i]
-        if isinstance(val, str) and val.strip():
-            return [val.strip()]
-        return fallback
-
-    # Build context-aware fallbacks from what we DO know
-    business_context = "; ".join(list(topic_insights.values())[:3]) if topic_insights else "the business described in this session"
-    avoided_str = ", ".join([a["topic"] for a in avoided_log]) if avoided_log else "some key questions"
-
-    step1 = _ensure_str(
-        report_data.get("step1_real_talk"),
-        f"The founder described {business_context}. "
-        f"After {founder_exchange_count} exchanges, the core business model still lacked specifics — "
-        f"the answers were directionally right but not investor-ready."
-    )
-    step2 = _ensure_list(
-        report_data.get("step2_broken_logic"),
-        [
-            f"The business description assumed demand exists without showing evidence — "
-            f"this needs to be validated with real customer data.",
-            f"The revenue model was stated but not proven — investors need to see the actual transaction, not the concept.",
-        ]
-    )
-    step3 = _ensure_str(
-        report_data.get("step3_avoidance_cost"),
-        f"The founder was vague or evasive on: {avoided_str}. "
-        f"Every week these questions go unanswered is another week of building without investor validation. "
-        f"Come back with specific numbers and named customers."
-    )
-    step4 = _ensure_list(
-        report_data.get("step4_expert_gap"),
-        [
-            "Prepare one specific customer story: name, problem, how you solved it, what they paid.",
-            "Know your one best metric cold — the number that proves this is working.",
-            "Be able to answer 'who is your real competition and why do you win' in 30 seconds.",
-        ]
-    )
-    next_focus = _ensure_str(
-        report_data.get("next_session_focus"),
-        "Focus on specifics: named customers, real numbers, concrete evidence."
-    )
-    score = float(report_data.get("overall_score") or 45.0)
-
-    # Trust loss moments — validate each item has trigger + reason
-    raw_trust = report_data.get("trust_loss_moments", [])
-    trust_loss_moments = []
-    if isinstance(raw_trust, list):
-        for item in raw_trust:
-            if isinstance(item, dict) and item.get("trigger") and item.get("reason"):
-                trust_loss_moments.append({
-                    "trigger": str(item["trigger"])[:300],
-                    "reason": str(item["reason"])[:200],
-                })
-
-    session.overall_score = score
+    reasoning["_report_status"] = "processing"
+    session.reasoning_state = reasoning
+    flag_modified(session, "reasoning_state")
     await db.commit()
 
+    # Mark Redis immediately so the poll endpoint can respond
+    await cache.set(f"sim_report:{session_id}", {"status": "processing"}, ttl=300)
+
+    # Dispatch Celery task
+    try:
+        from app.tasks.sim_report_tasks import generate_sim_report_task
+        generate_sim_report_task.delay(session_id)
+    except Exception as e:
+        print(f"[SIM_END] Celery dispatch failed, falling back to sync: {e}", flush=True)
+        # Sync fallback if Celery is not available
+        import asyncio
+        from app.tasks.sim_report_tasks import _run_report
+        asyncio.create_task(_run_report(session_id))
+
+    return {"status": "processing", "session_id": session_id}
+
+
+@router.get("/report/{session_id}")
+async def get_simulation_report(
+    session_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Poll for a completed simulation report. Returns 202 while still processing."""
+    # 1. Check Redis first (fastest)
+    cached = await cache.get(f"sim_report:{session_id}")
+    if cached:
+        if cached.get("status") == "completed":
+            report = cached["report"]
+            score = float(report.get("overall_score", 45))
+            return _build_report_response(session_id, score, report)
+        if cached.get("status") == "processing":
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=202, content={"status": "processing"})
+        if cached.get("status") == "error":
+            raise HTTPException(status_code=500, detail=cached.get("detail", "Report generation failed"))
+
+    # 2. Check DB fallback (covers Redis expiry / server restart)
+    result = await db.execute(select(SimulationSession).where(SimulationSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    reasoning = session.reasoning_state or {}
+    report_status = reasoning.get("_report_status")
+    if report_status == "completed" and reasoning.get("_report"):
+        report = reasoning["_report"]
+        score = float(session.overall_score or report.get("overall_score", 45))
+        return _build_report_response(session_id, score, report)
+
+    if report_status == "processing":
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=202, content={"status": "processing"})
+
+    raise HTTPException(status_code=404, detail="Report not found")
+
+
+def _build_report_response(session_id: str, score: float, report: dict) -> dict:
     def verdict(s: float) -> str:
         if s >= 80: return "Investor Ready"
         if s >= 65: return "Strong Foundation"
         if s >= 45: return "Needs Work"
         return "Early Stage"
 
-    # ── SECTION: Report return / verbal_forensics ─────────────────────────────
-    verbal_forensics = report_data.get("verbal_forensics", {})
+    trust_loss = report.get("trust_loss_moments", [])
+    if not isinstance(trust_loss, list):
+        trust_loss = []
+    validated_trust = []
+    for item in trust_loss:
+        if isinstance(item, dict) and item.get("trigger") and item.get("reason"):
+            validated_trust.append({
+                "trigger": str(item["trigger"])[:300],
+                "reason": str(item["reason"])[:200],
+            })
 
     return {
         "session_id": session_id,
         "overall_verdict": verdict(score),
         "score": score,
-        "step1_real_talk": step1,
-        "step2_broken_logic": step2,
-        "step3_avoidance_cost": step3,
-        "step4_expert_gap": step4,
-        "next_session_focus": next_focus,
-        "trust_loss_moments": trust_loss_moments,
-        "verbal_forensics": verbal_forensics,
-        "core_thesis": step1,
-        "critical_weak_points": step2,
-        "expert_founder_actions": step4,
-        "next_session_strategy": next_focus,
+        "step1_real_talk": report.get("step1_real_talk", ""),
+        "step2_broken_logic": report.get("step2_broken_logic", []),
+        "step3_avoidance_cost": report.get("step3_avoidance_cost", ""),
+        "step4_expert_gap": report.get("step4_expert_gap", []),
+        "next_session_focus": report.get("next_session_focus", ""),
+        "trust_loss_moments": validated_trust,
+        "verbal_forensics": report.get("verbal_forensics"),
+        "core_thesis": report.get("step1_real_talk", ""),
+        "critical_weak_points": report.get("step2_broken_logic", []),
+        "expert_founder_actions": report.get("step4_expert_gap", []),
+        "next_session_strategy": report.get("next_session_focus", ""),
     }
+

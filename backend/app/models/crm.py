@@ -61,3 +61,41 @@ class FounderICP(Base):
     max_check_size = Column(Float, nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class CRMInvestorInteraction(Base):
+    __tablename__ = "crm_investor_interactions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    entry_id = Column(UUID(as_uuid=True), ForeignKey("crm_investor_entries.id", ondelete="CASCADE"), index=True)
+    interaction_type = Column(String, nullable=False) # e.g., call, email, linkedin, meeting
+    interaction_date = Column(DateTime(timezone=True), server_default=text("now()"))
+    notes = Column(Text, nullable=True)
+    next_follow_up = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class CRMOutreachTemplate(Base):
+    __tablename__ = "crm_outreach_templates"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    founder_id = Column(UUID(as_uuid=True), ForeignKey("founder_profiles.id", ondelete="CASCADE"), index=True)
+    name = Column(String, nullable=False)
+    channel = Column(String, nullable=False) # email, linkedin
+    subject = Column(String, nullable=True)
+    body = Column(Text, nullable=False)
+    variables = Column(JSONB, server_default="{}")
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class InvestorConnection(Base):
+    __tablename__ = "investor_connections"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    investor_listing_id = Column(UUID(as_uuid=True), ForeignKey("investor_listings.id", ondelete="CASCADE"), index=True)
+    advisor_id = Column(UUID(as_uuid=True), ForeignKey("advisor_profiles.id", ondelete="CASCADE"), nullable=True, index=True)
+    founder_id = Column(UUID(as_uuid=True), ForeignKey("founder_profiles.id", ondelete="CASCADE"), nullable=True, index=True)
+    connection_strength = Column(String, default="medium") # strong, medium, weak
+    context = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+

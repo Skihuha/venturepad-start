@@ -12,16 +12,18 @@ from .advisor_application import AdvisorApplication
 from .credits import UserCredits, CreditTransaction
 from .articles import Article, ArticleLike
 from .analytics import UserSession, PageVisit
-from .vault import VaultFile, VaultAccessGrant
+from .vault import VaultFile, VaultAccessGrant, DataRoomShare, DataRoomView
 from .group_sessions import GroupSession, GroupSessionAttendee
 from .referral import ReferralCode, Referral
-from .crm import CRMInvestorEntry, CRMCustomStage, FounderICP
+from .crm import CRMInvestorEntry, CRMCustomStage, FounderICP, CRMInvestorInteraction, CRMOutreachTemplate, InvestorConnection
 from .finance import FinanceSession, FinanceTurn
 from .specialized_agents import SpecializedAgentSession, SpecializedAgentTurn
 from .chat import ChatConversation, ChatMessage, KnowledgeChunk
 from .testimonial import Testimonial
 from .networking_event import NetworkingEvent
 from .accelerator import Organization, Cohort, CohortMember
+from .skills import Skill
+from .fundraising import FundraisingRound, PlaybookProgress, OutreachPerformance
 
 # Expose all models for Alembic base
 __all__ = [
@@ -39,14 +41,17 @@ __all__ = [
     "UserCredits", "CreditTransaction",
     "Article", "ArticleLike",
     "UserSession", "PageVisit",
-    "VaultFile", "VaultAccessGrant",
+    "VaultFile", "VaultAccessGrant", "DataRoomShare", "DataRoomView",
     "GroupSession", "GroupSessionAttendee",
     "ReferralCode", "Referral",
-    "CRMInvestorEntry", "CRMCustomStage", "FounderICP",
+    "CRMInvestorEntry", "CRMCustomStage", "FounderICP", "CRMInvestorInteraction", "CRMOutreachTemplate", "InvestorConnection",
     "FinanceSession", "FinanceTurn",
     "SpecializedAgentSession", "SpecializedAgentTurn",
     "ChatConversation", "ChatMessage", "KnowledgeChunk",
     "Testimonial",
     "NetworkingEvent",
     "Organization", "Cohort", "CohortMember",
+    "Skill",
+    "FundraisingRound", "PlaybookProgress", "OutreachPerformance",
 ]
+

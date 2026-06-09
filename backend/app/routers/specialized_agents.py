@@ -213,7 +213,7 @@ async def send_agent_message(
         raw_response = await llm_service.generate_chat_response(
             messages,
             system_prompt=system_prompt,
-            model="claude-3-5-sonnet-20240620"
+            model="claude-sonnet-4-5"
         )
         data = extract_json(raw_response)
         

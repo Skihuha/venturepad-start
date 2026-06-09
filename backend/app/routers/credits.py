@@ -35,7 +35,6 @@ from app.auth import get_current_user
 from app.config import settings
 from app.database import get_db
 from app.models.credits import CreditTransaction, UserCredits
-from app.services.mpesa_service import mpesa_service
 from app.limiter import limiter
 
 router = APIRouter()
@@ -347,46 +346,10 @@ async def purchase_custom_credits(
             raise HTTPException(status_code=500, detail=f"Card payment setup failed: {str(e)}")
 
     elif req.payment_method == "mpesa":
-        if not req.phone_number:
-            raise HTTPException(status_code=400, detail="Phone number is required for M-Pesa checkout.")
-
-        # Convert to KES (1 USD = 130 KES)
-        base_kes = round(req.amount_usd * 130, 2)
-        # M-Pesa transfer fee: 2%
-        processing_fee_kes = round(base_kes * 0.02, 2)
-        total_charged_kes = int(base_kes + processing_fee_kes)
-
-        try:
-            response = await mpesa_service.stk_push(
-                phone_number=req.phone_number,
-                amount=total_charged_kes,
-                account_ref=f"VPC-{user_id[:8]}",
-                transaction_desc=f"VP Refill {credits} Credits"
-            )
-            checkout_id = response.get("CheckoutRequestID")
-
-            tx = CreditTransaction(
-                id=uuid.uuid4(),
-                user_id=uuid.UUID(user_id),
-                amount=0,
-                description=f"M-Pesa Pending: {credits} credits (Custom Refill)",
-                feature="purchase_pending",
-                mpesa_checkout_id=checkout_id
-            )
-            db.add(tx)
-            await db.commit()
-
-            return {
-                "status": "pending",
-                "checkout_id": checkout_id,
-                "credits": credits,
-                "total_charged_kes": total_charged_kes,
-                "message": "STK Push initiated. Please complete on your mobile device."
-            }
-        except Exception as e:
-            if isinstance(e, HTTPException):
-                raise e
-            raise HTTPException(status_code=500, detail=f"M-Pesa custom refill failed: {str(e)}")
+        raise HTTPException(
+            status_code=400,
+            detail="M-Pesa payment method is no longer supported. Please use Card payment."
+        )
 
     else:
         raise HTTPException(status_code=400, detail="Invalid payment method. Use 'card' or 'mpesa'.")
@@ -404,44 +367,10 @@ async def purchase_credits_mpesa(
     """
     Initialize an M-Pesa STK Push for a credit pack.
     """
-    pack = next((p for p in CREDIT_PACKS if p["id"] == req.pack_id), None)
-    if not pack:
-        raise HTTPException(status_code=400, detail="Invalid pack ID")
-
-    user_id = current_user.get("id")
-    
-    try:
-        # Initiation
-        response = await mpesa_service.stk_push(
-            phone_number=req.phone_number,
-            amount=pack["price_kes"],
-            account_ref=f"VPC-{user_id[:8]}",
-            transaction_desc=f"VPCredits {pack['name']} Pack"
-        )
-        
-        checkout_id = response.get("CheckoutRequestID")
-        
-        # Create a "pending" transaction record (amount 0 for now, or just track it)
-        # Actually, we can't easily track user_id in the callback without storing it here.
-        tx = CreditTransaction(
-            id=uuid.uuid4(),
-            user_id=uuid.UUID(user_id),
-            amount=0, # 0 until confirmed
-            description=f"M-Pesa Pending: {pack['credits']} credits ({pack['name']} pack)",
-            feature="purchase_pending",
-            mpesa_checkout_id=checkout_id
-        )
-        db.add(tx)
-        await db.commit()
-        
-        return {
-            "status": "pending",
-            "checkout_id": checkout_id,
-            "message": "STK Push initiated. Please check your phone."
-        }
-    except Exception as e:
-        if isinstance(e, HTTPException): raise e
-        raise HTTPException(status_code=500, detail=f"M-Pesa initiation failed: {str(e)}")
+    raise HTTPException(
+        status_code=400,
+        detail="M-Pesa payment method is no longer supported. Please use Card payment."
+    )
 
 
 @router.post("/webhook")
@@ -524,121 +453,9 @@ async def mpesa_webhook(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    M-Pesa callback — called by Safaricom after an STK Push.
-    Handles both unified credits refills and direct advisor job payments.
+    M-Pesa callback — deprecated.
     """
-    try:
-        data = await request.json()
-    except Exception:
-        return {"ResultCode": 1, "ResultDesc": "Invalid JSON"}
-
-    stk_callback = data.get("Body", {}).get("stkCallback", {})
-    result_code = stk_callback.get("ResultCode")
-    checkout_id = stk_callback.get("CheckoutRequestID")
-    
-    if result_code == 0:
-        # Success!
-        # 1. Find if it's a pending Credit Refill
-        result = await db.execute(
-            select(CreditTransaction).where(CreditTransaction.mpesa_checkout_id == checkout_id)
-        )
-        tx = result.scalars().first()
-        
-        if tx and tx.amount == 0:
-            import re
-            match = re.search(r"(\d+) credits", tx.description)
-            credits = int(match.group(1)) if match else 0
-            
-            if credits > 0:
-                tx.amount = credits
-                tx.description = tx.description.replace("M-Pesa Pending:", "M-Pesa Purchased:")
-                tx.feature = "purchase"
-                
-                # Update balance
-                record = await get_or_create_balance(str(tx.user_id), db)
-                record.balance += credits
-                
-                await db.commit()
-                print(f"[MPESA SUCCESS] Credited {credits} credits to user {tx.user_id}")
-        else:
-            # 2. Find if it's a pending Advisor Job Payment
-            from app.models.advisor import AdvisorTransaction, AdvisorRequest, AdvisorProfile
-            from app.models.users import User, FounderProfile
-            from app.services.resend_service import send_advisor_payment_confirmed_email
-            import asyncio
-
-            adv_result = await db.execute(
-                select(AdvisorTransaction).where(AdvisorTransaction.mpesa_checkout_id == checkout_id)
-            )
-            adv_tx = adv_result.scalars().first()
-            if adv_tx and adv_tx.status == "pending":
-                adv_tx.status = "held"
-                
-                job_result = await db.execute(
-                    select(AdvisorRequest).where(AdvisorRequest.id == adv_tx.request_id)
-                )
-                job = job_result.scalars().first()
-                if job:
-                    job.status = "accepted"
-                    
-                    # Fetch advisor profile & user details
-                    advisor_res = await db.execute(
-                        select(AdvisorProfile).where(AdvisorProfile.id == job.advisor_id)
-                    )
-                    advisor_profile = advisor_res.scalars().first()
-                    
-                    adv_user = None
-                    if advisor_profile:
-                        adv_user_res = await db.execute(
-                            select(User).where(User.id == advisor_profile.user_id)
-                        )
-                        adv_user = adv_user_res.scalars().first()
-                    
-                    # Fetch founder user details
-                    founder_res = await db.execute(
-                        select(FounderProfile).where(FounderProfile.id == job.founder_id)
-                    )
-                    fp = founder_res.scalars().first()
-                    founder_name = fp.full_name if fp else "Founder"
-                    
-                    if advisor_profile and adv_user and adv_user.email:
-                        try:
-                            asyncio.create_task(send_advisor_payment_confirmed_email(
-                                advisor_email=adv_user.email,
-                                advisor_name=advisor_profile.full_name or "Advisor",
-                                founder_name=founder_name,
-                                service_type=job.service_type or "Review",
-                                job_id=str(job.id),
-                                price_usd=float(adv_tx.amount_usd or 0.0),
-                            ))
-                        except Exception as ex:
-                            print(f"[WARN] Failed to send SMTP clearing email: {ex}")
-                
-                await db.commit()
-                print(f"[MPESA SUCCESS] Direct payment confirmed for Advisor Request {adv_tx.request_id}")
-    else:
-        # Failed or cancelled
-        # 1. Try CreditTransaction
-        result = await db.execute(
-            select(CreditTransaction).where(CreditTransaction.mpesa_checkout_id == checkout_id)
-        )
-        tx = result.scalars().first()
-        if tx:
-            tx.description = f"M-Pesa Failed: {stk_callback.get('ResultDesc', 'Unknown error')}"
-            tx.feature = "purchase_failed"
-            await db.commit()
-        else:
-            # 2. Try AdvisorTransaction
-            from app.models.advisor import AdvisorTransaction
-            adv_result = await db.execute(
-                select(AdvisorTransaction).where(AdvisorTransaction.mpesa_checkout_id == checkout_id)
-            )
-            adv_tx = adv_result.scalars().first()
-            if adv_tx:
-                adv_tx.status = "failed"
-                await db.commit()
-
-    return {"ResultCode": 0, "ResultDesc": "Success"}
+    return {"ResultCode": 1, "ResultDesc": "M-Pesa is no longer supported"}
 
 
 @router.get("/verify/{reference}")

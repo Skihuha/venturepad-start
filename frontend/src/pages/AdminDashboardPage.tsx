@@ -591,6 +591,9 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="events" className="gap-2">
             <Calendar className="h-4 w-4" /> VC Events
           </TabsTrigger>
+          <TabsTrigger value="marketplace" className="gap-2">
+            <Building2 className="h-4 w-4" /> Marketplace
+          </TabsTrigger>
         </TabsList>
 
         {/* ── DECISION ENGINES ── */}
@@ -1185,7 +1188,147 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </TabsContent>
+
+        {/* ── Advisor Marketplace Tab ─────────────────────────────────────── */}
+        <TabsContent value="marketplace" className="mt-6 space-y-6">
+          <AdvisorMarketplacePanel />
+        </TabsContent>
+
       </Tabs>
+    </div>
+  );
+}
+
+// ── Advisor Marketplace Admin Panel ───────────────────────────────────────────
+function AdvisorMarketplacePanel() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["adminMarketplace"],
+    queryFn: () => apiClient.get<any>("/admin/advisor-marketplace"),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  if (isLoading) {
+    return <div className="flex items-center gap-3 text-muted-foreground p-6"><Loader2 className="h-5 w-5 animate-spin" /> Loading marketplace data…</div>;
+  }
+
+  const s = data?.summary || {};
+  const advisors: any[] = data?.advisors || [];
+  const requests: any[] = data?.recent_requests || [];
+  const disputed: any[] = data?.disputed_requests || [];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="font-sans font-bold text-xl">Advisor Marketplace</h2>
+        <p className="text-muted-foreground text-sm">Real-time overview of advisor activity and revenue</p>
+      </div>
+
+      {/* Summary stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: "Total Advisors", value: s.total_advisors ?? 0, icon: Users, color: "text-blue-500" },
+          { label: "Total GMV", value: `$${(s.total_gmv ?? 0).toLocaleString()}`, icon: DollarSign, color: "text-green-500" },
+          { label: "Active in Escrow", value: `$${(s.active_escrow ?? 0).toLocaleString()}`, icon: TrendingUp, color: "text-amber-500" },
+          { label: "Disputes Open", value: s.disputed_requests ?? 0, icon: AlertTriangle, color: s.disputed_requests > 0 ? "text-red-500" : "text-muted-foreground" },
+        ].map((c) => (
+          <Card key={c.label} className="p-5">
+            <div className="flex items-center gap-2 mb-2">
+              <c.icon className={cn("h-4 w-4", c.color)} />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{c.label}</span>
+            </div>
+            <span className="font-sans text-2xl font-bold">{c.value}</span>
+          </Card>
+        ))}
+      </div>
+
+      {/* Status breakdown */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { label: "Pending Review", value: s.pending_requests ?? 0, color: "text-amber-600" },
+          { label: "Active Jobs", value: s.active_requests ?? 0, color: "text-blue-600" },
+          { label: "Completed", value: s.completed_requests ?? 0, color: "text-green-600" },
+          { label: "Total Requests", value: s.total_requests ?? 0, color: "text-muted-foreground" },
+        ].map((c) => (
+          <div key={c.label} className="p-3 rounded-lg border bg-muted/20 text-center">
+            <p className={cn("text-xl font-black", c.color)}>{c.value}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{c.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Disputed requests */}
+      {disputed.length > 0 && (
+        <Card className="p-5 border-red-200 dark:border-red-800">
+          <h3 className="font-sans font-bold text-lg mb-3 flex items-center gap-2 text-red-600">
+            <AlertTriangle className="h-5 w-5" /> Open Disputes ({disputed.length})
+          </h3>
+          <div className="space-y-3">
+            {disputed.map((r: any) => (
+              <div key={r.id} className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200">
+                <div>
+                  <p className="text-sm font-semibold">{r.service_type || "Job"} — {r.status}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {r.dispute?.raised_by} · "{r.dispute?.reason}" · {r.dispute?.raised_at?.split("T")[0]}
+                  </p>
+                </div>
+                <span className="text-sm font-bold text-red-600">${r.price_usd}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Advisor roster */}
+      <Card className="p-5">
+        <h3 className="font-sans font-bold text-lg mb-4">Active Advisors ({advisors.length})</h3>
+        <div className="space-y-2 max-h-80 overflow-y-auto">
+          {advisors.map((a: any) => (
+            <div key={a.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/40 transition-colors">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                  {a.full_name?.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">{a.full_name}</p>
+                  <p className="text-xs text-muted-foreground">{a.email} · {(a.expertise || []).slice(0, 2).join(", ")}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 text-right">
+                {a.verified && <CheckCircle className="h-4 w-4 text-green-500" />}
+                {a.avg_rating > 0 && <span className="text-xs font-bold text-amber-600">★ {a.avg_rating.toFixed(1)}</span>}
+                <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full",
+                  a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
+                )}>{a.availability_status}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Recent requests */}
+      <Card className="p-5">
+        <h3 className="font-sans font-bold text-lg mb-4">Recent Requests (last 50)</h3>
+        <div className="space-y-2 max-h-80 overflow-y-auto">
+          {requests.map((r: any) => (
+            <div key={r.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/40 border-b border-border/30 last:border-0">
+              <div>
+                <p className="text-sm font-semibold">{r.service_type || "Review"}</p>
+                <p className="text-xs text-muted-foreground">{r.created_at?.split("T")[0]} · {r.message_count} messages</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-bold">${r.price_usd}</span>
+                <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                  r.status === "completed" ? "bg-green-100 text-green-700 border-green-200" :
+                  r.status === "in_progress" ? "bg-purple-100 text-purple-700 border-purple-200" :
+                  r.status === "declined" ? "bg-red-100 text-red-700 border-red-200" :
+                  "bg-amber-100 text-amber-700 border-amber-200"
+                )}>{r.status?.replace(/_/g, " ")}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }

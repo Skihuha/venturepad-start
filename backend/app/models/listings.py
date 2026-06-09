@@ -1,10 +1,13 @@
 import uuid
-from sqlalchemy import Column, String, DateTime, text, Float, Boolean, Date, Integer
+from sqlalchemy import Column, String, DateTime, text, Float, Boolean, Date, Integer, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.database import Base
 
 class InvestorListing(Base):
     __tablename__ = "investor_listings"
+    __table_args__ = (
+        Index("ix_inv_listings_status_verified_created", "status", "ai_verified", "created_at"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     name = Column(String, nullable=False)
@@ -38,6 +41,13 @@ class InvestorListing(Base):
     hidden_gem = Column(Boolean, default=False)
     ai_verified = Column(Boolean, default=False)
     human_verified = Column(Boolean, default=False)
+
+    # Dynamic persona attributes for simulation
+    hot_button = Column(String)
+    scar_tissue = Column(String)
+    tell = Column(String)
+    sig_phrases = Column(String)
+
 
     # Legacy
     deadline = Column(Date)

@@ -115,17 +115,27 @@ async def _seed_investors_bg() -> None:
 async def get_all_investors(
     category: Optional[str] = None,
     q: Optional[str] = None,
+    page: int = 1,
     current_user: dict = Depends(optional_user),
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Returns all investors from the DB.
+    Returns investors from the DB with pagination (100 per page).
     Falls back to STATIC_INVESTORS if DB is empty.
-    Admin can seed from admin panel.
     """
+    from app.services.cache_service import cache
+    # Only cache unfiltered first-page requests
+    cache_key = f"investors_all:{category or 'all'}:p{page}" if not q else None
+    if cache_key:
+        cached = await cache.get(cache_key)
+        if cached:
+            return cached
+
     query = select(InvestorListing).where(InvestorListing.status == "open")
     if category and category != "all":
         query = query.where(InvestorListing.category == category)
+    query = query.order_by(InvestorListing.ai_verified.desc(), InvestorListing.created_at.desc())
+    query = query.limit(100).offset((page - 1) * 100)
 
     try:
         result = await db.execute(query)
@@ -141,7 +151,10 @@ async def get_all_investors(
             if q and q.lower() not in (l.name or "").lower() and q.lower() not in (l.description or "").lower():
                 continue
             items.append(_listing_to_dict(l))
-        return {"items": items, "source": "db", "total": len(items)}
+        result_payload = {"items": items, "source": "db", "total": len(items), "page": page}
+        if cache_key:
+            await cache.set(cache_key, result_payload, ttl=300)
+        return result_payload
 
     # DB is empty — trigger background seed so the next request hits real data
     asyncio.create_task(_seed_investors_bg())

@@ -51,18 +51,27 @@ def _create_bg_session_factory():
 
     NullPool creates a fresh asyncpg connection per session with zero shared asyncio
     state, so it works correctly in any event loop regardless of the main app's pool.
+
+    IMPORTANT: Must include prepared_statement_name_func to avoid PgBouncer/Supabase
+    prepared statement conflicts — same fix as the main engine in database.py.
     """
+    import uuid as _uuid
     from app.config import settings
-    engine = create_async_engine(
+
+    def _stmt_name():
+        return f"__asyncpg_{_uuid.uuid4().hex}__"
+
+    bg_engine = create_async_engine(
         settings.DATABASE_URL,
         poolclass=NullPool,
         connect_args={
             "timeout": 30,
             "statement_cache_size": 0,
             "prepared_statement_cache_size": 0,
+            "prepared_statement_name_func": _stmt_name,
         },
     )
-    return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    return async_sessionmaker(bg_engine, class_=AsyncSession, expire_on_commit=False)
 
 
 async def _merge_build_session_meta(
@@ -84,10 +93,19 @@ async def _merge_build_session_meta(
 
 
 def spawn_isolated_async(coro_maker, thread_name: str) -> None:
-    """Run async deck work in a fresh event loop (unified pattern for Doctor + Architect + export)."""
+    """Run async deck work in a fresh event loop (unified pattern for Doctor + Architect + export).
+
+    On Windows, Python 3.8+ defaults to ProactorEventLoop which asyncpg does NOT support.
+    We explicitly switch to SelectorEventLoop in the background thread so asyncpg connections
+    work correctly. On Linux/macOS this is a no-op (SelectorEventLoop is already default).
+    """
 
     def runner() -> None:
+        import sys
         try:
+            # asyncpg requires SelectorEventLoop; ProactorEventLoop (Windows default) is unsupported
+            if sys.platform == "win32":
+                asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
             asyncio.run(coro_maker())
         except Exception as exc:
             print(f"[DECK_BG] Thread {thread_name} error: {exc}", flush=True)
@@ -302,27 +320,39 @@ def _parse_json_response(text: str) -> dict | None:
     return None
 
 
+def _strip_vision_content(messages: list[dict]) -> list[dict]:
+    """Strip image blocks from multimodal messages for providers that don't support vision."""
+    out = []
+    for msg in messages:
+        content = msg.get("content", "")
+        if isinstance(content, list):
+            text_parts = [
+                p.get("text", "") for p in content
+                if isinstance(p, dict) and p.get("type") == "text"
+            ]
+            content = "\n".join(text_parts)
+        out.append({**msg, "content": content})
+    return out
+
+
 async def _call_claude(messages: list[dict], system_prompt: str) -> str:
     """
-    Call Claude with a model fallback chain.
+    Call LLM with full fallback chain for deck analysis.
 
-    CRITICAL: Creates a FRESH AsyncAnthropic client on every call.
-    Background threads run asyncio.run() which creates a NEW event loop.
-    The shared llm_service.anthropic_client holds an httpx.AsyncClient whose
-    anyio connection-pool primitives (Lock/Event) are created lazily on the
-    FIRST request -- which may happen on uvicorn's main loop.  Reusing that
-    client from a different event loop raises:
-        RuntimeError: Task <...> got Future attached to a different loop
-    A fresh AsyncAnthropic() binds its internals to THIS thread's event loop.
+    Fallback order: claude-sonnet-4-5 -> claude-haiku-4-5 -> DeepSeek -> Groq
+
+    CRITICAL: Creates a FRESH client on every call — never reuse the shared
+    llm_service clients from a background thread (different event loop).
     """
     from app.config import settings
+    from openai import AsyncOpenAI
 
-    for model_name in ["claude-3-5-sonnet-20240620", "claude-3-5-sonnet-20240620"]:
-        try:
-            async with AsyncAnthropic(
-                api_key=settings.ANTHROPIC_API_KEY,
-                timeout=90.0,
-            ) as client:
+    # ── 1. Claude Sonnet (best quality for deck review JSON) ──────────────────
+    anthropic_key = settings.ANTHROPIC_API_KEY or ""
+    if anthropic_key and anthropic_key != "placeholder":
+        for model_name in ["claude-sonnet-4-5", "claude-haiku-4-5"]:
+            try:
+                client = AsyncAnthropic(api_key=anthropic_key, timeout=90.0)
                 response = await client.messages.create(
                     model=model_name,
                     max_tokens=4096,
@@ -330,12 +360,65 @@ async def _call_claude(messages: list[dict], system_prompt: str) -> str:
                     system=system_prompt,
                     messages=messages,
                 )
-            resp = response.content[0].text
-            if resp and not resp.startswith("Mock"):
+                await client.close()
+                resp = response.content[0].text
+                if resp and not resp.startswith("Mock"):
+                    print(f"[DECK] {model_name} succeeded", flush=True)
+                    return resp
+                print(f"[DECK] {model_name} returned empty, trying next", flush=True)
+            except Exception as e:
+                print(f"[DECK] {model_name} failed: {type(e).__name__}: {e}", flush=True)
+
+    # Strip vision (image) content for text-only providers
+    text_messages = _strip_vision_content(messages)
+
+    # ── 2. DeepSeek fallback ──────────────────────────────────────────────────
+    deepseek_key = getattr(settings, "DEEPSEEK_API_KEY", "") or ""
+    if deepseek_key and deepseek_key != "placeholder":
+        try:
+            ds_client = AsyncOpenAI(
+                api_key=deepseek_key,
+                base_url="https://api.deepseek.com",
+            )
+            api_messages = [{"role": "system", "content": system_prompt}] + text_messages
+            response = await ds_client.chat.completions.create(
+                model="deepseek-chat",
+                messages=api_messages,
+                temperature=0.3,
+                max_tokens=4096,
+            )
+            await ds_client.close()
+            resp = response.choices[0].message.content or ""
+            if resp:
+                print(f"[DECK] DeepSeek fallback succeeded", flush=True)
                 return resp
-            print(f"[DECK] {model_name} returned empty, trying next", flush=True)
         except Exception as e:
-            print(f"[DECK] {model_name} failed: {type(e).__name__}: {e}", flush=True)
+            print(f"[DECK] DeepSeek fallback failed: {type(e).__name__}: {e}", flush=True)
+
+    # ── 3. Groq fallback ──────────────────────────────────────────────────────
+    groq_key = getattr(settings, "GROQ_API_KEY", "") or ""
+    if groq_key and groq_key != "placeholder":
+        try:
+            groq_client = AsyncOpenAI(
+                api_key=groq_key,
+                base_url="https://api.groq.com/openai/v1",
+            )
+            api_messages = [{"role": "system", "content": system_prompt}] + text_messages
+            response = await groq_client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=api_messages,
+                temperature=0.3,
+                max_tokens=4096,
+                timeout=60.0,
+            )
+            await groq_client.close()
+            resp = response.choices[0].message.content or ""
+            if resp:
+                print(f"[DECK] Groq fallback succeeded", flush=True)
+                return resp
+        except Exception as e:
+            print(f"[DECK] Groq fallback failed: {type(e).__name__}: {e}", flush=True)
+
     return ""
 
 
@@ -673,6 +756,7 @@ async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
     founder_id = None
     file_path = ""
     slides_list: list[dict] = []
+    founder_stage = "seed"
 
     async with db_factory() as db:
         try:
@@ -685,6 +769,13 @@ async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
             original_filename = upload.original_filename or "deck.pdf"
             founder_id = upload.founder_id
             file_path = (upload.file_url or "").lstrip("/")
+
+            # Fetch founder stage
+            from app.models.users import FounderProfile
+            f_result = await db.execute(select(FounderProfile).where(FounderProfile.id == founder_id))
+            founder = f_result.scalars().first()
+            if founder and founder.stage:
+                founder_stage = founder.stage
         except Exception as e:
             print(f"[DECK] Phase 1 DB read error: {e}", flush=True)
             traceback.print_exc()
@@ -742,9 +833,34 @@ async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
     print(f"[DECK] Phase 2: loading prompt and creating progress record", flush=True)
     try:
         per_slide_system = load_prompt("deck_reviewer.txt", template=PER_SLIDE_TEMPLATE)
-        print(f"[DECK] deck_reviewer.txt loaded OK ({len(per_slide_system)} chars)", flush=True)
+        
+        # Apply stage-aware criteria
+        stage_display = founder_stage.upper().replace("_", " ")
+        if founder_stage in ["pre_seed", "pre-seed", "idea"]:
+            criteria = (
+                "Focus heavily on the problem definition, market size validation, product vision, "
+                "and team credentials. Do not penalize the slide for not having historical financials, "
+                "complex projections, or deep PMF metrics, as this is a pre-revenue/pre-product stage."
+            )
+        elif founder_stage in ["series_a", "series-a", "series_b", "series-b"]:
+            criteria = (
+                "Focus on product-market fit (PMF) indicators (customer retention, cohort analysis, "
+                "LTV/CAC ratios, MRR/ARR growth), comprehensive financial models, competitive moats, "
+                "and scalability. Demand rigorous numbers, a mature organizational structure, and clear capital efficiency."
+            )
+        else:  # seed/traction
+            criteria = (
+                "Focus on early traction (MVP, early customers, pilot metrics), customer acquisition strategy, "
+                "unit economics, and clear use of funds. The slide must show concrete evidence of early market interest "
+                "and a logical plan to reach the milestones required for the next round."
+            )
+            
+        per_slide_system = per_slide_system.replace("{{FOUNDER_STAGE}}", stage_display)
+        per_slide_system = per_slide_system.replace("{{STAGE_SPECIFIC_CRITERIA}}", criteria)
+
+        print(f"[DECK] deck_reviewer.txt loaded OK ({len(per_slide_system)} chars) calibrated for '{stage_display}'", flush=True)
     except Exception as e:
-        print(f"[DECK] Could not load deck_reviewer.txt: {e} - using inline prompt", flush=True)
+        print(f"[DECK] Could not load/customize deck_reviewer.txt: {e} - using inline prompt", flush=True)
         per_slide_system = (
             "You are a senior VC investor doing a live slide-by-slide review of a pitch deck. "
             "Be brutally honest. Speak as a VC, not as an assistant. "
@@ -1215,7 +1331,7 @@ async def _run_generation(
     elif provider == "groq":
         target_model = "llama-3.3-70b-versatile"
     else:
-        target_model = "claude-3-5-sonnet-20240620"
+        target_model = "claude-sonnet-4-5"
 
     await _merge_build_session_meta(
         db_factory,
@@ -1523,17 +1639,6 @@ async def async_export_deck(session_id: str):
         # ── Presenton (https://github.com/presenton/presenton) themed export ──
         if theme.startswith("presenton_"):
             base = (settings.PRESENTON_BASE_URL or "").strip()
-            if not base:
-                meta = dict(db_session.meta or {})
-                meta["presenton_export_error"] = (
-                    "Set PRESENTON_BASE_URL in backend .env (e.g. http://localhost:5000). "
-                    "See https://github.com/presenton/presenton"
-                )
-                db_session.meta = meta
-                flag_modified(db_session, "meta")
-                await db.commit()
-                return "Presenton not configured"
-
             api_key = (settings.PRESENTON_API_KEY or "").strip() or None
             pptx_bytes, perr = await export_deck_with_presenton(
                 base,
@@ -1558,7 +1663,7 @@ async def async_export_deck(session_id: str):
             db_session.export_url = f"/{file_path}"
             db_session.status = "exported"
             meta = dict(db_session.meta or {})
-            meta["export_engine"] = "presenton"
+            meta["export_engine"] = "presenton" if base else "pptx_native"
             meta.pop("presenton_export_error", None)
             db_session.meta = meta
             flag_modified(db_session, "meta")

@@ -94,7 +94,7 @@ Respond with ONLY the JSON array."""
     try:
         raw_text = await llm_service.generate_chat_response(
             messages=[{"role": "user", "content": prompt}],
-            model="claude-3-5-sonnet-20240620",
+            model="claude-sonnet-4-5",
             max_tokens=2000,
         )
         raw = raw_text.strip()

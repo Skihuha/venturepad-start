@@ -4,6 +4,7 @@ Loads agent personas, skills, and question configs from the /agents directory.
 """
 import json
 import os
+import functools
 from typing import Any
 
 # ═══════════════════════════════════════════════════════════════════
@@ -180,6 +181,7 @@ def get_all_levels(agent_name: str, stage: str = "idea", path: str = "market_the
 
 
 # ── SECTION: Simulation persona loaders ──────────────────────────────────────
+@functools.lru_cache(maxsize=64)
 def get_simulation_persona(persona_id: str) -> str:
     """Return the markdown content for a simulation persona by its ID (filename without .md)."""
     path = os.path.join(_AGENTS_DIR, "simulation", "personas", f"{persona_id}.md")

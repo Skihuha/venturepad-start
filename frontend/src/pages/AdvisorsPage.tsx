@@ -3,8 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import {
   UserCheck, Star, Briefcase, Search, ArrowRight, Send,
   Loader2, CheckCircle, Award, MessageSquare, Paperclip,
-  FileText, ChevronLeft, Clock, Database, Globe,
-  Video, Mic, Link2, Eye, Package, ThumbsUp,
+  FileText, ChevronLeft, Clock, Database, Globe, Upload,
+  Video, Mic, Link2, Eye, Package, ThumbsUp, Share2,
   Zap, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, Sparkles,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -236,6 +236,108 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
   );
 }
 
+// ── Data Room panel for a job ─────────────────────────────────────────────────
+
+function DataRoomJobPanel({ job, onUpdated }: { job: any; onUpdated: () => void }) {
+  const { toast } = useToast();
+  const [showVaultPicker, setShowVaultPicker] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [sharing, setSharing] = useState(false);
+
+  const { data: vaultFiles = [] } = useQuery({
+    queryKey: ["vaultFiles"],
+    queryFn: () => apiClient.get<any[]>("/vault/files"),
+    staleTime: 60_000,
+  });
+
+  const handleShare = async () => {
+    if (!selectedIds.length) return;
+    setSharing(true);
+    try {
+      const res = await apiClient.post<any>(`/advisor/jobs/${job.id}/share-vault`, {
+        vault_file_ids: selectedIds,
+      });
+      toast({ title: `${res.files_shared} file(s) added to data room` });
+      setShowVaultPicker(false);
+      setSelectedIds([]);
+      onUpdated();
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Failed to share files", description: err?.detail });
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  return (
+    <Card className="p-4 border-primary/20 bg-primary/[0.02]">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <Database className="h-4 w-4 text-primary" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Advisor Data Room</p>
+            {job.dataroom_token ? (
+              <p className="text-xs text-muted-foreground">
+                {job.dataroom_file_ids?.length || 0} document(s) shared · advisor can view at any time
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">No documents shared yet</p>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {job.dataroom_token && (
+            <a href={`/dataroom/${job.dataroom_token}`} target="_blank" rel="noreferrer">
+              <Button size="sm" variant="outline" className="gap-1.5 text-xs">
+                <Eye className="h-3 w-3" /> Preview as Advisor
+              </Button>
+            </a>
+          )}
+          <Button size="sm" className="gap-1.5 text-xs" onClick={() => setShowVaultPicker(v => !v)}>
+            <Upload className="h-3 w-3" /> Share from Vault
+          </Button>
+        </div>
+      </div>
+
+      {showVaultPicker && (
+        <div className="mt-3 pt-3 border-t border-border/40 space-y-2">
+          <p className="text-xs text-muted-foreground">Select files to add to this advisor's data room:</p>
+          <div className="max-h-36 overflow-y-auto space-y-1 p-2 bg-muted/30 rounded-lg border border-dashed">
+            {(vaultFiles as any[]).length === 0 ? (
+              <p className="text-[10px] text-muted-foreground text-center py-3">
+                No files in vault. <a href="/project" className="underline">Upload documents →</a>
+              </p>
+            ) : (
+              (vaultFiles as any[]).map((f: any) => (
+                <label key={f.id} className="flex items-center gap-2 text-xs cursor-pointer p-1 hover:bg-white/40 rounded">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(f.id)}
+                    onChange={e => setSelectedIds(prev => e.target.checked ? [...prev, f.id] : prev.filter(x => x !== f.id))}
+                    className="h-3.5 w-3.5"
+                  />
+                  <span className="truncate font-medium">{f.display_name || f.filename}</span>
+                  {f.section && f.section !== "other" && (
+                    <span className="text-[9px] text-muted-foreground/60 flex-shrink-0">· {f.section}</span>
+                  )}
+                </label>
+              ))
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={handleShare} disabled={sharing || !selectedIds.length} className="gap-1.5">
+              {sharing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Share2 className="h-3 w-3" />}
+              {job.dataroom_token ? "Add to Data Room" : "Create Data Room Link"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setShowVaultPicker(false); setSelectedIds([]); }}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 // ── Workspace (founder side) ──────────────────────────────────────────────────
 
 function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
@@ -362,6 +464,9 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
           <p className="text-sm leading-relaxed">{job.description}</p>
         </Card>
       )}
+
+      {/* ── Data Room for this job ──────────────────────────────────────── */}
+      <DataRoomJobPanel job={job} onUpdated={refetchJobs} />
 
       {/* Deliverables (pending review) */}
       {pendingDeliverables.map((d: any) => (
@@ -547,7 +652,7 @@ export default function AdvisorsPage() {
   const { data: rawData, isLoading } = useQuery({
     queryKey: ["advisorDirectory"],
     queryFn: () => apiClient.get<any>("/advisor/directory"),
-    staleTime: 120_000,
+    staleTime: 5 * 60_000,   // matches prefetch TTL — avoids re-fetch on mount
     retry: 1,
   });
 
@@ -569,7 +674,29 @@ export default function AdvisorsPage() {
     queryFn: () => apiClient.get<any[]>("/advisor/jobs"),
     staleTime: 30_000,
     retry: 1,
+    // Poll every 10s while any job is awaiting advisor action (review_pending / review_accepted)
+    refetchInterval: (query) => {
+      const jobs = query.state.data as any[] | undefined;
+      const hasPending = jobs?.some((j: any) => ["review_pending", "review_accepted"].includes(j.status));
+      return hasPending ? 10_000 : false;
+    },
   });
+
+  // Notify founder when advisor accepts (review_pending → review_accepted)
+  const prevJobStatuses = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!jobsData) return;
+    (jobsData as any[]).forEach((job: any) => {
+      const prev = prevJobStatuses.current[job.id];
+      if (prev === "review_pending" && job.status === "review_accepted") {
+        toast({
+          title: "🎉 Advisor Accepted Your Request!",
+          description: `${job.service_type || "Your request"} has been approved. Pay to activate your workspace.`,
+        });
+      }
+      prevJobStatuses.current[job.id] = job.status;
+    });
+  }, [jobsData]);
 
   const allAdvisors: any[] = rawData?.advisors || [];
   const jobs: any[] = jobsData || [];
@@ -757,7 +884,28 @@ export default function AdvisorsPage() {
 
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {Array.from({ length: 6 }).map((_, i) => <Card key={i} className="p-6 animate-pulse h-72" />)}
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Card key={i} className="p-6 animate-pulse space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-full bg-muted shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 bg-muted rounded w-3/4" />
+                      <div className="h-3 bg-muted rounded w-1/2" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="h-3 bg-muted rounded w-full" />
+                    <div className="h-3 bg-muted rounded w-5/6" />
+                    <div className="h-3 bg-muted rounded w-4/6" />
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="h-6 bg-muted rounded-full w-16" />
+                    <div className="h-6 bg-muted rounded-full w-20" />
+                    <div className="h-6 bg-muted rounded-full w-14" />
+                  </div>
+                  <div className="h-9 bg-muted rounded-lg" />
+                </Card>
+              ))}
             </div>
           ) : filtered.length === 0 ? (
             <Card className="p-10 text-center">
@@ -822,7 +970,7 @@ export default function AdvisorsPage() {
                             <Clock className="h-3 w-3" /> &lt; 2h SLA
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-1.5">
+                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                           {adv.verified && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-green-600 dark:text-green-400">
                               <CheckCircle className="h-3 w-3" /> Verified
@@ -831,6 +979,11 @@ export default function AdvisorsPage() {
                           <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full", avail.color)}>
                             {avail.label}
                           </span>
+                          {(adv.extra_data?.video_intro_url || adv.video_intro_url) && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                              <Video className="h-3 w-3" /> Video Intro
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1250,29 +1403,39 @@ export default function AdvisorsPage() {
               </div>
 
               {docSource === "vault" && (
-                <div className="mt-2 space-y-1 max-h-40 overflow-y-auto p-2 bg-muted/30 rounded-lg border border-dashed">
-                  {(vaultFiles as any[]).length === 0 ? (
-                    <p className="text-[10px] text-muted-foreground text-center py-4">Your vault is empty.</p>
-                  ) : (
-                    (vaultFiles as any[]).map((file: any) => (
-                      <div key={file.id} className="flex items-center gap-2 p-1.5 hover:bg-white/50 rounded transition-colors">
-                        <input
-                          type="checkbox"
-                          id={`vault-${file.id}`}
-                          checked={selectedVaultIds.includes(file.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) setSelectedVaultIds([...selectedVaultIds, file.id]);
-                            else setSelectedVaultIds(selectedVaultIds.filter((id) => id !== file.id));
-                          }}
-                          className="h-3.5 w-3.5 rounded border-gray-300"
-                        />
-                        <Label htmlFor={`vault-${file.id}`} className="text-[11px] truncate cursor-pointer font-medium">
-                          {file.filename}
-                        </Label>
-                      </div>
-                    ))
+                <>
+                  <div className="mt-2 space-y-1 max-h-40 overflow-y-auto p-2 bg-muted/30 rounded-lg border border-dashed">
+                    {(vaultFiles as any[]).length === 0 ? (
+                      <p className="text-[10px] text-muted-foreground text-center py-4">Your vault is empty. <a href="/project" className="underline">Upload documents →</a></p>
+                    ) : (
+                      (vaultFiles as any[]).map((file: any) => (
+                        <div key={file.id} className="flex items-center gap-2 p-1.5 hover:bg-white/50 rounded transition-colors">
+                          <input
+                            type="checkbox"
+                            id={`vault-${file.id}`}
+                            checked={selectedVaultIds.includes(file.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) setSelectedVaultIds([...selectedVaultIds, file.id]);
+                              else setSelectedVaultIds(selectedVaultIds.filter((id) => id !== file.id));
+                            }}
+                            className="h-3.5 w-3.5 rounded border-gray-300"
+                          />
+                          <Label htmlFor={`vault-${file.id}`} className="text-[11px] truncate cursor-pointer font-medium">
+                            {file.display_name || file.filename}
+                          </Label>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  {selectedVaultIds.length > 0 && (
+                    <div className="flex items-start gap-2 p-2.5 bg-primary/5 border border-primary/20 rounded-lg">
+                      <svg className="h-3.5 w-3.5 text-primary mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z" /></svg>
+                      <p className="text-[10px] text-primary/80 leading-relaxed">
+                        A <strong>private data room link</strong> will be auto-generated scoped to these {selectedVaultIds.length} file(s). The advisor accesses it via a secure link — you can track when they open it.
+                      </p>
+                    </div>
                   )}
-                </div>
+                </>
               )}
             </div>
 

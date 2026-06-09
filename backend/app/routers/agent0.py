@@ -188,7 +188,7 @@ Respond with ONLY the category name: market_thesis, execution, mission, capital,
     
     try:
         response = await client.messages.create(
-            model="claude-3-5-sonnet-20240620",
+            model="claude-sonnet-4-5",
             max_tokens=20,
             system="You are a precise classifier. Return only the selected category string.",
             messages=[{"role": "user", "content": prompt}]
@@ -229,7 +229,7 @@ async def generate_pushback(payload: Agent0PushbackRequest):
     
     try:
         response = await client.messages.create(
-            model="claude-3-5-sonnet-20240620",
+            model="claude-sonnet-4-5",
             max_tokens=150,
             system="You are a brutal, hyper-intelligent VC partner interrogating a founder. You speak in concise, sharp, intimidating single sentences.",
             messages=[{"role": "user", "content": prompt}]
@@ -422,12 +422,17 @@ async def generate_report(
 @router.get("/report/{session_id}", response_model=Agent0ReportSchema)
 async def get_report(session_id: str, db: AsyncSession = Depends(get_db)):
     """Fetch an existing generated report by session ID."""
-    report_query = select(Agent0Report).where(Agent0Report.session_id == session_id)
+    try:
+        sid_uuid = uuid.UUID(session_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+
+    report_query = select(Agent0Report).where(Agent0Report.session_id == sid_uuid)
     report_result = await db.execute(report_query)
     report = report_result.scalars().first()
 
     if not report:
-        session_query = select(Agent0Session).where(Agent0Session.id == session_id)
+        session_query = select(Agent0Session).where(Agent0Session.id == sid_uuid)
         session_result = await db.execute(session_query)
         session = session_result.scalars().first()
         if session and session.status == "processing":
@@ -506,6 +511,58 @@ async def complete_assessment(
             pass
 
     return {"session_id": sid_str, "status": "processing"}
+
+
+@router.post("/sessions/{session_id}/regenerate")
+@limiter.limit("2/minute")
+async def regenerate_report(
+    session_id: str,
+    request: Request,
+    current_user: dict = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Re-trigger DNA report generation synchronously — awaits completion before returning."""
+    try:
+        sid_uuid = uuid.UUID(session_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+
+    # Try to find the session
+    session_result = await db.execute(select(Agent0Session).where(Agent0Session.id == sid_uuid))
+    session = session_result.scalars().first()
+
+    email = "unknown@user.com"
+    if session:
+        email = session.email or email
+        session.status = "processing"
+        await db.commit()
+    else:
+        # Check report exists at least
+        report_result = await db.execute(select(Agent0Report).where(Agent0Report.session_id == sid_uuid))
+        if not report_result.scalars().first():
+            raise HTTPException(status_code=404, detail="Session not found")
+
+    if current_user and current_user.get("email"):
+        email = current_user["email"]
+
+    # Run synchronously so we know it completed
+    try:
+        result = await async_generate_dna_report(session_id, email)
+        print(f"[Regenerate] Completed for {session_id}, result keys: {list(result.keys()) if isinstance(result, dict) else result}")
+    except Exception as exc:
+        print(f"[Regenerate] Failed for {session_id}: {exc}")
+        raise HTTPException(status_code=500, detail=f"Report generation failed: {exc}")
+
+    # Fetch the freshly saved report and return it
+    try:
+        report_res = await db.execute(select(Agent0Report).where(Agent0Report.session_id == sid_uuid))
+        report = report_res.scalars().first()
+        if report:
+            return _format_report(report.session_id, report)
+    except Exception:
+        pass
+
+    return {"status": "completed", "session_id": session_id}
 
 
 @router.get("/my-report", response_model=Agent0ReportSchema)

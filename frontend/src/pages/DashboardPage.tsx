@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
-import { useTourStore } from "@/stores/tour-store";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,7 +88,6 @@ const FEATURE_COSTS = [
 export default function DashboardPage() {
   const navigate  = useNavigate();
   const { user }  = useAuthStore();
-  const { startTour } = useTourStore();
   const { toast } = useToast();
   const firstName = user?.full_name?.split(" ")[0] || "Founder";
   const [creditsOpen, setCreditsOpen] = useState(false);
@@ -103,10 +101,7 @@ export default function DashboardPage() {
   const [portalOpen, setPortalOpen] = useState(false);
   const portalRef = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
-    const seen = localStorage.getItem("vp-dashboard-tour");
-    if (!seen) { setTimeout(() => startTour("welcome"), 1000); localStorage.setItem("vp-dashboard-tour", "true"); }
-  }, [startTour]);
+  // Tour is managed by AppLayout — no duplicate trigger needed here.
 
   // Click outside to close portal dropdown
   React.useEffect(() => {
@@ -119,10 +114,10 @@ export default function DashboardPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const { data: readiness } = useQuery({ queryKey: ["readiness"],      queryFn: () => apiClient.get<any>("/dashboard/readiness") });
+  const { data: readiness } = useQuery({ queryKey: ["readiness"],      queryFn: () => apiClient.get<any>("/dashboard/readiness"), staleTime: 60_000, refetchOnWindowFocus: true });
   const { data: progress }  = useQuery({ queryKey: ["progress"],        queryFn: () => apiClient.get<any[]>("/dashboard/progress").catch(() => []) });
   const { data: vaultFiles = [] } = useQuery({ queryKey: ["vaultFiles"], queryFn: () => apiClient.get<any[]>("/vault/files").catch(() => []) });
-  const { data: sessions }  = useQuery({ queryKey: ["sessions"],        queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => []) });
+  const { data: sessions }  = useQuery({ queryKey: ["sessions"],        queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => []), staleTime: 30_000, refetchOnWindowFocus: true });
   const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => []) });
   const { data: articles }  = useQuery({ queryKey: ["articles"],        queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => ({ items: [] })) });
   const { data: balanceData, refetch: refetchCredits } = useQuery({ queryKey: ["creditsBalance"], queryFn: () => apiClient.get<any>("/credits/balance").catch(() => ({ balance: 0, lifetime_spent: 0, transactions: [] })) });
@@ -777,6 +772,33 @@ export default function DashboardPage() {
               </div>
             </div>
 
+            {readiness?.breakdown && readiness.breakdown.length > 0 && (
+              <div className="bg-secondary/15 rounded-lg p-3.5 mb-4 border border-border/40 space-y-2.5 animate-fade-in">
+                <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5 text-accent" /> Score Breakdown & Actions
+                </p>
+                <div className="space-y-1.5">
+                  {readiness.breakdown.map((item: string, i: number) => {
+                    const isCompleted = item.includes("Completed") || item.includes("practiced") || item.includes("completed");
+                    const hasPoints = item.includes("(");
+                    return (
+                      <div key={i} className="flex items-start justify-between gap-3 text-[10px] leading-normal">
+                        <span className={cn("flex-1", isCompleted ? "text-foreground/90 font-medium" : "text-muted-foreground")}>
+                          {isCompleted ? "✓ " : "○ "}
+                          {hasPoints ? item.substring(0, item.indexOf("(")).trim() : item}
+                        </span>
+                        {hasPoints && (
+                          <span className="font-black text-accent shrink-0 tabular-nums">
+                            {item.substring(item.indexOf("(") + 1, item.indexOf(")"))}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2.5 pt-4 border-t border-border">
               {[
                 { label: "Assessments",      val: reports.length,    icon: Brain },
@@ -1015,7 +1037,7 @@ export default function DashboardPage() {
             </div>
             <div className="space-y-2">
               {[
-                { label: "Founder DNA",   active: score > 0,           note: score > 0 ? `Score: ${Math.round(score)}` : "Not started" },
+                { label: "Founder DNA",   active: score > 0,           note: score > 0 ? (reports[0]?.archetype || `Score: ${Math.round(score)}`) : "Not started" },
                 { label: "Deck Analysis", active: false,                note: "Awaiting upload" },
                 { label: "Pitch Coach",   active: false,                note: "No sessions yet" },
                 { label: "Investor Sim",  active: false,                note: "Ready to launch" },
@@ -1053,39 +1075,44 @@ export default function DashboardPage() {
             </div>
           </Card>
 
-          {/* DNA Report History */}
-          {reports.length > 0 && (
-            <Card className="p-5">
+          {/* DNA Report — latest archetype hero card */}
+          {reports.length > 0 && reports[0]?.archetype && (
+            <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/[0.04] to-transparent">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-bold">DNA History</p>
-                <button onClick={() => navigate("/agent0")} className="text-[11px] text-accent hover:underline">New →</button>
+                <p className="text-[10px] font-black uppercase tracking-widest text-primary/70">Founder DNA</p>
+                <button onClick={() => navigate("/agent0")} className="text-[11px] text-accent hover:underline">Retake →</button>
               </div>
-              <div className="space-y-2">
-                {reports.slice(0, 3).map((r: any) => (
-                  <button
-                    key={r.session_id}
-                    onClick={() => navigate(`/agent0?report=${r.session_id}`)}
-                    className="w-full flex items-center justify-between p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-accent/20 transition-all text-left"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                        <Brain className="h-3.5 w-3.5 text-primary" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold line-clamp-1">{r.archetype || "DNA Report"}</p>
-                        {r.created_at && (
-                          <p className="text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</p>
-                        )}
-                      </div>
+              <button
+                onClick={() => navigate(`/agent0?report=${reports[0].session_id}`)}
+                className="w-full text-left group"
+              >
+                <p className="text-xl font-black text-foreground group-hover:text-primary transition-colors leading-tight">
+                  {reports[0].archetype}
+                </p>
+                {reports[0].archetype_tag && (
+                  <p className="text-xs text-muted-foreground italic mt-1 line-clamp-2">{reports[0].archetype_tag}</p>
+                )}
+                <div className="flex items-center justify-between mt-3">
+                  {reports[0].readiness_score != null && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Readiness</span>
+                      <span className="text-sm font-black text-accent">{Math.round(reports[0].readiness_score)}</span>
                     </div>
-                    {r.readiness_score != null && (
-                      <span className="text-xs font-black text-accent bg-accent/10 px-2 py-0.5 rounded-lg shrink-0">
-                        {Math.round(r.readiness_score)}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
+                  )}
+                  <span className="text-[11px] text-primary font-bold group-hover:underline">View full report →</span>
+                </div>
+              </button>
+              {reports.length > 1 && (
+                <div className="mt-3 pt-3 border-t border-border/20 space-y-1">
+                  {reports.slice(1, 3).map((r: any) => (
+                    <button key={r.session_id} onClick={() => navigate(`/agent0?report=${r.session_id}`)}
+                      className="w-full flex items-center justify-between text-xs text-muted-foreground hover:text-foreground transition-colors py-0.5">
+                      <span className="truncate">{r.archetype}</span>
+                      <span className="text-[10px] shrink-0 ml-2">{r.created_at ? new Date(r.created_at).toLocaleDateString() : ""}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </Card>
           )}
 

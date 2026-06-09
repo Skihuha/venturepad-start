@@ -28,6 +28,8 @@ class AdvisorRequest(Base):
     max_revisions = Column(Integer, default=2)
 
     deadline = Column(DateTime(timezone=True))
+    # Flexible metadata: dispute info, payment ref, etc.
+    extra_data = Column(JSONB, server_default="{}", nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
     updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=text("now()"))
 

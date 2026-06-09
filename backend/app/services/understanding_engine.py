@@ -1,4 +1,5 @@
 import re
+import asyncio
 from typing import Dict, Any, List, Optional
 
 
@@ -557,6 +558,140 @@ class UnderstandingEngine:
             return {"is_vague": True, "reason": "long_but_generic", "severity": "medium"}
 
         return {"is_vague": False, "reason": None, "severity": None}
+
+    async def detect_vagueness_llm(
+        self,
+        text: str,
+        topic_label: str = "the topic",
+        llm_service=None,
+    ) -> Dict[str, Any]:
+        """
+        Section 6.3 — LLM-based vagueness pre-pass using claude-3-haiku.
+
+        Uses a fast, cheap Haiku call to catch sophisticated vagueness that
+        regex misses (e.g. 'we have strong customer relationships',
+        'we're growing significantly'). Falls back to regex if LLM fails.
+
+        Args:
+            text:        The founder's last message.
+            topic_label: The label of the topic we were asking about.
+            llm_service: Optional LLMService instance. If None, falls back to regex.
+        """
+        # Fast regex pre-check — if clearly vague, skip LLM call
+        regex_result = self.detect_vagueness(text)
+        if regex_result["is_vague"] and regex_result["severity"] == "high":
+            return regex_result
+
+        # If too short to be meaningful, skip LLM call
+        if len(text.split()) < 8 or llm_service is None:
+            return regex_result
+
+        system_prompt = (
+            "You are an expert investor who evaluates whether startup founders give "
+            "specific, evidence-backed answers or vague, generic ones.\n\n"
+            "A vague answer:\n"
+            "- Uses phrases like 'significant growth', 'strong relationships', 'good traction' without numbers\n"
+            "- Makes claims without any concrete example or data point\n"
+            "- Is evasive, circular, or avoids the actual question\n"
+            "- Is fluffy marketing language with no operational specificity\n\n"
+            "A specific answer:\n"
+            "- Includes at least one concrete number, name, or verifiable claim\n"
+            "- References a real situation, company, person, or metric\n"
+            "- Directly addresses the question even if partially\n\n"
+            "Respond with ONLY a JSON object on one line, no markdown:\n"
+            '{"is_vague": true/false, "reason": "one phrase", "severity": "high/medium/low"}'
+        )
+        user_msg = (
+            f"The investor asked about: {topic_label}\n"
+            f"The founder said: {text[:600]}\n\n"
+            "Is this answer vague? Reply with the JSON only."
+        )
+        try:
+            raw = await asyncio.wait_for(
+                llm_service.generate_chat_response(
+                    messages=[{"role": "user", "content": user_msg}],
+                    system_prompt=system_prompt,
+                    model="claude-haiku-4-5",
+                    temperature=0.0,
+                    timeout=8.0,
+                    max_tokens=80,
+                ),
+                timeout=10.0,
+            )
+            import json
+            result = json.loads(raw.strip())
+            # Merge with regex result — escalate if LLM detects vagueness the regex missed
+            if result.get("is_vague") and not regex_result["is_vague"]:
+                return {
+                    "is_vague": True,
+                    "reason": result.get("reason", "llm_detected_vagueness"),
+                    "severity": result.get("severity", "medium"),
+                    "source": "llm",
+                }
+            return regex_result
+        except Exception as e:
+            # Fallback to regex silently
+            return regex_result
+
+    # ── Section 6.4: Proactive topic skip detection ───────────────────────────
+
+    def detect_proactive_topic_coverage(
+        self,
+        founder_text: str,
+        uncovered_topics: List[dict],
+        current_topic_key: str,
+    ) -> List[str]:
+        """
+        Section 6.4 — Detect when a founder proactively addresses a future topic.
+
+        If the founder's answer also covers topics that haven't been asked yet,
+        mark those as pre-covered so the simulation skips them. This makes the
+        conversation feel like a real meeting rather than a checklist quiz.
+
+        Returns a list of topic keys that should be auto-marked as covered.
+        """
+        text_lower = founder_text.lower()
+        word_count = len(founder_text.split())
+
+        # Only scan for skips on substantive answers (20+ words)
+        if word_count < 20:
+            return []
+
+        # Keyword signals per topic key — if the founder uses these in an unprompted answer,
+        # we treat the topic as proactively addressed.
+        SKIP_SIGNALS: Dict[str, List[str]] = {
+            "revenue":          [r"\b(?:arr|mrr|revenue|paying customers|monthly recurring)\b", r"\$[\d,]+"],
+            "market_size":      [r"\b(?:tam|sam|som|billion|trillion|market size|total addressable)\b"],
+            "unit_economics":   [r"\b(?:cac|ltv|payback period|customer acquisition cost|lifetime value)\b"],
+            "team":             [r"\b(?:co-founder|cto|cpo|founding team|our team|team of)\b"],
+            "use_of_funds":     [r"\b(?:use of funds|allocat|spending|18 months|24 months|runway)\b"],
+            "moat":             [r"\b(?:moat|defensib|network effect|proprietary data|switching cost|patent)\b"],
+            "differentiation":  [r"\b(?:competitor|unlike|differenti|unique|no one else|only (?:we|our))\b"],
+            "go_to_market":     [r"\b(?:go.to.market|gtm|channel|sales motion|distribution|outreach)\b"],
+            "retention":        [r"\b(?:churn|retention|nrr|net revenue retention|logo retention)\b"],
+            "customer_acquisition": [r"\b(?:acquisition|how we get|our channel|marketing|cold outreach|referral)\b"],
+            "pmf_signal":       [r"\b(?:product.market fit|pmf|retention|nps|customers say|users love)\b"],
+            "burn_multiple":    [r"\b(?:burn multiple|burn rate|capital efficient|dollars per arr)\b"],
+            "path_to_scale":    [r"\b(?:path to scale|100m|series b|series c|long.term|five year)\b"],
+        }
+
+        proactively_covered = []
+        for topic in uncovered_topics:
+            key = topic["key"]
+            if key == current_topic_key:
+                continue  # Skip the current topic — it's being addressed normally
+            signals = SKIP_SIGNALS.get(key, [])
+            if not signals:
+                continue
+            # Topic is proactively addressed if 2+ signals match OR 1 strong metrics match
+            hits = sum(
+                1 for pattern in signals
+                if re.search(pattern, text_lower)
+            )
+            if hits >= 2 or (hits >= 1 and self.METRICS_PATTERN.search(founder_text)):
+                proactively_covered.append(key)
+
+        return proactively_covered
 
     # ── Founder segmentation ───────────────────────────────────────────────────
 

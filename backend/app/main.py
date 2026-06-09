@@ -7,15 +7,65 @@ from app.limiter import limiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from sqlalchemy import text
 from app.database import engine, Base
 import app.models  # Ensures all tables are seen before creating
 
+
+_PERF_INDEXES = [
+    # Investor listings — used in personas endpoint + investor DB page
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_inv_listings_status_verified_created ON investor_listings(status, ai_verified, created_at DESC)",
+    # Simulation turns — fetched on every message
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_sim_turns_session_created ON simulation_turns(session_id, created_at)",
+    # Advisor profiles sort
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_advisor_profiles_verified_rating ON advisor_profiles(verified DESC, avg_rating DESC)",
+    # CRM entries per founder
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_crm_entries_founder_created ON crm_investor_entries(founder_id, created_at)",
+    # Agent0 sessions by user — used on every my-report and my-reports call
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_agent0_sessions_user_id ON agent0_sessions(user_id)",
+    # Agent0 sessions ordered by created_at for latest-first queries
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_agent0_sessions_user_created ON agent0_sessions(user_id, created_at DESC)",
+]
+
+# Schema migrations — ADD IF NOT EXISTS so they're idempotent and safe to re-run
+_SCHEMA_MIGRATIONS = [
+    # advisor_profiles.extra_data — added for video_intro_url and future metadata
+    "ALTER TABLE advisor_profiles ADD COLUMN IF NOT EXISTS extra_data JSONB DEFAULT '{}'",
+    # advisor_requests.extra_data — added for dispute tracking
+    "ALTER TABLE advisor_requests ADD COLUMN IF NOT EXISTS extra_data JSONB DEFAULT '{}'",
+    # vault_files — data room fields
+    "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS display_name VARCHAR",
+    "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS description TEXT",
+    "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS section VARCHAR DEFAULT 'other'",
+    "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1",
+    "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()",
+]
 
 async def _init_db() -> None:
     """Attempts to ensure basic table existence. In production, use Alembic."""
     async with engine.begin() as conn:
         print(f"[DB] Verifying tables...")
         await conn.run_sync(Base.metadata.create_all)
+
+    # Apply schema migrations (ADD COLUMN IF NOT EXISTS — idempotent)
+    async with engine.begin() as conn:
+        for sql in _SCHEMA_MIGRATIONS:
+            try:
+                await conn.execute(text(sql))
+            except Exception as mig_err:
+                print(f"[WARN] Migration skipped: {mig_err}")
+    print("[OK] Schema migrations applied.")
+
+    # Apply performance indexes that create_all won't add to existing tables
+    async with engine.begin() as conn:
+        for sql in _PERF_INDEXES:
+            try:
+                await conn.execute(text(sql))
+            except Exception as idx_err:
+                # Index may already exist or CONCURRENTLY may fail in a txn — ignore
+                pass
+    print("[OK] Performance indexes verified.")
 
 
 
@@ -44,6 +94,8 @@ async def lifespan(app: FastAPI):
                 from app.tasks.cron_investors import run_investors_cron
                 from app.tasks.cron_prompts import run_prompts_cron
                 from app.tasks.cron_articles import run_articles_cron
+                from app.services.skills_engine import load_skills_from_db
+                await load_skills_from_db()
                 await run_investors_cron()
                 await run_prompts_cron()
                 await run_articles_cron()
@@ -150,6 +202,7 @@ from app.routers import (
     testimonials as testimonials_router,
     networking_events as networking_events_router,
     accelerator as accelerator_router,
+    fundraising as fundraising_router,
 )
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
@@ -181,4 +234,5 @@ app.include_router(crm_router.router, prefix="/api/v1/crm", tags=["Investor CRM"
 app.include_router(specialized_agents_router.router, prefix="/api/v1/specialized-agents", tags=["Specialized Agents"])
 app.include_router(testimonials_router.router, prefix="/api/v1/testimonials", tags=["Testimonials"])
 app.include_router(networking_events_router.router, prefix="/api/v1/networking-events", tags=["Networking Events"])
+app.include_router(fundraising_router.router, prefix="/api/v1/fundraising", tags=["Fundraising"])
 

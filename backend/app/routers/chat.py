@@ -162,13 +162,65 @@ async def chat_with_venturebot(
 
         # ── SECTION: Vault context injection ─────────────────────────────────
         founder_dna_str = ""
+        user_context_enrichment = []
         if user_id:
             try:
                 from app.database import AsyncSessionLocal
                 from app.routers.vault import _get_founder, build_vault_context_string
+                from app.models.agent0 import Agent0Session, Agent0Report
+                from app.models.sessions import SimulationSession
+                from app.models.crm import CRMInvestorEntry
+                from sqlalchemy import select, desc
+
                 async with AsyncSessionLocal() as db:
                     founder = await _get_founder(user_id, db)
-                    founder_dna_str = build_vault_context_string(founder)
+                    if founder:
+                        founder_dna_str = build_vault_context_string(founder)
+                        
+                        # 1. Fetch latest DNA Report (Agent 0)
+                        dna_report_result = await db.execute(
+                            select(Agent0Report)
+                            .join(Agent0Session, Agent0Report.session_id == Agent0Session.id)
+                            .where(Agent0Session.user_id == user_id)
+                            .order_by(desc(Agent0Report.created_at))
+                            .limit(1)
+                        )
+                        dna_report = dna_report_result.scalars().first()
+                        if dna_report:
+                            dna_summary = (
+                                f"  - Archetype: {dna_report.archetype}\n"
+                                f"  - Strengths: {', '.join(dna_report.strengths[:3])}\n"
+                                f"  - Weaknesses/Blind Spots: {', '.join(dna_report.weaknesses[:3])}"
+                            )
+                            user_context_enrichment.append(f"Founder DNA Report (Agent 0):\n{dna_summary}")
+
+                        # 2. Fetch recent simulations (last 2 completed sessions)
+                        sims_result = await db.execute(
+                            select(SimulationSession)
+                            .where(SimulationSession.founder_id == founder.id, SimulationSession.status == "completed")
+                            .order_by(desc(SimulationSession.created_at))
+                            .limit(2)
+                        )
+                        recent_sims = sims_result.scalars().all()
+                        if recent_sims:
+                            sim_summaries = []
+                            for sim in recent_sims:
+                                sim_summaries.append(f"  - Session with {sim.persona_id.replace('_', ' ').title()} - Score: {sim.overall_score}/100")
+                            user_context_enrichment.append("Recent Pitch Simulation Runs (Agent 2):\n" + "\n".join(sim_summaries))
+
+                        # 3. Fetch active CRM investor conversations
+                        crm_result = await db.execute(
+                            select(CRMInvestorEntry)
+                            .where(CRMInvestorEntry.founder_id == founder.id)
+                            .order_by(desc(CRMInvestorEntry.created_at))
+                            .limit(10)
+                        )
+                        crm_entries = crm_result.scalars().all()
+                        if crm_entries:
+                            crm_summary = []
+                            for entry in crm_entries:
+                                crm_summary.append(f"  - {entry.investor_name or 'Unnamed Investor'} ({entry.stage_id or 'lead'} stage)")
+                            user_context_enrichment.append("Active Investor Pipeline (CRM):\n" + "\n".join(crm_summary))
             except Exception as e:
                 print(f"[CHAT] Failed to load founder context: {e}")
 
@@ -193,6 +245,8 @@ async def chat_with_venturebot(
             user_context_parts.append("Status: First session — may need orientation")
         if founder_dna_str:
             user_context_parts.append(f"\nSTARTUP DNA CONTEXT:\n{founder_dna_str}")
+        if user_context_enrichment:
+            user_context_parts.append("\n" + "\n\n".join(user_context_enrichment))
 
         user_context_str = "\n".join(user_context_parts) or "No session context available."
 
@@ -226,7 +280,7 @@ async def chat_with_venturebot(
         reply = await llm_service.generate_chat_response(
             messages=history,
             system_prompt=final_system,
-            model="claude-3-5-haiku-20241022",
+            model="claude-haiku-4-5",
             max_tokens=600,
         )
 
