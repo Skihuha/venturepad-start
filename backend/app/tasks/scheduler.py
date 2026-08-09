@@ -17,6 +17,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     from app.tasks.cron_investors import run_investors_cron
     from app.tasks.cron_prompts import run_prompts_cron
     from app.tasks.cron_articles import run_articles_cron
+    from app.tasks.cron_deals import run_deals_cron
 
     # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
     scheduler.add_job(
@@ -48,8 +49,18 @@ def setup_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
 
+    # ── Deals: daily at 09:00 UTC ───────────────────────────────────────────
+    scheduler.add_job(
+        run_deals_cron,
+        CronTrigger(hour=9, minute=0),
+        id="deals_daily",
+        name="Deals Ingestion Refresh",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
     logger.info(
         "[scheduler] Jobs registered: "
-        "investors(daily 06:00), prompts(Mon 07:00), articles(48h)"
+        "investors(daily 06:00), prompts(Mon 07:00), articles(48h), deals+events(daily 09:00)"
     )
     return scheduler

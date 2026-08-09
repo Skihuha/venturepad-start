@@ -21,15 +21,8 @@ export default function AdvisorDashboardPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  // Fallback advisors shown instantly — replaced by DB data when it arrives
-  const FALLBACK_ADVISORS = [
-    { id: "fa1", full_name: "Amara Osei-Bonsu", expertise_areas: ["Pitch Decks", "Fundraising Strategy"], bio: "Former VC analyst at Helios Investment Partners. Helped 40+ African startups close their seed rounds.", rating: 4.9, jobs_completed: 41, review_price_usd: 350, avatar_url: "https://i.pravatar.cc/150?u=amara" },
-    { id: "fa2", full_name: "Zainab Musa", expertise_areas: ["Financial Modeling", "Due Diligence"], bio: "CFO background at two fintech exits. Specialist in DFI/grant applications and impact reporting.", rating: 4.8, jobs_completed: 28, review_price_usd: 400, avatar_url: "https://i.pravatar.cc/150?u=zainab" },
-    { id: "fa3", full_name: "David Kamau", expertise_areas: ["Go-To-Market", "Africa Market Entry"], bio: "Built distribution networks in 12 African markets. Current advisor to Catalyst Impact Ventures portfolio.", rating: 4.7, jobs_completed: 35, review_price_usd: 300, avatar_url: "https://i.pravatar.cc/150?u=david" },
-  ];
-
-  const { data: advisorsRaw } = useQuery({ queryKey: ["advisors"], queryFn: () => apiClient.get<any>("/advisor/directory") });
-  const advisors = (advisorsRaw?.length ? advisorsRaw : null) ?? FALLBACK_ADVISORS;
+  const { data: advisorsRaw, isLoading: advisorsLoading } = useQuery({ queryKey: ["advisors"], queryFn: () => apiClient.get<any>("/advisor/directory") });
+  const advisors = advisorsRaw ?? [];
 
   const { data: jobs, refetch: refetchJobs } = useQuery({ queryKey: ["advisorJobs"], queryFn: () => apiClient.get<any>("/advisor/jobs") });
 
@@ -37,7 +30,10 @@ export default function AdvisorDashboardPage() {
     if (!formData.description) return toast({ title: "Incomplete Request", description: "Please describe what you need.", variant: "destructive" });
     setIsSubmitting(true);
     try {
-      await apiClient.post(`/advisor/jobs/${requestModal.id}?service_type=Review&description=${encodeURIComponent(formData.description)}`);
+      await apiClient.post(`/advisor/jobs/${requestModal.id}`, {
+        service_type: "Review",
+        description: formData.description,
+      });
       toast({ title: "Request Submitted", description: "Your workspace has been created." });
       setRequestModal(null);
       refetchJobs();
@@ -177,6 +173,19 @@ export default function AdvisorDashboardPage() {
           </TabsList>
 
           <TabsContent value="browse" className="mt-8">
+            {advisorsLoading ? (
+              <div className="flex items-center justify-center py-16 text-muted-foreground gap-2">
+                <Loader2 className="h-5 w-5 animate-spin" /> Loading advisors...
+              </div>
+            ) : advisors.length === 0 ? (
+              <div className="flex flex-col items-center justify-center text-center py-16 px-6 rounded-[16px] border border-dashed border-border/60 bg-muted/20">
+                <UserCheck className="h-10 w-10 text-muted-foreground/50 mb-3" />
+                <p className="font-semibold text-foreground">No advisors available yet</p>
+                <p className="text-sm text-muted-foreground max-w-sm mt-1">
+                  We're onboarding verified advisors — check back soon.
+                </p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {advisors.map((adv: any) => (
                   <Card key={adv.id} className="p-6 flex flex-col h-full bg-card hover:shadow-none transition-all border-border">
@@ -203,6 +212,7 @@ export default function AdvisorDashboardPage() {
                   </Card>
                 ))}
             </div>
+            )}
           </TabsContent>
 
           <TabsContent value="jobs" className="mt-8">

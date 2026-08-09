@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth-store";
 
 const EXPERTISE_OPTIONS = [
   "Pitch Decks", "Financial Modeling", "B2B SaaS", "Go-To-Market",
@@ -62,6 +63,7 @@ export default function AdvisorApplyPage() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const { toast } = useToast();
+  const userEmail = useAuthStore((s) => s.user?.email);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -108,7 +110,7 @@ export default function AdvisorApplyPage() {
         <h1 className="font-sans text-3xl font-bold">Application Received!</h1>
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           Thank you, <strong>{form.full_name}</strong>. Our team will review your credentials within
-          <strong> 48 hours</strong> and notify you at <strong>{form.email}</strong>.
+          <strong> 48 hours</strong>{userEmail ? <> and notify you at <strong>{userEmail}</strong></> : null}.
         </p>
         <div className="p-4 rounded-[8px] bg-primary/5 border border-primary/20 text-sm text-muted-foreground max-w-sm mx-auto">
           <p className="font-semibold text-foreground mb-1">What happens next?</p>

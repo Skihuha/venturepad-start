@@ -13,6 +13,7 @@ from app.models.sessions import VoiceSession
 from app.models.users import FounderProfile
 from app.schemas.sessions import VoiceSessionSchema
 from app.services.stt_service import stt_service
+from app.utils.security import enforce_max_size
 from app.tasks.report_tasks import generate_voice_report_task, async_generate_voice_report
 from app.routers.credits import deduct_credits
 
@@ -21,6 +22,22 @@ router = APIRouter()
 # ── In-memory scripts store (lightweight; no extra DB migration needed) ──────
 # Scripts are stored in a dict keyed by founder_id → list of script dicts.
 _scripts_store: dict = {}
+
+
+async def _get_owned_voice_session(session_id: str, current_user: dict, db: AsyncSession) -> VoiceSession:
+    """Fetch a VoiceSession and verify the caller's founder profile owns it — a session_id
+    leaking must not let another user read or overwrite someone else's pitch transcript/report."""
+    result = await db.execute(select(VoiceSession).where(VoiceSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    user_id = current_user.get("id")
+    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
+    founder = founder_result.scalars().first()
+    if not founder or session.founder_id != founder.id:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
 
 
 @router.post("/start", response_model=VoiceSessionSchema)
@@ -58,6 +75,7 @@ async def upload_voice_audio(
 ):
     """Transcribe an uploaded voice file via Whisper."""
     audio_bytes = await file.read()
+    enforce_max_size(audio_bytes)
     transcript = await stt_service.transcribe_audio(audio_bytes, file.filename)
     return {"message": "Audio processed successfully", "transcript": transcript}
 
@@ -82,12 +100,7 @@ async def save_voice_context(
     db: AsyncSession = Depends(get_db),
 ):
     """Save pre-analysis context to the session for use in deep analysis."""
-    result = await db.execute(
-        select(VoiceSession).where(VoiceSession.id == body.session_id)
-    )
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_voice_session(body.session_id, current_user, db)
 
     session.pitch_context = {
         "startup_name": body.startup_name,
@@ -120,13 +133,9 @@ async def end_voice_session(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    session = await _get_owned_voice_session(session_id, current_user, db)
     user_id = current_user.get("id")
     await deduct_credits(user_id, "voice", db)
-    
-    result = await db.execute(select(VoiceSession).where(VoiceSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
 
     transcript = request.transcript or f"No transcript available. Brief pitch recorded for {round(request.duration_seconds)}s — please review the duration-based scores."
 
@@ -153,10 +162,7 @@ async def get_voice_report(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(VoiceSession).where(VoiceSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_voice_session(session_id, current_user, db)
 
     ctx = session.pitch_context or {}
     deep = session.deep_analysis or {}

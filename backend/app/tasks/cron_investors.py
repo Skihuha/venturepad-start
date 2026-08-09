@@ -68,13 +68,15 @@ Return a JSON array of 5 objects with these exact fields:
 - name: string (fund/program name)
 - organization: string
 - category: one of "vcs" | "accelerators" | "angels" | "grants"
-- description: string (2-3 sentences, include that applications are CURRENTLY OPEN as of {current_month_year})
+- description: string (3-5 sentences, SPECIFIC to this call — what it funds, why it exists, what stage/founders it targets, and that applications are CURRENTLY OPEN as of {current_month_year}. Avoid generic filler.)
 - amount_display: string (e.g. "$100K - $500K")
 - stage_focus: array of strings (e.g. ["Pre-Seed", "Seed"])
 - sector_focus_json: array of strings (e.g. ["Fintech", "Healthtech"])
 - geography_focus: array of strings (e.g. ["Pan-Africa", "Nigeria"])
 - founder_type_focus: array (["for_profit"] or ["for_profit", "nonprofit"])
-- website: string (real URL)
+- website: string (real URL — the program's homepage)
+- application_url: string or null — the DIRECT application/apply-now page if you are confident of the exact URL, else null. Do NOT guess or fabricate a URL; a homepage in `website` is fine on its own.
+- eligibility_criteria: string or null — the LITERAL eligibility requirements as the program states them (e.g. "Must be incorporated in Africa, pre-Series A, led by at least one African founder, prior revenue not required"). Be specific, not our generic sector/stage tags restated. Null if you don't have confident specifics.
 - contact_email: string
 - contact_name: string
 - contact_title: string
@@ -82,6 +84,8 @@ Return a JSON array of 5 objects with these exact fields:
 - deadline_str: string in format YYYY-MM-DD (between {deadline_range})
 - portfolio_companies: array of objects with "name" and "sector" keys (3 known portfolio companies)
 - hidden_gem: boolean (true if this is a lesser-known opportunity)
+
+IMPORTANT: These listings are AI-generated suggestions, not verified scrapes — founders will see a clear "AI-suggested, verify before applying" label on them. Do not fabricate application_url or eligibility_criteria to fill the field; null is the correct answer when you're not confident.
 
 Respond with ONLY the JSON array, no other text."""
 
@@ -134,6 +138,8 @@ async def _ensure_schema() -> None:
         "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS deadline DATE",
         "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS application_url VARCHAR",
         "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS status VARCHAR DEFAULT 'open'",
+        "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT FALSE",
+        "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS eligibility_criteria VARCHAR",
     ]
     try:
         async with engine.begin() as conn:
@@ -204,6 +210,11 @@ async def add_fresh_calls(calls: list) -> int:
                         existing.status = "open"  # Re-open if it was closed
                     except Exception:
                         pass
+                # Backfill eligibility/application specifics if we didn't have them before
+                if not existing.application_url and c.get("application_url"):
+                    existing.application_url = c["application_url"]
+                if not existing.eligibility_criteria and c.get("eligibility_criteria"):
+                    existing.eligibility_criteria = c["eligibility_criteria"]
                 continue
 
             # Parse deadline
@@ -225,13 +236,19 @@ async def add_fresh_calls(calls: list) -> int:
                 geography_focus=c.get("geography_focus", []),
                 founder_type_focus=c.get("founder_type_focus", ["for_profit"]),
                 website=c.get("website", ""),
+                application_url=c.get("application_url") or None,
+                eligibility_criteria=c.get("eligibility_criteria") or None,
                 contact_name=c.get("contact_name", ""),
                 contact_title=c.get("contact_title", ""),
                 contact_email=c.get("contact_email", ""),
                 linkedin_url=c.get("linkedin_url", ""),
                 portfolio_companies=c.get("portfolio_companies", []),
                 hidden_gem=c.get("hidden_gem", False),
-                ai_verified=True,
+                # These are fabricated by the LLM, not verified — ai_verified=False so the UI
+                # doesn't show a "Verified" badge; is_ai_generated=True drives the
+                # "AI-suggested, verify before applying" label instead.
+                ai_verified=False,
+                is_ai_generated=True,
                 deadline=deadline_val,
                 status="open",
             )

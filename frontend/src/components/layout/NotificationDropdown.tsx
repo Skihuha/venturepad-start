@@ -6,11 +6,25 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useNotificationStore } from "@/stores/notification-store";
+import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 export function NotificationDropdown() {
   const { notifications, unreadCount, markAsRead, markAllRead } =
     useNotificationStore();
+
+  const handleMarkAsRead = (id: string) => {
+    markAsRead(id);
+    apiClient.put(`/notifications/${id}/read`, { read: true }).catch(() => {
+      // Best-effort — local state already reflects "read"; a failed sync here
+      // just means it may reappear as unread on next full refresh.
+    });
+  };
+
+  const handleMarkAllRead = () => {
+    markAllRead();
+    apiClient.put("/notifications/read-all").catch(() => {});
+  };
 
   return (
     <Popover>
@@ -29,7 +43,7 @@ export function NotificationDropdown() {
           <h3 className="font-sans font-semibold text-sm">Notifications</h3>
           {unreadCount > 0 && (
             <button
-              onClick={markAllRead}
+              onClick={handleMarkAllRead}
               className="text-xs text-primary hover:underline font-medium"
             >
               Mark all read
@@ -45,7 +59,7 @@ export function NotificationDropdown() {
             notifications.map((n) => (
               <div
                 key={n.id}
-                onClick={() => markAsRead(n.id)}
+                onClick={() => !n.read && handleMarkAsRead(n.id)}
                 className={cn(
                   "p-3 border-b border-border cursor-pointer transition-colors hover:bg-muted/50",
                   !n.read && "bg-primary/5"

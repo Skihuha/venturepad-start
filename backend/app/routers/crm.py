@@ -2,8 +2,11 @@ import uuid
 import csv
 import io
 import json
+import logging
 from typing import List, Optional
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -493,15 +496,16 @@ async def match_investor_thesis(
             "matchRationale": entry.match_rationale
         }
     except Exception as e:
-        # Graceful fallback match
-        print(f"[MATCH FAILED] {e}")
-        entry.relevance_score = 65
-        entry.match_rationale = "- Sector & Stage show potential overlap.\n- Manual review recommended.\n- Lacks deep VC profile highlights."
-        await db.commit()
+        # AI match analysis failed — leave relevance_score/match_rationale untouched
+        # (null on a fresh entry) rather than persisting a fabricated score that looks
+        # identical to a real analysis. The frontend must be able to tell "not yet
+        # analyzed" apart from "analyzed, here's the fit."
+        logger.warning("CRM match analysis failed for entry %s: %s", entry.id, e)
         return {
             "id": str(entry.id),
             "relevanceScore": entry.relevance_score,
-            "matchRationale": entry.match_rationale
+            "matchRationale": entry.match_rationale,
+            "error": "Match analysis failed — try again in a moment.",
         }
 
 

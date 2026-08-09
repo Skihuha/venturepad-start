@@ -135,19 +135,28 @@ function VoiceTab() {
         await apiClient.post(`/voice/${session.id}/end`, { transcript: transcriptText, duration_seconds: durationSeconds, provider: "claude" }, undefined, 45_000);
         toast({ title: "Analysis Complete", description: "Generating your full report." });
 
-        const fetchReport = async () => {
-          const res = await apiClient.get<any>(`/voice/${session.id}/report`);
-          if (res.status === "completed" && res.report) {
-            setReport(res.report);
-            setDeepAnalysis(res.deep_analysis || null);
-            setTranscript(res.transcript || null);
-            setFillerInstances(res.filler_instances || []);
-            setLoading(false);
-            // Refresh history
-            apiClient.get<any[]>("/voice/sessions").then(d => { if (Array.isArray(d)) setSessionHistory(d); }).catch(() => {});
-          } else {
-            setTimeout(fetchReport, 2000);
+        const fetchReport = async (attempt = 0) => {
+          try {
+            const res = await apiClient.get<any>(`/voice/${session.id}/report`);
+            if (res.status === "completed" && res.report) {
+              setReport(res.report);
+              setDeepAnalysis(res.deep_analysis || null);
+              setTranscript(res.transcript || null);
+              setFillerInstances(res.filler_instances || []);
+              setLoading(false);
+              // Refresh history
+              apiClient.get<any[]>("/voice/sessions").then(d => { if (Array.isArray(d)) setSessionHistory(d); }).catch(() => {});
+              return;
+            }
+          } catch {
+            // transient — fall through to retry below
           }
+          if (attempt >= 59) {
+            toast({ title: "Analysis is taking longer than expected", description: "Please check back in a few minutes or try again.", variant: "destructive" });
+            setLoading(false);
+            return;
+          }
+          setTimeout(() => fetchReport(attempt + 1), 2000);
         };
         fetchReport();
       } catch (err: any) {
@@ -585,6 +594,7 @@ function VideoTab() {
   const [recording, setRecording] = useState(false);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<any>(null);
+  const [deepAnalysis, setDeepAnalysis] = useState<any>(null);
   const [provider, setProvider] = useState<string>("gemini");  // Gemini default for video
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -647,15 +657,24 @@ function VideoTab() {
         const url = uploadRes.file_url || "local_mock_video.webm";
         await apiClient.post(`/video/${session.id}/end`, { video_url: url, duration_seconds: durationSeconds, provider, transcript: "" }, undefined, 45_000);
 
-        const fetchReport = async () => {
-          const res = await apiClient.get<any>(`/video/${session.id}/report`);
-          if (res.status === "completed" && res.report) {
-            setReport(res.report);
-            setDeepAnalysis(res.deep_analysis || null);
-            setLoading(false);
-          } else {
-            setTimeout(fetchReport, 2000);
+        const fetchReport = async (attempt = 0) => {
+          try {
+            const res = await apiClient.get<any>(`/video/${session.id}/report`);
+            if (res.status === "completed" && res.report) {
+              setReport(res.report);
+              setDeepAnalysis(res.deep_analysis || null);
+              setLoading(false);
+              return;
+            }
+          } catch {
+            // transient — fall through to retry below
           }
+          if (attempt >= 59) {
+            toast({ title: "Analysis is taking longer than expected", description: "Please check back in a few minutes or try again.", variant: "destructive" });
+            setLoading(false);
+            return;
+          }
+          setTimeout(() => fetchReport(attempt + 1), 2000);
         };
         fetchReport();
       } catch (err: any) {

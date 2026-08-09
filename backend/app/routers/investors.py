@@ -13,7 +13,9 @@ from app.database import get_db, AsyncSessionLocal
 from app.auth import optional_user, get_current_user
 from app.models.listings import InvestorListing
 from app.models.users import FounderProfile
+from app.models.crm import FounderICP
 from app.services.llm_service import llm_service
+from app.services.market_intel_matching import compute_overlap_score
 
 logger = logging.getLogger(__name__)
 
@@ -126,47 +128,56 @@ async def get_all_investors(
     from app.services.cache_service import cache
     # Only cache unfiltered first-page requests
     cache_key = f"investors_all:{category or 'all'}:p{page}" if not q else None
+    result_payload = None
     if cache_key:
         cached = await cache.get(cache_key)
         if cached:
-            return cached
+            result_payload = cached
 
-    query = select(InvestorListing).where(InvestorListing.status == "open")
-    if category and category != "all":
-        query = query.where(InvestorListing.category == category)
-    query = query.order_by(InvestorListing.ai_verified.desc(), InvestorListing.created_at.desc())
-    query = query.limit(100).offset((page - 1) * 100)
+    if result_payload is None:
+        query = select(InvestorListing).where(InvestorListing.status == "open")
+        if category and category != "all":
+            query = query.where(InvestorListing.category == category)
+        query = query.order_by(InvestorListing.ai_verified.desc(), InvestorListing.created_at.desc())
+        query = query.limit(100).offset((page - 1) * 100)
 
-    try:
-        result = await db.execute(query)
-        db_listings = result.scalars().all()
-    except Exception as e:
-        print(f"[WARN] Investor DB query error: {e}")
-        db_listings = []
+        try:
+            result = await db.execute(query)
+            db_listings = result.scalars().all()
+        except Exception as e:
+            print(f"[WARN] Investor DB query error: {e}")
+            db_listings = []
 
-    if db_listings:
-        # Return from DB
-        items = []
-        for l in db_listings:
-            if q and q.lower() not in (l.name or "").lower() and q.lower() not in (l.description or "").lower():
-                continue
-            items.append(_listing_to_dict(l))
-        result_payload = {"items": items, "source": "db", "total": len(items), "page": page}
-        if cache_key:
-            await cache.set(cache_key, result_payload, ttl=300)
-        return result_payload
+        if db_listings:
+            items = []
+            for l in db_listings:
+                if q and q.lower() not in (l.name or "").lower() and q.lower() not in (l.description or "").lower():
+                    continue
+                items.append(_listing_to_dict(l))
+            result_payload = {"items": items, "source": "db", "total": len(items), "page": page}
+            if cache_key:
+                await cache.set(cache_key, result_payload, ttl=300)
+        else:
+            # DB is empty — trigger background seed so the next request hits real data
+            asyncio.create_task(_seed_investors_bg())
 
-    # DB is empty — trigger background seed so the next request hits real data
-    asyncio.create_task(_seed_investors_bg())
+            # Fallback to static
+            items = STATIC_INVESTORS
+            if category and category != "all":
+                items = [i for i in items if i.get("category") == category]
+            if q:
+                ql = q.lower()
+                items = [i for i in items if ql in i.get("name","").lower() or ql in i.get("description","").lower() or any(ql in s.lower() for s in i.get("sector_focus_json",[]))]
+            result_payload = {"items": items, "source": "static", "total": len(items)}
 
-    # Fallback to static
-    items = STATIC_INVESTORS
-    if category and category != "all":
-        items = [i for i in items if i.get("category") == category]
-    if q:
-        ql = q.lower()
-        items = [i for i in items if ql in i.get("name","").lower() or ql in i.get("description","").lower() or any(ql in s.lower() for s in i.get("sector_focus_json",[]))]
-    return {"items": items, "source": "static", "total": len(items)}
+    # ── Overlap % enrichment (Briter-style) ─────────────────────────────────
+    # Computed post-cache so a per-founder score never gets baked into the shared cache entry.
+    targeting = await _get_founder_targeting(db, current_user)
+    enriched_items = [
+        {**item, "overlap_pct": _overlap_pct_for_investor(item, targeting) if targeting else 0}
+        for item in result_payload["items"]
+    ]
+    return {**result_payload, "items": enriched_items}
 
 
 def _listing_to_dict(l: InvestorListing) -> dict:
@@ -182,6 +193,8 @@ def _listing_to_dict(l: InvestorListing) -> dict:
         "geography_focus": l.geography_focus or [],
         "founder_type_focus": l.founder_type_focus or ["for_profit"],
         "website": l.website or l.application_url or "",
+        "application_url": l.application_url or "",
+        "eligibility_criteria": l.eligibility_criteria or "",
         "contact_name": l.contact_name or "",
         "contact_title": l.contact_title or "",
         "contact_email": l.contact_email or "",
@@ -189,8 +202,61 @@ def _listing_to_dict(l: InvestorListing) -> dict:
         "portfolio_companies": l.portfolio_companies or [],
         "hidden_gem": l.hidden_gem or False,
         "ai_verified": l.ai_verified or False,
+        "is_ai_generated": l.is_ai_generated or False,
         "status": l.status,
+        "deadline": l.deadline.isoformat() if l.deadline else None,
     }
+
+
+async def _get_founder_targeting(db: AsyncSession, current_user: Optional[dict]) -> Optional[dict]:
+    """Resolve a founder's targeting profile for overlap scoring.
+
+    Prefers FounderICP (explicit target sectors/stages/geo/business_model), falling
+    back to FounderProfile fields when no ICP has been set. Returns None if the
+    caller isn't authenticated or has no founder profile at all.
+    """
+    if not current_user or not current_user.get("id"):
+        return None
+
+    user_id = current_user["id"]
+    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
+    founder = founder_result.scalars().first()
+    if not founder:
+        return None
+
+    icp_result = await db.execute(select(FounderICP).where(FounderICP.founder_id == founder.id))
+    icp = icp_result.scalars().first()
+
+    founder_countries = ([founder.country] if founder.country else []) + list(founder.operating_countries or [])
+    founder_countries = list(dict.fromkeys(founder_countries))  # de-dupe, keep order
+
+    if icp and (icp.target_sectors or icp.target_stages or icp.target_geographies):
+        return {
+            "sectors": icp.target_sectors or ([founder.sector] if founder.sector else []),
+            "countries": icp.target_geographies or founder_countries,
+            "stages": icp.target_stages or ([founder.stage] if founder.stage else []),
+            "business_model": icp.business_model or founder.business_model,
+        }
+
+    return {
+        "sectors": [founder.sector] if founder.sector else [],
+        "countries": founder_countries,
+        "stages": [founder.stage] if founder.stage else [],
+        "business_model": founder.business_model,
+    }
+
+
+def _overlap_pct_for_investor(investor: dict, targeting: dict) -> int:
+    return compute_overlap_score(
+        entity_sectors=investor.get("sector_focus_json", []),
+        entity_countries=investor.get("geography_focus", []),
+        entity_stages=investor.get("stage_focus", []),
+        entity_business_model=None,  # investors don't carry a business-model focus field
+        target_sectors=targeting["sectors"],
+        target_countries=targeting["countries"],
+        target_stages=targeting["stages"],
+        target_business_model=targeting["business_model"],
+    )
 
 
 @router.get("/search", response_model=dict)
@@ -222,19 +288,21 @@ def _compute_match_score(investor: dict, founder: FounderProfile) -> int:
 
     # ── Sector & DNA match (40%) ─────────────────────────────────────────────
     founder_sector = (founder.sector or "").lower()
+    founder_sub_vertical = (getattr(founder, "sub_vertical", None) or "").lower()
     dna_text = (dna.get("problem", "") + " " + dna.get("solution", "") + " " + dna.get("business_model", "")).lower()
     investor_sectors = [s.lower() for s in investor.get("sector_focus_json", [])]
     investor_desc = (investor.get("description", "")).lower()
-    
+
+    sector_bucket = 0
     if (founder_sector or dna_text) and investor_sectors:
         # Direct sector match
         if any(founder_sector in s or s in founder_sector or s == "all sectors" for s in investor_sectors):
-            score += 25
+            sector_bucket += 25
         else:
             founder_words = set(founder_sector.replace("-", " ").split())
             if any(founder_words & set(s.replace("-", " ").split()) for s in investor_sectors):
-                score += 15
-        
+                sector_bucket += 15
+
         # DNA overlap match
         if dna_text:
             overlap_bonus = 0
@@ -246,7 +314,17 @@ def _compute_match_score(investor: dict, founder: FounderProfile) -> int:
             matches = sum(1 for w in key_dna_words if w in investor_desc)
             if matches > 2:
                 overlap_bonus += 5
-            score += min(15, overlap_bonus)
+            sector_bucket += min(15, overlap_bonus)
+
+    # Sub-vertical refinement — word-overlap rather than an exact substring match,
+    # since values like "Lending / Credit" rarely appear verbatim in a free-text
+    # thesis description ("we back lending and credit startups" should still count).
+    if founder_sub_vertical:
+        sub_vertical_words = {w for w in founder_sub_vertical.replace("/", " ").split() if len(w) > 3}
+        if sub_vertical_words and any(w in investor_desc for w in sub_vertical_words):
+            sector_bucket += 8
+
+    score += min(40, sector_bucket)
 
     # ── Stage match (30%) ───────────────────────────────────────────────────
     founder_stage = (founder.stage or "").lower()
@@ -267,11 +345,17 @@ def _compute_match_score(investor: dict, founder: FounderProfile) -> int:
             score += 10  # partial
 
     # ── Geography match (20%) ───────────────────────────────────────────────
-    founder_country = (founder.country or "").lower()
+    # Checks every country the founder operates in, not just the single
+    # "primary" one — a pan-African startup shouldn't lose points for an
+    # investor focused on a country that's a secondary market for them.
+    founder_countries = {founder.country.lower()} if founder.country else set()
+    for c in (getattr(founder, "operating_countries", None) or []):
+        if c:
+            founder_countries.add(c.lower())
     investor_geos = [g.lower() for g in investor.get("geography_focus", [])]
     PAN_AFRICA_TOKENS = {"pan-africa", "pan africa", "sub-saharan africa", "africa"}
-    if founder_country and investor_geos:
-        if any(founder_country in g or g in founder_country or g in PAN_AFRICA_TOKENS for g in investor_geos):
+    if founder_countries and investor_geos:
+        if any(fc in g or g in fc or g in PAN_AFRICA_TOKENS for fc in founder_countries for g in investor_geos):
             score += 20
         else:
             score += 5
@@ -288,6 +372,14 @@ def _compute_match_score(investor: dict, founder: FounderProfile) -> int:
             score += 10
         elif founder_persona in investor_category or investor_category in founder_persona:
             score += 5
+
+    # ── Business model refinement ───────────────────────────────────────────
+    # Small bonus within the existing 100-point ceiling rather than new top-level
+    # weight — an investor whose thesis explicitly mentions "B2B" or "marketplace"
+    # etc. is a sharper match than sector/stage/geo alone capture.
+    founder_business_model = (getattr(founder, "business_model", None) or "").lower()
+    if founder_business_model and founder_business_model in investor_desc:
+        score += 5
 
     return min(100, score)
 
@@ -338,16 +430,17 @@ async def enrich_investor(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Scrape/Research an investor using AI to find:
+    Research an investor/grant listing using AI to find:
     1. Primary Contact
     2. Scouts/Associates
     3. Portfolio Benchmarks (w/ raise details)
+    4. The direct application URL and literal eligibility criteria (persisted to the record)
     """
     # 1. Get investor name/website
     stmt = select(InvestorListing).where(InvestorListing.id == investor_id)
     result = await db.execute(stmt)
     investor = result.scalars().first()
-    
+
     if not investor:
         # Check static as fallback (or just use the name if provided in a hypothetical request)
         return {"success": False, "error": "Investor not found"}
@@ -356,10 +449,14 @@ async def enrich_investor(
     website = investor.website or "unknown"
     organization = investor.organization or name
 
-    prompt = f"""You are a venture capital research assistant. Your task is to find outreach information for the investment firm: {name} (Organization: {organization}).
+    prompt = f"""You are a venture capital research assistant. Your task is to find outreach and application information for the investment firm/program: {name} (Organization: {organization}, website: {website}).
 
-Based on your internal research data for this firm, extract the following:
-1. THE PRIMARY CONTACT: The lead partner or principal who usually leads deals. 
+Based on your internal research data for this firm/program, extract the following:
+1. THE PRIMARY CONTACT: Prefer whoever actually handles inbound deal sourcing day-to-day —
+   an Associate, Analyst, or Principal — over a Managing Partner or Director. Senior partners
+   rarely reply to cold outreach personally; junior deal-sourcing staff are actively looking
+   for deal flow and are far more likely to respond. Only use a senior partner if no
+   junior/mid-level contact is known.
 2. SCOUTS & ASSOCIATES: List of up to 3 scouts or associates known to work with or for this fund.
 3. PORTFOLIO BENCHMARKS: Find 3 companies they have funded. For each, give:
    - Company Name
@@ -367,6 +464,9 @@ Based on your internal research data for this firm, extract the following:
    - Approximate Raise Date (Month/Year)
    - Raise Amount (USD)
    - Brief Details of the round (e.g. "Seed round for expansion into Nigeria")
+4. APPLICATION URL: The exact, direct application/apply-now page for this program (not just the homepage).
+5. ELIGIBILITY CRITERIA: The literal eligibility requirements this program states (stage, geography, sector, incorporation requirements, etc.) — specific wording, not generic tags.
+6. RICH DESCRIPTION: A specific, detailed 3-5 sentence description of what this program funds and how it works, if you know more than a generic blurb.
 
 FORMAT YOUR RESPONSE AS JSON ONLY:
 {{
@@ -374,29 +474,44 @@ FORMAT YOUR RESPONSE AS JSON ONLY:
   "scouts": [ {{ "name": "...", "linkedin": "...", "email": "..." }} ],
   "portfolioBenchmarks": [
      {{ "company": "...", "contact": "...", "raiseDate": "...", "amount": "...", "details": "...", "linkedin": "..." }}
-  ]
+  ],
+  "applicationUrl": "..." or null,
+  "eligibilityCriteria": "..." or null,
+  "richDescription": "..." or null
 }}
 
-CRITICAL: Do NOT hallucinate. If you do not have verified, confident knowledge about this specific firm's primary contact, scouts, or portfolio, return null for those fields. It is better to return null than to provide a wrong name. Only return the JSON. If info is missing, use null but keep the structure."""
+CRITICAL: Do NOT hallucinate. If you do not have verified, confident knowledge about any of these fields — especially applicationUrl — return null rather than guessing. A wrong application URL is worse than none. Only return the JSON."""
 
     try:
         response = await llm_service.generate_with_fallback(
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2
         )
-        
+
         # Parse JSON
         clean_json = response.strip()
         if "```" in clean_json:
             clean_json = clean_json.split("```")[1].replace("json", "").strip()
-        
-        updates = json.loads(clean_json)
-        
-        # Optional: Persist to DB if you want to store it permanently
-        # investor.primary_contact = updates.get("primaryContact") ...
-        # await db.commit()
 
-        return {"success": True, "updates": updates}
+        updates = json.loads(clean_json)
+
+        # Persist the fields we're confident are safe to auto-apply (application URL,
+        # eligibility text, richer description) — contact/portfolio data stays transient
+        # since it's shown as "researched" info, not asserted fact about this record.
+        persisted = False
+        if updates.get("applicationUrl"):
+            investor.application_url = updates["applicationUrl"]
+            persisted = True
+        if updates.get("eligibilityCriteria"):
+            investor.eligibility_criteria = updates["eligibilityCriteria"]
+            persisted = True
+        if updates.get("richDescription"):
+            investor.description = updates["richDescription"]
+            persisted = True
+        if persisted:
+            await db.commit()
+
+        return {"success": True, "updates": updates, "persisted": persisted}
     except Exception as e:
         logger.error(f"Enrichment error for {name}: {e}")
         return {"success": False, "error": str(e)}
@@ -424,7 +539,11 @@ async def enrich_investor_by_name(
     prompt = f"""You are a venture capital research assistant. Your task is to find outreach information for the investment firm: {name} (Organization: {organization}).
 
 Based on your internal research data for this firm, extract the following:
-1. THE PRIMARY CONTACT: The lead partner or principal who usually leads deals.
+1. THE PRIMARY CONTACT: Prefer whoever actually handles inbound deal sourcing day-to-day —
+   an Associate, Analyst, or Principal — over a Managing Partner or Director. Senior partners
+   rarely reply to cold outreach personally; junior deal-sourcing staff are actively looking
+   for deal flow and are far more likely to respond. Only use a senior partner if no
+   junior/mid-level contact is known.
 2. SCOUTS & ASSOCIATES: List of up to 3 scouts or associates known to work with or for this fund.
 3. PORTFOLIO BENCHMARKS: Find 3 companies they have funded. For each, give:
    - Company Name

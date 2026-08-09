@@ -242,22 +242,31 @@ export default function InvestorCRMPage() {
   const handleEnrich = async (investor: CRMInvestor) => {
     setIsEnriching(investor.id);
     try {
-      // Mock enrichment of scouts and benchmark portfolio
-      setTimeout(() => {
-        updateInvestor(investor.id, {
-          scouts: [
-            { name: "John Chen", role: "Venture Analyst", email: "john@vc.com", linkedin: "https://linkedin.com" },
-            { name: "Amina Yusuf", role: "Regional Scout", email: "amina@vc.com", linkedin: "https://linkedin.com" }
-          ],
-          portfolioBenchmarks: [
-            { company: "PayTech Africa", contact: "Chidi Okafor (CEO)", details: "Pre-seed round backing", linkedin: "https://linkedin.com" },
-            { company: "SolarGrid Kenya", contact: "Emma Mwangi (Co-Founder)", details: "Seed stage investor", linkedin: "https://linkedin.com" }
-          ]
-        });
-        setIsEnriching(null);
-        toast({ title: "Profile Enriched! ⚡", description: "Bypassing pathways and Regional scouts mapped successfully." });
-      }, 1000);
-    } catch {
+      // Real AI research — either against the linked investor_listings record (persists
+      // findings for everyone), or by name/org for CRM entries with no DB-backed listing.
+      // The backend is instructed to return null rather than invent a contact, so a thin
+      // result here is a correct "we don't have verified data" answer, not a bug.
+      const res = investor.investor_listing_id
+        ? await apiClient.post<{ success: boolean; updates?: any }>(`/investors/${investor.investor_listing_id}/enrich`)
+        : await apiClient.post<{ success: boolean; updates?: any }>("/investors/enrich-by-name", {
+            name: investor.name,
+            organization: investor.organization,
+            website: investor.website,
+          });
+
+      const updates = res.updates || {};
+      const scouts = updates.scouts?.filter((s: any) => s?.name) || [];
+      const portfolioBenchmarks = updates.portfolioBenchmarks?.filter((p: any) => p?.company) || [];
+
+      if (scouts.length > 0 || portfolioBenchmarks.length > 0) {
+        await updateInvestor(investor.id, { scouts, portfolioBenchmarks });
+        toast({ title: "Profile Enriched", description: "Found verified scouts/portfolio data for this investor." });
+      } else {
+        toast({ title: "No verified data found", description: "We couldn't confirm scouts or portfolio details for this investor — nothing was added rather than guessing." });
+      }
+    } catch (err: any) {
+      toast({ title: "Enrichment failed", description: err?.detail || "Could not reach the enrichment service.", variant: "destructive" });
+    } finally {
       setIsEnriching(null);
     }
   };

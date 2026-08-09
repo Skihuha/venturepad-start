@@ -5,11 +5,14 @@ from sqlalchemy import func, desc, and_, join
 from typing import List, Optional
 from pydantic import BaseModel
 import uuid
+import logging
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 from app.database import get_db
 from app.auth import require_admin, get_current_user
-from app.models.users import User, FounderProfile, AdvisorProfile
+from app.models.users import User, FounderProfile, AdvisorProfile, InvestorProfile
 from app.models.agent0 import Agent0Session
 from app.models.decks import DeckBuildSession, DeckUpload, DeckAnalysis
 from app.models.sessions import SimulationSession, VoiceSession, VideoSession
@@ -17,6 +20,8 @@ from app.models.listings import InvestorListing
 from app.models.advisor import AdvisorRequest
 from app.models.prompts import Prompt, PromptSession
 from app.models.advisor_application import AdvisorApplication
+from app.models.investor_application import InvestorApplication
+from app.models.error_log import ErrorLog
 from app.schemas.admin import AdminStatsSchema
 
 router = APIRouter()
@@ -102,6 +107,21 @@ async def change_user_role(
 
     user.role = new_role
     await db.commit()
+
+    # Best-effort: also push the new role into Supabase's user_metadata so the
+    # JWT stops disagreeing with our DB. Without this, the frontend's initial
+    # (pre-/auth/me-correction) render and any code that still reads
+    # user_metadata.role stays stuck on the old role forever — this is exactly
+    # what caused admins promoted this way to keep landing on the founder
+    # dashboard after login.
+    try:
+        from app.config import settings as _settings
+        from supabase import create_client
+        _sb = create_client(_settings.SUPABASE_URL, _settings.SUPABASE_SERVICE_ROLE_KEY)
+        _sb.auth.admin.update_user_by_id(str(user.id), {"user_metadata": {"role": new_role}})
+    except Exception as exc:
+        logger.warning("Could not sync role to Supabase metadata for %s: %s", user.id, exc)
+
     return {"message": f"User role updated to {new_role}"}
 
 
@@ -212,6 +232,134 @@ async def review_advisor_application(
 
     await db.commit()
     return {"message": f"Application {body.decision}", "application_id": application_id}
+
+
+# ── Investor Applications ───────────────────────────────────────────────────────
+# Only the ones that couldn't be auto-verified by work-email domain match land
+# here — see POST /investor/apply for the hybrid verification logic.
+
+@router.get("/investor-applications")
+async def list_investor_applications(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    status_filter: Optional[str] = None,
+):
+    """List all investor applications. Filter by status: pending | approved | rejected."""
+    query = select(InvestorApplication).order_by(desc(InvestorApplication.created_at))
+    if status_filter:
+        query = select(InvestorApplication).where(
+            InvestorApplication.status == status_filter
+        ).order_by(desc(InvestorApplication.created_at))
+
+    result = await db.execute(query)
+    apps = result.scalars().all()
+
+    return [
+        {
+            "id": str(a.id),
+            "user_id": str(a.user_id) if a.user_id else None,
+            "full_name": a.full_name,
+            "firm_name": a.firm_name,
+            "title": a.title,
+            "work_email": a.work_email,
+            "linkedin_url": a.linkedin_url,
+            "auto_verified": a.auto_verified,
+            "status": a.status,
+            "rejection_reason": a.rejection_reason,
+            "created_at": str(a.created_at),
+        }
+        for a in apps
+    ]
+
+
+@router.post("/investor-applications/{application_id}/review")
+async def review_investor_application(
+    application_id: str,
+    body: ReviewDecision,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Admin approves or rejects an investor application that fell into manual
+    review (no work-email domain match against the investor directory).
+    """
+    if body.decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="decision must be 'approved' or 'rejected'")
+
+    result = await db.execute(
+        select(InvestorApplication).where(InvestorApplication.id == application_id)
+    )
+    app = result.scalars().first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    if app.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Application is already {app.status}")
+
+    app.status = body.decision
+    app.rejection_reason = body.rejection_reason if body.decision == "rejected" else None
+    app.reviewed_by = uuid.UUID(admin_user["id"])
+    app.reviewed_at = datetime.utcnow()
+
+    if body.decision == "approved" and app.user_id:
+        prof_result = await db.execute(
+            select(InvestorProfile).where(InvestorProfile.user_id == app.user_id)
+        )
+        profile = prof_result.scalars().first()
+        if profile:
+            profile.verified = True
+
+    await db.commit()
+    return {"message": f"Application {body.decision}", "application_id": application_id}
+
+
+# ── Error Logs ────────────────────────────────────────────────────────────────
+# Captured failures from founder-facing features (deck analysis, simulation,
+# voice/video, Agent0, vault, credits) — see app/services/error_log_service.py.
+
+@router.get("/error-logs")
+async def list_error_logs(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    resolved: Optional[bool] = None,
+    limit: int = 100,
+):
+    """List recent error logs, newest first. Filter by resolved status."""
+    query = select(ErrorLog).order_by(desc(ErrorLog.created_at)).limit(limit)
+    if resolved is not None:
+        query = select(ErrorLog).where(ErrorLog.resolved == resolved).order_by(desc(ErrorLog.created_at)).limit(limit)
+
+    result = await db.execute(query)
+    logs = result.scalars().all()
+
+    return [
+        {
+            "id": str(l.id),
+            "feature": l.feature,
+            "user_id": str(l.user_id) if l.user_id else None,
+            "user_email": l.user_email,
+            "message": l.message,
+            "detail": l.detail,
+            "resolved": l.resolved,
+            "created_at": str(l.created_at),
+        }
+        for l in logs
+    ]
+
+
+@router.patch("/error-logs/{log_id}/resolve")
+async def resolve_error_log(
+    log_id: str,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark an error log as resolved (acknowledged) so it drops off the unread count."""
+    result = await db.execute(select(ErrorLog).where(ErrorLog.id == log_id))
+    log = result.scalars().first()
+    if not log:
+        raise HTTPException(status_code=404, detail="Error log not found")
+    log.resolved = True
+    await db.commit()
+    return {"message": "Marked resolved"}
 
 
 # ── Decision Engines ───────────────────────────────────────────────────────────
@@ -752,6 +900,20 @@ async def trigger_prompts_workflow(
     try:
         from app.tasks.cron_prompts import run_prompts_cron
         result = await run_prompts_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/triggers/deals")
+async def trigger_deals_ingestion(
+    current_user: dict = Depends(get_current_user),
+):
+    """Manually trigger the Market Intelligence deals ingestion cron."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_deals import run_deals_cron
+        result = await run_deals_cron()
         return {"ok": True, "result": result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

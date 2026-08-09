@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import desc
 from pydantic import BaseModel
-from typing import Optional, Any
+from typing import Optional, Any, List
 
 from app.database import get_db
 from app.auth import get_current_user
@@ -25,6 +25,22 @@ class PersonalizationUpdate(BaseModel):
     ai_coach_persona: Optional[str] = None
     founder_dna: Optional[dict] = None
     founder_voice: Optional[dict] = None
+    # Core profile fields — updatable here so OAuth signups (which skip the
+    # email/password wizard that normally collects these) can fill them in
+    # on a post-signup "complete your profile" step.
+    startup_name: Optional[str] = None
+    sector: Optional[str] = None
+    stage: Optional[str] = None
+    country: Optional[str] = None
+    founder_type: Optional[str] = None
+    full_name: Optional[str] = None
+    # Classification fields — narrow down `sector` for better investor matching.
+    sub_vertical: Optional[str] = None
+    business_model: Optional[str] = None
+    target_customer_segment: Optional[str] = None
+    monthly_revenue_range: Optional[str] = None
+    funding_raised_range: Optional[str] = None
+    operating_countries: Optional[List[str]] = None
 
 
 async def _get_founder(user_id: str, db: AsyncSession) -> FounderProfile:
@@ -67,7 +83,14 @@ async def get_personalization_profile(
         "country": founder.country,
         "founder_type": founder.founder_type,
         "founder_dna": founder.founder_dna or {},
-        "founder_voice": founder.founder_voice or {}
+        "founder_voice": founder.founder_voice or {},
+        # classification fields
+        "sub_vertical": founder.sub_vertical,
+        "business_model": founder.business_model,
+        "target_customer_segment": founder.target_customer_segment,
+        "monthly_revenue_range": founder.monthly_revenue_range,
+        "funding_raised_range": founder.funding_raised_range,
+        "operating_countries": founder.operating_countries or [],
     }
 
 
@@ -102,6 +125,32 @@ async def update_personalization_profile(
         founder.founder_voice = body.founder_voice
         from sqlalchemy.orm.attributes import flag_modified
         flag_modified(founder, "founder_voice")
+    if body.startup_name is not None:
+        founder.startup_name = body.startup_name
+    if body.sector is not None:
+        founder.sector = body.sector
+    if body.stage is not None:
+        founder.stage = body.stage
+    if body.country is not None:
+        founder.country = body.country
+    if body.founder_type is not None:
+        founder.founder_type = body.founder_type
+    if body.full_name is not None:
+        founder.full_name = body.full_name
+    if body.sub_vertical is not None:
+        founder.sub_vertical = body.sub_vertical
+    if body.business_model is not None:
+        founder.business_model = body.business_model
+    if body.target_customer_segment is not None:
+        founder.target_customer_segment = body.target_customer_segment
+    if body.monthly_revenue_range is not None:
+        founder.monthly_revenue_range = body.monthly_revenue_range
+    if body.funding_raised_range is not None:
+        founder.funding_raised_range = body.funding_raised_range
+    if body.operating_countries is not None:
+        founder.operating_countries = body.operating_countries
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(founder, "operating_countries")
 
     await db.commit()
     return {"message": "Profile updated"}

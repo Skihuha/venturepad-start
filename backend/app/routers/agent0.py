@@ -29,6 +29,7 @@ from app.services.agent_config_service import (
 from app.utils.activity import log_activity
 from app.routers.credits import deduct_credits
 from app.limiter import limiter
+from app.services.llm_service import llm_service
 from fastapi import Request
 
 router = APIRouter()
@@ -149,13 +150,9 @@ async def classify_routing(payload: ClassifyRoutingRequest):
     Classifies the Routing Q1 open-ended response into one of the 5 branches:
     market_thesis, execution, mission, capital, uncertainty.
     """
-    import os
-    import anthropic
-    
-    api_key = os.getenv("ANTHROPIC_API_KEY")
     stage = payload.stage
     answer = payload.answer
-    
+
     # Simple, highly robust keyword-matching fallback
     lower_ans = answer.lower()
     default_path = "market_thesis"
@@ -169,12 +166,7 @@ async def classify_routing(payload: ClassifyRoutingRequest):
         default_path = "uncertainty"
     elif any(k in lower_ans for k in ["market", "competitor", "lago", "customer", "moat", "trend", "valley", "behavior"]):
         default_path = "market_thesis"
-        
-    if not api_key:
-        return {"path": default_path}
-        
-    client = anthropic.AsyncAnthropic(api_key=api_key)
-    
+
     prompt = f"""Classify this founder's answer into exactly one of these signal categories:
 - market_thesis: answer focuses on trends, timing, market size, competitive landscape
 - execution: answer focuses on product, operations, team, systems, speed
@@ -185,15 +177,15 @@ async def classify_routing(payload: ClassifyRoutingRequest):
 Answer to classify: "{answer}"
 
 Respond with ONLY the category name: market_thesis, execution, mission, capital, or uncertainty. No other text."""
-    
+
     try:
-        response = await client.messages.create(
-            model="claude-sonnet-4-5",
+        response = await llm_service.generate_with_fallback(
+            messages=[{"role": "user", "content": prompt}],
+            system_prompt="You are a precise classifier. Return only the selected category string.",
+            temperature=0.0,
             max_tokens=20,
-            system="You are a precise classifier. Return only the selected category string.",
-            messages=[{"role": "user", "content": prompt}]
         )
-        category = response.content[0].text.strip().lower()
+        category = response.strip().lower()
         if category in ["market_thesis", "execution", "mission", "capital", "uncertainty"]:
             return {"path": category}
         return {"path": default_path}
@@ -212,30 +204,21 @@ class Agent0PushbackRequest(BaseModel):
 
 @router.post("/generate-pushback")
 async def generate_pushback(payload: Agent0PushbackRequest):
-    import os
-    import anthropic
-    
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        return {"pushback": "You talk about scaling, yet you're lacking basic resources today. Defend this contradiction."}
-        
-    client = anthropic.AsyncAnthropic(api_key=api_key)
-    
     prompt = f"The founder is at stage: {payload.stage}. They answered the following scenario questions:\n"
     for idx, a in enumerate(payload.answers):
         prompt += f"Q: {a.get('question', '')}\nChosen: {a.get('answer', '')}\n\n"
-    
+
     prompt += "Analyze their answers. Identify a contradiction, a massive risk, or a brutal reality check based on their choices. Generate EXACTLY ONE SENTENCE of pushback challenging their logic. It must be ruthless and end with a question mark."
-    
+
     try:
-        response = await client.messages.create(
-            model="claude-sonnet-4-5",
+        response = await llm_service.generate_with_fallback(
+            messages=[{"role": "user", "content": prompt}],
+            system_prompt="You are a brutal, hyper-intelligent VC partner interrogating a founder. You speak in concise, sharp, intimidating single sentences.",
+            temperature=0.7,
             max_tokens=150,
-            system="You are a brutal, hyper-intelligent VC partner interrogating a founder. You speak in concise, sharp, intimidating single sentences.",
-            messages=[{"role": "user", "content": prompt}]
         )
-        return {"pushback": response.content[0].text.strip()}
-    except Exception as e:
+        return {"pushback": response.strip()}
+    except Exception:
         return {"pushback": "You claim to move fast, yet you struggled with these simple choices. What makes you think you can handle a real crisis?"}
 
 @router.post("/sessions", response_model=Agent0SessionSchema)

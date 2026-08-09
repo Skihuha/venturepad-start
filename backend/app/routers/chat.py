@@ -10,11 +10,13 @@ Architecture:
 - Unauthenticated users: stateless (no DB persistence), same as before
 """
 
-from fastapi import APIRouter, Depends
+import asyncio
+from fastapi import APIRouter, Depends, BackgroundTasks, Request
 from pydantic import BaseModel
 from typing import List, Optional
 from app.auth import optional_user
 from app.utils.prompt_loader import load_prompt
+from app.limiter import limiter
 
 router = APIRouter()
 
@@ -140,10 +142,105 @@ async def save_exchange(
         await db.commit()
 
 
+# ── SECTION: Context-loading helpers (run concurrently, not stacked) ──────────
+async def _load_vault_context(user_id: Optional[str]) -> tuple[str, list[str]]:
+    """Founder DNA + recent Agent0/Simulation/CRM summaries. One DB session, its own task."""
+    founder_dna_str = ""
+    user_context_enrichment: list[str] = []
+    if not user_id:
+        return founder_dna_str, user_context_enrichment
+
+    try:
+        from app.database import AsyncSessionLocal
+        from app.routers.vault import _get_founder, build_vault_context_string
+        from app.models.agent0 import Agent0Session, Agent0Report
+        from app.models.sessions import SimulationSession
+        from app.models.crm import CRMInvestorEntry
+        from sqlalchemy import select, desc
+
+        async with AsyncSessionLocal() as db:
+            founder = await _get_founder(user_id, db)
+            if not founder:
+                return founder_dna_str, user_context_enrichment
+            founder_dna_str = build_vault_context_string(founder)
+
+            # 1. Fetch latest DNA Report (Agent 0)
+            dna_report_result = await db.execute(
+                select(Agent0Report)
+                .join(Agent0Session, Agent0Report.session_id == Agent0Session.id)
+                .where(Agent0Session.user_id == user_id)
+                .order_by(desc(Agent0Report.created_at))
+                .limit(1)
+            )
+            dna_report = dna_report_result.scalars().first()
+            if dna_report:
+                dna_summary = (
+                    f"  - Archetype: {dna_report.archetype}\n"
+                    f"  - Strengths: {', '.join(dna_report.strengths[:3])}\n"
+                    f"  - Weaknesses/Blind Spots: {', '.join(dna_report.weaknesses[:3])}"
+                )
+                user_context_enrichment.append(f"Founder DNA Report (Agent 0):\n{dna_summary}")
+
+            # 2. Fetch recent simulations (last 2 completed sessions)
+            sims_result = await db.execute(
+                select(SimulationSession)
+                .where(SimulationSession.founder_id == founder.id, SimulationSession.status == "completed")
+                .order_by(desc(SimulationSession.created_at))
+                .limit(2)
+            )
+            recent_sims = sims_result.scalars().all()
+            if recent_sims:
+                sim_summaries = [
+                    f"  - Session with {sim.persona_id.replace('_', ' ').title()} - Score: {sim.overall_score}/100"
+                    for sim in recent_sims
+                ]
+                user_context_enrichment.append("Recent Pitch Simulation Runs (Agent 2):\n" + "\n".join(sim_summaries))
+
+            # 3. Fetch active CRM investor conversations
+            crm_result = await db.execute(
+                select(CRMInvestorEntry)
+                .where(CRMInvestorEntry.founder_id == founder.id)
+                .order_by(desc(CRMInvestorEntry.created_at))
+                .limit(10)
+            )
+            crm_entries = crm_result.scalars().all()
+            if crm_entries:
+                crm_summary = [
+                    f"  - {entry.investor_name or 'Unnamed Investor'} ({entry.stage_id or 'lead'} stage)"
+                    for entry in crm_entries
+                ]
+                user_context_enrichment.append("Active Investor Pipeline (CRM):\n" + "\n".join(crm_summary))
+    except Exception as e:
+        print(f"[CHAT] Failed to load founder context: {e}")
+
+    return founder_dna_str, user_context_enrichment
+
+
+async def _load_message_history(
+    user_id: Optional[str],
+    session_id: str,
+    latest_user_msg: str,
+    request_messages: list,
+) -> list[dict]:
+    """Server-side history for authenticated sessions, else the client-sent window."""
+    if user_id and session_id != "anon":
+        db_history = await load_user_history(user_id, session_id)
+        if db_history:
+            if not db_history or db_history[-1]["content"] != latest_user_msg:
+                return db_history + [{"role": "user", "content": latest_user_msg}]
+            return db_history
+    return [{"role": m.role, "content": m.content} for m in request_messages[-12:]]
+
+
 # ── SECTION: Chat endpoint ────────────────────────────────────────────────────
+# Intentionally open to anonymous visitors (see module docstring) as a pre-signup
+# sales/support hook — but that must not mean unlimited free LLM calls per IP.
 @router.post("/ventureprep")
+@limiter.limit("20/minute")
 async def chat_with_venturebot(
-    request: ChatRequest,
+    body: ChatRequest,
+    background_tasks: BackgroundTasks,
+    request: Request,
     current_user: dict = Depends(optional_user),
 ):
     """Vee — AI Co-Founder. Context-aware, memory-persistent, RAG-grounded, WhatsApp-escalating."""
@@ -151,81 +248,24 @@ async def chat_with_venturebot(
         from app.services.llm_service import llm_service
         from app.services.rag_service import get_rag_context_for_query
 
-        ctx      = request.context or {}
+        ctx      = body.context or {}
         page     = ctx.get("current_page", "/")
         user_id  = current_user.get("id") if current_user else None
+        session_id = body.session_id or "anon"
 
         # The latest user message (used for RAG query)
         latest_user_msg = next(
-            (m.content for m in reversed(request.messages) if m.role == "user"), ""
+            (m.content for m in reversed(body.messages) if m.role == "user"), ""
         )
 
-        # ── SECTION: Vault context injection ─────────────────────────────────
-        founder_dna_str = ""
-        user_context_enrichment = []
-        if user_id:
-            try:
-                from app.database import AsyncSessionLocal
-                from app.routers.vault import _get_founder, build_vault_context_string
-                from app.models.agent0 import Agent0Session, Agent0Report
-                from app.models.sessions import SimulationSession
-                from app.models.crm import CRMInvestorEntry
-                from sqlalchemy import select, desc
-
-                async with AsyncSessionLocal() as db:
-                    founder = await _get_founder(user_id, db)
-                    if founder:
-                        founder_dna_str = build_vault_context_string(founder)
-                        
-                        # 1. Fetch latest DNA Report (Agent 0)
-                        dna_report_result = await db.execute(
-                            select(Agent0Report)
-                            .join(Agent0Session, Agent0Report.session_id == Agent0Session.id)
-                            .where(Agent0Session.user_id == user_id)
-                            .order_by(desc(Agent0Report.created_at))
-                            .limit(1)
-                        )
-                        dna_report = dna_report_result.scalars().first()
-                        if dna_report:
-                            dna_summary = (
-                                f"  - Archetype: {dna_report.archetype}\n"
-                                f"  - Strengths: {', '.join(dna_report.strengths[:3])}\n"
-                                f"  - Weaknesses/Blind Spots: {', '.join(dna_report.weaknesses[:3])}"
-                            )
-                            user_context_enrichment.append(f"Founder DNA Report (Agent 0):\n{dna_summary}")
-
-                        # 2. Fetch recent simulations (last 2 completed sessions)
-                        sims_result = await db.execute(
-                            select(SimulationSession)
-                            .where(SimulationSession.founder_id == founder.id, SimulationSession.status == "completed")
-                            .order_by(desc(SimulationSession.created_at))
-                            .limit(2)
-                        )
-                        recent_sims = sims_result.scalars().all()
-                        if recent_sims:
-                            sim_summaries = []
-                            for sim in recent_sims:
-                                sim_summaries.append(f"  - Session with {sim.persona_id.replace('_', ' ').title()} - Score: {sim.overall_score}/100")
-                            user_context_enrichment.append("Recent Pitch Simulation Runs (Agent 2):\n" + "\n".join(sim_summaries))
-
-                        # 3. Fetch active CRM investor conversations
-                        crm_result = await db.execute(
-                            select(CRMInvestorEntry)
-                            .where(CRMInvestorEntry.founder_id == founder.id)
-                            .order_by(desc(CRMInvestorEntry.created_at))
-                            .limit(10)
-                        )
-                        crm_entries = crm_result.scalars().all()
-                        if crm_entries:
-                            crm_summary = []
-                            for entry in crm_entries:
-                                crm_summary.append(f"  - {entry.investor_name or 'Unnamed Investor'} ({entry.stage_id or 'lead'} stage)")
-                            user_context_enrichment.append("Active Investor Pipeline (CRM):\n" + "\n".join(crm_summary))
-            except Exception as e:
-                print(f"[CHAT] Failed to load founder context: {e}")
-
-        # ── SECTION: RAG context (semantic search) ───────────────────────────
-        rag = await get_rag_context_for_query(latest_user_msg, page)
+        # ── Vault context, RAG search, and history load are independent of each
+        # other — run them concurrently instead of stacking three sequential
+        # round-trips (each doing its own DB session / external API call).
+        (founder_dna_str, user_context_enrichment), rag, history = await asyncio.gather(
+            _load_vault_context(user_id),
+            get_rag_context_for_query(latest_user_msg, page),
+            _load_message_history(user_id, session_id, latest_user_msg, body.messages),
+        )
 
         # ── SECTION: Session/user context ────────────────────────────────────
         user_context_parts = []
@@ -256,26 +296,6 @@ async def chat_with_venturebot(
             user_context=user_context_str,
         )
 
-        # ── SECTION: Message history ──────────────────────────────────────────
-        # Priority: server DB history (authenticated) > request messages (unauthenticated)
-        session_id = request.session_id or "anon"
-
-        if user_id and session_id != "anon":
-            # Load server-side history for this user's session
-            db_history = await load_user_history(user_id, session_id)
-            if db_history:
-                # Merge DB history with the new incoming message (avoid duplicates)
-                history = db_history
-                # Append the latest user message if not already present
-                if not history or history[-1]["content"] != latest_user_msg:
-                    history = history + [{"role": "user", "content": latest_user_msg}]
-            else:
-                # No DB history yet — use what the client sent (first exchange)
-                history = [{"role": m.role, "content": m.content} for m in request.messages[-12:]]
-        else:
-            # Unauthenticated / no session_id — stateless (landing page Vee)
-            history = [{"role": m.role, "content": m.content} for m in request.messages[-12:]]
-
         # ── Call Claude Haiku ────────────────────────────────────────────────
         reply = await llm_service.generate_chat_response(
             messages=history,
@@ -289,36 +309,36 @@ async def chat_with_venturebot(
         clean_reply = reply.replace("[WHATSAPP]", "").strip()
 
         # ── SECTION: Persist exchange to DB ───────────────────────────────────
+        # Fire-and-forget: the user already has their reply, no reason to make them
+        # wait on two more DB writes before the response goes out.
         if user_id and session_id != "anon" and latest_user_msg:
-            try:
-                await save_exchange(
-                    user_id=user_id,
-                    session_id=session_id,
-                    page_path=page,
-                    user_content=latest_user_msg,
-                    assistant_content=clean_reply,
-                    escalated=escalate,
-                )
-            except Exception as e:
-                print(f"[CHAT] Failed to save exchange: {e}")
+            background_tasks.add_task(
+                save_exchange,
+                user_id=user_id,
+                session_id=session_id,
+                page_path=page,
+                user_content=latest_user_msg,
+                assistant_content=clean_reply,
+                escalated=escalate,
+            )
 
         return {"reply": clean_reply, "ok": True, "escalate_whatsapp": escalate}
 
     except Exception as e:
         print(f"[CHAT] Endpoint error: {e}")
         # ── Intelligent keyword fallback ──────────────────────────────────────
-        ctx      = request.context or {}
+        ctx      = body.context or {}
         page     = ctx.get("current_page", "")
-        last_msg = request.messages[-1].content.lower() if request.messages else ""
+        last_msg = body.messages[-1].content.lower() if body.messages else ""
 
         if "agent" in last_msg or "agent0" in page:
-            reply = "Agent 0 is your free 7-minute Founder DNA assessment. It produces a full character document — your archetype, fractures, famous mirror, and investor lens. Start it from the Agents menu. No credits needed."
+            reply = "Agent 0 is your 7-minute Founder DNA assessment (3 credits). It produces a full character document — your archetype, fractures, famous mirror, and investor lens. Start it from the Agents menu."
         elif "deck" in last_msg or "deck" in page:
-            reply = "Deck Master has two modes: Deck Doctor (upload your deck for AI review — 10 credits) and Deck Architect (build from scratch — 15 credits). For pre-revenue founders, start with Story First template."
+            reply = "Deck Master has two modes: Deck Doctor (upload your deck for AI review — 4 credits) and Deck Architect (build from scratch — 8 credits). For pre-revenue founders, start with Story First template."
         elif "investor" in last_msg or "investor" in page:
             reply = "The Investor Database has 400+ matched investors. Use the Hidden Gem filter to find funds with fewer active applicants. Your DNA report from Agent 0 personalises the matches."
         elif "credit" in last_msg or "price" in last_msg:
-            reply = "Agent 0, the Toolbox calculators, and DIY King are completely free. Credits are used for Deck review (10), Simulation (20), Deck Architect (15), and Pitch Master (5). Top up via Paystack."
+            reply = "The Toolbox calculators and DIY King are completely free. Credits are used for Agent 0 (3), Deck Doctor (4), Deck Architect (8), Simulation (6), Voice Analysis (3), and Video Analysis (5). Top up via Paystack."
         elif "vault" in last_msg or "project" in page:
             reply = "The Founder Vault is your knowledge base. Fill in your identity, traction, team, and fundraise sections — every AI agent reads this and becomes more specific to you."
         else:

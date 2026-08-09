@@ -311,6 +311,192 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
   );
 }
 
+// ── Investor Application Card ─────────────────────────────────────────────────
+// Only applications that couldn't be auto-verified by work-email domain match
+// land here — see POST /investor/apply for the hybrid verification logic.
+
+function InvestorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
+  const [confirming, setConfirming] = useState<"approved" | "rejected" | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const reviewMutation = useMutation({
+    mutationFn: (body: { decision: string; rejection_reason?: string }) =>
+      apiClient.post(`/admin/investor-applications/${app.id}/review`, body),
+    onSuccess: (_, vars) => {
+      toast({
+        title: vars.decision === "approved" ? "Investor Verified ✅" : "Application Rejected",
+        description: vars.decision === "approved"
+          ? `${app.full_name} is now a verified investor.`
+          : "The applicant has been notified.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["investorApplications"] });
+      onAction();
+    },
+    onError: (err: any) => {
+      toast({ title: "Action Failed", description: err.detail || err.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <Card className={cn(
+      "p-5 border transition-all",
+      app.status === "pending" ? "border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/10" : "border-border"
+    )}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center font-bold text-primary shrink-0">
+            {app.full_name?.[0] || "?"}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-bold text-base">{app.full_name}</p>
+              <StatusBadge label={app.status} />
+            </div>
+            <p className="text-sm text-muted-foreground">{app.work_email}</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {app.firm_name}{app.title ? ` · ${app.title}` : ""} · Applied {new Date(app.created_at).toLocaleDateString()}
+            </p>
+            {app.linkedin_url && (
+              <a href={app.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-primary text-xs underline mt-1 inline-block">
+                View LinkedIn →
+              </a>
+            )}
+            {app.rejection_reason && (
+              <div className="mt-2 p-2 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 text-red-700 text-xs">
+                <strong>Rejection reason:</strong> {app.rejection_reason}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {app.status === "pending" && (
+          <div className="flex items-center gap-2 shrink-0">
+            <Button size="sm" variant="outline"
+              className="border-green-300 text-green-700 hover:bg-green-50"
+              onClick={() => setConfirming("approved")}
+              disabled={reviewMutation.isPending}>
+              <CheckCircle className="h-4 w-4 mr-1" /> Approve
+            </Button>
+            <Button size="sm" variant="outline"
+              className="border-red-300 text-red-700 hover:bg-red-50"
+              onClick={() => setConfirming("rejected")}
+              disabled={reviewMutation.isPending}>
+              <XCircle className="h-4 w-4 mr-1" /> Reject
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {confirming === "rejected" && (
+        <div className="mt-4 pt-4 border-t space-y-3">
+          <p className="text-sm font-semibold text-red-600">Provide rejection reason (optional):</p>
+          <textarea
+            value={rejectionReason}
+            onChange={(e) => setRejectionReason(e.target.value)}
+            placeholder="e.g. Couldn't confirm firm affiliation..."
+            rows={3}
+            className="w-full text-sm p-3 rounded-lg border border-input bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button size="sm" variant="destructive" disabled={reviewMutation.isPending}
+              onClick={() => reviewMutation.mutate({ decision: "rejected", rejection_reason: rejectionReason || undefined })}>
+              {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              Confirm Rejection
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {confirming === "approved" && (
+        <div className="mt-4 pt-4 border-t space-y-3">
+          <p className="text-sm font-semibold text-green-700">
+            Verify <strong>{app.full_name}</strong>? They will immediately gain deal-flow access.
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={reviewMutation.isPending}
+              onClick={() => reviewMutation.mutate({ decision: "approved" })}>
+              {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              ✅ Confirm Approval
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Error Log Card ──────────────────────────────────────────────────────────────
+// Captured failures from founder-facing features — see
+// app/services/error_log_service.py and the global exception handler in main.py.
+
+function ErrorLogCard({ log, onAction }: { log: any; onAction: () => void }) {
+  const [showDetail, setShowDetail] = useState(false);
+  const { toast } = useToast();
+
+  const resolveMutation = useMutation({
+    mutationFn: () => apiClient.patch(`/admin/error-logs/${log.id}/resolve`, {}),
+    onSuccess: () => {
+      toast({ title: "Marked resolved" });
+      onAction();
+    },
+    onError: (err: any) => {
+      toast({ title: "Action failed", description: err.detail || err.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <Card className={cn(
+      "p-5 border transition-all",
+      !log.resolved ? "border-red-200/60 bg-red-50/30 dark:bg-red-950/10" : "border-border opacity-70"
+    )}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <div className="h-10 w-10 rounded-[8px] bg-red-500/10 flex items-center justify-center shrink-0">
+            <AlertOctagon className="h-5 w-5 text-red-500" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                {log.feature}
+              </span>
+              {!log.resolved && <StatusBadge label="pending" />}
+            </div>
+            <p className="text-sm font-medium mt-1.5 break-words">{log.message}</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {log.user_email || "Unknown user"} · {new Date(log.created_at).toLocaleString()}
+            </p>
+            {log.detail && (
+              <button
+                onClick={() => setShowDetail((s) => !s)}
+                className="text-xs text-primary underline mt-1.5 inline-block"
+              >
+                {showDetail ? "Hide" : "Show"} details
+              </button>
+            )}
+            {showDetail && log.detail && (
+              <pre className="mt-2 p-2 rounded-lg bg-muted/60 text-[11px] leading-relaxed overflow-x-auto max-h-48 whitespace-pre-wrap break-words">
+                {log.detail}
+              </pre>
+            )}
+          </div>
+        </div>
+
+        {!log.resolved && (
+          <Button size="sm" variant="outline" className="shrink-0"
+            disabled={resolveMutation.isPending}
+            onClick={() => resolveMutation.mutate()}>
+            {resolveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Resolve"}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 // ── Main Admin Dashboard ───────────────────────────────────────────────────────
 
 export default function AdminDashboardPage() {
@@ -323,7 +509,7 @@ export default function AdminDashboardPage() {
   const [testModal, setTestModal] = useState<any>(null); // null = closed, {} = new, {...} = edit
   const [testForm, setTestForm] = useState<any>({});
 
-  const { data: testimonialsList, refetch: refetchTestimonials } = useQuery({
+  const { data: testimonialsList, isError: testimonialsError, refetch: refetchTestimonials } = useQuery({
     queryKey: ["adminTestimonials"],
     queryFn: () => apiClient.get<any[]>("/testimonials"),
     staleTime: 30_000,
@@ -333,7 +519,7 @@ export default function AdminDashboardPage() {
   const [eventModal, setEventModal] = useState<any>(null); // null = closed, {} = new, {...} = edit
   const [eventForm, setEventForm] = useState<any>({});
 
-  const { data: eventsList, refetch: refetchEvents } = useQuery({
+  const { data: eventsList, isError: eventsError, refetch: refetchEvents } = useQuery({
     queryKey: ["adminEvents"],
     queryFn: () => apiClient.get<any[]>("/networking-events"),
     staleTime: 30_000,
@@ -355,20 +541,32 @@ export default function AdminDashboardPage() {
     queryFn: () => apiClient.get<any[]>("/admin/advisor-applications"),
   });
 
+  const { data: investorApplications, isLoading: investorAppsLoading, refetch: refetchInvestorApps } = useQuery({
+    queryKey: ["investorApplications"],
+    queryFn: () => apiClient.get<any[]>("/admin/investor-applications"),
+  });
+
+  const { data: errorLogs, isLoading: errorLogsLoading, refetch: refetchErrorLogs } = useQuery({
+    queryKey: ["adminErrorLogs"],
+    queryFn: () => apiClient.get<any[]>("/admin/error-logs"),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+
   const { data: enginesData, isLoading: enginesLoading, refetch: refetchEngines } = useQuery({
     queryKey: ["adminEngines"],
     queryFn: () => apiClient.get<any>("/admin/engines"),
     staleTime: 60_000,
   });
 
-  const { data: auditData } = useQuery({
+  const { data: auditData, isLoading: auditLoading, isError: auditError } = useQuery({
     queryKey: ["adminAudit"],
     queryFn: () => apiClient.get<any>("/admin/audit"),
     staleTime: 60_000,
     retry: false,
   });
 
-  const { data: investorsList, refetch: refetchInvestors } = useQuery({
+  const { data: investorsList, isError: investorsListError, refetch: refetchInvestors } = useQuery({
     queryKey: ["adminInvestors"],
     queryFn: () => apiClient.get<any[]>("/admin/investors"),
     staleTime: 30_000,
@@ -376,6 +574,8 @@ export default function AdminDashboardPage() {
   });
 
   const pendingApps = applications?.filter((a) => a.status === "pending") || [];
+  const pendingInvestorApps = investorApplications?.filter((a) => a.status === "pending") || [];
+  const unresolvedErrorLogs = errorLogs?.filter((e) => !e.resolved) || [];
   const engines = enginesData?.engines || [];
   const criticalEngines = engines.filter((e: any) => e.status === "critical").length;
   const warningEngines = engines.filter((e: any) => e.status === "warning").length;
@@ -475,15 +675,27 @@ export default function AdminDashboardPage() {
   };
 
   if (statsError) {
+    // Only a real 403 from the backend means "you're not an admin" — anything
+    // else (network blip, timeout, 500) is a transient failure and should say
+    // so, not tell a genuine admin they lack permission (that was happening:
+    // every fetch error rendered this same "Access Denied" message).
+    const isForbidden = (statsError as any)?.status_code === 403;
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-8">
         <div className="h-16 w-16 rounded-[8px] bg-red-500/10 flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="h-8 w-8 text-red-500" />
         </div>
-        <h2 className="text-xl font-bold">Access Denied</h2>
+        <h2 className="text-xl font-bold">{isForbidden ? "Access Denied" : "Couldn't load admin dashboard"}</h2>
         <p className="text-muted-foreground mt-2 max-w-sm">
-          You must be logged in as an Admin to view this page.
+          {isForbidden
+            ? "You must be logged in as an Admin to view this page."
+            : (statsError as any)?.detail || "Something went wrong loading admin data. This is usually temporary."}
         </p>
+        {!isForbidden && (
+          <Button variant="outline" className="mt-4" onClick={() => refetchStats()}>
+            Try again
+          </Button>
+        )}
       </div>
     );
   }
@@ -561,7 +773,8 @@ export default function AdminDashboardPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="engines">
-        <TabsList className="h-11">
+        <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+        <TabsList className="h-11 w-max">
           <TabsTrigger value="engines" id="engines-tab" className="gap-2 relative">
             <Brain className="h-4 w-4" />
             Decision Engines
@@ -582,6 +795,23 @@ export default function AdminDashboardPage() {
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="investor-apps" id="investor-apps-tab" className="gap-2 relative">
+            Investor Applications
+            {pendingInvestorApps.length > 0 && (
+              <span className="h-5 w-5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {pendingInvestorApps.length}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="errors" id="errors-tab" className="gap-2 relative">
+            <AlertOctagon className="h-4 w-4" />
+            Errors
+            {unresolvedErrorLogs.length > 0 && (
+              <span className="h-5 w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {unresolvedErrorLogs.length}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="users">All Users</TabsTrigger>
           <TabsTrigger value="audit">Audit</TabsTrigger>
           <TabsTrigger value="investors">Investors</TabsTrigger>
@@ -595,6 +825,7 @@ export default function AdminDashboardPage() {
             <Building2 className="h-4 w-4" /> Marketplace
           </TabsTrigger>
         </TabsList>
+        </div>
 
         {/* ── DECISION ENGINES ── */}
         <TabsContent value="engines" className="mt-6">
@@ -668,6 +899,79 @@ export default function AdminDashboardPage() {
           )}
         </TabsContent>
 
+        {/* ── INVESTOR APPLICATIONS ── */}
+        {/* Only the manual-review fallback lands here — auto-verified investors
+            (matched to an existing InvestorListing's work-email domain) never
+            appear in this queue. */}
+        <TabsContent value="investor-apps" className="mt-6 space-y-4">
+          {investorAppsLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : !investorApplications?.length ? (
+            <Card className="p-8 text-center">
+              <CheckCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">No investor applications need review — auto-verified investors don't show up here.</p>
+            </Card>
+          ) : (
+            <>
+              {pendingInvestorApps.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-widest text-amber-600">⏳ Pending Review ({pendingInvestorApps.length})</p>
+                  {pendingInvestorApps.map((app) => (
+                    <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
+                  ))}
+                </div>
+              )}
+              {investorApplications?.filter((a) => a.status !== "pending").length > 0 && (
+                <div className="space-y-3 mt-6">
+                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Previous Decisions</p>
+                  {investorApplications?.filter((a) => a.status !== "pending").map((app) => (
+                    <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </TabsContent>
+
+        {/* ── ERROR LOGS ── */}
+        {/* Failures from founder-facing features — deck analysis, simulation,
+            Agent0, and any unhandled 500 on a non-admin route (global exception
+            handler in main.py). Not every backend error, just the ones that hit
+            a founder's flow. */}
+        <TabsContent value="errors" className="mt-6 space-y-4">
+          {errorLogsLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : !errorLogs?.length ? (
+            <Card className="p-8 text-center">
+              <CheckCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">No errors logged — founder-facing features are running clean.</p>
+            </Card>
+          ) : (
+            <>
+              {unresolvedErrorLogs.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-widest text-red-600">🔴 Unresolved ({unresolvedErrorLogs.length})</p>
+                  {unresolvedErrorLogs.map((log) => (
+                    <ErrorLogCard key={log.id} log={log} onAction={refetchErrorLogs} />
+                  ))}
+                </div>
+              )}
+              {errorLogs?.filter((e) => e.resolved).length > 0 && (
+                <div className="space-y-3 mt-6">
+                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Resolved</p>
+                  {errorLogs?.filter((e) => e.resolved).map((log) => (
+                    <ErrorLogCard key={log.id} log={log} onAction={refetchErrorLogs} />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </TabsContent>
+
         {/* ── ALL USERS ── */}
         <TabsContent value="users" className="mt-6">
           {usersLoading ? (
@@ -715,7 +1019,9 @@ export default function AdminDashboardPage() {
 
         {/* ── Audit Tab ─────────────────────────────────────────────────── */}
         <TabsContent value="audit" className="mt-6 space-y-6">
-          {!auditData ? (
+          {auditError ? (
+            <div className="text-center py-12 text-destructive">Couldn't load audit data — try refreshing the page.</div>
+          ) : auditLoading || !auditData ? (
             <div className="text-center py-12 text-muted-foreground">Loading audit data...</div>
           ) : (
             <>
@@ -840,7 +1146,14 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {!(investorsList || []).length ? (
+          {investorsListError ? (
+            <Card className="p-12 text-center">
+              <Building2 className="h-12 w-12 mx-auto mb-4 text-destructive opacity-60" />
+              <h3 className="font-semibold text-lg mb-2">Couldn't load investors</h3>
+              <p className="text-muted-foreground mb-4">Something went wrong fetching the list — try again.</p>
+              <Button variant="outline" onClick={() => refetchInvestors()}>Retry</Button>
+            </Card>
+          ) : !(investorsList || []).length ? (
             <Card className="p-12 text-center">
               <Building2 className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-40" />
               <h3 className="font-semibold text-lg mb-2">No investors in database yet</h3>
@@ -989,7 +1302,14 @@ export default function AdminDashboardPage() {
             </Button>
           </div>
 
-          {!(testimonialsList || []).length ? (
+          {testimonialsError ? (
+            <Card className="p-12 text-center">
+              <Star className="h-12 w-12 mx-auto mb-4 text-destructive opacity-60" />
+              <h3 className="font-semibold text-lg mb-2">Couldn't load testimonials</h3>
+              <p className="text-muted-foreground mb-4">Something went wrong fetching the list — try again.</p>
+              <Button variant="outline" onClick={() => refetchTestimonials()}>Retry</Button>
+            </Card>
+          ) : !(testimonialsList || []).length ? (
             <Card className="p-12 text-center">
               <Star className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-40 animate-pulse text-accent" />
               <h3 className="font-semibold text-lg mb-2">No testimonials in database yet</h3>
@@ -1081,7 +1401,14 @@ export default function AdminDashboardPage() {
             </Button>
           </div>
 
-          {!(eventsList || []).length ? (
+          {eventsError ? (
+            <Card className="p-12 text-center">
+              <Calendar className="h-12 w-12 mx-auto mb-4 text-destructive opacity-60" />
+              <h3 className="font-semibold text-lg mb-2">Couldn't load events</h3>
+              <p className="text-muted-foreground mb-4">Something went wrong fetching the list — try again.</p>
+              <Button variant="outline" onClick={() => refetchEvents()}>Retry</Button>
+            </Card>
+          ) : !(eventsList || []).length ? (
             <Card className="p-12 text-center">
               <Calendar className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-40 animate-pulse text-accent" />
               <h3 className="font-semibold text-lg mb-2">No networking events in database</h3>

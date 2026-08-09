@@ -97,6 +97,22 @@ export default function DilutionCalculatorPage() {
     setStakeholders(stakeholders.filter(s => s.id !== id));
   };
 
+  const exportCapTable = () => {
+    const rows = [
+      ["Stakeholder", "Shares (Pre-Round)", "Post-Round Ownership %"],
+      ...stakeholders.map(s => [s.name, s.shares.toString(), ((s.shares / newTotalShares) * 100).toFixed(2) + "%"]),
+      ["New Investor", newInvestmentShares.toFixed(0), investmentDilution.toFixed(2) + "%"],
+    ];
+    const csv = rows.map(r => r.map(cell => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "cap-table.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-fade-in pb-12">
       {/* ── Header ── */}
@@ -263,7 +279,7 @@ export default function DilutionCalculatorPage() {
                 <Button className="flex-1 gap-2 border-primary/20 hover:border-primary/40" variant="outline" onClick={() => window.location.href='/agent0'}>
                   Check Readiness <ArrowRight className="h-4 w-4" />
                 </Button>
-                <Button className="flex-1 gap-2" style={{ background: 'hsl(var(--accent))', color: '#000' }}>
+                <Button className="flex-1 gap-2" style={{ background: 'hsl(var(--accent))', color: '#000' }} onClick={exportCapTable}>
                   Export Cap Table
                 </Button>
               </div>

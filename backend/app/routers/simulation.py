@@ -22,11 +22,31 @@ from app.services.agent_config_service import (
     extract_system_prompt_from_persona,
 )
 from app.utils.activity import log_activity
+from app.utils.security import enforce_max_size
 from app.services.understanding_engine import understanding_engine
+from app.services.error_log_service import log_founder_error
 from pydantic import BaseModel
 from app.limiter import limiter
+from app.routers.credits import deduct_credits
 
 router = APIRouter()
+
+
+async def _get_owned_session(session_id: str, current_user: dict, db: AsyncSession) -> SimulationSession:
+    """Fetch a SimulationSession and verify the caller's founder profile owns it — a session
+    UUID leaking (browser history, a shared screenshot, a support ticket) must not let any
+    other authenticated user read or drive someone else's private investor-sim transcript."""
+    result = await db.execute(select(SimulationSession).where(SimulationSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    user_id = current_user.get("id")
+    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
+    founder = founder_result.scalars().first()
+    if not founder or session.founder_id != founder.id:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -236,13 +256,16 @@ class MessageRequest(BaseModel):
 # ── Voice transcription ───────────────────────────────────────────────────────
 
 @router.post("/whisper-stt")
-async def transcribe_voice(file: UploadFile = File(...)):
+async def transcribe_voice(file: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
     try:
         content = await file.read()
+        enforce_max_size(content)
         transcription = await stt_service.transcribe_audio(content)
         if not transcription:
             raise HTTPException(status_code=500, detail="Transcription failed.")
         return {"text": transcription}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -342,8 +365,10 @@ async def get_personas(stage: Optional[str] = None, db: AsyncSession = Depends(g
 # ── SECTION: start_simulation endpoint ───────────────────────────────────────
 
 @router.post("/start", response_model=SimSessionResponse)
+@limiter.limit("10/minute")
 async def start_simulation(
     req: StartSimRequest,
+    request: Request,
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -357,6 +382,10 @@ async def start_simulation(
         founder = FounderProfile(id=founder_id, user_id=user_uuid, full_name="Founder")
         db.add(founder)
         await db.commit()
+
+    # Charged once per simulation at start (not per-message) — matches the flat
+    # "Simulation (6 credits)" pricing shown on the Credits page and chatbot copy.
+    await deduct_credits(user_id, "simulation", db)
 
     # Resolve investor
     investor: Optional[InvestorListing] = None
@@ -535,11 +564,7 @@ async def send_message(
     4. Tell LLM exactly which topic to ask about next
     5. Store analysis — never guess, always track
     """
-    query = select(SimulationSession).where(SimulationSession.id == session_id)
-    result = await db.execute(query)
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_session(session_id, current_user, db)
 
     # Save founder turn
     founder_turn = SimulationTurn(session_id=session.id, speaker="founder", content=req.content)
@@ -781,6 +806,12 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
         attempt = consecutive_vague
         ai_response_text = understanding_engine.get_fallback_question(current_topic, attempt)
         llm_analysis = {}
+        await log_founder_error(
+            feature="simulation",
+            message=f"Investor response generation failed, fell back to canned question: {e}",
+            user_id=current_user.get("id"),
+            user_email=current_user.get("email"),
+        )
 
     # ── SECTION: Temperature signal extraction ───────────────────────────────
     # ── SECTION: SIGNAL:SILENCE detection + UI lock ──────────────────────────
@@ -871,11 +902,7 @@ async def get_session_history(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(SimulationSession).where(SimulationSession.id == session_id)
-    result = await db.execute(query)
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    await _get_owned_session(session_id, current_user, db)
 
     turns_result = await db.execute(
         select(SimulationTurn).where(SimulationTurn.session_id == session_id).order_by(SimulationTurn.created_at)
@@ -890,17 +917,15 @@ async def get_session_history(
 # ── SECTION: end_simulation endpoint ─────────────────────────────────────────
 
 @router.post("/{session_id}/end")
+@limiter.limit("10/minute")
 async def end_simulation(
     session_id: str,
+    request: Request,
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Kick off background report generation. Returns immediately."""
-    query = select(SimulationSession).where(SimulationSession.id == session_id)
-    result = await db.execute(query)
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_session(session_id, current_user, db)
 
     session.status = "completed"
     reasoning = session.reasoning_state or {}
@@ -933,6 +958,10 @@ async def get_simulation_report(
     db: AsyncSession = Depends(get_db),
 ):
     """Poll for a completed simulation report. Returns 202 while still processing."""
+    # Ownership check first — the Redis cache path below returns early and must
+    # not let it bypass verifying the caller actually owns this session.
+    session = await _get_owned_session(session_id, current_user, db)
+
     # 1. Check Redis first (fastest)
     cached = await cache.get(f"sim_report:{session_id}")
     if cached:
@@ -945,12 +974,6 @@ async def get_simulation_report(
             return JSONResponse(status_code=202, content={"status": "processing"})
         if cached.get("status") == "error":
             raise HTTPException(status_code=500, detail=cached.get("detail", "Report generation failed"))
-
-    # 2. Check DB fallback (covers Redis expiry / server restart)
-    result = await db.execute(select(SimulationSession).where(SimulationSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
 
     reasoning = session.reasoning_state or {}
     report_status = reasoning.get("_report_status")

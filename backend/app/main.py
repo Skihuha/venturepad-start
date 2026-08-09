@@ -1,7 +1,14 @@
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
+import traceback
 from app.config import settings
 from app.limiter import limiter
 from slowapi import _rate_limit_exceeded_handler
@@ -10,6 +17,18 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from app.database import engine, Base
 import app.models  # Ensures all tables are seen before creating
+
+# Error tracking — SENTRY_DSN was in .env and config but never actually initialized
+# anywhere, so production failures were invisible outside local stdout. Configured
+# here so it exists before any request/task can throw.
+if settings.SENTRY_DSN:
+    import sentry_sdk
+    sentry_sdk.init(
+        dsn=settings.SENTRY_DSN,
+        environment=settings.SENTRY_ENVIRONMENT,
+        traces_sample_rate=0.1,
+        send_default_pii=False,
+    )
 
 
 _PERF_INDEXES = [
@@ -40,41 +59,95 @@ _SCHEMA_MIGRATIONS = [
     "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS is_featured BOOLEAN DEFAULT FALSE",
     "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1",
     "ALTER TABLE vault_files ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()",
+    # Market Intelligence — articles.deal_id/amount_usd (Ecosystem Feed linkage),
+    # founder_icp_profiles.business_model (overlap-score matching). companies/deals
+    # themselves are new tables, so create_all handles those; these ALTERs cover
+    # columns added to tables that already existed before this feature.
+    "ALTER TABLE articles ADD COLUMN IF NOT EXISTS deal_id UUID REFERENCES deals(id) ON DELETE SET NULL",
+    "ALTER TABLE articles ADD COLUMN IF NOT EXISTS amount_usd FLOAT",
+    "ALTER TABLE founder_icp_profiles ADD COLUMN IF NOT EXISTS business_model VARCHAR",
+    # investor_listings — distinguish fabricated calls from real ones, store literal eligibility text
+    "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE investor_listings ADD COLUMN IF NOT EXISTS eligibility_criteria VARCHAR",
+    # deals — cross-source reconciliation + founder self-reporting (schema only for now;
+    # self-reporting submission/moderation endpoints are a follow-up)
+    "ALTER TABLE deals ADD COLUMN IF NOT EXISTS corroborating_sources JSONB DEFAULT '[]'",
+    "ALTER TABLE deals ADD COLUMN IF NOT EXISTS is_self_reported BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE deals ADD COLUMN IF NOT EXISTS submission_status VARCHAR DEFAULT 'scraped'",
+    "ALTER TABLE deals ADD COLUMN IF NOT EXISTS submitted_by_user_id UUID",
+    # group_sessions.cohort_id — was on the model but never made it into this list;
+    # caught by a full model-vs-DB schema drift sweep, not a change made for this feature.
+    "ALTER TABLE group_sessions ADD COLUMN IF NOT EXISTS cohort_id UUID REFERENCES cohorts(id) ON DELETE CASCADE",
+    # founder_profiles — richer classification fields for investor matching (sub-vertical,
+    # business model, target segment, revenue/funding bands, multi-country footprint)
+    "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS sub_vertical VARCHAR",
+    "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS business_model VARCHAR",
+    "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS target_customer_segment VARCHAR",
+    "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS monthly_revenue_range VARCHAR",
+    "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS funding_raised_range VARCHAR",
+    "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS operating_countries JSONB DEFAULT '[]'",
 ]
 
 async def _init_db() -> None:
-    """Attempts to ensure basic table existence. In production, use Alembic."""
-    async with engine.begin() as conn:
-        print(f"[DB] Verifying tables...")
-        await conn.run_sync(Base.metadata.create_all)
+    """Ensure basic table existence + apply idempotent schema migrations. In production, use Alembic.
 
-    # Apply schema migrations (ADD COLUMN IF NOT EXISTS — idempotent)
-    async with engine.begin() as conn:
-        for sql in _SCHEMA_MIGRATIONS:
-            try:
-                await conn.execute(text(sql))
-            except Exception as mig_err:
-                print(f"[WARN] Migration skipped: {mig_err}")
-    print("[OK] Schema migrations applied.")
+    Each phase gets its own timeout so a slow create_all (this DB's pooler can be
+    slow enough to eat a shared 30s budget entirely) can't silently block the
+    schema migrations from ever running — that happened for real: vault_files
+    was missing columns from migrations that were already in this list, because
+    create_all alone was consuming the whole timeout on every startup.
+    """
+    try:
+        async with asyncio.timeout(20):
+            async with engine.begin() as conn:
+                print(f"[DB] Verifying tables...")
+                await conn.run_sync(Base.metadata.create_all)
+        print("[OK] Tables verified.")
+    except (asyncio.TimeoutError, TimeoutError):
+        print("[WARN] create_all timed out — continuing to schema migrations anyway.")
+    except Exception as exc:
+        print(f"[WARN] create_all failed: {exc} — continuing to schema migrations anyway.")
+
+    # Apply schema migrations (ADD COLUMN IF NOT EXISTS — idempotent) — independent
+    # timeout so a slow/timed-out create_all above never blocks these from running.
+    try:
+        async with asyncio.timeout(20):
+            async with engine.begin() as conn:
+                for sql in _SCHEMA_MIGRATIONS:
+                    try:
+                        await conn.execute(text(sql))
+                    except Exception as mig_err:
+                        print(f"[WARN] Migration skipped: {mig_err}")
+        print("[OK] Schema migrations applied.")
+    except (asyncio.TimeoutError, TimeoutError):
+        print("[WARN] Schema migrations timed out — some columns may be missing until next successful startup.")
 
     # Apply performance indexes that create_all won't add to existing tables
-    async with engine.begin() as conn:
-        for sql in _PERF_INDEXES:
-            try:
-                await conn.execute(text(sql))
-            except Exception as idx_err:
-                # Index may already exist or CONCURRENTLY may fail in a txn — ignore
-                pass
-    print("[OK] Performance indexes verified.")
+    try:
+        async with asyncio.timeout(20):
+            async with engine.begin() as conn:
+                for sql in _PERF_INDEXES:
+                    try:
+                        await conn.execute(text(sql))
+                    except Exception as idx_err:
+                        # Index may already exist or CONCURRENTLY may fail in a txn — ignore
+                        pass
+        print("[OK] Performance indexes verified.")
+    except (asyncio.TimeoutError, TimeoutError):
+        print("[WARN] Performance index verification timed out — non-critical, skipping.")
 
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # ── Startup ──────────────────────────────────────────────────────────────
-    print(f"VenturePrep starting - JWT secret prefix: {settings.SUPABASE_JWT_SECRET[:5]}...")
+    print("VenturePrep starting...")
     try:
-        await asyncio.wait_for(_init_db(), timeout=30)
+        # _init_db manages its own per-phase timeouts (create_all / migrations / indexes,
+        # ~20s each) so this outer bound just needs to cover the worst case of all three
+        # actually timing out, not race them for a shared 30s budget — that's what let
+        # a slow create_all silently prevent schema migrations from ever running.
+        await asyncio.wait_for(_init_db(), timeout=75)
         print("[OK] Database tables verified.")
     except asyncio.TimeoutError:
         print("[WARN] DB connection timed out at startup - server starting anyway.")
@@ -94,11 +167,13 @@ async def lifespan(app: FastAPI):
                 from app.tasks.cron_investors import run_investors_cron
                 from app.tasks.cron_prompts import run_prompts_cron
                 from app.tasks.cron_articles import run_articles_cron
+                from app.tasks.cron_deals import run_deals_cron
                 from app.services.skills_engine import load_skills_from_db
                 await load_skills_from_db()
                 await run_investors_cron()
                 await run_prompts_cron()
                 await run_articles_cron()
+                await run_deals_cron()  # also covers events (event-kind classification)
                 print("[OK] Initial content seeds complete.")
             except Exception as _e:
                 print(f"[WARN] Initial seed error: {_e}")
@@ -157,9 +232,49 @@ async def http_exception_handler(request: Request, exc: HTTPException):
         response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
 
+async def _log_unhandled_error_for_admin(request: Request, exc: Exception):
+    """
+    Best-effort founder-error capture for the admin "Errors" tab. Runs as a
+    detached background task so a logging failure (or slowness) never delays
+    the error response already sent to the caller.
+
+    Skips /admin/* so an admin's own crash doesn't spam a tab meant for
+    founder-facing failures, and to avoid any risk of a loop if the error-log
+    endpoints themselves ever raised.
+    """
+    path = request.url.path
+    if "/admin/" in path or "/health" in path:
+        return
+    user_id = None
+    user_email = None
+    try:
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            import jwt as _jwt
+            token = auth_header.split(" ", 1)[1]
+            # Decode without verifying — this is a best-effort label for the
+            # admin error log, not an auth decision, so signature/expiry
+            # checks would only cause us to lose the label on edge cases.
+            payload = _jwt.decode(token, options={"verify_signature": False})
+            user_id = payload.get("sub")
+            user_email = payload.get("email")
+    except Exception:
+        pass
+
+    from app.services.error_log_service import log_founder_error
+    await log_founder_error(
+        feature=path,
+        message=str(exc)[:500],
+        user_id=user_id,
+        user_email=user_email,
+        detail=traceback.format_exc()[-4000:],
+    )
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     print(f"[GLOBAL ERROR] {str(exc)}")
+    asyncio.create_task(_log_unhandled_error_for_admin(request, exc))
     response = JSONResponse(
         status_code=500,
         content={"detail": f"Internal Server Error: {str(exc)}"},
@@ -185,7 +300,7 @@ async def health_check():
 from app.routers import (
     auth, account, dashboard, admin,
     agent0, decks, simulation, voice, video,
-    investors, advisor, prompts, notifications,
+    investors, investor as investor_portal_router, advisor, prompts, notifications,
     credits as credits_router,
     articles as articles_router,
     chat as chat_router,
@@ -203,6 +318,7 @@ from app.routers import (
     networking_events as networking_events_router,
     accelerator as accelerator_router,
     fundraising as fundraising_router,
+    market_intel as market_intel_router,
 )
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
@@ -216,6 +332,8 @@ app.include_router(simulation.router, prefix="/api/v1/simulation", tags=["Simula
 app.include_router(voice.router, prefix="/api/v1/voice", tags=["Voice"])
 app.include_router(video.router, prefix="/api/v1/video", tags=["Video"])
 app.include_router(investors.router, prefix="/api/v1/investors", tags=["Investor DB"])
+app.include_router(investor_portal_router.router, prefix="/api/v1/investor", tags=["Investor Portal"])
+app.include_router(market_intel_router.router, prefix="/api/v1/market-intel", tags=["Market Intelligence"])
 app.include_router(advisor.router, prefix="/api/v1/advisor", tags=["Advisor Portal"])
 app.include_router(prompts.router, prefix="/api/v1/prompts", tags=["Prompt Library"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"])

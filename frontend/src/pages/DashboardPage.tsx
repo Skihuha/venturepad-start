@@ -6,7 +6,7 @@ import {
   Activity, PieChart, Shield, Zap, Crown, Trophy,
   Database, Newspaper, CheckCircle2,
   Coins, CreditCard, Loader2, Sparkles, ChevronDown, ChevronUp,
-  FileText, Lock, Scale, ArrowRight
+  FileText, Lock, Scale, ArrowRight, AlertTriangle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -92,6 +92,13 @@ export default function DashboardPage() {
   const firstName = user?.full_name?.split(" ")[0] || "Founder";
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [purchasing, setPurchasing] = useState<string | null>(null);
+
+  // Several dashboard queries below swallow fetch errors into empty defaults so the
+  // page still renders instead of crashing — but that means a real backend outage
+  // looks identical to "you just have no data yet." Track which ones actually failed
+  // so we can say so, instead of silently pretending nothing's wrong.
+  const [failedQueries, setFailedQueries] = useState<Set<string>>(new Set());
+  const markFailed = (label: string) => setFailedQueries((prev) => new Set(prev).add(label));
   
   // Accelerator Portal Onboarding States
   const [tokenInput, setTokenInput] = useState("");
@@ -115,12 +122,13 @@ export default function DashboardPage() {
   }, []);
 
   const { data: readiness } = useQuery({ queryKey: ["readiness"],      queryFn: () => apiClient.get<any>("/dashboard/readiness"), staleTime: 60_000, refetchOnWindowFocus: true });
-  const { data: progress }  = useQuery({ queryKey: ["progress"],        queryFn: () => apiClient.get<any[]>("/dashboard/progress").catch(() => []) });
-  const { data: vaultFiles = [] } = useQuery({ queryKey: ["vaultFiles"], queryFn: () => apiClient.get<any[]>("/vault/files").catch(() => []) });
-  const { data: sessions }  = useQuery({ queryKey: ["sessions"],        queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => []), staleTime: 30_000, refetchOnWindowFocus: true });
-  const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => []) });
-  const { data: articles }  = useQuery({ queryKey: ["articles"],        queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => ({ items: [] })) });
-  const { data: balanceData, refetch: refetchCredits } = useQuery({ queryKey: ["creditsBalance"], queryFn: () => apiClient.get<any>("/credits/balance").catch(() => ({ balance: 0, lifetime_spent: 0, transactions: [] })) });
+  const { data: progress }  = useQuery({ queryKey: ["progress"],        queryFn: () => apiClient.get<any[]>("/dashboard/progress").catch(() => { markFailed("progress"); return []; }) });
+  const { data: vaultFiles = [] } = useQuery({ queryKey: ["vaultFiles"], queryFn: () => apiClient.get<any[]>("/vault/files").catch(() => { markFailed("vault files"); return []; }) });
+  const { data: sessions }  = useQuery({ queryKey: ["sessions"],        queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => { markFailed("Founder DNA reports"); return []; }), staleTime: 30_000, refetchOnWindowFocus: true });
+  const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => { markFailed("advisor jobs"); return []; }) });
+  const { data: articles }  = useQuery({ queryKey: ["articles"],        queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => { markFailed("insights"); return { items: [] }; }) });
+  const { data: fundingArticles } = useQuery({ queryKey: ["ecosystem-feed"], queryFn: () => apiClient.get<any>("/articles?category=funding&limit=5").catch(() => { markFailed("ecosystem feed"); return { items: [] }; }) });
+  const { data: balanceData, refetch: refetchCredits } = useQuery({ queryKey: ["creditsBalance"], queryFn: () => apiClient.get<any>("/credits/balance").catch(() => { markFailed("credits balance"); return { balance: 0, lifetime_spent: 0, transactions: [] }; }) });
   const { data: packsData }  = useQuery({ queryKey: ["creditPacks"],   queryFn: () => apiClient.get<any>("/credits/packs").catch(() => ({ packs: [] })), enabled: creditsOpen });
   
   // Accelerator Portal auto-discovery query
@@ -190,6 +198,7 @@ export default function DashboardPage() {
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
   const activeJobs: any[] = Array.isArray(jobs) ? jobs.filter((j: any) => ["accepted", "in_progress"].includes(j.status)) : [];
   const feedItems: any[]  = articles?.items ?? [];
+  const ecosystemFeedItems: any[] = fundingArticles?.items ?? [];
 
   const scoreLabel = score >= 75 ? "Investor Ready" : score >= 50 ? "Developing" : score > 0 ? "Early Stage" : "Not Assessed";
   const scoreColor = score >= 75 ? "text-green-500" : score >= 50 ? "text-accent" : "text-muted-foreground";
@@ -197,6 +206,17 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-[1400px] mx-auto px-6 py-8 pb-24 space-y-6 animate-fade-in">
+
+      {/* ── Fetch failure banner — distinguishes "backend is having trouble" from
+          "you genuinely have no data yet" instead of silently looking the same ── */}
+      {failedQueries.size > 0 && (
+        <div className="flex items-start gap-2.5 px-4 py-3 rounded-[8px] border border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-400 text-sm">
+          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+          <span>
+            Some data couldn't load right now ({Array.from(failedQueries).join(", ")}) — this section may look empty because of a connection issue, not because there's nothing there. Try refreshing in a moment.
+          </span>
+        </div>
+      )}
 
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/10 pb-4 shrink-0">
@@ -803,7 +823,7 @@ export default function DashboardPage() {
               {[
                 { label: "Assessments",      val: reports.length,    icon: Brain },
                 { label: "Active Workspaces",val: activeJobs.length, icon: Users },
-                { label: "Credits Remaining",val: 100,               icon: Zap   },
+                { label: "Credits Remaining",val: creditBalance,     icon: Zap   },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -1113,6 +1133,28 @@ export default function DashboardPage() {
                   ))}
                 </div>
               )}
+            </Card>
+          )}
+
+          {/* Ecosystem Feed — recent funding news (Market Intelligence) */}
+          {ecosystemFeedItems.length > 0 && (
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm font-bold">Ecosystem Feed</p>
+                <button onClick={() => navigate("/market-intelligence?tab=reports")} className="text-[11px] text-accent hover:underline">See all →</button>
+              </div>
+              <div className="space-y-2">
+                {ecosystemFeedItems.slice(0, 5).map((a: any) => (
+                  <button
+                    key={a.id}
+                    onClick={() => a.url ? window.open(a.url, "_blank") : navigate("/market-intelligence?tab=reports")}
+                    className="w-full flex items-start gap-2.5 p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
+                  >
+                    <TrendingUp className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                    <p className="text-xs line-clamp-2 font-medium">{a.title}</p>
+                  </button>
+                ))}
+              </div>
             </Card>
           )}
 

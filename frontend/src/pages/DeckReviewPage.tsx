@@ -331,7 +331,9 @@ export default function DeckReviewPage() {
           ),
         };
       });
-    } catch { /* silent */ }
+    } catch {
+      toast({ title: "Couldn't update fix", description: "Please try again.", variant: "destructive" });
+    }
     finally { setTogglingFix(null); }
   };
 

@@ -93,6 +93,19 @@ async def _get_or_create_founder(user_id: str, db: AsyncSession) -> FounderProfi
     return founder
 
 
+async def _get_owned_build_session(build_id: str, current_user: dict, db: AsyncSession) -> "DeckBuildSession":
+    """Fetch a DeckBuildSession and verify the caller's founder profile owns it — a build_id
+    leaking must not let another user read, rewrite, or export someone else's deck."""
+    founder = await _get_or_create_founder(current_user.get("id"), db)
+    result = await db.execute(
+        select(DeckBuildSession).where(DeckBuildSession.id == build_id, DeckBuildSession.founder_id == founder.id)
+    )
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Build session not found")
+    return session
+
+
 def _format_analysis(deck_id: str, analysis: DeckAnalysis, total_slides: int | None = None) -> dict:
     slides = analysis.slides_data or []
     for s in slides:
@@ -194,8 +207,7 @@ async def upload_deck(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     user_id = current_user.get("id")
-    # Credits gate temporarily disabled during development
-    # await deduct_credits(user_id, "deck_doctor", db)
+    await deduct_credits(user_id, "deck_doctor", db)
     founder = await _get_or_create_founder(user_id, db)
 
     upload_id = uuid.uuid4()
@@ -412,8 +424,10 @@ async def rewrite_review_slide(
     except (ValueError, AttributeError):
         raise HTTPException(status_code=400, detail="Invalid deck_id")
 
+    founder = await _get_or_create_founder(current_user.get("id"), db)
+
     analysis_result = await db.execute(
-        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid)
+        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid, DeckAnalysis.founder_id == founder.id)
     )
     analysis = analysis_result.scalars().first()
     if not analysis:
@@ -473,8 +487,10 @@ async def toggle_fix(
     except (ValueError, AttributeError):
         raise HTTPException(status_code=400, detail="Invalid deck_id")
 
+    founder = await _get_or_create_founder(current_user.get("id"), db)
+
     analysis_result = await db.execute(
-        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid)
+        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid, DeckAnalysis.founder_id == founder.id)
     )
     analysis = analysis_result.scalars().first()
     if not analysis:
@@ -567,8 +583,7 @@ async def start_deck_build(
     status changes to 'reviewing' (success) or 'failed' (error).
     """
     user_id = current_user.get("id")
-    # Credits gate temporarily disabled during development
-    # await deduct_credits(user_id, "deck_architect", db)
+    await deduct_credits(user_id, "deck_architect", db)
     founder = await _get_or_create_founder(user_id, db)
 
     build_id = uuid.uuid4()
@@ -626,10 +641,7 @@ async def get_deck_build(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(DeckBuildSession).where(DeckBuildSession.id == build_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Build session not found")
+    session = await _get_owned_build_session(build_id, current_user, db)
     return _format_session(session)
 
 
@@ -642,10 +654,7 @@ async def handle_slide_action(
     db: AsyncSession = Depends(get_db),
 ):
     """Accept, reject, or rewrite a slide in a build session."""
-    result = await db.execute(select(DeckBuildSession).where(DeckBuildSession.id == build_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_build_session(build_id, current_user, db)
 
     slides = list(session.slides or [])
     idx = next((i for i, s in enumerate(slides) if s.get("slide_number") == slide_number), -1)
@@ -726,10 +735,7 @@ async def export_deck(
     db: AsyncSession = Depends(get_db),
 ):
     """Trigger PPTX export. Celery if available; otherwise isolated async thread."""
-    result = await db.execute(select(DeckBuildSession).where(DeckBuildSession.id == build_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_build_session(build_id, current_user, db)
 
     allowed = (
         "ventureprep",
@@ -762,10 +768,7 @@ async def get_export_status(
     db: AsyncSession = Depends(get_db),
 ):
     """Poll for PPTX export completion."""
-    result = await db.execute(select(DeckBuildSession).where(DeckBuildSession.id == build_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_build_session(build_id, current_user, db)
     meta = dict(getattr(session, "meta", None) or {})
     return {
         "status": session.status,
@@ -783,9 +786,8 @@ async def download_deck(
     db: AsyncSession = Depends(get_db),
 ):
     """Download the exported PPTX."""
-    result = await db.execute(select(DeckBuildSession).where(DeckBuildSession.id == build_id))
-    session = result.scalars().first()
-    if not session or not session.export_url:
+    session = await _get_owned_build_session(build_id, current_user, db)
+    if not session.export_url:
         raise HTTPException(status_code=404, detail="Export not ready — trigger export first")
 
     file_path = session.export_url.lstrip("/")

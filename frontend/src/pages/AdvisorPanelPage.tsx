@@ -831,11 +831,13 @@ export default function AdvisorPanelPage() {
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="h-12 w-full md:w-auto px-1 bg-muted/60 mb-6">
-          <TabsTrigger value="dashboard" className="text-xs px-5 font-bold">Panel Dashboard</TabsTrigger>
-          <TabsTrigger value="profile" className="text-xs px-5 font-bold">Optimize Profile</TabsTrigger>
-          <TabsTrigger value="insights" className="text-xs px-5 font-bold">Insights & Articles</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 mb-6">
+          <TabsList className="h-12 w-max md:w-auto px-1 bg-muted/60">
+            <TabsTrigger value="dashboard" className="text-xs px-5 font-bold">Panel Dashboard</TabsTrigger>
+            <TabsTrigger value="profile" className="text-xs px-5 font-bold">Optimize Profile</TabsTrigger>
+            <TabsTrigger value="insights" className="text-xs px-5 font-bold">Insights & Articles</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="dashboard" className="space-y-6 mt-0">
           {/* TODAY'S FOCUS */}
@@ -931,6 +933,7 @@ export default function AdvisorPanelPage() {
               <span className="text-xs font-normal text-muted-foreground">· Click any job to open workspace</span>
             </h2>
             <Tabs defaultValue="new">
+              <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
               <TabsList>
                 <TabsTrigger value="new" className="gap-1.5">
                   New
@@ -943,6 +946,7 @@ export default function AdvisorPanelPage() {
                 <TabsTrigger value="active">Active {job_counts?.active ? `(${job_counts.active})` : ""}</TabsTrigger>
                 <TabsTrigger value="delivered">Delivered {job_counts?.delivered ? `(${job_counts.delivered})` : ""}</TabsTrigger>
               </TabsList>
+              </div>
 
               <TabsContent value="new" className="mt-4">{renderJobList(jobs?.new || [], true)}</TabsContent>
               <TabsContent value="active" className="mt-4">{renderJobList(jobs?.active || [], true)}</TabsContent>

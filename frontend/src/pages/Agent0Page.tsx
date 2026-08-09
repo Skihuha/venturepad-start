@@ -773,7 +773,11 @@ export default function Agent0Page() {
             setScreen("report");
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cached) {
+            toast({ title: "Couldn't load report", description: "Please refresh the page to try again.", variant: "destructive" });
+          }
+        });
       return;
     }
 

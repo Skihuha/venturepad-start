@@ -453,13 +453,6 @@ export default function TeamPage() {
     deleteMutation.mutate(id);
   };
 
-  const handleAutofillDeck = () => {
-    toast({
-      title: "Team profiles queued",
-      description: "Team profiles will be used when generating your next deck section.",
-    });
-  };
-
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -484,10 +477,6 @@ export default function TeamPage() {
           </p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" onClick={handleAutofillDeck} className="gap-2">
-            <Trophy className="h-4 w-4 text-primary" />
-            Auto-fill Deck
-          </Button>
           <Button onClick={openAddSheet} className="gap-2">
             <Plus className="h-4 w-4" />
             Add Member

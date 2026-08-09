@@ -26,6 +26,8 @@ const VoicePage = lazy(() => import("./pages/VoicePage"));
 const VideoPage = lazy(() => import("./pages/VideoPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const InvestorsPage = lazy(() => import("./pages/InvestorsPage"));
+const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
+const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
 const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
 const AdvisorPanelPage = lazy(() => import("./pages/AdvisorPanelPage"));
 const AdvisorsPage = lazy(() => import("./pages/AdvisorsPage"));
@@ -54,6 +56,12 @@ const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
 const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
+const TermsPage = lazy(() => import("./pages/TermsPage"));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
+const CompleteProfilePage = lazy(() => import("./pages/CompleteProfilePage"));
+const CompleteAdvisorApplicationPage = lazy(() => import("./pages/CompleteAdvisorApplicationPage"));
+const CompleteInvestorApplicationPage = lazy(() => import("./pages/CompleteInvestorApplicationPage"));
+const InvestorDashboardPage = lazy(() => import("./pages/InvestorDashboardPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -97,8 +105,11 @@ function AppRoutes() {
         <Route path="/dilution" element={<ProtectedRoute allowedRoles={["founder"]}><DilutionCalculatorPage /></ProtectedRoute>} />
         <Route path="/toolbox" element={<ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute>} />
         <Route path="/investors" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorsPage /></ProtectedRoute>} />
+        <Route path="/investors/company/:id" element={<ProtectedRoute allowedRoles={["founder"]}><CompanyProfilePage /></ProtectedRoute>} />
+        <Route path="/market-intelligence" element={<ProtectedRoute allowedRoles={["founder"]}><MarketIntelligencePage /></ProtectedRoute>} />
         {/* Advisor marketplace — founders browse experts */}
         <Route path="/advisor/dashboard" element={<ProtectedRoute allowedRoles={["advisor", "founder"]}><AdvisorDashboardPage /></ProtectedRoute>} />
+        <Route path="/investor/dashboard" element={<ProtectedRoute allowedRoles={["investor"]}><InvestorDashboardPage /></ProtectedRoute>} />
         {/* Founder-side advisor discovery */}
         <Route path="/advisors" element={<ProtectedRoute allowedRoles={["founder"]}><AdvisorsPage /></ProtectedRoute>} />
         {/* Advisor command centre — advisors manage their own work */}
@@ -138,11 +149,33 @@ const App = () => {
 
     // Hydrates the auth store from a Supabase session.
     // Tries to get the authoritative role from our backend /auth/me endpoint.
+    //
+    // Supabase fires onAuthStateChange's INITIAL_SESSION *and* resolves the
+    // manual getSession() call below for the same session on every page
+    // load, so this legitimately runs 2-3 times concurrently for one page
+    // load. These calls race, and — since they're identical in-flight
+    // requests — the platform (browser/dev-proxy) can abort all but one,
+    // with no guarantee the surviving one is the "latest" by any ordering.
+    // So: trust ANY successful /auth/me response unconditionally, and never
+    // let a failed/aborted/non-OK attempt from another call downgrade a
+    // role the store has already confirmed.
     const hydrateUser = async (session: any) => {
       // Guard: session.user might be null in edge cases
       if (!session?.user || !session?.access_token) {
+        queryClient.clear();
         useAuthStore.getState().logout();
         return;
+      }
+
+      // If the authenticated user changed since the last hydration (switching
+      // accounts in the same tab without a hard page reload), every cached
+      // query is keyed WITHOUT a user id (e.g. ["readiness"], ["sessions"]) —
+      // so without this, the new user would see the previous user's dashboard
+      // data (readiness score, Founder DNA report, etc.) until each query's
+      // staleTime happened to expire. Clear the whole cache on user switch.
+      const previousUserId = useAuthStore.getState().user?.id;
+      if (previousUserId && previousUserId !== session.user.id) {
+        queryClient.clear();
       }
 
       const token = session.access_token;
@@ -160,8 +193,10 @@ const App = () => {
         country: session.user.user_metadata?.country || "",
       };
 
-      // Set immediately so the UI doesn't block waiting for the backend
-      useAuthStore.getState().setUser(metaUser as any, token);
+      // Set immediately so the UI doesn't block waiting for the backend.
+      // roleConfirmed stays false until /auth/me lands below — ProtectedRoute
+      // won't bounce a role-gated route on this guess alone.
+      useAuthStore.getState().setUser(metaUser as any, token, false);
 
       // ── Background prefetch heavy data so pages feel instant ──────────────
       // Fire-and-forget: errors are silently ignored (they'll retry on page mount)
@@ -199,10 +234,21 @@ const App = () => {
             ...metaUser,
             role: me.role || metaUser.role,
             full_name: me.full_name || metaUser.full_name,
-          } as any, token);
+          } as any, token, true);
+        } else if (!useAuthStore.getState().roleConfirmed) {
+          // Backend responded but not OK (e.g. transient 5xx). Only fall back
+          // to the metadata guess if nothing has confirmed a role yet — one
+          // of the concurrent calls above may already have succeeded.
+          useAuthStore.getState().setUser(metaUser as any, token, true);
         }
       } catch {
-        // Backend unreachable or timed out — keep metadata-derived user
+        // Backend unreachable, timed out, or this specific fetch got aborted
+        // (identical concurrent requests can cause the platform to abort all
+        // but one — that's normal here, not a sign this was "the stale one").
+        // Same reasoning as above: don't downgrade an already-confirmed role.
+        if (!useAuthStore.getState().roleConfirmed) {
+          useAuthStore.getState().setUser(metaUser as any, token, true);
+        }
       }
     };
 
@@ -222,12 +268,14 @@ const App = () => {
     //    SIGNED_IN fires after exchangeCodeForSession() completes on the callback page.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || event === "USER_DELETED") {
+        queryClient.clear();
         useAuthStore.getState().logout();
       } else if (session?.access_token) {
         // Covers: INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED
         hydrateUser(session);
       } else if (event !== "INITIAL_SESSION") {
         // Only logout if it's not just an initial empty session check
+        queryClient.clear();
         useAuthStore.getState().logout();
       }
     });
@@ -277,6 +325,41 @@ const App = () => {
                   <AdvisorApplyPage />
                 </Suspense>
               </PublicLayout>
+            } />
+            <Route path="/terms" element={
+              <PublicLayout>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                  <TermsPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/privacy" element={
+              <PublicLayout>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                  <PrivacyPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/complete-profile" element={
+              <ProtectedRoute allowedRoles={["founder"]}>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                  <CompleteProfilePage />
+                </Suspense>
+              </ProtectedRoute>
+            } />
+            <Route path="/complete-advisor-application" element={
+              <ProtectedRoute allowedRoles={["advisor"]}>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                  <CompleteAdvisorApplicationPage />
+                </Suspense>
+              </ProtectedRoute>
+            } />
+            <Route path="/complete-investor-application" element={
+              <ProtectedRoute allowedRoles={["investor"]}>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                  <CompleteInvestorApplicationPage />
+                </Suspense>
+              </ProtectedRoute>
             } />
 
             {/* App routes — with sidebar layout */}

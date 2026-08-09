@@ -22,6 +22,7 @@ import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
 import { useTourStore } from "@/stores/tour-store";
 import { WovenCanvas } from "@/components/ui/woven-light-hero";
+import { useIdleLogout } from "@/hooks/use-idle-logout";
 
 import { 
   DropdownMenu, 
@@ -71,7 +72,7 @@ import { Button } from "@/components/ui/button";
 //   • Sidebar layout render
 //   • Top bar render
 //   • Page content / pill nav render
-//   • Modal renders (LayoutOnboarding, OnboardingTour, GlobalTour)
+//   • Modal renders (LayoutOnboarding, GlobalTour)
 // EXTERNAL DEPS: useAuthStore, useTourStore, supabase auth, react-query creditsBalance, lucide-react
 // ═══════════════════════════════════════════════════════════════════
 
@@ -129,8 +130,9 @@ const founderNav: NavItem[] = [
   { label: "Dashboard",  href: "/dashboard",  icon: LayoutDashboard },
   { label: "Vault",      href: "/project",    icon: Database        },
   { label: "Investors",  href: "/investors",  icon: Building2       },
+  { label: "Market Intel", href: "/market-intelligence", icon: BarChart3 },
   { label: "Advisors",   href: "/advisors",   icon: UserCheck       },
-  { label: "Sessions",   href: "/sessions",   icon: Users           },
+  { label: "Events",     href: "/sessions",   icon: Users           },
   { label: "CRM",        href: "/crm",        icon: Briefcase       },
 ];
 
@@ -147,7 +149,7 @@ const advisorNav: NavItem[] = [
   { label: "My Panel",         href: "/advisor/panel",            icon: BarChart3     },
   { label: "Optimize Profile", href: "/advisor/panel?tab=profile",icon: PenLine       },
   { label: "Insights",         href: "/advisor/panel?tab=insights",icon: BookOpen     },
-  { label: "Sessions",         href: "/sessions",                 icon: Users         },
+  { label: "Events",         href: "/sessions",                 icon: Users         },
 ];
 
 const adminNav: NavItem[] = [
@@ -157,10 +159,15 @@ const adminNav: NavItem[] = [
   { label: "Library",   href: "/prompts",                 icon: BookOpen  },
 ];
 
+const investorNav: NavItem[] = [
+  { label: "Dashboard", href: "/investor/dashboard", icon: LayoutDashboard },
+];
+
 function useNavItems(user: any) {
   const allNav =
-    user?.role === "admin"   ? adminNav   :
-    user?.role === "advisor" ? advisorNav :
+    user?.role === "admin"    ? adminNav    :
+    user?.role === "advisor"  ? advisorNav  :
+    user?.role === "investor" ? investorNav :
     founderNav;
   return { allNav, agents: agentTools };
 }
@@ -327,6 +334,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
 
 // ── SECTION: Component State & Auth / Onboarding Effects ─────────────────────
 export function AppLayout({ children }: { children: React.ReactNode }) {
+  useIdleLogout();
   const location = useLocation();
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
@@ -650,7 +658,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </SidebarProvider>
 
-      {/* ── SECTION: Modal Renders (LayoutOnboarding, OnboardingTour, GlobalTour) */}
+      {/* ── SECTION: Modal Renders (LayoutOnboarding, GlobalTour) */}
       <WhatsAppButton />
       <VentureChat />
       <GlobalTour />

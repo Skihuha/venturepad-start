@@ -16,6 +16,22 @@ from app.routers.credits import deduct_credits
 router = APIRouter()
 
 
+async def _get_owned_video_session(session_id: str, current_user: dict, db: AsyncSession) -> VideoSession:
+    """Fetch a VideoSession and verify the caller's founder profile owns it — a session_id
+    leaking must not let another user read or overwrite someone else's pitch transcript/report."""
+    result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
+    session = result.scalars().first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    user_id = current_user.get("id")
+    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
+    founder = founder_result.scalars().first()
+    if not founder or session.founder_id != founder.id:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
+
+
 @router.post("/start", response_model=VideoSessionSchema)
 async def start_video_session(
     current_user: dict = Depends(get_current_user),
@@ -78,12 +94,7 @@ async def save_video_context(
     db: AsyncSession = Depends(get_db),
 ):
     """Save pre-analysis context to the video session."""
-    result = await db.execute(
-        select(VideoSession).where(VideoSession.id == body.session_id)
-    )
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_video_session(body.session_id, current_user, db)
 
     session.pitch_context = {
         "startup_name": body.startup_name,
@@ -118,13 +129,9 @@ async def end_video_session(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    session = await _get_owned_video_session(session_id, current_user, db)
     user_id = current_user.get("id")
     await deduct_credits(user_id, "video", db)
-    
-    result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
 
     session.status = "processing"
     await db.commit()
@@ -143,10 +150,7 @@ async def get_video_report(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = await _get_owned_video_session(session_id, current_user, db)
 
     return {
         "id": str(session.id),
