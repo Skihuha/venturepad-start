@@ -9,3 +9,9 @@
 __pycache__/
 *.pyc
 ventureprep.db
+
+# Runtime logs and ad-hoc debug output — never intended to be committed
+*.log
+backend/feedcheck*.txt
+backend/*_response*.txt
+backend/*_debug.txt

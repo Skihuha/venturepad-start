@@ -1,3 +1,8 @@
+# Local development only — spins up web/worker/beat against a throwaway local
+# Postgres + Redis. Production reads DATABASE_URL/REDIS_URL from real managed
+# services (see backend/app/config.py), it does not use the `db`/`redis`
+# services below. If this file is ever used closer to production, set
+# POSTGRES_USER/POSTGRES_PASSWORD in .env rather than relying on the defaults.
 version: "3.8"
 
 services:
@@ -51,18 +56,18 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: ${POSTGRES_USER:-ventureprep_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ventureprep
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
 
