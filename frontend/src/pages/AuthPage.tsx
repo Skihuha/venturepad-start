@@ -9,37 +9,74 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
   Loader2, ArrowRight, Zap, ChevronLeft, CheckCircle2,
-  TrendingUp, Heart, Handshake, Leaf, Users, Clock, CheckCircle,
+  TrendingUp, Heart, Handshake, Leaf, Users, Clock, CheckCircle, Landmark,
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
+import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
+import { useAuthStore } from "@/stores/auth-store";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const SECTORS = [
+// Exported so CompleteProfilePage (post-OAuth-signup profile completion) can
+// reuse the exact same option lists instead of drifting out of sync.
+export const SECTORS = [
   "Fintech", "Agtech", "Healthtech", "Edtech", "Logistics", "E-commerce",
   "Climate/Cleantech", "Media & Entertainment", "SaaS / B2B", "Hardware / IoT",
   "Social Enterprise", "Other",
 ];
-const STAGES = [
+export const STAGES = [
   { value: "idea", label: "Idea Stage", desc: "Pre-product, validating concept" },
   { value: "mvp", label: "MVP", desc: "Product built, testing with users" },
   { value: "seed", label: "Seed", desc: "Revenue or traction, raising seed" },
   { value: "series_a", label: "Series A+", desc: "Scaling, raising $1M+" },
 ];
-const COUNTRIES = [
+export const COUNTRIES = [
   "Nigeria", "Kenya", "Ghana", "South Africa", "Ethiopia", "Uganda", "Tanzania",
   "Rwanda", "Senegal", "Egypt", "Morocco", "Côte d'Ivoire", "Cameroon",
   "Zimbabwe", "Mozambique", "Zambia", "Other Africa", "Global / Diaspora",
 ];
-const EXPERTISE_OPTIONS = [
+export const EXPERTISE_OPTIONS = [
   "Pitch Decks", "Financial Modeling", "B2B SaaS", "Go-To-Market",
   "Due Diligence", "Fundraising Strategy", "Storytelling & Narrative",
   "Legal & Term Sheets", "Product Strategy", "Africa Market Entry",
   "Impact / ESG Reporting", "Grant Writing",
 ];
-const GEOGRAPHY_OPTIONS = [
+export const GEOGRAPHY_OPTIONS = [
   "East Africa", "West Africa", "Southern Africa", "North Africa",
   "Pan-Africa", "Global / Diaspora",
+];
+
+// Narrows the broad sector selection into something an investor's actual thesis
+// can match against — "Fintech" alone throws away most of the matching signal.
+export const SUB_VERTICALS: Record<string, string[]> = {
+  "Fintech": ["Payments", "Lending / Credit", "Insurtech", "Wealthtech / Investing", "Remittances", "Banking Infrastructure / BaaS", "Crypto / Web3"],
+  "Agtech": ["Farm Inputs / Marketplace", "Supply Chain / Logistics", "AgFi (Financial Services for Farmers)", "Precision Ag / IoT"],
+  "Healthtech": ["Telemedicine", "Diagnostics", "Health Insurance", "Pharma Supply Chain", "Mental Health"],
+  "Edtech": ["K-12", "Higher Ed", "Vocational / Upskilling", "Test Prep", "School Management Tools"],
+  "Logistics": ["Last-Mile Delivery", "Freight / Trucking", "Warehousing", "Fleet Management"],
+  "E-commerce": ["Marketplace", "D2C Brand", "Social Commerce", "B2B Wholesale"],
+  "Climate/Cleantech": ["Solar / Off-Grid Energy", "Carbon / ESG", "Waste Management", "Water"],
+  "Media & Entertainment": ["Streaming / Content", "Gaming", "Creator Tools", "News / Publishing"],
+  "SaaS / B2B": ["HR Tech", "Sales / Marketing Tools", "DevTools", "Vertical SaaS"],
+  "Hardware / IoT": ["Consumer Hardware", "Industrial IoT", "Sensors / Devices"],
+  "Social Enterprise": ["Financial Inclusion", "Skills / Livelihoods", "Environmental Impact", "Health Access"],
+  "Other": [],
+};
+export const BUSINESS_MODELS = ["B2B", "B2C", "B2B2C", "Marketplace"];
+export const CUSTOMER_SEGMENTS = ["SMEs", "Enterprise", "Consumers / Mass Market", "Underbanked / Financial Inclusion", "Government / Public Sector"];
+export const REVENUE_RANGES = [
+  { value: "pre_revenue", label: "Pre-revenue" },
+  { value: "under_1k", label: "Under $1k/mo" },
+  { value: "1k_10k", label: "$1k – $10k/mo" },
+  { value: "10k_50k", label: "$10k – $50k/mo" },
+  { value: "50k_plus", label: "$50k+/mo" },
+];
+export const FUNDING_RANGES = [
+  { value: "none", label: "None / Bootstrapped" },
+  { value: "friends_family", label: "Friends & family" },
+  { value: "pre_seed_50k_250k", label: "Pre-seed ($50k–$250k)" },
+  { value: "seed_250k_1m", label: "Seed ($250k–$1M)" },
+  { value: "over_1m", label: "$1M+" },
 ];
 
 // ─── Step indicator dots ──────────────────────────────────────────────────────
@@ -81,7 +118,7 @@ function SelectCard({ selected, onClick, icon: Icon, label, desc }: {
 }
 
 // ─── Tag multi-select ─────────────────────────────────────────────────────────
-function TagSelect({ options, selected, onChange, label }: {
+export function TagSelect({ options, selected, onChange, label }: {
   options: string[]; selected: string[]; onChange: (v: string[]) => void; label: string;
 }) {
   const toggle = (o: string) =>
@@ -111,13 +148,14 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
   const [advisorPending, setAdvisorPending] = useState(false); // show post-signup pending screen
+  const [investorResult, setInvestorResult] = useState<null | { autoVerified: boolean }>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   // ── Shared signup data ─────────────────────────────────────────────────────
   const [data, setData] = useState({
     // Role
-    role: "founder" as "founder" | "advisor",
+    role: "founder" as "founder" | "advisor" | "investor",
     // Founder fields
     founder_type: "for_profit" as "for_profit" | "non_profit" | "social_enterprise" | "cooperative",
     startup_name: "",
@@ -126,6 +164,13 @@ export default function AuthPage() {
     stage: "mvp",
     impact_mission: "",
     funding_target: "",
+    // Classification fields (optional — better investor matching)
+    sub_vertical: "",
+    business_model: "",
+    target_customer_segment: "",
+    monthly_revenue_range: "",
+    funding_raised_range: "",
+    operating_countries: [] as string[],
     // Advisor fields
     linkedin_url: "",
     portfolio_url: "",
@@ -134,9 +179,19 @@ export default function AuthPage() {
     expertise_areas: [] as string[],
     bio: "",
     why_join: "",
+    // Investor fields
+    firm_name: "",
+    title: "",
+    investor_type: "VC",
+    target_sectors: [] as string[],
+    target_stages: [] as string[],
+    target_geographies: [] as string[],
+    target_business_models: [] as string[],
+    check_size_min_usd: "",
+    check_size_max_usd: "",
     // Shared
     full_name: "",
-    email: "",
+    email: searchParams.get("email") || "",
     password: "",
   });
 
@@ -152,14 +207,24 @@ export default function AuthPage() {
   const isNonProfit = data.founder_type === "non_profit" || data.founder_type === "social_enterprise" || data.founder_type === "cooperative";
 
   // ── Step definitions per role ──────────────────────────────────────────────
-  // Founder: role(0) → founder_type(1) → profile(2) → credentials(3)
-  // Advisor: role(0) → background(1) → expertise(2) → bio(3) → credentials(4)
-  const totalSteps = data.role === "advisor" ? 5 : 4;
+  // Founder:  role(0) → founder_type(1) → profile(2) → company details(3) → credentials(4)
+  // Advisor:  role(0) → background(1) → expertise(2) → bio(3) → credentials(4)
+  // Investor: role(0) → background(1) → thesis(2) → credentials(3)
+  const totalSteps = data.role === "investor" ? 4 : 5;
 
   // ── GOOGLE SIGN-IN ──────────────────────────────────────────────────────────
-  const handleGoogleSignIn = async () => {
+  // Used for both login and signup — Supabase's OAuth flow creates the account
+  // on first sign-in and logs in on every subsequent one, so one handler covers
+  // both. `signInWithOAuth` has no way to attach custom user_metadata (unlike
+  // signUp) — the role the user picked on the signup screen is stashed in
+  // sessionStorage and applied by AuthCallbackPage via updateUser() once the
+  // OAuth session exists, so it isn't silently lost.
+  const handleGoogleSignIn = async (role?: "founder" | "advisor" | "investor") => {
     setLoading(true);
     try {
+      if (role) {
+        sessionStorage.setItem("vp_pending_oauth_role", role);
+      }
       // redirectTo must point to our /auth/callback page.
       // With implicit flow, Supabase appends #access_token=... to this URL.
       // The callback page reads the hash and lets Supabase set the session.
@@ -171,6 +236,32 @@ export default function AuthPage() {
       });
       if (error) throw error;
       // Browser navigates away here — setLoading(false) is never reached, which is fine.
+    } catch (err: any) {
+      setLoading(false);
+      toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
+    }
+  };
+
+  // Used on the LAST wizard step, once every field has been filled in. Unlike
+  // handleGoogleSignIn above (which only carries the role), this stashes the
+  // ENTIRE collected form — role, full_name, sector, stage, firm_name, thesis
+  // fields, everything — so nothing typed gets lost across the OAuth redirect.
+  // AuthCallbackPage reads it back and applies it via updateUser() once the
+  // Google session exists, then submits the advisor/investor application.
+  const handleGoogleSignUpWithData = async () => {
+    setLoading(true);
+    try {
+      // Exclude password (meaningless for OAuth, no reason to persist it even
+      // empty) and email (Google's own account email is authoritative).
+      const { password: _pw, email: _email, ...dataToCarry } = data;
+      sessionStorage.setItem("vp_pending_oauth_data", JSON.stringify(dataToCarry));
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) throw error;
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
@@ -257,43 +348,70 @@ export default function AuthPage() {
     }
   };
 
-  const completeLogin = (authData: any) => {
-    const role = authData.user?.user_metadata?.role || "founder";
+  const completeLogin = async (authData: any) => {
+    // Supabase's JWT user_metadata.role can be stale — it's only set at signup
+    // and never updated when an admin promotes/demotes someone via
+    // PATCH /admin/users/{id}/role (that only touches our DB). Ask the backend
+    // for the authoritative role before deciding where to send them, so a
+    // promoted admin actually lands on /admin/dashboard instead of /dashboard.
+    const metadataRole = authData.user?.user_metadata?.role || "founder";
+    let role = metadataRole;
+    const token = authData.session?.access_token || authData.access_token;
+    if (token) {
+      try {
+        const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        const resp = await fetch(`${base}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const me = await resp.json();
+          role = me.role || metadataRole;
+          // ProtectedRoute gates on useAuthStore's user.role, which App.tsx's
+          // own hydrateUser() also resolves independently and asynchronously.
+          // Without pushing our already-resolved role into the store directly,
+          // the two races: navigate() here can land on /admin/dashboard before
+          // hydrateUser's slower correction lands, and ProtectedRoute — reading
+          // the still-stale "founder" from the store — immediately bounces the
+          // admin right back to /dashboard.
+          useAuthStore.getState().setUser({
+            id: me.id || authData.user?.id,
+            email: me.email || authData.user?.email || "",
+            full_name: me.full_name || authData.user?.user_metadata?.full_name || "",
+            role: me.role || metadataRole,
+            avatar_url: null,
+            created_at: me.created_at || "",
+            founder_type: authData.user?.user_metadata?.founder_type || "for_profit",
+            sector: authData.user?.user_metadata?.sector || "",
+            stage: authData.user?.user_metadata?.stage || "",
+            country: authData.user?.user_metadata?.country || "",
+          }, token, true);
+        }
+      } catch {
+        // Backend unreachable — fall back to the (possibly stale) metadata role
+        // rather than blocking login entirely.
+      }
+    }
+
     const fromAgent0 = searchParams.get("from") === "agent0";
-    
+
     if (role === "admin") navigate("/admin/dashboard");
     else if (role === "advisor") navigate("/advisor/dashboard");
+    else if (role === "investor") navigate("/investor/dashboard");
     else if (fromAgent0) navigate("/agent0");
     else navigate("/dashboard");
-    
+
     toast({ title: "Welcome back", description: "Successfully logged in." });
   };
 
 
 
-  // ── ADVISOR APPLICATION submit using plain fetch with Bearer token ──────────
-  const submitAdvisorApplication = async (token: string) => {
-    const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
-    try {
-      await fetch(`${base}/advisor/apply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          full_name: data.full_name,
-          bio: data.bio,
-          linkedin_url: data.linkedin_url,
-          portfolio_url: data.portfolio_url || undefined,
-          expertise_areas: data.expertise_areas,
-          sector_focus: [] as string[],
-          years_experience: data.years_experience,
-          geography: data.geography,
-          why_join: data.why_join || undefined,
-        }),
-      });
-    } catch (err) {
-      console.warn("Advisor application submission error:", err);
-    }
-  };
+  // submitInvestorApplication / submitAdvisorApplication live in
+  // @/lib/application-submit — shared with AuthCallbackPage.tsx's Google
+  // OAuth path so both submission flows use exactly the same request body.
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -317,10 +435,19 @@ export default function AuthPage() {
             country: data.country,
             impact_mission: data.impact_mission,
             funding_target: data.funding_target,
+            sub_vertical: data.sub_vertical,
+            business_model: data.business_model,
+            target_customer_segment: data.target_customer_segment,
+            monthly_revenue_range: data.monthly_revenue_range,
+            funding_raised_range: data.funding_raised_range,
+            operating_countries: data.operating_countries,
             linkedin_url: data.linkedin_url,
             expertise_areas: data.expertise_areas,
             years_experience: data.years_experience,
             geography: data.geography,
+            firm_name: data.firm_name,
+            title: data.title,
+            investor_type: data.investor_type,
           },
         },
       });
@@ -336,8 +463,30 @@ export default function AuthPage() {
 
       if (data.role === "advisor") {
         const token = authData.session?.access_token;
-        if (token) await submitAdvisorApplication(token);
-        setAdvisorPending(true);
+        const applied = token ? await submitAdvisorApplication(token, data) : false;
+        if (applied) {
+          setAdvisorPending(true);
+        } else {
+          toast({
+            title: "Account created — application needs a retry",
+            description: "We couldn't submit your advisor application. Please try again from the Advisor Apply page.",
+            variant: "destructive",
+          });
+          navigate("/advisor/apply");
+        }
+      } else if (data.role === "investor") {
+        const token = authData.session?.access_token;
+        const result = token ? await submitInvestorApplication(token, data) : { ok: false };
+        if (result.ok) {
+          setInvestorResult({ autoVerified: !!result.autoVerified });
+        } else {
+          toast({
+            title: "Account created — application needs a retry",
+            description: "We couldn't submit your investor application. Please try again.",
+            variant: "destructive",
+          });
+          navigate("/complete-investor-application");
+        }
       } else {
         toast({ title: "Welcome aboard! 🎉", description: "Your account is ready. Check your email for a welcome message from Vee." });
 
@@ -401,6 +550,38 @@ export default function AuthPage() {
     );
   }
 
+  // ── INVESTOR RESULT SCREEN ────────────────────────────────────────────────
+  if (investorResult) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+        <div className="max-w-lg w-full text-center space-y-6 animate-in fade-in">
+          <div className={cn("h-20 w-20 rounded-full flex items-center justify-center mx-auto",
+            investorResult.autoVerified ? "bg-green-500/10" : "bg-amber-500/10")}>
+            {investorResult.autoVerified
+              ? <CheckCircle className="h-10 w-10 text-green-500" />
+              : <Clock className="h-10 w-10 text-amber-500" />}
+          </div>
+          <h1 className="font-sans text-3xl font-bold">
+            {investorResult.autoVerified ? "You're verified! ✅" : "Application Submitted! ✅"}
+          </h1>
+          <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
+            {investorResult.autoVerified
+              ? `Welcome, ${data.full_name.split(" ")[0]}! We recognised your firm's work email domain, so your account is verified — you're in.`
+              : `Thanks, ${data.full_name.split(" ")[0]}! We couldn't auto-match your firm to our directory, so a quick admin review is needed before you get deal-flow access.`}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+            <Button size="lg" onClick={() => navigate(investorResult.autoVerified ? "/investor/dashboard" : "/login")} className="gap-2">
+              <Zap className="h-4 w-4" /> {investorResult.autoVerified ? "Go to Dashboard" : "Back to Login"}
+            </Button>
+            <Button variant="outline" size="lg" onClick={() => navigate("/")}>
+              Back to Home
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // ── RENDER ─────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
@@ -451,7 +632,7 @@ export default function AuthPage() {
                     <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or continue with</span>
                   </div>
 
-                  <Button type="button" variant="outline" onClick={handleGoogleSignIn} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
+                  <Button type="button" variant="outline" onClick={() => handleGoogleSignIn()} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
                     <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
                       <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.478 0-6.3-2.823-6.3-6.3 0-3.478 2.822-6.3 6.3-6.3 1.542 0 2.94.557 4.025 1.488l3.155-3.155C19.125 2.228 15.908 1 12.24 1 5.922 1 1 5.922 1 12.24s4.922 11.24 11.24 11.24c6.236 0 11.24-5.004 11.24-11.24 0-.746-.075-1.485-.24-2.203l-10.999-.052z"/>
                     </svg>
@@ -515,11 +696,17 @@ export default function AuthPage() {
                 <SelectCard selected={data.role === "advisor"} onClick={() => { set("role", "advisor"); }}
                   icon={Handshake} label="Advisor / Mentor"
                   desc="I want to review pitch decks and mentor founders on VenturePrep. Requires admin approval." />
+                <SelectCard selected={data.role === "investor"} onClick={() => { set("role", "investor"); }}
+                  icon={Landmark} label="Investor"
+                  desc="I want to see deal flow from founders on VenturePrep. Requires a work email." />
                 <Button type="button" size="lg" className="w-full mt-2 border-0 text-white"
-                  onClick={() => setStep(data.role === "advisor" ? 1 : 1)}
+                  onClick={() => setStep(1)}
                   style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
                   Continue <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
+                <p className="text-xs text-muted-foreground text-center">
+                  A few quick details, then you'll choose how to finish creating your account.
+                </p>
               </div>
             )}
 
@@ -555,7 +742,7 @@ export default function AuthPage() {
                   <h1 className="text-2xl font-extrabold">Tell us about yourself</h1>
                   <p className="text-sm text-muted-foreground mt-1">Powers personalised AI coaching across every module.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
                     <Input placeholder="e.g. Amara Osei" value={data.full_name}
@@ -578,7 +765,7 @@ export default function AuthPage() {
                     {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sector *</label>
                     <select value={data.sector} onChange={(e) => set("sector", e.target.value)}
@@ -621,8 +808,83 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* ── STEP 3 (Founder): CREDENTIALS ── */}
+            {/* ── STEP 3 (Founder): COMPANY DETAILS — optional, improves investor matching ── */}
             {step === 3 && data.role === "founder" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
+                <div className="text-center mb-4">
+                  <h1 className="text-2xl font-extrabold">A bit more detail</h1>
+                  <p className="text-sm text-muted-foreground mt-1">Optional, but sharpens your investor matches. You can skip this.</p>
+                </div>
+
+                {!!SUB_VERTICALS[data.sector]?.length && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{data.sector} Specialisation</label>
+                    <select value={data.sub_vertical} onChange={(e) => set("sub_vertical", e.target.value)}
+                      className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                      <option value="">Select one (optional)</option>
+                      {SUB_VERTICALS[data.sector].map((sv) => <option key={sv} value={sv}>{sv}</option>)}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Business Model</label>
+                    <select value={data.business_model} onChange={(e) => set("business_model", e.target.value)}
+                      className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                      <option value="">Select (optional)</option>
+                      {BUSINESS_MODELS.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Customer</label>
+                    <select value={data.target_customer_segment} onChange={(e) => set("target_customer_segment", e.target.value)}
+                      className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                      <option value="">Select (optional)</option>
+                      {CUSTOMER_SEGMENTS.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Monthly Revenue</label>
+                    <select value={data.monthly_revenue_range} onChange={(e) => set("monthly_revenue_range", e.target.value)}
+                      className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                      <option value="">Select (optional)</option>
+                      {REVENUE_RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Raised So Far</label>
+                    <select value={data.funding_raised_range} onChange={(e) => set("funding_raised_range", e.target.value)}
+                      className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                      <option value="">Select (optional)</option>
+                      {FUNDING_RANGES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <TagSelect
+                  label="Also operating in (beyond your primary country, optional)"
+                  options={COUNTRIES.filter((c) => c !== data.country)}
+                  selected={data.operating_countries}
+                  onChange={(v) => set("operating_countries", v)}
+                />
+
+                <div className="flex gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
+                  <Button type="button" onClick={() => setStep(4)} className="flex-1 border-0"
+                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
+                </div>
+                <button type="button" onClick={() => setStep(4)} className="w-full text-xs text-muted-foreground hover:text-primary transition-colors text-center">
+                  Skip for now
+                </button>
+              </div>
+            )}
+
+            {/* ── STEP 4 (Founder): CREDENTIALS ── */}
+            {step === 4 && data.role === "founder" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
                   <h1 className="text-2xl font-extrabold">Create your login</h1>
@@ -646,13 +908,26 @@ export default function AuthPage() {
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="flex gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
+                  <Button type="button" variant="outline" onClick={() => setStep(3)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
                   <Button type="submit" disabled={loading || !data.email || !data.password} className="flex-1 border-0"
                     style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
                     {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                     Create Account <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
+                <div className="relative my-2 flex items-center justify-center">
+                  <span className="absolute w-full border-t border-border"></span>
+                  <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or</span>
+                </div>
+                <Button type="button" variant="outline" onClick={handleGoogleSignUpWithData} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
+                  <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
+                    <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.478 0-6.3-2.823-6.3-6.3 0-3.478 2.822-6.3 6.3-6.3 1.542 0 2.94.557 4.025 1.488l3.155-3.155C19.125 2.228 15.908 1 12.24 1 5.922 1 1 5.922 1 12.24s4.922 11.24 11.24 11.24c6.236 0 11.24-5.004 11.24-11.24 0-.746-.075-1.485-.24-2.203l-10.999-.052z"/>
+                  </svg>
+                  Continue with Google instead
+                </Button>
+                <p className="text-xs text-muted-foreground text-center">
+                  Everything you just filled in comes with you either way.
+                </p>
               </div>
             )}
 
@@ -665,7 +940,7 @@ export default function AuthPage() {
                   <h1 className="text-2xl font-extrabold">Your Background</h1>
                   <p className="text-sm text-muted-foreground mt-1">Tell us about your professional experience.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
                     <Input placeholder="Jane Osei" value={data.full_name}
@@ -794,6 +1069,177 @@ export default function AuthPage() {
                     Submit Application <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
+                <div className="relative my-2 flex items-center justify-center">
+                  <span className="absolute w-full border-t border-border"></span>
+                  <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or</span>
+                </div>
+                <Button type="button" variant="outline" onClick={handleGoogleSignUpWithData} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
+                  <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
+                    <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.478 0-6.3-2.823-6.3-6.3 0-3.478 2.822-6.3 6.3-6.3 1.542 0 2.94.557 4.025 1.488l3.155-3.155C19.125 2.228 15.908 1 12.24 1 5.922 1 1 5.922 1 12.24s4.922 11.24 11.24 11.24c6.236 0 11.24-5.004 11.24-11.24 0-.746-.075-1.485-.24-2.203l-10.999-.052z"/>
+                  </svg>
+                  Continue with Google instead
+                </Button>
+                <p className="text-xs text-muted-foreground text-center">
+                  Everything you just filled in comes with you either way.
+                </p>
+              </div>
+            )}
+
+            {/* ══ INVESTOR-SPECIFIC STEPS ══════════════════════════════════════ */}
+
+            {/* ── STEP 1 (Investor): BACKGROUND ── */}
+            {step === 1 && data.role === "investor" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
+                <div className="text-center mb-4">
+                  <h1 className="text-2xl font-extrabold">Your Background</h1>
+                  <p className="text-sm text-muted-foreground mt-1">We verify investor accounts via your work email domain.</p>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+                  <Input placeholder="e.g. Jane Osei" value={data.full_name}
+                    onChange={(e) => set("full_name", e.target.value)} required
+                    className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm / Fund Name *</label>
+                    <Input placeholder="e.g. Novastar Ventures" value={data.firm_name}
+                      onChange={(e) => set("firm_name", e.target.value)} required
+                      className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Title</label>
+                    <Input placeholder="e.g. Principal" value={data.title}
+                      onChange={(e) => set("title", e.target.value)}
+                      className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Investor Type *</label>
+                  <select value={data.investor_type} onChange={(e) => set("investor_type", e.target.value)}
+                    className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                    <option value="VC">VC</option>
+                    <option value="Angel">Angel</option>
+                    <option value="DFI">DFI</option>
+                    <option value="Family Office">Family Office</option>
+                    <option value="Accelerator">Accelerator</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</label>
+                  <Input placeholder="https://linkedin.com/in/..." value={data.linkedin_url}
+                    onChange={(e) => set("linkedin_url", e.target.value)} required
+                    className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setStep(0)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
+                  <Button type="button" disabled={!data.full_name || !data.firm_name || !data.linkedin_url} onClick={() => setStep(2)} className="flex-1 border-0"
+                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
+                    Next: Thesis <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* ── STEP 2 (Investor): THESIS ── */}
+            {step === 2 && data.role === "investor" && (
+              <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-400">
+                <div className="text-center mb-4">
+                  <h1 className="text-2xl font-extrabold">Your Thesis</h1>
+                  <p className="text-sm text-muted-foreground mt-1">Optional, but this is what powers your deal-flow matches.</p>
+                </div>
+                <TagSelect label="Target Sectors" options={SECTORS} selected={data.target_sectors} onChange={(v) => set("target_sectors", v)} />
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Stages</label>
+                  <div className="flex flex-wrap gap-2">
+                    {STAGES.map((s) => {
+                      const selected = data.target_stages.includes(s.value);
+                      return (
+                        <button key={s.value} type="button"
+                          onClick={() => set("target_stages", selected ? data.target_stages.filter((v) => v !== s.value) : [...data.target_stages, s.value])}
+                          className={cn("px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
+                            selected ? "bg-primary text-primary-foreground border-primary" : "bg-transparent text-muted-foreground border-border hover:border-primary/40")}>
+                          {s.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <TagSelect label="Target Geographies" options={COUNTRIES} selected={data.target_geographies} onChange={(v) => set("target_geographies", v)} />
+                <TagSelect label="Business Models" options={BUSINESS_MODELS} selected={data.target_business_models} onChange={(v) => set("target_business_models", v)} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Min (USD)</label>
+                    <Input type="number" placeholder="e.g. 25000" value={data.check_size_min_usd}
+                      onChange={(e) => set("check_size_min_usd", e.target.value)}
+                      className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Max (USD)</label>
+                    <Input type="number" placeholder="e.g. 500000" value={data.check_size_max_usd}
+                      onChange={(e) => set("check_size_max_usd", e.target.value)}
+                      className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                  </div>
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
+                  <Button type="button" onClick={() => setStep(3)} className="flex-1 border-0"
+                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
+                    Final Step <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* ── STEP 3 (Investor): CREDENTIALS ── */}
+            {step === 3 && data.role === "investor" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
+                <div className="text-center mb-4">
+                  <h1 className="text-2xl font-extrabold">Create your login</h1>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Almost done, <strong className="text-foreground">{data.full_name.split(" ")[0] || "there"}</strong>!
+                  </p>
+                </div>
+                <div className="p-3 rounded-[8px] bg-primary/5 border border-primary/20 text-xs space-y-1">
+                  <p className="font-semibold text-foreground">🔒 Work email required</p>
+                  <p className="text-muted-foreground">
+                    We verify investor accounts by matching your work email domain against our investor directory —
+                    instant if we recognise your firm, otherwise a quick admin review. Personal email domains (Gmail, Yahoo, etc.) aren't accepted.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Work Email Address *</label>
+                  <Input type="email" placeholder="jane@yourfund.com" value={data.email}
+                    onChange={(e) => set("email", e.target.value)} required
+                    className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 8 chars)</label>
+                  <Input type="password" placeholder="••••••••" value={data.password}
+                    onChange={(e) => set("password", e.target.value)} required
+                    className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
+                  <Button type="submit" disabled={loading || !data.email || !data.password} className="flex-1 border-0"
+                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
+                    {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                    Create Account <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </div>
+                <div className="relative my-2 flex items-center justify-center">
+                  <span className="absolute w-full border-t border-border"></span>
+                  <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or</span>
+                </div>
+                <Button type="button" variant="outline" onClick={handleGoogleSignUpWithData} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
+                  <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
+                    <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.478 0-6.3-2.823-6.3-6.3 0-3.478 2.822-6.3 6.3-6.3 1.542 0 2.94.557 4.025 1.488l3.155-3.155C19.125 2.228 15.908 1 12.24 1 5.922 1 1 5.922 1 12.24s4.922 11.24 11.24 11.24c6.236 0 11.24-5.004 11.24-11.24 0-.746-.075-1.485-.24-2.203l-10.999-.052z"/>
+                  </svg>
+                  Continue with Google instead
+                </Button>
+                <p className="text-xs text-muted-foreground text-center">
+                  Use your firm's Google Workspace account — the same work-email rule applies either way.
+                </p>
               </div>
             )}
 

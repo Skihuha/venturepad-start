@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight, Brain, Target, Wand2, Stethoscope, AudioWaveform,
   Briefcase, Users, Zap, ChevronDown, ChevronRight, ChevronUp,
@@ -241,10 +241,12 @@ function FAQItem({ q, a }: { q: string; a: string }) {
    MAIN PAGE
 ════════════════════════════════════════════════════════════════════════════ */
 export default function Index() {
+  const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const [testimonials, setTestimonials] = useState<any[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMsgs, setChatMsgs] = useState<ChatMsg[]>([WELCOME]);
+  const [waitlistEmail, setWaitlistEmail] = useState("");
 
   useEffect(() => {
     apiClient.get<any[]>("/testimonials")
@@ -571,14 +573,21 @@ export default function Index() {
               </p>
               <div className="max-w-md mx-auto relative pt-4">
                 <div className="relative flex items-center">
-                  <Input 
-                    type="email" 
-                    placeholder="founder@startup.com" 
+                  <Input
+                    type="email"
+                    placeholder="founder@startup.com"
+                    value={waitlistEmail}
+                    onChange={(e) => setWaitlistEmail(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && waitlistEmail.trim()) {
+                        navigate(`/auth?signup=1&email=${encodeURIComponent(waitlistEmail.trim())}`);
+                      }
+                    }}
                     className="h-14 md:h-16 pl-6 pr-40 rounded-[2rem] bg-white/5 border-white/10 text-white placeholder:text-white/30 text-lg focus-visible:ring-accent"
                   />
-                  <Button 
+                  <Button
                     className="absolute right-2 h-10 md:h-12 px-6 rounded-[1.5rem] text-black font-black bg-accent hover:bg-accent/90"
-                    onClick={() => alert('Waitlist joined!')}
+                    onClick={() => navigate(waitlistEmail.trim() ? `/auth?signup=1&email=${encodeURIComponent(waitlistEmail.trim())}` : "/auth?signup=1")}
                   >
                     Join Waitlist
                   </Button>

@@ -59,6 +59,7 @@ class FounderICP(Base):
     target_geographies = Column(JSONB, server_default="[]")   # ["Africa", "Global"]
     min_check_size = Column(Float, nullable=True)
     max_check_size = Column(Float, nullable=True)
+    business_model = Column(String, nullable=True)            # "B2B" | "B2C" | "B2B2C"
     
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 

@@ -41,6 +41,14 @@ class InvestorListing(Base):
     hidden_gem = Column(Boolean, default=False)
     ai_verified = Column(Boolean, default=False)
     human_verified = Column(Boolean, default=False)
+    # True only for listings fabricated by the auto-refresh cron's generative step
+    # (generate_fresh_investor_calls) — surfaced in the UI as "AI-suggested, verify before applying".
+    # False for curated STATIC_INVESTORS entries and anything enrichment has confirmed as real.
+    is_ai_generated = Column(Boolean, default=False)
+
+    # Literal eligibility criteria text as stated by the call/program (not our own sector/stage/geo
+    # tags) — populated by enrichment or the fresh-call generator. Null means not yet verified.
+    eligibility_criteria = Column(String, nullable=True)
 
     # Dynamic persona attributes for simulation
     hot_button = Column(String)

@@ -1,4 +1,5 @@
-from .users import User, FounderProfile, AdvisorProfile, TeamMember, AuthToken
+from .users import User, FounderProfile, AdvisorProfile, InvestorProfile, TeamMember, AuthToken
+from .investor_application import InvestorApplication
 from .reference import ReferenceTag, PromptCategory
 from .agent0 import Agent0Session, Agent0Answer, Agent0Report
 from .decks import DeckUpload, DeckAnalysis, DeckBuildSession
@@ -24,10 +25,13 @@ from .networking_event import NetworkingEvent
 from .accelerator import Organization, Cohort, CohortMember
 from .skills import Skill
 from .fundraising import FundraisingRound, PlaybookProgress, OutreachPerformance
+from .market_intel import Company, Deal
+from .error_log import ErrorLog
 
 # Expose all models for Alembic base
 __all__ = [
-    "User", "FounderProfile", "AdvisorProfile", "TeamMember", "AuthToken",
+    "User", "FounderProfile", "AdvisorProfile", "InvestorProfile", "TeamMember", "AuthToken",
+    "InvestorApplication",
     "ReferenceTag", "PromptCategory",
     "Agent0Session", "Agent0Answer", "Agent0Report",
     "DeckUpload", "DeckAnalysis", "DeckBuildSession",
@@ -53,5 +57,7 @@ __all__ = [
     "Organization", "Cohort", "CohortMember",
     "Skill",
     "FundraisingRound", "PlaybookProgress", "OutreachPerformance",
+    "Company", "Deal",
+    "ErrorLog",
 ]
 

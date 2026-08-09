@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     PRESENTON_BASE_URL: str = ""  # e.g. http://localhost:5000 (Docker maps 5000:80)
     PRESENTON_API_KEY: str = ""   # Bearer sk-presenton-… for Presenton Cloud; optional for local
 
+    # Monitoring — Sentry
+    SENTRY_DSN: str = ""
+    SENTRY_ENVIRONMENT: str = "production"
+
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"),
         env_file_encoding="utf-8", 

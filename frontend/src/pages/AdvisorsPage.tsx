@@ -632,6 +632,11 @@ export default function AdvisorsPage() {
   // Browse state
   const [search, setSearch] = useState("");
   const [viewingAdvisor, setViewingAdvisor] = useState<any>(null);
+  const { data: viewingAdvisorReviews = [] } = useQuery({
+    queryKey: ["advisorReviews", viewingAdvisor?.id],
+    queryFn: () => apiClient.get<any[]>(`/advisor/advisors/${viewingAdvisor.id}/reviews`),
+    enabled: !!viewingAdvisor?.id,
+  });
   const [lockedAdvisor, setLockedAdvisor] = useState<any>(null);
   const [requestModal, setRequestModal] = useState<any>(null);
   const [serviceType, setServiceType] = useState(SERVICE_TYPES[0]);
@@ -1445,7 +1450,7 @@ export default function AdvisorsPage() {
               </Button>
               <Button onClick={handleRequest} disabled={isSubmitting || !description.trim()} className="gap-2">
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Submit Review Request · FREE
+                {estimatedPrice > 0 ? `Submit Request · Continue to Payment` : "Submit Review Request · FREE"}
               </Button>
             </div>
           </Card>
@@ -1599,26 +1604,25 @@ export default function AdvisorsPage() {
                 <Star className="h-4 w-4" /> Recent Founder Reviews
               </h3>
               <div className="space-y-3">
-                <div className="p-3 bg-muted/20 border rounded-lg">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex gap-1">
-                      {[1,2,3,4,5].map(i => <Star key={i} className="h-3 w-3 fill-amber-500 text-amber-500" />)}
+                {viewingAdvisorReviews.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic p-3 bg-muted/20 border rounded-lg">
+                    No reviews yet — be the first founder to work with this advisor.
+                  </p>
+                ) : (
+                  viewingAdvisorReviews.slice(0, 5).map((r: any) => (
+                    <div key={r.id} className="p-3 bg-muted/20 border rounded-lg">
+                      <div className="flex justify-between items-start mb-2">
+                        <div className="flex gap-1">
+                          {[1,2,3,4,5].map(i => (
+                            <Star key={i} className={cn("h-3 w-3", i <= r.rating ? "fill-amber-500 text-amber-500" : "text-muted-foreground/30")} />
+                          ))}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
+                      </div>
+                      {r.review_text && <p className="text-xs text-muted-foreground italic">"{r.review_text}"</p>}
                     </div>
-                    <span className="text-[10px] text-muted-foreground">2 weeks ago</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground italic">"Exceptional feedback. Highlighted exactly where our financial model was falling short. The response was incredibly fast."</p>
-                  <p className="text-[10px] font-bold mt-2">— Seed Stage FinTech Founder</p>
-                </div>
-                <div className="p-3 bg-muted/20 border rounded-lg">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex gap-1">
-                      {[1,2,3,4,5].map(i => <Star key={i} className="h-3 w-3 fill-amber-500 text-amber-500" />)}
-                    </div>
-                    <span className="text-[10px] text-muted-foreground">1 month ago</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground italic">"Very fast turnaround. Saved our pitch right before demo day."</p>
-                  <p className="text-[10px] font-bold mt-2">— Pre-Seed SaaS Founder</p>
-                </div>
+                  ))
+                )}
               </div>
             </div>
 

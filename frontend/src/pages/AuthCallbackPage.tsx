@@ -16,8 +16,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { apiClient } from "@/lib/api-client";
 import { Loader2, AlertCircle } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
+import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
+import { useAuthStore } from "@/stores/auth-store";
 
 export default function AuthCallbackPage() {
   const navigate = useNavigate();
@@ -34,12 +37,173 @@ export default function AuthCallbackPage() {
 
     let done = false;
 
-    const finish = (role: string) => {
+    // `applicationSubmitted` is set true by the full-data path below once we've
+    // already POSTed the advisor/investor application ourselves — skips the
+    // status re-check and complete-application redirect in that case, since we
+    // already know it went through (or already sent them to retry manually).
+    const finish = async (role: string, applicationSubmitted = false) => {
       if (done) return;
       done = true;
-      if (role === "admin")   navigate("/admin/dashboard", { replace: true });
-      else if (role === "advisor") navigate("/advisor/dashboard", { replace: true });
-      else navigate("/dashboard", { replace: true });
+      if (role === "admin") {
+        navigate("/admin/dashboard", { replace: true });
+      } else if (role === "advisor") {
+        if (applicationSubmitted) {
+          navigate("/advisor/dashboard", { replace: true });
+          return;
+        }
+        // No stashed form data (e.g. an old tab from before this flow existed)
+        // — fall back to sending them to fill one in from scratch.
+        try {
+          const appStatus = await apiClient.get<any>("/advisor/application-status");
+          if (!appStatus.status || appStatus.status === "not_applied") {
+            navigate("/complete-advisor-application", { replace: true });
+            return;
+          }
+        } catch {
+          // If the check itself fails, don't block sign-in on it.
+        }
+        // NOTE: the advisor dashboard itself doesn't currently distinguish
+        // pending/rejected from approved — that's a pre-existing gap shared
+        // with the email-signup path, not something new here.
+        navigate("/advisor/dashboard", { replace: true });
+      } else if (role === "investor") {
+        if (applicationSubmitted) {
+          navigate("/investor/dashboard", { replace: true });
+          return;
+        }
+        try {
+          const appStatus = await apiClient.get<any>("/investor/application-status");
+          if (!appStatus.status || appStatus.status === "not_applied") {
+            navigate("/complete-investor-application", { replace: true });
+            return;
+          }
+        } catch {
+          // If the check itself fails, don't block sign-in on it.
+        }
+        navigate("/investor/dashboard", { replace: true });
+      } else {
+        if (applicationSubmitted) {
+          // Full founder data was already pushed into user_metadata below, and
+          // the backend provisions FounderProfile from it on first touch — no
+          // need to re-check /personalization/profile.
+          navigate("/dashboard", { replace: true });
+          return;
+        }
+        try {
+          const profile = await apiClient.get<any>("/personalization/profile");
+          if (!profile.startup_name || !profile.sector || !profile.country) {
+            navigate("/complete-profile", { replace: true });
+            return;
+          }
+        } catch {
+          // If the check itself fails, don't block sign-in on it — dashboard
+          // still works, they just won't be prompted to complete their profile.
+        }
+        navigate("/dashboard", { replace: true });
+      }
+    };
+
+    // Ask the backend for the authoritative role before routing. Supabase's JWT
+    // user_metadata.role can be stale (e.g. an admin promoted via
+    // PATCH /admin/users/{id}/role only updates our DB, not the JWT), so trusting
+    // it directly here would send a real admin to the founder dashboard.
+    const resolveAuthoritativeRole = async (fallback: string, token: string): Promise<string> => {
+      try {
+        const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        const resp = await fetch(`${base}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const me = await resp.json();
+          // Push the resolved role into the store directly rather than relying
+          // on App.tsx's own (separately-timed) hydrateUser() to catch up —
+          // otherwise ProtectedRoute can read a still-stale role right after
+          // navigate() below and bounce the user straight back out.
+          const current = useAuthStore.getState().user;
+          useAuthStore.getState().setUser({
+            id: me.id || current?.id || "",
+            email: me.email || current?.email || "",
+            full_name: me.full_name || current?.full_name || "",
+            role: me.role || fallback,
+            avatar_url: current?.avatar_url ?? null,
+            created_at: me.created_at || current?.created_at || "",
+            founder_type: current?.founder_type || "for_profit",
+            sector: current?.sector || "",
+            stage: current?.stage || "",
+            country: current?.country || "",
+          }, token, true);
+          return me.role || fallback;
+        }
+      } catch {
+        // Backend unreachable — fall back to the metadata-derived role.
+      }
+      return fallback;
+    };
+
+    // signInWithOAuth has no way to carry the signup wizard's collected data
+    // through the Google redirect directly, so handleGoogleSignUpWithData
+    // (AuthPage.tsx) stashes the whole form in sessionStorage first. Once a
+    // session exists here, push it all into user_metadata via updateUser, then
+    // submit the advisor/investor application ourselves (mirroring exactly
+    // what the email/password path already does right after signUp) — this is
+    // the piece that was missing: previously only `role` survived the
+    // redirect, so Google signups always landed with an empty profile.
+    const applyPendingDataThenFinish = async (session: import("@supabase/supabase-js").Session): Promise<boolean> => {
+      const pendingDataRaw = sessionStorage.getItem("vp_pending_oauth_data");
+      if (!pendingDataRaw) return false;
+      sessionStorage.removeItem("vp_pending_oauth_data");
+
+      try {
+        const fullData = JSON.parse(pendingDataRaw);
+        const { error } = await supabase.auth.updateUser({ data: fullData });
+        if (error) return false;
+
+        // updateUser() issues a fresh session server-side reflecting the new
+        // metadata — re-fetch it so the token used below actually carries the
+        // fields we just set, instead of the pre-update claims.
+        const { data: { session: freshSession } } = await supabase.auth.getSession();
+        const token = freshSession?.access_token || session.access_token;
+        const role = fullData.role || "founder";
+
+        if (role === "advisor") {
+          const applied = await submitAdvisorApplication(token, fullData);
+          finish(await resolveAuthoritativeRole("advisor", token), applied);
+        } else if (role === "investor") {
+          const result = await submitInvestorApplication(token, fullData);
+          finish(await resolveAuthoritativeRole("investor", token), result.ok);
+        } else {
+          finish(await resolveAuthoritativeRole("founder", token), true);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    // Older fallback: only `role` was stashed (no longer produced by the
+    // current signup wizard, kept in case another entry point still uses it).
+    const applyPendingRoleThenFinish = async (session: import("@supabase/supabase-js").Session) => {
+      if (await applyPendingDataThenFinish(session)) return;
+
+      const pendingRole = sessionStorage.getItem("vp_pending_oauth_role");
+      const token = session.access_token;
+      if (pendingRole && (pendingRole === "founder" || pendingRole === "advisor" || pendingRole === "investor")) {
+        sessionStorage.removeItem("vp_pending_oauth_role");
+        try {
+          const { data, error } = await supabase.auth.updateUser({ data: { role: pendingRole } });
+          if (!error && data.user) {
+            finish(await resolveAuthoritativeRole(data.user.user_metadata?.role || pendingRole, token));
+            return;
+          }
+        } catch {
+          // fall through — worst case the account provisions as founder (the safe default)
+        }
+      }
+      finish(await resolveAuthoritativeRole(session.user.user_metadata?.role || "founder", token));
     };
 
     // Check for an error in the URL hash (e.g. user denied Google access)
@@ -63,7 +227,7 @@ export default function AuthCallbackPage() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) {
         subscription.unsubscribe();
-        finish(session.user.user_metadata?.role || "founder");
+        applyPendingRoleThenFinish(session);
       }
     });
 
@@ -72,7 +236,7 @@ export default function AuthCallbackPage() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         subscription.unsubscribe();
-        finish(session.user.user_metadata?.role || "founder");
+        applyPendingRoleThenFinish(session);
       }
     });
 

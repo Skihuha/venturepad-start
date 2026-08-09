@@ -6,7 +6,10 @@ from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
+import logging
 import uuid
+
+logger = logging.getLogger(__name__)
 
 from app.database import get_db
 from app.auth import get_current_user, optional_user
@@ -440,6 +443,20 @@ async def get_job_detail(
     job = result.scalars().first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
+
+    # Ownership check — this job's messages/deliverables are private between the
+    # founder and the assigned advisor. Only they (or, for an unassigned pending
+    # job, any advisor browsing the marketplace — same visibility as /jobs) may
+    # view the detail.
+    user_id = current_user.get("id")
+    user_uuid = uuid.UUID(user_id)
+    founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
+    is_owner_founder = founder and job.founder_id == founder.id
+    is_assigned_advisor = advisor and job.advisor_id == advisor.id
+    is_marketplace_visible = advisor and job.advisor_id is None and job.status == "pending"
+    if not (is_owner_founder or is_assigned_advisor or is_marketplace_visible):
+        raise HTTPException(status_code=404, detail="Job not found")
+
     return _serialize_job(job, job.messages, job.deliverables)
 
 
@@ -560,7 +577,7 @@ async def create_advisory_job(
                 is_read_by_founder=True,
             ))
         except Exception as ve:
-            print(f"[WARN] Failed to create advisor data room: {ve}")
+            logger.warning("Failed to create advisor data room: %s", ve)
 
     await db.commit()
 
@@ -588,7 +605,7 @@ async def create_advisory_job(
                     job_id=str(request_id),
                 ))
     except Exception as ne:
-        print(f"[WARN] Failed to send advisor request email: {ne}")
+        logger.warning("Failed to send advisor request email: %s", ne)
 
     result = await db.execute(
         select(AdvisorRequest)
@@ -620,11 +637,20 @@ async def update_job_status(
     if new_status not in allowed:
         raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {allowed}")
 
-    old_status = job.status
-    job.status = new_status
-
     user_uuid = uuid.UUID(current_user["id"])
     founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
+
+    is_owner_founder = founder and job.founder_id == founder.id
+    is_assigned_advisor = advisor and job.advisor_id == advisor.id
+    is_claiming_advisor = (
+        advisor and not job.advisor_id and job.status == "pending"
+        and new_status in ("accepted", "review_accepted", "declined")
+    )
+    if not (is_owner_founder or is_assigned_advisor or is_claiming_advisor):
+        raise HTTPException(status_code=403, detail="Not authorized to update this job")
+
+    old_status = job.status
+    job.status = new_status
 
     # Auto-assign advisor if job is unassigned and they're accepting
     if new_status in ("accepted", "review_accepted") and advisor and not job.advisor_id:
@@ -654,7 +680,7 @@ async def update_job_status(
                             price_usd=float(job.price_usd or 0.0),
                         ))
                     except Exception as ex:
-                        print(f"[WARN] Failed to send founder review accepted email: {ex}")
+                        logger.warning("Failed to send founder review accepted email: %s", ex)
 
         elif new_status == "accepted" and advisor:
             # Get advisor name
@@ -696,7 +722,7 @@ async def update_job_status(
                 except Exception:
                     pass
     except Exception as e:
-        print(f"[WARN] Notification failed: {e}")
+        logger.warning("Notification failed: %s", e)
 
     await db.commit()
     return _serialize_job(job)
@@ -718,15 +744,25 @@ async def get_job_messages(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid job ID")
 
+    result = await db.execute(select(AdvisorRequest).where(AdvisorRequest.id == j_uuid))
+    job = result.scalars().first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    user_uuid = uuid.UUID(current_user["id"])
+    founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
+
+    is_owner_founder = founder and job.founder_id == founder.id
+    is_assigned_advisor = advisor and job.advisor_id == advisor.id
+    if not (is_owner_founder or is_assigned_advisor):
+        raise HTTPException(status_code=404, detail="Job not found")
+
     result = await db.execute(
         select(AdvisorMessage)
         .where(AdvisorMessage.request_id == j_uuid)
         .order_by(AdvisorMessage.created_at)
     )
     messages = result.scalars().all()
-
-    user_uuid = uuid.UUID(current_user["id"])
-    founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
 
     # Mark messages as read for this reader
     for m in messages:
@@ -765,6 +801,10 @@ async def send_workspace_message(
 
     # Determine sender role: if current user's founder profile owns this job → founder, else advisor
     is_founder_sender = founder and str(job.founder_id) == str(founder.id)
+    is_assigned_advisor = advisor and job.advisor_id and str(job.advisor_id) == str(advisor.id)
+    is_claimable_by_advisor = advisor and not job.advisor_id and job.status == "pending"
+    if not (is_founder_sender or is_assigned_advisor or is_claimable_by_advisor):
+        raise HTTPException(status_code=403, detail="Not authorized to message on this job")
     sender_role = "founder" if is_founder_sender else "advisor"
 
     # Auto-assign advisor if job is unassigned and an advisor is sending
@@ -815,7 +855,7 @@ async def send_workspace_message(
                     )
                 )
     except Exception as e:
-        print(f"[WARN] Message notification skipped: {e}")
+        logger.warning("Message notification skipped: %s", e)
 
     # ── Email the other party ──────────────────────────────────────────────
     try:
@@ -840,7 +880,7 @@ async def send_workspace_message(
                         job_id=job_id,
                     ))
     except Exception as e2:
-        print(f"[WARN] Email reply skipped: {e2}")
+        logger.warning("Email reply skipped: %s", e2)
 
     return _serialize_message(message)
 
@@ -910,7 +950,7 @@ async def submit_deliverable(
                 db, str(fp.user_id), advisor.full_name, job_id
             )
     except Exception as e:
-        print(f"[WARN] Deliverable notification failed: {e}")
+        logger.warning("Deliverable notification failed: %s", e)
 
     await db.commit()
     return _serialize_deliverable(deliverable)
@@ -922,6 +962,18 @@ async def list_deliverables(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    job_result = await db.execute(select(AdvisorRequest).where(AdvisorRequest.id == job_id))
+    job = job_result.scalars().first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    user_uuid = uuid.UUID(current_user["id"])
+    founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
+    is_owner_founder = founder and job.founder_id == founder.id
+    is_assigned_advisor = advisor and job.advisor_id == advisor.id
+    if not (is_owner_founder or is_assigned_advisor):
+        raise HTTPException(status_code=404, detail="Job not found")
+
     result = await db.execute(
         select(AdvisorDeliverable)
         .where(AdvisorDeliverable.request_id == job_id)
@@ -950,13 +1002,16 @@ async def accept_deliverable(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
+    user_uuid = uuid.UUID(current_user["id"])
+    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    if not founder or job.founder_id != founder.id:
+        raise HTTPException(status_code=403, detail="Only the founder who owns this job can accept a deliverable")
+
     deliverable.status = "accepted"
     job.status = "completed"
 
     # Notify advisor
     try:
-        user_uuid = uuid.UUID(current_user["id"])
-        founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
         adv_result = await db.execute(
             select(AdvisorProfile).where(AdvisorProfile.id == job.advisor_id)
         )
@@ -968,7 +1023,7 @@ async def accept_deliverable(
                 db, str(adv.user_id), founder.full_name or "Founder", job_id
             )
     except Exception as e:
-        print(f"[WARN] Accept deliverable notification failed: {e}")
+        logger.warning("Accept deliverable notification failed: %s", e)
 
     await db.commit()
     return _serialize_deliverable(deliverable)
@@ -995,6 +1050,11 @@ async def request_revision(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
+    user_uuid = uuid.UUID(current_user["id"])
+    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    if not founder or job.founder_id != founder.id:
+        raise HTTPException(status_code=403, detail="Only the founder who owns this job can request a revision")
+
     if (job.revision_count or 0) >= (job.max_revisions or 2):
         raise HTTPException(status_code=400, detail="Maximum revisions reached for this job")
 
@@ -1016,7 +1076,7 @@ async def request_revision(
                 db, str(adv.user_id), founder.full_name or "Founder", job_id
             )
     except Exception as e:
-        print(f"[WARN] Revision notification failed: {e}")
+        logger.warning("Revision notification failed: %s", e)
 
     await db.commit()
     return _serialize_deliverable(deliverable)
@@ -1171,7 +1231,7 @@ async def grant_vault_access(
                 vf.filename, body.request_id or ""
             )
     except Exception as e:
-        print(f"[WARN] Vault grant notification failed: {e}")
+        logger.warning("Vault grant notification failed: %s", e)
 
     await db.commit()
     return {
@@ -1327,7 +1387,7 @@ async def submit_review(
             new_avg = reviews_result.scalar() or body.rating
             adv.avg_rating = round(float(new_avg), 2)
     except Exception as e:
-        print(f"[WARN] Failed to update avg_rating: {e}")
+        logger.warning("Failed to update avg_rating: %s", e)
 
     await db.commit()
     return {
@@ -1415,7 +1475,7 @@ async def upload_advisor_photo(
         )
         public_url = _sb.storage.from_("advisor-photos").get_public_url(storage_path)
     except Exception as upload_err:
-        print(f"[ADVISOR PHOTO] Supabase upload failed: {upload_err}")
+        logger.error("Advisor photo Supabase upload failed: %s", upload_err)
         raise HTTPException(status_code=500, detail="Photo upload failed — please try a URL instead")
 
     # Save URL to advisor profile
@@ -1449,10 +1509,9 @@ async def raise_job_dispute(
         raise HTTPException(status_code=404, detail="Job not found")
 
     # Verify requester is either the founder or the advisor
-    advisor_res = await db.execute(select(AdvisorProfile).where(AdvisorProfile.user_id == user_uuid))
-    advisor = advisor_res.scalars().first()
+    founder, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
     is_advisor = advisor and job.advisor_id == advisor.id
-    is_founder = job.founder_id == user_uuid
+    is_founder = founder and job.founder_id == founder.id
 
     if not is_advisor and not is_founder:
         raise HTTPException(status_code=403, detail="Not your job")
@@ -1472,7 +1531,7 @@ async def raise_job_dispute(
     try:
         from app.services.notification_service import create_notification
         # We can't easily get all admin IDs here — log it at minimum
-        print(f"[DISPUTE] Job {job_id} disputed by {'advisor' if is_advisor else 'founder'}: {body.reason}")
+        logger.info("Job %s disputed by %s: %s", job_id, "advisor" if is_advisor else "founder", body.reason)
     except Exception:
         pass
 
@@ -1980,7 +2039,7 @@ async def verify_payment(
                                 price_usd=float(tx.amount_usd or 0.0),
                             ))
             except Exception as e:
-                print(f"[WARN] Failed to send payment confirmed notifications: {e}")
+                logger.warning("Failed to send payment confirmed notifications: %s", e)
 
             await db.commit()
             return {"status": "success", "amount_usd": tx.amount_usd}

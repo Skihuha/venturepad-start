@@ -23,46 +23,29 @@ const SESSION_TYPES: Record<string, { label: string; color: string; icon: any }>
   masterclass:  { label: "Masterclass",  color: "bg-amber-100 text-amber-700", icon: Star },
 };
 
-const MOCK_PEERS = [
-  { id: 1, name: "Chioma Adebayo", startup: "PayHut", sector: "Fintech", stage: "Pre-seed", linkedin: "https://linkedin.com", location: "Lagos, NG" },
-  { id: 2, name: "David Osei", startup: "AgriConnect", sector: "Agritech", stage: "Seed", linkedin: "https://linkedin.com", location: "Accra, GH" },
-  { id: 3, name: "Sarah Njoroge", startup: "MedixAI", sector: "Healthtech", stage: "Series A", linkedin: "https://linkedin.com", location: "Nairobi, KE" },
-  { id: 4, name: "Tunde Babalola", startup: "SolarGrid", sector: "Cleantech", stage: "Pre-seed", linkedin: "https://linkedin.com", location: "Lagos, NG" },
-  { id: 5, name: "Emma Mwangi", startup: "EdVance", sector: "Edtech", stage: "Seed", linkedin: "https://linkedin.com", location: "Nairobi, KE" },
-  { id: 6, name: "Kofi Mensah", startup: "LogisFast", sector: "Logistics", stage: "Series A", linkedin: "https://linkedin.com", location: "Accra, GH" },
-];
+function toGoogleCalendarUTC(d: Date): string {
+  return d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+}
 
 function getGoogleCalendarLink(ev: any) {
-  let startStr = "20260612T150000Z"; 
-  let endStr = "20260612T170000Z";
+  const details = `${ev.tips || ""}\n\nConfirmed High-Value Attendees:\n${ev.confirmed_attendees || ""}`;
+  const base = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.title)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(ev.location)}`;
 
-  try {
-    const rawDateStr = ev.date_time || "";
-    if (rawDateStr.includes("June 12")) {
-      startStr = "20260612T150000Z";
-      endStr = "20260612T170000Z";
-    } else if (rawDateStr.includes("June 28")) {
-      startStr = "20260628T143000Z";
-      endStr = "20260628T163000Z";
-    } else if (rawDateStr.includes("July 10")) {
-      startStr = "20260710T150000Z";
-      endStr = "20260710T170000Z";
-    } else if (rawDateStr.includes("July 05")) {
-      startStr = "20260705T120000Z";
-      endStr = "20260705T140000Z";
-    } else if (rawDateStr.includes("June 15")) {
-      startStr = "20260615T160000Z";
-      endStr = "20260615T180000Z";
-    } else if (rawDateStr.includes("August 02")) {
-      startStr = "20260802T143000Z";
-      endStr = "20260802T163000Z";
-    }
-  } catch (err) {
-    console.error(err);
+  // date_time is free-text (scraped/LLM-generated, e.g. "June 12, 2026, 6:00 PM EAT") with
+  // no guaranteed structured format — best-effort parse it, but never guess a specific time
+  // that might not match the real event. If parsing fails, omit `dates` entirely so Google
+  // Calendar opens with the title/location prefilled and lets the founder set the time.
+  const rawDateStr: string = ev.date_time || "";
+  const cleaned = rawDateStr.replace(/\b(EAT|WAT|CAT|SAST|GMT|UTC)\b/gi, "").trim();
+  const parsed = new Date(cleaned);
+
+  if (!rawDateStr || isNaN(parsed.getTime())) {
+    return base;
   }
 
-  const details = `${ev.tips || ""}\n\nConfirmed High-Value Attendees:\n${ev.confirmed_attendees || ""}`;
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.title)}&dates=${startStr}/${endStr}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(ev.location)}`;
+  const start = toGoogleCalendarUTC(parsed);
+  const end = toGoogleCalendarUTC(new Date(parsed.getTime() + 2 * 60 * 60 * 1000)); // default 2h duration
+  return `${base}&dates=${start}/${end}`;
 }
 
 function SessionCard({
@@ -309,7 +292,7 @@ export default function GroupSessionsPage() {
     enabled: !isAdvisor,
   });
 
-  const { data: networkingEvents = [], isLoading: eventsLoading } = useQuery({
+  const { data: networkingEvents = [], isLoading: eventsLoading, isError: eventsError } = useQuery({
     queryKey: ["networkingEvents"],
     queryFn: () => apiClient.get<any[]>("/networking-events"),
     staleTime: 30_000,
@@ -356,9 +339,9 @@ export default function GroupSessionsPage() {
             <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
               <Users className="h-5 w-5 text-primary" />
             </div>
-            <h1 className="font-sans text-3xl font-bold">Group Sessions</h1>
+            <h1 className="font-sans text-3xl font-bold">Events</h1>
           </div>
-          <p className="text-muted-foreground">Live workshops, office hours, and AMAs with our top advisors.</p>
+          <p className="text-muted-foreground">VC mixers, live workshops, and AMAs with our top advisors.</p>
         </div>
         {isAdvisor && (
           <Button onClick={() => setShowCreate(true)} className="gap-2 shrink-0">
@@ -369,8 +352,8 @@ export default function GroupSessionsPage() {
 
       <Tabs defaultValue="vc-events">
         <TabsList className="h-11">
-          <TabsTrigger value="upcoming" className="gap-2 px-5">Upcoming Sessions</TabsTrigger>
           <TabsTrigger value="vc-events" className="gap-2 px-5">VC Events & Networking</TabsTrigger>
+          <TabsTrigger value="upcoming" className="gap-2 px-5">Upcoming Sessions</TabsTrigger>
           <TabsTrigger value="peer-directory" className="gap-2 px-5">Peer Directory</TabsTrigger>
           {!isAdvisor && (
             <TabsTrigger value="mine" className="gap-2 px-5">
@@ -455,11 +438,17 @@ export default function GroupSessionsPage() {
                 <Card key={i} className="p-6 animate-pulse h-60 border" />
               ))}
             </div>
+          ) : eventsError ? (
+            <Card className="p-12 text-center border">
+              <Globe className="h-10 w-10 text-destructive mx-auto mb-3 opacity-60" />
+              <h3 className="font-semibold text-base mb-1">Couldn't load events</h3>
+              <p className="text-muted-foreground text-sm">Something went wrong fetching upcoming mixers — try refreshing.</p>
+            </Card>
           ) : networkingEvents.length === 0 ? (
             <Card className="p-12 text-center border">
-              <Globe className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-30 animate-spin" />
-              <h3 className="font-semibold text-base mb-1">Scraping latest events...</h3>
-              <p className="text-muted-foreground text-sm">We are actively crawling Luma and other tech pages for founder-VC mixers.</p>
+              <Globe className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-30" />
+              <h3 className="font-semibold text-base mb-1">No upcoming events right now</h3>
+              <p className="text-muted-foreground text-sm">New mixers and pitch nights are added regularly — check back soon.</p>
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -582,31 +571,12 @@ export default function GroupSessionsPage() {
                Connect with founders in your cohort. Warm intros and peer learning are some of the highest ROI activities you can do.
              </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {MOCK_PEERS.map(peer => (
-               <Card key={peer.id} className="p-5 flex flex-col hover:border-primary/40 transition-all border border-border/80 relative overflow-hidden group">
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div>
-                       <h4 className="font-bold text-lg leading-tight">{peer.name}</h4>
-                       <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><Globe className="h-3.5 w-3.5" /> {peer.location}</p>
-                    </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-blue-500 hover:text-blue-600 hover:bg-blue-50 shrink-0" onClick={() => window.open(peer.linkedin, "_blank")}>
-                      <Linkedin className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="space-y-1 mb-4">
-                     <p className="text-sm"><strong>{peer.startup}</strong></p>
-                     <p className="text-xs text-muted-foreground">{peer.sector} · {peer.stage}</p>
-                  </div>
-                  <div className="mt-auto pt-3 border-t border-border/60">
-                     <Button size="sm" variant="outline" className="w-full gap-2 border-primary/20 hover:bg-primary/5" onClick={() => {
-                        window.open(`mailto:hello@${peer.startup.toLowerCase()}.com?subject=VP Cohort Connect: ${peer.startup}`, "_blank");
-                     }}>
-                        <MessageSquare className="h-3.5 w-3.5" /> DM Founder
-                     </Button>
-                  </div>
-               </Card>
-            ))}
+          <div className="flex flex-col items-center justify-center text-center py-16 px-6 rounded-[16px] border border-dashed border-border/60 bg-muted/20">
+            <Users className="h-10 w-10 text-muted-foreground/50 mb-3" />
+            <p className="font-semibold text-foreground">Cohort directory is coming soon</p>
+            <p className="text-sm text-muted-foreground max-w-sm mt-1">
+              We're building real peer connections here — no placeholder profiles. Check back once your cohort fills in.
+            </p>
           </div>
         </TabsContent>
       </Tabs>

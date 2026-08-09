@@ -34,6 +34,7 @@ from anthropic import AsyncAnthropic
 from app.database import AsyncSessionLocal
 from app.models.decks import DeckUpload, DeckAnalysis, DeckBuildSession
 from app.services.llm_service import llm_service   # kept for non-bg-thread callers
+from app.services.error_log_service import log_founder_error
 from app.utils.prompt_loader import load_prompt
 
 
@@ -736,16 +737,25 @@ async def async_analyse_deck(upload_id: str):
     except Exception as fatal:
         print(f"[DECK] Fatal unhandled error: {fatal}", flush=True)
         traceback.print_exc()
+        founder_id_for_log = None
         try:
             async with db_factory() as db:
                 up = (await db.execute(
                     select(DeckUpload).where(DeckUpload.id == upload_uuid)
                 )).scalars().first()
+                if up:
+                    founder_id_for_log = up.founder_id
                 if up and up.status not in ("completed", "failed"):
                     up.status = "failed"
                     await db.commit()
         except Exception:
             pass
+        await log_founder_error(
+            feature="deck_analysis",
+            message=f"Deck analysis failed unexpectedly: {fatal}",
+            user_id=str(founder_id_for_log) if founder_id_for_log else None,
+            detail=traceback.format_exc()[-4000:],
+        )
 
 
 async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
@@ -1049,6 +1059,12 @@ async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
         except Exception as exc:
             print(f"[DECK] Final save failed: {exc}", flush=True)
             traceback.print_exc()
+            await log_founder_error(
+                feature="deck_analysis",
+                message=f"Deck analysis failed: {exc}",
+                user_id=str(founder_id) if founder_id else None,
+                detail=traceback.format_exc()[-4000:],
+            )
             try:
                 await db.rollback()
                 upload_result = await db.execute(

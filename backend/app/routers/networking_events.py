@@ -42,100 +42,18 @@ class NetworkingEventCreateSchema(BaseModel):
     is_active: Optional[bool] = True
 
 
-# ── Seed Data (Realistic emerging market tech networking events) ──────────────
-DEFAULT_EVENTS = [
-    {
-        "title": "Nairobi Codex AI Hackathon & Networking",
-        "date_time": "June 12, 2026, 6:00 PM EAT",
-        "location": "Codex Hub, Westlands, Nairobi, Kenya",
-        "key_investors": "Antler East Africa, Savannah Fund, Google for Startups Africa",
-        "link": "https://lu.ma/nairobi-codex-ai-2026",
-        "category": "pitch",
-        "confirmed_attendees": "Dr. Angela Mwangi (AI Research Lead), Sarah Chen (Novastar Ventures), Chidi Okafor (CTO, Codex Labs)",
-        "tips": "East Africa's premier generative AI startup hackathon. Pitch your custom agent pipelines directly to Antler partners near the front presentation desk right after demoday pitches wrap up!"
-    },
-    {
-        "title": "Claude Developer Circle Meetup (Nairobi)",
-        "date_time": "June 28, 2026, 5:30 PM EAT",
-        "location": "Nairobi Garage, Kilimani, Nairobi, Kenya",
-        "key_investors": "Novastar Ventures, Chandaria Capital, TLcom Capital East Africa",
-        "link": "https://lu.ma/nairobi-claude-meetup-2026",
-        "category": "mixer",
-        "confirmed_attendees": "Jared Omondi (Anthropic Dev Community Lead), Emma Mwangi (CEO, AgriLink), Peter Ndolo (Advisor)",
-        "tips": "Focuses on production deployment of LLM systems. Standard VCs will be listening to developers explaining real-world unit margins. Arrive early to get seats near the speaker lounge."
-    },
-    {
-        "title": "Kampala Tech Mixer & Boardgames (Founder Game Night)",
-        "date_time": "July 10, 2026, 6:00 PM EAT",
-        "location": "Outbox Hub, Kampala, Uganda",
-        "key_investors": "Savannah Fund, Outbox Kampala, Chandaria Capital",
-        "link": "https://lu.ma/kampala-founder-games",
-        "category": "mixer",
-        "confirmed_attendees": "Moses Katende (Outbox Ventures), Brenda Birungi (Principal, Heva Fund), Grace Karungi (Antler East Africa)",
-        "tips": "Founder-loved board game night! Casual environment. Talk to the Outbox partners over a game of Catan; they love founders who display high strategic intelligence and structured game reasoning."
-    },
-    {
-        "title": "Kigali Norrsken House Pitch Mixer",
-        "date_time": "July 05, 2026, 3:00 PM CAT",
-        "location": "Norrsken House Kigali, Rwanda",
-        "key_investors": "Rwanda Innovation Fund, Angaza Capital, Norrsken House Kigali",
-        "link": "https://lu.ma/kigali-norrsken-pitch",
-        "category": "demo-day",
-        "confirmed_attendees": "Paul Ndiaye (CEO, SwiftPay Kigali), Grace Karungi (Antler East Africa), Emma Mwangi (CEO, AgriLink)",
-        "tips": "Kigali's most active regional ecosystem. Prepare a digital QR code for your deck. VCs here collaborate extensively across the East African Community (EAC) corridor."
-    },
-    {
-        "title": "Nairobi Silicon Savannah Rooftop Social",
-        "date_time": "June 15, 2026, 7:00 PM EAT",
-        "location": "The Alchemist Bar Rooftop, Westlands, Nairobi, Kenya",
-        "key_investors": "Savannah Fund, Novastar Ventures, Antler East Africa",
-        "link": "https://lu.ma/nairobi-silicon-savannah",
-        "category": "mixer",
-        "confirmed_attendees": "Davis Kamau (Angels Hub), Sarah Chen (Principal, Novastar), Brenda Birungi (Heva Fund)",
-        "tips": "Relaxed rooftop gathering for founders and VCs. Partners usually stand near the mocktail lounge. Perfect opportunity for dynamic founders to network informally without presentation slides."
-    },
-    {
-        "title": "Dar es Salaam Silicon Dar Social",
-        "date_time": "August 02, 2026, 5:30 PM EAT",
-        "location": "Sahara Ventures Hub, Dar es Salaam, Tanzania",
-        "key_investors": "Savannah Fund, Sahara Sparks, Chandaria Capital",
-        "link": "https://lu.ma/dar-silicon-social",
-        "category": "panel",
-        "confirmed_attendees": "Salma Omar (CEO, Kilimo Tech), David Tarimo (Sahara Ventures), Moses Katende (Outbox Ventures)",
-        "tips": "Tanzanian market entry and expansion panel. VCs look for agricultural tech and mobile-money integrations. Pitch your Tanzanian branch as a gateway to the SADC region."
-    }
-]
-
-
 @router.get("", response_model=List[NetworkingEventSchema])
 async def get_networking_events():
-    """Retrieve all active networking events. Auto-seeds default ones if DB is empty."""
+    """Retrieve all active networking events, real ones sourced by cron_deals.py's event
+    classification — no synthetic auto-seed fallback (that produced fixed, quickly-stale
+    fabricated listings instead of real ones)."""
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(NetworkingEvent).order_by(NetworkingEvent.created_at.desc()))
-        items = result.scalars().all()
-
-        if not items:
-            # Auto-seed
-            for item in DEFAULT_EVENTS:
-                db_item = NetworkingEvent(
-                    title=item["title"],
-                    date_time=item["date_time"],
-                    location=item["location"],
-                    key_investors=item["key_investors"],
-                    link=item["link"],
-                    tips=item["tips"],
-                    category=item["category"],
-                    confirmed_attendees=item["confirmed_attendees"],
-                    is_active=True,
-                )
-                db.add(db_item)
-            await db.commit()
-            
-            # Refetch
-            result = await db.execute(select(NetworkingEvent).order_by(NetworkingEvent.created_at.desc()))
-            items = result.scalars().all()
-
-        return items
+        result = await db.execute(
+            select(NetworkingEvent)
+            .where(NetworkingEvent.is_active == True)
+            .order_by(NetworkingEvent.created_at.desc())
+        )
+        return result.scalars().all()
 
 
 @router.post("", response_model=NetworkingEventSchema, status_code=status.HTTP_201_CREATED)

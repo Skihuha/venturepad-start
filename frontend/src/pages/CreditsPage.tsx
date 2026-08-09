@@ -208,7 +208,7 @@ export default function CreditsPage() {
           <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex gap-2 items-start">
               <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
-              <strong className="text-amber-600 dark:text-amber-400">1 VPCredit ≈ $0.01 USD.</strong> Pay only for what you use, no subscriptions.
+              <strong className="text-amber-600 dark:text-amber-400">1 VPCredit ≈ $0.05 USD.</strong> Pay only for what you use, no subscriptions.
             </li>
             <li className="flex gap-2 items-start">
               <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
@@ -519,7 +519,7 @@ export default function CreditsPage() {
               <div className="flex items-center gap-1.5 bg-primary/10 px-3 py-1 rounded-full">
                 <Zap className="h-3 w-3 text-primary" />
                 <span className="text-sm font-bold text-primary tabular-nums">{item.cost}</span>
-                <span className="text-xs text-muted-foreground ml-1 font-medium">(~${(item.cost * 0.01).toFixed(2)})</span>
+                <span className="text-xs text-muted-foreground ml-1 font-medium">(~${(item.cost * 0.05).toFixed(2)})</span>
               </div>
             </div>
           ))}

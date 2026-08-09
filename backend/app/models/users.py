@@ -15,6 +15,7 @@ class User(Base):
 
     founder_profile = relationship("FounderProfile", back_populates="user", uselist=False)
     advisor_profile = relationship("AdvisorProfile", back_populates="user", uselist=False)
+    investor_profile = relationship("InvestorProfile", back_populates="user", uselist=False)
 
 class FounderProfile(Base):
     __tablename__ = "founder_profiles"
@@ -36,6 +37,18 @@ class FounderProfile(Base):
     funding_target = Column(String)
     readiness_score = Column(Float, default=0.0)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+    # ── Classification fields (for investor matching) ──────────────────────
+    # Narrower than `sector` — e.g. sector="Fintech", sub_vertical="Lending / Credit".
+    sub_vertical             = Column(String, nullable=True)
+    business_model           = Column(String, nullable=True)   # "B2B" | "B2C" | "B2B2C" | "Marketplace"
+    target_customer_segment  = Column(String, nullable=True)   # "SMEs" | "Enterprise" | "Consumers" | "Underbanked" | "Government"
+    monthly_revenue_range    = Column(String, nullable=True)   # bucketed, e.g. "1k_10k"
+    funding_raised_range     = Column(String, nullable=True)   # bucketed, e.g. "pre_seed_50k_250k"
+    # Full multi-country footprint — `country` above stays as the single
+    # "primary" country (used where a scalar is still needed); this is the
+    # complete list for founders operating pan-African or multi-country.
+    operating_countries      = Column(JSONB, default=list)
 
     # ── Personalization fields ─────────────────────────────────────────────
     investor_persona   = Column(String, nullable=True)          # "VC", "Angel", "DFI", "Grant", "Impact"
@@ -123,12 +136,45 @@ class AdvisorProfile(Base):
     vetting_milestone = Column(Text, nullable=True)          # "Can you describe a key milestone you recently helped an early-stage startup achieve?"
     vetting_philosophy = Column(Text, nullable=True)         # "What is your typical turnaround time and advisory philosophy?"
 
-    # Flexible extra metadata (video_intro_url, etc.)
-    extra_data = Column(JSONB, server_default="{}", nullable=True)
+    user = relationship("User", back_populates="advisor_profile")
+
+
+class InvestorProfile(Base):
+    __tablename__ = "investor_profiles"
+    __table_args__ = (
+        Index("ix_investor_profiles_verified", "verified"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    full_name = Column(String, nullable=False)
+    firm_name = Column(String, nullable=True)
+    title = Column(String, nullable=True)
+    investor_type = Column(String, nullable=True)   # "VC" | "Angel" | "DFI" | "Family Office" | "Accelerator"
+    linkedin_url = Column(String, nullable=True)
+    website = Column(String, nullable=True)
+
+    # Verification — true only via a matched work-email domain against an
+    # existing InvestorListing, or manual admin approval as a fallback.
+    verified = Column(Boolean, default=False)
+    matched_listing_id = Column(UUID(as_uuid=True), ForeignKey("investor_listings.id", ondelete="SET NULL"), nullable=True)
+
+    # Thesis / targeting — deliberately the same vocabulary as the founder
+    # classification fields (sector, stage, country, business_model) so
+    # compute_overlap_score can match investors <-> founders directly.
+    check_size_min_usd = Column(Float, nullable=True)
+    check_size_max_usd = Column(Float, nullable=True)
+    target_sectors = Column(JSONB, server_default="[]")
+    target_stages = Column(JSONB, server_default="[]")
+    target_geographies = Column(JSONB, server_default="[]")
+    target_business_models = Column(JSONB, server_default="[]")
 
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
-    user = relationship("User", back_populates="advisor_profile")
+    # Flexible extra metadata (video_intro_url, etc.)
+    extra_data = Column(JSONB, server_default="{}", nullable=True)
+
+    user = relationship("User", back_populates="investor_profile")
 
 class AuthToken(Base):
     __tablename__ = "auth_tokens"

@@ -399,9 +399,7 @@ Write the Founder DNA Report JSON now. Output only the JSON object."""
             except Exception as e:
                 print(f"[Agent0] ALL providers FAILED for session {session_id}: {e}")
                 response = ""
-        except Exception as e:
-            print(f"[Agent0] LLM call FAILED for session {session_id}: {e}")
-            response = ""
+
 
         # -----------------------------------------------------------------------
         # Parse JSON from Claude response — robust multi-strategy extractor
@@ -472,6 +470,26 @@ Write the Founder DNA Report JSON now. Output only the JSON object."""
 
         print(f"[Agent0] Report saved for session {session_id}. report_data present: {report_data is not None}")
 
+        if report_data is None:
+            # Every provider failed or returned unparseable output — don't tell the
+            # user this "completed" when they got no real report, and don't keep
+            # the credits charged for nothing.
+            session.status = "failed"
+            await db.commit()
+            from app.services.error_log_service import log_founder_error
+            await log_founder_error(
+                feature="agent0",
+                message=f"Founder DNA report generation failed: every AI provider was unavailable (session {session_id})",
+                user_id=str(session.user_id) if session.user_id else None,
+            )
+            if session.user_id:
+                from app.routers.credits import refund_credits
+                try:
+                    await refund_credits(str(session.user_id), "agent0", db, reason="Every AI provider was unavailable")
+                except Exception as e:
+                    print(f"[REFUND] Failed to refund agent0 credits for session {session_id}: {e}")
+            return None
+
         # Mark session completed
         session.status = "completed"
 
@@ -482,7 +500,7 @@ Write the Founder DNA Report JSON now. Output only the JSON object."""
             )
             founder = founder_result.scalars().first()
             if founder:
-                ai_score = float(report_data.get("readiness_score", 0)) if (report_data and report_data.get("readiness_score")) else dynamic_readiness
+                ai_score = float(report_data.get("readiness_score", 0)) if report_data.get("readiness_score") else dynamic_readiness
                 founder.readiness_score = max(float(founder.readiness_score or 0), ai_score)
 
         await db.commit()
@@ -496,4 +514,13 @@ def generate_dna_report_task(session_id: str, email: str):
         asyncio.run(async_generate_dna_report(session_id, email))
         return f"DNA report generated for session {session_id}"
     except Exception as e:
+        try:
+            from app.services.error_log_service import log_founder_error
+            asyncio.run(log_founder_error(
+                feature="agent0",
+                message=f"DNA report generation failed unexpectedly for session {session_id}: {e}",
+                user_email=email,
+            ))
+        except Exception:
+            pass
         return f"Report generation failed for {session_id}: {str(e)}"

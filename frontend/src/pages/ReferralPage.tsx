@@ -165,12 +165,15 @@ export default function ReferralPage() {
         <h3 className="font-semibold text-sm">People you referred</h3>
         <div className="divide-y">
           {(() => {
-            const list = stats?.referrals?.length > 0 ? stats.referrals : [
-              { referred_name: "Tunde Babalola", joined_at: "2026-05-15T10:00:00Z", credits_awarded: true, credits_amount: 50, status: "DNA Completed" },
-              { referred_name: "Sarah Njoroge", joined_at: "2026-05-20T14:30:00Z", credits_awarded: false, status: "Signed Up" },
-              { referred_name: "David Osei", joined_at: "2026-05-28T09:15:00Z", credits_awarded: false, status: "Pending Invite" }
-            ];
-            
+            const list = stats?.referrals ?? [];
+            if (list.length === 0) {
+              return (
+                <p className="text-xs text-muted-foreground py-4 text-center">
+                  No referrals yet — share your link above to start earning credits.
+                </p>
+              );
+            }
+
             return list.map((r: any, i: number) => (
               <div key={i} className="flex items-center justify-between py-2.5">
                 <div>

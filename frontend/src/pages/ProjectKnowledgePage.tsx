@@ -208,9 +208,13 @@ export default function FounderVaultPage() {
 
   const handleDelete = async (fileId: string) => {
     if (!confirm("Delete this file?")) return;
-    await apiClient.delete(`/vault/files/${fileId}`).catch(() => {});
-    setFiles(prev => prev.filter(f => f.id !== fileId));
-    toast({ title: "Deleted" });
+    try {
+      await apiClient.delete(`/vault/files/${fileId}`);
+      setFiles(prev => prev.filter(f => f.id !== fileId));
+      toast({ title: "Deleted" });
+    } catch {
+      toast({ variant: "destructive", title: "Delete failed", description: "Please try again." });
+    }
   };
 
   const handleExtract = async (file: VaultFile) => {
@@ -232,15 +236,19 @@ export default function FounderVaultPage() {
 
   const handleSaveFileEdit = async () => {
     if (!editFile) return;
-    await apiClient.patch(`/vault/files/${editFile.id}`, {
-      display_name: editFile.display_name,
-      description: editFile.description,
-      section: editFile.section,
-      is_featured: editFile.is_featured,
-    }).catch(() => {});
-    setFiles(prev => prev.map(f => f.id === editFile.id ? { ...f, ...editFile } : f));
-    setEditFile(null);
-    toast({ title: "File updated" });
+    try {
+      await apiClient.patch(`/vault/files/${editFile.id}`, {
+        display_name: editFile.display_name,
+        description: editFile.description,
+        section: editFile.section,
+        is_featured: editFile.is_featured,
+      });
+      setFiles(prev => prev.map(f => f.id === editFile.id ? { ...f, ...editFile } : f));
+      setEditFile(null);
+      toast({ title: "File updated" });
+    } catch {
+      toast({ variant: "destructive", title: "Update failed", description: "Please try again." });
+    }
   };
 
   const handleSaveIdentity = async () => {
@@ -275,15 +283,27 @@ export default function FounderVaultPage() {
   };
 
   const handleToggleShare = async (share: DataRoomShare) => {
-    await apiClient.patch(`/vault/dataroom/shares/${share.id}`, { is_active: !share.is_active }).catch(() => {});
-    setShares(prev => prev.map(s => s.id === share.id ? { ...s, is_active: !s.is_active } : s));
+    try {
+      await apiClient.patch(`/vault/dataroom/shares/${share.id}`, { is_active: !share.is_active });
+      setShares(prev => prev.map(s => s.id === share.id ? { ...s, is_active: !s.is_active } : s));
+    } catch {
+      toast({
+        variant: "destructive",
+        title: share.is_active ? "Couldn't deactivate link" : "Couldn't reactivate link",
+        description: "The link's status was not changed — please try again.",
+      });
+    }
   };
 
   const handleDeleteShare = async (shareId: string) => {
     if (!confirm("Delete this share link? Investors with this link will lose access.")) return;
-    await apiClient.delete(`/vault/dataroom/shares/${shareId}`).catch(() => {});
-    setShares(prev => prev.filter(s => s.id !== shareId));
-    toast({ title: "Share deleted" });
+    try {
+      await apiClient.delete(`/vault/dataroom/shares/${shareId}`);
+      setShares(prev => prev.filter(s => s.id !== shareId));
+      toast({ title: "Share deleted" });
+    } catch {
+      toast({ variant: "destructive", title: "Delete failed", description: "The link is still active — please try again." });
+    }
   };
 
   const copyLink = (token: string) => {

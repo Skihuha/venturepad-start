@@ -126,6 +126,32 @@ async def deduct_credits(user_id: str, feature: str, db: AsyncSession) -> dict:
     return {"ok": True, "balance": record.balance, "spent": cost}
 
 
+async def refund_credits(user_id: str, feature: str, db: AsyncSession, reason: str = "generation failed") -> dict:
+    """
+    Refund credits previously deducted for a feature that failed to actually produce
+    a result (e.g. every LLM provider was down). Call this from the failure branch of
+    any background AI job that deducted credits up front — never silently keep the
+    charge and hand back a fabricated result instead.
+    """
+    cost = FEATURE_COSTS.get(feature, 0)
+    if cost == 0:
+        return {"ok": True, "refunded": 0}
+
+    record = await get_or_create_balance(user_id, db)
+    record.balance += cost
+    record.lifetime_spent = max(0, record.lifetime_spent - cost)
+    tx = CreditTransaction(
+        id=uuid.uuid4(),
+        user_id=uuid.UUID(user_id),
+        amount=cost,
+        description=f"Refund: {cost} credits for {feature.replace('_', ' ').title()} — {reason}",
+        feature=feature,
+    )
+    db.add(tx)
+    await db.commit()
+    return {"ok": True, "refunded": cost, "balance": record.balance}
+
+
 # ── API Endpoints ─────────────────────────────────────────────────────────────
 
 @router.get("/balance")
@@ -391,16 +417,20 @@ async def paystack_webhook(
     body = await request.body()
     paystack_signature = request.headers.get("x-paystack-signature", "")
 
-    # Verify webhook signature
-    if settings.PAYSTACK_SECRET_KEY:
-        expected_signature = hmac.new(
-            settings.PAYSTACK_SECRET_KEY.encode("utf-8"),
-            msg=body,
-            digestmod=hashlib.sha512,
-        ).hexdigest()
+    # Verify webhook signature — fail CLOSED. A misconfigured/missing secret must
+    # reject the request, not skip verification and trust an unsigned payload
+    # (which would let anyone credit their own account by posting a fake charge.success).
+    if not settings.PAYSTACK_SECRET_KEY:
+        raise HTTPException(status_code=503, detail="Payment webhook is not configured")
 
-        if not hmac.compare_digest(expected_signature, paystack_signature):
-            raise HTTPException(status_code=400, detail="Invalid webhook signature")
+    expected_signature = hmac.new(
+        settings.PAYSTACK_SECRET_KEY.encode("utf-8"),
+        msg=body,
+        digestmod=hashlib.sha512,
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_signature, paystack_signature):
+        raise HTTPException(status_code=400, detail="Invalid webhook signature")
 
     try:
         event = json.loads(body)

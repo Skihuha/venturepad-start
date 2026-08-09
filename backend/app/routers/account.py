@@ -30,16 +30,17 @@ async def get_account_settings(
         
     founder = user_record.founder_profile
     full_name = founder.full_name if founder else "User"
-    
-    # In a full implementation, these would be fetched from a Stripe DB table or User metadata
+    saved_prefs = ((founder.vault_data or {}).get("notification_preferences") if founder else None) or {}
+
+    # In a full implementation, subscription would be fetched from a Paystack DB table
     return {
         "full_name": full_name,
         "email": user_record.email,
         "avatar_url": None,
         "notification_preferences": {
-            "email_deck_analysis": True,
-            "email_advisor_updates": True,
-            "email_score_changes": True
+            "email_deck_analysis": saved_prefs.get("email_deck_analysis", True),
+            "email_advisor_updates": saved_prefs.get("email_advisor_updates", True),
+            "email_score_changes": saved_prefs.get("email_score_changes", True),
         },
         "subscription": {
             "plan": "free",
@@ -68,7 +69,14 @@ async def update_account_settings(
         
     if settings_data.full_name is not None:
         founder.full_name = settings_data.full_name
-        
+
+    if settings_data.notification_preferences is not None:
+        vault_data = dict(founder.vault_data or {})
+        vault_data["notification_preferences"] = settings_data.notification_preferences.model_dump()
+        founder.vault_data = vault_data
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(founder, "vault_data")
+
     await db.commit()
     
     # Return updated settings

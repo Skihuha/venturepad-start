@@ -1,17 +1,24 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
-  Building2, Search, ExternalLink, CheckCircle, Globe, Linkedin, Mail,
+  Building2, Search, ExternalLink, CheckCircle, Globe, Linkedin,
   Star, MapPin, DollarSign, Target, Gem, ChevronDown, ChevronUp, Plus,
+  Users2, Award, AlertTriangle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner"; // Assuming sonner is used for toasts, if not I'll just use alerts or check imports
+import { CompanyCard, type MarketIntelCompany } from "@/components/market-intel/CompanyCard";
+import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
+import { InvestorDetailDialog } from "@/components/market-intel/InvestorDetailDialog";
 
 // ── Category config ─────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -33,6 +40,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   vcs: "VC", accelerators: "Accelerator", angels: "Angel", grants: "Grant / Impact",
 };
 
+// ── Investors page view tabs ─────────────────────────────────────────────────
+const VIEWS = [
+  { value: "finder", label: "Investor Finder", icon: Building2 },
+  { value: "companies", label: "Similar Companies", icon: Users2 },
+  { value: "grants", label: "Grants & Calls", icon: Award },
+];
+
 // ── Types ───────────────────────────────────────────────────────────────────
 interface PortfolioCompany { name: string; sector?: string; exit?: boolean; }
 interface Investor {
@@ -44,6 +58,11 @@ interface Investor {
   contact_email: string; linkedin_url: string;
   portfolio_companies: PortfolioCompany[];
   hidden_gem: boolean; ai_verified: boolean;
+  is_ai_generated?: boolean;
+  application_url?: string;
+  eligibility_criteria?: string;
+  overlap_pct?: number;
+  deadline?: string | null;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -54,20 +73,34 @@ function isBestMatch(inv: Investor, founderSector: string): boolean {
   );
 }
 
+function overlapBadgeClass(pct: number) {
+  if (pct >= 60) return "bg-emerald-500/10 text-emerald-600";
+  if (pct >= 30) return "bg-amber-500/10 text-amber-600";
+  return "bg-secondary text-muted-foreground";
+}
+
 // ── Investor Card ────────────────────────────────────────────────────────────
-function InvestorCard({ inv, founderSector, addInvestorToCRM }: { inv: Investor; founderSector: string; addInvestorToCRM: (inv: Investor) => void }) {
+function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetails }: { inv: Investor; founderSector: string; addInvestorToCRM: (inv: Investor) => void; onViewDetails: (inv: Investor) => void }) {
   const [showPortfolio, setShowPortfolio] = useState(false);
   const bestMatch = isBestMatch(inv, founderSector);
   const hasPortfolio = inv.portfolio_companies && inv.portfolio_companies.length > 0;
 
   return (
-    <Card className={`p-6 flex flex-col h-full hover:shadow-none transition-all border-border hover:border-primary/50 group ${bestMatch ? "ring-1 ring-emerald-400/40 dark:ring-emerald-500/30" : ""}`}>
+    <Card
+      className={`p-6 flex flex-col h-full hover:shadow-none transition-all border-border hover:border-primary/50 cursor-pointer group ${bestMatch ? "ring-1 ring-emerald-400/40 dark:ring-emerald-500/30" : ""}`}
+      onClick={() => onViewDetails(inv)}
+    >
       {/* ── Top row ──────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between mb-4">
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${CATEGORY_COLORS[inv.category] ?? "bg-secondary text-secondary-foreground"}`}>
           {CATEGORY_LABELS[inv.category] ?? inv.category}
         </span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {typeof inv.overlap_pct === "number" && inv.overlap_pct > 0 && (
+            <Badge variant="outline" className={cn("border-none font-bold text-[10px] py-1", overlapBadgeClass(inv.overlap_pct))}>
+              {inv.overlap_pct}% Overlap
+            </Badge>
+          )}
           {inv.hidden_gem && (
             <span className="flex items-center gap-1 text-xs font-semibold text-purple-600 bg-purple-50 px-2 py-1 rounded-full dark:bg-purple-500/10 dark:text-purple-400">
               <Gem className="h-3 w-3" /> Hidden Gem
@@ -83,11 +116,16 @@ function InvestorCard({ inv, founderSector, addInvestorToCRM }: { inv: Investor;
               <CheckCircle className="h-3 w-3" /> Verified
             </span>
           )}
+          {inv.is_ai_generated && (
+            <span className="flex items-center gap-1 text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded-full dark:bg-amber-500/10 dark:text-amber-400">
+              <AlertTriangle className="h-3 w-3" /> AI-suggested
+            </span>
+          )}
         </div>
       </div>
 
       {/* ── Name + org ───────────────────────────────────────────────────── */}
-      <h3 className="font-sans font-bold text-xl mb-0.5 leading-tight">{inv.name}</h3>
+      <h3 className="font-sans font-bold text-xl mb-0.5 leading-tight group-hover:text-primary transition-colors">{inv.name}</h3>
       <p className="text-sm text-muted-foreground font-medium mb-3">{inv.organization}</p>
 
       {/* ── Description ──────────────────────────────────────────────────── */}
@@ -138,7 +176,7 @@ function InvestorCard({ inv, founderSector, addInvestorToCRM }: { inv: Investor;
         <div className="mb-4">
           <button
             className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-2"
-            onClick={() => setShowPortfolio(!showPortfolio)}
+            onClick={(e) => { e.stopPropagation(); setShowPortfolio(!showPortfolio); }}
           >
             {showPortfolio ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             Past Portfolio ({inv.portfolio_companies.length} companies)
@@ -161,26 +199,33 @@ function InvestorCard({ inv, founderSector, addInvestorToCRM }: { inv: Investor;
         <p className="text-xs text-muted-foreground mb-3">{inv.contact_title}</p>
         <div className="flex items-center gap-3">
           {inv.website && (
-            <a href={inv.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
+            <a href={inv.website} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
               <Globe className="h-4 w-4" /><span>Website</span>
             </a>
           )}
           {inv.linkedin_url && (
-            <a href={inv.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-[#0A66C2] transition-colors">
+            <a href={inv.linkedin_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-[#0A66C2] transition-colors">
               <Linkedin className="h-4 w-4" /><span>LinkedIn</span>
             </a>
           )}
         </div>
       </div>
 
+      {/* ── Deadline countdown (grants) ──────────────────────────────────── */}
+      {inv.deadline && (
+        <div className="mb-4">
+          <CountdownBadge deadline={inv.deadline} />
+        </div>
+      )}
+
       {/* ── CTA ──────────────────────────────────────────────────────────── */}
       <div className="flex gap-2 mt-auto">
         <Button
           className="flex-1 gap-2 border-primary/20 hover:border-primary/40"
           variant="outline"
-          onClick={() => inv.website && window.open(inv.website, "_blank")}
+          onClick={(e) => { e.stopPropagation(); onViewDetails(inv); }}
         >
-          Details <ExternalLink className="h-4 w-4" />
+          View Details <ExternalLink className="h-4 w-4" />
         </Button>
       </div>
       <Button
@@ -222,11 +267,41 @@ export default function InvestorsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
 
-  const { data: apiData, isLoading: investorsLoading } = useQuery({
+  // Investor detail dialog (Description / Fund Size / Portfolio / Eligibility tabs)
+  const [selectedInvestor, setSelectedInvestor] = useState<Investor | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const handleViewDetails = (inv: Investor) => {
+    setSelectedInvestor(inv);
+    setDetailOpen(true);
+  };
+
+  const queryClient = useQueryClient();
+  const handleEnriched = (id: string, updates: Partial<Investor>) => {
+    setSelectedInvestor((prev) => (prev && prev.id === id ? { ...prev, ...updates } : prev));
+    queryClient.setQueryData<{ items: Investor[]; source: string; total: number }>(["investors"], (old) => {
+      if (!old) return old;
+      return { ...old, items: old.items.map((i) => (i.id === id ? { ...i, ...updates } : i)) };
+    });
+  };
+
+  // Investors page view (Finder / Similar Companies / Grants & Calls)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeView = searchParams.get("tab") || "finder";
+  const setActiveView = (view: string) => setSearchParams(view === "finder" ? {} : { tab: view });
+
+  const { data: apiData, isLoading: investorsLoading, isError: investorsError } = useQuery({
     queryKey: ["investors"],
     queryFn: () => apiClient.get<{ items: Investor[]; source: string; total: number }>("/investors/all"),
     staleTime: 5 * 60_000,
     retry: 1,
+  });
+
+  const { data: companiesData, isLoading: companiesLoading, isError: companiesError } = useQuery({
+    queryKey: ["market-intel-companies"],
+    queryFn: () => apiClient.get<{ items: MarketIntelCompany[]; total: number }>("/market-intel/companies"),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    enabled: activeView === "companies",
   });
 
   const allInvestors: Investor[] = apiData?.items || [];
@@ -263,6 +338,16 @@ export default function InvestorsPage() {
   const typeLabel = founderType === "nonprofit" ? "nonprofit" : "for-profit";
   const stageLabel = founderStage ? ` at ${founderStage} stage` : "";
 
+  // Grants & Calls — reuses the investor DB's "grants" category, sorted by deadline ascending
+  const grantsWithDeadline = allInvestors
+    .filter((inv) => inv.category === "grants")
+    .sort((a, b) => {
+      if (!a.deadline && !b.deadline) return 0;
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    });
+
   return (
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
       {/* ── Page header ──────────────────────────────────────────────────── */}
@@ -274,77 +359,155 @@ export default function InvestorsPage() {
             {apiData?.source === "db" && <span className="ml-2 text-xs text-emerald-600 font-semibold">● Live DB</span>}
           </p>
         </div>
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search investors, sectors..."
-            className="pl-9 h-12 bg-card border-2"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+        {activeView === "finder" && (
+          <div className="relative w-full md:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search investors, sectors..."
+              className="pl-9 h-12 bg-card border-2"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        )}
       </div>
 
-      {/* ── Personalisation banner ───────────────────────────────────────── */}
-      {showBanner && allInvestors.length > 0 && (
-        <div className="flex items-start gap-3 px-4 py-3 rounded-[8px] border border-blue-200 bg-blue-50 dark:border-blue-500/20 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 text-sm">
-          <Target className="h-4 w-4 mt-0.5 shrink-0" />
-          <span>
-            Showing <strong>{typeFiltered.length}</strong> opportunities matched to{" "}
-            {sectorLabel && <strong>{sectorLabel} </strong>}
-            <strong>{typeLabel}</strong> founders{stageLabel && <strong>{stageLabel}</strong>}.{" "}
-            {bestMatchCount > 0 && (
-              <><strong>{bestMatchCount}</strong> have a <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400"><Star className="h-3 w-3 fill-current" /> Best Match</span> for your sector.{" "}</>
-            )}
-            {hiddenGemCount > 0 && (
-              <><strong>{hiddenGemCount}</strong> are <span className="inline-flex items-center gap-0.5 font-semibold text-purple-600 dark:text-purple-400"><Gem className="h-3 w-3" /> Hidden Gems</span> — lesser-known but highly active.</>
-            )}
-          </span>
-        </div>
-      )}
-
-      {/* ── Tabs ─────────────────────────────────────────────────────────── */}
-      <Tabs defaultValue="all" onValueChange={setActiveTab}>
-        <TabsList className="w-full md:w-auto overflow-x-auto h-12 px-2 border">
-          {CATEGORIES.map((cat) => (
-            <TabsTrigger key={cat.value} value={cat.value} className="px-6 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-              {cat.label}
+      {/* ── View tabs ────────────────────────────────────────────────────── */}
+      <Tabs value={activeView} onValueChange={setActiveView}>
+        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start">
+          {VIEWS.map((v) => (
+            <TabsTrigger key={v.value} value={v.value} className="px-4 gap-1.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <v.icon className="h-3.5 w-3.5" /> {v.label}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        <TabsContent value={activeTab} className="mt-8">
-          {investorsLoading && !apiData ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="rounded-[8px] border bg-card p-6 space-y-4 animate-pulse">
-                  <div className="h-4 w-24 bg-muted rounded-full" />
-                  <div className="h-5 w-3/4 bg-muted rounded" />
-                  <div className="h-4 w-1/2 bg-muted rounded" />
-                  <div className="space-y-2">
-                    <div className="h-3 bg-muted rounded" />
-                    <div className="h-3 bg-muted rounded w-5/6" />
-                    <div className="h-3 bg-muted rounded w-4/6" />
-                  </div>
-                  <div className="h-9 bg-muted rounded-lg mt-4" />
-                </div>
-              ))}
+        {/* ── Finder ───────────────────────────────────────────────────── */}
+        <TabsContent value="finder" className="mt-8 space-y-8">
+          {showBanner && allInvestors.length > 0 && (
+            <div className="flex items-start gap-3 px-4 py-3 rounded-[8px] border border-blue-200 bg-blue-50 dark:border-blue-500/20 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 text-sm">
+              <Target className="h-4 w-4 mt-0.5 shrink-0" />
+              <span>
+                Showing <strong>{typeFiltered.length}</strong> opportunities matched to{" "}
+                {sectorLabel && <strong>{sectorLabel} </strong>}
+                <strong>{typeLabel}</strong> founders{stageLabel && <strong>{stageLabel}</strong>}.{" "}
+                {bestMatchCount > 0 && (
+                  <><strong>{bestMatchCount}</strong> have a <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400"><Star className="h-3 w-3 fill-current" /> Best Match</span> for your sector.{" "}</>
+                )}
+                {hiddenGemCount > 0 && (
+                  <><strong>{hiddenGemCount}</strong> are <span className="inline-flex items-center gap-0.5 font-semibold text-purple-600 dark:text-purple-400"><Gem className="h-3 w-3" /> Hidden Gems</span> — lesser-known but highly active.</>
+                )}
+              </span>
             </div>
-          ) : displayed.length === 0 ? (
+          )}
+
+          <Tabs defaultValue="all" onValueChange={setActiveTab}>
+            <TabsList className="w-full md:w-auto overflow-x-auto h-12 px-2 border">
+              {CATEGORIES.map((cat) => (
+                <TabsTrigger key={cat.value} value={cat.value} className="px-6 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  {cat.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            <TabsContent value={activeTab} className="mt-8">
+              {investorsLoading && !apiData ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="rounded-[8px] border bg-card p-6 space-y-4 animate-pulse">
+                      <div className="h-4 w-24 bg-muted rounded-full" />
+                      <div className="h-5 w-3/4 bg-muted rounded" />
+                      <div className="h-4 w-1/2 bg-muted rounded" />
+                      <div className="space-y-2">
+                        <div className="h-3 bg-muted rounded" />
+                        <div className="h-3 bg-muted rounded w-5/6" />
+                        <div className="h-3 bg-muted rounded w-4/6" />
+                      </div>
+                      <div className="h-9 bg-muted rounded-lg mt-4" />
+                    </div>
+                  ))}
+                </div>
+              ) : investorsError ? (
+                <div className="text-center py-24 bg-card border rounded-[8px]">
+                  <Building2 className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
+                  <h3 className="text-lg font-semibold">Couldn't load investors</h3>
+                  <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
+                </div>
+              ) : displayed.length === 0 ? (
+                <div className="text-center py-24 bg-card border rounded-[8px]">
+                  <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+                  <h3 className="text-lg font-semibold">No matches for this filter</h3>
+                  <p className="text-muted-foreground mt-1">Try a different category or clear the search.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {displayed.map((inv) => (
+                    <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </TabsContent>
+
+        {/* ── Similar Companies ────────────────────────────────────────── */}
+        <TabsContent value="companies" className="mt-8">
+          {companiesLoading ? (
+            <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading similar companies…</div>
+          ) : companiesError ? (
             <div className="text-center py-24 bg-card border rounded-[8px]">
-              <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-              <h3 className="text-lg font-semibold">No matches for this filter</h3>
-              <p className="text-muted-foreground mt-1">Try a different category or clear the search.</p>
+              <Users2 className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
+              <h3 className="text-lg font-semibold">Couldn't load companies</h3>
+              <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
+            </div>
+          ) : !companiesData || companiesData.items.length === 0 ? (
+            <div className="text-center py-24 bg-card border rounded-[8px]">
+              <Users2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+              <h3 className="text-lg font-semibold">No tracked companies yet</h3>
+              <p className="text-muted-foreground mt-1">Companies appear here as deals are ingested into Market Intelligence.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {displayed.map((inv) => (
-                <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} />
+              {companiesData.items.map((c) => (
+                <CompanyCard key={c.id} company={c} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ── Grants & Calls ───────────────────────────────────────────── */}
+        <TabsContent value="grants" className="mt-8">
+          {investorsLoading && !apiData ? (
+            <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading grants…</div>
+          ) : investorsError ? (
+            <div className="text-center py-24 bg-card border rounded-[8px]">
+              <Award className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
+              <h3 className="text-lg font-semibold">Couldn't load grants</h3>
+              <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
+            </div>
+          ) : grantsWithDeadline.length === 0 ? (
+            <div className="text-center py-24 bg-card border rounded-[8px]">
+              <Award className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+              <h3 className="text-lg font-semibold">No open calls right now</h3>
+              <p className="text-muted-foreground mt-1">Check back soon for new grants and applications.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {grantsWithDeadline.map((inv) => (
+                <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
               ))}
             </div>
           )}
         </TabsContent>
       </Tabs>
+
+      <InvestorDetailDialog
+        investor={selectedInvestor}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        onAddToCRM={handleAddToCRM}
+        onEnriched={handleEnriched}
+      />
     </div>
   );
 }

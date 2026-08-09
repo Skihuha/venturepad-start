@@ -259,17 +259,24 @@ async def search_knowledge(
     namespace: str | None = None,
     top_k: int = 4,
     min_score: float = 0.30,
+    query_embedding: list[float] | None = None,
 ) -> list[str]:
     """
     Search knowledge base for chunks relevant to `query`.
     Returns a list of content strings (top_k most similar).
     Falls back to namespace-filtered text search if embeddings unavailable.
+
+    Pass a precomputed `query_embedding` to skip the OpenAI call — callers that
+    retry this (e.g. a namespace-filtered search falling back to a general one)
+    should embed the query once and reuse it rather than paying for/waiting on
+    a second identical embedding call.
     """
     from app.database import AsyncSessionLocal
     from app.models.chat import KnowledgeChunk
     from sqlalchemy import select
 
-    query_embedding = await embed_text(query)
+    if query_embedding is None:
+        query_embedding = await embed_text(query)
 
     async with AsyncSessionLocal() as db:
         stmt = select(KnowledgeChunk).where(KnowledgeChunk.is_active == True)
@@ -340,11 +347,13 @@ async def get_rag_context_for_query(query: str, pathname: str) -> str:
     Returns formatted context string to inject into system prompt.
     """
     namespace = _page_to_namespace(pathname)
-    chunks    = await search_knowledge(query, namespace=namespace, top_k=4)
+    query_embedding = await embed_text(query)
+    chunks = await search_knowledge(query, namespace=namespace, top_k=4, query_embedding=query_embedding)
 
     if not chunks:
-        # Fallback: search general without namespace filter
-        chunks = await search_knowledge(query, top_k=3, min_score=0.20)
+        # Fallback: search general without namespace filter — reuse the same
+        # embedding instead of paying for/waiting on a second OpenAI call.
+        chunks = await search_knowledge(query, top_k=3, min_score=0.20, query_embedding=query_embedding)
 
     if not chunks:
         return "[No specific knowledge retrieved — rely on general platform knowledge]"

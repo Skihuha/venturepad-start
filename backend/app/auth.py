@@ -1,6 +1,9 @@
 import base64
+import logging
 import time
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 import httpx
 from fastapi import Depends, HTTPException, status
@@ -11,7 +14,7 @@ from app.config import settings
 from app.database import get_db
 from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.users import User, FounderProfile, AdvisorProfile
+from app.models.users import User, FounderProfile, AdvisorProfile, InvestorProfile
 
 security = HTTPBearer()
 
@@ -71,7 +74,6 @@ def _decode_hs256(token: str) -> dict:
     key — so never call this for asymmetric tokens.
     """
     secret = settings.SUPABASE_JWT_SECRET
-    print(f"[_decode_hs256] secret length: {len(secret)} first 5 chars: {secret[:5]}", flush=True)
     return jwt.decode(token, secret, algorithms=["HS256"], options=_DECODE_OPTIONS)
 
 
@@ -98,7 +100,7 @@ async def get_current_user(
 ):
     token = credentials.credentials
     try:
-        print(f"[AUTH START] Beginning auth validation for token starting with {token[:15]}...")
+        logger.debug("Beginning auth validation for token starting with %s...", token[:15])
         # Always extract claims without verification first — we need email for
         # the admin bypass and as a fallback payload.
         unverified = jwt.get_unverified_claims(token)
@@ -115,7 +117,7 @@ async def get_current_user(
             try:
                 payload = _decode_hs256(token)
             except JWTError as exc:
-                print(f"[AUTH ERROR HS256] token decoding failed: {exc}")
+                logger.warning("HS256 token decoding failed: %s", exc)
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail=f"Authentication Failure: {exc}",
@@ -127,7 +129,7 @@ async def get_current_user(
             try:
                 payload = await _decode_jwks(token, token_alg, token_kid)
             except Exception as exc:
-                print(f"[AUTH ERROR JWKS] alg={token_alg} kid={token_kid} error={exc}")
+                logger.warning("JWKS token decoding failed: alg=%s kid=%s error=%s", token_alg, token_kid, exc)
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail=f"Authentication Failure: {exc}",
@@ -137,10 +139,10 @@ async def get_current_user(
         # ── Strategy C: Unknown / future algorithm ─────────────────────────
         else:
             try:
-                print(f"[AUTH ERROR] Unknown algorithm: {token_alg}")
+                logger.warning("Unknown JWT algorithm: %s", token_alg)
                 payload = _decode_hs256(token)
             except Exception as exc:
-                print(f"[AUTH ERROR UNKNOWN] token decoding failed: {exc}")
+                logger.warning("Token decoding failed for unknown algorithm: %s", exc)
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail=f"Authentication Failure: {exc}",
@@ -148,15 +150,15 @@ async def get_current_user(
                 )
 
         if not payload:
-            print("[AUTH ERROR] Payload is None after decoding!")
+            logger.error("Token payload is None after decoding")
             raise HTTPException(status_code=401, detail="Token payload could not be verified")
 
-        print(f"[AUTH SUCCESS] Decoded payload successfully! Keys: {list(payload.keys())}")
+        logger.debug("Decoded payload successfully, keys: %s", list(payload.keys()))
 
         # ── Validate essential claims ──────────────────────────────────────
         user_id: str | None = payload.get("sub")
         if not user_id:
-            print("[AUTH ERROR] Missing 'sub' claim in payload!")
+            logger.warning("Missing 'sub' claim in token payload")
             raise HTTPException(status_code=401, detail="Token missing 'sub' claim")
 
         email: str = payload.get("email", user_email)
@@ -166,30 +168,29 @@ async def get_current_user(
         # ── Sync user to our database ──────────────────────────────────────
         import uuid as py_uuid
         u_uuid = py_uuid.UUID(user_id) if isinstance(user_id, str) else user_id
-        print(f"[AUTH] Sync check for user_id={u_uuid} (email={email})", flush=True)
+        logger.debug("Sync check for user_id=%s (email=%s)", u_uuid, email)
         result = await db.execute(select(User).where(User.id == u_uuid))
         user_record = result.scalars().first()
 
         if not user_record:
-            print(f"[AUTH] User {u_uuid} not found in local DB. Provisioning now...", flush=True)
+            logger.info("User %s not found in local DB, provisioning now", u_uuid)
+            # Never trust the "admin" role from signup metadata — it's attacker-controlled
+            # (anyone can call the Supabase signup API directly with options.data.role="admin",
+            # bypassing the frontend's UI restriction to founder/advisor). Admin is only ever
+            # granted via PATCH /admin/users/{id}/role, which is itself require_admin-gated.
             raw_role = str(user_metadata.get("role", "founder")).lower().strip().replace(" ", "_")
-            if raw_role in ("admin", "super_admin"):
-                provisioned_role = "admin"
-            elif raw_role == "advisor":
-                provisioned_role = "advisor"
-            else:
-                provisioned_role = "founder"
+            provisioned_role = raw_role if raw_role in ("advisor", "investor") else "founder"
 
             try:
                 new_user = User(id=u_uuid, email=email, role=provisioned_role)
                 db.add(new_user)
                 await db.flush()
-                print(f"[AUTH] User record flushed. Role: {provisioned_role}", flush=True)
-                
+                logger.debug("User record flushed, role: %s", provisioned_role)
+
                 await _provision_profile(db, new_user, full_name, user_metadata, provisioned_role)
                 await db.commit()
             except Exception as e:
-                print(f"[AUTH] Sync failed for {u_uuid}: {e}", flush=True)
+                logger.error("User sync failed for %s: %s", u_uuid, e)
                 await db.rollback()
                 raise HTTPException(status_code=500, detail=f"User sync failed: {str(e)}")
 
@@ -200,6 +201,11 @@ async def get_current_user(
                 prof_res = await db.execute(select(AdvisorProfile).where(AdvisorProfile.user_id == u_uuid))
                 if not prof_res.scalars().first():
                     await _provision_profile(db, user_record, full_name, user_metadata, "advisor")
+                    await db.commit()
+            elif user_record.role == "investor":
+                prof_res = await db.execute(select(InvestorProfile).where(InvestorProfile.user_id == u_uuid))
+                if not prof_res.scalars().first():
+                    await _provision_profile(db, user_record, full_name, user_metadata, "investor")
                     await db.commit()
             elif user_record.role == "founder":
                 prof_res = await db.execute(select(FounderProfile).where(FounderProfile.user_id == u_uuid))
@@ -245,6 +251,14 @@ async def _provision_profile(db: AsyncSession, user: User, full_name: str, user_
             bio=user_metadata.get("bio", ""),
             expertise=user_metadata.get("expertise_areas", []),
         ))
+    elif role == "investor":
+        # Bare shell — real details (firm, thesis) and verification are filled
+        # in by POST /investor/apply, mirroring how AdvisorProfile is created
+        # here but only really populated once the application is submitted.
+        db.add(InvestorProfile(
+            user_id=user.id,
+            full_name=full_name,
+        ))
     else:
         # Defaults for founders
         profile_kwargs: dict = {"user_id": user.id, "full_name": full_name}
@@ -256,6 +270,13 @@ async def _provision_profile(db: AsyncSession, user: User, full_name: str, user_
             "country":        user_metadata.get("country", ""),
             "impact_mission": user_metadata.get("impact_mission", ""),
             "funding_target": user_metadata.get("funding_target", ""),
+            # Classification fields — narrow down `sector` for investor matching.
+            "sub_vertical":            user_metadata.get("sub_vertical", ""),
+            "business_model":          user_metadata.get("business_model", ""),
+            "target_customer_segment": user_metadata.get("target_customer_segment", ""),
+            "monthly_revenue_range":   user_metadata.get("monthly_revenue_range", ""),
+            "funding_raised_range":    user_metadata.get("funding_raised_range", ""),
+            "operating_countries":     user_metadata.get("operating_countries") or [],
         }
         from sqlalchemy import inspect as sa_inspect
         mapper_cols = {c.key for c in sa_inspect(FounderProfile).mapper.column_attrs}

@@ -6,7 +6,23 @@ from sqlalchemy.future import select
 
 from app.database import AsyncSessionLocal
 from app.models.sessions import VoiceSession, VideoSession
+from app.models.users import FounderProfile
 from app.services.llm_service import llm_service
+from app.routers.credits import refund_credits
+
+
+async def _refund_session_credits(db, founder_id, feature: str, reason: str) -> None:
+    """Resolve a founder_id to its owning user and refund credits for a failed generation.
+    Best-effort — a refund failure shouldn't mask the original generation failure."""
+    if not founder_id:
+        return
+    try:
+        result = await db.execute(select(FounderProfile).where(FounderProfile.id == founder_id))
+        founder = result.scalars().first()
+        if founder and founder.user_id:
+            await refund_credits(str(founder.user_id), feature, db, reason=reason or "generation failed")
+    except Exception as e:
+        print(f"[REFUND] Failed to refund {feature} credits for founder {founder_id}: {e}", flush=True)
 
 
 def _pick_model(provider: str) -> str:
@@ -363,6 +379,8 @@ async def async_generate_voice_report(
 
     model = _pick_model(provider)
     deep_analysis = {}
+    generation_failed = False
+    failure_reason = ""
     try:
         response = await llm_service.generate_chat_response(
             messages, system_prompt=system_prompt, model=model, timeout=45.0
@@ -375,91 +393,70 @@ async def async_generate_voice_report(
             raw = raw.strip()
         if raw.endswith("```"):
             raw = raw[:-3].strip()
-        
+
         # Simple fallback bracket search if we still have garbage
         if not raw.startswith("{"):
             start = raw.find("{")
             end = raw.rfind("}") + 1
             if start != -1:
                 raw = raw[start:end]
-                
+
         deep_analysis = json.loads(raw)
     except json.JSONDecodeError as e:
         print(f"[VOICE REPORT] JSON parse failure: {e}", flush=True)
+        generation_failed = True
+        failure_reason = "The analysis couldn't be parsed"
     except Exception as e:
         print(f"[VOICE REPORT] {model} deep analysis failed: {e}", flush=True)
+        generation_failed = True
+        failure_reason = "Every AI provider was unavailable"
 
-    if not deep_analysis:
-        deep_analysis = {
-            "overall_score": max(4.0, min(9.0, round(10 - abs(wpm - 150) / 20, 1))),
-            "investor_readiness": "almost ready",
-            "honest_verdict": f"Solid delivery at {wpm} WPM. Detected {fillers} filler words. Strengthen market sizing.",
-            "delivery": {"pacing": 7, "filler_words": 7, "clarity": 7, "energy": 7},
-            "content": {"problem_clarity": 6, "solution_fit": 7, "market_credibility": 5, "traction_signal": 6, "ask_clarity": 6, "team_story": 5},
-            "red_flags": [],
-            "contradictions": [],
-            "avoidance_cost": {
-                "what_is_avoided": "Market defensibility",
-                "why_it_matters_to_investors": "VCs need to know you can win the market, not just enter it.",
-                "estimated_cost": "Major barrier to term sheets.",
-                "fix": "Name a specific competitor and explain your structural advantage."
-            },
-            "expert_gap": {
-                "what_founder_said": "We will grow very fast.",
-                "what_expert_would_say": "We are adding 400 new MRR monthly at zero marketing spend.",
-                "the_difference": "Specificity over ambition."
-            },
-            "filler_instances": [{"word": "um", "count": fillers}] if fillers > 0 else [],
-            "brutal_check": {
-                "unsupported_claims": ["Market size claim needs data points"],
-                "logic_fractures": ["Connection between problem and solution needs strengthening"],
-                "missing_proof_points": ["Customer acquisition cost and unit economics"],
-            },
-            "objection_gaps": ["Why is your team uniquely positioned to solve this problem?"],
-            "investor_perspective": {
-                "likely_first_question": "What is your customer acquisition cost?",
-                "deal_breaker": "Lack of clear competitive moat.",
-                "watch_carefully": "Unit economics at scale."
-            },
-            "top_strength": "Clear logical structure throughout the pitch.",
-            "critical_fix": f"Reduce filler words (detected {fillers}) by practising deliberate pauses.",
-            "improved_opener": "Every year, [problem] costs [group] [amount]. We solve this by [mechanism].",
-        }
-
-    # Legacy compatibility: also store the old format for backward compat
-    report_data = {
-        "pacing": deep_analysis.get("delivery", {}).get("pacing", 7),
-        "filler_words": deep_analysis.get("delivery", {}).get("filler_words", 7),
-        "clarity": deep_analysis.get("delivery", {}).get("clarity", 7),
-        "energy": deep_analysis.get("delivery", {}).get("energy", 7),
-        "overall_verdict": deep_analysis.get("honest_verdict", ""),
-        "top_strength": deep_analysis.get("top_strength", ""),
-        "highest_leverage_fix": deep_analysis.get("critical_fix", ""),
-        "dimensions": [
-            {"name": "Pace & WPM", "score": max(50, min(90, 100 - abs(wpm - 145))),
-             "feedback": f"You spoke at {wpm} WPM. Ideal range is 130–160 WPM."},
-            {"name": "Filler Words", "score": max(40, 95 - fillers * 5),
-             "feedback": f"Detected {fillers} filler word{'s' if fillers != 1 else ''}. Replace with a pause."},
-            {"name": "Clarity", "score": deep_analysis.get("delivery", {}).get("clarity", 7) * 10,
-             "feedback": "Keep sentences under 20 words. Lead with the punchline."},
-            {"name": "Energy & Tone", "score": deep_analysis.get("delivery", {}).get("energy", 7) * 10,
-             "feedback": "Vary your pitch (tone) to signal what matters most."},
-        ],
-    }
-
+    # No fabricated fallback report — a founder who paid credits for real feedback
+    # should never be shown a hand-written score dressed up as their analysis. On
+    # failure we refund and mark the session as failed instead of faking "completed".
 
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(VoiceSession).where(VoiceSession.id == session_id))
         session = result.scalars().first()
-        if session:
-            overall_score = deep_analysis.get("overall_score")
-            if overall_score is None:
-                overall_score = float(sum(d["score"] for d in report_data["dimensions"]) / 4)
-            session.overall_score = float(overall_score)
-            session.dimensions_score = report_data
-            session.deep_analysis = deep_analysis
-            session.status = "completed"
+        if not session:
+            return
+
+        if generation_failed:
+            session.status = "failed"
+            session.deep_analysis = {"error": failure_reason or "Analysis generation failed"}
             await db.commit()
+            await _refund_session_credits(db, session.founder_id, "voice", failure_reason)
+            return
+
+        # Legacy compatibility: also store the old format for backward compat
+        report_data = {
+            "pacing": deep_analysis.get("delivery", {}).get("pacing", 7),
+            "filler_words": deep_analysis.get("delivery", {}).get("filler_words", 7),
+            "clarity": deep_analysis.get("delivery", {}).get("clarity", 7),
+            "energy": deep_analysis.get("delivery", {}).get("energy", 7),
+            "overall_verdict": deep_analysis.get("honest_verdict", ""),
+            "top_strength": deep_analysis.get("top_strength", ""),
+            "highest_leverage_fix": deep_analysis.get("critical_fix", ""),
+            "dimensions": [
+                {"name": "Pace & WPM", "score": max(50, min(90, 100 - abs(wpm - 145))),
+                 "feedback": f"You spoke at {wpm} WPM. Ideal range is 130–160 WPM."},
+                {"name": "Filler Words", "score": max(40, 95 - fillers * 5),
+                 "feedback": f"Detected {fillers} filler word{'s' if fillers != 1 else ''}. Replace with a pause."},
+                {"name": "Clarity", "score": deep_analysis.get("delivery", {}).get("clarity", 7) * 10,
+                 "feedback": "Keep sentences under 20 words. Lead with the punchline."},
+                {"name": "Energy & Tone", "score": deep_analysis.get("delivery", {}).get("energy", 7) * 10,
+                 "feedback": "Vary your pitch (tone) to signal what matters most."},
+            ],
+        }
+
+        overall_score = deep_analysis.get("overall_score")
+        if overall_score is None:
+            overall_score = float(sum(d["score"] for d in report_data["dimensions"]) / 4)
+        session.overall_score = float(overall_score)
+        session.dimensions_score = report_data
+        session.deep_analysis = deep_analysis
+        session.status = "completed"
+        await db.commit()
 
 
 
@@ -541,6 +538,8 @@ async def async_generate_video_report(
 
     model = _pick_model(provider)
     deep_analysis = {}
+    generation_failed = False
+    failure_reason = ""
     try:
         response = await llm_service.generate_chat_response(
             messages, system_prompt=system_prompt, model=model, timeout=45.0
@@ -553,7 +552,7 @@ async def async_generate_video_report(
             raw = raw.strip()
         if raw.endswith("```"):
             raw = raw[:-3].strip()
-            
+
         if not raw.startswith("{"):
             start = raw.find("{")
             end = raw.rfind("}") + 1
@@ -563,84 +562,54 @@ async def async_generate_video_report(
         deep_analysis = json.loads(raw)
     except json.JSONDecodeError as e:
         print(f"[VIDEO REPORT] JSON parse failure: {e}", flush=True)
+        generation_failed = True
+        failure_reason = "The analysis couldn't be parsed"
     except Exception as e:
         print(f"[VIDEO REPORT] {model} failed: {e}", flush=True)
+        generation_failed = True
+        failure_reason = "Every AI provider was unavailable"
 
-    if not deep_analysis:
-        deep_analysis = {
-            "overall_score": 7.0,
-            "investor_readiness": "almost ready",
-            "honest_verdict": "Good presence and clear articulation. Focus on sustained eye contact during key data points.",
-            "delivery": {
-                "pacing": 7, "filler_words": 7, "clarity": 7, "energy": 7,
-                "eye_contact": 7, "body_language": 7, "confidence": 7
-            },
-            "content": {"problem_clarity": 6, "solution_fit": 7, "market_credibility": 5, "traction_signal": 6, "ask_clarity": 6, "team_story": 5},
-            "confidence_gaps": [
-                {
-                    "timestamp_approx": "0:45", "quote": "we think we can", "severity": "medium",
-                    "issue": "Weak conviction", "fix_in_one_line": "We know we can."
-                }
-            ],
-            "avoidance_cost": {
-                "what_is_avoided": "Market defensibility",
-                "why_it_matters_to_investors": "VCs need to know you can win the market, not just enter it.",
-                "estimated_cost": "Major barrier to term sheets.",
-                "fix": "Name a specific competitor and explain your structural advantage."
-            },
-            "expert_gap": {
-                "what_founder_said": "We will grow very fast.",
-                "what_expert_would_say": "We are adding 400 new MRR monthly at zero marketing spend.",
-                "the_difference": "Specificity over ambition."
-            },
-            "red_flags": [],
-            "brutal_check": {
-                "unsupported_claims": ["Market size claim needs specific data points"],
-                "logic_fractures": ["Connection between problem and solution needs strengthening"],
-                "missing_proof_points": ["Customer acquisition cost and unit economics"],
-            },
-            "objection_gaps": ["Why is your team uniquely positioned to solve this?"],
-            "investor_perspective": {
-                "likely_first_question": "What is your CAC?",
-                "deal_breaker": "No clear moat.",
-                "watch_carefully": "Retention metrics."
-            },
-            "top_strength": "Confident posture and clear articulation.",
-            "critical_fix": "Maintain camera eye contact during key data points and the ask.",
-            "improved_opener": "I'm [name], and {startup_name} is ending [problem].",
-        }
-
-    # Legacy compatibility
-    report_data = {
-        "eye_contact": deep_analysis.get("delivery", {}).get("eye_contact", 7),
-        "body_language": deep_analysis.get("delivery", {}).get("body_language", 7),
-        "facial_expressions": deep_analysis.get("delivery", {}).get("confidence", 7),
-        "overall_verdict": deep_analysis.get("honest_verdict", ""),
-        "top_strength": deep_analysis.get("top_strength", ""),
-        "highest_leverage_fix": deep_analysis.get("critical_fix", ""),
-        "dimensions": [
-            {"name": "Eye Contact", "score": deep_analysis.get("delivery", {}).get("eye_contact", 7) * 10,
-             "feedback": "Look directly at the camera lens when making key statements."},
-            {"name": "Body Language", "score": deep_analysis.get("delivery", {}).get("body_language", 7) * 10,
-             "feedback": "Open posture is strong. Avoid crossing arms or touching face."},
-            {"name": "Confidence", "score": deep_analysis.get("delivery", {}).get("confidence", 7) * 10,
-             "feedback": "Smile naturally when discussing your product vision and traction."},
-            {"name": "Overall Presence", "score": int(deep_analysis.get("overall_score", 7) * 10),
-             "feedback": "Strong energy at the start — maintain it through the full ask."},
-        ],
-    }
-
+    # No fabricated fallback report — see async_generate_voice_report for why.
 
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
         session = result.scalars().first()
-        if session:
-            overall_score = deep_analysis.get("overall_score", 7.0)
-            session.overall_score = float(overall_score)
-            session.dimensions_score = report_data
-            session.deep_analysis = deep_analysis
-            session.status = "completed"
+        if not session:
+            return
+
+        if generation_failed:
+            session.status = "failed"
+            session.deep_analysis = {"error": failure_reason or "Analysis generation failed"}
             await db.commit()
+            await _refund_session_credits(db, session.founder_id, "video", failure_reason)
+            return
+
+        # Legacy compatibility
+        report_data = {
+            "eye_contact": deep_analysis.get("delivery", {}).get("eye_contact", 7),
+            "body_language": deep_analysis.get("delivery", {}).get("body_language", 7),
+            "facial_expressions": deep_analysis.get("delivery", {}).get("confidence", 7),
+            "overall_verdict": deep_analysis.get("honest_verdict", ""),
+            "top_strength": deep_analysis.get("top_strength", ""),
+            "highest_leverage_fix": deep_analysis.get("critical_fix", ""),
+            "dimensions": [
+                {"name": "Eye Contact", "score": deep_analysis.get("delivery", {}).get("eye_contact", 7) * 10,
+                 "feedback": "Look directly at the camera lens when making key statements."},
+                {"name": "Body Language", "score": deep_analysis.get("delivery", {}).get("body_language", 7) * 10,
+                 "feedback": "Open posture is strong. Avoid crossing arms or touching face."},
+                {"name": "Confidence", "score": deep_analysis.get("delivery", {}).get("confidence", 7) * 10,
+                 "feedback": "Smile naturally when discussing your product vision and traction."},
+                {"name": "Overall Presence", "score": int(deep_analysis.get("overall_score", 7) * 10),
+                 "feedback": "Strong energy at the start — maintain it through the full ask."},
+            ],
+        }
+
+        overall_score = deep_analysis.get("overall_score", 7.0)
+        session.overall_score = float(overall_score)
+        session.dimensions_score = report_data
+        session.deep_analysis = deep_analysis
+        session.status = "completed"
+        await db.commit()
 
 
 

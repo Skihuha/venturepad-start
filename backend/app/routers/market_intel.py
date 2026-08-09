@@ -1,0 +1,338 @@
+"""
+Market Intelligence Router — Companies, Deals, Market Signals.
+
+Briter-style "Similar Organisations" / "Recent Investments" / "Company deep-dive" /
+"Market Signals" surfaces, all reusing the compute_overlap_score matching service
+and slotting into the existing /investors page via frontend tabs (no new nav).
+"""
+
+import logging
+from collections import defaultdict
+from datetime import date, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+
+from app.database import get_db
+from app.auth import optional_user
+from app.models.market_intel import Company, Deal
+from app.routers.investors import _get_founder_targeting
+from app.services.market_intel_matching import compute_overlap_score
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+def _company_to_dict(c: Company) -> dict:
+    return {
+        "id": str(c.id),
+        "name": c.name,
+        "description": c.description or "",
+        "website": c.website or "",
+        "logo_url": c.logo_url or "",
+        "sectors": c.sectors or [],
+        "operating_countries": c.operating_countries or [],
+        "business_model": c.business_model,
+        "founded_year": c.founded_year,
+        "employee_range": c.employee_range,
+        "latest_stage": c.latest_stage,
+        "total_funding_usd": c.total_funding_usd or 0.0,
+        "status": c.status or "operating",
+    }
+
+
+def _deal_to_dict(d: Deal, company: Optional[Company] = None) -> dict:
+    payload = {
+        "id": str(d.id),
+        "company_id": str(d.company_id),
+        "amount_usd": d.amount_usd,
+        "amount_display": d.amount_display or ("Undisclosed" if d.amount_usd is None else f"${d.amount_usd:,.1f}"),
+        "currency": d.currency or "USD",
+        "stage": d.stage,
+        "instrument": d.instrument or "Undisclosed",
+        "date_announced": d.date_announced.isoformat() if d.date_announced else None,
+        "investor_names": d.investor_names or [],
+        "source_url": d.source_url,
+        "source_name": d.source_name,
+        "source_count": 1 + len(d.corroborating_sources or []),
+        "is_self_reported": d.is_self_reported or False,
+    }
+    if company:
+        payload["company_name"] = company.name
+        payload["company_sectors"] = company.sectors or []
+    return payload
+
+
+def _overlap_pct_for_company(company: dict, targeting: dict) -> int:
+    return compute_overlap_score(
+        entity_sectors=company.get("sectors", []),
+        entity_countries=company.get("operating_countries", []),
+        entity_stages=[company["latest_stage"]] if company.get("latest_stage") else [],
+        entity_business_model=company.get("business_model"),
+        target_sectors=targeting["sectors"],
+        target_countries=targeting["countries"],
+        target_stages=targeting["stages"],
+        target_business_model=targeting["business_model"],
+    )
+
+
+@router.get("/companies")
+async def list_companies(
+    sector: Optional[str] = None,
+    country: Optional[str] = None,
+    q: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    current_user: dict = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Similar Organisations — companies matched to the founder's profile, sorted by overlap %."""
+    base_query = select(Company)
+    if q:
+        base_query = base_query.where(Company.name.ilike(f"%{q}%"))
+
+    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+    total = count_result.scalar() or 0
+
+    query = base_query.order_by(Company.updated_at.desc()).limit(300).offset((page - 1) * 300)
+    result = await db.execute(query)
+    companies = result.scalars().all()
+
+    items = [_company_to_dict(c) for c in companies]
+    if sector:
+        items = [c for c in items if any(sector.lower() in s.lower() for s in c["sectors"])]
+    if country:
+        items = [c for c in items if any(country.lower() in s.lower() for s in c["operating_countries"])]
+
+    targeting = await _get_founder_targeting(db, current_user)
+    for item in items:
+        item["overlap_pct"] = _overlap_pct_for_company(item, targeting) if targeting else 0
+    items.sort(key=lambda x: x["overlap_pct"], reverse=True)
+
+    return {"items": items, "total": total, "page": page}
+
+
+@router.get("/companies/{company_id}")
+async def get_company_detail(
+    company_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Company deep-dive: profile + deal/funding history with instrument breakdown."""
+    company_result = await db.execute(select(Company).where(Company.id == company_id))
+    company = company_result.scalars().first()
+    if not company:
+        return {"error": "Company not found"}
+
+    deals_result = await db.execute(
+        select(Deal).where(Deal.company_id == company_id).order_by(Deal.date_announced.desc())
+    )
+    deals = deals_result.scalars().all()
+
+    all_investors = sorted({name for d in deals for name in (d.investor_names or [])})
+
+    return {
+        "company": _company_to_dict(company),
+        "deals": [_deal_to_dict(d) for d in deals],
+        "investors": all_investors,
+        "funding_summary": {
+            "rounds": len(deals),
+            "total_raised_usd": company.total_funding_usd or 0.0,
+            "largest_round_usd": max((d.amount_usd or 0 for d in deals), default=0),
+        },
+    }
+
+
+@router.get("/deals")
+async def list_deals(
+    sector: Optional[str] = None,
+    stage: Optional[str] = None,
+    instrument: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(300, ge=1, le=500),
+    db: AsyncSession = Depends(get_db),
+):
+    """Recent Investments feed — latest funding rounds across tracked companies.
+
+    Default limit is high enough to cover a full year of backfilled deals in one
+    call — the frontend doesn't paginate this view yet, so a low default here would
+    silently hide results rather than surface them.
+
+    Sort priority: disclosed amounts first, then most recent — undisclosed deals
+    stay in the list, they just don't crowd out the deals with real numbers.
+    Self-reported deals awaiting admin review are excluded until approved.
+    """
+    base_query = (
+        select(Deal, Company)
+        .join(Company, Deal.company_id == Company.id)
+        .where(Deal.submission_status.in_(["scraped", "approved"]))
+    )
+    if stage:
+        base_query = base_query.where(Deal.stage == stage)
+    if instrument:
+        base_query = base_query.where(Deal.instrument == instrument)
+
+    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+    total = count_result.scalar() or 0
+
+    query = (
+        base_query
+        .order_by(Deal.amount_usd.isnot(None).desc(), Deal.date_announced.desc())
+        .limit(limit)
+        .offset((page - 1) * limit)
+    )
+    result = await db.execute(query)
+    rows = result.all()
+
+    items = [_deal_to_dict(d, c) for d, c in rows]
+    if sector:
+        items = [i for i in items if any(sector.lower() in s.lower() for s in i.get("company_sectors", []))]
+
+    return {"items": items, "total": total, "page": page}
+
+
+@router.get("/market-signals")
+async def get_market_signals(
+    months_back: int = Query(18, ge=1, le=36),
+    db: AsyncSession = Depends(get_db),
+):
+    """Heatmap data: deal volume/amount by sector x month over the trailing window."""
+    since = date.today() - timedelta(days=months_back * 31)
+    result = await db.execute(
+        select(Deal, Company)
+        .join(Company, Deal.company_id == Company.id)
+        .where(Deal.date_announced >= since)
+    )
+    rows = result.all()
+
+    buckets: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    for d, c in rows:
+        if not d.date_announced:
+            continue
+        month_key = d.date_announced.strftime("%Y-%m")
+        for sector in (c.sectors or ["Uncategorized"]):
+            key = (sector, month_key)
+            buckets[key]["count"] += 1
+            buckets[key]["amount_usd"] += d.amount_usd or 0.0
+
+    sector_totals: dict = defaultdict(float)
+    for (sector, _month), agg in buckets.items():
+        sector_totals[sector] += agg["amount_usd"]
+    top_sectors = sorted(sector_totals.keys(), key=lambda s: sector_totals[s], reverse=True)[:8]
+
+    matrix = [
+        {"sector": sector, "month": month, "count": agg["count"], "amount_usd": agg["amount_usd"]}
+        for (sector, month), agg in buckets.items()
+        if sector in top_sectors
+    ]
+
+    return {"sectors": top_sectors, "matrix": matrix, "months_back": months_back}
+
+
+@router.get("/insights")
+async def get_market_insights(
+    months_back: int = Query(18, ge=1, le=36),
+    country: Optional[str] = None,
+    sector: Optional[str] = None,
+    stage: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Deeper cuts of the same deal data beyond the sector x month heatmap:
+    instrument mix, stage mix, geography leaderboard, most active investors,
+    business-model split, and month-over-month deal velocity.
+
+    Drill-down: pass `country`, `sector`, and/or `stage` to scope every
+    breakdown to that slice — e.g. country=Kenya to see Kenya's own
+    instrument/stage mix rather than the pan-African aggregate.
+    """
+    since = date.today() - timedelta(days=months_back * 31)
+    query = (
+        select(Deal, Company)
+        .join(Company, Deal.company_id == Company.id)
+        .where(Deal.date_announced >= since, Deal.submission_status.in_(["scraped", "approved"]))
+    )
+    if stage:
+        query = query.where(Deal.stage == stage)
+    result = await db.execute(query)
+    rows = result.all()
+
+    if country:
+        rows = [(d, c) for d, c in rows if any(country.lower() in x.lower() for x in (c.operating_countries or []))]
+    if sector:
+        rows = [(d, c) for d, c in rows if any(sector.lower() in x.lower() for x in (c.sectors or []))]
+
+    by_instrument: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    by_stage: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    by_country: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    by_business_model: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    investor_counts: dict = defaultdict(int)
+    velocity: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    total_amount = 0.0
+
+    for d, c in rows:
+        amount = d.amount_usd or 0.0
+        total_amount += amount
+
+        instrument = d.instrument or "Undisclosed"
+        by_instrument[instrument]["count"] += 1
+        by_instrument[instrument]["amount_usd"] += amount
+
+        stage = d.stage or "Undisclosed"
+        by_stage[stage]["count"] += 1
+        by_stage[stage]["amount_usd"] += amount
+
+        for country in (c.operating_countries or ["Unspecified"]):
+            by_country[country]["count"] += 1
+            by_country[country]["amount_usd"] += amount
+
+        model = c.business_model or "Undisclosed"
+        by_business_model[model]["count"] += 1
+        by_business_model[model]["amount_usd"] += amount
+
+        for investor in (d.investor_names or []):
+            investor_counts[investor] += 1
+
+        if d.date_announced:
+            month_key = d.date_announced.strftime("%Y-%m")
+            velocity[month_key]["count"] += 1
+            velocity[month_key]["amount_usd"] += amount
+
+    def _to_list(bucket: dict, key_name: str) -> list:
+        return sorted(
+            [{key_name: k, **v} for k, v in bucket.items()],
+            key=lambda x: x["amount_usd"],
+            reverse=True,
+        )
+
+    top_investors = sorted(
+        [{"name": name, "deal_count": count} for name, count in investor_counts.items()],
+        key=lambda x: x["deal_count"],
+        reverse=True,
+    )[:10]
+
+    velocity_list = sorted(
+        [{"month": k, **v} for k, v in velocity.items()],
+        key=lambda x: x["month"],
+    )
+
+    # Filter option lists always reflect the full dataset, not the current slice,
+    # so picking a country doesn't shrink the sector dropdown and vice versa.
+    all_companies = (await db.execute(select(Company.sectors, Company.operating_countries))).all()
+    available_countries = sorted({c for sectors, countries in all_companies for c in (countries or [])})
+    available_sectors = sorted({s for sectors, countries in all_companies for s in (sectors or [])})
+
+    return {
+        "total_deals": len(rows),
+        "total_amount_usd": total_amount,
+        "by_instrument": _to_list(by_instrument, "instrument"),
+        "by_stage": _to_list(by_stage, "stage"),
+        "by_geography": _to_list(by_country, "country")[:10],
+        "by_business_model": _to_list(by_business_model, "business_model"),
+        "top_investors": top_investors,
+        "velocity": velocity_list,
+        "months_back": months_back,
+        "filters": {"country": country, "sector": sector, "stage": stage},
+        "available_countries": available_countries,
+        "available_sectors": available_sectors,
+    }
