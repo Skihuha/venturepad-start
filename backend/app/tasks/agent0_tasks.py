@@ -217,24 +217,24 @@ async def async_generate_dna_report(session_id: str, email: str):
         # Load persona context (first 3000 chars)
         agent_persona = get_agent_persona("agent0")
 
-        # Fetch user's previous completed report for longitudinal delta re-assessment (90-day progress)
+        # Fetch user's previous completed report for longitudinal delta re-assessment
+        # (90-day progress). Single JOIN instead of an N+1 loop over every prior
+        # session — each round trip here costs ~1.7-1.8s (see app/database.py).
         previous_report = None
         if session.user_id:
-            prev_session_query = (
-                select(Agent0Session)
-                .where(Agent0Session.user_id == session.user_id, Agent0Session.id != session.id)
-                .order_by(desc(Agent0Session.created_at))
-            )
-            prev_session_res = await db.execute(prev_session_query)
-            prev_sessions = prev_session_res.scalars().all()
-            for ps in prev_sessions:
-                prev_report_res = await db.execute(
-                    select(Agent0Report).where(Agent0Report.session_id == ps.id)
+            prev_report_res = await db.execute(
+                select(Agent0Report)
+                .join(Agent0Session, Agent0Session.id == Agent0Report.session_id)
+                .where(
+                    Agent0Session.user_id == session.user_id,
+                    Agent0Session.id != session.id,
+                    Agent0Report.archetype.isnot(None),
+                    Agent0Report.archetype.notin_(["Generating...", "Processing..."]),
                 )
-                pr = prev_report_res.scalars().first()
-                if pr and pr.archetype and pr.archetype not in ("Generating...", "Processing..."):
-                    previous_report = pr
-                    break
+                .order_by(desc(Agent0Session.created_at))
+                .limit(1)
+            )
+            previous_report = prev_report_res.scalars().first()
 
         prev_report_context = ""
         if previous_report:

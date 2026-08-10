@@ -556,17 +556,20 @@ async def get_my_report(
     """Return the most recent completed Founder DNA Report for the logged-in user."""
     user_id = current_user.get("id")
 
-    # Find most recent session for this user
-    session_query = (
-        select(Agent0Session)
+    # Most recent session + its report in one outer join instead of two
+    # sequential queries — each round trip here costs ~1.7-1.8s (see
+    # app/database.py). session_id is unique on Agent0Report so this can't fan out.
+    row = (await db.execute(
+        select(Agent0Session, Agent0Report)
+        .outerjoin(Agent0Report, Agent0Report.session_id == Agent0Session.id)
         .where(Agent0Session.user_id == user_id)
         .order_by(desc(Agent0Session.created_at))
-    )
-    session_result = await db.execute(session_query)
-    session = session_result.scalars().first()
+        .limit(1)
+    )).first()
 
-    if not session:
+    if not row:
         raise HTTPException(status_code=404, detail="No session found")
+    session, report = row
 
     if session.status == "processing":
         return {
@@ -580,10 +583,6 @@ async def get_my_report(
             "card_image_url": "",
             "status": "processing",
         }
-
-    report_query = select(Agent0Report).where(Agent0Report.session_id == session.id)
-    report_result = await db.execute(report_query)
-    report = report_result.scalars().first()
 
     if not report:
         raise HTTPException(status_code=404, detail="Report not generated yet")
@@ -599,27 +598,26 @@ async def get_my_reports(
     """Return last 3 completed Founder DNA Reports for timeline display."""
     user_id = current_user.get("id")
 
-    # Get last 3 sessions that have a completed report
-    sessions_result = await db.execute(
-        select(Agent0Session)
-        .where(Agent0Session.user_id == user_id)
+    # Last 3 sessions with a completed report, in one JOIN instead of an N+1
+    # loop over up to 10 sessions (each round trip costs ~1.7-1.8s, see
+    # app/database.py).
+    rows = (await db.execute(
+        select(Agent0Session, Agent0Report)
+        .join(Agent0Report, Agent0Report.session_id == Agent0Session.id)
+        .where(
+            Agent0Session.user_id == user_id,
+            Agent0Report.archetype.isnot(None),
+            Agent0Report.archetype.notin_(["Generating...", "Processing..."]),
+        )
         .order_by(desc(Agent0Session.created_at))
-        .limit(10)
-    )
-    sessions = sessions_result.scalars().all()
+        .limit(3)
+    )).all()
 
     reports = []
-    for session in sessions:
-        if len(reports) >= 3:
-            break
-        report_result = await db.execute(
-            select(Agent0Report).where(Agent0Report.session_id == session.id)
-        )
-        report = report_result.scalars().first()
-        if report and report.archetype and report.archetype not in ("Generating...", "Processing..."):
-            entry = _format_report(session.id, report)
-            entry["created_at"] = session.created_at.isoformat() if session.created_at else None
-            reports.append(entry)
+    for session, report in rows:
+        entry = _format_report(session.id, report)
+        entry["created_at"] = session.created_at.isoformat() if session.created_at else None
+        reports.append(entry)
 
     return reports
 

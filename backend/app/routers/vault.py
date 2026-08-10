@@ -188,14 +188,21 @@ async def list_vault_files(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    founder = await _get_founder(current_user.get("id"), db)
-    result = await db.execute(
-        select(VaultFile)
-        .where(VaultFile.founder_id == founder.id)
+    # Founder + files in one outer join instead of two sequential queries —
+    # each round trip costs ~1.7-1.8s in this environment (see app/database.py).
+    # Falls back to the slower create-then-fetch path only for brand-new users
+    # with no founder profile yet.
+    u_uuid = uuid.UUID(current_user.get("id"))
+    rows = (await db.execute(
+        select(FounderProfile, VaultFile)
+        .outerjoin(VaultFile, VaultFile.founder_id == FounderProfile.id)
+        .where(FounderProfile.user_id == u_uuid)
         .order_by(desc(VaultFile.created_at))
-    )
-    files = result.scalars().all()
-    return files
+    )).all()
+    if not rows:
+        await _get_founder(current_user.get("id"), db)
+        return []
+    return [r[1] for r in rows if r[1] is not None]
 
 
 @router.post("/upload")
@@ -308,18 +315,16 @@ async def extract_file_intelligence(
     Reads the file, sends it to Claude Haiku for structured extraction,
     and auto-populates any empty DNA fields on the founder profile.
     """
-    founder = await _get_founder(current_user.get("id"), db)
     f_uuid = uuid.UUID(file_id)
-
-    result = await db.execute(
-        select(VaultFile).where(
-            VaultFile.id == f_uuid,
-            VaultFile.founder_id == founder.id,
-        )
-    )
-    vault_file = result.scalars().first()
-    if not vault_file:
+    u_uuid = uuid.UUID(current_user.get("id"))
+    row = (await db.execute(
+        select(FounderProfile, VaultFile)
+        .join(VaultFile, VaultFile.founder_id == FounderProfile.id)
+        .where(FounderProfile.user_id == u_uuid, VaultFile.id == f_uuid)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="File not found")
+    founder, vault_file = row
 
     if not os.path.exists(vault_file.file_url):
         raise HTTPException(status_code=410, detail="File no longer exists on disk")
@@ -396,14 +401,16 @@ async def update_vault_file(
     db: AsyncSession = Depends(get_db),
 ):
     """Update display_name, description, section, category, is_featured for a vault file."""
-    founder = await _get_founder(current_user.get("id"), db)
     f_uuid = uuid.UUID(file_id)
-    result = await db.execute(
-        select(VaultFile).where(VaultFile.id == f_uuid, VaultFile.founder_id == founder.id)
-    )
-    vf = result.scalars().first()
-    if not vf:
+    u_uuid = uuid.UUID(current_user.get("id"))
+    row = (await db.execute(
+        select(VaultFile)
+        .join(FounderProfile, FounderProfile.id == VaultFile.founder_id)
+        .where(FounderProfile.user_id == u_uuid, VaultFile.id == f_uuid)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="File not found")
+    vf = row[0]
     for field in ("display_name", "description", "section", "category", "is_featured", "version"):
         if field in data:
             setattr(vf, field, data[field])
@@ -418,18 +425,16 @@ async def delete_vault_file(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    founder = await _get_founder(current_user.get("id"), db)
     f_uuid = uuid.UUID(file_id)
-
-    result = await db.execute(
-        select(VaultFile).where(
-            VaultFile.id == f_uuid,
-            VaultFile.founder_id == founder.id,
-        )
-    )
-    vault_file = result.scalars().first()
-    if not vault_file:
+    u_uuid = uuid.UUID(current_user.get("id"))
+    row = (await db.execute(
+        select(VaultFile)
+        .join(FounderProfile, FounderProfile.id == VaultFile.founder_id)
+        .where(FounderProfile.user_id == u_uuid, VaultFile.id == f_uuid)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="File not found")
+    vault_file = row[0]
 
     if os.path.exists(vault_file.file_url):
         os.remove(vault_file.file_url)
@@ -458,13 +463,14 @@ async def list_shares(
     db: AsyncSession = Depends(get_db),
 ):
     """List all data room share links for this founder."""
-    founder = await _get_founder(current_user.get("id"), db)
-    result = await db.execute(
+    u_uuid = uuid.UUID(current_user.get("id"))
+    rows = (await db.execute(
         select(DataRoomShare)
-        .where(DataRoomShare.founder_id == founder.id)
+        .join(FounderProfile, FounderProfile.id == DataRoomShare.founder_id)
+        .where(FounderProfile.user_id == u_uuid)
         .order_by(desc(DataRoomShare.created_at))
-    )
-    shares = result.scalars().all()
+    )).all()
+    shares = [r[0] for r in rows]
     out = []
     for s in shares:
         out.append({
@@ -541,14 +547,16 @@ async def update_share(
     db: AsyncSession = Depends(get_db),
 ):
     """Toggle active status or update label on a share link."""
-    founder = await _get_founder(current_user.get("id"), db)
     s_uuid = uuid.UUID(share_id)
-    result = await db.execute(
-        select(DataRoomShare).where(DataRoomShare.id == s_uuid, DataRoomShare.founder_id == founder.id)
-    )
-    share = result.scalars().first()
-    if not share:
+    u_uuid = uuid.UUID(current_user.get("id"))
+    row = (await db.execute(
+        select(DataRoomShare)
+        .join(FounderProfile, FounderProfile.id == DataRoomShare.founder_id)
+        .where(FounderProfile.user_id == u_uuid, DataRoomShare.id == s_uuid)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Share not found")
+    share = row[0]
     for field in ("label", "is_active", "requires_nda", "investor_name", "investor_email", "investor_firm"):
         if field in data:
             setattr(share, field, data[field])
@@ -562,14 +570,16 @@ async def delete_share(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    founder = await _get_founder(current_user.get("id"), db)
     s_uuid = uuid.UUID(share_id)
-    result = await db.execute(
-        select(DataRoomShare).where(DataRoomShare.id == s_uuid, DataRoomShare.founder_id == founder.id)
-    )
-    share = result.scalars().first()
-    if not share:
+    u_uuid = uuid.UUID(current_user.get("id"))
+    row = (await db.execute(
+        select(DataRoomShare)
+        .join(FounderProfile, FounderProfile.id == DataRoomShare.founder_id)
+        .where(FounderProfile.user_id == u_uuid, DataRoomShare.id == s_uuid)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Share not found")
+    share = row[0]
     await db.delete(share)
     await db.commit()
     return {"message": "Share deleted"}
@@ -581,14 +591,15 @@ async def share_analytics(
     db: AsyncSession = Depends(get_db),
 ):
     """Return view events grouped by share for this founder."""
-    founder = await _get_founder(current_user.get("id"), db)
-    result = await db.execute(
+    u_uuid = uuid.UUID(current_user.get("id"))
+    rows = (await db.execute(
         select(DataRoomView)
-        .where(DataRoomView.founder_id == founder.id)
+        .join(FounderProfile, FounderProfile.id == DataRoomView.founder_id)
+        .where(FounderProfile.user_id == u_uuid)
         .order_by(desc(DataRoomView.created_at))
         .limit(200)
-    )
-    views = result.scalars().all()
+    )).all()
+    views = [r[0] for r in rows]
     out = []
     for v in views:
         out.append({

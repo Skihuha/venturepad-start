@@ -219,6 +219,21 @@ ALLOWED_ORIGINS = [
     "http://localhost:4173",
 ]
 
+# Vercel mints a fresh, unpredictable URL for every preview deployment
+# (branch pushes, PRs) in addition to the production domain — a static
+# allow-list can only ever cover the one domain in FRONTEND_URL. Matching the
+# *.vercel.app pattern lets every preview deploy authenticate against this
+# API without a code change each time; a custom production domain still goes
+# through FRONTEND_URL / ALLOWED_ORIGINS above as before.
+import re as _re
+_VERCEL_ORIGIN_REGEX = _re.compile(r"^https://[a-zA-Z0-9-]+\.vercel\.app$")
+
+
+def _origin_allowed(origin: str | None) -> bool:
+    if not origin:
+        return False
+    return origin in ALLOWED_ORIGINS or bool(_VERCEL_ORIGIN_REGEX.match(origin))
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     response = JSONResponse(
@@ -227,7 +242,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
     # Manually add CORS headers for safety on error
     origin = request.headers.get("origin")
-    if origin and origin in ALLOWED_ORIGINS:
+    if _origin_allowed(origin):
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
@@ -280,7 +295,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": f"Internal Server Error: {str(exc)}"},
     )
     origin = request.headers.get("origin")
-    if origin and origin in ALLOWED_ORIGINS:
+    if _origin_allowed(origin):
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
     return response
@@ -288,6 +303,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=_VERCEL_ORIGIN_REGEX.pattern,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

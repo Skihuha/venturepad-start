@@ -35,18 +35,27 @@ router = APIRouter()
 async def _get_owned_session(session_id: str, current_user: dict, db: AsyncSession) -> SimulationSession:
     """Fetch a SimulationSession and verify the caller's founder profile owns it — a session
     UUID leaking (browser history, a shared screenshot, a support ticket) must not let any
-    other authenticated user read or drive someone else's private investor-sim transcript."""
-    result = await db.execute(select(SimulationSession).where(SimulationSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    other authenticated user read or drive someone else's private investor-sim transcript.
 
-    user_id = current_user.get("id")
-    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
-    founder = founder_result.scalars().first()
-    if not founder or session.founder_id != founder.id:
-        raise HTTPException(status_code=404, detail="Session not found")
+    Single JOIN instead of session-then-founder as two sequential queries — each DB round
+    trip here costs ~1.7-1.8s in this environment (see app/database.py), and this is called
+    on every message in a live conversation."""
+    session, founder = await _get_owned_session_with_founder(session_id, current_user, db)
     return session
+
+
+async def _get_owned_session_with_founder(session_id: str, current_user: dict, db: AsyncSession):
+    """Same ownership check as _get_owned_session, but also returns the founder row so callers
+    that need it too (e.g. send_message) don't re-fetch it separately right after."""
+    user_id = current_user.get("id")
+    row = (await db.execute(
+        select(SimulationSession, FounderProfile)
+        .join(FounderProfile, FounderProfile.id == SimulationSession.founder_id)
+        .where(SimulationSession.id == session_id, FounderProfile.user_id == user_id)
+    )).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return row[0], row[1]
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -87,7 +96,19 @@ def get_simulation_vc_template() -> str:
 
 
 async def get_ground_truth_context(founder: FounderProfile, db: AsyncSession) -> tuple[str, str]:
-    """Retrieves and compiles the founder's financial ground truth from their vault & toolbox sessions."""
+    """Retrieves and compiles the founder's financial ground truth from their vault & toolbox sessions.
+
+    Called on every simulation turn, but the underlying data (Toolbox financial
+    models, vault DNA) changes rarely — cached per founder for 60s so a live
+    conversation isn't paying a DB round trip (~1.7-1.8s here, see
+    app/database.py) for the same answer on every single message.
+    """
+    from app.services.cache_service import cache
+    cache_key = f"ground_truth_ctx:{founder.id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return tuple(cached)
+
     vault_ctx = ""
     ground_truth_ctx = "None (No financial models created in the Toolbox yet.)"
     try:
@@ -137,6 +158,7 @@ THE FOUNDER'S ACTUAL VAULT FINANCIALS (GROUND TRUTH):
     except Exception as fe:
         print(f"[WARN] Failed to compile financial ground truth: {fe}")
 
+    await cache.set(cache_key, [vault_ctx, ground_truth_ctx], ttl=60)
     return vault_ctx, ground_truth_ctx
 
 
@@ -564,12 +586,16 @@ async def send_message(
     4. Tell LLM exactly which topic to ask about next
     5. Store analysis — never guess, always track
     """
-    session = await _get_owned_session(session_id, current_user, db)
+    session, owning_founder = await _get_owned_session_with_founder(session_id, current_user, db)
 
-    # Save founder turn
+    # Save founder turn. No commit here — SQLAlchemy's autoflush sends this
+    # INSERT ahead of the SELECT below automatically, and deferring the actual
+    # commit to the end (alongside ai_turn) saves a whole extra round trip per
+    # message; each round trip costs ~1.7-1.8s in this environment (see
+    # app/database.py), and this endpoint fires on every turn of a live
+    # conversation.
     founder_turn = SimulationTurn(session_id=session.id, speaker="founder", content=req.content)
     db.add(founder_turn)
-    await db.commit()
 
     # Load all turns
     turns_result = await db.execute(
@@ -677,22 +703,42 @@ async def send_message(
     # ── Resolve investor system prompt (V2.0) ────────────────────────────────
     template = get_simulation_vc_template()
 
-    db_investor: Optional[InvestorListing] = None
+    # The investor persona is fixed for the whole session (same listing every
+    # turn) yet was being re-fetched from the DB on every single message —
+    # cache it by persona_id with a long TTL since InvestorListing rows barely
+    # change. Cache a plain dict (not the ORM object) so it survives JSON
+    # round-tripping through Redis.
+    from app.services.cache_service import cache
+    db_investor_dict: Optional[dict] = None
     try:
         inv_uuid = uuid.UUID(session.persona_id)
-        inv_result = await db.execute(select(InvestorListing).where(InvestorListing.id == inv_uuid))
-        db_investor = inv_result.scalars().first()
+        investor_cache_key = f"sim_investor:{inv_uuid}"
+        db_investor_dict = await cache.get(investor_cache_key)
+        if db_investor_dict is None:
+            inv_result = await db.execute(select(InvestorListing).where(InvestorListing.id == inv_uuid))
+            db_investor_row = inv_result.scalars().first()
+            db_investor_dict = {
+                "contact_name": db_investor_row.contact_name,
+                "name": db_investor_row.name,
+                "description": db_investor_row.description,
+                "hot_button": db_investor_row.hot_button,
+                "scar_tissue": db_investor_row.scar_tissue,
+                "tell": db_investor_row.tell,
+                "sig_phrases": db_investor_row.sig_phrases,
+            } if db_investor_row else {}
+            await cache.set(investor_cache_key, db_investor_dict, ttl=3600)
     except (ValueError, Exception):
-        pass
+        db_investor_dict = None
+    db_investor = db_investor_dict or None
 
-    persona_name = db_investor.contact_name or db_investor.name if db_investor else session.persona_id.replace("_", " ").title()
-    persona_bio = db_investor.description if db_investor and db_investor.description else "An experienced VC partner."
+    persona_name = db_investor.get("contact_name") or db_investor.get("name") if db_investor else session.persona_id.replace("_", " ").title()
+    persona_bio = db_investor.get("description") if db_investor and db_investor.get("description") else "An experienced VC partner."
 
     # Dynamic attributes from InvestorListing
-    hot_button = db_investor.hot_button if (db_investor and db_investor.hot_button) else "Clear, defensible unit economics and a deep understanding of customer acquisition."
-    scar_tissue = db_investor.scar_tissue if (db_investor and db_investor.scar_tissue) else "Founders who throw around buzzwords without a solid business model."
-    tell = db_investor.tell if (db_investor and db_investor.tell) else "Narrows eyes and speaks slightly slower when unconvinced."
-    sig_phrases = db_investor.sig_phrases if (db_investor and db_investor.sig_phrases) else "- Walk me through that number.\n- What's the underlying assumption there?"
+    hot_button = db_investor.get("hot_button") if (db_investor and db_investor.get("hot_button")) else "Clear, defensible unit economics and a deep understanding of customer acquisition."
+    scar_tissue = db_investor.get("scar_tissue") if (db_investor and db_investor.get("scar_tissue")) else "Founders who throw around buzzwords without a solid business model."
+    tell = db_investor.get("tell") if (db_investor and db_investor.get("tell")) else "Narrows eyes and speaks slightly slower when unconvinced."
+    sig_phrases = db_investor.get("sig_phrases") if (db_investor and db_investor.get("sig_phrases")) else "- Walk me through that number.\n- What's the underlying assumption there?"
 
     if not db_investor:
         try:
@@ -712,8 +758,9 @@ async def send_message(
         "last_session_verdict": None
     }
     try:
-        f_res = await db.execute(select(FounderProfile).where(FounderProfile.id == session.founder_id))
-        sim_founder = f_res.scalars().first()
+        # owning_founder already came back from _get_owned_session_with_founder's
+        # JOIN above — no need to re-fetch the same row by id.
+        sim_founder = owning_founder
         if sim_founder:
             vault_ctx, ground_truth_ctx = await get_ground_truth_context(sim_founder, db)
             critic_log = sim_founder.vault_data.get("critic_log", critic_log)

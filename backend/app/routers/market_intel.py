@@ -89,18 +89,30 @@ async def list_companies(
     db: AsyncSession = Depends(get_db),
 ):
     """Similar Organisations — companies matched to the founder's profile, sorted by overlap %."""
-    base_query = select(Company)
-    if q:
-        base_query = base_query.where(Company.name.ilike(f"%{q}%"))
+    # Companies only change via the daily ingestion cron, so the DB portion
+    # (count + listing, before per-user overlap enrichment) is cacheable —
+    # each round trip here costs ~1-2s in this environment (see app/database.py),
+    # and this was 2 sequential queries on every single request.
+    from app.services.cache_service import cache
+    cache_key = f"market_intel_companies:q{q or ''}:p{page}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        total, items = cached["total"], cached["items"]
+    else:
+        base_query = select(Company)
+        if q:
+            base_query = base_query.where(Company.name.ilike(f"%{q}%"))
 
-    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
-    total = count_result.scalar() or 0
+        count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+        total = count_result.scalar() or 0
 
-    query = base_query.order_by(Company.updated_at.desc()).limit(300).offset((page - 1) * 300)
-    result = await db.execute(query)
-    companies = result.scalars().all()
+        query = base_query.order_by(Company.updated_at.desc()).limit(300).offset((page - 1) * 300)
+        result = await db.execute(query)
+        companies = result.scalars().all()
 
-    items = [_company_to_dict(c) for c in companies]
+        items = [_company_to_dict(c) for c in companies]
+        await cache.set(cache_key, {"total": total, "items": items}, ttl=600)
+
     if sector:
         items = [c for c in items if any(sector.lower() in s.lower() for s in c["sectors"])]
     if country:
@@ -163,29 +175,39 @@ async def list_deals(
     stay in the list, they just don't crowd out the deals with real numbers.
     Self-reported deals awaiting admin review are excluded until approved.
     """
-    base_query = (
-        select(Deal, Company)
-        .join(Company, Deal.company_id == Company.id)
-        .where(Deal.submission_status.in_(["scraped", "approved"]))
-    )
-    if stage:
-        base_query = base_query.where(Deal.stage == stage)
-    if instrument:
-        base_query = base_query.where(Deal.instrument == instrument)
+    # Deals only change via the daily ingestion cron — cache the DB portion
+    # (count + listing) so repeat page loads skip both round trips.
+    from app.services.cache_service import cache
+    cache_key = f"market_intel_deals:s{stage or ''}:i{instrument or ''}:p{page}:l{limit}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        total, items = cached["total"], cached["items"]
+    else:
+        base_query = (
+            select(Deal, Company)
+            .join(Company, Deal.company_id == Company.id)
+            .where(Deal.submission_status.in_(["scraped", "approved"]))
+        )
+        if stage:
+            base_query = base_query.where(Deal.stage == stage)
+        if instrument:
+            base_query = base_query.where(Deal.instrument == instrument)
 
-    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
-    total = count_result.scalar() or 0
+        count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+        total = count_result.scalar() or 0
 
-    query = (
-        base_query
-        .order_by(Deal.amount_usd.isnot(None).desc(), Deal.date_announced.desc())
-        .limit(limit)
-        .offset((page - 1) * limit)
-    )
-    result = await db.execute(query)
-    rows = result.all()
+        query = (
+            base_query
+            .order_by(Deal.amount_usd.isnot(None).desc(), Deal.date_announced.desc())
+            .limit(limit)
+            .offset((page - 1) * limit)
+        )
+        result = await db.execute(query)
+        rows = result.all()
 
-    items = [_deal_to_dict(d, c) for d, c in rows]
+        items = [_deal_to_dict(d, c) for d, c in rows]
+        await cache.set(cache_key, {"total": total, "items": items}, ttl=600)
+
     if sector:
         items = [i for i in items if any(sector.lower() in s.lower() for s in i.get("company_sectors", []))]
 
@@ -198,6 +220,12 @@ async def get_market_signals(
     db: AsyncSession = Depends(get_db),
 ):
     """Heatmap data: deal volume/amount by sector x month over the trailing window."""
+    from app.services.cache_service import cache
+    cache_key = f"market_intel_signals:{months_back}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     since = date.today() - timedelta(days=months_back * 31)
     result = await db.execute(
         select(Deal, Company)
@@ -227,7 +255,9 @@ async def get_market_signals(
         if sector in top_sectors
     ]
 
-    return {"sectors": top_sectors, "matrix": matrix, "months_back": months_back}
+    payload = {"sectors": top_sectors, "matrix": matrix, "months_back": months_back}
+    await cache.set(cache_key, payload, ttl=600)
+    return payload
 
 
 @router.get("/insights")
@@ -246,6 +276,12 @@ async def get_market_insights(
     breakdown to that slice — e.g. country=Kenya to see Kenya's own
     instrument/stage mix rather than the pan-African aggregate.
     """
+    from app.services.cache_service import cache
+    cache_key = f"market_intel_insights:{months_back}:c{country or ''}:s{sector or ''}:st{stage or ''}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     since = date.today() - timedelta(days=months_back * 31)
     query = (
         select(Deal, Company)
@@ -322,7 +358,7 @@ async def get_market_insights(
     available_countries = sorted({c for sectors, countries in all_companies for c in (countries or [])})
     available_sectors = sorted({s for sectors, countries in all_companies for s in (sectors or [])})
 
-    return {
+    payload = {
         "total_deals": len(rows),
         "total_amount_usd": total_amount,
         "by_instrument": _to_list(by_instrument, "instrument"),
@@ -336,3 +372,5 @@ async def get_market_insights(
         "available_countries": available_countries,
         "available_sectors": available_sectors,
     }
+    await cache.set(cache_key, payload, ttl=600)
+    return payload

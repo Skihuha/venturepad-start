@@ -1,1 +1,16 @@
 frontend/README.md
+
+# Not part of the frontend deploy — Vercel only builds frontend/. Excluding
+# these keeps the upload small and avoids the Python project confusing
+# framework auto-detection.
+backend/
+.venv/
+uploads/
+scripts/
+docs/
+scratch/
+skills/
+*.md
+*.docx
+*.txt
+node_modules/

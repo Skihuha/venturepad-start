@@ -108,6 +108,13 @@ async def change_user_role(
     user.role = new_role
     await db.commit()
 
+    # get_current_user caches the resolved role for 60s (see app/auth.py) to
+    # avoid a DB round trip on every request — invalidate it here so a
+    # promotion/demotion takes effect on the admin's very next request instead
+    # of waiting out the TTL.
+    from app.services.cache_service import cache
+    await cache.delete(f"user_role:{user.id}")
+
     # Best-effort: also push the new role into Supabase's user_metadata so the
     # JWT stops disagreeing with our DB. Without this, the frontend's initial
     # (pre-/auth/me-correction) render and any code that still reads

@@ -8,6 +8,7 @@ import httpx
 
 from app.database import get_db
 from app.auth import get_current_user
+from app.services.cache_service import cache
 from app.models.platform import DashboardActivity
 from app.models.users import FounderProfile
 from app.models.agent0 import Agent0Session, Agent0Report
@@ -65,17 +66,31 @@ async def get_module_progress(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Return live progress for all modules by querying the database."""
+    """Return live progress for all modules by querying the database.
+
+    Cached briefly — each DB round trip here costs ~1.7-1.8s in this
+    environment (see app/database.py), and this endpoint made 3-4 of them
+    sequentially on every dashboard load. 30s TTL keeps repeat navigations
+    fast without staying visibly stale for long after finishing something.
+    """
     user_id = current_user.get("id")
 
+    cache_key = f"dashboard_progress:{user_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     # ── Agent 0 ──────────────────────────────────────────────────────────────
-    agent0_sessions = await db.execute(
-        select(Agent0Session)
+    # session_id is unique on Agent0Report, so the outer join can't fan out —
+    # one query instead of two.
+    agent0_row = (await db.execute(
+        select(Agent0Session, Agent0Report)
+        .outerjoin(Agent0Report, Agent0Report.session_id == Agent0Session.id)
         .where(Agent0Session.user_id == user_id)
         .order_by(desc(Agent0Session.created_at))
         .limit(1)
-    )
-    latest_agent0 = agent0_sessions.scalars().first()
+    )).first()
+    latest_agent0, agent0_report = agent0_row if agent0_row else (None, None)
 
     agent0_status = "not_started"
     agent0_progress = 0
@@ -93,38 +108,31 @@ async def get_module_progress(
             agent0_status = "in_progress"
             agent0_progress = int(min(latest_agent0.score, 99))
 
-    # Check if report exists
-    if latest_agent0 and latest_agent0.status == "completed":
-        report_check = await db.execute(
-            select(Agent0Report).where(Agent0Report.session_id == latest_agent0.id)
-        )
-        if report_check.scalars().first():
-            agent0_progress = 100
-
     # ── Simulation ───────────────────────────────────────────────────────────
-    founder = await _get_founder(user_id, db)
+    # Founder + latest simulation session in one outer join instead of two
+    # sequential queries.
+    sim_row = (await db.execute(
+        select(FounderProfile, SimulationSession)
+        .outerjoin(SimulationSession, SimulationSession.founder_id == FounderProfile.id)
+        .where(FounderProfile.user_id == user_id)
+        .order_by(desc(SimulationSession.created_at))
+        .limit(1)
+    )).first()
+    latest_sim = sim_row[1] if sim_row else None
     sim_status = "not_started"
     sim_progress = 0
     sim_last = None
 
-    if founder:
-        sim_sessions = await db.execute(
-            select(SimulationSession)
-            .where(SimulationSession.founder_id == founder.id)
-            .order_by(desc(SimulationSession.created_at))
-            .limit(1)
-        )
-        latest_sim = sim_sessions.scalars().first()
-        if latest_sim:
-            sim_last = str(latest_sim.created_at)
-            if latest_sim.status == "completed":
-                sim_status = "completed"
-                sim_progress = 100
-            else:
-                sim_status = "in_progress"
-                sim_progress = 30
+    if latest_sim:
+        sim_last = str(latest_sim.created_at)
+        if latest_sim.status == "completed":
+            sim_status = "completed"
+            sim_progress = 100
+        else:
+            sim_status = "in_progress"
+            sim_progress = 30
 
-    return [
+    result = [
         {
             "module": "agent0",
             "label": "Agent 0 — Founder DNA",
@@ -177,14 +185,26 @@ async def get_module_progress(
         },
     ]
 
+    await cache.set(cache_key, result, ttl=30)
+    return result
+
 
 @router.get("/readiness", response_model=ReadinessScoreSchema)
 async def get_readiness_score(
     current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Return the founder's readiness score from the database, calculated dynamically."""
+    """Return the founder's readiness score from the database, calculated dynamically.
+
+    Cached briefly (30s) — this endpoint made 7-8 sequential DB round trips, each
+    costing ~1.7-1.8s in this environment (see app/database.py).
+    """
     user_id = current_user.get("id")
+
+    cache_key = f"dashboard_readiness:{user_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
 
     result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
     founder = result.scalars().first()
@@ -202,72 +222,60 @@ async def get_readiness_score(
             "breakdown": [],
         }
 
-    # 1. Query Agent 0 score
+    # 1. Agent 0 score — session + report in one outer join (session_id is
+    # unique on Agent0Report, so the join can't fan out).
     agent0_score = 0.0
-    agent0_sessions = await db.execute(
-        select(Agent0Session)
+    agent0_row = (await db.execute(
+        select(Agent0Session, Agent0Report)
+        .outerjoin(Agent0Report, Agent0Report.session_id == Agent0Session.id)
         .where(Agent0Session.user_id == user_id)
         .order_by(desc(Agent0Session.created_at))
         .limit(1)
-    )
-    latest_agent0 = agent0_sessions.scalars().first()
+    )).first()
+    latest_agent0, latest_report = agent0_row if agent0_row else (None, None)
     if latest_agent0:
-        report_res = await db.execute(
-            select(Agent0Report).where(Agent0Report.session_id == latest_agent0.id)
-        )
-        latest_report = report_res.scalars().first()
         if latest_report and latest_report.report_data:
             agent0_score = float(latest_report.report_data.get("readiness_score") or latest_agent0.score or 0.0)
         else:
             agent0_score = float(latest_agent0.score or 0.0)
 
-    # 2. Query Deck Doctor score
-    deck_score = 0.0
-    deck_res = await db.execute(
+    # 2-5. Deck / Simulation / Voice / Video scores — four correlated scalar
+    # subqueries collapsed into a single round trip instead of four.
+    deck_subq = (
         select(DeckAnalysis.overall_score)
         .where(DeckAnalysis.founder_id == founder.id)
         .order_by(desc(DeckAnalysis.created_at))
         .limit(1)
+        .scalar_subquery()
     )
-    deck_score_val = deck_res.scalar()
-    if deck_score_val is not None:
-        deck_score = float(deck_score_val)
-
-    # 3. Query Simulation score (completed only)
-    sim_score = 0.0
-    sim_res = await db.execute(
+    sim_subq = (
         select(SimulationSession.overall_score)
         .where(SimulationSession.founder_id == founder.id, SimulationSession.status == "completed")
         .order_by(desc(SimulationSession.created_at))
         .limit(1)
+        .scalar_subquery()
     )
-    sim_score_val = sim_res.scalar()
-    if sim_score_val is not None:
-        sim_score = float(sim_score_val)
-
-    # 4. Query Voice score
-    voice_score = 0.0
-    voice_res = await db.execute(
+    voice_subq = (
         select(VoiceSession.overall_score)
         .where(VoiceSession.founder_id == founder.id)
         .order_by(desc(VoiceSession.created_at))
         .limit(1)
+        .scalar_subquery()
     )
-    voice_score_val = voice_res.scalar()
-    if voice_score_val is not None:
-        voice_score = float(voice_score_val)
-
-    # 5. Query Video score
-    video_score = 0.0
-    video_res = await db.execute(
+    video_subq = (
         select(VideoSession.overall_score)
         .where(VideoSession.founder_id == founder.id)
         .order_by(desc(VideoSession.created_at))
         .limit(1)
+        .scalar_subquery()
     )
-    video_score_val = video_res.scalar()
-    if video_score_val is not None:
-        video_score = float(video_score_val)
+    scores_row = (await db.execute(select(deck_subq, sim_subq, voice_subq, video_subq))).one()
+    deck_score_val, sim_score_val, voice_score_val, video_score_val = scores_row
+
+    deck_score = float(deck_score_val) if deck_score_val is not None else 0.0
+    sim_score = float(sim_score_val) if sim_score_val is not None else 0.0
+    voice_score = float(voice_score_val) if voice_score_val is not None else 0.0
+    video_score = float(video_score_val) if video_score_val is not None else 0.0
 
     # 6. Compound dynamic readiness score (Base 10 + 90 max distributed points)
     dna_contrib = 20.0 * (agent0_score / 100.0) if agent0_score > 0 else 0.0
@@ -319,7 +327,7 @@ async def get_readiness_score(
     if overall > 90:
         tier = "ready"
 
-    return {
+    readiness_result = {
         "overall": overall,
         "deck_score": deck_score,
         "simulation_score": sim_score,
@@ -329,6 +337,8 @@ async def get_readiness_score(
         "updated_at": str(founder.created_at),
         "breakdown": breakdown,
     }
+    await cache.set(cache_key, readiness_result, ttl=30)
+    return readiness_result
 
 
 @router.get("/readiness/history", response_model=ReadinessHistorySchema)
@@ -379,24 +389,22 @@ async def get_agents_status(
     """Return the status of all agents for the current user."""
     user_id = current_user.get("id")
 
-    # Agent 0 sessions
-    agent0_result = await db.execute(
-        select(Agent0Session)
+    cache_key = f"dashboard_agents:{user_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    # Agent 0 sessions + the latest one's report in a single outer join
+    # (session_id is unique on Agent0Report, so this can't fan out rows).
+    agent0_rows = (await db.execute(
+        select(Agent0Session, Agent0Report)
+        .outerjoin(Agent0Report, Agent0Report.session_id == Agent0Session.id)
         .where(Agent0Session.user_id == user_id)
         .order_by(desc(Agent0Session.created_at))
         .limit(5)
-    )
-    agent0_sessions = agent0_result.scalars().all()
-
-    # Get latest report
-    latest_report = None
-    if agent0_sessions:
-        report_result = await db.execute(
-            select(Agent0Report).where(
-                Agent0Report.session_id == agent0_sessions[0].id
-            )
-        )
-        latest_report = report_result.scalars().first()
+    )).all()
+    agent0_sessions = [row[0] for row in agent0_rows]
+    latest_report = agent0_rows[0][1] if agent0_rows else None
 
     agents = [
         {
@@ -441,7 +449,9 @@ async def get_agents_status(
         },
     ]
 
-    return {"agents": agents}
+    result = {"agents": agents}
+    await cache.set(cache_key, result, ttl=30)
+    return result
 
 
 @router.get("/feed")

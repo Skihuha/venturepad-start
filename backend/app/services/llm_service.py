@@ -98,7 +98,12 @@ class LLMService:
                 return response.content[0].text
             except Exception as e:
                 print(f"[LLM FALLBACK] Claude failed or timed out: {e}. Falling back to Groq.", flush=True)
-                # Fallback to Groq
+                # Groq first — fastest inference, cheapest to retry. If it's also
+                # down (rate-limited, quota exhausted, etc.) cascade through the
+                # other configured providers instead of giving up — previously
+                # this branch only ever tried Groq and raised even when Gemini/
+                # DeepSeek/OpenAI keys were configured and available.
+                last_error: Exception = e
                 if self.groq_client:
                     api_messages = [{"role": "system", "content": system_prompt}] + messages
                     try:
@@ -109,9 +114,43 @@ class LLMService:
                         )
                         return response.choices[0].message.content
                     except Exception as groq_e:
-                        print(f"[LLM FALLBACK] Groq also failed: {groq_e}", flush=True)
-                        raise
-                raise
+                        print(f"[LLM FALLBACK] Groq also failed: {groq_e}. Falling back to Gemini.", flush=True)
+                        last_error = groq_e
+
+                if self.gemini_configured:
+                    try:
+                        return await self._gemini_response(messages, system_prompt, "gemini-1.5-flash", temperature, timeout)
+                    except Exception as gemini_e:
+                        print(f"[LLM FALLBACK] Gemini also failed: {gemini_e}. Falling back to DeepSeek.", flush=True)
+                        last_error = gemini_e
+
+                if self.deepseek_client:
+                    api_messages = [{"role": "system", "content": system_prompt}] + messages
+                    try:
+                        response = await self.deepseek_client.chat.completions.create(
+                            model="deepseek-chat",
+                            messages=api_messages,
+                            temperature=temperature,
+                        )
+                        return response.choices[0].message.content
+                    except Exception as deepseek_e:
+                        print(f"[LLM FALLBACK] DeepSeek also failed: {deepseek_e}. Falling back to OpenAI.", flush=True)
+                        last_error = deepseek_e
+
+                if self.openai_client:
+                    api_messages = [{"role": "system", "content": system_prompt}] + messages
+                    try:
+                        response = await self.openai_client.chat.completions.create(
+                            model="gpt-4o",
+                            messages=api_messages,
+                            temperature=temperature,
+                        )
+                        return response.choices[0].message.content
+                    except Exception as openai_e:
+                        print(f"[LLM FALLBACK] OpenAI also failed: {openai_e}. All providers exhausted.", flush=True)
+                        last_error = openai_e
+
+                raise last_error
 
         # ── SECTION: generate_chat_response() — DeepSeek branch ──────────────
         # DeepSeek
@@ -166,16 +205,23 @@ class LLMService:
         if not _GEMINI_AVAILABLE or not self.gemini_configured:
             return "Mock Gemini Response (API Key Not Configured)"
 
-        # Map model alias to real Gemini model name
+        # Map model alias to real Gemini model name. Google fully retired the
+        # 1.5 series for this API key (confirmed via genai.list_models() —
+        # gemini-1.5-flash/pro 404 with "not found for API version v1beta"),
+        # so every alias below now resolves to a current, non-preview model.
+        # Old callers passing "gemini-1.5-flash" etc. directly still work —
+        # only the resolved target changed.
         model_map = {
-            "gemini": "gemini-1.5-flash",
-            "gemini-flash": "gemini-1.5-flash",
-            "gemini-pro": "gemini-1.5-pro",
-            "gemini-1.5-pro": "gemini-1.5-pro",
-            "gemini-1.5-flash": "gemini-1.5-flash",
+            "gemini": "gemini-2.0-flash",
+            "gemini-flash": "gemini-2.0-flash",
+            "gemini-pro": "gemini-2.5-pro",
+            "gemini-1.5-pro": "gemini-2.5-pro",
+            "gemini-1.5-flash": "gemini-2.0-flash",
             "gemini-2.0-flash": "gemini-2.0-flash",
+            "gemini-2.5-flash": "gemini-2.5-flash",
+            "gemini-2.5-pro": "gemini-2.5-pro",
         }
-        real_model = model_map.get(model.lower(), "gemini-1.5-flash")
+        real_model = model_map.get(model.lower(), "gemini-2.0-flash")
 
         def _sync_call():
             gm = genai.GenerativeModel(

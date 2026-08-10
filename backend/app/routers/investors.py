@@ -214,36 +214,58 @@ async def _get_founder_targeting(db: AsyncSession, current_user: Optional[dict])
     Prefers FounderICP (explicit target sectors/stages/geo/business_model), falling
     back to FounderProfile fields when no ICP has been set. Returns None if the
     caller isn't authenticated or has no founder profile at all.
+
+    This runs on every /investors/all and /market-intel/companies request, so it's
+    cached and collapsed to a single round trip — each DB round trip in this
+    environment costs ~1-2s (cross-region pooler + no prepared-statement caching,
+    see app/database.py), and this used to cost 2 sequential queries on every call.
     """
     if not current_user or not current_user.get("id"):
         return None
 
     user_id = current_user["id"]
-    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
-    founder = founder_result.scalars().first()
-    if not founder:
+
+    from app.services.cache_service import cache
+    cache_key = f"founder_targeting:{user_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached or None  # cache.set below stores {} for "no founder profile"
+
+    # Single round trip instead of two sequential ones: LEFT JOIN so a missing
+    # ICP row (the common case — most founders never set one) doesn't need a
+    # second query.
+    row = (await db.execute(
+        select(FounderProfile, FounderICP)
+        .outerjoin(FounderICP, FounderICP.founder_id == FounderProfile.id)
+        .where(FounderProfile.user_id == user_id)
+    )).first()
+
+    if not row or not row[0]:
+        await cache.set(cache_key, {}, ttl=120)
         return None
 
-    icp_result = await db.execute(select(FounderICP).where(FounderICP.founder_id == founder.id))
-    icp = icp_result.scalars().first()
+    founder, icp = row
 
     founder_countries = ([founder.country] if founder.country else []) + list(founder.operating_countries or [])
     founder_countries = list(dict.fromkeys(founder_countries))  # de-dupe, keep order
 
     if icp and (icp.target_sectors or icp.target_stages or icp.target_geographies):
-        return {
+        targeting = {
             "sectors": icp.target_sectors or ([founder.sector] if founder.sector else []),
             "countries": icp.target_geographies or founder_countries,
             "stages": icp.target_stages or ([founder.stage] if founder.stage else []),
             "business_model": icp.business_model or founder.business_model,
         }
+    else:
+        targeting = {
+            "sectors": [founder.sector] if founder.sector else [],
+            "countries": founder_countries,
+            "stages": [founder.stage] if founder.stage else [],
+            "business_model": founder.business_model,
+        }
 
-    return {
-        "sectors": [founder.sector] if founder.sector else [],
-        "countries": founder_countries,
-        "stages": [founder.stage] if founder.stage else [],
-        "business_model": founder.business_model,
-    }
+    await cache.set(cache_key, targeting, ttl=120)
+    return targeting
 
 
 def _overlap_pct_for_investor(investor: dict, targeting: dict) -> int:

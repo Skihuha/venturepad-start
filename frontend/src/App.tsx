@@ -167,6 +167,39 @@ const App = () => {
         return;
       }
 
+      // Guard against racing AuthCallbackPage's own role provisioning. This
+      // listener mounts before any route (App is the root component), so on
+      // a fresh Google signup its /auth/me call below reaches the backend
+      // BEFORE AuthCallbackPage's updateUser({data: fullData}) has pushed the
+      // real role (investor/advisor) into the session — our backend then
+      // permanently provisions a brand-new user as the "founder" default the
+      // instant it first sees them, and no later updateUser() call can undo
+      // that (existing users keep whatever role our DB already assigned,
+      // regardless of what the JWT's metadata says). Concretely: an investor
+      // signing up via Google would silently become a founder and land on
+      // the founder onboarding form. While vp_pending_oauth_data/role is
+      // still staged, AuthCallbackPage owns applying it and resolving the
+      // authoritative role — this listener just sets the optimistic guess
+      // and steps aside instead of racing ahead.
+      const hasPendingOAuthSignup =
+        sessionStorage.getItem("vp_pending_oauth_data") ||
+        sessionStorage.getItem("vp_pending_oauth_role");
+      if (hasPendingOAuthSignup) {
+        const metaUser = {
+          id: session.user.id,
+          email: session.user.email || "",
+          role: session.user.user_metadata?.role || "founder",
+          full_name: session.user.user_metadata?.full_name || "New User",
+          founder_type: session.user.user_metadata?.founder_type || "for_profit",
+          sector: session.user.user_metadata?.sector || "",
+          stage: session.user.user_metadata?.stage || "",
+          country: session.user.user_metadata?.country || "",
+        };
+        apiClient.setTokenProvider(() => session.access_token);
+        useAuthStore.getState().setUser(metaUser as any, session.access_token, false);
+        return;
+      }
+
       // If the authenticated user changed since the last hydration (switching
       // accounts in the same tab without a hard page reload), every cached
       // query is keyed WITHOUT a user id (e.g. ["readiness"], ["sessions"]) —

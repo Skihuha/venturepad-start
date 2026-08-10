@@ -168,6 +168,21 @@ async def get_current_user(
         # ── Sync user to our database ──────────────────────────────────────
         import uuid as py_uuid
         u_uuid = py_uuid.UUID(user_id) if isinstance(user_id, str) else user_id
+
+        # This dependency runs on EVERY authenticated request across the whole
+        # app, and each DB round trip here costs ~1-2s in this environment
+        # (cross-region Supabase pooler + disabled prepared-statement caching,
+        # see app/database.py) — that was showing up as multi-second latency
+        # on every single page, not just Investors/Market Intel. Cache the
+        # resolved role for a short TTL so most requests skip the DB (and the
+        # heal-check queries below) entirely. Invalidated on role change by
+        # PATCH /admin/users/{id}/role.
+        from app.services.cache_service import cache
+        role_cache_key = f"user_role:{u_uuid}"
+        cached_role = await cache.get(role_cache_key)
+        if cached_role:
+            return {"id": str(user_id), "role": cached_role, "email": email, "full_name": full_name}
+
         logger.debug("Sync check for user_id=%s (email=%s)", u_uuid, email)
         result = await db.execute(select(User).where(User.id == u_uuid))
         user_record = result.scalars().first()
@@ -214,6 +229,8 @@ async def get_current_user(
                     await db.commit()
 
             authoritative_role = user_record.role
+
+        await cache.set(role_cache_key, authoritative_role, ttl=60)
 
         return {
             "id": str(user_id),

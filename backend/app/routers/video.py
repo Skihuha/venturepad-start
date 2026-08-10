@@ -18,18 +18,19 @@ router = APIRouter()
 
 async def _get_owned_video_session(session_id: str, current_user: dict, db: AsyncSession) -> VideoSession:
     """Fetch a VideoSession and verify the caller's founder profile owns it — a session_id
-    leaking must not let another user read or overwrite someone else's pitch transcript/report."""
-    result = await db.execute(select(VideoSession).where(VideoSession.id == session_id))
-    session = result.scalars().first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    leaking must not let another user read or overwrite someone else's pitch transcript/report.
 
+    Single JOIN instead of session-then-founder as two sequential queries — each DB round
+    trip here costs ~1.7-1.8s in this environment (see app/database.py)."""
     user_id = current_user.get("id")
-    founder_result = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_id))
-    founder = founder_result.scalars().first()
-    if not founder or session.founder_id != founder.id:
+    row = (await db.execute(
+        select(VideoSession, FounderProfile)
+        .join(FounderProfile, FounderProfile.id == VideoSession.founder_id)
+        .where(VideoSession.id == session_id, FounderProfile.user_id == user_id)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Session not found")
-    return session
+    return row[0]
 
 
 @router.post("/start", response_model=VideoSessionSchema)
@@ -48,10 +49,12 @@ async def start_video_session(
             founder_id = uuid.uuid4()
             founder = FounderProfile(id=founder_id, user_id=user_uuid, full_name="Founder")
             db.add(founder)
-            await db.commit()
         else:
             raise HTTPException(status_code=401, detail="Unauthorized")
 
+    # One commit covering both the founder auto-create (if needed) and the new
+    # session, instead of two — each round trip costs ~1.7-1.8s here (see
+    # app/database.py).
     session_id = uuid.uuid4()
     session = VideoSession(id=session_id, founder_id=founder.id, status="active")
     db.add(session)

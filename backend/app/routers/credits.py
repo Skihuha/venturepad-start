@@ -36,6 +36,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.credits import CreditTransaction, UserCredits
 from app.limiter import limiter
+from app.services.cache_service import cache
 
 router = APIRouter()
 
@@ -123,6 +124,7 @@ async def deduct_credits(user_id: str, feature: str, db: AsyncSession) -> dict:
     )
     db.add(tx)
     await db.commit()
+    await cache.delete(f"credits_balance:{user_id}")
     return {"ok": True, "balance": record.balance, "spent": cost}
 
 
@@ -149,6 +151,7 @@ async def refund_credits(user_id: str, feature: str, db: AsyncSession, reason: s
     )
     db.add(tx)
     await db.commit()
+    await cache.delete(f"credits_balance:{user_id}")
     return {"ok": True, "refunded": cost, "balance": record.balance}
 
 
@@ -161,17 +164,36 @@ async def get_balance(
 ):
     """Get current credit balance + recent transactions."""
     user_id = current_user.get("id")
-    record = await get_or_create_balance(user_id, db)
+    uid = uuid.UUID(user_id)
 
-    tx_result = await db.execute(
-        select(CreditTransaction)
-        .where(CreditTransaction.user_id == uuid.UUID(user_id))
+    cache_key = f"credits_balance:{user_id}"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    # Balance + recent transactions in one outer join instead of two sequential
+    # queries — each round trip costs ~1.7-1.8s in this environment (see
+    # app/database.py). Falls back to the slower create-then-fetch path only
+    # for brand-new users with no credit record yet.
+    # UserCredits is unique per user, so ordering the joined rows by transaction
+    # recency and limiting to 15 at the SQL level correctly yields the 15 most
+    # recent transactions (each paired with the same, single credits row).
+    rows = (await db.execute(
+        select(UserCredits, CreditTransaction)
+        .outerjoin(CreditTransaction, CreditTransaction.user_id == UserCredits.user_id)
+        .where(UserCredits.user_id == uid)
         .order_by(CreditTransaction.created_at.desc())
         .limit(15)
-    )
-    transactions = tx_result.scalars().all()
+    )).all()
 
-    return {
+    if not rows:
+        record = await get_or_create_balance(user_id, db)
+        transactions = []
+    else:
+        record = rows[0][0]
+        transactions = [r[1] for r in rows if r[1] is not None]
+
+    result = {
         "balance": record.balance,
         "lifetime_spent": record.lifetime_spent,
         "feature_costs": FEATURE_COSTS,
@@ -186,6 +208,8 @@ async def get_balance(
             for t in transactions
         ],
     }
+    await cache.set(cache_key, result, ttl=30)
+    return result
 
 
 @router.get("/packs")
@@ -473,6 +497,7 @@ async def paystack_webhook(
             )
             db.add(tx)
             await db.commit()
+            await cache.delete(f"credits_balance:{user_id}")
 
     return {"status": "ok"}
 
@@ -554,6 +579,7 @@ async def verify_payment(
     )
     db.add(tx)
     await db.commit()
+    await cache.delete(f"credits_balance:{current_user_id}")
 
     return {"credited": True, "credits_added": credits, "balance": record.balance}
 
@@ -582,4 +608,5 @@ async def grant_credits_admin(
     )
     db.add(tx)
     await db.commit()
+    await cache.delete(f"credits_balance:{user_id}")
     return {"balance": record.balance, "granted": amount}

@@ -7,6 +7,7 @@ Deck Studio Router
 import json
 import os
 import uuid
+from types import SimpleNamespace
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -77,10 +78,21 @@ os.makedirs(UPLOADS_DIR, exist_ok=True)
 # ---------------------------------------------------------------------------
 
 async def _get_or_create_founder(user_id: str, db: AsyncSession) -> FounderProfile:
+    """Called on nearly every deck endpoint. founder_id is immutable once created, so
+    it's cached for an hour — skips a ~1.7-1.8s round trip (see app/database.py) on
+    every request after the first. Callers only ever read `.id` off the return value,
+    so a cache hit returns a lightweight stand-in instead of a real FounderProfile."""
     try:
         user_uuid = uuid.UUID(user_id)
     except ValueError:
         raise HTTPException(status_code=401, detail="Unauthorized")
+
+    from app.services.cache_service import cache
+    cache_key = f"founder_id:{user_id}"
+    cached_id = await cache.get(cache_key)
+    if cached_id:
+        return SimpleNamespace(id=uuid.UUID(cached_id))
+
     result = await db.execute(
         select(FounderProfile).where(FounderProfile.user_id == user_uuid)
     )
@@ -90,6 +102,7 @@ async def _get_or_create_founder(user_id: str, db: AsyncSession) -> FounderProfi
         founder = FounderProfile(id=new_id, user_id=user_uuid, full_name="Founder")
         db.add(founder)
         await db.commit()
+    await cache.set(cache_key, str(founder.id), ttl=3600)
     return founder
 
 
@@ -272,23 +285,20 @@ async def poll_deck_status(
         raise HTTPException(status_code=400, detail="Invalid deck_id")
 
     founder = await _get_or_create_founder(current_user.get("id"), db)
-    upload_result = await db.execute(
-        select(DeckUpload).where(
-            (DeckUpload.id == deck_uuid) & (DeckUpload.founder_id == founder.id)
-        )
-    )
-    upload = upload_result.scalars().first()
-    if not upload:
+    # Single outer-join instead of upload-then-analysis as two sequential queries —
+    # this endpoint is POLLED repeatedly by the frontend, so the round-trip savings
+    # compound fast (each round trip costs ~1.7-1.8s here, see app/database.py).
+    row = (await db.execute(
+        select(DeckUpload, DeckAnalysis)
+        .outerjoin(DeckAnalysis, DeckAnalysis.deck_id == DeckUpload.id)
+        .where(DeckUpload.id == deck_uuid, DeckUpload.founder_id == founder.id)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Deck not found")
+    upload, analysis = row
 
     if upload.status == "failed":
         return {"deck_id": deck_id, "status": "failed", "analysis": None, "progress": None}
-
-    # Fetch the analysis record (may be partial or complete)
-    analysis_result = await db.execute(
-        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid)
-    )
-    analysis = analysis_result.scalars().first()
 
     # ── Upload still in progress ─────────────────────────────────────────────
     if upload.status in ("processing", "pending"):
@@ -342,19 +352,16 @@ async def download_partner_memo(
         raise HTTPException(status_code=400, detail="Invalid deck_id")
 
     founder = await _get_or_create_founder(current_user.get("id"), db)
-    upload_result = await db.execute(
-        select(DeckUpload).where(
-            (DeckUpload.id == deck_uuid) & (DeckUpload.founder_id == founder.id)
-        )
-    )
-    upload = upload_result.scalars().first()
-    if not upload or upload.status != "completed":
+    row = (await db.execute(
+        select(DeckUpload, DeckAnalysis)
+        .outerjoin(DeckAnalysis, DeckAnalysis.deck_id == DeckUpload.id)
+        .where(DeckUpload.id == deck_uuid, DeckUpload.founder_id == founder.id)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Completed analysis not found")
-
-    analysis_result = await db.execute(
-        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid)
-    )
-    analysis = analysis_result.scalars().first()
+    upload, analysis = row
+    if upload.status != "completed":
+        raise HTTPException(status_code=404, detail="Completed analysis not found")
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
 
@@ -388,22 +395,18 @@ async def get_deck_analysis(
 
     founder = await _get_or_create_founder(current_user.get("id"), db)
 
-    upload_result = await db.execute(
-        select(DeckUpload).where(
-            (DeckUpload.id == deck_uuid) & (DeckUpload.founder_id == founder.id)
-        )
-    )
-    upload = upload_result.scalars().first()
-    if not upload:
+    row = (await db.execute(
+        select(DeckUpload, DeckAnalysis)
+        .outerjoin(DeckAnalysis, DeckAnalysis.deck_id == DeckUpload.id)
+        .where(DeckUpload.id == deck_uuid, DeckUpload.founder_id == founder.id)
+    )).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Deck not found")
+    upload, analysis = row
 
     if upload.status == "processing":
         raise HTTPException(status_code=202, detail="Analysis still in progress")
 
-    analysis_result = await db.execute(
-        select(DeckAnalysis).where(DeckAnalysis.deck_id == deck_uuid)
-    )
-    analysis = analysis_result.scalars().first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
 

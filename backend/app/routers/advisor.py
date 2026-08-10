@@ -191,10 +191,23 @@ def _serialize_job(req: AdvisorRequest, messages: list = None, deliverables: lis
 
 
 async def _get_founder_and_advisor_profiles(db: AsyncSession, user_uuid: uuid.UUID):
-    """Returns (founder_profile | None, advisor_profile | None) for a user."""
+    """Returns (founder_profile | None, advisor_profile | None) for a user.
+    Only use this when both are genuinely needed (e.g. a job could be owned by
+    either) — most call sites only need one, see _get_founder_profile /
+    _get_advisor_profile below, which are half the round trips."""
     fp = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_uuid))
     ap = await db.execute(select(AdvisorProfile).where(AdvisorProfile.user_id == user_uuid))
     return fp.scalars().first(), ap.scalars().first()
+
+
+async def _get_founder_profile(db: AsyncSession, user_uuid: uuid.UUID):
+    fp = await db.execute(select(FounderProfile).where(FounderProfile.user_id == user_uuid))
+    return fp.scalars().first()
+
+
+async def _get_advisor_profile(db: AsyncSession, user_uuid: uuid.UUID):
+    ap = await db.execute(select(AdvisorProfile).where(AdvisorProfile.user_id == user_uuid))
+    return ap.scalars().first()
 
 
 # ---------------------------------------------------------------------------
@@ -914,7 +927,7 @@ async def submit_deliverable(
         raise HTTPException(status_code=404, detail="Job not found")
 
     user_uuid = uuid.UUID(current_user["id"])
-    _, advisor = await _get_founder_and_advisor_profiles(db, user_uuid)
+    advisor = await _get_advisor_profile(db, user_uuid)
 
     if not advisor or str(job.advisor_id) != str(advisor.id):
         raise HTTPException(status_code=403, detail="Only the assigned advisor can submit deliverables")
@@ -1003,7 +1016,7 @@ async def accept_deliverable(
         raise HTTPException(status_code=404, detail="Job not found")
 
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder or job.founder_id != founder.id:
         raise HTTPException(status_code=403, detail="Only the founder who owns this job can accept a deliverable")
 
@@ -1051,7 +1064,7 @@ async def request_revision(
         raise HTTPException(status_code=404, detail="Job not found")
 
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder or job.founder_id != founder.id:
         raise HTTPException(status_code=403, detail="Only the founder who owns this job can request a revision")
 
@@ -1066,7 +1079,7 @@ async def request_revision(
     # Notify advisor
     try:
         user_uuid = uuid.UUID(current_user["id"])
-        founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+        founder = await _get_founder_profile(db, user_uuid)
         adv_result = await db.execute(
             select(AdvisorProfile).where(AdvisorProfile.id == job.advisor_id)
         )
@@ -1103,7 +1116,7 @@ async def share_vault_with_advisor(
     If none exists, creates a new one.
     """
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder:
         raise HTTPException(status_code=403, detail="Only founders can share vault files")
 
@@ -1190,7 +1203,7 @@ async def grant_vault_access(
 ):
     """Founder grants an advisor time-limited access to a vault file."""
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder:
         raise HTTPException(status_code=403, detail="Only founders can grant vault access")
 
@@ -1305,7 +1318,7 @@ async def revoke_vault_access(
     db: AsyncSession = Depends(get_db),
 ):
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
 
     result = await db.execute(
         select(VaultAccessGrant).where(VaultAccessGrant.id == grant_id)
@@ -1337,7 +1350,7 @@ async def submit_review(
         raise HTTPException(status_code=400, detail="Rating must be between 1 and 5")
 
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder:
         raise HTTPException(status_code=403, detail="Only founders can submit reviews")
 
@@ -1887,7 +1900,7 @@ async def initialize_payment(
     from app.models.advisor import AdvisorTransaction
 
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder:
         raise HTTPException(status_code=403, detail="Only founders can initiate payments")
 
@@ -1982,7 +1995,7 @@ async def verify_payment(
     from app.models.advisor import AdvisorTransaction
 
     user_uuid = uuid.UUID(current_user["id"])
-    founder, _ = await _get_founder_and_advisor_profiles(db, user_uuid)
+    founder = await _get_founder_profile(db, user_uuid)
     if not founder:
         raise HTTPException(status_code=403, detail="Only founders can verify payments")
 

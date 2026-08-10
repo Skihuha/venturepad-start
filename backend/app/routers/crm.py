@@ -699,6 +699,16 @@ async def get_investor_connections(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid investor listing ID")
 
+    # This is the heaviest CRM endpoint (investor + founder + connections +
+    # advisor scan + cohort peers — 6+ round trips), and connection paths don't
+    # need to be real-time, so the full response is cached briefly. Each round
+    # trip costs ~1.7-1.8s in this environment (see app/database.py).
+    from app.services.cache_service import cache
+    resp_cache_key = f"crm_connections:{current_user['id']}:{investor_listing_id}"
+    cached_response = await cache.get(resp_cache_key)
+    if cached_response is not None:
+        return cached_response
+
     investor = (await db.execute(select(InvestorListing).where(InvestorListing.id == inv_uuid))).scalars().first()
     if not investor:
         raise HTTPException(status_code=404, detail="Investor listing not found")
@@ -732,7 +742,24 @@ async def get_investor_connections(
     requests = requests_res.scalars().all()
     founder_advisor_ids = {r.advisor_id for r in requests}
 
-    advisors = (await db.execute(select(AdvisorProfile))).scalars().all()
+    # Full advisor table scan — advisor profiles change rarely, so this is cached
+    # for 5 minutes rather than re-fetched on every connections lookup. Each round
+    # trip here costs ~1.7-1.8s in this environment (see app/database.py).
+    from types import SimpleNamespace as _SNS
+    cached_advisors = await cache.get("crm_all_advisors")
+    if cached_advisors is not None:
+        advisors = [_SNS(id=uuid.UUID(a["id"]), full_name=a["full_name"], notable_alumni=a["notable_alumni"]) for a in cached_advisors]
+    else:
+        advisor_rows = (await db.execute(select(AdvisorProfile))).scalars().all()
+        advisors = list(advisor_rows)
+        await cache.set(
+            "crm_all_advisors",
+            [
+                {"id": str(a.id), "full_name": a.full_name, "notable_alumni": a.notable_alumni}
+                for a in advisor_rows
+            ],
+            ttl=300,
+        )
     org_target = (investor.organization or "").strip().lower()
     portcos = [p.get("name", "").strip().lower() for p in (investor.portfolio_companies or []) if p.get("name")]
 
@@ -771,16 +798,19 @@ async def get_investor_connections(
     cohort_ids = {m.cohort_id for m in founder_members}
 
     if cohort_ids:
-        peer_members = (await db.execute(
-            select(CohortMember)
-            .where(CohortMember.cohort_id.in_(cohort_ids), CohortMember.user_id != uuid.UUID(current_user["id"]), CohortMember.role == "founder")
+        # Peer cohort members + their founder profiles in one JOIN instead of two
+        # sequential queries.
+        peers = (await db.execute(
+            select(FounderProfile)
+            .join(CohortMember, CohortMember.user_id == FounderProfile.user_id)
+            .where(
+                CohortMember.cohort_id.in_(cohort_ids),
+                CohortMember.user_id != uuid.UUID(current_user["id"]),
+                CohortMember.role == "founder",
+            )
         )).scalars().all()
-        peer_user_ids = {pm.user_id for pm in peer_members}
 
-        if peer_user_ids:
-            peers = (await db.execute(
-                select(FounderProfile).where(FounderProfile.user_id.in_(peer_user_ids))
-            )).scalars().all()
+        if peers:
 
             for peer in peers:
                 peer_startup = (peer.startup_name or "").strip().lower()
@@ -807,7 +837,9 @@ async def get_investor_connections(
     strength_weight = {"strong": 3, "medium": 2, "weak": 1}
     deduped_paths.sort(key=lambda x: strength_weight.get(x["strength"], 0), reverse=True)
 
-    return {"paths": deduped_paths[:10]}
+    response = {"paths": deduped_paths[:10]}
+    await cache.set(resp_cache_key, response, ttl=120)
+    return response
 
 
 @router.post("/investors/{investor_id}/generate-outreach")
