@@ -194,7 +194,7 @@ export function PitchTimeline() {
           <Button
             size="sm"
             className="bg-[hsl(var(--accent))] text-black hover:opacity-90"
-            onClick={() => navigate("/voice")}
+            onClick={() => navigate("/pitch?tab=voice")}
           >
             Record a Pitch
           </Button>

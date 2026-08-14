@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -22,8 +22,6 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const Agent0Page = lazy(() => import("./pages/Agent0Page"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
-const VoicePage = lazy(() => import("./pages/VoicePage"));
-const VideoPage = lazy(() => import("./pages/VideoPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const InvestorsPage = lazy(() => import("./pages/InvestorsPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
@@ -99,8 +97,9 @@ function AppRoutes() {
         <Route path="/deck/build" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
         <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
         <Route path="/pitch" element={<ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute>} />
-        <Route path="/voice" element={<ProtectedRoute allowedRoles={["founder"]}><VoicePage /></ProtectedRoute>} />
-        <Route path="/video" element={<ProtectedRoute allowedRoles={["founder"]}><VideoPage /></ProtectedRoute>} />
+        {/* Voice/video used to be separate pages — now tabs inside Pitch Master. Redirect old links/bookmarks instead of breaking them. */}
+        <Route path="/voice" element={<Navigate to="/pitch?tab=voice" replace />} />
+        <Route path="/video" element={<Navigate to="/pitch?tab=video" replace />} />
         <Route path="/runway" element={<ProtectedRoute allowedRoles={["founder"]}><RunwayCalculatorPage /></ProtectedRoute>} />
         <Route path="/dilution" element={<ProtectedRoute allowedRoles={["founder"]}><DilutionCalculatorPage /></ProtectedRoute>} />
         <Route path="/toolbox" element={<ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute>} />

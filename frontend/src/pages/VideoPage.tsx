@@ -137,7 +137,7 @@ function VideoComingSoon() {
       </div>
       <div className="rounded-xl border bg-card p-4 max-w-md mx-auto text-left space-y-2">
         <p className="text-sm font-semibold">In the meantime, sharpen your delivery with:</p>
-        <a href="/voice" className="flex items-center gap-2 text-sm text-primary hover:underline">
+        <a href="/pitch?tab=voice" className="flex items-center gap-2 text-sm text-primary hover:underline">
           <ArrowRight className="h-4 w-4" /> Voice Coach — practice your pitch audio
         </a>
         <a href="/simulation" className="flex items-center gap-2 text-sm text-primary hover:underline">

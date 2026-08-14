@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import {
   Mic, MicOff, Loader2, Play, Square, CheckCircle, ArrowRight,
   ChevronRight, AlertTriangle, TrendingUp, MessageSquare, Lightbulb,
-  Target, RefreshCw, Download,
+  Target, RefreshCw, Download, AudioWaveform,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -106,7 +106,7 @@ const TONES   = [
 ];
 const DURATIONS = ["30 seconds","60 seconds","2 minutes","5 minutes","10 minutes"];
 
-export default function VoicePage() {
+export default function VoicePage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuthStore();
   const { toast } = useToast();
 
@@ -298,10 +298,12 @@ export default function VoicePage() {
   if (step === "context") {
     return (
       <div className="max-w-2xl mx-auto space-y-6 animate-fade-in">
-        <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Voice Pitch Coach</h1>
-          <p className="text-muted-foreground mt-1">Get brutally honest AI feedback on your vocal delivery and pitch content.</p>
-        </div>
+        {!embedded && (
+          <div>
+            <h1 className="font-sans text-2xl lg:text-3xl font-bold">Voice Pitch Coach</h1>
+            <p className="text-muted-foreground mt-1">Get brutally honest AI feedback on your vocal delivery and pitch content.</p>
+          </div>
+        )}
 
         <Card className="p-6 bg-gradient-to-br from-primary/5 to-transparent border-primary/20 space-y-4">
           <div className="flex items-center gap-3">
