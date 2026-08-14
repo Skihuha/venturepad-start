@@ -117,15 +117,26 @@ async def send_smtp_email(to: str, subject: str, html: str, reply_to: str | None
 
 
 async def send_email(to: str, subject: str, html: str, reply_to: str | None = None) -> bool:
-    if settings.SMTP_USER and settings.SMTP_PASS:
-        success = await send_smtp_email(to, subject, html, reply_to)
-        if success:
-            return True
-        print("[EMAIL] SMTP failed. Falling back to Resend...")
-
-    if not settings.RESEND_API_KEY or settings.RESEND_API_KEY in ("", "placeholder"):
-        print(f"[EMAIL STUB] To: {to} | Subject: {subject}")
+    # Resend first — it's the actively-maintained, properly-configured channel
+    # (verified domain/API key). SMTP was previously tried first despite the
+    # credentials in .env being stale (Gmail rejects them with "Bad
+    # Credentials" on every single send), which meant every email in the app
+    # paid for one guaranteed-failing SMTP round trip before reaching Resend.
+    # SMTP is kept as a fallback in case Resend itself has an outage.
+    if await _send_via_resend(to, subject, html, reply_to):
         return True
+    print("[EMAIL] Resend failed or not configured. Falling back to SMTP...")
+
+    if settings.SMTP_USER and settings.SMTP_PASS:
+        return await send_smtp_email(to, subject, html, reply_to)
+
+    print(f"[EMAIL STUB] To: {to} | Subject: {subject}")
+    return True
+
+
+async def _send_via_resend(to: str, subject: str, html: str, reply_to: str | None = None) -> bool:
+    if not settings.RESEND_API_KEY or settings.RESEND_API_KEY in ("", "placeholder"):
+        return False
     payload: dict = {
         "from": _from(),
         "to": [to],

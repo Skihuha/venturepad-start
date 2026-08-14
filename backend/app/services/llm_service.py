@@ -15,6 +15,63 @@ except ImportError:
     _GEMINI_AVAILABLE = False
 
 
+# ── Circuit breaker ──────────────────────────────────────────────────────────
+# Billing/quota exhaustion (out of credits, rate-limited) doesn't self-resolve
+# within a request's lifetime, so retrying that same provider on every
+# subsequent call just burns a network round trip for a guaranteed failure —
+# this happened for real: every provider being exhausted simultaneously meant
+# every single request paid for 5 doomed HTTP calls before finally erroring.
+# Tripping the circuit skips straight past a known-dead provider, and emails
+# an admin the first time it trips so exhaustion gets noticed immediately
+# instead of being discovered by a user complaint.
+_CIRCUIT_TTL_SECONDS = 300  # 5 min — cheap to re-check after a human could plausibly have topped up credits
+
+_TERMINAL_ERROR_MARKERS = (
+    "credit balance", "insufficient_quota", "insufficient balance",
+    "credit_balance_exhausted", "quota exceeded", "rate_limit_exceeded",
+    "no credits remaining", "exceeded your current quota",
+)
+
+
+def _looks_terminal(error_str: str) -> bool:
+    low = error_str.lower()
+    return any(m in low for m in _TERMINAL_ERROR_MARKERS)
+
+
+async def _circuit_open(provider: str) -> bool:
+    from app.services.cache_service import cache
+    return bool(await cache.get(f"llm_circuit_open:{provider}"))
+
+
+async def _trip_circuit_if_terminal(provider: str, error_str: str) -> None:
+    if not _looks_terminal(error_str):
+        return
+    from app.services.cache_service import cache
+    key = f"llm_circuit_open:{provider}"
+    already_open = bool(await cache.get(key))
+    await cache.set(key, "1", ttl=_CIRCUIT_TTL_SECONDS)
+    if not already_open:
+        print(f"[LLM CIRCUIT] {provider} circuit OPENED for {_CIRCUIT_TTL_SECONDS}s — {error_str[:300]}", flush=True)
+        asyncio.create_task(_alert_admin_circuit_open(provider, error_str))
+
+
+async def _alert_admin_circuit_open(provider: str, error_str: str) -> None:
+    try:
+        admin_email = (settings.RESEND_REPLY_TO_EMAIL or "").strip()
+        if not admin_email:
+            return
+        from app.services.resend_service import send_email
+        await send_email(
+            admin_email,
+            f"[VenturePrep] LLM provider down: {provider}",
+            f"<p><b>{provider}</b> just failed with what looks like a billing/quota error and has "
+            f"been temporarily taken out of the fallback rotation for {_CIRCUIT_TTL_SECONDS // 60} minutes.</p>"
+            f"<p>Error: {error_str[:500]}</p>",
+        )
+    except Exception:
+        pass
+
+
 # ═══════════════════════════════════════════════════════════════════
 # FILE: llm_service.py
 # PURPOSE: Multi-provider LLM wrapper — Claude, Gemini, GPT, DeepSeek, Groq with fallback chain
@@ -87,6 +144,8 @@ class LLMService:
             if not self.anthropic_client:
                 return "Mock Anthropic Response (API Key Not Configured)"
             try:
+                if await _circuit_open("anthropic"):
+                    raise RuntimeError("Anthropic circuit open — known billing/quota exhaustion, skipping the doomed call")
                 response = await self.anthropic_client.messages.create(
                     model=model,
                     max_tokens=max_tokens,
@@ -98,13 +157,15 @@ class LLMService:
                 return response.content[0].text
             except Exception as e:
                 print(f"[LLM FALLBACK] Claude failed or timed out: {e}. Falling back to Groq.", flush=True)
+                await _trip_circuit_if_terminal("anthropic", str(e))
                 # Groq first — fastest inference, cheapest to retry. If it's also
                 # down (rate-limited, quota exhausted, etc.) cascade through the
                 # other configured providers instead of giving up — previously
                 # this branch only ever tried Groq and raised even when Gemini/
                 # DeepSeek/OpenAI keys were configured and available.
                 last_error: Exception = e
-                if self.groq_client:
+
+                if self.groq_client and not await _circuit_open("groq"):
                     api_messages = [{"role": "system", "content": system_prompt}] + messages
                     try:
                         response = await self.groq_client.chat.completions.create(
@@ -115,16 +176,22 @@ class LLMService:
                         return response.choices[0].message.content
                     except Exception as groq_e:
                         print(f"[LLM FALLBACK] Groq also failed: {groq_e}. Falling back to Gemini.", flush=True)
+                        await _trip_circuit_if_terminal("groq", str(groq_e))
                         last_error = groq_e
+                elif self.groq_client:
+                    print("[LLM FALLBACK] Groq circuit open, skipping. Falling back to Gemini.", flush=True)
 
-                if self.gemini_configured:
+                if self.gemini_configured and not await _circuit_open("gemini"):
                     try:
                         return await self._gemini_response(messages, system_prompt, "gemini-1.5-flash", temperature, timeout)
                     except Exception as gemini_e:
                         print(f"[LLM FALLBACK] Gemini also failed: {gemini_e}. Falling back to DeepSeek.", flush=True)
+                        await _trip_circuit_if_terminal("gemini", str(gemini_e))
                         last_error = gemini_e
+                elif self.gemini_configured:
+                    print("[LLM FALLBACK] Gemini circuit open, skipping. Falling back to DeepSeek.", flush=True)
 
-                if self.deepseek_client:
+                if self.deepseek_client and not await _circuit_open("deepseek"):
                     api_messages = [{"role": "system", "content": system_prompt}] + messages
                     try:
                         response = await self.deepseek_client.chat.completions.create(
@@ -135,9 +202,12 @@ class LLMService:
                         return response.choices[0].message.content
                     except Exception as deepseek_e:
                         print(f"[LLM FALLBACK] DeepSeek also failed: {deepseek_e}. Falling back to OpenAI.", flush=True)
+                        await _trip_circuit_if_terminal("deepseek", str(deepseek_e))
                         last_error = deepseek_e
+                elif self.deepseek_client:
+                    print("[LLM FALLBACK] DeepSeek circuit open, skipping. Falling back to OpenAI.", flush=True)
 
-                if self.openai_client:
+                if self.openai_client and not await _circuit_open("openai"):
                     api_messages = [{"role": "system", "content": system_prompt}] + messages
                     try:
                         response = await self.openai_client.chat.completions.create(
@@ -148,7 +218,10 @@ class LLMService:
                         return response.choices[0].message.content
                     except Exception as openai_e:
                         print(f"[LLM FALLBACK] OpenAI also failed: {openai_e}. All providers exhausted.", flush=True)
+                        await _trip_circuit_if_terminal("openai", str(openai_e))
                         last_error = openai_e
+                elif self.openai_client:
+                    print("[LLM FALLBACK] OpenAI circuit open. All providers exhausted or skipped.", flush=True)
 
                 raise last_error
 
@@ -205,23 +278,24 @@ class LLMService:
         if not _GEMINI_AVAILABLE or not self.gemini_configured:
             return "Mock Gemini Response (API Key Not Configured)"
 
-        # Map model alias to real Gemini model name. Google fully retired the
-        # 1.5 series for this API key (confirmed via genai.list_models() —
-        # gemini-1.5-flash/pro 404 with "not found for API version v1beta"),
-        # so every alias below now resolves to a current, non-preview model.
-        # Old callers passing "gemini-1.5-flash" etc. directly still work —
-        # only the resolved target changed.
+        # Map model alias to real Gemini model name. Google retires specific
+        # version numbers fast in this account's timeline — gemini-1.5-flash
+        # was retired, then the gemini-2.0-flash this map was updated to point
+        # at got retired too, within the same session. Pointing at Google's
+        # own "-latest" aliases (confirmed live via a real generate_content
+        # call, not just list_models) means this map shouldn't need another
+        # manual fix on the next deprecation — Google keeps the alias current.
         model_map = {
-            "gemini": "gemini-2.0-flash",
-            "gemini-flash": "gemini-2.0-flash",
-            "gemini-pro": "gemini-2.5-pro",
-            "gemini-1.5-pro": "gemini-2.5-pro",
-            "gemini-1.5-flash": "gemini-2.0-flash",
-            "gemini-2.0-flash": "gemini-2.0-flash",
-            "gemini-2.5-flash": "gemini-2.5-flash",
-            "gemini-2.5-pro": "gemini-2.5-pro",
+            "gemini": "gemini-flash-latest",
+            "gemini-flash": "gemini-flash-latest",
+            "gemini-pro": "gemini-pro-latest",
+            "gemini-1.5-pro": "gemini-pro-latest",
+            "gemini-1.5-flash": "gemini-flash-latest",
+            "gemini-2.0-flash": "gemini-flash-latest",
+            "gemini-2.5-flash": "gemini-flash-latest",
+            "gemini-2.5-pro": "gemini-pro-latest",
         }
-        real_model = model_map.get(model.lower(), "gemini-2.0-flash")
+        real_model = model_map.get(model.lower(), "gemini-flash-latest")
 
         def _sync_call():
             gm = genai.GenerativeModel(
