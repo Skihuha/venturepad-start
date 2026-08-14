@@ -109,7 +109,51 @@ type Step = "context" | "record" | "processing" | "report";
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+// ─── Coming Soon gate ─────────────────────────────────────────────────────────
+// Video Review is intentionally gated: the previous version scored transcripts
+// that were never actually extracted from the video (the upload endpoint
+// discarded the file), so its feedback was not grounded in the recording.
+// Rather than ship analysis we can't stand behind, the feature is paused until
+// the real pipeline (stored upload → audio extraction → transcription → visual
+// analysis) is built. The full page component below is preserved for that work.
+const VIDEO_REVIEW_ENABLED = false;
+
+function VideoComingSoon() {
+  return (
+    <div className="max-w-2xl mx-auto py-16 px-4 text-center space-y-6">
+      <div className="mx-auto w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+        <Video className="h-8 w-8 text-primary" />
+      </div>
+      <div className="space-y-2">
+        <div className="inline-block text-[11px] font-bold uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full">
+          Coming Soon
+        </div>
+        <h1 className="text-2xl font-bold">Video Pitch Review</h1>
+        <p className="text-muted-foreground leading-relaxed max-w-md mx-auto">
+          We're rebuilding video analysis from the ground up — real delivery scoring
+          from your actual recording, including presence, pacing, and on-camera
+          confidence. It will be worth the wait.
+        </p>
+      </div>
+      <div className="rounded-xl border bg-card p-4 max-w-md mx-auto text-left space-y-2">
+        <p className="text-sm font-semibold">In the meantime, sharpen your delivery with:</p>
+        <a href="/voice" className="flex items-center gap-2 text-sm text-primary hover:underline">
+          <ArrowRight className="h-4 w-4" /> Voice Coach — practice your pitch audio
+        </a>
+        <a href="/simulation" className="flex items-center gap-2 text-sm text-primary hover:underline">
+          <ArrowRight className="h-4 w-4" /> Investor Simulation — live Q&amp;A under pressure
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function VideoPage() {
+  if (!VIDEO_REVIEW_ENABLED) return <VideoComingSoon />;
+  return <VideoPageInner />;
+}
+
+function VideoPageInner() {
   const { user } = useAuthStore();
   const { toast } = useToast();
 

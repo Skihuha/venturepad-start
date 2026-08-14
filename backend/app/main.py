@@ -290,9 +290,12 @@ async def _log_unhandled_error_for_admin(request: Request, exc: Exception):
 async def global_exception_handler(request: Request, exc: Exception):
     print(f"[GLOBAL ERROR] {str(exc)}")
     asyncio.create_task(_log_unhandled_error_for_admin(request, exc))
+    # Generic message only — str(exc) can leak connection strings, file paths,
+    # and SQL fragments. The full detail still reaches admins via the
+    # error-log capture above.
     response = JSONResponse(
         status_code=500,
-        content={"detail": f"Internal Server Error: {str(exc)}"},
+        content={"detail": "Internal Server Error"},
     )
     origin = request.headers.get("origin")
     if _origin_allowed(origin):

@@ -55,6 +55,26 @@ class VoiceSession(Base):
     deep_analysis = Column(JSONB, nullable=True)   # full content analysis result
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
+class SavedPitchScript(Base):
+    """Named pitch-context presets a founder saves for reuse before Voice/Sim
+    sessions. Previously an in-memory dict on the voice router — lost on every
+    deploy/restart and inconsistent across instances."""
+    __tablename__ = "saved_pitch_scripts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name = Column(String, nullable=False)
+    startup_name = Column(String, nullable=True)
+    sector = Column(String, nullable=True)
+    stage = Column(String, nullable=True)
+    target_raise_usd = Column(String, nullable=True)
+    traction_summary = Column(String, nullable=True)
+    investor_persona = Column(String, nullable=True)
+    hardest_objection = Column(String, nullable=True)
+    feedback_tone = Column(String, default="balanced")
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
 class VideoSession(Base):
     __tablename__ = "video_sessions"
 

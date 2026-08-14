@@ -56,12 +56,27 @@ async def _get_supabase_jwks() -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 _DECODE_OPTIONS = {
-    "verify_aud": False,
-    "verify_iss": False,
+    # Supabase user tokens always carry aud="authenticated" and
+    # iss="<project-url>/auth/v1" — verifying both stops any structurally
+    # valid JWT signed for a different purpose (or a different Supabase
+    # project sharing a leaked secret) from authenticating here.
+    "verify_aud": True,
+    "verify_iss": True,
     "verify_iat": False,
     "verify_exp": True,
     "verify_nbf": False,
+    # verify_* alone only checks claims that are PRESENT — a token minted
+    # without aud/iss would sail through. require_* closes that hole.
+    "require_aud": True,
+    "require_iss": True,
+    "require_exp": True,
 }
+
+_EXPECTED_AUDIENCE = "authenticated"
+
+
+def _expected_issuer() -> str:
+    return f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1"
 
 
 def _decode_hs256(token: str) -> dict:
@@ -74,7 +89,10 @@ def _decode_hs256(token: str) -> dict:
     key — so never call this for asymmetric tokens.
     """
     secret = settings.SUPABASE_JWT_SECRET
-    return jwt.decode(token, secret, algorithms=["HS256"], options=_DECODE_OPTIONS)
+    return jwt.decode(
+        token, secret, algorithms=["HS256"], options=_DECODE_OPTIONS,
+        audience=_EXPECTED_AUDIENCE, issuer=_expected_issuer(),
+    )
 
 
 async def _decode_jwks(token: str, alg: str, kid: str | None) -> dict:
@@ -87,7 +105,10 @@ async def _decode_jwks(token: str, alg: str, kid: str | None) -> dict:
         raise JWTError(f"No JWK found for kid={kid}")
     jwk_obj = construct(jwk_key, algorithm=alg)
     pem = jwk_obj.public_key().to_pem()
-    return jwt.decode(token, pem, algorithms=[alg], options=_DECODE_OPTIONS)
+    return jwt.decode(
+        token, pem, algorithms=[alg], options=_DECODE_OPTIONS,
+        audience=_EXPECTED_AUDIENCE, issuer=_expected_issuer(),
+    )
 
 
 # ---------------------------------------------------------------------------

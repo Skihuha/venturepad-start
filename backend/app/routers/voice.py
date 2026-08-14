@@ -5,11 +5,10 @@ from sqlalchemy.future import select
 import uuid
 from typing import Optional, List
 from pydantic import BaseModel
-from datetime import datetime
 
 from app.database import get_db
 from app.auth import get_current_user
-from app.models.sessions import VoiceSession
+from app.models.sessions import VoiceSession, SavedPitchScript
 from app.models.users import FounderProfile
 from app.schemas.sessions import VoiceSessionSchema
 from app.services.stt_service import stt_service
@@ -18,10 +17,6 @@ from app.tasks.report_tasks import generate_voice_report_task, async_generate_vo
 from app.routers.credits import deduct_credits
 
 router = APIRouter()
-
-# ── In-memory scripts store (lightweight; no extra DB migration needed) ──────
-# Scripts are stored in a dict keyed by founder_id → list of script dicts.
-_scripts_store: dict = {}
 
 
 async def _get_owned_voice_session(session_id: str, current_user: dict, db: AsyncSession) -> VoiceSession:
@@ -225,37 +220,56 @@ class SaveScriptRequest(BaseModel):
     feedback_tone: Optional[str] = "balanced"
 
 
+def _serialize_script(s: SavedPitchScript) -> dict:
+    return {
+        "id": str(s.id),
+        "name": s.name,
+        "startup_name": s.startup_name,
+        "sector": s.sector,
+        "stage": s.stage,
+        "target_raise_usd": s.target_raise_usd,
+        "traction_summary": s.traction_summary,
+        "investor_persona": s.investor_persona,
+        "hardest_objection": s.hardest_objection,
+        "feedback_tone": s.feedback_tone,
+        "created_at": s.created_at.isoformat() if s.created_at else None,
+    }
+
+
 @router.post("/scripts")
 async def save_pitch_script(
     body: SaveScriptRequest,
     current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """Save a named pitch context preset."""
-    user_id = current_user.get("id")
-    if user_id not in _scripts_store:
-        _scripts_store[user_id] = []
-
-    script = {
-        "id": str(uuid.uuid4()),
-        "name": body.name,
-        "startup_name": body.startup_name,
-        "sector": body.sector,
-        "stage": body.stage,
-        "target_raise_usd": body.target_raise_usd,
-        "traction_summary": body.traction_summary,
-        "investor_persona": body.investor_persona,
-        "hardest_objection": body.hardest_objection,
-        "feedback_tone": body.feedback_tone,
-        "created_at": datetime.utcnow().isoformat(),
-    }
-    _scripts_store[user_id].append(script)
-    return script
+    script = SavedPitchScript(
+        user_id=uuid.UUID(current_user.get("id")),
+        name=body.name,
+        startup_name=body.startup_name,
+        sector=body.sector,
+        stage=body.stage,
+        target_raise_usd=body.target_raise_usd,
+        traction_summary=body.traction_summary,
+        investor_persona=body.investor_persona,
+        hardest_objection=body.hardest_objection,
+        feedback_tone=body.feedback_tone,
+    )
+    db.add(script)
+    await db.commit()
+    await db.refresh(script)
+    return _serialize_script(script)
 
 
 @router.get("/scripts")
 async def list_pitch_scripts(
     current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     """List all saved pitch context presets."""
-    user_id = current_user.get("id")
-    return _scripts_store.get(user_id, [])
+    result = await db.execute(
+        select(SavedPitchScript)
+        .where(SavedPitchScript.user_id == uuid.UUID(current_user.get("id")))
+        .order_by(SavedPitchScript.created_at.desc())
+    )
+    return [_serialize_script(s) for s in result.scalars().all()]

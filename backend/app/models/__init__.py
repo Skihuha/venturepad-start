@@ -3,7 +3,7 @@ from .investor_application import InvestorApplication
 from .reference import ReferenceTag, PromptCategory
 from .agent0 import Agent0Session, Agent0Answer, Agent0Report
 from .decks import DeckUpload, DeckAnalysis, DeckBuildSession
-from .sessions import SimulationSession, SimulationTurn, VoiceSession, VideoSession
+from .sessions import SimulationSession, SimulationTurn, VoiceSession, VideoSession, SavedPitchScript
 from .listings import InvestorListing, ListingSector, ListingGeography, ScrapeJob, ListingQueue
 from .advisor import AdvisorRequest, AdvisorMessage, AdvisorDeliverable, AdvisorTransaction, AdvisorReassignment, AdvisorReview
 from .prompts import Prompt, PromptSession, PromptQueue, PromptScrapeJob
@@ -35,7 +35,7 @@ __all__ = [
     "ReferenceTag", "PromptCategory",
     "Agent0Session", "Agent0Answer", "Agent0Report",
     "DeckUpload", "DeckAnalysis", "DeckBuildSession",
-    "SimulationSession", "SimulationTurn", "VoiceSession", "VideoSession",
+    "SimulationSession", "SimulationTurn", "VoiceSession", "VideoSession", "SavedPitchScript",
     "InvestorListing", "ListingSector", "ListingGeography", "ScrapeJob", "ListingQueue",
     "AdvisorRequest", "AdvisorMessage", "AdvisorDeliverable", "AdvisorTransaction",
     "AdvisorReassignment", "AdvisorReview",
