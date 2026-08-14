@@ -74,3 +74,58 @@ jobs:
 
       - name: Build (this is what actually has to succeed for deploys to work)
         run: npm run build
+
+  # ── CD: deploy the backend, gated on CI passing ─────────────────────────────
+  # Render's own autoDeploy is OFF (see repo notes) — it used to react to the
+  # git push directly, completely independent of this workflow. That meant a
+  # commit could fail CI here and still auto-deploy to production, because
+  # the two systems never talked to each other. This job is what actually
+  # deploys now, and it only runs after `backend` succeeds, so a broken
+  # commit can no longer reach production through this path.
+  deploy-backend:
+    needs: backend
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        id: trigger
+        run: |
+          RESPONSE=$(curl -s -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID }}/deploys" \
+            -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+            -H "Content-Type: application/json")
+          echo "$RESPONSE"
+          DEPLOY_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+          echo "deploy_id=$DEPLOY_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for deploy to finish
+        run: |
+          DEPLOY_ID="${{ steps.trigger.outputs.deploy_id }}"
+          for i in $(seq 1 60); do
+            STATUS=$(curl -s "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID }}/deploys/$DEPLOY_ID" \
+              -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")
+            echo "deploy status: $STATUS"
+            if [ "$STATUS" = "live" ]; then
+              exit 0
+            fi
+            if [ "$STATUS" = "build_failed" ] || [ "$STATUS" = "update_failed" ] || [ "$STATUS" = "canceled" ] || [ "$STATUS" = "deactivated" ]; then
+              echo "::error::Render deploy failed with status $STATUS"
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "::error::Timed out waiting for Render deploy to go live"
+          exit 1
+
+      - name: Smoke test — confirm the deployed instance actually responds
+        run: |
+          for i in $(seq 1 10); do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" https://ventureprep-v.onrender.com/health)
+            if [ "$CODE" = "200" ]; then
+              echo "Health check passed"
+              exit 0
+            fi
+            echo "Health check returned $CODE, retrying..."
+            sleep 5
+          done
+          echo "::error::Deployed instance did not pass the post-deploy health check"
+          exit 1
