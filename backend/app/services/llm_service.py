@@ -52,7 +52,12 @@ async def _trip_circuit_if_terminal(provider: str, error_str: str) -> None:
     await cache.set(key, "1", ttl=_CIRCUIT_TTL_SECONDS)
     if not already_open:
         print(f"[LLM CIRCUIT] {provider} circuit OPENED for {_CIRCUIT_TTL_SECONDS}s — {error_str[:300]}", flush=True)
-        asyncio.create_task(_alert_admin_circuit_open(provider, error_str))
+        # Admin email alert disabled for now — with every provider currently
+        # out of credits, this fires once per provider per 5-minute window,
+        # which is just noise until at least one provider gets funded. The
+        # skip-known-dead-provider behavior above (the actual latency win)
+        # stays active either way. Re-enable by uncommenting the line below.
+        # asyncio.create_task(_alert_admin_circuit_open(provider, error_str))
 
 
 async def _alert_admin_circuit_open(provider: str, error_str: str) -> None:
