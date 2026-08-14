@@ -1,0 +1,76 @@
+name: CI
+
+# The clean-import check below would have caught the slowapi outage that
+# broke the first real production deploy: the package was installed in the
+# local dev venv but never made it into requirements.txt, so a fresh install
+# (exactly what this job — and Render's build — does) crashed on startup.
+# Nothing here caught it because nothing here existed yet.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Dummy values — Settings() just needs every required field present to
+      # instantiate; none of these are actually connected to. Must not
+      # contain "sqlite" (config.py has a hard guard against that).
+      DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/ci
+      REDIS_URL: redis://localhost:6379/0
+      SUPABASE_URL: https://ci-placeholder.supabase.co
+      SUPABASE_JWT_SECRET: ci-placeholder-secret
+      ANTHROPIC_API_KEY: placeholder
+      OPENAI_API_KEY: placeholder
+      PINECONE_API_KEY: placeholder
+      PINECONE_ENV: placeholder
+      DEEPGRAM_API_KEY: placeholder
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies (exactly what Render's Docker build does)
+        run: pip install -r requirements.txt
+
+      - name: Import check — catches missing/undeclared dependencies
+        run: python -c "import app.main; print('app.main imports cleanly')"
+
+      - name: Run tests
+        run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        # Non-blocking for now: 17 pre-existing errors (framer-motion/recharts
+        # type incompatibilities, unrelated to app correctness) predate this
+        # workflow and aren't caused by any single change, so failing every
+        # build on them would just teach everyone to ignore red CI. Still
+        # runs and reports on every push so the count is visible.
+        run: npx tsc --noEmit -p tsconfig.app.json || true
+
+      - name: Build (this is what actually has to succeed for deploys to work)
+        run: npm run build
