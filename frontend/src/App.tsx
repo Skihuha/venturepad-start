@@ -5,10 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppLayout } from "@/components/layout/AppLayout";
-import Index from "./pages/Index";
-import ProductsPage from "./pages/ProductsPage";
 import NotFound from "./pages/NotFound";
-import AuthPage from "./pages/AuthPage";
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
@@ -18,6 +15,9 @@ import { PublicLayout } from "@/components/layout/PublicLayout";
 import { useAnalytics } from "@/hooks/use-analytics";
 
 // Lazy-loaded module pages
+const Index = lazy(() => import("./pages/Index"));
+const ProductsPage = lazy(() => import("./pages/ProductsPage"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const Agent0Page = lazy(() => import("./pages/Agent0Page"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
@@ -325,7 +325,11 @@ const App = () => {
           <GlobalTracking />
           <Routes>
             {/* Public routes — no layout */}
-            <Route path="/" element={<Index />} />
+            <Route path="/" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Index />
+              </Suspense>
+            } />
             <Route path="/events" element={
               <PublicLayout>
                 <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading events...</div>}>
@@ -333,8 +337,16 @@ const App = () => {
                 </Suspense>
               </PublicLayout>
             } />
-            <Route path="/products" element={<ProductsPage />} />
-            <Route path="/login" element={<AuthPage />} />
+            <Route path="/products" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <ProductsPage />
+              </Suspense>
+            } />
+            <Route path="/login" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <AuthPage />
+              </Suspense>
+            } />
             {/* OAuth callback — must be public, no layout, no ProtectedRoute */}
             <Route path="/auth/callback" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Completing sign-in…</div>}>

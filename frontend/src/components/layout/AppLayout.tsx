@@ -21,7 +21,9 @@ import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
 import { useTourStore } from "@/stores/tour-store";
-import { WovenCanvas } from "@/components/ui/woven-light-hero";
+const WovenCanvas = React.lazy(() =>
+  import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas }))
+);
 import { useIdleLogout } from "@/hooks/use-idle-logout";
 
 import { 
@@ -467,7 +469,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           
           {/* Global Background Effect */}
           <div className="fixed inset-0 z-0 pointer-events-none opacity-20">
-            <WovenCanvas />
+            <React.Suspense fallback={null}>
+              <WovenCanvas />
+            </React.Suspense>
           </div>
 
           {/* ── SECTION: Sidebar Layout Render ─────────────────────────────────── */}
