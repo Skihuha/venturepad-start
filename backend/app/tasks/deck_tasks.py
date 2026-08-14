@@ -449,6 +449,13 @@ async def _analyse_single_slide(
     layout_desc = slide_info.get("layout_description") or slide_info.get("extracted_text", "")
     thumbnail_path = slide_info.get("thumbnail_path")
 
+    # Self-heal: local disk is ephemeral — if this call is running after a
+    # restart (or in a different process than the one that rendered the
+    # thumbnail), pull it back from durable storage first.
+    if thumbnail_path and not os.path.exists(thumbnail_path):
+        from app.services import storage_service
+        await storage_service.ensure_local_copy(thumbnail_path, f"deck-thumbs/{upload_id}/slide_{slide_num}.png")
+
     # -- Build message - vision preferred, text-only fallback -----------------
     vision_used = False
     user_message: dict
@@ -795,11 +802,31 @@ async def _run_analysis(upload_uuid: uuid.UUID, upload_id: str, db_factory):
     # PyMuPDF is synchronous and can take several seconds for large decks.
     # Running it outside the DB session avoids blocking the event loop while
     # holding a database connection.
+    from app.services import storage_service
+    # Self-heal: local disk is ephemeral (wiped on redeploy/restart) — if the
+    # upload endpoint's write didn't survive to this point, pull the durable
+    # copy back from Supabase Storage before falling back to placeholders.
+    await storage_service.ensure_local_copy(file_path, f"decks/{upload_id}.pdf")
     try:
         if os.path.exists(file_path):
             print(f"[DECK] Extracting PDF: {file_path}", flush=True)
             _, page_count, slides_list = _extract_pdf_slides(file_path)
             print(f"[DECK] Extracted {len(slides_list)} slides", flush=True)
+
+            # Push each rendered thumbnail to durable storage too — same
+            # ephemeral-disk problem as the source PDF. Local thumbnail_path
+            # is left as the primary field (fast in-process reads keep
+            # working unchanged); the storage copy is what the thumbnail
+            # route and Claude-vision read self-heal from after a restart.
+            for slide in slides_list:
+                local_thumb = slide.get("thumbnail_path")
+                if local_thumb and os.path.exists(local_thumb):
+                    with open(local_thumb, "rb") as tf:
+                        thumb_bytes = tf.read()
+                    await storage_service.upload_bytes(
+                        f"deck-thumbs/{upload_id}/slide_{slide['slide_number']}.png",
+                        thumb_bytes, "image/png",
+                    )
         else:
             print(f"[DECK] PDF not found at '{file_path}' - using structural fallback", flush=True)
             slides_list = []
@@ -1676,6 +1703,11 @@ async def async_export_deck(session_id: str):
             file_path = f"exports/{session_id}.pptx"
             with open(file_path, "wb") as f:
                 f.write(pptx_bytes)
+            from app.services import storage_service
+            await storage_service.upload_bytes(
+                f"deck-exports/{session_id}.pptx", pptx_bytes,
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            )
             db_session.export_url = f"/{file_path}"
             db_session.status = "exported"
             meta = dict(db_session.meta or {})
@@ -1778,6 +1810,12 @@ async def async_export_deck(session_id: str):
         os.makedirs("exports", exist_ok=True)
         file_path = f"exports/{session_id}.pptx"
         prs.save(file_path)
+        from app.services import storage_service
+        with open(file_path, "rb") as f:
+            await storage_service.upload_bytes(
+                f"deck-exports/{session_id}.pptx", f.read(),
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            )
 
         db_session.export_url = f"/{file_path}"
         db_session.status = "exported"

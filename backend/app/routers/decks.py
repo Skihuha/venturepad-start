@@ -225,10 +225,15 @@ async def upload_deck(
 
     upload_id = uuid.uuid4()
 
-    # Save file to uploads directory
+    # Save file to uploads directory (fast local read for the analysis task
+    # that runs moments later) and durably to Supabase Storage — local disk
+    # is ephemeral on Render/most PaaS hosts and is wiped on every deploy;
+    # storage is the source of truth that survives restarts.
     file_path = os.path.join(UPLOADS_DIR, f"{upload_id}.pdf")
     with open(file_path, "wb") as f:
         f.write(contents)
+    from app.services import storage_service
+    await storage_service.upload_bytes(f"decks/{upload_id}.pdf", contents, "application/pdf")
 
     new_upload = DeckUpload(
         id=upload_id,
@@ -533,8 +538,18 @@ async def delete_deck(
     deck = result.scalars().first()
     if not deck:
         raise HTTPException(status_code=404, detail="Deck not found")
+
+    slide_count = deck.slide_count or 0
     await db.delete(deck)
     await db.commit()
+
+    # Clean up the durable copies too, not just the DB row — otherwise storage
+    # accumulates orphaned PDFs/thumbnails forever.
+    from app.services import storage_service
+    await storage_service.delete_object(f"decks/{deck_id}.pdf")
+    for slide_num in range(1, slide_count + 1):
+        await storage_service.delete_object(f"deck-thumbs/{deck_id}/slide_{slide_num}.png")
+
     return {"message": "Deck deleted"}
 
 
@@ -559,7 +574,12 @@ async def get_slide_thumbnail(deck_id: str, slide_num: int):
     thumb_path = os.path.join(f"{upload_base}_thumbs", f"slide_{slide_num}.png")
 
     if not os.path.exists(thumb_path):
-        raise HTTPException(status_code=404, detail="Thumbnail not available — re-upload the deck")
+        # Self-heal from durable storage — local disk doesn't survive a
+        # redeploy/restart, but Supabase Storage does.
+        from app.services import storage_service
+        healed = await storage_service.ensure_local_copy(thumb_path, f"deck-thumbs/{deck_id}/slide_{slide_num}.png")
+        if not healed:
+            raise HTTPException(status_code=404, detail="Thumbnail not available — re-upload the deck")
 
     return FileResponse(
         thumb_path,
@@ -795,7 +815,10 @@ async def download_deck(
 
     file_path = session.export_url.lstrip("/")
     if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="Export file not found on disk")
+        from app.services import storage_service
+        healed = await storage_service.ensure_local_copy(file_path, f"deck-exports/{build_id}.pptx")
+        if not healed:
+            raise HTTPException(status_code=404, detail="Export file not found — try exporting again")
 
     return FileResponse(
         file_path,

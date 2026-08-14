@@ -221,8 +221,13 @@ async def upload_vault_file(
     filename = f"{file_id}{ext}"
     file_path = os.path.join(UPLOADS_DIR, filename)
 
+    file_bytes = await file.read()
     with open(file_path, "wb") as f:
-        f.write(await file.read())
+        f.write(file_bytes)
+
+    # Durable copy — local disk is ephemeral (wiped on redeploy/restart).
+    from app.services import storage_service
+    await storage_service.upload_bytes(f"vault/{filename}", file_bytes, file.content_type or "application/octet-stream")
 
     new_file = VaultFile(
         id=file_id,
@@ -327,7 +332,12 @@ async def extract_file_intelligence(
     founder, vault_file = row
 
     if not os.path.exists(vault_file.file_url):
-        raise HTTPException(status_code=410, detail="File no longer exists on disk")
+        from app.services import storage_service
+        healed = await storage_service.ensure_local_copy(
+            vault_file.file_url, f"vault/{os.path.basename(vault_file.file_url)}",
+        )
+        if not healed:
+            raise HTTPException(status_code=410, detail="File no longer exists")
 
     # 1. Extract text from file
     raw_text = _extract_text_from_file(vault_file.file_url, vault_file.file_type or "")
@@ -438,6 +448,8 @@ async def delete_vault_file(
 
     if os.path.exists(vault_file.file_url):
         os.remove(vault_file.file_url)
+    from app.services import storage_service
+    await storage_service.delete_object(f"vault/{os.path.basename(vault_file.file_url)}")
 
     await db.delete(vault_file)
     await db.commit()
