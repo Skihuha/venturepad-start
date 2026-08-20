@@ -338,6 +338,68 @@ async def list_approved_advisors(
 
 
 # ---------------------------------------------------------------------------
+# Report Cross-Sell — Advisor Recommendations (J5/J7/J8)
+# ---------------------------------------------------------------------------
+
+# Report surfaces don't share vocabulary with advisor expertise tags, so each
+# context maps to the expertise strings that are actually useful for it.
+CONTEXT_KEYWORDS = {
+    "deck": ["Pitch Decks", "Fundraising Strategy", "Financial Modeling", "Due Diligence", "Series A Prep", "Investor Relations"],
+    "voice": ["Pitch Decks", "Investor Relations", "Fundraising Strategy"],
+    "video": ["Pitch Decks", "Investor Relations", "Fundraising Strategy"],
+    "simulation": ["Fundraising Strategy", "Investor Relations", "Due Diligence", "Series A Prep"],
+    "agent0": ["Product Strategy", "Go-To-Market", "Fundraising Strategy"],
+}
+
+
+def _keyword_overlap(expertise: list, keywords: list) -> int:
+    hay = " ".join(str(e).lower() for e in (expertise or []))
+    return sum(1 for kw in keywords if kw.lower() in hay)
+
+
+@router.get("/recommendations")
+async def get_advisor_recommendations(
+    context: str,
+    limit: int = 3,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    keywords = CONTEXT_KEYWORDS.get(context.lower())
+    if not keywords:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown context '{context}'. Expected one of: {list(CONTEXT_KEYWORDS)}",
+        )
+
+    directory = await list_approved_advisors(db=db)
+    advisors = directory["advisors"]
+
+    # Soft velvet-rope: hide advisors whose min_founder_score exceeds this founder's
+    # real readiness score, but never let the filter empty the result set.
+    founder_score = None
+    try:
+        from app.routers.dashboard import get_readiness_score
+        readiness = await get_readiness_score(current_user=current_user, db=db)
+        founder_score = readiness.get("overall") if isinstance(readiness, dict) else None
+    except Exception:
+        founder_score = None
+
+    scored = [(_keyword_overlap(a.get("expertise") or a.get("expertise_areas"), keywords), a) for a in advisors]
+    scored = [(s, a) for s, a in scored if s > 0]
+    if not scored:
+        scored = [(0, a) for a in advisors if a.get("verified")]
+
+    def eligible(a):
+        return founder_score is None or (a.get("min_founder_score") or 0) <= founder_score
+
+    gated = [(s, a) for s, a in scored if eligible(a)]
+    pool = gated if gated else scored
+    pool.sort(key=lambda pair: (pair[0], pair[1].get("avg_rating") or pair[1].get("rating") or 0), reverse=True)
+
+    return {"context": context, "advisors": [a for _, a in pool[:limit]]}
+
+
+# ---------------------------------------------------------------------------
 # Request / body schemas
 # ---------------------------------------------------------------------------
 

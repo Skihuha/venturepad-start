@@ -20,6 +20,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
+import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -756,6 +757,8 @@ export default function DeckReviewPage() {
             )}
           </Card>
         )}
+
+        {analysis && !isAnalyzing && <AdvisorCrossSell context="deck" />}
 
         {/* ── Fix progress bar ────────────────────────────────────────────── */}
         {totalFixes > 0 && (

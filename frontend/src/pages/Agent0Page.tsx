@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { HowToButton } from "@/components/ui/HowToButton";
+import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
 
 // ═══════════════════════════════════════════════════════════════════
 // FILE: Agent0Page.tsx
@@ -568,6 +569,12 @@ ${(report.investor_lens || report.investor_match) ? `<div class="section-title">
               <Users className="h-4 w-4" /> Browse Matched Investors
             </Button>
           )}
+        </div>
+      )}
+
+      {isLoggedIn && (
+        <div className="pt-10">
+          <AdvisorCrossSell context="agent0" />
         </div>
       )}
 

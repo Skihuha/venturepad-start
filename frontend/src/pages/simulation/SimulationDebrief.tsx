@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ScoreGauge } from "./SimulationHelpers";
+import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
 
 // ── SECTION: Props Interface ──────────────────────────────────────────────────
 interface SimulationDebriefProps {
@@ -280,6 +281,8 @@ export default function SimulationDebrief({ session, report, onReset }: Simulati
           </div>
         </Card>
       )}
+
+      <AdvisorCrossSell context="simulation" />
 
       {/* CTAs */}
       <div className="flex flex-col sm:flex-row gap-3 pt-2">

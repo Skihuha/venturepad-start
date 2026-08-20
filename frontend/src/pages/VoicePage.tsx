@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
+import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -785,6 +786,8 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
             <p className="text-sm leading-relaxed font-medium">{deepReport.investor_perspective}</p>
           </Card>
         )}
+
+        <AdvisorCrossSell context="voice" />
 
         {/* Actions */}
         <div className="flex gap-3">
