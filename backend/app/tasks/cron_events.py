@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 import json
@@ -36,7 +37,7 @@ async def fetch_luma_nairobi_events():
                 href = r.get('href')
                 if href and "lu.ma" in href and "lu.ma/u/" not in href:
                     links.append(href)
-            
+
             # Now visit each link to get details
             for link in set(links[:5]): # limit to 5 for v1 to avoid blocks
                 # follow duckduckgo redirect
@@ -44,7 +45,18 @@ async def fetch_luma_nairobi_events():
                 if "uddg=" in link:
                     from urllib.parse import unquote
                     actual_link = unquote(link.split("uddg=")[1].split("&")[0])
-                
+
+                # Re-validate the *actual* navigation target, not just the
+                # pre-redirect href checked above -- the earlier substring
+                # check ran against the DuckDuckGo wrapper URL, not the real
+                # destination this unwraps to. A proper host check (not
+                # substring, which "evil.com/lu.ma-fake" would pass) on the
+                # real target before the headless browser navigates there.
+                host = urlparse(actual_link).netloc.lower()
+                if host != "lu.ma" and not host.endswith(".lu.ma"):
+                    logger.warning(f"Skipping non-lu.ma link after redirect unwrap: {actual_link}")
+                    continue
+
                 try:
                     await page.goto(actual_link, timeout=20000)
                     # wait for content to render

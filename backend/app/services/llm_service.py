@@ -177,6 +177,7 @@ class LLMService:
                             model="llama-3.3-70b-versatile",
                             messages=api_messages,
                             temperature=temperature,
+                            timeout=timeout,
                         )
                         return response.choices[0].message.content
                     except Exception as groq_e:
@@ -203,6 +204,7 @@ class LLMService:
                             model="deepseek-chat",
                             messages=api_messages,
                             temperature=temperature,
+                            timeout=timeout,
                         )
                         return response.choices[0].message.content
                     except Exception as deepseek_e:
@@ -219,6 +221,7 @@ class LLMService:
                             model="gpt-4o",
                             messages=api_messages,
                             temperature=temperature,
+                            timeout=timeout,
                         )
                         return response.choices[0].message.content
                     except Exception as openai_e:
@@ -240,6 +243,7 @@ class LLMService:
                 model=model,
                 messages=api_messages,
                 temperature=temperature,
+                timeout=timeout,
             )
             return response.choices[0].message.content
 
@@ -267,6 +271,7 @@ class LLMService:
             model=model,
             messages=api_messages,
             temperature=temperature,
+            timeout=timeout,
         )
         return response.choices[0].message.content
 

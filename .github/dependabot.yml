@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # Backend (pip) — matches backend/requirements.txt
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  # Frontend (npm) — matches frontend/package.json + package-lock.json.
+  # This is the exact class of bug (a lockfile that only recorded the
+  # Windows-specific rolldown binding, breaking Linux builds) that a human
+  # caught by hand this session — Dependabot would have opened a PR
+  # flagging the drift automatically.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  # GitHub Actions — keeps actions/checkout, actions/setup-python, etc.
+  # pinned to current versions instead of quietly drifting.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
