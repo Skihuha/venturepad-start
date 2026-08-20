@@ -238,8 +238,30 @@ async def apply_to_be_advisor(
         existing = await db.execute(
             select(AdvisorApplication).where(AdvisorApplication.user_id == user_id)
         )
-        if existing.scalars().first():
-            raise HTTPException(status_code=400, detail="You have already submitted an application.")
+        existing_app = existing.scalars().first()
+        if existing_app:
+            if existing_app.status in ("pending", "approved"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"You already have a{'n' if existing_app.status == 'approved' else ''} {existing_app.status} application.",
+                )
+            # status == "rejected" — resubmission. Reuse the row rather than
+            # blocking forever; reset it back into the review queue.
+            existing_app.full_name = application.full_name
+            existing_app.bio = application.bio
+            existing_app.linkedin_url = application.linkedin_url
+            existing_app.portfolio_url = application.portfolio_url
+            existing_app.expertise_areas = application.expertise_areas
+            existing_app.sector_focus = application.sector_focus
+            existing_app.years_experience = application.years_experience
+            existing_app.geography = application.geography
+            existing_app.why_join = application.why_join
+            existing_app.status = "pending"
+            existing_app.rejection_reason = None
+            existing_app.reviewed_by = None
+            existing_app.reviewed_at = None
+            await db.commit()
+            return {"message": "Application resubmitted.", "application_id": str(existing_app.id)}
 
     app_id = uuid.uuid4()
     new_app = AdvisorApplication(

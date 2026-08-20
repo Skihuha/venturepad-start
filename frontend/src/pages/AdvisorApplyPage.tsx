@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { UserCheck, Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Zap } from "lucide-react";
+import { UserCheck, Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Zap, Clock, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,8 @@ import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
+
+type ApplicationStatus = "not_applied" | "pending" | "approved" | "rejected";
 
 const EXPERTISE_OPTIONS = [
   "Pitch Decks", "Financial Modeling", "B2B SaaS", "Go-To-Market",
@@ -64,6 +66,26 @@ export default function AdvisorApplyPage() {
   const [submitted, setSubmitted] = useState(false);
   const { toast } = useToast();
   const userEmail = useAuthStore((s) => s.user?.email);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  const [checkingStatus, setCheckingStatus] = useState(true);
+  const [existingStatus, setExistingStatus] = useState<ApplicationStatus>("not_applied");
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setCheckingStatus(false);
+      return;
+    }
+    apiClient
+      .get<{ status: ApplicationStatus; rejection_reason?: string | null }>("/advisor/application-status")
+      .then((res) => {
+        setExistingStatus(res.status);
+        setRejectionReason(res.rejection_reason || null);
+      })
+      .catch(() => setExistingStatus("not_applied"))
+      .finally(() => setCheckingStatus(false));
+  }, [isAuthenticated]);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -100,6 +122,67 @@ export default function AdvisorApplyPage() {
       setLoading(false);
     }
   };
+
+  if (checkingStatus) {
+    return (
+      <div className="max-w-xl mx-auto py-24 text-center">
+        <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (existingStatus === "pending" && !submitted) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center animate-in fade-in space-y-6">
+        <div className="h-24 w-24 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto">
+          <Clock className="h-12 w-12 text-amber-500" />
+        </div>
+        <h1 className="font-sans text-3xl font-bold">Application Under Review</h1>
+        <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
+          We've got your application. Our team typically reviews within <strong>48 hours</strong>
+          {userEmail ? <> — we'll email <strong>{userEmail}</strong> with the decision.</> : "."}
+        </p>
+        <Button variant="outline" size="lg" onClick={() => (window.location.href = "/")}>
+          Back to Home
+        </Button>
+      </div>
+    );
+  }
+
+  if (existingStatus === "approved" && !submitted) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center animate-in fade-in space-y-6">
+        <div className="h-24 w-24 rounded-full bg-green-500/10 flex items-center justify-center mx-auto">
+          <CheckCircle className="h-12 w-12 text-green-500" />
+        </div>
+        <h1 className="font-sans text-3xl font-bold">You're Already an Advisor</h1>
+        <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
+          Your application was approved. Head to your dashboard to manage requests.
+        </p>
+        <Button size="lg" onClick={() => (window.location.href = "/advisor/dashboard")} className="gap-2">
+          <Zap className="h-4 w-4" /> Go to Advisor Dashboard
+        </Button>
+      </div>
+    );
+  }
+
+  if (existingStatus === "rejected" && !submitted) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center animate-in fade-in space-y-6">
+        <div className="h-24 w-24 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto">
+          <XCircle className="h-12 w-12 text-rose-500" />
+        </div>
+        <h1 className="font-sans text-3xl font-bold">Application Not Approved</h1>
+        <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
+          {rejectionReason || "Your application wasn't approved this time."}
+        </p>
+        <p className="text-sm text-muted-foreground">You're welcome to update your details and reapply.</p>
+        <Button size="lg" onClick={() => setExistingStatus("not_applied")} className="gap-2">
+          <Send className="h-4 w-4" /> Reapply
+        </Button>
+      </div>
+    );
+  }
 
   if (submitted) {
     return (

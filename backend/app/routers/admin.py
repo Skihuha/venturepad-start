@@ -22,6 +22,7 @@ from app.models.prompts import Prompt, PromptSession
 from app.models.advisor_application import AdvisorApplication
 from app.models.investor_application import InvestorApplication
 from app.models.error_log import ErrorLog
+from app.services import notification_service
 from app.schemas.admin import AdminStatsSchema
 
 router = APIRouter()
@@ -236,6 +237,37 @@ async def review_advisor_application(
                 verified=True,
             )
             db.add(new_profile)
+
+    if app.user_id:
+        if body.decision == "approved":
+            await notification_service.notify(
+                db,
+                user_id=app.user_id,
+                title="Advisor Application Approved",
+                message="You're in! Your advisor profile is live and you can start accepting requests.",
+                type="success",
+                link="/advisor/dashboard",
+                entity_type="advisor_application",
+                entity_id=str(app.id),
+                send_email=True,
+                email_subject="You're approved as a VenturePrep Advisor",
+                email_html=f"<p>Hi {app.full_name},</p><p>Your advisor application has been approved. Log in to set up your profile and start accepting founder requests.</p>",
+            )
+        else:
+            reason_html = f"<p>Reviewer note: {body.rejection_reason}</p>" if body.rejection_reason else ""
+            await notification_service.notify(
+                db,
+                user_id=app.user_id,
+                title="Advisor Application Update",
+                message=body.rejection_reason or "Your advisor application wasn't approved this time. You're welcome to reapply.",
+                type="warning",
+                link="/advisor/apply",
+                entity_type="advisor_application",
+                entity_id=str(app.id),
+                send_email=True,
+                email_subject="Update on your VenturePrep Advisor application",
+                email_html=f"<p>Hi {app.full_name},</p><p>Thanks for applying to be a VenturePrep advisor. We're not able to approve your application right now.</p>{reason_html}<p>You're welcome to reapply once you've addressed the above.</p>",
+            )
 
     await db.commit()
     return {"message": f"Application {body.decision}", "application_id": application_id}
