@@ -22,6 +22,7 @@ import { HowToButton } from "@/components/ui/HowToButton";
 import vcSimulatorVisual from "@/assets/vc-simulator-visual.png";
 import { stageOptions, difficultyOptions } from "./simulationConstants";
 import ObjectionPracticeDesk from "./ObjectionPracticeDesk";
+import CreditCostBadge from "@/components/credits/CreditCostBadge";
 
 // ── SECTION: Props Interface ──────────────────────────────────────────────────
 interface SimulationLobbyProps {
@@ -400,6 +401,8 @@ export default function SimulationLobby({
           ))}
         </div>
       </div>
+
+      <CreditCostBadge feature="simulation" className="px-1" />
 
       {/* CTA — shows vault brief modal (parent resets vaultBriefSeen to false) */}
       <Button

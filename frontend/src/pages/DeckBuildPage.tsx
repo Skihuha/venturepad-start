@@ -27,6 +27,7 @@ import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
+import CreditCostBadge from "@/components/credits/CreditCostBadge";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -807,7 +808,9 @@ export default function DeckBuildPage() {
           </details>
         </div>
 
-        <div className="flex flex-col sm:flex-row justify-between items-center mt-10 gap-4">
+        <CreditCostBadge feature="deck_architect" className="mt-6" />
+
+        <div className="flex flex-col sm:flex-row justify-between items-center mt-4 gap-4">
           <Button variant="outline" onClick={() => setScreen("template")} className="gap-2 shrink-0">
             <ChevronLeft className="h-4 w-4" /> Back
           </Button>

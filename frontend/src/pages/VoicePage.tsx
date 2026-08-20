@@ -12,6 +12,7 @@ import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
 import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
+import CreditCostBadge from "@/components/credits/CreditCostBadge";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -509,6 +510,8 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
               : "Record your pitch — speak naturally."}
           </p>
         </div>
+
+        {!recording && <CreditCostBadge feature="voice" />}
 
         <Card className="p-10 flex flex-col items-center justify-center text-center relative overflow-hidden min-h-[320px]">
           {/* Waveform visualizer */}

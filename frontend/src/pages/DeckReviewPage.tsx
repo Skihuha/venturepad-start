@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
+import CreditCostBadge from "@/components/credits/CreditCostBadge";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -437,6 +438,8 @@ export default function DeckReviewPage() {
             <p className="text-sm text-muted-foreground">Brutal, slide-by-slide AI investor review + rebuild</p>
           </div>
         </div>
+
+        <CreditCostBadge feature="deck_doctor" />
 
         <div
           className="border-2 border-dashed border-border rounded-[8px] p-8 md:p-12 text-center cursor-pointer

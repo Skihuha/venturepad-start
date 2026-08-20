@@ -732,6 +732,10 @@ export default function AuthPage() {
                   <Button type="button" onClick={() => setStep(2)} className="flex-1 border-0"
                     style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
                 </div>
+                <button type="button" onClick={() => { if (!data.founder_type) set("founder_type", "for_profit"); setStep(2); }}
+                  className="w-full text-xs text-muted-foreground hover:text-primary transition-colors text-center">
+                  Not sure yet — skip for now
+                </button>
               </div>
             )}
 
