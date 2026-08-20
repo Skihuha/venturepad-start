@@ -125,6 +125,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
   const intervalRef       = useRef<any>(null);
   const audioContextRef   = useRef<AudioContext | null>(null);
   const pollTimerRef      = useRef<any>(null);
+  const sseAbortRef       = useRef<AbortController | null>(null);
   const sessionIdRef      = useRef<string>("");
 
   // ── Context form state ────────────────────────────────────────────────────
@@ -251,7 +252,11 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
     }, 500);
   };
 
-  // ── Poll for deep report ──────────────────────────────────────────────────
+  // ── Wait for deep report ──────────────────────────────────────────────────
+  // SSE first (one push when ready, instead of a request every 3s); falls
+  // back to the original polling loop if the stream itself fails to open
+  // (network hiccup, proxy that buffers/strips SSE, etc.) so this degrades
+  // to the exact previous behavior rather than a dead screen.
   const startPolling = (sid: string) => {
     let attempts = 0;
     const poll = async () => {
@@ -277,10 +282,35 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
         if (attempts < 60) pollTimerRef.current = setTimeout(poll, 3000);
       }
     };
-    poll();
+
+    const controller = new AbortController();
+    sseAbortRef.current = controller;
+    apiClient.streamSSE(
+      `/voice/${sid}/stream`,
+      (eventType, data) => {
+        if (eventType === "error") {
+          toast({ title: "Analysis Failed", description: data.detail, variant: "destructive" });
+          setLoading(false);
+        } else if (eventType === "timeout") {
+          toast({ title: "Taking longer than expected", description: "Refresh in a minute to see your report.", variant: "destructive" });
+          setLoading(false);
+        } else if (data.status === "completed" && data.deep_analysis) {
+          setDeepReport(data.deep_analysis);
+          setStep("report");
+          setLoading(false);
+        }
+      },
+      controller.signal,
+    ).catch((err) => {
+      if (err?.name === "AbortError") return;
+      poll(); // stream never opened -- fall back to the proven polling path
+    });
   };
 
-  useEffect(() => () => { clearTimeout(pollTimerRef.current); }, []);
+  useEffect(() => () => {
+    clearTimeout(pollTimerRef.current);
+    sseAbortRef.current?.abort();
+  }, []);
 
   // ── Reset ─────────────────────────────────────────────────────────────────
   const handleReset = () => {

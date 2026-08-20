@@ -221,56 +221,95 @@ export default function DeckReviewPage() {
     return () => window.removeEventListener("keydown", handler);
   }, [screen, currentIdx, analysis]);
 
-  // ── Poll for analysis ─────────────────────────────────────────────────────
+  // ── Wait for analysis ──────────────────────────────────────────────────────
+  // SSE first (server pushes an event each time the completed-slide count
+  // changes, instead of the client re-asking every 3s); falls back to the
+  // original polling loop if the stream itself fails to open.
+  const sseAbortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     if (!deckId || screen === "upload") return;
 
-    const interval = setInterval(async () => {
-      try {
-        const result = await apiClient.get<any>(`/decks/poll/${deckId}`);
-
-        if (result.status === "completed" && result.analysis) {
-          clearInterval(interval);
-          setAnalysis(result.analysis);
-          setScreen("review");
-          return;
-        }
-
-        if (result.status === "in_progress" && result.analysis?.slides?.length > 0) {
-          const newSlides: SlideAnalysis[] = result.analysis.slides;
-          const prevCount = prevSlideCountRef.current;
-          const newCount = newSlides.length;
-          setAnalysis(result.analysis);
-          if (screen !== "review") {
-            setCurrentIdx(0);
-            prevSlideCountRef.current = newCount;
-            setScreen("review");
-          } else if (newCount > prevCount) {
-            if (currentIdxRef.current >= prevCount - 1) setCurrentIdx(newCount - 1);
-            prevSlideCountRef.current = newCount;
-          }
-          return;
-        }
-
-        if (result.status === "failed") {
-          clearInterval(interval);
-          toast({ title: "Analysis failed", description: "Check backend logs and try again.", variant: "destructive" });
-          setScreen("upload");
-          return;
-        }
-
-        setPollAttempts(a => a + 1);
-      } catch {
-        setPollAttempts(a => a + 1);
+    // Shared per-update handler -- both the SSE event callback and the
+    // polling fallback funnel through this so the state-transition logic
+    // (screen/currentIdx/prevSlideCount bookkeeping) only lives once.
+    const handleResult = (result: any, onDone: () => void) => {
+      if (result.status === "completed" && result.analysis) {
+        onDone();
+        setAnalysis(result.analysis);
+        setScreen("review");
+        return true;
       }
-    }, 3000);
+      if (result.status === "in_progress" && result.analysis?.slides?.length > 0) {
+        const newSlides: SlideAnalysis[] = result.analysis.slides;
+        const prevCount = prevSlideCountRef.current;
+        const newCount = newSlides.length;
+        setAnalysis(result.analysis);
+        if (screen !== "review") {
+          setCurrentIdx(0);
+          prevSlideCountRef.current = newCount;
+          setScreen("review");
+        } else if (newCount > prevCount) {
+          if (currentIdxRef.current >= prevCount - 1) setCurrentIdx(newCount - 1);
+          prevSlideCountRef.current = newCount;
+        }
+        return false;
+      }
+      if (result.status === "failed") {
+        onDone();
+        toast({ title: "Analysis failed", description: "Check backend logs and try again.", variant: "destructive" });
+        setScreen("upload");
+        return true;
+      }
+      return false;
+    };
 
-    const timeout = setTimeout(() => {
-      clearInterval(interval);
-      if (screen === "processing") toast({ title: "Still working…", description: "Taking longer than expected. Refresh in a moment." });
-    }, 300_000);
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let pollTimeout: ReturnType<typeof setTimeout> | null = null;
 
-    return () => { clearInterval(interval); clearTimeout(timeout); };
+    const startPollingFallback = () => {
+      interval = setInterval(async () => {
+        try {
+          const result = await apiClient.get<any>(`/decks/poll/${deckId}`);
+          if (!handleResult(result, () => { if (interval) clearInterval(interval); })) {
+            setPollAttempts(a => a + 1);
+          }
+        } catch {
+          setPollAttempts(a => a + 1);
+        }
+      }, 3000);
+
+      pollTimeout = setTimeout(() => {
+        if (interval) clearInterval(interval);
+        if (screen === "processing") toast({ title: "Still working…", description: "Taking longer than expected. Refresh in a moment." });
+      }, 300_000);
+    };
+
+    const controller = new AbortController();
+    sseAbortRef.current = controller;
+    apiClient.streamSSE(
+      `/decks/poll/${deckId}/stream`,
+      (eventType, data) => {
+        if (eventType === "error") {
+          toast({ title: "Analysis failed", description: data.detail || "Check backend logs and try again.", variant: "destructive" });
+          setScreen("upload");
+        } else if (eventType === "timeout") {
+          if (screen === "processing") toast({ title: "Still working…", description: "Taking longer than expected. Refresh in a moment." });
+        } else {
+          handleResult(data, () => {});
+        }
+      },
+      controller.signal,
+    ).catch((err) => {
+      if (err?.name === "AbortError") return;
+      startPollingFallback();
+    });
+
+    return () => {
+      controller.abort();
+      if (interval) clearInterval(interval);
+      if (pollTimeout) clearTimeout(pollTimeout);
+    };
   }, [deckId, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Upload handler ────────────────────────────────────────────────────────

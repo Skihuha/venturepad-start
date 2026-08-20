@@ -1,12 +1,14 @@
 import asyncio
+import json
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 import uuid
 from typing import Optional, List
 from pydantic import BaseModel
 
-from app.database import get_db
+from app.database import get_db, AsyncSessionLocal
 from app.auth import get_current_user
 from app.models.sessions import VoiceSession, SavedPitchScript
 from app.models.users import FounderProfile
@@ -174,6 +176,64 @@ async def get_voice_report(
         "transcript": ctx.get("transcript"),
         "filler_instances": deep.get("filler_instances", []),
     }
+
+
+@router.get("/{session_id}/stream")
+async def stream_voice_report(
+    session_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """SSE alternative to /report -- pushes one event when the report is ready
+    instead of the client re-polling every 3s. Same 3s-interval / 60-attempt
+    (180s) budget as the polling loop it replaces, so the give-up behavior is
+    unchanged; the frontend still falls back to polling if the stream errors.
+
+    Uses a fresh short-lived DB session per iteration (not the request-scoped
+    Depends(get_db)) so this doesn't hold one pool connection open for the
+    entire 3-minute wait -- same connection-acquisition pattern the old
+    client-side polling had, just moved server-side.
+
+    EventSource can't send custom headers, so this can't use the app's usual
+    Authorization-header auth -- current_user is still resolved from the
+    header for the initial request (fetch-based streaming, not a raw
+    EventSource, is what the frontend uses here) rather than accepting a
+    token query param, which would leak into server access logs.
+    """
+    user_id = current_user.get("id")
+
+    async def event_generator():
+        for attempt in range(60):
+            async with AsyncSessionLocal() as db:
+                row = (await db.execute(
+                    select(VoiceSession, FounderProfile)
+                    .join(FounderProfile, FounderProfile.id == VoiceSession.founder_id)
+                    .where(VoiceSession.id == session_id, FounderProfile.user_id == user_id)
+                )).first()
+            if not row:
+                yield f"event: error\ndata: {json.dumps({'detail': 'Session not found'})}\n\n"
+                return
+            session = row[0]
+            if session.status == "completed" and session.deep_analysis:
+                ctx = session.pitch_context or {}
+                deep = session.deep_analysis or {}
+                payload = {
+                    "id": str(session.id),
+                    "status": session.status,
+                    "report": session.dimensions_score if session.dimensions_score else None,
+                    "deep_analysis": session.deep_analysis,
+                    "transcript": ctx.get("transcript"),
+                    "filler_instances": deep.get("filler_instances", []),
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+                return
+            await asyncio.sleep(3)
+        yield f"event: timeout\ndata: {json.dumps({'detail': 'Taking longer than expected'})}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/sessions")

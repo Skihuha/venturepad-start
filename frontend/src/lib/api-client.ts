@@ -144,6 +144,62 @@ class ApiClient {
     return this.request<T>("DELETE", path);
   }
 
+  /**
+   * Consume a Server-Sent Events endpoint. Uses fetch() + a manual stream
+   * reader rather than the native EventSource API, which can't send custom
+   * headers -- this keeps auth on the same Authorization-header pattern as
+   * every other call here instead of putting the token in the URL.
+   *
+   * Resolves once the stream ends (server sent its one event and closed, or
+   * hit its own timeout/error event). Throws on a network-level failure so
+   * callers can fall back to polling.
+   */
+  async streamSSE(
+    path: string,
+    onEvent: (eventType: string, data: any) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
+    const headers: Record<string, string> = {};
+    const token = this.getToken?.();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const response = await fetch(url.toString(), { method: "GET", headers, signal });
+    if (!response.ok || !response.body) {
+      throw { detail: `Stream failed with status ${response.status}`, status_code: response.status };
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      // SSE frames are separated by a blank line; each frame has "event: x"
+      // (optional, defaults to "message") and "data: <json>" lines.
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() || "";
+      for (const frame of frames) {
+        let eventType = "message";
+        let dataLine: string | null = null;
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event: ")) eventType = line.slice(7);
+          else if (line.startsWith("data: ")) dataLine = line.slice(6);
+        }
+        if (dataLine !== null) {
+          try {
+            onEvent(eventType, JSON.parse(dataLine));
+          } catch {
+            // malformed frame -- skip rather than crash the stream
+          }
+        }
+      }
+    }
+  }
+
   async upload<T>(path: string, formData: FormData, timeoutMs = 30_000): Promise<T> {
     const headers: Record<string, string> = {};
     const token = this.getToken?.();

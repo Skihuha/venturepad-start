@@ -4,6 +4,7 @@ Deck Studio Router
 - Deck Architect: guided questions → Claude generates slide deck → export PPTX
 """
 
+import asyncio
 import json
 import os
 import uuid
@@ -11,7 +12,7 @@ from types import SimpleNamespace
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -19,7 +20,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.auth import get_current_user
-from app.database import get_db
+from app.database import get_db, AsyncSessionLocal
 from app.models.decks import DeckAnalysis, DeckBuildSession, DeckUpload
 from app.models.users import FounderProfile
 from app.schemas.decks import (
@@ -342,6 +343,86 @@ async def poll_deck_status(
         "analysis": _format_analysis(deck_id, analysis, total_slides=total),
         "progress": None,
     }
+
+
+@router.get("/poll/{deck_id}/stream")
+async def stream_deck_status(
+    deck_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """SSE alternative to /poll/{deck_id}. Unlike voice/video's single push at
+    the end, deck analysis arrives slide-by-slide -- this pushes an event
+    every time the completed-slide count changes (not just once), matching
+    the frontend's existing progressive reveal instead of collapsing it to
+    one final push. Same 3s interval, same ~5-minute (100-attempt) budget as
+    the setInterval/setTimeout(300_000) pair it replaces.
+    """
+    try:
+        deck_uuid = uuid.UUID(deck_id)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=400, detail="Invalid deck_id")
+
+    user_id = current_user.get("id")
+
+    async def event_generator():
+        last_slides_done = -1
+        for attempt in range(100):
+            async with AsyncSessionLocal() as db:
+                founder = await _get_or_create_founder(user_id, db)
+                row = (await db.execute(
+                    select(DeckUpload, DeckAnalysis)
+                    .outerjoin(DeckAnalysis, DeckAnalysis.deck_id == DeckUpload.id)
+                    .where(DeckUpload.id == deck_uuid, DeckUpload.founder_id == founder.id)
+                )).first()
+                if not row:
+                    yield f"event: error\ndata: {json.dumps({'detail': 'Deck not found'})}\n\n"
+                    return
+                upload, analysis = row
+
+                if upload.status == "failed":
+                    yield f"event: error\ndata: {json.dumps({'detail': 'Analysis failed'})}\n\n"
+                    return
+
+                if upload.status in ("processing", "pending"):
+                    if not analysis or not analysis.slides_data:
+                        await asyncio.sleep(3)
+                        continue
+                    meta = analysis.analysis_data or {}
+                    total = int(meta.get("total", upload.slide_count or len(analysis.slides_data)))
+                    done = len(analysis.slides_data)
+                    if done != last_slides_done:
+                        last_slides_done = done
+                        payload = {
+                            "deck_id": deck_id,
+                            "status": "in_progress",
+                            "analysis": _format_analysis(deck_id, analysis, total_slides=total),
+                            "progress": {"slides_done": done, "total": total},
+                        }
+                        yield f"data: {json.dumps(payload)}\n\n"
+                    await asyncio.sleep(3)
+                    continue
+
+                # ── Completed ──────────────────────────────────────────────
+                if not analysis:
+                    await asyncio.sleep(3)
+                    continue
+                meta = analysis.analysis_data or {}
+                total = int(meta.get("total", len(analysis.slides_data)))
+                payload = {
+                    "deck_id": deck_id,
+                    "status": "completed",
+                    "analysis": _format_analysis(deck_id, analysis, total_slides=total),
+                    "progress": None,
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+                return
+        yield f"event: timeout\ndata: {json.dumps({'detail': 'Still working'})}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/analysis/{deck_id}/partner-memo")

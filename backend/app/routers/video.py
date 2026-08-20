@@ -1,7 +1,9 @@
 import asyncio
+import json
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.database import get_db
+from app.database import get_db, AsyncSessionLocal
 from app.auth import get_current_user
 from app.models.users import FounderProfile
 from app.models.sessions import VideoSession
@@ -162,3 +164,45 @@ async def get_video_report(
         "report": session.dimensions_score if session.dimensions_score else None,
         "deep_analysis": session.deep_analysis if session.deep_analysis else None,
     }
+
+
+@router.get("/{session_id}/stream")
+async def stream_video_report(
+    session_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """SSE alternative to /report -- see stream_voice_report in voice.py for
+    the full rationale (same 3s/60-attempt budget, same fresh-session-per-
+    iteration pattern to avoid holding a pool connection for the whole wait,
+    same header-based-auth-only reasoning for not using raw EventSource)."""
+    user_id = current_user.get("id")
+
+    async def event_generator():
+        for attempt in range(60):
+            async with AsyncSessionLocal() as db:
+                row = (await db.execute(
+                    select(VideoSession, FounderProfile)
+                    .join(FounderProfile, FounderProfile.id == VideoSession.founder_id)
+                    .where(VideoSession.id == session_id, FounderProfile.user_id == user_id)
+                )).first()
+            if not row:
+                yield f"event: error\ndata: {json.dumps({'detail': 'Session not found'})}\n\n"
+                return
+            session = row[0]
+            if session.status == "completed" and session.deep_analysis:
+                payload = {
+                    "id": str(session.id),
+                    "status": session.status,
+                    "report": session.dimensions_score if session.dimensions_score else None,
+                    "deep_analysis": session.deep_analysis,
+                }
+                yield f"data: {json.dumps(payload)}\n\n"
+                return
+            await asyncio.sleep(3)
+        yield f"event: timeout\ndata: {json.dumps({'detail': 'Still processing'})}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

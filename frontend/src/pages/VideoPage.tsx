@@ -170,6 +170,7 @@ function VideoPageInner() {
   const startTimeRef      = useRef<number>(0);
   const sessionIdRef      = useRef<string>("");
   const pollTimerRef      = useRef<any>(null);
+  const sseAbortRef       = useRef<AbortController | null>(null);
 
   // ── Context form state ────────────────────────────────────────────────────
   const [ctx, setCtx] = useState<PitchContext>({
@@ -280,7 +281,10 @@ function VideoPageInner() {
     }, 500);
   };
 
-  // ── Poll ──────────────────────────────────────────────────────────────────
+  // ── Wait for report ────────────────────────────────────────────────────────
+  // SSE first, falls back to the original polling loop if the stream itself
+  // fails to open -- see the matching comment in VoicePage.tsx for the
+  // reasoning, this is the identical pattern.
   const startPolling = (sid: string) => {
     let attempts = 0;
     const poll = async () => {
@@ -305,10 +309,35 @@ function VideoPageInner() {
         if (attempts < 60) pollTimerRef.current = setTimeout(poll, 3000);
       }
     };
-    poll();
+
+    const controller = new AbortController();
+    sseAbortRef.current = controller;
+    apiClient.streamSSE(
+      `/video/${sid}/stream`,
+      (eventType, data) => {
+        if (eventType === "error") {
+          toast({ title: "Analysis Failed", description: data.detail, variant: "destructive" });
+          setLoading(false);
+        } else if (eventType === "timeout") {
+          toast({ title: "Still processing", description: "Refresh in a minute.", variant: "destructive" });
+          setLoading(false);
+        } else if (data.status === "completed" && data.deep_analysis) {
+          setDeepReport(data.deep_analysis);
+          setStep("report");
+          setLoading(false);
+        }
+      },
+      controller.signal,
+    ).catch((err) => {
+      if (err?.name === "AbortError") return;
+      poll();
+    });
   };
 
-  useEffect(() => () => clearTimeout(pollTimerRef.current), []);
+  useEffect(() => () => {
+    clearTimeout(pollTimerRef.current);
+    sseAbortRef.current?.abort();
+  }, []);
 
   const handleReset = () => {
     setStep("context");
