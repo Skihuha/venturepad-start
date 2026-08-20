@@ -10,6 +10,7 @@ class ReadinessScoreSchema(BaseModel):
     tier: str # low, mid, high, ready
     updated_at: str
     breakdown: Optional[List[str]] = None
+    dimensions: Optional[dict] = None
 
 class ScoreHistoryEntry(BaseModel):
     score: float

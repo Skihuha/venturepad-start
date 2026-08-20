@@ -54,15 +54,15 @@ const AGENTS = [
   { id: "a5",  label: "Deal Interrogator", sub: "Term sheet & dilution",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
 ];
 
+// Matches the exact dimension_scores keys Agent 0's report generates
+// (backend/app/tasks/agent0_tasks.py) -- this used to be 8 invented labels
+// with no real data behind any of them, silently filled with Math.random()
+// on every render. These 4 are what the assessment actually measures.
 const DIMENSIONS = [
-  { label: "Market Insight",        key: "market_insight",        color: "bg-primary" },
-  { label: "PMF Signal",            key: "pmf_signal",            color: "bg-emerald-500" },
-  { label: "Fundraising Readiness", key: "fundraising_readiness", color: "bg-blue-500" },
-  { label: "Team & Execution",      key: "team_execution",        color: "bg-violet-500" },
-  { label: "Financial Clarity",     key: "financial_clarity",     color: "bg-amber-500" },
-  { label: "Communication",         key: "communication",         color: "bg-pink-500" },
-  { label: "Resilience",            key: "resilience",            color: "bg-teal-500" },
-  { label: "Strategic Clarity",     key: "strategic_clarity",     color: "bg-orange-500" },
+  { label: "Vision",     key: "vision",     color: "bg-primary" },
+  { label: "Execution",  key: "execution",  color: "bg-violet-500" },
+  { label: "Traction",   key: "traction",   color: "bg-emerald-500" },
+  { label: "Governance", key: "governance", color: "bg-amber-500" },
 ];
 
 const QUICK_TOOLS = [
@@ -710,21 +710,21 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-bold">Founder Signal Radar</p>
-                <p className="text-[11px] text-muted-foreground">8-dimension readiness breakdown</p>
+                <p className="text-[11px] text-muted-foreground">4-dimension readiness breakdown</p>
               </div>
               <button onClick={() => navigate("/agent0")} className="text-[11px] text-accent hover:underline underline-offset-2">
-                {score === 0 ? "Run Assessment →" : "Full Report →"}
+                {Object.keys(dims).length === 0 ? "Run Assessment →" : "Full Report →"}
               </button>
             </div>
 
-            {score === 0 ? (
+            {Object.keys(dims).length === 0 ? (
               <div className="flex flex-col items-center py-8 text-center gap-3">
                 <div className="h-12 w-12 rounded-[8px] bg-primary/10 flex items-center justify-center">
                   <Brain className="h-6 w-6 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm font-bold">No assessment yet</p>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Complete Founder DNA to unlock your 8-dimension readiness breakdown</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Complete Founder DNA to unlock your 4-dimension readiness breakdown</p>
                 </div>
                 <Button size="sm" className="bg-accent text-black hover:bg-accent/90 mt-1" onClick={() => navigate("/agent0")}>
                   Start Assessment
@@ -733,14 +733,15 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-3">
                 {DIMENSIONS.map(d => {
-                  const val = dims[d.key] ?? Math.round(score * (0.7 + Math.random() * 0.55));
+                  const raw = dims[d.key];
+                  const val = typeof raw === "number" ? Math.round(raw) : null;
                   return (
                     <div key={d.key} className="flex items-center gap-3">
                       <span className="text-[11px] text-muted-foreground w-36 shrink-0">{d.label}</span>
-                      <div className="flex-1"><ScoreBar value={val} color={d.color} /></div>
+                      <div className="flex-1"><ScoreBar value={val ?? 0} color={d.color} /></div>
                       <span className={cn("text-[11px] font-bold w-7 text-right shrink-0",
-                        val >= 70 ? "text-green-500" : val >= 50 ? "text-accent" : "text-red-500")}>
-                        {val}
+                        val === null ? "text-muted-foreground" : val >= 70 ? "text-green-500" : val >= 50 ? "text-accent" : "text-red-500")}>
+                        {val ?? "—"}
                       </span>
                     </div>
                   );

@@ -220,6 +220,7 @@ async def get_readiness_score(
             "tier": "low",
             "updated_at": "",
             "breakdown": [],
+            "dimensions": {},
         }
 
     # 1. Agent 0 score — session + report in one outer join (session_id is
@@ -232,10 +233,21 @@ async def get_readiness_score(
         .order_by(desc(Agent0Session.created_at))
         .limit(1)
     )).first()
+    dimension_scores: dict = {}
     latest_agent0, latest_report = agent0_row if agent0_row else (None, None)
     if latest_agent0:
         if latest_report and latest_report.report_data:
             agent0_score = float(latest_report.report_data.get("readiness_score") or latest_agent0.score or 0.0)
+            # Real per-dimension breakdown the Agent 0 LLM already computes
+            # (vision/execution/traction/governance) -- was generated and
+            # stored on every report but never actually returned to any
+            # caller, so the Dashboard's "Founder Signal Radar" widget had
+            # nothing real to show and silently filled every bar with
+            # Math.random() instead. Surfacing the real numbers here is what
+            # lets that widget stop fabricating data.
+            raw_dims = latest_report.report_data.get("dimension_scores")
+            if isinstance(raw_dims, dict):
+                dimension_scores = {k: float(v) for k, v in raw_dims.items() if isinstance(v, (int, float))}
         else:
             agent0_score = float(latest_agent0.score or 0.0)
 
@@ -277,14 +289,22 @@ async def get_readiness_score(
     voice_score = float(voice_score_val) if voice_score_val is not None else 0.0
     video_score = float(video_score_val) if video_score_val is not None else 0.0
 
-    # 6. Compound dynamic readiness score (Base 10 + 90 max distributed points)
+    # 6. Compound dynamic readiness score (Base 10 + 90 max distributed points).
+    # Video Review is gated to "Coming Soon" (VIDEO_REVIEW_ENABLED=false on the
+    # frontend) -- its old 15-pt slot was still in this formula, meaning no
+    # founder could reach 100 (or realistically the "ready" tier) since those
+    # points were structurally unearnable. Reassigned video's 15 pts to Voice
+    # Coach (its closest sibling module) so the other four modules sum to the
+    # full 90 again. Video's own contribution is kept as pure bonus on top --
+    # not required, but a founder with a historical video score (recorded
+    # before the gate) still gets credit for it rather than losing it outright.
     dna_contrib = 20.0 * (agent0_score / 100.0) if agent0_score > 0 else 0.0
     deck_contrib = 25.0 * (deck_score / 100.0) if deck_score > 0 else 0.0
     sim_contrib = 25.0 * (sim_score / 100.0) if sim_score > 0 else 0.0
-    voice_contrib = 15.0 * (voice_score / 100.0) if voice_score > 0 else 0.0
-    video_contrib = 15.0 * (video_score / 100.0) if video_score > 0 else 0.0
+    voice_contrib = 20.0 * (voice_score / 100.0) if voice_score > 0 else 0.0
+    video_bonus = 15.0 * (video_score / 100.0) if video_score > 0 else 0.0
 
-    overall_comp = 10.0 + dna_contrib + deck_contrib + sim_contrib + voice_contrib + video_contrib
+    overall_comp = 10.0 + dna_contrib + deck_contrib + sim_contrib + voice_contrib + video_bonus
     overall = round(max(0.0, min(100.0, overall_comp)), 1)
 
     # Sync back to DB founder profile readiness_score column for parity
@@ -310,14 +330,14 @@ async def get_readiness_score(
         breakdown.append("Investor Simulator: No simulation complete (Practice pitch simulation to earn up to 25 pts)")
 
     if voice_score > 0:
-        breakdown.append(f"Voice Coach: Delivery practiced ({round(voice_contrib, 1)} pts / 15.0 max)")
+        breakdown.append(f"Voice Coach: Delivery practiced ({round(voice_contrib, 1)} pts / 20.0 max)")
     else:
-        breakdown.append("Voice Coach: Not practiced (Test delivery on voice coach to earn up to 15 pts)")
+        breakdown.append("Voice Coach: Not practiced (Test delivery on voice coach to earn up to 20 pts)")
 
+    # Video Review is gated to "Coming Soon" -- not part of the achievable
+    # 100, but a bonus for anyone with a score from before the gate.
     if video_score > 0:
-        breakdown.append(f"Video Review: Visual presence practiced ({round(video_contrib, 1)} pts / 15.0 max)")
-    else:
-        breakdown.append("Video Review: Not practiced (Record video pitch to earn up to 15 pts)")
+        breakdown.append(f"Video Review: Bonus from a prior recording ({round(video_bonus, 1)} pts)")
 
     tier = "low"
     if overall > 50:
@@ -336,6 +356,7 @@ async def get_readiness_score(
         "tier": tier,
         "updated_at": str(founder.created_at),
         "breakdown": breakdown,
+        "dimensions": dimension_scores,
     }
     await cache.set(cache_key, readiness_result, ttl=30)
     return readiness_result
