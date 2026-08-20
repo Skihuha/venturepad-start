@@ -15,9 +15,23 @@ SDK for what's a handful of endpoints.
 """
 import os
 import httpx
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 from app.config import settings
 
 BUCKET = "ventureprep-uploads"
+
+# Retries connection-level failures only. Every function below already
+# degrades gracefully on total failure (local disk keeps serving the
+# request), so this exists purely to survive a transient network blip
+# instead of quietly falling back to "storage never happened" on the first
+# hiccup -- which is the exact gap that would let a redeploy silently wipe
+# a file this module exists to protect.
+_retry_transient = retry(
+    retry=retry_if_exception_type((httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout)),
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, min=0.5, max=4),
+    reraise=True,
+)
 _STORAGE_BASE = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1"
 _bucket_ready = False
 
@@ -50,6 +64,7 @@ async def _ensure_bucket() -> None:
     _bucket_ready = True
 
 
+@_retry_transient
 async def upload_bytes(path: str, data: bytes, content_type: str = "application/octet-stream") -> bool:
     """Upload (upsert) bytes to `path` inside the bucket. Returns True on success —
     callers should treat storage as best-effort and not block the user-facing
@@ -66,11 +81,14 @@ async def upload_bytes(path: str, data: bytes, content_type: str = "application/
                 print(f"[STORAGE] upload failed for {path}: {resp.status_code} {resp.text[:200]}", flush=True)
                 return False
             return True
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout):
+            raise  # let _retry_transient handle it
         except Exception as e:
             print(f"[STORAGE] upload error for {path}: {e}", flush=True)
             return False
 
 
+@_retry_transient
 async def download_bytes(path: str) -> bytes | None:
     """Fetch raw bytes for `path`, or None if missing/unreachable."""
     async with httpx.AsyncClient(timeout=30) as client:
@@ -79,11 +97,14 @@ async def download_bytes(path: str) -> bytes | None:
             if resp.status_code != 200:
                 return None
             return resp.content
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout):
+            raise  # let _retry_transient handle it
         except Exception as e:
             print(f"[STORAGE] download error for {path}: {e}", flush=True)
             return None
 
 
+@_retry_transient
 async def delete_object(path: str) -> None:
     # The single-object DELETE (/object/{bucket}/{path}) route is unreliable on
     # this project — confirmed via direct testing to 404 spuriously. The
@@ -98,6 +119,8 @@ async def delete_object(path: str) -> None:
             )
             if resp.status_code != 200:
                 print(f"[STORAGE] delete failed for {path}: {resp.status_code} {resp.text[:200]}", flush=True)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout):
+            raise  # let _retry_transient handle it
         except Exception as e:
             print(f"[STORAGE] delete error for {path}: {e}", flush=True)
 

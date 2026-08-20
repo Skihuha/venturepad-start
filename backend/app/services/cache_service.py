@@ -68,5 +68,21 @@ class CacheService:
         except Exception as e:
             logger.debug(f"[CACHE] delete({key}) failed: {e}")
 
+    async def ping(self) -> bool:
+        """Live check for /health — bypasses the sticky _redis_unavailable
+        flag so a health probe reflects current reality, not a connection
+        blip from minutes ago that never gets retried until process restart."""
+        try:
+            import redis.asyncio as aioredis
+            from app.config import settings
+            client = aioredis.from_url(settings.REDIS_URL, decode_responses=True, socket_connect_timeout=2)
+            try:
+                await client.ping()
+                return True
+            finally:
+                await client.aclose()
+        except Exception:
+            return False
+
 
 cache = CacheService()

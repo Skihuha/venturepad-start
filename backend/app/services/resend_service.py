@@ -3,9 +3,30 @@ VenturePrep Email Service — powered by Resend
 Persona: Vee — the human face of VenturePrep
 """
 import httpx
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 from app.config import settings
 
 RESEND_API = "https://api.resend.com/emails"
+
+# Retry only network-level failures (Resend was down/unreachable) -- a 4xx
+# (bad request, unverified domain) or 403 will just fail identically on
+# every retry, so those still fall straight through to the SMTP fallback
+# in send_email() instead of wasting three attempts on a guaranteed failure.
+@retry(
+    retry=retry_if_exception_type((httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout)),
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=0.5, min=0.5, max=4),
+    reraise=True,
+)
+async def _post_to_resend(payload: dict) -> httpx.Response:
+    async with httpx.AsyncClient(timeout=15) as client:
+        r = await client.post(
+            RESEND_API,
+            json=payload,
+            headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+        )
+        r.raise_for_status()
+        return r
 
 VEE_AVATAR = "https://ventureprep.ai/vee-avatar.png"
 BRAND_GOLD = "#C9A84C"
@@ -147,14 +168,8 @@ async def _send_via_resend(to: str, subject: str, html: str, reply_to: str | Non
     if effective_reply:
         payload["reply_to"] = effective_reply
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            r = await client.post(
-                RESEND_API,
-                json=payload,
-                headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
-            )
-            r.raise_for_status()
-            return True
+        await _post_to_resend(payload)
+        return True
     except httpx.HTTPStatusError as e:
         if e.response.status_code == 403:
             from_hdr = _from()

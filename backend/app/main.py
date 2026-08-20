@@ -4,7 +4,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
@@ -16,6 +16,7 @@ from slowapi.errors import RateLimitExceeded
 
 from sqlalchemy import text
 from app.database import engine, Base
+from app.services.cache_service import cache
 import app.models  # Ensures all tables are seen before creating
 
 # Error tracking — SENTRY_DSN was in .env and config but never actually initialized
@@ -86,6 +87,11 @@ _SCHEMA_MIGRATIONS = [
     "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS monthly_revenue_range VARCHAR",
     "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS funding_raised_range VARCHAR",
     "ALTER TABLE founder_profiles ADD COLUMN IF NOT EXISTS operating_countries JSONB DEFAULT '[]'",
+    # credit_transactions.paystack_reference — was nullable-but-not-unique, so two
+    # concurrent Paystack webhook deliveries could both pass the check-then-insert
+    # idempotency check and double-credit a user. No IF NOT EXISTS for ADD
+    # CONSTRAINT in Postgres — relies on the per-statement try/except below.
+    "ALTER TABLE credit_transactions ADD CONSTRAINT uq_credit_transactions_paystack_reference UNIQUE (paystack_reference)",
 ]
 
 async def _init_db() -> None:
@@ -313,8 +319,30 @@ app.add_middleware(
 )
 
 @app.get("/health")
-async def health_check():
-    return {"status": "ok", "version": "1.5"}
+async def health_check(response: Response):
+    # Database is a hard dependency -- almost nothing works without it, so a
+    # failed DB ping fails the whole check (503) and correctly blocks the
+    # CI/CD pipeline's post-deploy smoke test from calling a broken deploy
+    # "live". Redis is a soft dependency (caching/rate-limit/circuit-breaker
+    # state) -- the app degrades but keeps serving without it, so it's
+    # reported without flipping the overall status to unhealthy.
+    db_ok = False
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        pass
+
+    redis_ok = await cache.ping()
+
+    if not db_ok:
+        response.status_code = 503
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "version": "1.5",
+        "checks": {"database": db_ok, "redis": redis_ok},
+    }
 
 from app.routers import (
     auth, account, dashboard, admin,

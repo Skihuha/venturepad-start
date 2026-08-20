@@ -24,6 +24,11 @@ class CreditTransaction(Base):
     amount = Column(Integer, nullable=False)    # positive = earned/purchased, negative = spent
     description = Column(String, nullable=False)
     feature = Column(String, nullable=True)     # "simulation", "deck_doctor", "voice", etc.
-    paystack_reference = Column(String, nullable=True)   # Paystack transaction reference
+    # unique (not just nullable) — Postgres allows multiple NULLs under a UNIQUE
+    # constraint, so this still permits non-Paystack transactions while making
+    # the DB itself the source of truth against duplicate webhook delivery,
+    # instead of relying only on a check-then-insert that a concurrent
+    # delivery can race past.
+    paystack_reference = Column(String, unique=True, nullable=True)   # Paystack transaction reference
     mpesa_checkout_id = Column(String, nullable=True)    # M-Pesa STK Push CheckoutRequestID
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))

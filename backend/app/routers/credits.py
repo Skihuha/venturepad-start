@@ -29,6 +29,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.future import select
 
 from app.auth import get_current_user
@@ -74,10 +75,20 @@ PAYSTACK_API = "https://api.paystack.co"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-async def get_or_create_balance(user_id: str, db: AsyncSession) -> UserCredits:
-    """Return (or create with 50 free credits) a user's credit record."""
+async def get_or_create_balance(user_id: str, db: AsyncSession, for_update: bool = False) -> UserCredits:
+    """Return (or create with 50 free credits) a user's credit record.
+
+    for_update=True takes a row lock (SELECT ... FOR UPDATE) so a second
+    concurrent request touching the same user's balance blocks until this
+    transaction commits, instead of both reading the same stale balance and
+    racing to write it back (lost-update bug). Pass it from every call site
+    that's about to mutate .balance; leave it off for read-only lookups.
+    """
     uid = uuid.UUID(user_id)
-    result = await db.execute(select(UserCredits).where(UserCredits.user_id == uid))
+    query = select(UserCredits).where(UserCredits.user_id == uid)
+    if for_update:
+        query = query.with_for_update()
+    result = await db.execute(query)
     record = result.scalars().first()
     if not record:
         record = UserCredits(id=uuid.uuid4(), user_id=uid, balance=50)
@@ -90,7 +101,16 @@ async def get_or_create_balance(user_id: str, db: AsyncSession) -> UserCredits:
             feature="signup_bonus",
         )
         db.add(tx)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Two concurrent first-ever requests for the same brand-new user
+            # (e.g. two tabs loading the dashboard at once) both tried to
+            # create the row -- user_id is unique, so the loser re-fetches
+            # what the winner just created instead of raising a 500.
+            await db.rollback()
+            result = await db.execute(select(UserCredits).where(UserCredits.user_id == uid))
+            record = result.scalars().first()
     return record
 
 
@@ -103,7 +123,7 @@ async def deduct_credits(user_id: str, feature: str, db: AsyncSession) -> dict:
     if cost == 0:
         return {"ok": True, "balance": None}
 
-    record = await get_or_create_balance(user_id, db)
+    record = await get_or_create_balance(user_id, db, for_update=True)
     if record.balance < cost:
         raise HTTPException(
             status_code=402,
@@ -139,7 +159,7 @@ async def refund_credits(user_id: str, feature: str, db: AsyncSession, reason: s
     if cost == 0:
         return {"ok": True, "refunded": 0}
 
-    record = await get_or_create_balance(user_id, db)
+    record = await get_or_create_balance(user_id, db, for_update=True)
     record.balance += cost
     record.lifetime_spent = max(0, record.lifetime_spent - cost)
     tx = CreditTransaction(
@@ -475,7 +495,11 @@ async def paystack_webhook(
         if data.get("status") == "success" and user_id and credits > 0:
             uid = uuid.UUID(user_id)
 
-            # Idempotency: skip if this reference was already processed
+            # Idempotency fast path: skip if this reference was already processed.
+            # This check alone is racy under concurrent delivery -- the DB's
+            # unique constraint on paystack_reference (below) is what actually
+            # guarantees no double-credit, this just avoids the extra work
+            # and lock wait on the common case.
             existing = await db.execute(
                 select(CreditTransaction).where(
                     CreditTransaction.paystack_reference == reference
@@ -484,7 +508,7 @@ async def paystack_webhook(
             if existing.scalars().first():
                 return {"status": "already_processed"}
 
-            record = await get_or_create_balance(user_id, db)
+            record = await get_or_create_balance(user_id, db, for_update=True)
             record.balance += credits
 
             tx = CreditTransaction(
@@ -496,7 +520,15 @@ async def paystack_webhook(
                 paystack_reference=reference,
             )
             db.add(tx)
-            await db.commit()
+            try:
+                await db.commit()
+            except IntegrityError:
+                # Lost the race to a concurrent delivery of the same webhook --
+                # the other request already recorded this reference. Roll back
+                # our half-applied balance change and report success either way,
+                # since Paystack only needs a 2xx to stop retrying.
+                await db.rollback()
+                return {"status": "already_processed"}
             await cache.delete(f"credits_balance:{user_id}")
 
     return {"status": "ok"}
@@ -557,7 +589,9 @@ async def verify_payment(
 
     uid = uuid.UUID(current_user_id)
 
-    # Idempotency check
+    # Idempotency fast path — the unique constraint on paystack_reference is
+    # what actually guarantees no double-credit against the webhook path
+    # crediting the same reference concurrently; see the try/except below.
     existing = await db.execute(
         select(CreditTransaction).where(
             CreditTransaction.paystack_reference == reference
@@ -567,7 +601,7 @@ async def verify_payment(
         record = await get_or_create_balance(current_user_id, db)
         return {"credited": False, "already_credited": True, "balance": record.balance}
 
-    record = await get_or_create_balance(current_user_id, db)
+    record = await get_or_create_balance(current_user_id, db, for_update=True)
     record.balance += credits
     tx = CreditTransaction(
         id=uuid.uuid4(),
@@ -578,7 +612,14 @@ async def verify_payment(
         paystack_reference=reference,
     )
     db.add(tx)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # The webhook (or a duplicate call to this same endpoint) already
+        # recorded this reference first.
+        await db.rollback()
+        record = await get_or_create_balance(current_user_id, db)
+        return {"credited": False, "already_credited": True, "balance": record.balance}
     await cache.delete(f"credits_balance:{current_user_id}")
 
     return {"credited": True, "credits_added": credits, "balance": record.balance}
@@ -597,7 +638,7 @@ async def grant_credits_admin(
         raise HTTPException(status_code=403, detail="Admin only")
 
     uid = uuid.UUID(user_id)
-    record = await get_or_create_balance(user_id, db)
+    record = await get_or_create_balance(user_id, db, for_update=True)
     record.balance += amount
     tx = CreditTransaction(
         id=uuid.uuid4(),
