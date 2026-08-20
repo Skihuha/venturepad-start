@@ -174,7 +174,7 @@ class LLMService:
                     api_messages = [{"role": "system", "content": system_prompt}] + messages
                     try:
                         response = await self.groq_client.chat.completions.create(
-                            model="llama-3.3-70b-versatile",
+                            model="openai/gpt-oss-120b",
                             messages=api_messages,
                             temperature=temperature,
                             timeout=timeout,
@@ -249,7 +249,7 @@ class LLMService:
 
         # ── SECTION: generate_chat_response() — Groq branch ──────────────────
         # Groq — fastest inference (250–500 tok/s), primary for live sim turns
-        if "groq" in model.lower() or model.startswith("llama") or model.startswith("mixtral"):
+        if "groq" in model.lower() or model.startswith("llama") or model.startswith("mixtral") or model.startswith("openai/gpt-oss"):
             if not self.groq_client:
                 return "Mock Groq Response (API Key Not Configured)"
             api_messages = [{"role": "system", "content": system_prompt}] + messages
@@ -413,7 +413,7 @@ class LLMService:
                 return await self.generate_chat_response(
                     messages=messages,
                     system_prompt=system_prompt,
-                    model="llama-3.3-70b-versatile",
+                    model="openai/gpt-oss-120b",
                     temperature=temperature,
                     timeout=timeout,
                     max_tokens=max_tokens,

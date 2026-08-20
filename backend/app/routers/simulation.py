@@ -520,7 +520,7 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
         raw_response = await llm_service.generate_chat_response(
             [{"role": "user", "content": "The founder just walked in."}],
             system_prompt=full_system_prompt,
-            model="llama-3.3-70b-versatile",   # Groq: 5–10× faster for live turns
+            model="openai/gpt-oss-20b",   # Groq: fastest tier, still 5-10x faster than Claude for live turns
             timeout=15.0,
             max_tokens=350,
         )
@@ -830,7 +830,7 @@ Make this challenge direct, professional, and slightly skeptical. Do not let the
     try:
         raw_response = await llm_service.generate_chat_response(
             messages, system_prompt=full_system_prompt,
-            model="llama-3.3-70b-versatile",   # Groq: 5–10× faster for live turns
+            model="openai/gpt-oss-20b",   # Groq: fastest tier, still 5-10x faster than Claude for live turns
             timeout=15.0,
             max_tokens=400,
         )

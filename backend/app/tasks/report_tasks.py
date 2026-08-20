@@ -32,7 +32,7 @@ def _pick_model(provider: str) -> str:
     if provider == "openai":
         return "gpt-4o"
     if provider == "groq":
-        return "llama-3.3-70b-versatile"
+        return "openai/gpt-oss-120b"
     if provider == "deepseek":
         return "deepseek-chat"
     return "claude-sonnet-4-5"  # default: claude

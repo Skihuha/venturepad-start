@@ -406,7 +406,7 @@ async def _call_claude(messages: list[dict], system_prompt: str) -> str:
             )
             api_messages = [{"role": "system", "content": system_prompt}] + text_messages
             response = await groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="openai/gpt-oss-120b",
                 messages=api_messages,
                 temperature=0.3,
                 max_tokens=4096,
@@ -1372,7 +1372,7 @@ async def _run_generation(
     elif provider == "deepseek":
         target_model = "deepseek-chat"
     elif provider == "groq":
-        target_model = "llama-3.3-70b-versatile"
+        target_model = "openai/gpt-oss-120b"
     else:
         target_model = "claude-sonnet-4-5"
 

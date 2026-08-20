@@ -364,7 +364,9 @@ Write the Founder DNA Report JSON now. Output only the JSON object."""
         messages = [{"role": "user", "content": user_prompt}]
 
         # Try models in order of token budget: instant > versatile > fallback chain
-        _groq_models = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "gemma2-9b-it"]
+        # Groq retired its Llama/Gemma production models -- gpt-oss is the
+        # current lineup (confirmed against console.groq.com/docs/models).
+        _groq_models = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
         response = ""
         if llm_service.groq_client:
             for _model in _groq_models:
