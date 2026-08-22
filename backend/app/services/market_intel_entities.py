@@ -33,12 +33,16 @@ _PUNCT = re.compile(r"[^\w\s]")
 FUZZY_MATCH_THRESHOLD = 0.88
 
 
-# The PRD's confirmed wedge sectors (revision 5, Q1). LLM extraction across Layer A/B/C
-# produces free-text sector tags ("Climate Tech", "CleanTech", "Clean Energy", "Solar", ...)
-# that were never being mapped back to these five -- discovered by actually querying V1's
-# real data against the "50 deals per sector" exit line and finding the wedge counts were
-# being undercounted by a fragmented long tail of near-duplicate labels.
-WEDGE_SECTORS = ["Fintech", "Agritech", "Cleantech", "Healthtech", "Enterprise"]
+# The PRD's original 5 confirmed wedge sectors (revision 5, Q1), broadened per the
+# founder's explicit decision to widen scope (§ "options menu", 2026-08-22, option 1):
+# the automated Layer C news cron had already found and inserted real, dated deals in
+# Mobility/E-commerce/Logistics/Telecom/AI all along -- they were just never counted
+# because nothing mapped them to a tracked sector. Adding them surfaces that data
+# immediately, no new research needed for what these five already unlock.
+WEDGE_SECTORS = [
+    "Fintech", "Agritech", "Cleantech", "Healthtech", "Enterprise",
+    "Mobility", "E-commerce", "Logistics", "Telecom", "AI",
+]
 
 _SECTOR_ALIASES = {
     "Fintech": ["fintech", "payments", "insurtech", "banking", "lending", "remittance", "credit infrastructure", "crypto", "blockchain"],
@@ -46,17 +50,31 @@ _SECTOR_ALIASES = {
     "Cleantech": ["cleantech", "clean tech", "climate", "clean energy", "renewable", "solar", "carbon", "energy"],
     "Healthtech": ["healthtech", "health tech", "medtech", "e-health", "biotech", "pharma", "health"],
     "Enterprise": ["enterprise", "saas", "b2b", "hr tech", "hrtech", "developer tools", "recruitment", "workforce", "software"],
+    "Mobility": ["mobility", "transportation", "transport", "automotive", "electric vehicle", "ev "],
+    "E-commerce": ["e-commerce", "ecommerce", "retail", "marketplace", "quick commerce"],
+    "Logistics": ["logistics", "supply chain", "delivery", "freight", "warehousing"],
+    "Telecom": ["telecom", "telecommunications", "connectivity", "5g", "mobile network", "isp"],
+    "AI": ["ai", "artificial intelligence", "machine learning", "ai/ml", "aitech"],
 }
+
+# Aliases short enough that a naive substring check would false-positive on unrelated
+# words (e.g. "ai" inside "retail", "detail", "container") -- matched on word boundaries
+# instead. Every alias in _SECTOR_ALIASES that's under 4 characters must be listed here.
+_SHORT_ALIASES = {"ai", "5g"}
 
 
 def normalize_sector(raw: str) -> Optional[str]:
-    """Maps a free-text sector tag to one of the PRD's five wedge sectors, or None if it
-    doesn't fit any of them (e.g. "Mobility", "Logistics", "Media" are real tags in the
-    data but outside the wedge -- deliberately not force-fit into a bucket)."""
+    """Maps a free-text sector tag to one of the wedge sectors, or None if it doesn't fit
+    any of them (e.g. "Media", "Government", "Consumer Goods" are real tags in the data
+    but outside the wedge -- deliberately not force-fit into a bucket)."""
     low = (raw or "").lower().strip()
     for canonical, aliases in _SECTOR_ALIASES.items():
-        if any(alias in low for alias in aliases):
-            return canonical
+        for alias in aliases:
+            if alias in _SHORT_ALIASES:
+                if re.search(rf"\b{re.escape(alias)}\b", low):
+                    return canonical
+            elif alias in low:
+                return canonical
     return None
 
 

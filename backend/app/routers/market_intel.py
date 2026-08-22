@@ -291,13 +291,16 @@ async def get_market_signals(
 
 
 # ---------------------------------------------------------------------------
-# V1 exit-line tracking (PRD §15 Q3: 50 deals minimum per wedge sector,
-# 2020-2026) — deliberately unwindowed, unlike /market-signals and /insights'
-# months_back-capped views, since the exit line is measured against the full
-# active range, not a rolling recent window.
+# V1 exit-line tracking (2020-2026) — deliberately unwindowed, unlike
+# /market-signals and /insights' months_back-capped views, since the exit line
+# is measured against the full active range, not a rolling recent window.
+#
+# Target raised from the original 50/sector (PRD §15 Q3) to 100/sector, and
+# WEDGE_SECTORS widened from 5 to 10, per the founder's explicit decision to
+# broaden scope (2026-08-22) — 10 sectors x 100 = the new 1,000-deal target.
 # ---------------------------------------------------------------------------
 
-EXIT_LINE_TARGET = 50
+EXIT_LINE_TARGET = 100
 
 
 @router.get("/wedge-standing")
