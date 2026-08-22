@@ -19,6 +19,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     from app.tasks.cron_articles import run_articles_cron
     from app.tasks.cron_deals import run_deals_cron
     from app.tasks.cron_investor_portfolios import run_investor_portfolio_cron
+    from app.tasks.cron_regulatory_registries import run_regulatory_registry_cron
 
     # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
     scheduler.add_job(
@@ -71,9 +72,21 @@ def setup_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
 
+    # ── Regulatory registries (Market Intel Layer C): weekly, Sunday 11:00 UTC ──
+    # Licensing directories update on the regulator's own schedule (monthly at most) —
+    # weekly is already more frequent than needed, kept in step with the portfolio cron.
+    scheduler.add_job(
+        run_regulatory_registry_cron,
+        CronTrigger(day_of_week="sun", hour=11, minute=0),
+        id="regulatory_registries_weekly",
+        name="Market Intel: Regulatory Registry Refresh",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
     logger.info(
         "[scheduler] Jobs registered: "
         "investors(daily 06:00), prompts(Mon 07:00), articles(48h), deals+events(daily 09:00), "
-        "investor_portfolios(Sun 10:00)"
+        "investor_portfolios(Sun 10:00), regulatory_registries(Sun 11:00)"
     )
     return scheduler

@@ -175,6 +175,7 @@ async def lifespan(app: FastAPI):
                 from app.tasks.cron_articles import run_articles_cron
                 from app.tasks.cron_deals import run_deals_cron
                 from app.tasks.cron_investor_portfolios import run_investor_portfolio_cron
+                from app.tasks.cron_regulatory_registries import run_regulatory_registry_cron
                 from app.services.skills_engine import load_skills_from_db
                 await load_skills_from_db()
                 await run_investors_cron()
@@ -182,6 +183,7 @@ async def lifespan(app: FastAPI):
                 await run_articles_cron()
                 await run_deals_cron()  # also covers events (event-kind classification)
                 await run_investor_portfolio_cron()  # Market Intel Layer A
+                await run_regulatory_registry_cron()  # Market Intel Layer C (registries)
                 print("[OK] Initial content seeds complete.")
             except Exception as _e:
                 print(f"[WARN] Initial seed error: {_e}")

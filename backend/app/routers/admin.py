@@ -972,6 +972,20 @@ async def trigger_investor_portfolio_ingestion(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/triggers/regulatory-registries")
+async def trigger_regulatory_registry_ingestion(
+    current_user: dict = Depends(get_current_user),
+):
+    """Manually trigger the Market Intelligence Layer C regulatory-registry ingestion cron."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_regulatory_registries import run_regulatory_registry_cron
+        result = await run_regulatory_registry_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/stats/investors")
 async def get_investor_stats(
     current_user: dict = Depends(get_current_user),

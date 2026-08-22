@@ -35,6 +35,13 @@ class Company(Base):
     total_funding_usd = Column(Float, default=0.0)
     status = Column(String, default="operating")          # operating | acquired | shutdown
 
+    # Independent regulatory confirmation (PRD §06.1) — set when this company appears on
+    # a central bank / regulator's own licensed-institutions directory, not dependent on
+    # the company's own disclosure or news coverage. The strongest ground-truth signal
+    # available; distinct from source_url, which just records where the row came from.
+    regulator_licensed = Column(Boolean, default=False)
+    regulator_country = Column(String, nullable=True)
+
     source_url = Column(String)
 
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
