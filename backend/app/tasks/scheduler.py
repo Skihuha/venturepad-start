@@ -20,6 +20,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     from app.tasks.cron_deals import run_deals_cron
     from app.tasks.cron_investor_portfolios import run_investor_portfolio_cron
     from app.tasks.cron_regulatory_registries import run_regulatory_registry_cron
+    from app.tasks.cron_subscription_billing import run_subscription_billing_cron
 
     # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
     scheduler.add_job(
@@ -84,9 +85,19 @@ def setup_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
 
+    # ── Subscription billing (Market Intel V2 pricing): daily at 05:00 UTC ────
+    scheduler.add_job(
+        run_subscription_billing_cron,
+        CronTrigger(hour=5, minute=0),
+        id="subscription_billing_daily",
+        name="Subscription Billing",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
     logger.info(
         "[scheduler] Jobs registered: "
         "investors(daily 06:00), prompts(Mon 07:00), articles(48h), deals+events(daily 09:00), "
-        "investor_portfolios(Sun 10:00), regulatory_registries(Sun 11:00)"
+        "investor_portfolios(Sun 10:00), regulatory_registries(Sun 11:00), subscription_billing(daily 05:00)"
     )
     return scheduler

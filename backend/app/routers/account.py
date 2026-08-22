@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.database import get_db
 from app.auth import get_current_user
 from app.models.users import User, FounderProfile
+from app.models.subscriptions import Subscription
 from app.schemas.account import AccountSettingsSchema, UpdateAccountSettingsSchema, NotificationPreferences
 
 router = APIRouter()
@@ -32,7 +33,26 @@ async def get_account_settings(
     full_name = founder.full_name if founder else "User"
     saved_prefs = ((founder.vault_data or {}).get("notification_preferences") if founder else None) or {}
 
-    # In a full implementation, subscription would be fetched from a Paystack DB table
+    sub_result = await db.execute(
+        select(Subscription).where(
+            Subscription.user_id == user_id,
+            Subscription.product == "market_intel_pro",
+        ).order_by(Subscription.created_at.desc())
+    )
+    sub = sub_result.scalars().first()
+    if sub and sub.status == "active":
+        subscription = {
+            "plan": "pro",
+            "status": sub.status,
+            "current_period_end": sub.current_period_end.isoformat() if sub.current_period_end else "",
+        }
+    else:
+        subscription = {
+            "plan": "free",
+            "status": sub.status if sub else "active",
+            "current_period_end": sub.current_period_end.isoformat() if sub and sub.current_period_end else "",
+        }
+
     return {
         "full_name": full_name,
         "email": user_record.email,
@@ -42,11 +62,7 @@ async def get_account_settings(
             "email_advisor_updates": saved_prefs.get("email_advisor_updates", True),
             "email_score_changes": saved_prefs.get("email_score_changes", True),
         },
-        "subscription": {
-            "plan": "free",
-            "status": "active",
-            "current_period_end": "2026-12-31T23:59:59Z"
-        }
+        "subscription": subscription,
     }
 
 @router.put("/settings", response_model=AccountSettingsSchema)

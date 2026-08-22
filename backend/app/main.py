@@ -370,6 +370,7 @@ from app.routers import (
     accelerator as accelerator_router,
     fundraising as fundraising_router,
     market_intel as market_intel_router,
+    subscriptions as subscriptions_router,
 )
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
@@ -385,6 +386,7 @@ app.include_router(video.router, prefix="/api/v1/video", tags=["Video"])
 app.include_router(investors.router, prefix="/api/v1/investors", tags=["Investor DB"])
 app.include_router(investor_portal_router.router, prefix="/api/v1/investor", tags=["Investor Portal"])
 app.include_router(market_intel_router.router, prefix="/api/v1/market-intel", tags=["Market Intelligence"])
+app.include_router(subscriptions_router.router, prefix="/api/v1/subscriptions", tags=["Subscriptions"])
 app.include_router(advisor.router, prefix="/api/v1/advisor", tags=["Advisor Portal"])
 app.include_router(prompts.router, prefix="/api/v1/prompts", tags=["Prompt Library"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"])

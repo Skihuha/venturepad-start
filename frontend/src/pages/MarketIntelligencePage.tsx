@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import {
   TrendingUp, BarChart3, Newspaper, ExternalLink, DollarSign,
   Building2, Search, CheckCircle, Globe, Linkedin,
@@ -24,6 +25,7 @@ import { CompanyCard, type MarketIntelCompany } from "@/components/market-intel/
 import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 import { InvestorDetailDialog } from "@/components/market-intel/InvestorDetailDialog";
 import { MarketIntelFilters, useMarketIntelFilterParams } from "@/components/market-intel/MarketIntelFilters";
+import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
 
 // ── Market Intelligence view tabs (full merge of the former /investors and
 // /market-intelligence pages — see plan "Phase 2: Consolidated Front-End") ────
@@ -299,6 +301,31 @@ export default function MarketIntelligencePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("tab") || "deals";
   const setActiveView = (view: string) => setSearchParams(view === "deals" ? {} : { tab: view });
+  const { toast } = useToast();
+  const queryClientRoot = useQueryClient();
+
+  // ── Market Intelligence Pro checkout return handler ───────────────────────
+  // Fallback path: cron_subscription_billing's webhook is the reliable path, this
+  // just gives immediate feedback when the user is still on the page after checkout.
+  useEffect(() => {
+    const subRef = searchParams.get("sub_ref");
+    if (!subRef) return;
+    apiClient.post(`/subscriptions/market-intel/verify?reference=${encodeURIComponent(subRef)}`, {})
+      .then(() => {
+        toast({ title: "Market Intelligence Pro activated 🎉", description: "You now have full access." });
+        queryClientRoot.invalidateQueries({ queryKey: ["market-intel-deals"] });
+        queryClientRoot.invalidateQueries({ queryKey: ["market-intel-companies"] });
+      })
+      .catch((e: any) => {
+        toast({ title: "Couldn't confirm payment", description: e.detail || e.message, variant: "destructive" });
+      })
+      .finally(() => {
+        const next = new URLSearchParams(searchParams);
+        next.delete("sub_ref");
+        setSearchParams(next, { replace: true });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Deals / Signals / Reports ─────────────────────────────────────────────
   const filters = useMarketIntelFilterParams();
@@ -311,7 +338,7 @@ export default function MarketIntelligencePage() {
       if (filters.country) params.set("country", filters.country);
       if (filters.stage) params.set("stage", filters.stage);
       const qs = params.toString();
-      return apiClient.get<{ items: MarketIntelDeal[]; total: number }>(`/market-intel/deals${qs ? `?${qs}` : ""}`);
+      return apiClient.get<{ items: MarketIntelDeal[]; total: number; gated?: boolean; total_available?: number }>(`/market-intel/deals${qs ? `?${qs}` : ""}`);
     },
     staleTime: 5 * 60_000,
     retry: 1,
@@ -382,7 +409,7 @@ export default function MarketIntelligencePage() {
       if (filters.country) params.set("country", filters.country);
       if (filters.stage) params.set("stage", filters.stage);
       const qs = params.toString();
-      return apiClient.get<{ items: MarketIntelCompany[]; total: number }>(`/market-intel/companies${qs ? `?${qs}` : ""}`);
+      return apiClient.get<{ items: MarketIntelCompany[]; total: number; gated?: boolean; total_available?: number }>(`/market-intel/companies${qs ? `?${qs}` : ""}`);
     },
     staleTime: 5 * 60_000,
     retry: 1,
@@ -479,6 +506,11 @@ export default function MarketIntelligencePage() {
               {dealsData.items.map((d) => (
                 <DealRow key={d.id} deal={d} />
               ))}
+              {dealsData.gated && (
+                <div className="pt-4">
+                  <MarketIntelPaywall totalAvailable={dealsData.total_available} />
+                </div>
+              )}
             </div>
           )}
         </TabsContent>
@@ -594,11 +626,18 @@ export default function MarketIntelligencePage() {
               <p className="text-muted-foreground mt-1">Companies appear here as deals are ingested into Market Intelligence.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {companiesData.items.map((c) => (
-                <CompanyCard key={c.id} company={c} />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {companiesData.items.map((c) => (
+                  <CompanyCard key={c.id} company={c} />
+                ))}
+              </div>
+              {companiesData.gated && (
+                <div className="pt-6">
+                  <MarketIntelPaywall totalAvailable={companiesData.total_available} />
+                </div>
+              )}
+            </>
           )}
         </TabsContent>
 

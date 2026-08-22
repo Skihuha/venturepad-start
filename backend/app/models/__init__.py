@@ -27,6 +27,7 @@ from .skills import Skill
 from .fundraising import FundraisingRound, PlaybookProgress, OutreachPerformance
 from .market_intel import Company, Deal, Founder, CompanyFounder
 from .error_log import ErrorLog
+from .subscriptions import Subscription
 
 # Expose all models for Alembic base
 __all__ = [
@@ -59,5 +60,6 @@ __all__ = [
     "FundraisingRound", "PlaybookProgress", "OutreachPerformance",
     "Company", "Deal", "Founder", "CompanyFounder",
     "ErrorLog",
+    "Subscription",
 ]
 

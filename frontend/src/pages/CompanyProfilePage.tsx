@@ -11,12 +11,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import type { MarketIntelCompany } from "@/components/market-intel/CompanyCard";
 import type { MarketIntelDeal } from "@/components/market-intel/DealRow";
+import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
 
 interface CompanyDetailResponse {
   company: MarketIntelCompany;
   deals: MarketIntelDeal[];
   investors: string[];
   funding_summary: { rounds: number; total_raised_usd: number; largest_round_usd: number };
+  gated?: boolean;
+  total_available?: number;
   error?: string;
 }
 
@@ -72,7 +75,7 @@ export default function CompanyProfilePage() {
     );
   }
 
-  const { company, deals, investors, funding_summary } = data;
+  const { company, deals, investors, funding_summary, gated, total_available } = data;
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-6 animate-fade-in pb-12">
@@ -216,6 +219,8 @@ export default function CompanyProfilePage() {
               </div>
             )}
           </Card>
+
+          {gated && <MarketIntelPaywall totalAvailable={total_available} />}
 
           {investors.length > 0 && (
             <Card className="p-6">

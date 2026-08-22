@@ -15,6 +15,7 @@ from app.database import get_db
 from fastapi import Depends
 from app.models.advisor import AdvisorTransaction, AdvisorRequest
 from app.models.users import AdvisorProfile, FounderProfile
+from app.models.subscriptions import Subscription
 from app.services import paystack_service, notification_service
 
 router = APIRouter()
@@ -50,7 +51,15 @@ async def paystack_webhook(
     logger.info(f"[Webhook] Received event: {event_type}")
 
     if event_type == "charge.success":
-        await _handle_charge_success(db, data)
+        # Subscription checkouts and advisor job payments share this one event type --
+        # dispatch on the reference prefix so the correct, already-working receiver
+        # stays the single source of truth (the reliable fallback if a user closes
+        # their browser before the frontend's own /verify call fires).
+        reference = data.get("reference", "")
+        if reference.startswith("vp-mi-sub-"):
+            await _handle_subscription_charge_success(db, data)
+        else:
+            await _handle_charge_success(db, data)
     elif event_type == "transfer.success":
         await _handle_transfer_success(db, data)
     elif event_type == "transfer.failed":
@@ -102,6 +111,46 @@ async def _handle_charge_success(db: AsyncSession, data: dict) -> None:
 
     await db.commit()
     logger.info(f"[Webhook] charge.success processed for ref {reference}")
+
+
+async def _handle_subscription_charge_success(db: AsyncSession, data: dict) -> None:
+    """Fallback for Market Intelligence Pro checkouts and billing-cron renewals --
+    the frontend's own POST /subscriptions/market-intel/verify call is the primary
+    path for a fresh checkout; the recurring cron applies its own charge_authorization
+    response directly. This exists for the case where a user closes their browser
+    before /verify fires, same reasoning as _handle_charge_success above."""
+    from app.routers.subscriptions import _activate_subscription
+
+    reference = data.get("reference")
+    if not reference:
+        return
+
+    result = await db.execute(select(Subscription).where(Subscription.last_charge_reference == reference))
+    sub = result.scalar_one_or_none()
+    if not sub:
+        logger.warning(f"[Webhook] subscription charge.success — no subscription found for ref {reference}")
+        return
+
+    if sub.status == "active":
+        logger.info(f"[Webhook] subscription charge.success for ref {reference} already applied")
+        return
+
+    _activate_subscription(sub, data)
+    await db.commit()
+
+    try:
+        await notification_service.notify(
+            db,
+            user_id=sub.user_id,
+            title="Market Intelligence Pro Activated",
+            message="You now have full access to the deal database and company directory.",
+            type="success",
+            link="/market-intelligence",
+        )
+    except Exception as e:
+        logger.warning(f"[Webhook] Notification failed after subscription charge.success: {e}")
+
+    logger.info(f"[Webhook] subscription charge.success processed for ref {reference}")
 
 
 async def _handle_transfer_success(db: AsyncSession, data: dict) -> None:

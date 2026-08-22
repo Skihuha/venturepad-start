@@ -194,6 +194,39 @@ async def initiate_transfer(
         raise
 
 
+@_retry_transient
+async def charge_authorization(
+    authorization_code: str,
+    email: str,
+    amount_usd: float,
+    reference: str,
+) -> dict:
+    """
+    Charge a previously-saved card authorization (no checkout redirect) — used for
+    recurring subscription billing. Returns the API response dict; caller checks
+    data.status == "success".
+    """
+    payload = {
+        "authorization_code": authorization_code,
+        "email": email,
+        "amount": usd_to_kobo(amount_usd),
+        "reference": reference,
+        "currency": settings.PAYSTACK_CURRENCY,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(
+                f"{PAYSTACK_BASE}/transaction/charge_authorization",
+                json=payload,
+                headers=_headers(),
+            )
+            resp.raise_for_status()
+            return resp.json()
+    except Exception as e:
+        logger.error(f"[Paystack] charge_authorization failed: {e}")
+        raise
+
+
 def verify_webhook_signature(payload: bytes, signature: str) -> bool:
     """
     Validate that a Paystack webhook request is authentic.

@@ -43,6 +43,20 @@ router = APIRouter()
 PUBLIC_DEAL_STATUSES = ("scraped", "approved")
 AGGREGATE_DEAL_STATUSES = ("scraped", "approved", "pending_review")
 
+# V2 pricing (Phase 3): Signals/Reports/wedge-standing/Finder/Grants stay free.
+# Deal-level detail and the Companies directory are the paid "Market Intelligence
+# Pro" tier -- gated as a teaser (never a hard 403), matching how "Africa: The Big
+# Deal" itself gates its own free vs. paid tiers.
+DEALS_TEASER_LIMIT = 10
+COMPANIES_TEASER_LIMIT = 10
+
+
+async def _is_market_intel_entitled(db: AsyncSession, current_user: Optional[dict]) -> bool:
+    if not current_user:
+        return False
+    from app.routers.subscriptions import has_active_market_intel_subscription
+    return await has_active_market_intel_subscription(db, uuid.UUID(current_user["id"]))
+
 
 def _company_to_dict(c: Company) -> dict:
     return {
@@ -148,15 +162,26 @@ async def list_companies(
         item["overlap_pct"] = _overlap_pct_for_company(item, targeting) if targeting else 0
     items.sort(key=lambda x: x["overlap_pct"], reverse=True)
 
-    return {"items": items, "total": total, "page": page}
+    entitled = await _is_market_intel_entitled(db, current_user)
+    total_available = len(items)
+    gated = not entitled and total_available > COMPANIES_TEASER_LIMIT
+    if not entitled:
+        items = items[:COMPANIES_TEASER_LIMIT]
+
+    return {"items": items, "total": total, "gated": gated, "total_available": total_available, "page": page}
 
 
 @router.get("/companies/{company_id}")
 async def get_company_detail(
     company_id: str,
+    current_user: dict = Depends(optional_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Company deep-dive: profile + deal/funding history with instrument breakdown."""
+    """Company deep-dive: profile + deal/funding history with instrument breakdown.
+
+    V2 pricing: the profile card is always returned in full -- only the deal
+    history is gated. Non-subscribers get the most recent DEALS_TEASER_LIMIT
+    rounds plus a `gated`/`total_available` flag, never a hard 403."""
     company_result = await db.execute(select(Company).where(Company.id == company_id))
     company = company_result.scalars().first()
     if not company:
@@ -170,18 +195,26 @@ async def get_company_detail(
     deals = deals_result.scalars().all()
 
     all_investors = sorted({name for d in deals for name in (d.investor_names or [])})
+    total_raised_usd = sum(d.amount_usd or 0 for d in deals)
+    largest_round_usd = max((d.amount_usd or 0 for d in deals), default=0)
+
+    entitled = await _is_market_intel_entitled(db, current_user)
+    gated = not entitled and len(deals) > DEALS_TEASER_LIMIT
+    visible_deals = deals if entitled else deals[:DEALS_TEASER_LIMIT]
 
     return {
         "company": _company_to_dict(company),
-        "deals": [_deal_to_dict(d) for d in deals],
-        "investors": all_investors,
+        "deals": [_deal_to_dict(d) for d in visible_deals],
+        "gated": gated,
+        "total_available": len(deals),
+        "investors": all_investors if entitled else [],
         "funding_summary": {
             "rounds": len(deals),
             # Derived from the filtered (non-rejected) deal set, not company.total_funding_usd
             # — that running total is incremented at ingestion time and never self-corrects
             # when a deal is later rejected by the verification queue.
-            "total_raised_usd": sum(d.amount_usd or 0 for d in deals),
-            "largest_round_usd": max((d.amount_usd or 0 for d in deals), default=0),
+            "total_raised_usd": total_raised_usd,
+            "largest_round_usd": largest_round_usd,
         },
     }
 
@@ -196,6 +229,7 @@ async def list_deals(
     date_to: Optional[date] = None,
     page: int = Query(1, ge=1),
     limit: int = Query(300, ge=1, le=500),
+    current_user: dict = Depends(optional_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Recent Investments feed — latest funding rounds across tracked companies.
@@ -250,7 +284,13 @@ async def list_deals(
     if country:
         items = [i for i in items if any(country.lower() in c.lower() for c in i.get("company_countries", []))]
 
-    return {"items": items, "total": total, "page": page}
+    entitled = await _is_market_intel_entitled(db, current_user)
+    total_available = len(items)
+    gated = not entitled and total_available > DEALS_TEASER_LIMIT
+    if not entitled:
+        items = items[:DEALS_TEASER_LIMIT]
+
+    return {"items": items, "total": total, "gated": gated, "total_available": total_available, "page": page}
 
 
 @router.get("/market-signals")
