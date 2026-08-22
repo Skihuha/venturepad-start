@@ -2,6 +2,7 @@ import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2, Globe, MapPin, TrendingUp, Users2, LineChart, ArrowLeft, ExternalLink,
+  ShieldCheck, BadgeCheck,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -64,7 +65,7 @@ export default function CompanyProfilePage() {
       <div className="max-w-4xl mx-auto py-24 text-center">
         <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
         <h3 className="text-lg font-semibold">Company not found</h3>
-        <Button variant="outline" className="mt-4" onClick={() => navigate("/investors?tab=companies")}>
+        <Button variant="outline" className="mt-4" onClick={() => navigate("/market-intelligence?tab=companies")}>
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Similar Companies
         </Button>
       </div>
@@ -75,7 +76,7 @@ export default function CompanyProfilePage() {
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-6 animate-fade-in pb-12">
-      <Button variant="ghost" size="sm" className="gap-2 -ml-2" onClick={() => navigate("/investors?tab=companies")}>
+      <Button variant="ghost" size="sm" className="gap-2 -ml-2" onClick={() => navigate("/market-intelligence?tab=companies")}>
         <ArrowLeft className="h-4 w-4" /> Back
       </Button>
 
@@ -88,6 +89,15 @@ export default function CompanyProfilePage() {
               <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-[10px] font-semibold">
                 {company.status === "operating" ? "Active" : company.status}
               </Badge>
+              {company.regulator_licensed && (
+                <Badge
+                  variant="outline"
+                  title={company.regulator_country ? `Confirmed on ${company.regulator_country}'s regulator registry` : "Confirmed on a regulator registry"}
+                  className="border-none bg-emerald-500/10 text-emerald-600 text-[10px] font-bold gap-1"
+                >
+                  <ShieldCheck className="h-3 w-3" /> Regulator-licensed
+                </Badge>
+              )}
             </div>
             {company.website && (
               <a href={company.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
@@ -187,6 +197,11 @@ export default function CompanyProfilePage() {
                       </Badge>
                       <span className="font-bold text-sm">{d.amount_display}</span>
                       <span className="text-xs text-muted-foreground">{formatDate(d.date_announced)}</span>
+                      {d.submission_status === "approved" && (
+                        <Badge variant="outline" title="An admin independently verified this round" className="border-none bg-violet-500/10 text-violet-600 text-[10px] font-semibold gap-1">
+                          <BadgeCheck className="h-3 w-3" /> Admin-verified
+                        </Badge>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {(d.investor_names || []).join(", ") || "Undisclosed investors"}

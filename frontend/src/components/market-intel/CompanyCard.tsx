@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Building2, Globe, MapPin, TrendingUp } from "lucide-react";
+import { Building2, Globe, MapPin, TrendingUp, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,8 @@ export interface MarketIntelCompany {
   total_funding_usd: number;
   status: string;
   overlap_pct: number;
+  regulator_licensed?: boolean;
+  regulator_country?: string | null;
 }
 
 function overlapBadgeClass(pct: number) {
@@ -37,17 +39,28 @@ export function CompanyCard({ company }: { company: MarketIntelCompany }) {
   return (
     <Card
       className="p-6 flex flex-col h-full hover:shadow-none transition-all border-border hover:border-primary/50 cursor-pointer group"
-      onClick={() => navigate(`/investors/company/${company.id}`)}
+      onClick={() => navigate(`/market-intelligence/company/${company.id}`)}
     >
       <div className="flex items-center justify-between mb-4">
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground">
           {company.status === "operating" ? "Active" : company.status}
         </span>
-        {company.overlap_pct > 0 && (
-          <Badge variant="outline" className={cn("border-none font-bold text-[10px] py-1", overlapBadgeClass(company.overlap_pct))}>
-            {company.overlap_pct}% Overlap
-          </Badge>
-        )}
+        <div className="flex items-center gap-1.5">
+          {company.regulator_licensed && (
+            <Badge
+              variant="outline"
+              title={company.regulator_country ? `Confirmed on ${company.regulator_country}'s regulator registry` : "Confirmed on a regulator registry"}
+              className="border-none bg-emerald-500/10 text-emerald-600 text-[10px] font-bold py-1 gap-1"
+            >
+              <ShieldCheck className="h-3 w-3" /> Regulator-licensed
+            </Badge>
+          )}
+          {company.overlap_pct > 0 && (
+            <Badge variant="outline" className={cn("border-none font-bold text-[10px] py-1", overlapBadgeClass(company.overlap_pct))}>
+              {company.overlap_pct}% Overlap
+            </Badge>
+          )}
+        </div>
       </div>
 
       <h3 className="font-sans font-bold text-xl mb-0.5 leading-tight group-hover:text-primary transition-colors">{company.name}</h3>

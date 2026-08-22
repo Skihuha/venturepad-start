@@ -59,6 +59,8 @@ def _company_to_dict(c: Company) -> dict:
         "latest_stage": c.latest_stage,
         "total_funding_usd": c.total_funding_usd or 0.0,
         "status": c.status or "operating",
+        "regulator_licensed": c.regulator_licensed or False,
+        "regulator_country": c.regulator_country,
     }
 
 
@@ -77,10 +79,12 @@ def _deal_to_dict(d: Deal, company: Optional[Company] = None) -> dict:
         "source_name": d.source_name,
         "source_count": 1 + len(d.corroborating_sources or []),
         "is_self_reported": d.is_self_reported or False,
+        "submission_status": d.submission_status,
     }
     if company:
         payload["company_name"] = company.name
         payload["company_sectors"] = company.sectors or []
+        payload["company_countries"] = company.operating_countries or []
     return payload
 
 
@@ -101,6 +105,7 @@ def _overlap_pct_for_company(company: dict, targeting: dict) -> int:
 async def list_companies(
     sector: Optional[str] = None,
     country: Optional[str] = None,
+    stage: Optional[str] = None,
     q: Optional[str] = None,
     page: int = Query(1, ge=1),
     current_user: dict = Depends(optional_user),
@@ -135,6 +140,8 @@ async def list_companies(
         items = [c for c in items if any(sector.lower() in s.lower() for s in c["sectors"])]
     if country:
         items = [c for c in items if any(country.lower() in s.lower() for s in c["operating_countries"])]
+    if stage:
+        items = [c for c in items if (c.get("latest_stage") or "").lower() == stage.lower()]
 
     targeting = await _get_founder_targeting(db, current_user)
     for item in items:
@@ -184,6 +191,9 @@ async def list_deals(
     sector: Optional[str] = None,
     stage: Optional[str] = None,
     instrument: Optional[str] = None,
+    country: Optional[str] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
     page: int = Query(1, ge=1),
     limit: int = Query(300, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
@@ -201,7 +211,7 @@ async def list_deals(
     # Deals only change via the daily ingestion cron — cache the DB portion
     # (count + listing) so repeat page loads skip both round trips.
     from app.services.cache_service import cache
-    cache_key = f"market_intel_deals:s{stage or ''}:i{instrument or ''}:p{page}:l{limit}"
+    cache_key = f"market_intel_deals:s{stage or ''}:i{instrument or ''}:df{date_from or ''}:dt{date_to or ''}:p{page}:l{limit}"
     cached = await cache.get(cache_key)
     if cached is not None:
         total, items = cached["total"], cached["items"]
@@ -215,6 +225,10 @@ async def list_deals(
             base_query = base_query.where(Deal.stage == stage)
         if instrument:
             base_query = base_query.where(Deal.instrument == instrument)
+        if date_from:
+            base_query = base_query.where(Deal.date_announced >= date_from)
+        if date_to:
+            base_query = base_query.where(Deal.date_announced <= date_to)
 
         count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
         total = count_result.scalar() or 0
@@ -233,6 +247,8 @@ async def list_deals(
 
     if sector:
         items = [i for i in items if any(sector.lower() in s.lower() for s in i.get("company_sectors", []))]
+    if country:
+        items = [i for i in items if any(country.lower() in c.lower() for c in i.get("company_countries", []))]
 
     return {"items": items, "total": total, "page": page}
 

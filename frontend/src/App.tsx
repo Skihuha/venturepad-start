@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,7 +23,6 @@ const Agent0Page = lazy(() => import("./pages/Agent0Page"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
-const InvestorsPage = lazy(() => import("./pages/InvestorsPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
 const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
 const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
@@ -87,6 +86,11 @@ function Agent0LayoutRoute() {
   return <PublicLayout>{content}</PublicLayout>;
 }
 
+function RedirectToCompanyProfile() {
+  const { id } = useParams();
+  return <Navigate to={`/market-intelligence/company/${id}`} replace />;
+}
+
 function AppRoutes() {
   return (
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
@@ -103,9 +107,12 @@ function AppRoutes() {
         <Route path="/runway" element={<ProtectedRoute allowedRoles={["founder"]}><RunwayCalculatorPage /></ProtectedRoute>} />
         <Route path="/dilution" element={<ProtectedRoute allowedRoles={["founder"]}><DilutionCalculatorPage /></ProtectedRoute>} />
         <Route path="/toolbox" element={<ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute>} />
-        <Route path="/investors" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorsPage /></ProtectedRoute>} />
-        <Route path="/investors/company/:id" element={<ProtectedRoute allowedRoles={["founder"]}><CompanyProfilePage /></ProtectedRoute>} />
+        {/* /investors merged into /market-intelligence (Phase 2 full consolidation) — kept as
+            redirects so old bookmarks/shared links still resolve. */}
+        <Route path="/investors" element={<Navigate to="/market-intelligence" replace />} />
+        <Route path="/investors/company/:id" element={<RedirectToCompanyProfile />} />
         <Route path="/market-intelligence" element={<ProtectedRoute allowedRoles={["founder"]}><MarketIntelligencePage /></ProtectedRoute>} />
+        <Route path="/market-intelligence/company/:id" element={<ProtectedRoute allowedRoles={["founder"]}><CompanyProfilePage /></ProtectedRoute>} />
         {/* Advisor marketplace — founders browse experts */}
         <Route path="/advisor/dashboard" element={<ProtectedRoute allowedRoles={["advisor", "founder"]}><AdvisorDashboardPage /></ProtectedRoute>} />
         <Route path="/investor/dashboard" element={<ProtectedRoute allowedRoles={["investor"]}><InvestorDashboardPage /></ProtectedRoute>} />

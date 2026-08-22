@@ -131,7 +131,6 @@ interface NavItem { label: string; href: string; icon: React.ElementType; }
 const founderNav: NavItem[] = [
   { label: "Dashboard",  href: "/dashboard",  icon: LayoutDashboard },
   { label: "Vault",      href: "/project",    icon: Database        },
-  { label: "Investors",  href: "/investors",  icon: Building2       },
   { label: "Market Intel", href: "/market-intelligence", icon: BarChart3 },
   { label: "Advisors",   href: "/advisors",   icon: UserCheck       },
   { label: "Events",     href: "/sessions",   icon: Users           },

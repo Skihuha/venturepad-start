@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Calendar, ExternalLink, ShieldCheck } from "lucide-react";
+import { Calendar, ExternalLink, ShieldCheck, BadgeCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -17,6 +17,7 @@ export interface MarketIntelDeal {
   source_url?: string;
   source_count?: number;
   is_self_reported?: boolean;
+  submission_status?: string;
 }
 
 const INSTRUMENT_COLORS: Record<string, string> = {
@@ -39,7 +40,7 @@ export function DealRow({ deal }: { deal: MarketIntelDeal }) {
   return (
     <Card
       className="p-4 flex flex-col md:flex-row md:items-center gap-3 md:gap-6 hover:border-primary/50 transition-all cursor-pointer"
-      onClick={() => navigate(`/investors/company/${deal.company_id}`)}
+      onClick={() => navigate(`/market-intelligence/company/${deal.company_id}`)}
     >
       <div className="flex-1 min-w-0">
         <p className="font-bold text-sm truncate">{deal.company_name || "Unknown Company"}</p>
@@ -64,6 +65,11 @@ export function DealRow({ deal }: { deal: MarketIntelDeal }) {
         {deal.is_self_reported && (
           <Badge variant="outline" className="border-none bg-blue-500/10 text-blue-600 text-[10px] font-semibold">
             Self-reported
+          </Badge>
+        )}
+        {deal.submission_status === "approved" && (
+          <Badge variant="outline" title="An admin independently verified this round" className="border-none bg-violet-500/10 text-violet-600 text-[10px] font-semibold gap-1">
+            <BadgeCheck className="h-3 w-3" /> Admin-verified
           </Badge>
         )}
       </div>
