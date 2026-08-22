@@ -18,6 +18,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     from app.tasks.cron_prompts import run_prompts_cron
     from app.tasks.cron_articles import run_articles_cron
     from app.tasks.cron_deals import run_deals_cron
+    from app.tasks.cron_investor_portfolios import run_investor_portfolio_cron
 
     # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
     scheduler.add_job(
@@ -59,8 +60,20 @@ def setup_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
 
+    # ── Investor portfolios (Market Intel Layer A): weekly, Sunday 10:00 UTC ──
+    # Portfolio pages change rarely — daily would just re-fetch unchanged pages.
+    scheduler.add_job(
+        run_investor_portfolio_cron,
+        CronTrigger(day_of_week="sun", hour=10, minute=0),
+        id="investor_portfolios_weekly",
+        name="Market Intel: Investor Portfolio Refresh",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
     logger.info(
         "[scheduler] Jobs registered: "
-        "investors(daily 06:00), prompts(Mon 07:00), articles(48h), deals+events(daily 09:00)"
+        "investors(daily 06:00), prompts(Mon 07:00), articles(48h), deals+events(daily 09:00), "
+        "investor_portfolios(Sun 10:00)"
     )
     return scheduler

@@ -958,6 +958,20 @@ async def trigger_deals_ingestion(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/triggers/investor-portfolios")
+async def trigger_investor_portfolio_ingestion(
+    current_user: dict = Depends(get_current_user),
+):
+    """Manually trigger the Market Intelligence Layer A investor-portfolio ingestion cron."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_investor_portfolios import run_investor_portfolio_cron
+        result = await run_investor_portfolio_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/stats/investors")
 async def get_investor_stats(
     current_user: dict = Depends(get_current_user),

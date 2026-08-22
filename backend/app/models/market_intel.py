@@ -79,4 +79,43 @@ class Deal(Base):
     submission_status = Column(String, default="scraped")  # scraped | pending_review | approved | rejected
     submitted_by_user_id = Column(UUID(as_uuid=True), nullable=True)
 
+    # Cheap automated outlier flag (no company match, amount far outside its sector's
+    # range, future-dated) — set at insert time, acted on by nobody during V1. Exists so
+    # V2's verification pass starts from a defined worklist instead of nothing (PRD §01/§10).
+    needs_review = Column(Boolean, default=False)
+
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class Founder(Base):
+    """A person who founded/co-founded a tracked Company — distinct from VenturePrep's own
+    registered users (most founders in this database are not VenturePrep accounts at all)."""
+    __tablename__ = "founders"
+    __table_args__ = (
+        Index("ix_founders_linkedin_url", "linkedin_url"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    full_name = Column(String, nullable=False)
+    linkedin_url = Column(String, nullable=True)   # primary dedup key when present
+    current_role = Column(String, nullable=True)   # e.g. "CEO", "Co-Founder"
+    source_url = Column(String, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class CompanyFounder(Base):
+    """Many-to-many link: a founder can found more than one company, a company can have
+    several founders. Deliberately minimal (PRD §07) — a name-and-link record, not a full
+    profile, until there's a specific reason to enrich it further."""
+    __tablename__ = "company_founders"
+    __table_args__ = (
+        Index("ix_company_founders_company_founder", "company_id", "founder_id", unique=True),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    company_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    founder_id = Column(UUID(as_uuid=True), index=True, nullable=False)
+    role = Column(String, nullable=True)  # e.g. "Co-Founder", "CEO" (at this specific company)
+
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))

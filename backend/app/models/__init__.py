@@ -25,7 +25,7 @@ from .networking_event import NetworkingEvent
 from .accelerator import Organization, Cohort, CohortMember
 from .skills import Skill
 from .fundraising import FundraisingRound, PlaybookProgress, OutreachPerformance
-from .market_intel import Company, Deal
+from .market_intel import Company, Deal, Founder, CompanyFounder
 from .error_log import ErrorLog
 
 # Expose all models for Alembic base
@@ -57,7 +57,7 @@ __all__ = [
     "Organization", "Cohort", "CohortMember",
     "Skill",
     "FundraisingRound", "PlaybookProgress", "OutreachPerformance",
-    "Company", "Deal",
+    "Company", "Deal", "Founder", "CompanyFounder",
     "ErrorLog",
 ]
 

@@ -7,20 +7,28 @@ and slotting into the existing /investors page via frontend tabs (no new nav).
 """
 
 import logging
+import uuid
 from collections import defaultdict
-from datetime import date, timedelta
-from typing import Optional
+from datetime import date, datetime, timedelta
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.database import get_db
-from app.auth import optional_user
+from app.auth import optional_user, get_current_user
 from app.models.market_intel import Company, Deal
 from app.routers.investors import _get_founder_targeting
 from app.services.market_intel_matching import compute_overlap_score
+from app.services.market_intel_entities import (
+    find_or_create_company,
+    find_or_create_founder,
+    link_founder_to_company,
+    reconcile_deal_investors,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -374,3 +382,87 @@ async def get_market_insights(
     }
     await cache.set(cache_key, payload, ttl=600)
     return payload
+
+
+# ---------------------------------------------------------------------------
+# Layer B — Founder & company round-history self-reporting (PRD §10)
+# ---------------------------------------------------------------------------
+# Direct insert, no review gate — consistent with every other ingestion path in this
+# codebase (investors/prompts/articles crons all fetch -> dedupe -> insert). The PRD's
+# brutal check (§01) treats this as acceptable specifically because V1 stays internal-
+# only; submission_status="pending_review" is a honest label, not a functioning gate —
+# nothing blocks on it, it just gives V2's eventual verification pass a real worklist.
+
+class SelfReportDealRequest(BaseModel):
+    company_name: str
+    amount_usd: Optional[float] = None
+    amount_display: Optional[str] = None
+    currency: str = "USD"
+    stage: Optional[str] = None
+    instrument: Optional[str] = None
+    date_announced: Optional[str] = None  # "YYYY-MM-DD"
+    investor_names: List[str] = []
+    sectors: List[str] = []
+    operating_countries: List[str] = []
+    business_model: Optional[str] = None
+    founder_names: List[str] = []
+
+
+@router.post("/deals/self-report", status_code=201)
+async def self_report_deal(
+    body: SelfReportDealRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    company_name = body.company_name.strip()
+    if not company_name:
+        raise HTTPException(status_code=400, detail="company_name is required")
+
+    company, created = await find_or_create_company(
+        db, company_name,
+        sectors=body.sectors,
+        operating_countries=body.operating_countries,
+        business_model=body.business_model,
+        latest_stage=body.stage,
+        total_funding_usd=body.amount_usd or 0.0,
+        source_url="self-reported",
+    )
+    if not created and body.amount_usd:
+        company.total_funding_usd = (company.total_funding_usd or 0.0) + body.amount_usd
+        company.latest_stage = body.stage or company.latest_stage
+
+    date_announced = None
+    if body.date_announced:
+        try:
+            date_announced = datetime.strptime(body.date_announced, "%Y-%m-%d").date()
+        except ValueError:
+            pass
+    date_announced = date_announced or date.today()
+
+    deal = Deal(
+        company_id=company.id,
+        amount_usd=body.amount_usd,
+        amount_display=body.amount_display or (f"${body.amount_usd:,.0f}" if body.amount_usd else "Undisclosed"),
+        currency=body.currency,
+        stage=body.stage,
+        instrument=body.instrument or "Undisclosed",
+        date_announced=date_announced,
+        investor_names=body.investor_names,
+        source_name="Founder self-report",
+        is_self_reported=True,
+        submission_status="pending_review",
+        submitted_by_user_id=uuid.UUID(current_user["id"]),
+    )
+    db.add(deal)
+    await db.flush()
+
+    await reconcile_deal_investors(db, deal, company)
+
+    for founder_name in body.founder_names:
+        if not founder_name.strip():
+            continue
+        founder, _ = await find_or_create_founder(db, founder_name)
+        await link_founder_to_company(db, company.id, founder.id)
+
+    await db.commit()
+    return {"message": "Deal recorded.", "deal_id": str(deal.id), "company_id": str(company.id)}
