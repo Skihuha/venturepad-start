@@ -33,6 +33,33 @@ _PUNCT = re.compile(r"[^\w\s]")
 FUZZY_MATCH_THRESHOLD = 0.88
 
 
+# The PRD's confirmed wedge sectors (revision 5, Q1). LLM extraction across Layer A/B/C
+# produces free-text sector tags ("Climate Tech", "CleanTech", "Clean Energy", "Solar", ...)
+# that were never being mapped back to these five -- discovered by actually querying V1's
+# real data against the "50 deals per sector" exit line and finding the wedge counts were
+# being undercounted by a fragmented long tail of near-duplicate labels.
+WEDGE_SECTORS = ["Fintech", "Agritech", "Cleantech", "Healthtech", "Enterprise"]
+
+_SECTOR_ALIASES = {
+    "Fintech": ["fintech", "payments", "insurtech", "banking", "lending", "remittance", "credit infrastructure", "crypto", "blockchain"],
+    "Agritech": ["agritech", "agtech", "agri", "farming", "agriculture"],
+    "Cleantech": ["cleantech", "clean tech", "climate", "clean energy", "renewable", "solar", "carbon", "energy"],
+    "Healthtech": ["healthtech", "health tech", "medtech", "e-health", "biotech", "pharma", "health"],
+    "Enterprise": ["enterprise", "saas", "b2b", "hr tech", "hrtech", "developer tools", "recruitment", "workforce", "software"],
+}
+
+
+def normalize_sector(raw: str) -> Optional[str]:
+    """Maps a free-text sector tag to one of the PRD's five wedge sectors, or None if it
+    doesn't fit any of them (e.g. "Mobility", "Logistics", "Media" are real tags in the
+    data but outside the wedge -- deliberately not force-fit into a bucket)."""
+    low = (raw or "").lower().strip()
+    for canonical, aliases in _SECTOR_ALIASES.items():
+        if any(alias in low for alias in aliases):
+            return canonical
+    return None
+
+
 def normalize_name(name: str) -> str:
     """Lowercase, strip legal suffixes and punctuation, collapse whitespace — the same key
     used for both exact and fuzzy matching, so 'Flutterwave, Inc.' and 'flutterwave' collide."""
