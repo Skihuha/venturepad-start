@@ -35,8 +35,11 @@ _UA_HEADERS = {
 # unconfirmed — add once verified rather than guessing a path here.
 INVESTOR_PORTFOLIO_SOURCES = [
     {"name": "Novastar Ventures", "url": "https://novastarventures.com/portfolio/"},
-    {"name": "TLcom Capital", "url": "https://tlcom.co/portfolio/"},
-    {"name": "DOB Equity", "url": "https://dobequity.nl/portfolio/"},
+    # tlcom.co is an unrelated Chinese electronics manufacturer, not the fund -- verified
+    # the real domain directly (tlcomcapital.com), same one already used in investors.py's
+    # STATIC_INVESTORS seed data.
+    {"name": "TLcom Capital", "url": "https://tlcomcapital.com/portfolio/"},
+    {"name": "DOB Equity", "url": "https://www.dobequity.nl/dob-equity-portfolio"},
     {"name": "Renew Capital", "url": "https://renewcapital.com/portfolio/"},
     {"name": "Enza Capital", "url": "https://enza.vc/portfolio"},
 ]
