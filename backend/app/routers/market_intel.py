@@ -28,6 +28,8 @@ from app.services.market_intel_entities import (
     find_or_create_founder,
     link_founder_to_company,
     reconcile_deal_investors,
+    normalize_sector,
+    WEDGE_SECTORS,
 )
 
 logger = logging.getLogger(__name__)
@@ -243,6 +245,9 @@ async def get_market_signals(
     rows = result.all()
 
     buckets: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
+    # Deal-level dedup for the wedge-sector standing below — a deal with two sector tags
+    # that both map to the same wedge sector must not be double-counted.
+    wedge_deal_ids: dict = defaultdict(set)
     for d, c in rows:
         if not d.date_announced:
             continue
@@ -251,6 +256,9 @@ async def get_market_signals(
             key = (sector, month_key)
             buckets[key]["count"] += 1
             buckets[key]["amount_usd"] += d.amount_usd or 0.0
+            canon = normalize_sector(sector)
+            if canon:
+                wedge_deal_ids[canon].add(d.id)
 
     sector_totals: dict = defaultdict(float)
     for (sector, _month), agg in buckets.items():
@@ -263,8 +271,74 @@ async def get_market_signals(
         if sector in top_sectors
     ]
 
-    payload = {"sectors": top_sectors, "matrix": matrix, "months_back": months_back}
+    # Wedge-sector standing (PRD's confirmed 5 sectors, aliases collapsed via
+    # normalize_sector) — the raw `sectors`/`matrix` above stay untouched (richer, more
+    # specific tags), this is the accurate roll-up the raw tags fragment on their own
+    # ("Climate Tech"/"CleanTech"/"Clean Energy" as three separate counts otherwise).
+    wedge_sectors = [
+        {"sector": s, "deal_count": len(wedge_deal_ids.get(s, set()))}
+        for s in WEDGE_SECTORS
+    ]
+
+    payload = {
+        "sectors": top_sectors,
+        "matrix": matrix,
+        "months_back": months_back,
+        "wedge_sectors": wedge_sectors,
+    }
     await cache.set(cache_key, payload, ttl=600)
+    return payload
+
+
+# ---------------------------------------------------------------------------
+# V1 exit-line tracking (PRD §15 Q3: 50 deals minimum per wedge sector,
+# 2020-2026) — deliberately unwindowed, unlike /market-signals and /insights'
+# months_back-capped views, since the exit line is measured against the full
+# active range, not a rolling recent window.
+# ---------------------------------------------------------------------------
+
+EXIT_LINE_TARGET = 50
+
+
+@router.get("/wedge-standing")
+async def get_wedge_sector_standing(db: AsyncSession = Depends(get_db)):
+    """Real-time version of the standing this PRD has been tracking by hand all
+    session: how many deals each of the 5 confirmed wedge sectors has, against the
+    50-deal V1 exit line, across the full dataset (no date window)."""
+    from app.services.cache_service import cache
+    cache_key = "market_intel_wedge_standing"
+    cached = await cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    result = await db.execute(select(Deal.id, Company.sectors).join(Company, Deal.company_id == Company.id))
+    rows = result.all()
+
+    wedge_deal_ids: dict = defaultdict(set)
+    for deal_id, sectors in rows:
+        for raw_sector in (sectors or []):
+            canon = normalize_sector(raw_sector)
+            if canon:
+                wedge_deal_ids[canon].add(deal_id)
+
+    sectors_payload = []
+    for s in WEDGE_SECTORS:
+        count = len(wedge_deal_ids.get(s, set()))
+        sectors_payload.append({
+            "sector": s,
+            "deal_count": count,
+            "target": EXIT_LINE_TARGET,
+            "pct_complete": round(min(count / EXIT_LINE_TARGET, 1.0) * 100, 1),
+            "past_line": count >= EXIT_LINE_TARGET,
+        })
+
+    payload = {
+        "exit_line_target": EXIT_LINE_TARGET,
+        "sectors": sectors_payload,
+        "total_deals": len(rows),
+        "sectors_past_line": sum(1 for s in sectors_payload if s["past_line"]),
+    }
+    await cache.set(cache_key, payload, ttl=300)
     return payload
 
 
@@ -294,7 +368,10 @@ async def get_market_insights(
     query = (
         select(Deal, Company)
         .join(Company, Deal.company_id == Company.id)
-        .where(Deal.date_announced >= since, Deal.submission_status.in_(["scraped", "approved"]))
+        # "pending_review" is Layer B's honest label for an unreviewed self-report, not a
+        # functioning gate (PRD §01) -- excluding it here was silently hiding every
+        # founder-submitted deal from this view. Include it alongside the automated statuses.
+        .where(Deal.date_announced >= since, Deal.submission_status.in_(["scraped", "approved", "pending_review"]))
     )
     if stage:
         query = query.where(Deal.stage == stage)
@@ -304,7 +381,18 @@ async def get_market_insights(
     if country:
         rows = [(d, c) for d, c in rows if any(country.lower() in x.lower() for x in (c.operating_countries or []))]
     if sector:
-        rows = [(d, c) for d, c in rows if any(sector.lower() in x.lower() for x in (c.sectors or []))]
+        # If the requested sector is one of the PRD's 5 wedge sectors, match via
+        # normalize_sector so "Cleantech" also catches "Climate Tech"/"Clean Energy"/
+        # "Solar" companies instead of only literal substring hits (PRD §09's finding —
+        # this exact fragmentation is why the wedge counts looked lower than they were).
+        canon_target = sector if sector in WEDGE_SECTORS else None
+        if canon_target:
+            rows = [
+                (d, c) for d, c in rows
+                if any(normalize_sector(x) == canon_target for x in (c.sectors or []))
+            ]
+        else:
+            rows = [(d, c) for d, c in rows if any(sector.lower() in x.lower() for x in (c.sectors or []))]
 
     by_instrument: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
     by_stage: dict = defaultdict(lambda: {"count": 0, "amount_usd": 0.0})
@@ -379,6 +467,7 @@ async def get_market_insights(
         "filters": {"country": country, "sector": sector, "stage": stage},
         "available_countries": available_countries,
         "available_sectors": available_sectors,
+        "available_wedge_sectors": WEDGE_SECTORS,
     }
     await cache.set(cache_key, payload, ttl=600)
     return payload
