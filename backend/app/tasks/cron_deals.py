@@ -393,6 +393,17 @@ async def add_deal(db, data: dict, entry: dict, source_url: str, source_name: st
 
     matched_ids = await _match_investor_listing_ids(db, investor_names)
 
+    # Cheap automated outlier check (V2 verification layer) — future-dated, thin
+    # extraction (no sector/country at all), or an amount so far outside sane bounds
+    # it's likely a parsing error. Routed into the same pending_review queue founder
+    # self-reports use, rather than being a second, separate worklist.
+    is_outlier = (
+        date_announced > date.today()
+        or not (data.get("sectors") or company.sectors)
+        or not (data.get("operating_countries") or company.operating_countries)
+        or (amount_usd is not None and not (1_000 <= amount_usd <= 500_000_000))
+    )
+
     deal = Deal(
         company_id=company.id,
         amount_usd=amount_usd,
@@ -405,6 +416,8 @@ async def add_deal(db, data: dict, entry: dict, source_url: str, source_name: st
         source_url=source_url,
         source_name=source_name,
         corroborating_sources=[],
+        needs_review=is_outlier,
+        submission_status="pending_review" if is_outlier else "scraped",
     )
     db.add(deal)
     await db.flush()

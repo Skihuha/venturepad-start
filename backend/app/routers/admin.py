@@ -22,6 +22,8 @@ from app.models.prompts import Prompt, PromptSession
 from app.models.advisor_application import AdvisorApplication
 from app.models.investor_application import InvestorApplication
 from app.models.error_log import ErrorLog
+from app.models.market_intel import Company, Deal
+from app.models.platform import AdminAuditLog
 from app.services import notification_service
 from app.schemas.admin import AdminStatsSchema
 
@@ -349,6 +351,134 @@ async def review_investor_application(
 
     await db.commit()
     return {"message": f"Application {body.decision}", "application_id": application_id}
+
+
+# ── Market Intel deal verification queue (V2) ──────────────────────────────────
+# Turns Deal.submission_status from an inert label into a real gate. Same
+# ReviewDecision schema and approve/reject shape as the two review endpoints above.
+
+@router.get("/deals")
+async def list_deal_queue(
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    status_filter: Optional[str] = None,
+    page: int = 1,
+    limit: int = 50,
+):
+    """The review-queue universe. `status_filter` narrows to one exact status. Left
+    unset, this returns everything that has ever entered the review flow --
+    pending_review, approved, rejected -- but NOT the bulk of plain "scraped" deals
+    that were never flagged for review in the first place; those aren't part of any
+    queue, admin or otherwise."""
+    review_statuses = ("pending_review", "approved", "rejected")
+    query = select(Deal, Company).join(Company, Deal.company_id == Company.id)
+    query = query.where(Deal.submission_status == status_filter) if status_filter else query.where(Deal.submission_status.in_(review_statuses))
+    query = query.order_by(Deal.created_at.desc()).offset((page - 1) * limit).limit(limit)
+
+    count_query = select(func.count()).select_from(Deal)
+    count_query = count_query.where(Deal.submission_status == status_filter) if status_filter else count_query.where(Deal.submission_status.in_(review_statuses))
+    total = (await db.execute(count_query)).scalar() or 0
+
+    rows = (await db.execute(query)).all()
+    items = []
+    for d, c in rows:
+        items.append({
+            "id": str(d.id),
+            "company_id": str(d.company_id),
+            "company_name": c.name,
+            "amount_display": d.amount_display,
+            "amount_usd": d.amount_usd,
+            "stage": d.stage,
+            "instrument": d.instrument,
+            "date_announced": d.date_announced.isoformat() if d.date_announced else None,
+            "investor_names": d.investor_names or [],
+            "source_url": d.source_url,
+            "source_name": d.source_name,
+            "corroborating_sources": d.corroborating_sources or [],
+            "is_self_reported": d.is_self_reported or False,
+            "needs_review": d.needs_review or False,
+            "submission_status": d.submission_status,
+            "regulator_licensed": c.regulator_licensed or False,
+        })
+    return {"items": items, "total": total, "page": page}
+
+
+@router.post("/deals/{deal_id}/review")
+async def review_deal(
+    deal_id: str,
+    body: ReviewDecision,
+    admin_user: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin approves or rejects a Deal sitting in pending_review (self-reported by a
+    founder, or auto-flagged by cron_deals.py's outlier check). Rejected deals are
+    excluded from every public/aggregate market-intel endpoint from this point on."""
+    if body.decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="decision must be 'approved' or 'rejected'")
+
+    result = await db.execute(select(Deal).where(Deal.id == deal_id))
+    deal = result.scalars().first()
+    if not deal:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    if deal.submission_status != "pending_review":
+        raise HTTPException(status_code=400, detail=f"Deal is already {deal.submission_status}")
+
+    company_result = await db.execute(select(Company).where(Company.id == deal.company_id))
+    company = company_result.scalars().first()
+
+    deal.submission_status = body.decision
+    deal.rejection_reason = body.rejection_reason if body.decision == "rejected" else None
+    deal.reviewed_by = uuid.UUID(admin_user["id"])
+    deal.reviewed_at = datetime.utcnow()
+
+    # A rejected deal's amount was counted into company.total_funding_usd at ingestion
+    # time (that field only ever increments) -- back it out now so it stops overstating
+    # the company's raised total everywhere that field is read directly.
+    if body.decision == "rejected" and deal.amount_usd and company:
+        company.total_funding_usd = max((company.total_funding_usd or 0.0) - deal.amount_usd, 0.0)
+
+    db.add(AdminAuditLog(
+        admin_id=uuid.UUID(admin_user["id"]),
+        action="deal_review",
+        target=f"deal:{deal_id}",
+        details={
+            "decision": body.decision,
+            "rejection_reason": body.rejection_reason,
+            "company_name": company.name if company else None,
+            "amount_display": deal.amount_display,
+        },
+    ))
+
+    if deal.submitted_by_user_id:
+        if body.decision == "approved":
+            await notification_service.notify(
+                db,
+                user_id=deal.submitted_by_user_id,
+                title="Funding Round Verified",
+                message=f"Your {deal.amount_display or 'reported'} round is now live on Market Intelligence.",
+                type="success",
+                link="/market-intelligence",
+                entity_type="deal",
+                entity_id=str(deal.id),
+            )
+        else:
+            await notification_service.notify(
+                db,
+                user_id=deal.submitted_by_user_id,
+                title="Funding Round Update",
+                message=body.rejection_reason or "We couldn't verify this round from public sources.",
+                type="warning",
+                link="/market-intelligence",
+                entity_type="deal",
+                entity_id=str(deal.id),
+            )
+
+    await db.commit()
+
+    from app.services.cache_service import cache
+    await cache.delete_prefix("market_intel_")
+
+    return {"message": f"Deal {body.decision}", "deal_id": deal_id}
 
 
 # ── Error Logs ────────────────────────────────────────────────────────────────

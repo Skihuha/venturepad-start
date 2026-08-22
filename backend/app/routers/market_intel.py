@@ -35,6 +35,14 @@ from app.services.market_intel_entities import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# V2 verification layer — the one place every endpoint's submission_status filter is
+# defined, so "what counts as public" and "what counts toward aggregates" can't drift
+# out of sync with each other again (they had, before this was centralized: some
+# endpoints applied no filter at all and would have leaked a rejected deal straight
+# through). Rejected deals are excluded from every read path, full stop.
+PUBLIC_DEAL_STATUSES = ("scraped", "approved")
+AGGREGATE_DEAL_STATUSES = ("scraped", "approved", "pending_review")
+
 
 def _company_to_dict(c: Company) -> dict:
     return {
@@ -148,7 +156,9 @@ async def get_company_detail(
         return {"error": "Company not found"}
 
     deals_result = await db.execute(
-        select(Deal).where(Deal.company_id == company_id).order_by(Deal.date_announced.desc())
+        select(Deal)
+        .where(Deal.company_id == company_id, Deal.submission_status.in_(PUBLIC_DEAL_STATUSES))
+        .order_by(Deal.date_announced.desc())
     )
     deals = deals_result.scalars().all()
 
@@ -160,7 +170,10 @@ async def get_company_detail(
         "investors": all_investors,
         "funding_summary": {
             "rounds": len(deals),
-            "total_raised_usd": company.total_funding_usd or 0.0,
+            # Derived from the filtered (non-rejected) deal set, not company.total_funding_usd
+            # — that running total is incremented at ingestion time and never self-corrects
+            # when a deal is later rejected by the verification queue.
+            "total_raised_usd": sum(d.amount_usd or 0 for d in deals),
             "largest_round_usd": max((d.amount_usd or 0 for d in deals), default=0),
         },
     }
@@ -196,7 +209,7 @@ async def list_deals(
         base_query = (
             select(Deal, Company)
             .join(Company, Deal.company_id == Company.id)
-            .where(Deal.submission_status.in_(["scraped", "approved"]))
+            .where(Deal.submission_status.in_(PUBLIC_DEAL_STATUSES))
         )
         if stage:
             base_query = base_query.where(Deal.stage == stage)
@@ -240,7 +253,7 @@ async def get_market_signals(
     result = await db.execute(
         select(Deal, Company)
         .join(Company, Deal.company_id == Company.id)
-        .where(Deal.date_announced >= since)
+        .where(Deal.date_announced >= since, Deal.submission_status.in_(AGGREGATE_DEAL_STATUSES))
     )
     rows = result.all()
 
@@ -314,7 +327,11 @@ async def get_wedge_sector_standing(db: AsyncSession = Depends(get_db)):
     if cached is not None:
         return cached
 
-    result = await db.execute(select(Deal.id, Company.sectors).join(Company, Deal.company_id == Company.id))
+    result = await db.execute(
+        select(Deal.id, Company.sectors)
+        .join(Company, Deal.company_id == Company.id)
+        .where(Deal.submission_status.in_(AGGREGATE_DEAL_STATUSES))
+    )
     rows = result.all()
 
     wedge_deal_ids: dict = defaultdict(set)
@@ -371,10 +388,10 @@ async def get_market_insights(
     query = (
         select(Deal, Company)
         .join(Company, Deal.company_id == Company.id)
-        # "pending_review" is Layer B's honest label for an unreviewed self-report, not a
-        # functioning gate (PRD §01) -- excluding it here was silently hiding every
-        # founder-submitted deal from this view. Include it alongside the automated statuses.
-        .where(Deal.date_announced >= since, Deal.submission_status.in_(["scraped", "approved", "pending_review"]))
+        # Aggregate view -- includes pending_review (self-reports and cron-flagged
+        # outliers alike) so stats aren't silently missing unreviewed data, but never
+        # rejected rows. See PUBLIC_DEAL_STATUSES/AGGREGATE_DEAL_STATUSES above.
+        .where(Deal.date_announced >= since, Deal.submission_status.in_(AGGREGATE_DEAL_STATUSES))
     )
     if stage:
         query = query.where(Deal.stage == stage)

@@ -68,6 +68,18 @@ class CacheService:
         except Exception as e:
             logger.debug(f"[CACHE] delete({key}) failed: {e}")
 
+    async def delete_prefix(self, prefix: str) -> None:
+        """Delete every key starting with `prefix`. Uses SCAN (not KEYS) so it doesn't
+        block a shared Redis instance while iterating a potentially large keyspace."""
+        try:
+            r = await _get_redis()
+            if not r:
+                return
+            async for key in r.scan_iter(match=f"{prefix}*"):
+                await r.delete(key)
+        except Exception as e:
+            logger.debug(f"[CACHE] delete_prefix({prefix}) failed: {e}")
+
     async def ping(self) -> bool:
         """Live check for /health — bypasses the sticky _redis_unavailable
         flag so a health probe reflects current reality, not a connection

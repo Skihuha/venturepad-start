@@ -311,6 +311,135 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
   );
 }
 
+// ── Market Intel Deal Review Card ─────────────────────────────────────────────
+
+function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void }) {
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [confirming, setConfirming] = useState<"approved" | "rejected" | null>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const reviewMutation = useMutation({
+    mutationFn: (body: { decision: string; rejection_reason?: string }) =>
+      apiClient.post(`/admin/deals/${deal.id}/review`, body),
+    onSuccess: (_, vars) => {
+      toast({
+        title: vars.decision === "approved" ? "Deal Verified ✅" : "Deal Rejected",
+        description: vars.decision === "approved"
+          ? `${deal.company_name} is now live on Market Intelligence.`
+          : "This deal is excluded from every public view.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["marketIntelDealsQueue"] });
+      onAction();
+    },
+    onError: (err: any) => {
+      toast({ title: "Action Failed", description: err.detail || err.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <Card className={cn(
+      "p-5 border transition-all",
+      deal.submission_status === "pending_review" ? "border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/10" : "border-border"
+    )}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center font-bold text-primary shrink-0">
+            {deal.company_name?.[0] || "?"}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-bold text-base">{deal.company_name}</p>
+              <StatusBadge label={deal.submission_status} />
+              {deal.is_self_reported && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-600">Self-reported</span>
+              )}
+              {deal.needs_review && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-orange-500/10 text-orange-600">Auto-flagged</span>
+              )}
+              {deal.regulator_licensed && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600">Regulator-licensed</span>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {deal.amount_display || "Undisclosed"} · {deal.stage || "Unknown stage"} · {deal.date_announced || "no date"}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {deal.investor_names?.length ? deal.investor_names.join(", ") : "No investors listed"}
+            </p>
+            <div className="flex flex-wrap gap-3 mt-2 text-xs">
+              {deal.source_url && (
+                <a href={deal.source_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  Source{deal.corroborating_sources?.length ? ` (+${deal.corroborating_sources.length} more)` : ""} →
+                </a>
+              )}
+            </div>
+            {deal.rejection_reason && (
+              <div className="mt-2 p-2 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 text-red-700 text-xs">
+                <strong>Rejection reason:</strong> {deal.rejection_reason}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {deal.submission_status === "pending_review" && (
+          <div className="flex items-center gap-2 shrink-0">
+            <Button size="sm" variant="outline"
+              className="border-green-300 text-green-700 hover:bg-green-50"
+              onClick={() => setConfirming("approved")}
+              disabled={reviewMutation.isPending}>
+              <CheckCircle className="h-4 w-4 mr-1" /> Approve
+            </Button>
+            <Button size="sm" variant="outline"
+              className="border-red-300 text-red-700 hover:bg-red-50"
+              onClick={() => setConfirming("rejected")}
+              disabled={reviewMutation.isPending}>
+              <XCircle className="h-4 w-4 mr-1" /> Reject
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {confirming === "rejected" && (
+        <div className="mt-4 pt-4 border-t space-y-3">
+          <p className="text-sm font-semibold text-red-600">Provide rejection reason (optional):</p>
+          <textarea
+            value={rejectionReason}
+            onChange={(e) => setRejectionReason(e.target.value)}
+            placeholder="e.g. Duplicate of an existing deal, wrong company, unverifiable amount..."
+            rows={3}
+            className="w-full text-sm p-3 rounded-lg border border-input bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button size="sm" variant="destructive" disabled={reviewMutation.isPending}
+              onClick={() => reviewMutation.mutate({ decision: "rejected", rejection_reason: rejectionReason || undefined })}>
+              {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              Confirm Rejection
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {confirming === "approved" && (
+        <div className="mt-4 pt-4 border-t space-y-3">
+          <p className="text-sm font-semibold text-green-700">
+            Verify this {deal.amount_display || "deal"} for <strong>{deal.company_name}</strong>? It will immediately appear on Market Intelligence.
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={reviewMutation.isPending}
+              onClick={() => reviewMutation.mutate({ decision: "approved" })}>
+              {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              ✅ Confirm Verification
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 // ── Investor Application Card ─────────────────────────────────────────────────
 // Only applications that couldn't be auto-verified by work-email domain match
 // land here — see POST /investor/apply for the hybrid verification logic.
@@ -541,6 +670,11 @@ export default function AdminDashboardPage() {
     queryFn: () => apiClient.get<any[]>("/admin/advisor-applications"),
   });
 
+  const { data: dealsQueueData, isLoading: dealsQueueLoading, refetch: refetchDealsQueue } = useQuery({
+    queryKey: ["marketIntelDealsQueue"],
+    queryFn: () => apiClient.get<{ items: any[]; total: number }>("/admin/deals?limit=200"),
+  });
+
   const { data: investorApplications, isLoading: investorAppsLoading, refetch: refetchInvestorApps } = useQuery({
     queryKey: ["investorApplications"],
     queryFn: () => apiClient.get<any[]>("/admin/investor-applications"),
@@ -575,6 +709,8 @@ export default function AdminDashboardPage() {
 
   const pendingApps = applications?.filter((a) => a.status === "pending") || [];
   const pendingInvestorApps = investorApplications?.filter((a) => a.status === "pending") || [];
+  const dealsQueue = dealsQueueData?.items || [];
+  const pendingDeals = dealsQueue.filter((d) => d.submission_status === "pending_review");
   const unresolvedErrorLogs = errorLogs?.filter((e) => !e.resolved) || [];
   const engines = enginesData?.engines || [];
   const criticalEngines = engines.filter((e: any) => e.status === "critical").length;
@@ -803,6 +939,14 @@ export default function AdminDashboardPage() {
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="deal-verification" id="deal-verification-tab" className="gap-2 relative">
+            Deal Verification
+            {pendingDeals.length > 0 && (
+              <span className="h-5 w-5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {pendingDeals.length}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="errors" id="errors-tab" className="gap-2 relative">
             <AlertOctagon className="h-4 w-4" />
             Errors
@@ -928,6 +1072,43 @@ export default function AdminDashboardPage() {
                   <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Previous Decisions</p>
                   {investorApplications?.filter((a) => a.status !== "pending").map((app) => (
                     <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </TabsContent>
+
+        {/* ── MARKET INTEL DEAL VERIFICATION (V2) ── */}
+        {/* Founder self-reports and cron_deals.py's auto-flagged outliers (future-dated,
+            thin extraction, out-of-bounds amount) land in pending_review. Approving/
+            rejecting here is the only thing that changes what shows on the public
+            Market Intelligence deal feed. */}
+        <TabsContent value="deal-verification" className="mt-6 space-y-4">
+          {dealsQueueLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : !dealsQueue.length ? (
+            <Card className="p-8 text-center">
+              <CheckCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">No deals need review — nothing self-reported or auto-flagged yet.</p>
+            </Card>
+          ) : (
+            <>
+              {pendingDeals.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-widest text-amber-600">⏳ Pending Review ({pendingDeals.length})</p>
+                  {pendingDeals.map((deal) => (
+                    <DealReviewCard key={deal.id} deal={deal} onAction={refetchDealsQueue} />
+                  ))}
+                </div>
+              )}
+              {dealsQueue.filter((d) => d.submission_status !== "pending_review").length > 0 && (
+                <div className="space-y-3 mt-6">
+                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Previous Decisions</p>
+                  {dealsQueue.filter((d) => d.submission_status !== "pending_review").map((deal) => (
+                    <DealReviewCard key={deal.id} deal={deal} onAction={refetchDealsQueue} />
                   ))}
                 </div>
               )}

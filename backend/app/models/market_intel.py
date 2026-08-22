@@ -7,7 +7,7 @@ Recent Investments feed, Company deep-dive profiles, and Market Signals.
 
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Float, Integer, Boolean, Date, DateTime, Index, text
+from sqlalchemy import Column, String, Float, Integer, Boolean, Date, DateTime, Index, Text, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.database import Base
 
@@ -86,10 +86,16 @@ class Deal(Base):
     submission_status = Column(String, default="scraped")  # scraped | pending_review | approved | rejected
     submitted_by_user_id = Column(UUID(as_uuid=True), nullable=True)
 
-    # Cheap automated outlier flag (no company match, amount far outside its sector's
-    # range, future-dated) — set at insert time, acted on by nobody during V1. Exists so
-    # V2's verification pass starts from a defined worklist instead of nothing (PRD §01/§10).
+    # Cheap automated outlier flag (thin extraction, amount out of sane bounds,
+    # future-dated) — set at insert time by cron_deals.py. V2: when True, the deal is
+    # also routed into submission_status="pending_review" so it surfaces in the same
+    # admin queue as founder self-reports, rather than being a second, separate flag.
     needs_review = Column(Boolean, default=False)
+
+    # V2 verification layer — set by POST /admin/deals/{id}/review.
+    reviewed_by = Column(UUID(as_uuid=True), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    rejection_reason = Column(Text, nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
 
