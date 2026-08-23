@@ -15,3 +15,4 @@ ventureprep.db
 backend/feedcheck*.txt
 backend/*_response*.txt
 backend/*_debug.txt
+.deslop/
