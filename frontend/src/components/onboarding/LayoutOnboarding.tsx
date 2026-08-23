@@ -24,23 +24,33 @@ import { FeaturePicker } from "./FeaturePicker";
 
 interface LayoutOnboardingProps {
   onComplete: (theme: string, layout: string, features?: string[]) => void;
+  // True when this browser already has a theme/layout preference saved (from a
+  // different account, or an earlier run) but the CURRENT account has never
+  // chosen its features -- skips straight to step 3 instead of redoing
+  // theme/layout, and seeds theme/layout state from what's already applied so
+  // handleFinish doesn't silently overwrite them back to the hardcoded defaults.
+  startAtFeatures?: boolean;
+  initialTheme?: string;
+  initialLayout?: string;
 }
 
-export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
+export function LayoutOnboarding({ onComplete, startAtFeatures, initialTheme, initialLayout }: LayoutOnboardingProps) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(1);
-  const [theme, setTheme] = useState("dark");
-  const [layout, setLayout] = useState("pill") as any;
+  const [step, setStep] = useState(startAtFeatures ? 3 : 1);
+  const [theme, setTheme] = useState(initialTheme || "dark");
+  const [layout, setLayout] = useState((initialLayout || "pill") as any);
   const [features, setFeatures] = useState<string[]>(DEFAULT_ENABLED_KEYS);
   const [showTour, setShowTour] = useState(false);
 
   useEffect(() => {
-    // Check if user has already completed layout onboarding
+    // Check if user has already completed layout onboarding -- unless we're
+    // specifically here to backfill a missing feature choice, in which case
+    // show regardless of that flag (it reflects the BROWSER, not this account).
     const seen = localStorage.getItem("vp_onboarding_layout_seen");
-    if (!seen) {
+    if (!seen || startAtFeatures) {
       setTimeout(() => setOpen(true), 1500);
     }
-  }, []);
+  }, [startAtFeatures]);
 
   const handleFinish = async () => {
     setShowTour(true);
