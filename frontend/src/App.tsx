@@ -25,6 +25,7 @@ const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
 const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
+const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
 const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
 const AdvisorPanelPage = lazy(() => import("./pages/AdvisorPanelPage"));
 const AdvisorsPage = lazy(() => import("./pages/AdvisorsPage"));
@@ -113,6 +114,9 @@ function AppRoutes() {
         <Route path="/investors/company/:id" element={<RedirectToCompanyProfile />} />
         <Route path="/market-intelligence" element={<ProtectedRoute allowedRoles={["founder"]}><MarketIntelligencePage /></ProtectedRoute>} />
         <Route path="/market-intelligence/company/:id" element={<ProtectedRoute allowedRoles={["founder"]}><CompanyProfilePage /></ProtectedRoute>} />
+        {/* Grants/Accelerators/Open Investor Calls -- split out of Market Intelligence
+            so that page stays pure market data. */}
+        <Route path="/opportunities" element={<ProtectedRoute allowedRoles={["founder"]}><OpportunitiesPage /></ProtectedRoute>} />
         {/* Advisor marketplace — founders browse experts */}
         <Route path="/advisor/dashboard" element={<ProtectedRoute allowedRoles={["advisor", "founder"]}><AdvisorDashboardPage /></ProtectedRoute>} />
         <Route path="/investor/dashboard" element={<ProtectedRoute allowedRoles={["investor"]}><InvestorDashboardPage /></ProtectedRoute>} />

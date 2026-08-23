@@ -6,7 +6,7 @@ import {
   Building2, UserCheck, BookOpen, Shield, Settings,
   Coins, BarChart3, Briefcase, Sparkles, Sun, Moon, Database,
   ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Zap, Crown,
-  TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine
+  TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useQuery } from "@tanstack/react-query";
@@ -132,6 +132,7 @@ const founderNav: NavItem[] = [
   { label: "Dashboard",  href: "/dashboard",  icon: LayoutDashboard },
   { label: "Vault",      href: "/project",    icon: Database        },
   { label: "Market Intel", href: "/market-intelligence", icon: BarChart3 },
+  { label: "Opportunities", href: "/opportunities", icon: Award },
   { label: "Advisors",   href: "/advisors",   icon: UserCheck       },
   { label: "Events",     href: "/sessions",   icon: Users           },
   { label: "CRM",        href: "/crm",        icon: Briefcase       },
