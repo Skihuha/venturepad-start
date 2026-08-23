@@ -5,8 +5,7 @@ import {
   CheckCircle2, Sparkles,
   ArrowRight,
   Monitor,
-  Loader2,
-  ListChecks,
+  Loader2
 } from "lucide-react";
 import {
   Dialog,
@@ -17,57 +16,35 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { apiClient } from "@/lib/api-client";
-import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
 import { GhostCursorTour } from "./GhostCursorTour";
-import { FeaturePicker } from "./FeaturePicker";
 
 interface LayoutOnboardingProps {
-  onComplete: (theme: string, layout: string, features?: string[]) => void;
-  // True when this browser already has a theme/layout preference saved (from a
-  // different account, or an earlier run) but the CURRENT account has never
-  // chosen its features -- skips straight to step 3 instead of redoing
-  // theme/layout, and seeds theme/layout state from what's already applied so
-  // handleFinish doesn't silently overwrite them back to the hardcoded defaults.
-  startAtFeatures?: boolean;
-  initialTheme?: string;
-  initialLayout?: string;
+  onComplete: (theme: string, layout: string) => void;
 }
 
-export function LayoutOnboarding({ onComplete, startAtFeatures, initialTheme, initialLayout }: LayoutOnboardingProps) {
+export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(startAtFeatures ? 3 : 1);
-  const [theme, setTheme] = useState(initialTheme || "dark");
-  const [layout, setLayout] = useState((initialLayout || "pill") as any);
-  const [features, setFeatures] = useState<string[]>(DEFAULT_ENABLED_KEYS);
+  const [step, setStep] = useState(1);
+  const [theme, setTheme] = useState("dark");
+  const [layout, setLayout] = useState("pill") as any;
   const [showTour, setShowTour] = useState(false);
 
   useEffect(() => {
-    // Check if user has already completed layout onboarding -- unless we're
-    // specifically here to backfill a missing feature choice, in which case
-    // show regardless of that flag (it reflects the BROWSER, not this account).
+    // Check if user has already completed layout onboarding
     const seen = localStorage.getItem("vp_onboarding_layout_seen");
-    if (!seen || startAtFeatures) {
+    if (!seen) {
       setTimeout(() => setOpen(true), 1500);
     }
-  }, [startAtFeatures]);
+  }, []);
 
-  const handleFinish = async () => {
+  const handleFinish = () => {
     setShowTour(true);
-    try {
-      // Non-fatal: never let a network hiccup block onboarding completion. The
-      // nav's fail-open rule means nothing breaks if this fails -- the founder
-      // just sees everything until they revisit the picker from the Dashboard.
-      await apiClient.put("/account/settings", { enabled_features: features });
-    } catch {
-      // swallow
-    }
     // After 6 seconds of guided tour, finish
     setTimeout(() => {
       localStorage.setItem("vp_onboarding_layout_seen", "true");
       localStorage.setItem("vp-theme", theme);
       localStorage.setItem("vp-layout", layout);
-      onComplete(theme, layout, features);
+      onComplete(theme, layout);
       setOpen(false);
       setShowTour(false);
     }, 6000);
@@ -80,7 +57,7 @@ export function LayoutOnboarding({ onComplete, startAtFeatures, initialTheme, in
           {/* Left visual side */}
           <div className="w-full md:w-[40%] bg-black p-8 text-white flex flex-col justify-between relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-br from-gold/20 via-transparent to-transparent opacity-50" />
-            
+
             <div className="relative z-10">
               <div className="h-12 w-12 rounded-[8px] bg-accent/20 flex items-center justify-center mb-6 border border-accent/30">
                 <Sparkles className="h-6 w-6 text-accent" />
@@ -97,14 +74,13 @@ export function LayoutOnboarding({ onComplete, startAtFeatures, initialTheme, in
                <div className="flex items-center gap-2 mb-4">
                   <div className={cn("h-1 w-8 rounded-full transition-all", step === 1 ? "bg-accent" : "bg-white/20")} />
                   <div className={cn("h-1 w-8 rounded-full transition-all", step === 2 ? "bg-accent" : "bg-white/20")} />
-                  <div className={cn("h-1 w-8 rounded-full transition-all", step === 3 ? "bg-accent" : "bg-white/20")} />
                </div>
-               <p className="text-[10px] uppercase tracking-[0.2em] font-black text-accent">Step {step} of 3</p>
+               <p className="text-[10px] uppercase tracking-[0.2em] font-black text-accent">Step {step} of 2</p>
             </div>
           </div>
 
           {/* Right content side */}
-          <div className="flex-1 p-8 md:p-12 flex flex-col justify-center bg-card/10 overflow-y-auto">
+          <div className="flex-1 p-8 md:p-12 flex flex-col justify-center bg-card/10">
              {step === 1 ? (
                 <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
                    <div>
@@ -149,7 +125,7 @@ export function LayoutOnboarding({ onComplete, startAtFeatures, initialTheme, in
                       <ArrowRight className="h-4 w-4" />
                    </Button>
                 </div>
-             ) : step === 2 ? (
+             ) : (
                 <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
                    <div>
                       <h3 className="text-xl font-bold flex items-center gap-2">
@@ -211,30 +187,6 @@ export function LayoutOnboarding({ onComplete, startAtFeatures, initialTheme, in
 
                    <div className="flex gap-3 pt-2">
                        <Button variant="ghost" className="px-6 rounded-[8px] text-xs font-bold uppercase tracking-widest" onClick={() => setStep(1)}>
-                         Back
-                       </Button>
-                       <Button className="flex-1 h-12 rounded-[8px] bg-black text-white font-bold gap-2" onClick={() => setStep(3)}>
-                          Next: Pick Features
-                          <ArrowRight className="h-4 w-4" />
-                       </Button>
-                   </div>
-                </div>
-             ) : (
-                <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-                   <div>
-                      <h3 className="text-xl font-bold flex items-center gap-2">
-                         <ListChecks className="h-5 w-5 text-accent" />
-                         Choose Your Features
-                      </h3>
-                      <p className="text-sm text-muted-foreground mt-1">
-                         Start with what you need now — add the rest anytime from your Dashboard.
-                      </p>
-                   </div>
-
-                   <FeaturePicker value={features} onChange={setFeatures} />
-
-                   <div className="flex gap-3 pt-2 sticky bottom-0 bg-card/10 backdrop-blur-sm -mx-8 md:-mx-12 px-8 md:px-12 pb-2">
-                       <Button variant="ghost" className="px-6 rounded-[8px] text-xs font-bold uppercase tracking-widest" onClick={() => setStep(2)} disabled={showTour}>
                          Back
                        </Button>
                        <Button

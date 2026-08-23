@@ -9,7 +9,7 @@ import {
   TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -339,7 +339,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // Feature-picker gating (frontend/src/lib/feature-registry.ts) -- null/undefined
   // (not yet onboarded, still loading, or the fetch failed) must fail OPEN, so this
   // is intentionally not blocking or defaulted to an empty list anywhere below.
-  const queryClient = useQueryClient();
+  // The Dashboard's "Choose Your Features" card is what actually prompts a founder
+  // to complete this -- this query just needs to stay fresh for nav filtering.
   const { data: accountSettings } = useQuery({
     queryKey: ["accountSettings"],
     queryFn: () => apiClient.get<{ enabled_features?: string[] | null }>("/account/settings"),
@@ -352,27 +353,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     if (!user) return;
     const layoutDone = localStorage.getItem("vp-onboarding-done");
     const tourDone   = localStorage.getItem(TOUR_DONE_KEY);
-    // For founders, "vp-onboarding-done" alone isn't enough -- it's a per-BROWSER
-    // flag, so a second account created on an already-onboarded browser would
-    // otherwise never see the feature picker and would silently fail-open to
-    // "show everything" forever. Wait for accountSettings to resolve (undefined
-    // = still loading) before deciding, so the modal doesn't flash on a fully
-    // onboarded returning user.
-    const isFounder = user?.role === "founder";
-    const featuresPending = isFounder && accountSettings !== undefined && enabledFeatures == null;
-    const stillLoadingAccount = isFounder && accountSettings === undefined;
     if (!layoutDone) {
-      // First ever session on this browser — show the full theme/layout/features picker.
+      // First ever session — show theme/layout picker, tour fires after it completes
       setShowPrefModal(true);
-    } else if (featuresPending) {
-      // Browser already onboarded (different account, or pre-dates this feature) but
-      // THIS account has never chosen its features — show, jumping straight to step 3.
-      setShowPrefModal(true);
-    } else if (!stillLoadingAccount && !tourDone) {
+    } else if (!tourDone) {
       // Layout already set but platform tour not yet seen — fire directly
       setTimeout(() => startTour("welcome"), 800);
     }
-  }, [user, startTour, accountSettings, enabledFeatures]);
+  }, [user, startTour]);
 
   const handleRestartTour = () => {
     localStorage.removeItem(TOUR_DONE_KEY);
@@ -684,19 +672,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       
       {showPrefModal && (
-        <LayoutOnboarding
-          startAtFeatures={!!localStorage.getItem("vp-onboarding-done")}
-          initialTheme={theme}
-          initialLayout={layout}
-          onComplete={(t, l) => {
+        <LayoutOnboarding onComplete={(t, l) => {
           setTheme(t as Theme);
           setLayout(l as LayoutPref);
           localStorage.setItem("vp-onboarding-done", "true");
           setShowPrefModal(false);
-          // LayoutOnboarding already PATCHed enabled_features to the backend --
-          // invalidate so this page's nav reflects it immediately instead of
-          // waiting out the 60s staleTime.
-          queryClient.invalidateQueries({ queryKey: ["accountSettings"] });
           // Fire platform walkthrough after theme/layout setup — only if not seen before
           if (!localStorage.getItem(TOUR_DONE_KEY)) {
             setTimeout(() => startTour("welcome"), 600);
