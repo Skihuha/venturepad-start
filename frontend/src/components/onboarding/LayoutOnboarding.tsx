@@ -1,25 +1,29 @@
 import { useState, useEffect } from "react";
-import { 
-  Sun, Moon, Palette, 
-  Layout, PanelLeft, 
+import {
+  Sun, Moon, Palette,
+  Layout, PanelLeft,
   CheckCircle2, Sparkles,
   ArrowRight,
   Monitor,
-  Loader2
+  Loader2,
+  ListChecks,
 } from "lucide-react";
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogTitle, 
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
   DialogDescription,
   DialogHeader
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { apiClient } from "@/lib/api-client";
+import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
 import { GhostCursorTour } from "./GhostCursorTour";
+import { FeaturePicker } from "./FeaturePicker";
 
 interface LayoutOnboardingProps {
-  onComplete: (theme: string, layout: string) => void;
+  onComplete: (theme: string, layout: string, features?: string[]) => void;
 }
 
 export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
@@ -27,6 +31,7 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
   const [step, setStep] = useState(1);
   const [theme, setTheme] = useState("dark");
   const [layout, setLayout] = useState("pill") as any;
+  const [features, setFeatures] = useState<string[]>(DEFAULT_ENABLED_KEYS);
   const [showTour, setShowTour] = useState(false);
 
   useEffect(() => {
@@ -37,14 +42,22 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
     }
   }, []);
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     setShowTour(true);
+    try {
+      // Non-fatal: never let a network hiccup block onboarding completion. The
+      // nav's fail-open rule means nothing breaks if this fails -- the founder
+      // just sees everything until they revisit the picker from the Dashboard.
+      await apiClient.put("/account/settings", { enabled_features: features });
+    } catch {
+      // swallow
+    }
     // After 6 seconds of guided tour, finish
     setTimeout(() => {
       localStorage.setItem("vp_onboarding_layout_seen", "true");
       localStorage.setItem("vp-theme", theme);
       localStorage.setItem("vp-layout", layout);
-      onComplete(theme, layout);
+      onComplete(theme, layout, features);
       setOpen(false);
       setShowTour(false);
     }, 6000);
@@ -74,13 +87,14 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
                <div className="flex items-center gap-2 mb-4">
                   <div className={cn("h-1 w-8 rounded-full transition-all", step === 1 ? "bg-accent" : "bg-white/20")} />
                   <div className={cn("h-1 w-8 rounded-full transition-all", step === 2 ? "bg-accent" : "bg-white/20")} />
+                  <div className={cn("h-1 w-8 rounded-full transition-all", step === 3 ? "bg-accent" : "bg-white/20")} />
                </div>
-               <p className="text-[10px] uppercase tracking-[0.2em] font-black text-accent">Step {step} of 2</p>
+               <p className="text-[10px] uppercase tracking-[0.2em] font-black text-accent">Step {step} of 3</p>
             </div>
           </div>
 
           {/* Right content side */}
-          <div className="flex-1 p-8 md:p-12 flex flex-col justify-center bg-card/10">
+          <div className="flex-1 p-8 md:p-12 flex flex-col justify-center bg-card/10 overflow-y-auto">
              {step === 1 ? (
                 <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
                    <div>
@@ -125,7 +139,7 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
                       <ArrowRight className="h-4 w-4" />
                    </Button>
                 </div>
-             ) : (
+             ) : step === 2 ? (
                 <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
                    <div>
                       <h3 className="text-xl font-bold flex items-center gap-2">
@@ -189,8 +203,32 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
                        <Button variant="ghost" className="px-6 rounded-[8px] text-xs font-bold uppercase tracking-widest" onClick={() => setStep(1)}>
                          Back
                        </Button>
-                       <Button 
-                         className="flex-1 h-12 rounded-[8px] bg-accent text-black font-black shadow-none shadow-gold/20" 
+                       <Button className="flex-1 h-12 rounded-[8px] bg-black text-white font-bold gap-2" onClick={() => setStep(3)}>
+                          Next: Pick Features
+                          <ArrowRight className="h-4 w-4" />
+                       </Button>
+                   </div>
+                </div>
+             ) : (
+                <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
+                   <div>
+                      <h3 className="text-xl font-bold flex items-center gap-2">
+                         <ListChecks className="h-5 w-5 text-accent" />
+                         Choose Your Features
+                      </h3>
+                      <p className="text-sm text-muted-foreground mt-1">
+                         Start with what you need now — add the rest anytime from your Dashboard.
+                      </p>
+                   </div>
+
+                   <FeaturePicker value={features} onChange={setFeatures} />
+
+                   <div className="flex gap-3 pt-2 sticky bottom-0 bg-card/10 backdrop-blur-sm -mx-8 md:-mx-12 px-8 md:px-12 pb-2">
+                       <Button variant="ghost" className="px-6 rounded-[8px] text-xs font-bold uppercase tracking-widest" onClick={() => setStep(2)} disabled={showTour}>
+                         Back
+                       </Button>
+                       <Button
+                         className="flex-1 h-12 rounded-[8px] bg-accent text-black font-black shadow-none shadow-gold/20"
                          onClick={handleFinish}
                          disabled={showTour}
                        >

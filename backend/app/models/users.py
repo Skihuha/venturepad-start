@@ -58,6 +58,10 @@ class FounderProfile(Base):
     hardest_objection  = Column(Text, nullable=True)
     saved_investor_ids = Column(JSONB, default=list)            # watchlist
     roadmap_data       = Column(JSONB, nullable=True)           # latest adaptive roadmap JSON
+    # First-login feature picker (nav/agents/toolbox keys the founder chose to see).
+    # null = never chosen -- every nav-gating read must fail OPEN on null, not hide
+    # everything; an explicit (possibly empty-of-extras) list means they've onboarded.
+    enabled_features   = Column(JSONB, nullable=True)
     ai_coach_persona   = Column(String, default="vc_partner")   # "vc_partner", "coach", "skeptic"
     
     # ── Knowledge Base (Claude Project Style) ──────────────────────────────

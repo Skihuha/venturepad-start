@@ -6,17 +6,20 @@ import {
   Activity, PieChart, Shield, Zap, Crown, Trophy,
   Database, Newspaper, CheckCircle2,
   Coins, CreditCard, Loader2, Sparkles, ChevronDown, ChevronUp,
-  FileText, Lock, Scale, ArrowRight, AlertTriangle
+  FileText, Lock, Scale, ArrowRight, AlertTriangle, ListChecks
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { VeeGreeting } from "@/components/ui/VeeGreeting";
+import { FeaturePicker } from "@/components/onboarding/FeaturePicker";
+import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
 
 /* ─── helpers ──────────────────────────────────────────────────────────── */
 function ScoreBar({ value, max = 100, color = "bg-primary" }: { value: number; max?: number; color?: string }) {
@@ -107,6 +110,32 @@ export default function DashboardPage() {
   // Accelerator Portal Dropdown states
   const [portalOpen, setPortalOpen] = useState(false);
   const portalRef = React.useRef<HTMLDivElement>(null);
+
+  // "Add Features" -- reopens the same picker used during onboarding so founders
+  // can enable nav items/agents/toolbox they skipped on first login.
+  const queryClient = useQueryClient();
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const [draftFeatures, setDraftFeatures] = useState<string[]>(DEFAULT_ENABLED_KEYS);
+  const { data: accountSettings } = useQuery({
+    queryKey: ["accountSettings"],
+    queryFn: () => apiClient.get<{ enabled_features?: string[] | null }>("/account/settings"),
+    staleTime: 60_000,
+  });
+  const openFeaturesPicker = () => {
+    setDraftFeatures(accountSettings?.enabled_features ?? DEFAULT_ENABLED_KEYS);
+    setFeaturesOpen(true);
+  };
+  const saveFeaturesMutation = useMutation({
+    mutationFn: (features: string[]) => apiClient.put("/account/settings", { enabled_features: features }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["accountSettings"] });
+      toast({ title: "Features updated", description: "Your navigation has been updated." });
+      setFeaturesOpen(false);
+    },
+    onError: (err: any) => {
+      toast({ title: "Couldn't save", description: err?.detail || err?.message, variant: "destructive" });
+    },
+  });
 
   // Tour is managed by AppLayout — no duplicate trigger needed here.
 
@@ -235,6 +264,15 @@ export default function DashboardPage() {
             <LiveDot />
             <span>Live sync enabled</span>
           </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2 h-9 text-xs font-bold"
+            onClick={openFeaturesPicker}
+          >
+            <ListChecks className="h-3.5 w-3.5" /> Add Features
+          </Button>
 
           {/* Accelerator Portal Dropdown Selector */}
           <div className="relative z-40" ref={portalRef}>
@@ -1183,12 +1221,36 @@ export default function DashboardPage() {
         </div>
       </div>
       {/* ── Personalization: Vee ─────────────────────────────────────────── */}
-      <VeeGreeting 
-        message={score > 0 
-          ? `Great to see you, ${firstName}. Your readiness score is ${score}/100 — let's push that higher today.` 
+      <VeeGreeting
+        message={score > 0
+          ? `Great to see you, ${firstName}. Your readiness score is ${score}/100 — let's push that higher today.`
           : `Hi ${firstName}! I'm Vee. Start by running your Founder DNA diagnostic so we can build your roadmap.`
         }
       />
+
+      {/* ── Add Features (reopens the onboarding feature picker) ──────────── */}
+      <Dialog open={featuresOpen} onOpenChange={setFeaturesOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ListChecks className="h-5 w-5 text-accent" /> Choose Your Features
+            </DialogTitle>
+            <DialogDescription>
+              Add or remove what shows up in your navigation. You can change this anytime.
+            </DialogDescription>
+          </DialogHeader>
+          <FeaturePicker value={draftFeatures} onChange={setDraftFeatures} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFeaturesOpen(false)} disabled={saveFeaturesMutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={() => saveFeaturesMutation.mutate(draftFeatures)} disabled={saveFeaturesMutation.isPending}>
+              {saveFeaturesMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

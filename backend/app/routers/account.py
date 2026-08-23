@@ -63,6 +63,7 @@ async def get_account_settings(
             "email_score_changes": saved_prefs.get("email_score_changes", True),
         },
         "subscription": subscription,
+        "enabled_features": founder.enabled_features if founder else None,
     }
 
 @router.put("/settings", response_model=AccountSettingsSchema)
@@ -92,6 +93,11 @@ async def update_account_settings(
         founder.vault_data = vault_data
         from sqlalchemy.orm.attributes import flag_modified
         flag_modified(founder, "vault_data")
+
+    if settings_data.enabled_features is not None:
+        founder.enabled_features = settings_data.enabled_features
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(founder, "enabled_features")
 
     await db.commit()
     

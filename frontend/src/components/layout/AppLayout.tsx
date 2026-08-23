@@ -9,7 +9,7 @@ import {
   TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -25,6 +25,7 @@ const WovenCanvas = React.lazy(() =>
   import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas }))
 );
 import { useIdleLogout } from "@/hooks/use-idle-logout";
+import { FEATURE_REGISTRY, filterByEnabled } from "@/lib/feature-registry";
 
 import { 
   DropdownMenu, 
@@ -128,24 +129,12 @@ function useLayoutPref() {
 // ── SECTION: Navigation Items Definition ─────────────────────────────────────
 interface NavItem { label: string; href: string; icon: React.ElementType; }
 
-const founderNav: NavItem[] = [
-  { label: "Dashboard",  href: "/dashboard",  icon: LayoutDashboard },
-  { label: "Vault",      href: "/project",    icon: Database        },
-  { label: "Market Intel", href: "/market-intelligence", icon: BarChart3 },
-  { label: "Opportunities", href: "/opportunities", icon: Award },
-  { label: "Advisors",   href: "/advisors",   icon: UserCheck       },
-  { label: "Events",     href: "/sessions",   icon: Users           },
-  { label: "CRM",        href: "/crm",        icon: Briefcase       },
-];
+// Derived from the shared feature registry (frontend/src/lib/feature-registry.ts) --
+// the one source of truth for both this nav and the first-login FeaturePicker, so
+// they can never drift out of sync with each other.
+const founderNav: NavItem[] = FEATURE_REGISTRY.filter((f) => f.group === "nav");
 
-const agentTools = [
-  { label: "A0 · Founder DNA",      href: "/agent0",     icon: Brain,         description: "Psychological readiness & founder profile" },
-  { label: "A1 · Deck Master",      href: "/deck/build", icon: Layers2,       description: "Build & review your pitch deck" },
-  { label: "A2 · Investor Sim",     href: "/simulation", icon: Target,        description: "VC interrogation simulator" },
-  { label: "A3 · Pitch Master",     href: "/pitch",      icon: AudioWaveform, description: "Pitch delivery coach" },
-  { label: "A4 · DIY King",         href: "/diy",        icon: Crown,         description: "Prompts & skills for your LLM" },
-  { label: "A5 · Deal Interrogator",href: "/term-sheet", icon: Scale,         description: "VC term sheet & dilution audit" },
-];
+const agentTools = FEATURE_REGISTRY.filter((f) => f.group === "agents");
 
 const advisorNav: NavItem[] = [
   { label: "My Panel",         href: "/advisor/panel",            icon: BarChart3     },
@@ -165,13 +154,14 @@ const investorNav: NavItem[] = [
   { label: "Dashboard", href: "/investor/dashboard", icon: LayoutDashboard },
 ];
 
-function useNavItems(user: any) {
+function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
   const allNav =
     user?.role === "admin"    ? adminNav    :
     user?.role === "advisor"  ? advisorNav  :
     user?.role === "investor" ? investorNav :
-    founderNav;
-  return { allNav, agents: agentTools };
+    filterByEnabled(founderNav, enabledFeatures);
+  const agents = user?.role === "founder" ? filterByEnabled(agentTools, enabledFeatures) : agentTools;
+  return { allNav, agents };
 }
 
 // ── SECTION: Helper Components (CreditsBalance, AgentsDropdown, ToolboxDropdown)
@@ -372,7 +362,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }, 100);
   };
 
-  const { allNav, agents } = useNavItems(user);
+  // Feature-picker gating (frontend/src/lib/feature-registry.ts) -- null/undefined
+  // (not yet onboarded, still loading, or the fetch failed) must fail OPEN, so this
+  // is intentionally not blocking or defaulted to an empty list anywhere below.
+  const queryClient = useQueryClient();
+  const { data: accountSettings } = useQuery({
+    queryKey: ["accountSettings"],
+    queryFn: () => apiClient.get<{ enabled_features?: string[] | null }>("/account/settings"),
+    enabled: !!user && user.role === "founder",
+    staleTime: 60_000,
+  });
+  const enabledFeatures = accountSettings?.enabled_features;
+
+  const { allNav, agents } = useNavItems(user, enabledFeatures);
 
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
@@ -674,6 +676,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           setLayout(l as LayoutPref);
           localStorage.setItem("vp-onboarding-done", "true");
           setShowPrefModal(false);
+          // LayoutOnboarding already PATCHed enabled_features to the backend --
+          // invalidate so this page's nav reflects it immediately instead of
+          // waiting out the 60s staleTime.
+          queryClient.invalidateQueries({ queryKey: ["accountSettings"] });
           // Fire platform walkthrough after theme/layout setup — only if not seen before
           if (!localStorage.getItem(TOUR_DONE_KEY)) {
             setTimeout(() => startTour("welcome"), 600);

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import List, Optional
 
 class NotificationPreferences(BaseModel):
     email_deck_analysis: bool = True
@@ -17,8 +17,10 @@ class AccountSettingsSchema(BaseModel):
     avatar_url: Optional[str] = None
     notification_preferences: NotificationPreferences
     subscription: Optional[SubscriptionInfo] = None
+    enabled_features: Optional[List[str]] = None  # None = feature picker never completed
 
 class UpdateAccountSettingsSchema(BaseModel):
     full_name: Optional[str] = None
     avatar_url: Optional[str] = None
     notification_preferences: Optional[NotificationPreferences] = None
+    enabled_features: Optional[List[str]] = None
