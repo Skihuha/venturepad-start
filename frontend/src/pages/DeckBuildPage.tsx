@@ -282,7 +282,7 @@ export default function DeckBuildPage() {
   // Pre-fill form from auth store
   const [form, setForm] = useState<FormState>({
     business_type: user?.sector || "",
-    investor_type: user?.founder_type === "nonprofit" ? "Impact Investor" : "VC Fund",
+    investor_type: user?.founder_type === "non_profit" ? "Impact Investor" : "VC Fund",
     funding_stage: user?.stage || "Seed",
     one_liner: "",
     geography: "Sub-Saharan Africa",

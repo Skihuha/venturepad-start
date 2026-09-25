@@ -489,7 +489,7 @@ export default function SkillsPage() {
     queryKey: ["skills", activeCategory],
     queryFn: () =>
       apiClient.get<{ skills: Skill[]; total: number }>("/skills/", {
-        params: { category: activeCategory === "all" ? undefined : activeCategory },
+        category: activeCategory === "all" ? undefined : activeCategory,
       }),
     staleTime: 5 * 60_000,
   });
@@ -527,7 +527,7 @@ export default function SkillsPage() {
     return {
       stage:   user.stage || "pre_seed",
       sector:  user.sector || "general",
-      type:    user.startup_type || "for_profit",
+      type:    user.founder_type || "for_profit",
     };
   }, [user]);
 

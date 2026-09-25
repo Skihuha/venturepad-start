@@ -42,10 +42,10 @@ export const DEFAULT_ENABLED_KEYS = FEATURE_REGISTRY.filter((f) => f.defaultEnab
 
 /** Fail OPEN: null/undefined (not-yet-onboarded, loading, or a fetch error) always
  * shows everything -- nav items only disappear from an explicit, successfully-saved list. */
-export function filterByEnabled<T extends { key: string; alwaysOn?: boolean }>(
+export function filterByEnabled<T extends { key?: string; alwaysOn?: boolean }>(
   items: T[],
   enabled: string[] | null | undefined
 ): T[] {
   if (enabled == null) return items;
-  return items.filter((i) => i.alwaysOn || enabled.includes(i.key));
+  return items.filter((i) => i.alwaysOn || (i.key && enabled.includes(i.key)));
 }

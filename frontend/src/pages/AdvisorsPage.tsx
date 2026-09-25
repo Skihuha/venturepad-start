@@ -5,7 +5,7 @@ import {
   Loader2, CheckCircle, Award, MessageSquare, Paperclip,
   FileText, ChevronLeft, Clock, Database, Globe, Upload,
   Video, Mic, Link2, Eye, Package, ThumbsUp, Share2,
-  Zap, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, Sparkles,
+  Zap, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, Sparkles, CreditCard, Smartphone,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

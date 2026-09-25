@@ -1,5 +1,5 @@
 import { ElementType } from "react";
-import { motion, AnimationControls, TargetAndTransition } from "framer-motion";
+import { motion, TargetAndTransition } from "framer-motion";
 
 export interface SkillCardData {
   name: string;

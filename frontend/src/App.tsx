@@ -314,7 +314,7 @@ const App = () => {
     // 2. Listen for subsequent sign-in / sign-out / token-refresh events.
     //    SIGNED_IN fires after exchangeCodeForSession() completes on the callback page.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || event === "USER_DELETED") {
+      if ((event as string) === "SIGNED_OUT" || (event as string) === "USER_DELETED") {
         queryClient.clear();
         useAuthStore.getState().logout();
       } else if (session?.access_token) {

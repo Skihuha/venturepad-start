@@ -104,7 +104,7 @@ export default function OpportunitiesPage() {
   // split into two labeled groups here purely for the section headers.
   const deadlineItems = items.filter((i) => i.deadline);
   const rollingItems = items.filter((i) => !i.deadline && i.is_rolling);
-  const activeIcon = VIEWS.find((v) => v.value === activeView)?.icon ?? Award;
+  const ActiveIcon = VIEWS.find((v) => v.value === activeView)?.icon ?? Award;
   const activeLabel = VIEWS.find((v) => v.value === activeView)?.label ?? "";
 
   return (
@@ -133,13 +133,13 @@ export default function OpportunitiesPage() {
               <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading {v.label.toLowerCase()}…</div>
             ) : isError ? (
               <div className="text-center py-24 bg-card border rounded-[8px]">
-                <activeIcon className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
+                <ActiveIcon className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
                 <h3 className="text-lg font-semibold">Couldn't load {v.label.toLowerCase()}</h3>
                 <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
               </div>
             ) : items.length === 0 ? (
               <div className="text-center py-24 bg-card border rounded-[8px]">
-                <activeIcon className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+                <ActiveIcon className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
                 <h3 className="text-lg font-semibold">{emptyCopy[v.value]?.title || "Nothing here yet"}</h3>
                 <p className="text-muted-foreground mt-1">{emptyCopy[v.value]?.body}</p>
               </div>
