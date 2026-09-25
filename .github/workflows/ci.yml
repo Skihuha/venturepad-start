@@ -84,7 +84,7 @@ jobs:
   # commit can no longer reach production through this path.
   deploy-backend:
     needs: backend
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.RENDER_SERVICE_ID != ''
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Render deploy

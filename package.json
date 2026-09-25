@@ -6,9 +6,9 @@
     "frontend"
   ],
   "scripts": {
-    "dev": "cd frontend && npm run dev",
-    "build": "cd frontend && npm run build",
-    "preview": "cd frontend && npm run preview",
-    "start": "cd frontend && npm run dev"
+    "dev": "cd frontend && npm install && npm run dev",
+    "build": "cd frontend && npm install && npm run build",
+    "preview": "cd frontend && npm install && npm run preview",
+    "start": "cd frontend && npm install && npm run dev"
   }
 }
