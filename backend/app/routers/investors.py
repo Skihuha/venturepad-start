@@ -180,6 +180,81 @@ async def get_all_investors(
     return {**result_payload, "items": enriched_items}
 
 
+@router.get("/opportunities")
+async def get_opportunities(
+    category: Optional[str] = None,  # grants | accelerators | investor-calls | impact
+    country: Optional[str] = None,
+    sector: Optional[str] = None,
+    rolling: Optional[str] = None,  # "true" | "false" | omitted for both
+    current_user: Optional[dict] = Depends(optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Purpose-built for the Opportunities page -- unlike /all (100-row page cap,
+    designed for browsing), this returns everything relevant with no cap, since
+    "show me every open grant/accelerator/investor call" is the actual use case.
+    Ranked so the closest deadline is always first; rolling-basis (no fixed
+    deadline, applications accepted continuously) get their own group after that
+    instead of being silently excluded or mixed in ambiguously.
+    """
+    from datetime import date as _date
+
+    query = select(InvestorListing).where(InvestorListing.status == "open")
+    result = await db.execute(query)
+    items = [_listing_to_dict(l) for l in result.scalars().all()]
+
+    today = _date.today().isoformat()
+
+    if category == "grants":
+        items = [i for i in items if i["category"] == "grants"]
+    elif category == "accelerators":
+        items = [i for i in items if i["category"] == "accelerators"]
+    elif category == "investor-calls":
+        # Stricter than the other categories -- "Open Investor Calls" specifically
+        # means a live, confirmed-active call right now. A VC/angel with no deadline
+        # data at all isn't necessarily running one (most funds just don't publish a
+        # deadline), so unlike grants/accelerators/impact, "unknown" does NOT count
+        # as open here -- only a real unexpired deadline or a confirmed rolling basis.
+        items = [
+            i for i in items
+            if i["category"] in ("vcs", "angels") and (i["is_rolling"] or (i["deadline"] and i["deadline"] >= today))
+        ]
+    elif category == "impact":
+        items = [i for i in items if i["is_impact"]]
+
+    if category != "investor-calls":
+        # Grants/accelerators/impact: a confirmed past deadline is stale and gets
+        # excluded (unless rolling); a MISSING deadline is just unknown, not
+        # confirmed-past, so it's kept -- this is what the original page never did
+        # (it showed every row in a category regardless of deadline status at all).
+        items = [i for i in items if i["is_rolling"] or not i["deadline"] or i["deadline"] >= today]
+
+    if country:
+        c = country.lower()
+        items = [i for i in items if any(c in g.lower() for g in i["geography_focus"])]
+    if sector:
+        s = sector.lower()
+        items = [i for i in items if any(s in sf.lower() for sf in i["sector_focus_json"])]
+    if rolling == "true":
+        items = [i for i in items if i["is_rolling"]]
+    elif rolling == "false":
+        items = [i for i in items if not i["is_rolling"]]
+
+    def _sort_key(item: dict):
+        deadline = item.get("deadline")
+        if deadline:
+            try:
+                return (0, _date.fromisoformat(deadline), 0 if item["ai_verified"] else 1)
+            except ValueError:
+                pass
+        if item["is_rolling"]:
+            return (1, _date.max, 0 if item["ai_verified"] else 1)
+        return (2, _date.max, 0 if item["ai_verified"] else 1)
+
+    items.sort(key=_sort_key)
+    return {"items": items, "total": len(items)}
+
+
 def _listing_to_dict(l: InvestorListing) -> dict:
     return {
         "id": str(l.id),
@@ -203,6 +278,8 @@ def _listing_to_dict(l: InvestorListing) -> dict:
         "hidden_gem": l.hidden_gem or False,
         "ai_verified": l.ai_verified or False,
         "is_ai_generated": l.is_ai_generated or False,
+        "is_rolling": l.is_rolling or False,
+        "is_impact": l.is_impact or False,
         "status": l.status,
         "deadline": l.deadline.isoformat() if l.deadline else None,
     }

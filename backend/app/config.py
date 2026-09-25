@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     SENTRY_DSN: str = ""
     SENTRY_ENVIRONMENT: str = "production"
 
+    # Firecrawl — web scraping/crawling API (https://firecrawl.dev)
+    FIRECRAWL_API_KEY: str = ""
+
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"),
         env_file_encoding="utf-8", 

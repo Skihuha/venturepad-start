@@ -50,6 +50,13 @@ class InvestorListing(Base):
     # tags) — populated by enrichment or the fresh-call generator. Null means not yet verified.
     eligibility_criteria = Column(String, nullable=True)
 
+    # Applications accepted continuously, no fixed deadline (e.g. NaiBAN) -- lets the
+    # Opportunities page show these instead of silently excluding them for lacking a deadline.
+    is_rolling = Column(Boolean, default=False)
+    # Impact/DFI/foundation-oriented investor -- independent of `category`, since impact
+    # investors can be tagged as grants, vcs, or angels underneath.
+    is_impact = Column(Boolean, default=False)
+
     # Dynamic persona attributes for simulation
     hot_button = Column(String)
     scar_tissue = Column(String)

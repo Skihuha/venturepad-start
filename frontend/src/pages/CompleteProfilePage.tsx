@@ -41,6 +41,7 @@ export default function CompleteProfilePage() {
   const [customerSegment, setCustomerSegment] = useState("");
   const [revenueRange, setRevenueRange] = useState("");
   const [fundingRange, setFundingRange] = useState("");
+  const [fundingTarget, setFundingTarget] = useState("");
   const [operatingCountries, setOperatingCountries] = useState<string[]>([]);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export default function CompleteProfilePage() {
         target_customer_segment: customerSegment,
         monthly_revenue_range: revenueRange,
         funding_raised_range: fundingRange,
+        funding_target: fundingTarget,
         operating_countries: operatingCountries,
       });
       navigate("/dashboard", { replace: true });
@@ -212,6 +214,12 @@ export default function CompleteProfilePage() {
                   {FUNDING_RANGES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
                 </select>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Target (optional)</label>
+              <Input placeholder="e.g. $750K seed round" value={fundingTarget} onChange={(e) => setFundingTarget(e.target.value)}
+                className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
             <TagSelect

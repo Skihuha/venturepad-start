@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone } from "lucide-react";
+import { Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
 import { apiClient } from "@/lib/api-client";
@@ -9,32 +9,28 @@ import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
 import { InvestorDetailDialog } from "@/components/market-intel/InvestorDetailDialog";
 import { InvestorCard, type Investor } from "@/components/market-intel/InvestorCard";
+import { OpportunityFilters, EMPTY_FILTERS, type OpportunityFilterState } from "@/components/market-intel/OpportunityFilters";
 
 // ── Opportunities: everything time-bound and actionable ("apply by X") --
 // split out of Market Intelligence so that page stays pure market data (deals,
-// signals, investor/company research). Same underlying InvestorListing data
-// (GET /investors/all), sliced three ways by category + whether there's a live
-// application window open right now. ──────────────────────────────────────────
+// signals, investor/company research). Backed by GET /investors/opportunities --
+// purpose-built for this page (no pagination cap, server-side ranking/filtering),
+// distinct from /investors/all which powers Market Intelligence's Investor Finder. ──
 const VIEWS = [
   { value: "grants", label: "Grants & Calls", icon: Award },
   { value: "accelerators", label: "Accelerators", icon: GraduationCap },
   { value: "investor-calls", label: "Open Investor Calls", icon: Megaphone },
+  { value: "impact", label: "Impact Investors", icon: HeartHandshake },
 ];
 
-function sortByDeadline(items: Investor[]): Investor[] {
-  return [...items].sort((a, b) => {
-    if (!a.deadline && !b.deadline) return 0;
-    if (!a.deadline) return 1;
-    if (!b.deadline) return -1;
-    return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
-  });
-}
+const emptyCopy: Record<string, { title: string; body: string }> = {
+  grants: { title: "No open grants right now", body: "Check back soon for new grants and non-dilutive calls." },
+  accelerators: { title: "No accelerator cohorts open", body: "Check back soon for new accelerator applications." },
+  "investor-calls": { title: "No open investor calls right now", body: "Investors with a live application window will appear here." },
+  impact: { title: "No impact investors matched", body: "Try clearing filters — impact investors span grants, VCs, and angel networks." },
+};
 
-function isOpenDeadline(deadline?: string | null): boolean {
-  if (!deadline) return false;
-  const d = new Date(deadline);
-  return !isNaN(d.getTime()) && d.getTime() >= Date.now() - 24 * 60 * 60 * 1000; // grace for "today"
-}
+interface OpportunitiesResponse { items: Investor[]; total: number; }
 
 export default function OpportunitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -45,6 +41,8 @@ export default function OpportunitiesPage() {
   const founderSector = ((user as any)?.sector ?? "").toLowerCase();
   const { addInvestor } = useInvestorCRMStore();
   const queryClient = useQueryClient();
+
+  const [filters, setFilters] = useState<OpportunityFilterState>(EMPTY_FILTERS);
 
   const handleAddToCRM = (inv: Investor) => {
     addInvestor({
@@ -66,41 +64,54 @@ export default function OpportunitiesPage() {
   };
   const handleEnriched = (id: string, updates: Partial<Investor>) => {
     setSelectedInvestor((prev) => (prev && prev.id === id ? { ...prev, ...updates } : prev));
-    queryClient.setQueryData<{ items: Investor[]; source: string; total: number }>(["investors"], (old) => {
-      if (!old) return old;
-      return { ...old, items: old.items.map((i) => (i.id === id ? { ...i, ...updates } : i)) };
-    });
+    queryClient.invalidateQueries({ queryKey: ["opportunities"] });
   };
 
-  const { data: apiData, isLoading, isError } = useQuery({
-    queryKey: ["investors"],
-    queryFn: () => apiClient.get<{ items: Investor[]; source: string; total: number }>("/investors/all"),
+  // Unfiltered-by-country/sector fetch for the active tab -- drives the filter
+  // dropdown option lists so they always reflect what's actually in this view,
+  // not whatever's left after the user already filtered.
+  const { data: unfilteredData } = useQuery({
+    queryKey: ["opportunities", activeView, "facets"],
+    queryFn: () => apiClient.get<OpportunitiesResponse>("/investors/opportunities", { category: activeView }),
     staleTime: 5 * 60_000,
+  });
+  const countries = useMemo(() => {
+    const set = new Set<string>();
+    (unfilteredData?.items || []).forEach((inv) => inv.geography_focus?.forEach((g) => set.add(g)));
+    return Array.from(set).sort();
+  }, [unfilteredData]);
+  const sectors = useMemo(() => {
+    const set = new Set<string>();
+    (unfilteredData?.items || []).forEach((inv) => inv.sector_focus_json?.forEach((s) => set.add(s)));
+    return Array.from(set).sort();
+  }, [unfilteredData]);
+
+  const { data: apiData, isLoading, isError } = useQuery({
+    queryKey: ["opportunities", activeView, filters],
+    queryFn: () =>
+      apiClient.get<OpportunitiesResponse>("/investors/opportunities", {
+        category: activeView,
+        country: filters.country || undefined,
+        sector: filters.sector || undefined,
+        rolling: filters.rolling || undefined,
+      }),
+    staleTime: 2 * 60_000,
     retry: 1,
   });
 
-  const allInvestors: Investor[] = apiData?.items || [];
-  const grants = sortByDeadline(allInvestors.filter((inv) => inv.category === "grants"));
-  const accelerators = sortByDeadline(allInvestors.filter((inv) => inv.category === "accelerators"));
-  // Open Investor Calls: VC/angel listings with a live application deadline right
-  // now -- distinct from Grants/Accelerators (their own tabs) and from general
-  // Investor Finder browsing on Market Intelligence (research, not action).
-  const investorCalls = sortByDeadline(
-    allInvestors.filter((inv) => (inv.category === "vcs" || inv.category === "angels") && isOpenDeadline(inv.deadline))
-  );
-
-  const listByView: Record<string, Investor[]> = { grants, accelerators, "investor-calls": investorCalls };
-  const emptyCopy: Record<string, { title: string; body: string }> = {
-    grants: { title: "No open grants right now", body: "Check back soon for new grants and non-dilutive calls." },
-    accelerators: { title: "No accelerator cohorts open", body: "Check back soon for new accelerator applications." },
-    "investor-calls": { title: "No open investor calls right now", body: "Investors with a live application window will appear here." },
-  };
+  const items = apiData?.items || [];
+  // Backend already ranks deadline-soonest-first then rolling-basis after --
+  // split into two labeled groups here purely for the section headers.
+  const deadlineItems = items.filter((i) => i.deadline);
+  const rollingItems = items.filter((i) => !i.deadline && i.is_rolling);
+  const activeIcon = VIEWS.find((v) => v.value === activeView)?.icon ?? Award;
+  const activeLabel = VIEWS.find((v) => v.value === activeView)?.label ?? "";
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
       <div>
         <h1 className="font-sans text-2xl lg:text-3xl font-bold">Opportunities</h1>
-        <p className="text-muted-foreground mt-1">Grants, accelerator cohorts, and investor calls open for applications right now</p>
+        <p className="text-muted-foreground mt-1">Grants, accelerator cohorts, and investor calls — ranked by deadline, closest first</p>
       </div>
 
       <Tabs value={activeView} onValueChange={setActiveView}>
@@ -112,27 +123,52 @@ export default function OpportunitiesPage() {
           ))}
         </TabsList>
 
+        <div className="mt-6">
+          <OpportunityFilters filters={filters} onChange={setFilters} countries={countries} sectors={sectors} />
+        </div>
+
         {VIEWS.map((v) => (
           <TabsContent key={v.value} value={v.value} className="mt-8">
-            {isLoading ? (
+            {activeView !== v.value ? null : isLoading ? (
               <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading {v.label.toLowerCase()}…</div>
             ) : isError ? (
               <div className="text-center py-24 bg-card border rounded-[8px]">
-                <v.icon className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
+                <activeIcon className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
                 <h3 className="text-lg font-semibold">Couldn't load {v.label.toLowerCase()}</h3>
                 <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
               </div>
-            ) : listByView[v.value].length === 0 ? (
+            ) : items.length === 0 ? (
               <div className="text-center py-24 bg-card border rounded-[8px]">
-                <v.icon className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-                <h3 className="text-lg font-semibold">{emptyCopy[v.value].title}</h3>
-                <p className="text-muted-foreground mt-1">{emptyCopy[v.value].body}</p>
+                <activeIcon className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+                <h3 className="text-lg font-semibold">{emptyCopy[v.value]?.title || "Nothing here yet"}</h3>
+                <p className="text-muted-foreground mt-1">{emptyCopy[v.value]?.body}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {listByView[v.value].map((inv) => (
-                  <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
-                ))}
+              <div className="space-y-10">
+                {deadlineItems.length > 0 && (
+                  <div>
+                    {rollingItems.length > 0 && (
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4">Ranked by Deadline</h2>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {deadlineItems.map((inv) => (
+                        <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {rollingItems.length > 0 && (
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-1.5">
+                      <RefreshCw className="h-3 w-3" /> Always Accepting Applications
+                    </h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {rollingItems.map((inv) => (
+                        <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </TabsContent>

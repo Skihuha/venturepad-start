@@ -111,14 +111,12 @@ export default function DashboardPage() {
   const [portalOpen, setPortalOpen] = useState(false);
   const portalRef = React.useRef<HTMLDivElement>(null);
 
-  // Feature picker -- the "Build Your Dashboard" card (shown while
-  // enabled_features is null) and the header's "Add Features" button both open
-  // this same dialog. featuresCardDismissed is local-only UI state, never
-  // persisted -- the card is driven purely by the real account state below, so
-  // dismissing it here just hides it for this page view, not forever.
+  // Feature picker -- first-login selection is now a mandatory gate in
+  // AppLayout (FeatureGate), so by the time this page can render, enabled_features
+  // is already set. This dialog is purely the ongoing add/remove entry point,
+  // opened from the header's "Add Features" button.
   const queryClient = useQueryClient();
   const [featuresOpen, setFeaturesOpen] = useState(false);
-  const [featuresCardDismissed, setFeaturesCardDismissed] = useState(false);
   const [draftFeatures, setDraftFeatures] = useState<string[]>(DEFAULT_ENABLED_KEYS);
   const { data: accountSettings } = useQuery({
     queryKey: ["accountSettings"],
@@ -274,6 +272,7 @@ export default function DashboardPage() {
             size="sm"
             className="gap-2 h-9 text-xs font-bold"
             onClick={openFeaturesPicker}
+            data-tour="add-features-button"
           >
             <ListChecks className="h-3.5 w-3.5" /> Add Features
           </Button>
@@ -576,38 +575,6 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-      )}
-
-      {/* ── Choose Your Features (first sign-in) ────────────────────────────
-          Shown whenever the account has never chosen its feature set --
-          driven entirely by real backend state (enabled_features === null),
-          not a fragile chain of localStorage timing flags. This is what a
-          brand-new founder sees the very first time they land here; it stays
-          up on every visit until they act, since dismissing it here is only
-          ever local UI state, never persisted. */}
-      {accountSettings !== undefined && accountSettings?.enabled_features == null && !featuresCardDismissed && (
-        <Card className="p-5 border-2 border-accent/30 bg-gradient-to-br from-accent/10 to-transparent relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-accent/10 rounded-full blur-xl -mr-6 -mt-6" />
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="h-10 w-10 rounded-[8px] bg-accent/15 flex items-center justify-center shrink-0">
-              <ListChecks className="h-5 w-5 text-accent" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold">Build Your Dashboard</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Choose which tools show up in your navigation — start with what you need now, add the rest anytime.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button size="sm" className="gap-1.5 text-xs font-bold" onClick={openFeaturesPicker}>
-                <ListChecks className="h-3.5 w-3.5" /> Choose Features
-              </Button>
-              <Button size="sm" variant="ghost" className="text-xs text-muted-foreground" onClick={() => setFeaturesCardDismissed(true)}>
-                Maybe later
-              </Button>
-            </div>
-          </div>
-        </Card>
       )}
 
       {/* ── Main 3-column grid ───────────────────────────────────────────── */}

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings, User, Bell, CreditCard, Trash2, Loader2 } from "lucide-react";
+import { Settings, User, Bell, CreditCard, Trash2, Loader2, Monitor, PanelLeft, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
+import { PillNavPreview, SidebarNavPreview } from "@/components/onboarding/LayoutOnboarding";
+import { cn } from "@/lib/utils";
 
 interface NotificationPrefs {
   email_deck_analysis: boolean;
@@ -44,6 +46,22 @@ export default function AccountSettingsPage() {
     email_score_changes: true,
   });
   const [deleteConfirming, setDeleteConfirming] = useState(false);
+
+  // Layout preference (pill nav vs. sidebar) lives in localStorage only, read
+  // once at mount by AppLayout's own hook -- there's no shared store, so a
+  // change here can't reactively repaint the live nav. A full reload is the
+  // simplest reliable way to actually apply it, same tradeoff other purely
+  // localStorage-driven prefs in this app already accept.
+  const [navLayout, setNavLayout] = useState<"pill" | "sidebar">(
+    () => (localStorage.getItem("vp-layout") as "pill" | "sidebar") || "pill"
+  );
+  const applyNavLayout = (value: "pill" | "sidebar") => {
+    if (value === navLayout) return;
+    setNavLayout(value);
+    localStorage.setItem("vp-layout", value);
+    toast({ title: "Navigation style updated", description: "Reloading to apply..." });
+    setTimeout(() => window.location.reload(), 600);
+  };
 
   useEffect(() => {
     if (settings) {
@@ -129,6 +147,50 @@ export default function AccountSettingsPage() {
                 </Button>
               </>
             )}
+          </Card>
+
+          <Card className="p-6 space-y-4">
+            <div>
+              <h3 className="font-sans font-semibold">Navigation Style</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">Switch anytime — takes a moment to reload.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => applyNavLayout("pill")}
+                className={cn(
+                  "flex flex-col gap-3 p-4 rounded-[8px] border-2 transition-all text-left",
+                  navLayout === "pill" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
+                )}
+              >
+                <PillNavPreview active={navLayout === "pill"} />
+                <div className="flex items-center justify-between">
+                  <div className={cn("h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0", navLayout === "pill" ? "bg-accent text-black" : "bg-secondary")}>
+                    <Monitor className="h-4 w-4" />
+                  </div>
+                  {navLayout === "pill" && <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />}
+                </div>
+                <p className="text-sm font-bold italic">Focus Bar (Dynamic Pill)</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyNavLayout("sidebar")}
+                className={cn(
+                  "flex flex-col gap-3 p-4 rounded-[8px] border-2 transition-all text-left",
+                  navLayout === "sidebar" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
+                )}
+              >
+                <SidebarNavPreview active={navLayout === "sidebar"} />
+                <div className="flex items-center justify-between">
+                  <div className={cn("h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0", navLayout === "sidebar" ? "bg-accent text-black" : "bg-secondary")}>
+                    <PanelLeft className="h-4 w-4" />
+                  </div>
+                  {navLayout === "sidebar" && <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />}
+                </div>
+                <p className="text-sm font-bold italic">System Sidebar</p>
+              </button>
+            </div>
           </Card>
 
           <Card className="p-6 border-destructive/30">

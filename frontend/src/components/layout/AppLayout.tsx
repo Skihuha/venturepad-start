@@ -9,7 +9,7 @@ import {
   TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -17,6 +17,7 @@ import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
 import { LayoutOnboarding } from "@/components/onboarding/LayoutOnboarding";
+import { FeatureGate } from "@/components/onboarding/FeatureGate";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
@@ -132,7 +133,10 @@ interface NavItem { label: string; href: string; icon: React.ElementType; }
 // Derived from the shared feature registry (frontend/src/lib/feature-registry.ts) --
 // the one source of truth for both this nav and the first-login FeaturePicker, so
 // they can never drift out of sync with each other.
-const founderNav: NavItem[] = FEATURE_REGISTRY.filter((f) => f.group === "nav");
+// Includes "toolbox" group too -- the Toolbox entry is rendered via a dedicated
+// dropdown special-case in renderNavItems, but it still needs to be a member of
+// allNav for that special-case (and filterByEnabled's gating) to ever fire.
+const founderNav: NavItem[] = FEATURE_REGISTRY.filter((f) => f.group === "nav" || f.group === "toolbox");
 
 const agentTools = FEATURE_REGISTRY.filter((f) => f.group === "agents");
 
@@ -194,14 +198,27 @@ function AgentsDropdown({
         <button
           className={cn(
             "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none tour-journey-pulse",
-            isSidebar ? "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1" : "",
-            isActive
-              ? "text-black"
-              : theme === "dark"
-                ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                : theme === "solarized"
-                  ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
-                  : "text-black/35 hover:text-black/70 hover:bg-black/5"
+            isSidebar
+              ? cn(
+                  "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
+                  isActive
+                    ? "bg-accent/15 border-accent text-accent font-bold"
+                    : cn(
+                        "border-transparent",
+                        theme === "dark"
+                          ? "text-white/50 hover:text-white/85 hover:bg-white/5"
+                          : theme === "solarized"
+                            ? "text-[#657b83]/70 hover:text-[#073642] hover:bg-[#eee8d5]"
+                            : "text-black/45 hover:text-black/75 hover:bg-black/5"
+                      )
+                )
+              : isActive
+                ? "text-black"
+                : theme === "dark"
+                  ? "text-white/40 hover:text-white/80 hover:bg-white/5"
+                  : theme === "solarized"
+                    ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
+                    : "text-black/35 hover:text-black/70 hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
             background: "hsl(var(--accent))",
@@ -265,14 +282,27 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
         <button
           className={cn(
             "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none",
-            isSidebar ? "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1" : "",
-            isActive
-              ? "text-black"
-              : theme === "dark"
-                ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                : theme === "solarized"
-                  ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
-                  : "text-black/35 hover:text-black/70 hover:bg-black/5"
+            isSidebar
+              ? cn(
+                  "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
+                  isActive
+                    ? "bg-accent/15 border-accent text-accent font-bold"
+                    : cn(
+                        "border-transparent",
+                        theme === "dark"
+                          ? "text-white/50 hover:text-white/85 hover:bg-white/5"
+                          : theme === "solarized"
+                            ? "text-[#657b83]/70 hover:text-[#073642] hover:bg-[#eee8d5]"
+                            : "text-black/45 hover:text-black/75 hover:bg-black/5"
+                      )
+                )
+              : isActive
+                ? "text-black"
+                : theme === "dark"
+                  ? "text-white/40 hover:text-white/80 hover:bg-white/5"
+                  : theme === "solarized"
+                    ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
+                    : "text-black/35 hover:text-black/70 hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
             background: "hsl(var(--accent))",
@@ -333,14 +363,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { theme, setTheme, toggle: toggleTheme } = useTheme();
   const { startTour } = useTourStore();
   const { layout, setLayout } = useLayoutPref();
+  const queryClient = useQueryClient();
   const [showPrefModal, setShowPrefModal] = useState(false);
+  const [showFeatureGate, setShowFeatureGate] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
 
-  // Feature-picker gating (frontend/src/lib/feature-registry.ts) -- null/undefined
-  // (not yet onboarded, still loading, or the fetch failed) must fail OPEN, so this
-  // is intentionally not blocking or defaulted to an empty list anywhere below.
-  // The Dashboard's "Choose Your Features" card is what actually prompts a founder
-  // to complete this -- this query just needs to stay fresh for nav filtering.
+  // Feature-picker gating (frontend/src/lib/feature-registry.ts) -- nav filtering
+  // (filterByEnabled) still fails OPEN on null/undefined/error, since a founder
+  // must never get an empty nav from a fetch glitch. But reaching the app at all
+  // is now gated separately below: a founder whose enabled_features is genuinely
+  // null (never chosen) is blocked by FeatureGate before this query's state can
+  // even matter for rendering.
   const { data: accountSettings } = useQuery({
     queryKey: ["accountSettings"],
     queryFn: () => apiClient.get<{ enabled_features?: string[] | null }>("/account/settings"),
@@ -352,22 +385,41 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user) return;
     const layoutDone = localStorage.getItem("vp-onboarding-done");
-    const tourDone   = localStorage.getItem(TOUR_DONE_KEY);
     if (!layoutDone) {
-      // First ever session — show theme/layout picker, tour fires after it completes
+      // First ever session on this browser — theme/layout wizard first; it decides
+      // what happens next (feature gate or tour) in its own onComplete below.
       setShowPrefModal(true);
-    } else if (!tourDone) {
-      // Layout already set but platform tour not yet seen — fire directly
-      setTimeout(() => startTour("welcome"), 800);
+      return;
     }
-  }, [user, startTour]);
+    if (user.role === "founder" && accountSettings === undefined) {
+      // Still waiting on the account fetch -- don't decide anything yet.
+      return;
+    }
+    const featuresPending = user.role === "founder" && accountSettings?.enabled_features == null;
+    if (featuresPending) {
+      // Covers the case a browser already completed the layout wizard once but
+      // this particular account has never chosen its features (e.g. a second
+      // account signed into an already-onboarded browser).
+      setShowFeatureGate(true);
+      return;
+    }
+    const tourDone = localStorage.getItem(TOUR_DONE_KEY);
+    if (!tourDone) {
+      setTimeout(() => startTour("welcome", accountSettings?.enabled_features), 800);
+    }
+  }, [user, accountSettings, startTour]);
 
   const handleRestartTour = () => {
     localStorage.removeItem(TOUR_DONE_KEY);
-    startTour("welcome");
+    startTour("welcome", enabledFeatures);
   };
 
   const handleLogout = async () => {
+    // React Query's cache is keyed like ["accountSettings"], not scoped per-user --
+    // without clearing it here, logging into a DIFFERENT account in the same tab
+    // (no hard reload) could serve the PREVIOUS account's cached enabled_features,
+    // nav prefs, etc. for up to staleTime before a background refetch corrects it.
+    queryClient.clear();
     navigate("/", { replace: true });
     // Wait a brief moment for the page to unmount and transition to a public route
     setTimeout(async () => {
@@ -379,7 +431,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
-    return allNav.map((item) => {
+    const items = allNav.map((item) => {
       // Support hrefs with ?tab= params (e.g. /advisor/panel?tab=profile)
       const [hrefPath, hrefQuery] = item.href.split("?");
       const hrefParams = hrefQuery ? new URLSearchParams(hrefQuery) : null;
@@ -400,41 +452,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         );
       }
 
-      // Special case: Agents group injected after Vault
-      if (item.label === "Vault" && user?.role === "founder") {
-        const agentsActive = agents.some(a => location.pathname.startsWith(a.href));
-        return (
-          <React.Fragment key="group">
-            <Link
-              key={item.href}
-              to={item.href}
-              data-tour="nav-vault"
-              className={cn(
-                "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
-                isSidebar ? "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1" : "",
-                isActive
-                  ? "text-black"
-                  : theme === "dark"
-                    ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                    : theme === "solarized"
-                      ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
-                      : "text-black/35 hover:text-black/70 hover:bg-black/5"
-              )}
-              style={!isSidebar && isActive ? {
-                background: "hsl(var(--accent))",
-                boxShadow:  "0 2px 12px hsl(46 91% 53% / 0.45)",
-              } : {}}
-            >
-              <Icon className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-              <span className={cn("font-semibold leading-none tracking-wide", isSidebar ? "text-sm" : "text-[8px] sm:text-[9px]")}>
-                {item.label}
-              </span>
-            </Link>
-            <AgentsDropdown agents={agents} isActive={agentsActive} theme={theme} isSidebar={isSidebar} />
-          </React.Fragment>
-        );
-      }
-
       return (
         <Link
           key={item.href}
@@ -442,14 +459,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           data-tour={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
           className={cn(
             "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
-            isSidebar ? "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1" : "",
-            isActive
-              ? "text-black"
-              : theme === "dark"
-                ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                : theme === "solarized"
-                  ? "text-[#657b83]/60 hover:text-[#073642] hover:bg-[#eee8d5]"
-                  : "text-black/35 hover:text-black/70 hover:bg-black/5"
+            isSidebar
+              ? cn(
+                  "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
+                  isActive
+                    ? "bg-accent/15 border-accent text-accent font-bold"
+                    : cn(
+                        "border-transparent",
+                        theme === "dark"
+                          ? "text-white/50 hover:text-white/85 hover:bg-white/5"
+                          : theme === "solarized"
+                            ? "text-[#657b83]/70 hover:text-[#073642] hover:bg-[#eee8d5]"
+                            : "text-black/45 hover:text-black/75 hover:bg-black/5"
+                      )
+                )
+              : isActive
+                ? "text-black"
+                : theme === "dark"
+                  ? "text-white/40 hover:text-white/80 hover:bg-white/5"
+                  : theme === "solarized"
+                    ? "text-[#657b83]/60 hover:text-[#073642] hover:bg-[#eee8d5]"
+                    : "text-black/35 hover:text-black/70 hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
             background: "hsl(var(--accent))",
@@ -463,6 +493,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </Link>
       );
     });
+
+    // Agents dropdown is independent of any single nav item's toggle state --
+    // it shows whenever the founder has enabled at least one agent, regardless
+    // of whether Vault (or anything else) is also on.
+    if (user?.role === "founder" && agents.length > 0) {
+      const agentsActive = agents.some((a) => location.pathname.startsWith(a.href));
+      items.push(
+        <AgentsDropdown key="agents-group" agents={agents} isActive={agentsActive} theme={theme} isSidebar={isSidebar} />
+      );
+    }
+
+    return items;
   };
 
   return (
@@ -479,9 +521,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
           {/* ── SECTION: Sidebar Layout Render ─────────────────────────────────── */}
           {layout === "sidebar" && user && (
-            <Sidebar collapsible="icon" className="border-r border-border/40 bg-card/30 backdrop-blur-xl">
+            <Sidebar
+              collapsible="icon"
+              className="border-r border-sidebar-border shadow-[12px_0_32px_-8px_rgba(0,0,0,0.10)] dark:shadow-[12px_0_32px_-8px_rgba(0,0,0,0.45)]"
+            >
               <SidebarHeader className="p-6">
-                <Link to="/dashboard" className="transition-opacity hover:opacity-80">
+                <Link to="/dashboard" className="transition-opacity hover:opacity-80 relative inline-block">
+                  <div className="absolute -inset-2 bg-accent/10 blur-xl rounded-full pointer-events-none" />
                   <VenturePrepLogo size="md" />
                 </Link>
               </SidebarHeader>
@@ -498,18 +544,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </SidebarContent>
               <SidebarFooter className="p-4 gap-2">
                 <div className="px-4 pb-2">
-                  <Link to="/credits" className="flex items-center gap-2 text-xs font-bold text-accent bg-accent/5 p-2 rounded-[8px] border border-accent/20">
+                  <Link
+                    to="/credits"
+                    className="flex items-center gap-2 text-xs font-bold text-accent bg-accent/10 p-2.5 rounded-[8px] border border-accent/20 hover:bg-accent/15 hover:border-accent/30 transition-colors"
+                    style={{ boxShadow: "0 2px 10px hsl(46 91% 53% / 0.12)" }}
+                  >
                     <Coins className="h-4 w-4" />
                     <CreditsBalance /> Credits
                   </Link>
                 </div>
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    <SidebarMenuButton size="lg" className="rounded-[8px] border border-border/20 bg-secondary/30" onClick={handleLogout}>
-                      <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center font-black text-accent">
+                    <SidebarMenuButton
+                      size="lg"
+                      className="rounded-[8px] border border-border/30 bg-secondary/40 hover:bg-secondary/70 hover:border-border/50 transition-colors"
+                      onClick={handleLogout}
+                    >
+                      <div className="h-8 w-8 rounded-lg bg-accent/15 flex items-center justify-center font-black text-accent shrink-0">
                         {user?.full_name?.[0]?.toUpperCase()}
                       </div>
-                      <div className="flex flex-col text-left">
+                      <div className="flex flex-col text-left min-w-0">
                         <span className="text-sm font-bold truncate max-w-[120px]">{user?.full_name}</span>
                         <span className="text-[10px] text-muted-foreground">Sign Out</span>
                       </div>
@@ -677,9 +731,22 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           setLayout(l as LayoutPref);
           localStorage.setItem("vp-onboarding-done", "true");
           setShowPrefModal(false);
-          // Fire platform walkthrough after theme/layout setup — only if not seen before
+          // Founders who haven't chosen features yet go to the mandatory gate
+          // next; everyone else goes straight to the tour (if unseen).
+          if (user?.role === "founder" && accountSettings?.enabled_features == null) {
+            setShowFeatureGate(true);
+          } else if (!localStorage.getItem(TOUR_DONE_KEY)) {
+            setTimeout(() => startTour("welcome", accountSettings?.enabled_features), 600);
+          }
+        }} />
+      )}
+
+      {showFeatureGate && (
+        <FeatureGate onComplete={(features) => {
+          setShowFeatureGate(false);
+          queryClient.invalidateQueries({ queryKey: ["accountSettings"] });
           if (!localStorage.getItem(TOUR_DONE_KEY)) {
-            setTimeout(() => startTour("welcome"), 600);
+            setTimeout(() => startTour("welcome", features), 600);
           }
         }} />
       )}

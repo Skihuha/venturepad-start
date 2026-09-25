@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Building2, ExternalLink, CheckCircle, Globe, Linkedin,
   Star, MapPin, DollarSign, Target, Gem, ChevronDown, ChevronUp, Plus,
-  AlertTriangle,
+  AlertTriangle, RefreshCw, FileText, HeartHandshake,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,8 @@ export interface Investor {
   eligibility_criteria?: string;
   overlap_pct?: number;
   deadline?: string | null;
+  is_rolling?: boolean;
+  is_impact?: boolean;
 }
 
 export function isBestMatch(inv: Investor, founderSector: string): boolean {
@@ -102,6 +104,11 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
           {inv.is_ai_generated && (
             <span className="flex items-center gap-1 text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded-full dark:bg-amber-500/10 dark:text-amber-400">
               <AlertTriangle className="h-3 w-3" /> AI-suggested
+            </span>
+          )}
+          {inv.is_impact && (
+            <span className="flex items-center gap-1 text-xs font-semibold text-rose-600 bg-rose-50 px-2 py-1 rounded-full dark:bg-rose-500/10 dark:text-rose-400">
+              <HeartHandshake className="h-3 w-3" /> Impact
             </span>
           )}
         </div>
@@ -186,14 +193,25 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
               <Linkedin className="h-4 w-4" /><span>LinkedIn</span>
             </a>
           )}
+          {inv.application_url && (
+            <a href={inv.application_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-colors">
+              <FileText className="h-4 w-4" /><span>Apply</span>
+            </a>
+          )}
         </div>
       </div>
 
-      {inv.deadline && (
+      {inv.deadline ? (
         <div className="mb-4">
           <CountdownBadge deadline={inv.deadline} />
         </div>
-      )}
+      ) : inv.is_rolling ? (
+        <div className="mb-4">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold py-1 px-2.5 rounded-full bg-blue-500/10 text-blue-600">
+            <RefreshCw className="h-3 w-3" /> Rolling Basis — Always Open
+          </span>
+        </div>
+      ) : null}
 
       <div className="flex gap-2 mt-auto">
         <Button

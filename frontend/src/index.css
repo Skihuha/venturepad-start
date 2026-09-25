@@ -61,6 +61,20 @@
 
     --surface-base:        0 0% 100%;
     --surface-raised:      210 16% 98%;
+
+    /* Sidebar layout -- distinct from --card so the panel reads as a
+       separate surface with depth, matching the pill nav's elevated feel.
+       (These tokens were referenced by ui/sidebar.tsx's bg-sidebar/etc.
+       classes but never defined, so the sidebar layout had no real
+       background at all until now.) */
+    --sidebar-background:           210 20% 98%;
+    --sidebar-foreground:           210 25% 8%;
+    --sidebar-primary:              39 90% 61%;
+    --sidebar-primary-foreground:   210 25% 8%;
+    --sidebar-accent:               210 16% 93%;
+    --sidebar-accent-foreground:    210 25% 8%;
+    --sidebar-border:               220 13% 89%;
+    --sidebar-ring:                 39 90% 61%;
   }
 
   /* ── DARK MODE ── */
@@ -107,6 +121,16 @@
 
     --surface-base:        210 25% 8%;
     --surface-raised:      214 19% 13%;
+
+    /* Sidebar layout -- a touch darker/richer than --background for depth. */
+    --sidebar-background:           210 28% 6%;
+    --sidebar-foreground:           210 16% 98%;
+    --sidebar-primary:              39 90% 61%;
+    --sidebar-primary-foreground:   210 25% 8%;
+    --sidebar-accent:               214 19% 16%;
+    --sidebar-accent-foreground:    210 16% 98%;
+    --sidebar-border:               215 14% 30%;
+    --sidebar-ring:                 39 90% 61%;
   }
 }
 

@@ -21,6 +21,7 @@ source .venv/bin/activate   # Mac/Linux
 # IMPORTANT: use --host 0.0.0.0 on Windows to avoid WinError 10013
 uvicorn app.main:app --host 0.0.0.0 --reload --port 8000
 ```
+.venv\Scripts\activate && uvicorn app.main:app --host 0.0.0.0 --reload --port 8000
 
 The API will be at: http://localhost:8000
 API docs at: http://localhost:8000/docs

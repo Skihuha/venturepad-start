@@ -18,6 +18,53 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GhostCursorTour } from "./GhostCursorTour";
 
+// Small CSS-only mockups so the layout choice isn't made blind from a generic
+// icon + a paragraph -- no image assets needed, crisp at any DPI, theme-aware
+// for free since they're built from the same design tokens as the real thing.
+export function PillNavPreview({ active }: { active: boolean }) {
+  return (
+    <div className={cn(
+      "relative h-[72px] rounded-[8px] border overflow-hidden transition-colors",
+      active ? "border-accent/40 bg-accent/5" : "border-border bg-muted/30"
+    )}>
+      {/* mock content lines */}
+      <div className="absolute top-2.5 left-2.5 right-2.5 space-y-1">
+        <div className="h-1.5 w-3/5 rounded-full bg-foreground/10" />
+        <div className="h-1.5 w-2/5 rounded-full bg-foreground/10" />
+      </div>
+      {/* floating pill bar */}
+      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-1 rounded-full bg-foreground/90 shadow-sm">
+        <div className="h-2.5 w-2.5 rounded-full bg-accent" />
+        <div className="h-2.5 w-2.5 rounded-full bg-background/40" />
+        <div className="h-2.5 w-2.5 rounded-full bg-background/40" />
+        <div className="h-2.5 w-2.5 rounded-full bg-background/40" />
+      </div>
+    </div>
+  );
+}
+
+export function SidebarNavPreview({ active }: { active: boolean }) {
+  return (
+    <div className={cn(
+      "relative h-[72px] rounded-[8px] border overflow-hidden flex transition-colors",
+      active ? "border-accent/40 bg-accent/5" : "border-border bg-muted/30"
+    )}>
+      {/* vertical bar */}
+      <div className="w-6 shrink-0 border-r border-border/60 bg-foreground/[0.04] flex flex-col items-center gap-1.5 py-2.5">
+        <div className="h-2 w-2 rounded-sm bg-accent" />
+        <div className="h-2 w-2 rounded-sm bg-foreground/15" />
+        <div className="h-2 w-2 rounded-sm bg-foreground/15" />
+      </div>
+      {/* mock content lines */}
+      <div className="flex-1 p-2.5 space-y-1">
+        <div className="h-1.5 w-4/5 rounded-full bg-foreground/10" />
+        <div className="h-1.5 w-3/5 rounded-full bg-foreground/10" />
+        <div className="h-1.5 w-2/5 rounded-full bg-foreground/10" />
+      </div>
+    </div>
+  );
+}
+
 interface LayoutOnboardingProps {
   onComplete: (theme: string, layout: string) => void;
 }
@@ -30,18 +77,23 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
   const [showTour, setShowTour] = useState(false);
 
   useEffect(() => {
-    // Check if user has already completed layout onboarding
-    const seen = localStorage.getItem("vp_onboarding_layout_seen");
-    if (!seen) {
-      setTimeout(() => setOpen(true), 1500);
-    }
+    // AppLayout already decides whether to mount this component at all (via
+    // the "vp-onboarding-done" key) -- this used to ALSO gate on a second,
+    // DIFFERENT key ("vp_onboarding_layout_seen") before actually opening.
+    // If that second key was ever set independently of this component (e.g.
+    // stale state from an earlier build), the two could get out of sync: this
+    // component would mount but silently never open, onComplete would never
+    // fire, and the app would fall through to whatever layout/theme already
+    // happened to be in localStorage -- which is exactly how "every account
+    // defaults to sidebar" could happen without anyone ever choosing it.
+    // Single source of truth now: if we're mounted, we're supposed to show.
+    setTimeout(() => setOpen(true), 1500);
   }, []);
 
   const handleFinish = () => {
     setShowTour(true);
     // After 6 seconds of guided tour, finish
     setTimeout(() => {
-      localStorage.setItem("vp_onboarding_layout_seen", "true");
       localStorage.setItem("vp-theme", theme);
       localStorage.setItem("vp-layout", layout);
       onComplete(theme, layout);
@@ -52,10 +104,10 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden border-none bg-background rounded-[32px] shadow-none">
-        <div className="flex flex-col md:flex-row h-full min-h-[450px]">
+      <DialogContent className="max-w-4xl max-h-[85vh] p-0 overflow-hidden border-none bg-background rounded-[32px] shadow-none">
+        <div className="flex flex-col md:flex-row h-full min-h-[450px] max-h-[85vh] overflow-y-auto">
           {/* Left visual side */}
-          <div className="w-full md:w-[40%] bg-black p-8 text-white flex flex-col justify-between relative overflow-hidden">
+          <div className="w-full md:w-[32%] shrink-0 bg-black p-8 text-white flex flex-col justify-between relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-br from-gold/20 via-transparent to-transparent opacity-50" />
 
             <div className="relative z-10">
@@ -135,22 +187,23 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
                       <p className="text-sm text-muted-foreground mt-1">How do you prefer to move between tools?</p>
                    </div>
 
-                   <div className="grid grid-cols-1 gap-4">
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <button
                         onClick={() => setLayout("pill")}
                         className={cn(
-                          "flex flex-col gap-4 p-6 rounded-[8px] border-2 transition-all text-left",
+                          "flex flex-col gap-3 p-4 rounded-[8px] border-2 transition-all text-left",
                           layout === "pill" ? "border-accent bg-accent/5 shadow-none" : "border-border hover:border-accent/30 hover:bg-muted/50"
                         )}
                       >
+                         <PillNavPreview active={layout === "pill"} />
                          <div className="flex items-center justify-between">
                             <div className={cn(
-                              "h-10 w-10 rounded-[8px] flex items-center justify-center",
+                              "h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0",
                               layout === "pill" ? "bg-accent text-black" : "bg-secondary"
                             )}>
-                               <Monitor className="h-5 w-5" />
+                               <Monitor className="h-4 w-4" />
                             </div>
-                            {layout === "pill" && <CheckCircle2 className="h-5 w-5 text-accent" />}
+                            {layout === "pill" && <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />}
                          </div>
                          <div>
                             <p className="text-sm font-bold italic">Focus Bar (Dynamic Pill)</p>
@@ -163,18 +216,19 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
                       <button
                         onClick={() => setLayout("sidebar")}
                         className={cn(
-                          "flex flex-col gap-4 p-6 rounded-[8px] border-2 transition-all text-left",
+                          "flex flex-col gap-3 p-4 rounded-[8px] border-2 transition-all text-left",
                           layout === "sidebar" ? "border-accent bg-accent/5 shadow-none" : "border-border hover:border-accent/30 hover:bg-muted/50"
                         )}
                       >
+                         <SidebarNavPreview active={layout === "sidebar"} />
                          <div className="flex items-center justify-between">
                             <div className={cn(
-                              "h-10 w-10 rounded-[8px] flex items-center justify-center",
+                              "h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0",
                               layout === "sidebar" ? "bg-accent text-black" : "bg-secondary"
                             )}>
-                               <PanelLeft className="h-5 w-5" />
+                               <PanelLeft className="h-4 w-4" />
                             </div>
-                            {layout === "sidebar" && <CheckCircle2 className="h-5 w-5 text-accent" />}
+                            {layout === "sidebar" && <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />}
                          </div>
                          <div>
                             <p className="text-sm font-bold italic">System Sidebar</p>

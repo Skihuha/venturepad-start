@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import {
   Building2, RefreshCw, CheckCircle2, Gem, BarChart3,
-  Zap, Globe, Users, TrendingUp, AlertCircle,
+  Zap, Globe, Users, TrendingUp, AlertCircle, Search, Sparkles,
+  Upload, Check, X, ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,21 @@ interface InvestorStats {
   hidden_gems: number;
   ai_verified: number;
   by_category: Record<string, number>;
+}
+
+interface ScrapeJobRow {
+  id: string;
+  source: string;
+  status: string;
+  items_found: number;
+  created_at: string;
+}
+
+interface ListingQueueRow {
+  id: string;
+  status: string;
+  raw_data: { url?: string; name_guess?: string; description_guess?: string; source?: string };
+  created_at: string;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -63,6 +79,115 @@ export default function AdminInvestorScraperPage() {
     },
   });
 
+  const firecrawlScrape = useMutation({
+    mutationFn: () => apiClient.post("/admin/triggers/investor-scrape", {}),
+    onMutate: () => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] Starting Firecrawl real-data scrape...`]);
+    },
+    onSuccess: (data: any) => {
+      const results = data?.result || [];
+      const fieldsUpdated = results.reduce((sum: number, r: any) => sum + (r.fields_updated || 0), 0);
+      setRunLog((l) => [
+        ...l,
+        `[${new Date().toLocaleTimeString()}] ✅ Complete — ${results.length} sources scraped, ${fieldsUpdated} fields backfilled`,
+      ]);
+      queryClient.invalidateQueries({ queryKey: ["adminInvestorStats"] });
+      toast({ title: "Firecrawl scrape complete ✅" });
+    },
+    onError: (err: any) => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Error: ${err.detail || err.message}`]);
+      toast({ title: "Firecrawl scrape failed", variant: "destructive" });
+    },
+  });
+
+  // ── Scale-up: discovery + enrichment (Phase A / Phase B) ─────────────────
+  const [batchSize, setBatchSize] = useState(50);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: jobs } = useQuery<ScrapeJobRow[]>({
+    queryKey: ["adminScrapeJobs"],
+    queryFn: () => apiClient.get("/admin/scrape-jobs"),
+    refetchInterval: 4000,
+  });
+  const hasRunningJob = (jobs || []).some((j) => j.status === "running");
+
+  const { data: pendingQueue, refetch: refetchQueue } = useQuery<ListingQueueRow[]>({
+    queryKey: ["adminListingQueue", "pending"],
+    queryFn: () => apiClient.get("/admin/listing-queue?status=pending"),
+    refetchInterval: hasRunningJob ? 4000 : false,
+  });
+
+  const discovery = useMutation({
+    mutationFn: () => apiClient.post("/admin/triggers/investor-discovery", {}),
+    onMutate: () => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] Starting discovery (Firecrawl /map)...`]);
+    },
+    onSuccess: (data: any) => {
+      const results = data?.result || [];
+      const queued = results.reduce((sum: number, r: any) => sum + (r.queued || 0), 0);
+      setRunLog((l) => [
+        ...l,
+        `[${new Date().toLocaleTimeString()}] ✅ Discovery complete — ${queued} new candidates queued (${results.map((r: any) => `${r.source}: ${r.queued}`).join(", ")})`,
+      ]);
+      queryClient.invalidateQueries({ queryKey: ["adminScrapeJobs"] });
+      refetchQueue();
+      toast({ title: "Discovery complete ✅" });
+    },
+    onError: (err: any) => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Discovery error: ${err.detail || err.message}`]);
+      toast({ title: "Discovery failed", variant: "destructive" });
+    },
+  });
+
+  const enrichment = useMutation({
+    mutationFn: () => apiClient.post(`/admin/triggers/investor-enrichment?batch_size=${batchSize}`, {}),
+    onMutate: () => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] Enrichment started in background (batch of ${batchSize})...`]);
+    },
+    onSuccess: () => {
+      toast({ title: "Enrichment running in background", description: "Watch the job status table below for progress." });
+      queryClient.invalidateQueries({ queryKey: ["adminScrapeJobs"] });
+    },
+    onError: (err: any) => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Enrichment error: ${err.detail || err.message}`]);
+      toast({ title: "Enrichment failed to start", variant: "destructive" });
+    },
+  });
+
+  const approveItem = useMutation({
+    mutationFn: (id: string) => apiClient.post(`/admin/listing-queue/${id}/approve`, {}),
+    onSuccess: () => refetchQueue(),
+  });
+  const rejectItem = useMutation({
+    mutationFn: (id: string) => apiClient.post(`/admin/listing-queue/${id}/reject`, {}),
+    onSuccess: () => refetchQueue(),
+  });
+
+  const csvImport = useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return apiClient.upload("/admin/investors/import-csv", form);
+    },
+    onMutate: () => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] Importing CSV...`]);
+    },
+    onSuccess: (data: any) => {
+      const r = data?.result || {};
+      setRunLog((l) => [
+        ...l,
+        `[${new Date().toLocaleTimeString()}] ✅ CSV import complete — ${r.created ?? 0} created, ${r.updated ?? 0} updated, ${r.skipped ?? 0} skipped (${r.rows_processed ?? 0} rows)`,
+      ]);
+      queryClient.invalidateQueries({ queryKey: ["adminInvestorStats"] });
+      toast({ title: "CSV import complete ✅" });
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    },
+    onError: (err: any) => {
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ CSV import error: ${err.detail || err.message}`]);
+      toast({ title: "CSV import failed", variant: "destructive" });
+    },
+  });
+
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-fade-in">
       {/* Header */}
@@ -71,19 +196,34 @@ export default function AdminInvestorScraperPage() {
           <h1 className="font-sans text-3xl font-bold tracking-tight">Investor Database</h1>
           <p className="text-muted-foreground mt-1">Scrape, validate, and manage the live investor directory</p>
         </div>
-        <button
-          onClick={() => scrape.mutate()}
-          disabled={scrape.isPending}
-          className={cn(
-            "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all",
-            scrape.isPending
-              ? "bg-primary/60 cursor-not-allowed"
-              : "bg-primary hover:bg-primary/90 shadow-sm"
-          )}
-        >
-          <RefreshCw className={cn("h-4 w-4", scrape.isPending && "animate-spin")} />
-          {scrape.isPending ? "Refreshing..." : "Run Refresh Now"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => firecrawlScrape.mutate()}
+            disabled={firecrawlScrape.isPending}
+            className={cn(
+              "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold border transition-all",
+              firecrawlScrape.isPending
+                ? "border-border text-muted-foreground cursor-not-allowed"
+                : "border-primary/30 text-primary hover:bg-primary/5"
+            )}
+          >
+            <Globe className={cn("h-4 w-4", firecrawlScrape.isPending && "animate-spin")} />
+            {firecrawlScrape.isPending ? "Scraping..." : "Scrape Real Data (Firecrawl)"}
+          </button>
+          <button
+            onClick={() => scrape.mutate()}
+            disabled={scrape.isPending}
+            className={cn(
+              "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all",
+              scrape.isPending
+                ? "bg-primary/60 cursor-not-allowed"
+                : "bg-primary hover:bg-primary/90 shadow-sm"
+            )}
+          >
+            <RefreshCw className={cn("h-4 w-4", scrape.isPending && "animate-spin")} />
+            {scrape.isPending ? "Refreshing..." : "Run Refresh Now"}
+          </button>
+        </div>
       </div>
 
       {/* Stats grid */}
@@ -164,6 +304,142 @@ export default function AdminInvestorScraperPage() {
           <AlertCircle className="h-3.5 w-3.5" />
           Scheduled automatically every day at 06:00 UTC
         </p>
+      </div>
+
+      {/* Discover & Enrich — scale-up pipeline */}
+      <div className="bg-card border rounded-[8px] p-6 shadow-sm space-y-5">
+        <div>
+          <h2 className="font-sans font-bold text-lg flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            Discover &amp; Enrich (scale-up)
+          </h2>
+          <p className="text-muted-foreground text-xs mt-1">
+            Phase A finds candidate investor URLs from free directory sites (cheap, ~1 credit each). Phase B fetches
+            and structures each one, then promotes real results into the live list — every entry always gets a
+            region, even if it's "Unspecified". Run enrichment in batches and check the results before scaling up
+            further — each page costs Firecrawl credits.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => discovery.mutate()}
+            disabled={discovery.isPending}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border transition-all",
+              discovery.isPending ? "border-border text-muted-foreground cursor-not-allowed" : "border-primary/30 text-primary hover:bg-primary/5"
+            )}
+          >
+            <Search className={cn("h-4 w-4", discovery.isPending && "animate-spin")} />
+            {discovery.isPending ? "Discovering..." : "Run Discovery (Phase A)"}
+          </button>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={batchSize}
+              onChange={(e) => setBatchSize(Math.max(1, Number(e.target.value) || 1))}
+              className="w-20 px-2 py-2 rounded-lg border bg-background text-sm"
+            />
+            <button
+              onClick={() => enrichment.mutate()}
+              disabled={enrichment.isPending || hasRunningJob}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all",
+                enrichment.isPending || hasRunningJob ? "bg-primary/60 cursor-not-allowed" : "bg-primary hover:bg-primary/90 shadow-sm"
+              )}
+            >
+              <Zap className={cn("h-4 w-4", (enrichment.isPending || hasRunningJob) && "animate-pulse")} />
+              {hasRunningJob ? "Enrichment running..." : "Run Enrichment (Phase B)"}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) csvImport.mutate(file);
+              }}
+              className="hidden"
+              id="csv-import-input"
+            />
+            <label
+              htmlFor="csv-import-input"
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border cursor-pointer transition-all",
+                csvImport.isPending ? "border-border text-muted-foreground" : "border-border hover:bg-muted/50"
+              )}
+            >
+              <Upload className={cn("h-4 w-4", csvImport.isPending && "animate-pulse")} />
+              {csvImport.isPending ? "Importing..." : "Import CSV (paid export)"}
+            </label>
+          </div>
+        </div>
+
+        {/* Job status */}
+        {jobs && jobs.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Recent Jobs</p>
+            <div className="border rounded-[8px] divide-y">
+              {jobs.slice(0, 6).map((j) => (
+                <div key={j.id} className="flex items-center justify-between px-4 py-2 text-sm">
+                  <span className="font-medium">{j.source}</span>
+                  <span className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span>{j.items_found} items</span>
+                    <span className={cn(
+                      "px-2 py-0.5 rounded-full font-semibold",
+                      j.status === "completed" ? "bg-emerald-500/10 text-emerald-600" :
+                      j.status === "running" ? "bg-amber-500/10 text-amber-600" :
+                      "bg-destructive/10 text-destructive"
+                    )}>
+                      {j.status}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Pending queue review */}
+        {pendingQueue && pendingQueue.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+              <ListChecks className="h-3.5 w-3.5" /> Needs Review — {pendingQueue.length} pending
+            </p>
+            <div className="border rounded-[8px] divide-y max-h-64 overflow-y-auto">
+              {pendingQueue.slice(0, 30).map((item) => (
+                <div key={item.id} className="flex items-center justify-between px-4 py-2 text-sm gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{item.raw_data.name_guess || item.raw_data.url}</p>
+                    <p className="text-xs text-muted-foreground truncate">{item.raw_data.url}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => approveItem.mutate(item.id)}
+                      className="p-1.5 rounded-md hover:bg-emerald-500/10 text-emerald-600"
+                      title="Mark handled"
+                    >
+                      <Check className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => rejectItem.mutate(item.id)}
+                      className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive"
+                      title="Discard"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Run log */}

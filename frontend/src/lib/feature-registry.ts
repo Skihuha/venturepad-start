@@ -22,20 +22,20 @@ export interface FeatureDef {
 }
 
 export const FEATURE_REGISTRY: FeatureDef[] = [
-  { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, group: "nav", alwaysOn: true, defaultEnabled: true },
-  { key: "opportunities", label: "Opportunities", href: "/opportunities", icon: Award, group: "nav", description: "Grants, accelerators, and open investor calls", defaultEnabled: true },
-  { key: "vault", label: "Vault", href: "/project", icon: Database, group: "nav", description: "Your founder knowledge base and saved context", defaultEnabled: true },
-  { key: "advisors", label: "Advisors", href: "/advisors", icon: UserCheck, group: "nav", description: "Book vetted experts for hands-on help", defaultEnabled: true },
-  { key: "market-intel", label: "Market Intel", href: "/market-intelligence", icon: BarChart3, group: "nav", description: "Recent deals, market signals, investor and company data", defaultEnabled: false },
-  { key: "events", label: "Events", href: "/sessions", icon: Users, group: "nav", description: "Group sessions and community events", defaultEnabled: false },
-  { key: "crm", label: "CRM", href: "/crm", icon: Briefcase, group: "nav", description: "Track your investor outreach pipeline", defaultEnabled: false },
-  { key: "toolbox", label: "Toolbox", href: "/toolbox", icon: Wrench, group: "toolbox", description: "Runway, dilution, SAFE, loan, cap table calculators", defaultEnabled: false },
-  { key: "agent0", label: "A0 · Founder DNA", href: "/agent0", icon: Brain, group: "agents", description: "Psychological readiness & founder profile", defaultEnabled: true },
-  { key: "agent1-deck", label: "A1 · Deck Master", href: "/deck/build", icon: Layers2, group: "agents", description: "Build & review your pitch deck", defaultEnabled: false },
-  { key: "agent2-sim", label: "A2 · Investor Sim", href: "/simulation", icon: Target, group: "agents", description: "VC interrogation simulator", defaultEnabled: false },
-  { key: "agent3-pitch", label: "A3 · Pitch Master", href: "/pitch", icon: AudioWaveform, group: "agents", description: "Pitch delivery coach", defaultEnabled: false },
-  { key: "agent4-diy", label: "A4 · DIY King", href: "/diy", icon: Crown, group: "agents", description: "Prompts & skills for your LLM", defaultEnabled: false },
-  { key: "agent5-terms", label: "A5 · Deal Interrogator", href: "/term-sheet", icon: Scale, group: "agents", description: "VC term sheet & dilution audit", defaultEnabled: false },
+  { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, group: "nav", alwaysOn: true, defaultEnabled: true, description: "Your home base — readiness score, top priority action, and quick links to everything else. Always on." },
+  { key: "opportunities", label: "Opportunities", href: "/opportunities", icon: Award, group: "nav", description: "A live feed of grants, accelerators, and open investor calls curated for your sector and stage — worth checking whenever you're looking for what to apply to next.", defaultEnabled: true },
+  { key: "vault", label: "Vault", href: "/project", icon: Database, group: "nav", description: "Your startup's knowledge base — upload your deck, traction, and team info once, and every AI agent reads it to give you sharper, more specific feedback.", defaultEnabled: true },
+  { key: "advisors", label: "Advisors", href: "/advisors", icon: UserCheck, group: "nav", description: "Book 1:1 time with vetted operators and investors for hands-on help — deck reviews, intros, or strategy sessions, paid per engagement.", defaultEnabled: true },
+  { key: "market-intel", label: "Market Intel", href: "/market-intelligence", icon: BarChart3, group: "nav", description: "Recent funding deals, market signals, and investor activity in your sector — useful once you're actively fundraising and want to know who's writing checks.", defaultEnabled: false },
+  { key: "events", label: "Events", href: "/sessions", icon: Users, group: "nav", description: "Live group sessions and community events with other founders and mentors — join scheduled calls and workshops.", defaultEnabled: false },
+  { key: "crm", label: "CRM", href: "/crm", icon: Briefcase, group: "nav", description: "A lightweight pipeline to track every investor you've contacted — stage, last touch, and notes, so nothing falls through the cracks during a raise.", defaultEnabled: false },
+  { key: "toolbox", label: "Toolbox", href: "/toolbox", icon: Wrench, group: "toolbox", description: "Runway, dilution, SAFE, loan, and cap table calculators — quick financial math you'll reach for constantly while planning a raise.", defaultEnabled: false },
+  { key: "agent0", label: "A0 · Founder DNA", href: "/agent0", icon: Brain, group: "agents", description: "A structured assessment of your founder profile and readiness — helps every other agent tailor its feedback to how you actually think and work.", defaultEnabled: true },
+  { key: "agent1-deck", label: "A1 · Deck Master", href: "/deck/build", icon: Layers2, group: "agents", description: "Upload your pitch deck for slide-by-slide AI review, or build one from scratch with guided AI drafting.", defaultEnabled: false },
+  { key: "agent2-sim", label: "A2 · Investor Sim", href: "/simulation", icon: Target, group: "agents", description: "Practice pitching to a simulated VC that pushes back like a real investor would — a rehearsal room before the real thing.", defaultEnabled: false },
+  { key: "agent3-pitch", label: "A3 · Pitch Master", href: "/pitch", icon: AudioWaveform, group: "agents", description: "Record your pitch delivery and get feedback on pacing, filler words, and confidence — for how you say it, not what's on the slide.", defaultEnabled: false },
+  { key: "agent4-diy", label: "A4 · DIY King", href: "/diy", icon: Crown, group: "agents", description: "Curated prompts and skills to get more out of your own LLM subscription — for founders who'd rather self-serve than use the built-in agents.", defaultEnabled: false },
+  { key: "agent5-terms", label: "A5 · Deal Interrogator", href: "/term-sheet", icon: Scale, group: "agents", description: "Audit a term sheet or SAFE for founder-unfriendly clauses and run dilution scenarios before you sign anything.", defaultEnabled: false },
 ];
 
 export const DEFAULT_ENABLED_KEYS = FEATURE_REGISTRY.filter((f) => f.defaultEnabled).map((f) => f.key);

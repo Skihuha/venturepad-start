@@ -6,20 +6,23 @@
  * dot progress indicators.
  *
  * Targets elements annotated with [data-tour="xxx"] in AppLayout + VentureChat.
- * Auto-triggers once per account (localStorage guard) after LayoutOnboarding.
+ * Auto-triggers once per account (localStorage guard) after LayoutOnboarding and,
+ * for founders, after the mandatory FeatureGate -- its step list is built from
+ * whichever features the founder actually enabled, not a fixed list.
  */
 
 import { useEffect, useState } from "react";
 import Joyride, { CallBackProps, STATUS, Step, EVENTS, ACTIONS } from "react-joyride";
 import { useTourStore } from "@/stores/tour-store";
 import { useLocation } from "react-router-dom";
+import { FEATURE_REGISTRY } from "@/lib/feature-registry";
 
 // ═══════════════════════════════════════════════════════════════════
 // FILE: GlobalTour.tsx
 // PURPOSE: Joyride-powered platform walkthrough — highlights nav items and Vee button once per account
 // KEY SECTIONS: (auto-generated — grep "SECTION:" to find line numbers)
 //   • Tour storage key constant
-//   • Step definitions (platformSteps)
+//   • Step builder (buildTourSteps) -- built per-founder from enabled_features
 //   • Joyride custom styles
 //   • Component & callback handler
 //   • Component return (Joyride render)
@@ -28,69 +31,100 @@ import { useLocation } from "react-router-dom";
 
 const TOUR_DONE_KEY = "vp_platform_tour_done";
 
-// ── SECTION: Step Definitions (platformSteps) ─────────────────────────────────
+// ── SECTION: Step Builder (buildTourSteps) ─────────────────────────────────────
 // Each step targets a data-tour or CSS class that exists in AppLayout/VentureChat.
 // placement: "auto" lets Joyride pick the best side based on element position.
+// The step list is built per-founder from whichever features they actually
+// enabled (frontend/src/lib/feature-registry.ts) -- a founder who turned off
+// Vault never gets a "here's your Vault" step, and one who added Market Intel
+// gets a step for it, using the registry's own label/description as copy.
+// enabledFeatures == null (not yet resolved) fails OPEN, same as nav filtering.
 
-const platformSteps: Step[] = [
-  {
-    // Center overlay — no element required
-    target:       "body",
-    placement:    "center",
-    disableBeacon: true,
-    title:        "Welcome to VenturePrep",
-    content:      "You're in the right place. This is your investor-readiness command centre. Let me show you the five things you need to know — it takes 60 seconds.",
-  },
-  {
-    // Agents dropdown — has `.tour-journey-pulse` on the button in AppLayout
-    target:       ".tour-journey-pulse",
-    placement:    "auto",
-    disableBeacon: true,
-    title:        "Your AI Agents",
-    content:      "These are your specialized AI tools — Agent 0 (Founder DNA), Deck Master, Investor Simulation, Pitch Master, and DIY King. Start with Agent 0. It's free and takes 7 minutes.",
-    spotlightClicks: false,
-  },
-  {
+function buildTourSteps(enabledFeatures: string[] | null | undefined): Step[] {
+  const isEnabled = (key: string) => enabledFeatures == null || enabledFeatures.includes(key);
+  const navFeatures = FEATURE_REGISTRY.filter((f) => f.group === "nav" && f.key !== "dashboard");
+  const hasAgents = enabledFeatures == null || FEATURE_REGISTRY.some((f) => f.group === "agents" && enabledFeatures.includes(f.key));
+  const hasAgent0 = isEnabled("agent0");
+
+  const steps: Step[] = [
+    {
+      // Center overlay — no element required
+      target:       "body",
+      placement:    "center",
+      disableBeacon: true,
+      title:        "Welcome to VenturePrep",
+      content:      "You're in the right place. This is your investor-readiness command centre. Let me show you around — it takes less than a minute.",
+    },
+  ];
+
+  if (hasAgents) {
+    steps.push({
+      // Agents dropdown — has `.tour-journey-pulse` on the button in AppLayout
+      target:       ".tour-journey-pulse",
+      placement:    "auto",
+      disableBeacon: true,
+      title:        "Your AI Agents",
+      content:      "These are the specialized AI tools you enabled. Start with Agent 0 if it's in there — it's free and takes 7 minutes.",
+      spotlightClicks: false,
+    });
+  }
+
+  steps.push({
     target:       "[data-tour='nav-dashboard']",
     placement:    "auto",
     disableBeacon: true,
     title:        "Your Dashboard",
     content:      "Your readiness score, top priority action, and DNA timeline all live here. Come back after every module — your score updates in real time.",
     spotlightClicks: false,
-  },
-  {
-    target:       "[data-tour='nav-investors']",
-    placement:    "auto",
-    disableBeacon: true,
-    title:        "Investor Database",
-    content:      "40+ matched investors — VCs, angels, accelerators, and grants. Use the Hidden Gem filter to find funds with fewer applicants. Your DNA report personalises the matches.",
-    spotlightClicks: false,
-  },
-  {
-    target:       "[data-tour='nav-vault']",
-    placement:    "auto",
-    disableBeacon: true,
-    title:        "Founder Vault",
-    content:      "This is your startup's knowledge base. Fill in your identity, traction, and team — every AI agent reads it and becomes more specific to you. The fuller it is, the sharper your reports.",
-    spotlightClicks: false,
-  },
-  {
+  });
+
+  for (const feature of navFeatures) {
+    if (!isEnabled(feature.key)) continue;
+    const slug = feature.label.toLowerCase().replace(/\s+/g, "-");
+    steps.push({
+      target:       `[data-tour='nav-${slug}']`,
+      placement:    "auto",
+      disableBeacon: true,
+      title:        feature.label,
+      content:      feature.description || "",
+      spotlightClicks: false,
+    });
+  }
+
+  steps.push({
     target:       "[data-tour='venture-chat']",
     placement:    "auto",
     disableBeacon: true,
     title:        "Vee — Your AI Co-Founder",
     content:      "This button opens Vee, your AI co-founder. Vee has memory across sessions, knows your stage, and can guide you through the platform or answer any fundraising question. She escalates to WhatsApp when you need a human.",
     spotlightClicks: false,
-  },
-  {
+  });
+
+  steps.push({
+    // Only exists on /dashboard -- Joyride's own TARGET_NOT_FOUND handling
+    // (see handleCallback below) already advances past a missing target
+    // gracefully, so this is safe even if the tour somehow fires elsewhere.
+    target:       "[data-tour='add-features-button']",
+    placement:    "auto",
+    disableBeacon: true,
+    title:        "Add More, Anytime",
+    content:      "This picked your starter set, not your ceiling. Come back here whenever you want — every agent, calculator, and tool in the full catalog is one click away, and you can remove anything too.",
+    spotlightClicks: false,
+  });
+
+  steps.push({
     // Final step — center overlay
     target:       "body",
     placement:    "center",
     disableBeacon: true,
-    title:        "You're Set. Start with Agent 0.",
-    content:      "Take the 7-minute Founder DNA Assessment. It's free, it's the most accurate founder profile you'll ever get, and it unlocks personalised recommendations across the whole platform.",
-  },
-];
+    title:        hasAgent0 ? "You're Set. Start with Agent 0." : "You're Set.",
+    content:      hasAgent0
+      ? "Take the 7-minute Founder DNA Assessment. It's free, it's the most accurate founder profile you'll ever get, and it unlocks personalised recommendations across the whole platform."
+      : "Head to your Dashboard to get going — everything you enabled is one click away from there.",
+  });
+
+  return steps;
+}
 
 // ── SECTION: Joyride Custom Styles ───────────────────────────────────────────
 const joyrideStyles = {
@@ -151,17 +185,17 @@ const joyrideStyles = {
 // ── SECTION: Component & Callback Handler ────────────────────────────────────
 
 export default function GlobalTour() {
-  const { activeTour, run, stepIndex, setStepIndex, stopTour } = useTourStore();
+  const { activeTour, run, stepIndex, setStepIndex, stopTour, enabledFeatures } = useTourStore();
   const location = useLocation();
   const [steps, setSteps] = useState<Step[]>([]);
 
   useEffect(() => {
     if (activeTour === "welcome") {
-      setSteps(platformSteps);
+      setSteps(buildTourSteps(enabledFeatures));
     } else {
       setSteps([]);
     }
-  }, [activeTour]);
+  }, [activeTour, enabledFeatures]);
 
   const handleCallback = (data: CallBackProps) => {
     const { status, type, action, index } = data;

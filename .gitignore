@@ -6,6 +6,7 @@
 # Scripts and developer files
 /scripts/dev/
 .venv/
+backend/.venv/
 __pycache__/
 *.pyc
 ventureprep.db

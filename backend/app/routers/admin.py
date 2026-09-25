@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func, desc, and_, join
@@ -16,7 +16,7 @@ from app.models.users import User, FounderProfile, AdvisorProfile, InvestorProfi
 from app.models.agent0 import Agent0Session
 from app.models.decks import DeckBuildSession, DeckUpload, DeckAnalysis
 from app.models.sessions import SimulationSession, VoiceSession, VideoSession
-from app.models.listings import InvestorListing
+from app.models.listings import InvestorListing, ListingQueue, ScrapeJob
 from app.models.advisor import AdvisorRequest
 from app.models.prompts import Prompt, PromptSession
 from app.models.advisor_application import AdvisorApplication
@@ -1038,6 +1038,8 @@ def _admin_investor_dict(l: InvestorListing) -> dict:
         "portfolio_companies": l.portfolio_companies or [],
         "hidden_gem": l.hidden_gem or False,
         "ai_verified": l.ai_verified or False,
+        "is_rolling": l.is_rolling or False,
+        "is_impact": l.is_impact or False,
         "status": l.status,
         "created_at": str(l.created_at),
         "updated_at": str(l.updated_at) if l.updated_at else None,
@@ -1055,6 +1057,195 @@ async def trigger_investor_scrape(
     try:
         from app.tasks.cron_investors import run_investors_cron
         result = await run_investors_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/triggers/investor-scrape")
+async def trigger_investor_firecrawl_scrape(
+    current_user: dict = Depends(get_current_user),
+):
+    """Manually trigger the real-data investor scrape (Firecrawl)."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_investor_scrape import run_investor_scrape_cron
+        result = await run_investor_scrape_cron()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Investor scale-up: discovery + enrichment (Phase A / Phase B) ──────────
+# Background tasks fired via asyncio.create_task must be referenced somewhere or
+# they can be garbage-collected mid-run -- this set is that reference.
+_background_tasks: set = set()
+
+
+@router.post("/triggers/investor-discovery")
+async def trigger_investor_discovery(
+    current_user: dict = Depends(get_current_user),
+):
+    """Phase A: cheap URL discovery across free investor-directory sites (Firecrawl /map).
+    Synchronous -- map calls are fast and cheap (1 credit each)."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_investor_discovery import run_investor_discovery
+        result = await run_investor_discovery()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/triggers/investor-enrichment")
+async def trigger_investor_enrichment(
+    batch_size: int = 50,
+    current_user: dict = Depends(get_current_user),
+):
+    """Phase B: fetch + structure a batch of pending ListingQueue rows, promote
+    qualifying ones into InvestorListing. Runs in the background -- returns
+    immediately since this is the expensive, slow part (poll GET /admin/scrape-jobs
+    for progress)."""
+    _require_admin(current_user)
+    import asyncio
+    from app.tasks.cron_investor_enrichment import run_investor_enrichment
+
+    task = asyncio.create_task(run_investor_enrichment(batch_size=batch_size))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return {"ok": True, "message": f"Enrichment started in background (batch_size={batch_size}). Poll /admin/scrape-jobs for progress."}
+
+
+@router.post("/triggers/event-discovery")
+async def trigger_event_discovery(
+    current_user: dict = Depends(get_current_user),
+):
+    """Phase A: discover founder-relevant candidate events from Luma/Mookh/etc.
+    Synchronous -- a handful of page scrapes, fast."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_event_discovery import run_event_discovery
+        result = await run_event_discovery()
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/triggers/event-enrichment")
+async def trigger_event_enrichment(
+    batch_size: int = 50,
+    current_user: dict = Depends(get_current_user),
+):
+    """Phase B: fetch full details for queued events, promote founder-relevant ones
+    with a real date into NetworkingEvent. Runs in the background."""
+    _require_admin(current_user)
+    import asyncio
+    from app.tasks.cron_event_enrichment import run_event_enrichment
+
+    task = asyncio.create_task(run_event_enrichment(batch_size=batch_size))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return {"ok": True, "message": f"Event enrichment started in background (batch_size={batch_size}). Poll /admin/scrape-jobs for progress."}
+
+
+@router.post("/triggers/investor-impact-backfill")
+async def trigger_investor_impact_backfill(
+    batch_size: int = 50,
+    current_user: dict = Depends(get_current_user),
+):
+    """Re-scrape investors that look impact-shaped but aren't tagged yet, to confirm
+    is_impact and backfill a real application form URL for the Opportunities
+    Impact Investors tab."""
+    _require_admin(current_user)
+    try:
+        from app.tasks.cron_investor_impact_backfill import run_impact_backfill
+        result = await run_impact_backfill(batch_size=batch_size)
+        return {"ok": True, "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/scrape-jobs")
+async def list_scrape_jobs(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Recent ScrapeJob rows for progress visibility on the admin page."""
+    _require_admin(current_user)
+    result = await db.execute(select(ScrapeJob).order_by(desc(ScrapeJob.created_at)).limit(20))
+    jobs = result.scalars().all()
+    return [
+        {"id": str(j.id), "source": j.source, "status": j.status, "items_found": j.items_found, "created_at": str(j.created_at)}
+        for j in jobs
+    ]
+
+
+@router.get("/listing-queue")
+async def list_listing_queue(
+    status: str = "pending",
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Pending/approved/rejected discovery-queue rows for admin review."""
+    _require_admin(current_user)
+    result = await db.execute(
+        select(ListingQueue).where(ListingQueue.status == status).order_by(desc(ListingQueue.created_at)).limit(200)
+    )
+    rows = result.scalars().all()
+    return [{"id": str(r.id), "status": r.status, "raw_data": r.raw_data, "created_at": str(r.created_at)} for r in rows]
+
+
+@router.post("/listing-queue/{item_id}/approve")
+async def approve_listing_queue_item(
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Manual override: mark a leftover queue row as handled without promoting it
+    (e.g. admin has verified it separately, or it's fine to leave out)."""
+    _require_admin(current_user)
+    result = await db.execute(select(ListingQueue).where(ListingQueue.id == item_id))
+    item = result.scalars().first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Queue item not found")
+    item.status = "approved"
+    await db.commit()
+    return {"ok": True}
+
+
+@router.post("/listing-queue/{item_id}/reject")
+async def reject_listing_queue_item(
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Manual cleanup: discard a queue row that turned out to be junk (dead page,
+    not actually an investor, etc.)."""
+    _require_admin(current_user)
+    result = await db.execute(select(ListingQueue).where(ListingQueue.id == item_id))
+    item = result.scalars().first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Queue item not found")
+    item.status = "rejected"
+    await db.commit()
+    return {"ok": True}
+
+
+@router.post("/investors/import-csv")
+async def import_investors_csv(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Import investor listings from a CSV export the admin already has (e.g. a
+    paid Briter/InvestorList download) -- no scraping, no login, just a file."""
+    _require_admin(current_user)
+    if not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are supported")
+    try:
+        from app.services.csv_import_service import import_investor_csv
+        content = await file.read()
+        result = await import_investor_csv(db, content)
         return {"ok": True, "result": result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

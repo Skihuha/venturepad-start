@@ -61,7 +61,11 @@ const CompleteAdvisorApplicationPage = lazy(() => import("./pages/CompleteAdviso
 const CompleteInvestorApplicationPage = lazy(() => import("./pages/CompleteInvestorApplicationPage"));
 const InvestorDashboardPage = lazy(() => import("./pages/InvestorDashboardPage"));
 
-const queryClient = new QueryClient({
+// Exported so auth transitions outside this file (e.g. AuthPage.tsx re-login as
+// a different account without going through AppLayout's logout) can clear
+// per-user cached data too -- queryKeys like ["accountSettings"] aren't scoped
+// by user id.
+export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 0,                    // No retries — fail immediately and show error state.

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import {
   Users, Calendar, Clock, Video, Globe, Search, ChevronRight,
-  Loader2, CheckCircle, PlayCircle, Plus, Mic, Star, Zap, ExternalLink, Linkedin, MessageSquare
+  Loader2, CheckCircle, PlayCircle, Plus, Mic, Star, Zap, ExternalLink, Linkedin, MessageSquare,
+  MapPin, Wifi,
 } from "lucide-react";
+import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -471,22 +473,43 @@ export default function GroupSessionsPage() {
                           {ev.category}
                         </Badge>
                         <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-secondary/80 px-2 py-0.5 rounded">
-                          Luma Scraped
+                          {ev.source_platform ? `${ev.source_platform} Scraped` : "Scraped"}
                         </span>
                       </div>
 
                       <div>
                         <h3 className="font-sans font-bold text-lg mb-1 leading-tight group-hover:text-primary transition-colors">{ev.title}</h3>
                         <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
-                          <Globe className="h-3.5 w-3.5" /> {ev.location}
+                          {ev.is_virtual ? <Wifi className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
+                          {ev.venue ? `${ev.venue}, ` : ""}{ev.location}
                         </p>
+                        {ev.organizer && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
+                            <Users className="h-3.5 w-3.5" /> Hosted by {ev.organizer}
+                          </p>
+                        )}
                       </div>
+
+                      {ev.description && (
+                        <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4">{ev.description}</p>
+                      )}
 
                       <div className="space-y-2 pt-2">
                         <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                           <Calendar className="h-4 w-4 text-primary shrink-0" />
-                          <span>{ev.date_time}</span>
+                          <span>{ev.event_date || ev.date_time}</span>
+                          {ev.event_date && <CountdownBadge deadline={ev.event_date} mode="event" />}
+                          {ev.price_display && <span className="text-muted-foreground">· {ev.price_display}</span>}
                         </div>
+
+                        {ev.speakers && ev.speakers.length > 0 && (
+                          <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50 text-xs">
+                            <span className="font-black uppercase text-[9px] tracking-wider text-muted-foreground block mb-0.5">Speakers</span>
+                            <span className="font-bold text-foreground/80 leading-normal">
+                              {ev.speakers.map((s: any) => s.title ? `${s.name} (${s.title})` : s.name).join(", ")}
+                            </span>
+                          </div>
+                        )}
 
                         {ev.key_investors && (
                           <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50 text-xs">

@@ -15,6 +15,7 @@ import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
 import { useAuthStore } from "@/stores/auth-store";
+import { queryClient } from "@/App";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 // Exported so CompleteProfilePage (post-OAuth-signup profile completion) can
@@ -377,6 +378,12 @@ export default function AuthPage() {
           // hydrateUser's slower correction lands, and ProtectedRoute — reading
           // the still-stale "founder" from the store — immediately bounces the
           // admin right back to /dashboard.
+          // Clear any cached data from a previous account in this tab before
+          // adopting the new identity -- queryKeys like ["accountSettings"]
+          // aren't scoped by user id, so without this a fast account switch
+          // (no hard reload) could briefly or persistently show the PREVIOUS
+          // account's enabled_features/nav prefs instead of the new one's.
+          queryClient.clear();
           useAuthStore.getState().setUser({
             id: me.id || authData.user?.id,
             email: me.email || authData.user?.email || "",
