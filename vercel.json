@@ -1,8 +1,11 @@
 {
-  "buildCommand": "npm --prefix frontend run build",
+  "buildCommand": "cd frontend && npx -p node@20 -- npm run build",
   "devCommand": "npm --prefix frontend run dev",
   "outputDirectory": "frontend/dist",
   "framework": "vite",
+  "env": {
+    "NODE_VERSION": "20.x"
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ]
