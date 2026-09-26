@@ -128,7 +128,7 @@ function useLayoutPref() {
 }
 
 // ── SECTION: Navigation Items Definition ─────────────────────────────────────
-interface NavItem { label: string; href: string; icon: React.ElementType; }
+interface NavItem { label: string; href: string; icon: React.ElementType; key?: string; alwaysOn?: boolean; }
 
 // Derived from the shared feature registry (frontend/src/lib/feature-registry.ts) --
 // the one source of truth for both this nav and the first-login FeaturePicker, so
