@@ -15,8 +15,6 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
-    // Proxy /api/v1/* to FastAPI backend during development.
-    // This means relative paths ("/api/v1/...") work even if VITE_API_BASE_URL is not set.
     proxy: {
       "/api": {
         target: "http://localhost:8000",
@@ -33,11 +31,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     rollupOptions: {
       output: {
-        // Split large, independently-cacheable vendor libs out of the shared
-        // entry chunk so a change to app code doesn't invalidate them, and
-        // pages that don't use them (most pages don't touch three/recharts)
-        // aren't forced to download them upfront.
-        manualChunks(id: string) {
+        manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/react-router-dom/") || id.includes("/scheduler/")) {
             return "vendor-react";
