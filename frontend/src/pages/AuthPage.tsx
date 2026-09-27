@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { lovable } from "@/integrations/lovable";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -226,16 +227,14 @@ export default function AuthPage() {
       if (role) {
         sessionStorage.setItem("vp_pending_oauth_role", role);
       }
-      // redirectTo must point to our /auth/callback page.
-      // With implicit flow, Supabase appends #access_token=... to this URL.
-      // The callback page reads the hash and lets Supabase set the session.
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
+      // Managed Google sign-in goes through Lovable Cloud's OAuth broker.
+      // redirect_uri must be a public same-origin URL; the broker sets the
+      // session and returns us here, then we navigate on.
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}/auth/callback`,
       });
-      if (error) throw error;
+      if (result.error) throw result.error;
+      if (result.redirected) return;
       // Browser navigates away here — setLoading(false) is never reached, which is fine.
     } catch (err: any) {
       setLoading(false);
@@ -256,13 +255,11 @@ export default function AuthPage() {
       // empty) and email (Google's own account email is authoritative).
       const { password: _pw, email: _email, ...dataToCarry } = data;
       sessionStorage.setItem("vp_pending_oauth_data", JSON.stringify(dataToCarry));
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}/auth/callback`,
       });
-      if (error) throw error;
+      if (result.error) throw result.error;
+      if (result.redirected) return;
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
