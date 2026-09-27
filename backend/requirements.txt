@@ -1,7 +1,7 @@
 fastapi==0.111.0
 uvicorn==0.29.0
 sentry-sdk[fastapi]==2.66.1
-pydantic==2.7.1
+pydantic==2.13.5
 pydantic-settings==2.2.1
 sqlalchemy==2.0.30
 asyncpg==0.29.0
