@@ -235,7 +235,8 @@ export default function AuthPage() {
       });
       if (result.error) throw result.error;
       if (result.redirected) return;
-      // Browser navigates away here — setLoading(false) is never reached, which is fine.
+      // Session was set in place (preview popup flow) — finish on the callback page.
+      navigate("/auth/callback");
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
@@ -260,6 +261,7 @@ export default function AuthPage() {
       });
       if (result.error) throw result.error;
       if (result.redirected) return;
+      navigate("/auth/callback");
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
