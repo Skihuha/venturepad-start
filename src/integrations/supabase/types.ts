@@ -14,16 +14,225 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      articles: {
+        Row: {
+          amount_usd: number | null
+          author_name: string | null
+          body: string | null
+          category: string
+          created_at: string
+          excerpt: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          is_featured: boolean
+          is_native: boolean
+          likes_count: number
+          posted_by_name: string | null
+          posted_by_role: string | null
+          read_time_minutes: number | null
+          source_name: string | null
+          tags: Json
+          title: string
+          updated_at: string
+          url: string | null
+          views_count: number
+        }
+        Insert: {
+          amount_usd?: number | null
+          author_name?: string | null
+          body?: string | null
+          category?: string
+          created_at?: string
+          excerpt?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          is_featured?: boolean
+          is_native?: boolean
+          likes_count?: number
+          posted_by_name?: string | null
+          posted_by_role?: string | null
+          read_time_minutes?: number | null
+          source_name?: string | null
+          tags?: Json
+          title: string
+          updated_at?: string
+          url?: string | null
+          views_count?: number
+        }
+        Update: {
+          amount_usd?: number | null
+          author_name?: string | null
+          body?: string | null
+          category?: string
+          created_at?: string
+          excerpt?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          is_featured?: boolean
+          is_native?: boolean
+          likes_count?: number
+          posted_by_name?: string | null
+          posted_by_role?: string | null
+          read_time_minutes?: number | null
+          source_name?: string | null
+          tags?: Json
+          title?: string
+          updated_at?: string
+          url?: string | null
+          views_count?: number
+        }
+        Relationships: []
+      }
+      networking_events: {
+        Row: {
+          category: string
+          confirmed_attendees: string | null
+          created_at: string
+          date_time: string
+          description: string | null
+          event_date: string | null
+          event_end_date: string | null
+          id: string
+          is_active: boolean
+          is_virtual: boolean
+          key_investors: string | null
+          link: string
+          location: string
+          organizer: string | null
+          price_display: string | null
+          registration_deadline: string | null
+          source_platform: string | null
+          speakers: Json
+          tips: string | null
+          title: string
+          updated_at: string
+          venue: string | null
+        }
+        Insert: {
+          category?: string
+          confirmed_attendees?: string | null
+          created_at?: string
+          date_time: string
+          description?: string | null
+          event_date?: string | null
+          event_end_date?: string | null
+          id?: string
+          is_active?: boolean
+          is_virtual?: boolean
+          key_investors?: string | null
+          link: string
+          location: string
+          organizer?: string | null
+          price_display?: string | null
+          registration_deadline?: string | null
+          source_platform?: string | null
+          speakers?: Json
+          tips?: string | null
+          title: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          category?: string
+          confirmed_attendees?: string | null
+          created_at?: string
+          date_time?: string
+          description?: string | null
+          event_date?: string | null
+          event_end_date?: string | null
+          id?: string
+          is_active?: boolean
+          is_virtual?: boolean
+          key_investors?: string | null
+          link?: string
+          location?: string
+          organizer?: string | null
+          price_display?: string | null
+          registration_deadline?: string | null
+          source_platform?: string | null
+          speakers?: Json
+          tips?: string | null
+          title?: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          country: string | null
+          created_at: string
+          email: string | null
+          founder_type: string | null
+          full_name: string | null
+          id: string
+          sector: string | null
+          stage: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          founder_type?: string | null
+          full_name?: string | null
+          id: string
+          sector?: string | null
+          stage?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          founder_type?: string | null
+          full_name?: string | null
+          id?: string
+          sector?: string | null
+          stage?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "advisor" | "investor" | "founder"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +359,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "advisor", "investor", "founder"],
+    },
   },
 } as const
