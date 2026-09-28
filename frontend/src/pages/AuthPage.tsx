@@ -276,45 +276,8 @@ export default function AuthPage() {
       });
       if (error) throw error;
 
-      const role = authData.user?.user_metadata?.role || "founder";
-      const isAdmin = loginEmail.toLowerCase().includes("admin@ventureprep.com") || 
-                     loginEmail.toLowerCase().includes("dev@ventureprep.com") ||
-                     loginEmail.toLowerCase().includes("pwaaa@ventureprep.com") ||
-                     role === "admin";
-
-      if (isAdmin) {
-        // Admins skip OTP
-        completeLogin(authData);
-      } else {
-        setTempAuthData(authData);
-        try {
-          const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
-          const otpResp = await fetch(`${base}/auth/otp/send`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: loginEmail }),
-          });
-          const otpJson = (await otpResp.json().catch(() => ({}))) as {
-            disabled?: boolean;
-            admin?: boolean;
-          };
-          if (otpJson.disabled) {
-            completeLogin(authData);
-          } else {
-            setShowOTP(true);
-            toast({
-              title: "Verification code sent",
-              description: "Vee has sent a 6-digit code to your email.",
-            });
-          }
-        } catch {
-          toast({
-            title: "Login incomplete",
-            description: "Could not reach the server for sign-in verification. Try again.",
-            variant: "destructive",
-          });
-        }
-      }
+      // Password verified by Lovable Cloud — sign in directly (no extra code step).
+      await completeLogin(authData);
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" });
     } finally {
