@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => ({
     },
     proxy: {
       "/api": {
-        target: "http://localhost:8000",
+        target: "https://ventureprep-v-yii1.onrender.com",
         changeOrigin: true,
         secure: false,
       },
