@@ -1,3 +1,4 @@
+import { matchCloudRoute } from "@/lib/cloud-routes";
 // ============================================
 // VenturePrep Centralized API Client
 // All API calls MUST go through this module.
@@ -44,6 +45,9 @@ class ApiClient {
       timeoutMs?: number;
     }
   ): Promise<T> {
+    const cloud = matchCloudRoute(method, path, options?.params);
+    if (cloud) return cloud() as Promise<T>;
+
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
 
     if (options?.params) {
