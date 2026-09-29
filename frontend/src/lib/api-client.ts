@@ -44,6 +44,9 @@ class ApiClient {
       timeoutMs?: number;
     }
   ): Promise<T> {
+    const cloud = matchCloudRoute(method, path, options?.params);
+    if (cloud) return cloud() as Promise<T>;
+
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
 
     if (options?.params) {
