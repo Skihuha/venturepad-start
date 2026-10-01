@@ -10,8 +10,8 @@
   ],
   "scripts": {
     "dev": "cd frontend && vite",
-    "build": "npm --prefix frontend run build",
-    "build:dev": "npm --prefix frontend run build -- --mode development",
+    "build": "npm --prefix frontend run build && rm -rf dist && cp -r frontend/dist dist",
+    "build:dev": "npm --prefix frontend run build -- --mode development && rm -rf dist && cp -r frontend/dist dist",
     "preview": "npm --prefix frontend run preview",
     "start": "cd frontend && vite"
   },
