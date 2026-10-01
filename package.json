@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "cd frontend && vite",
     "build": "npm --prefix frontend run build",
+    "build:dev": "npm --prefix frontend run build -- --mode development",
     "preview": "npm --prefix frontend run preview",
     "start": "cd frontend && vite"
   },
