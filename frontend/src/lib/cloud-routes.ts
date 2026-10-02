@@ -4,9 +4,22 @@
 import { supabase } from "@/lib/supabase";
 
 type Params = Record<string, string | number | undefined>;
-type Handler = (url: URL) => Promise<unknown>;
+type Ctx = { url: URL; m: RegExpMatchArray; body: any };
+type Handler = (ctx: Ctx) => Promise<unknown>;
 
-async function listArticles(url: URL) {
+const fail = (error: { message: string } | null) => {
+  if (error) throw { detail: error.message, status_code: 500 };
+};
+
+async function requireUserId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user?.id;
+  if (!id) throw { detail: "Please sign in", status_code: 401 };
+  return id;
+}
+
+// ── Articles & events ────────────────────────────────────────────────────────
+async function listArticles({ url }: Ctx) {
   const category = url.searchParams.get("category");
   const limit = Number(url.searchParams.get("limit") || 20);
   const offset = Number(url.searchParams.get("offset") || 0);
@@ -15,7 +28,7 @@ async function listArticles(url: URL) {
     .range(offset, offset + limit - 1);
   if (category && category !== "all") q = q.eq("category", category);
   const { data, error, count } = await q;
-  if (error) throw { detail: error.message, status_code: 500 };
+  fail(error);
   const articles = (data ?? []).map((a: any) => ({ ...a, liked_by_me: false }));
   return { articles, items: articles, total: count ?? articles.length };
 }
@@ -23,19 +36,221 @@ async function listArticles(url: URL) {
 async function listEvents() {
   const { data, error } = await supabase.from("networking_events").select("*")
     .eq("is_active", true).order("event_date", { ascending: true, nullsFirst: false });
-  if (error) throw { detail: error.message, status_code: 500 };
+  fail(error);
   return data ?? [];
 }
 
-const GET_ROUTES: Array<[RegExp, Handler]> = [
-  [/^\/articles\/?$/, listArticles],
-  [/^\/networking-events\/?$/, listEvents],
+// ── Investor directory ───────────────────────────────────────────────────────
+function listingToDict(l: any) {
+  return {
+    ...l,
+    organization: l.organization || l.name,
+    description: l.description || "",
+    amount_display: l.amount_display || "Undisclosed",
+    website: l.website || l.application_url || "",
+    application_url: l.application_url || "",
+    eligibility_criteria: l.eligibility_criteria || "",
+    contact_name: l.contact_name || "",
+    contact_title: l.contact_title || "",
+    contact_email: l.contact_email || "",
+    linkedin_url: l.linkedin_url || "",
+  };
+}
+
+async function fetchListings(category?: string | null) {
+  let q = supabase.from("investor_listings").select("*").eq("status", "open")
+    .order("ai_verified", { ascending: false }).order("created_at", { ascending: false });
+  if (category && category !== "all") q = q.eq("category", category);
+  const { data, error } = await q;
+  fail(error);
+  return (data ?? []).map(listingToDict);
+}
+
+async function allInvestors({ url }: Ctx) {
+  const qs = url.searchParams.get("q")?.toLowerCase();
+  let items = await fetchListings(url.searchParams.get("category"));
+  if (qs) items = items.filter((i) => `${i.name} ${i.description}`.toLowerCase().includes(qs));
+  return { items: items.map((i) => ({ ...i, overlap_pct: 0 })), source: "db", total: items.length, page: 1 };
+}
+
+async function opportunities({ url }: Ctx) {
+  const category = url.searchParams.get("category");
+  const country = url.searchParams.get("country")?.toLowerCase();
+  const sector = url.searchParams.get("sector")?.toLowerCase();
+  const rolling = url.searchParams.get("rolling");
+  const today = new Date().toISOString().slice(0, 10);
+  let items = await fetchListings();
+  if (category === "grants" || category === "accelerators") items = items.filter((i) => i.category === category);
+  else if (category === "investor-calls")
+    items = items.filter((i) => ["vcs", "angels"].includes(i.category) && (i.is_rolling || (i.deadline && i.deadline >= today)));
+  else if (category === "impact") items = items.filter((i) => i.is_impact);
+  if (category !== "investor-calls") items = items.filter((i) => i.is_rolling || !i.deadline || i.deadline >= today);
+  if (country) items = items.filter((i) => (i.geography_focus || []).some((g: string) => g.toLowerCase().includes(country)));
+  if (sector) items = items.filter((i) => (i.sector_focus_json || []).some((s: string) => s.toLowerCase().includes(sector)));
+  if (rolling === "true") items = items.filter((i) => i.is_rolling);
+  else if (rolling === "false") items = items.filter((i) => !i.is_rolling);
+  const rank = (i: any) => (i.deadline ? 0 : i.is_rolling ? 1 : 2);
+  items.sort((a, b) => rank(a) - rank(b) || String(a.deadline ?? "").localeCompare(String(b.deadline ?? "")) || Number(b.ai_verified) - Number(a.ai_verified));
+  return { items, total: items.length };
+}
+
+async function paginatedListings({ url }: Ctx) {
+  const items = await fetchListings(url.searchParams.get("category"));
+  return { items, total: items.length, page: 1, page_size: items.length };
+}
+
+async function getListing({ m }: Ctx) {
+  const { data, error } = await supabase.from("investor_listings").select("*").eq("id", m[1]).maybeSingle();
+  fail(error);
+  if (!data) throw { detail: "Not found", status_code: 404 };
+  return listingToDict(data);
+}
+
+async function recommendations() {
+  return (await fetchListings()).slice(0, 10);
+}
+
+// ── Investor tracker (CRM) ───────────────────────────────────────────────────
+const DEFAULT_STAGES = [
+  { id: "lead", name: "Lead", color: "#94a3b8", order_index: 0 },
+  { id: "outreach", name: "Outreach Sent", color: "#38bdf8", order_index: 1 },
+  { id: "first-call", name: "First Call", color: "#818cf8", order_index: 2 },
+  { id: "due-diligence", name: "Due Diligence", color: "#fbbf24", order_index: 3 },
+  { id: "term-sheet", name: "Term Sheet", color: "#f472b6", order_index: 4 },
+  { id: "closed", name: "Closed / Won", color: "#10b981", order_index: 5 },
 ];
 
-export function matchCloudRoute(method: string, path: string, params?: Params): (() => Promise<unknown>) | null {
-  if (method !== "GET") return null;
+const CRM_FIELDS: Record<string, string> = {
+  name: "name", organization: "organization", stageId: "stage_id", lastContact: "last_contact",
+  notes: "notes", amount: "amount", email: "email", website: "website", primaryContact: "primary_contact",
+  scouts: "scouts", portfolioBenchmarks: "portfolio_benchmarks", investor_listing_id: "investor_listing_id",
+  relevanceScore: "relevance_score", matchRationale: "match_rationale", verificationStatus: "verification_status",
+};
+
+function toRow(body: any) {
+  const row: Record<string, unknown> = {};
+  for (const [k, col] of Object.entries(CRM_FIELDS)) if (body?.[k] !== undefined) row[col] = body[k];
+  return row;
+}
+
+function serializeCRM(r: any) {
+  return {
+    id: r.id, name: r.name, organization: r.organization, stageId: r.stage_id, lastContact: r.last_contact,
+    notes: r.notes, amount: r.amount, email: r.email, website: r.website, primaryContact: r.primary_contact,
+    scouts: r.scouts ?? [], portfolioBenchmarks: r.portfolio_benchmarks ?? [], createdAt: r.created_at,
+    investor_listing_id: r.investor_listing_id, relevanceScore: r.relevance_score,
+    matchRationale: r.match_rationale, verificationStatus: r.verification_status,
+  };
+}
+
+async function crmList() {
+  await requireUserId();
+  const { data, error } = await supabase.from("crm_investors").select("*").order("created_at", { ascending: false });
+  fail(error);
+  return (data ?? []).map(serializeCRM);
+}
+
+async function crmCreate({ body }: Ctx) {
+  const user_id = await requireUserId();
+  const { data, error } = await supabase.from("crm_investors")
+    .insert({ ...toRow(body), user_id, stage_id: body?.stageId || "lead" }).select().single();
+  fail(error);
+  return serializeCRM(data);
+}
+
+async function crmUpdate({ m, body }: Ctx) {
+  await requireUserId();
+  const { data, error } = await supabase.from("crm_investors").update(toRow(body)).eq("id", m[1]).select().single();
+  fail(error);
+  return serializeCRM(data);
+}
+
+async function crmDelete({ m }: Ctx) {
+  await requireUserId();
+  const { error } = await supabase.from("crm_investors").delete().eq("id", m[1]);
+  fail(error);
+  return { message: "Deleted" };
+}
+
+async function stagesList() {
+  await requireUserId();
+  const { data, error } = await supabase.from("crm_stages").select("*").order("order_index");
+  fail(error);
+  const custom = (data ?? []).map((s: any) => ({ id: s.stage_id, name: s.name, color: s.color, order_index: s.order_index }));
+  const ids = new Set(custom.map((s) => s.id));
+  return [...DEFAULT_STAGES.filter((s) => !ids.has(s.id)), ...custom].sort((a, b) => a.order_index - b.order_index);
+}
+
+async function stageCreate({ body }: Ctx) {
+  const user_id = await requireUserId();
+  const stage_id = String(body?.name || "stage").toLowerCase().replace(/\s+/g, "-");
+  const row = { user_id, stage_id, name: body?.name, color: body?.color || "#94a3b8", order_index: 100 };
+  const { error } = await supabase.from("crm_stages").upsert(row, { onConflict: "user_id,stage_id" });
+  fail(error);
+  return { id: stage_id, name: row.name, color: row.color, order_index: 100 };
+}
+
+async function stageDelete({ m }: Ctx) {
+  await requireUserId();
+  const { error } = await supabase.from("crm_stages").delete().eq("stage_id", decodeURIComponent(m[1]));
+  fail(error);
+  return { message: "Removed" };
+}
+
+function serializeICP(r: any) {
+  return {
+    targetStages: r?.target_stages ?? ["Seed"], targetSectors: r?.target_sectors ?? [],
+    targetGeographies: r?.target_geographies ?? ["Global"],
+    minCheckSize: r?.min_check_size ?? 50000, maxCheckSize: r?.max_check_size ?? 500000,
+  };
+}
+
+async function icpGet() {
+  await requireUserId();
+  const { data, error } = await supabase.from("founder_icp").select("*").maybeSingle();
+  fail(error);
+  return serializeICP(data);
+}
+
+async function icpSave({ body }: Ctx) {
+  const user_id = await requireUserId();
+  const row = {
+    user_id, target_stages: body?.target_stages ?? [], target_sectors: body?.target_sectors ?? [],
+    target_geographies: body?.target_geographies ?? [], min_check_size: body?.min_check_size ?? null,
+    max_check_size: body?.max_check_size ?? null,
+  };
+  const { data, error } = await supabase.from("founder_icp").upsert(row).select().single();
+  fail(error);
+  return serializeICP(data);
+}
+
+// ── Route table ──────────────────────────────────────────────────────────────
+const ROUTES: Array<[string, RegExp, Handler]> = [
+  ["GET", /^\/articles\/?$/, listArticles],
+  ["GET", /^\/networking-events\/?$/, listEvents],
+  ["GET", /^\/investors\/all\/?$/, allInvestors],
+  ["GET", /^\/investors\/opportunities\/?$/, opportunities],
+  ["GET", /^\/investors\/listings\/?$/, paginatedListings],
+  ["GET", /^\/investors\/listings\/([^/]+)\/?$/, getListing],
+  ["GET", /^\/investors\/recommendations\/?$/, recommendations],
+  ["GET", /^\/crm\/investors\/?$/, crmList],
+  ["POST", /^\/crm\/investors\/?$/, crmCreate],
+  ["PATCH", /^\/crm\/investors\/([^/]+)\/?$/, crmUpdate],
+  ["DELETE", /^\/crm\/investors\/([^/]+)\/?$/, crmDelete],
+  ["GET", /^\/crm\/stages\/?$/, stagesList],
+  ["POST", /^\/crm\/stages\/?$/, stageCreate],
+  ["DELETE", /^\/crm\/stages\/([^/]+)\/?$/, stageDelete],
+  ["GET", /^\/crm\/icp\/?$/, icpGet],
+  ["POST", /^\/crm\/icp\/?$/, icpSave],
+];
+
+export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
-  const hit = GET_ROUTES.find(([re]) => re.test(url.pathname));
-  return hit ? () => hit[1](url) : null;
+  for (const [verb, re, handler] of ROUTES) {
+    if (verb !== method) continue;
+    const m = url.pathname.match(re);
+    if (m) return () => handler({ url, m, body });
+  }
+  return null;
 }
