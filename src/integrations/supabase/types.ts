@@ -86,6 +86,239 @@ export type Database = {
         }
         Relationships: []
       }
+      crm_investors: {
+        Row: {
+          amount: string | null
+          created_at: string
+          email: string | null
+          id: string
+          investor_listing_id: string | null
+          last_contact: string | null
+          match_rationale: string | null
+          name: string
+          notes: string | null
+          organization: string
+          portfolio_benchmarks: Json
+          primary_contact: Json | null
+          relevance_score: number | null
+          scouts: Json
+          stage_id: string
+          updated_at: string
+          user_id: string
+          verification_status: string | null
+          website: string | null
+        }
+        Insert: {
+          amount?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          investor_listing_id?: string | null
+          last_contact?: string | null
+          match_rationale?: string | null
+          name: string
+          notes?: string | null
+          organization?: string
+          portfolio_benchmarks?: Json
+          primary_contact?: Json | null
+          relevance_score?: number | null
+          scouts?: Json
+          stage_id?: string
+          updated_at?: string
+          user_id?: string
+          verification_status?: string | null
+          website?: string | null
+        }
+        Update: {
+          amount?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          investor_listing_id?: string | null
+          last_contact?: string | null
+          match_rationale?: string | null
+          name?: string
+          notes?: string | null
+          organization?: string
+          portfolio_benchmarks?: Json
+          primary_contact?: Json | null
+          relevance_score?: number | null
+          scouts?: Json
+          stage_id?: string
+          updated_at?: string
+          user_id?: string
+          verification_status?: string | null
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_investors_investor_listing_id_fkey"
+            columns: ["investor_listing_id"]
+            isOneToOne: false
+            referencedRelation: "investor_listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_stages: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          name: string
+          order_index: number
+          stage_id: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          order_index?: number
+          stage_id: string
+          user_id?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          order_index?: number
+          stage_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      founder_icp: {
+        Row: {
+          created_at: string
+          max_check_size: number | null
+          min_check_size: number | null
+          target_geographies: Json
+          target_sectors: Json
+          target_stages: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          max_check_size?: number | null
+          min_check_size?: number | null
+          target_geographies?: Json
+          target_sectors?: Json
+          target_stages?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          max_check_size?: number | null
+          min_check_size?: number | null
+          target_geographies?: Json
+          target_sectors?: Json
+          target_stages?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      investor_listings: {
+        Row: {
+          ai_verified: boolean
+          amount_display: string | null
+          application_url: string | null
+          category: string
+          contact_email: string | null
+          contact_name: string | null
+          contact_title: string | null
+          created_at: string
+          deadline: string | null
+          description: string | null
+          eligibility_criteria: string | null
+          founder_type_focus: Json
+          geography_focus: Json
+          hidden_gem: boolean
+          id: string
+          is_ai_generated: boolean
+          is_impact: boolean
+          is_rolling: boolean
+          linkedin_url: string | null
+          max_check_size: number | null
+          min_check_size: number | null
+          name: string
+          organization: string | null
+          portfolio_companies: Json
+          sector_focus_json: Json
+          stage_focus: Json
+          status: string
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          ai_verified?: boolean
+          amount_display?: string | null
+          application_url?: string | null
+          category?: string
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_title?: string | null
+          created_at?: string
+          deadline?: string | null
+          description?: string | null
+          eligibility_criteria?: string | null
+          founder_type_focus?: Json
+          geography_focus?: Json
+          hidden_gem?: boolean
+          id?: string
+          is_ai_generated?: boolean
+          is_impact?: boolean
+          is_rolling?: boolean
+          linkedin_url?: string | null
+          max_check_size?: number | null
+          min_check_size?: number | null
+          name: string
+          organization?: string | null
+          portfolio_companies?: Json
+          sector_focus_json?: Json
+          stage_focus?: Json
+          status?: string
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          ai_verified?: boolean
+          amount_display?: string | null
+          application_url?: string | null
+          category?: string
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_title?: string | null
+          created_at?: string
+          deadline?: string | null
+          description?: string | null
+          eligibility_criteria?: string | null
+          founder_type_focus?: Json
+          geography_focus?: Json
+          hidden_gem?: boolean
+          id?: string
+          is_ai_generated?: boolean
+          is_impact?: boolean
+          is_rolling?: boolean
+          linkedin_url?: string | null
+          max_check_size?: number | null
+          min_check_size?: number | null
+          name?: string
+          organization?: string | null
+          portfolio_companies?: Json
+          sector_focus_json?: Json
+          stage_focus?: Json
+          status?: string
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
       networking_events: {
         Row: {
           category: string
