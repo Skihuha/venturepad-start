@@ -242,6 +242,7 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["DELETE", /^\/crm\/stages\/([^/]+)\/?$/, stageDelete],
   ["GET", /^\/crm\/icp\/?$/, icpGet],
   ["POST", /^\/crm\/icp\/?$/, icpSave],
+  ["GET", /^\/auth\/me\/?$/, getMe],
   ["GET", /^\/account\/settings\/?$/, getSettings],
   ["PUT", /^\/account\/settings\/?$/, saveSettings],
   ["PATCH", /^\/account\/settings\/?$/, saveSettings],
@@ -282,4 +283,29 @@ export function matchCloudRoute(method: string, path: string, params?: Params, b
     if (m) return () => handler({ url, m, body });
   }
   return null;
+}
+
+// ── Current user (replaces the Python /auth/me) ──────────────────────────────
+const ROLE_PRIORITY = ["admin", "advisor", "investor", "founder"];
+async function getMe() {
+  const { data: { user }, error: uErr } = await supabase.auth.getUser();
+  if (uErr || !user) throw { detail: "Please sign in", status_code: 401 };
+  const [{ data: profile }, { data: roles }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase.from("user_roles").select("role").eq("user_id", user.id),
+  ]);
+  const owned = (roles ?? []).map((r: any) => r.role as string);
+  const role = ROLE_PRIORITY.find((r) => owned.includes(r)) || user.user_metadata?.role || "founder";
+  return {
+    id: user.id,
+    email: profile?.email || user.email || "",
+    full_name: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "",
+    role,
+    avatar_url: profile?.avatar_url ?? null,
+    created_at: user.created_at,
+    founder_type: profile?.founder_type || "for_profit",
+    sector: profile?.sector || "",
+    stage: profile?.stage || "",
+    country: profile?.country || "",
+  };
 }

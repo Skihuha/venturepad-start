@@ -1,3 +1,4 @@
+import { cloudMe } from "@/lib/cloud-me";
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
@@ -270,10 +271,7 @@ const App = () => {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 5000);
-        const resp = await fetch(`${API_BASE}/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
+        const resp = await cloudMe();
         clearTimeout(timer);
         if (resp.ok) {
           const me = await resp.json();
