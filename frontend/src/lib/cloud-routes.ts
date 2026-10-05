@@ -242,7 +242,36 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["DELETE", /^\/crm\/stages\/([^/]+)\/?$/, stageDelete],
   ["GET", /^\/crm\/icp\/?$/, icpGet],
   ["POST", /^\/crm\/icp\/?$/, icpSave],
+  ["GET", /^\/account\/settings\/?$/, getSettings],
+  ["PUT", /^\/account\/settings\/?$/, saveSettings],
+  ["PATCH", /^\/account\/settings\/?$/, saveSettings],
 ];
+
+// ── Account settings ─────────────────────────────────────────────────────────
+async function getSettings() {
+  const id = await requireUserId();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+  fail(error);
+  return {
+    email: data?.email ?? user?.email ?? "",
+    full_name: data?.full_name ?? user?.user_metadata?.full_name ?? "",
+    avatar_url: data?.avatar_url ?? null,
+    enabled_features: data?.enabled_features ?? null,
+    notification_preferences: data?.notification_preferences ?? {},
+  };
+}
+
+async function saveSettings({ body }: Ctx) {
+  const id = await requireUserId();
+  const patch: Record<string, unknown> = { id };
+  for (const k of ["full_name", "avatar_url", "enabled_features", "notification_preferences"]) {
+    if (body && k in body) patch[k] = body[k];
+  }
+  const { error } = await supabase.from("profiles").upsert(patch as any);
+  fail(error);
+  return getSettings();
+}
 
 export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");

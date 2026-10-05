@@ -400,9 +400,11 @@ export type Database = {
           country: string | null
           created_at: string
           email: string | null
+          enabled_features: string[] | null
           founder_type: string | null
           full_name: string | null
           id: string
+          notification_preferences: Json
           sector: string | null
           stage: string | null
           updated_at: string
@@ -412,9 +414,11 @@ export type Database = {
           country?: string | null
           created_at?: string
           email?: string | null
+          enabled_features?: string[] | null
           founder_type?: string | null
           full_name?: string | null
           id: string
+          notification_preferences?: Json
           sector?: string | null
           stage?: string | null
           updated_at?: string
@@ -424,9 +428,11 @@ export type Database = {
           country?: string | null
           created_at?: string
           email?: string | null
+          enabled_features?: string[] | null
           founder_type?: string | null
           full_name?: string | null
           id?: string
+          notification_preferences?: Json
           sector?: string | null
           stage?: string | null
           updated_at?: string
