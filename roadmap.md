@@ -10,3 +10,9 @@
 - [ ] Phase 7: Scheduled jobs
 - [ ] Phase 8: Emails — blocked on sending domain
 - [ ] Phase 9: Remove Render proxy
+
+## Requested 2026-10-05
+- [x] Login fully on Lovable Cloud (role/profile from Cloud, no Render /auth/me)
+- [ ] Every Render service on Lovable Cloud, falling back to Render only if Cloud fails
+- [ ] Scheduled jobs (articles, investors, opportunities, events) on Lovable Cloud
+- [ ] Populate investors/advisors with fresh data (old data lost)

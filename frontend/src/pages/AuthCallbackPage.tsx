@@ -1,3 +1,4 @@
+import { cloudMe } from "@/lib/cloud-me";
 /**
  * AuthCallbackPage
  * ─────────────────
@@ -112,10 +113,7 @@ export default function AuthCallbackPage() {
         const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 4000);
-        const resp = await fetch(`${base}/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
+        const resp = await cloudMe();
         clearTimeout(timer);
         if (resp.ok) {
           const me = await resp.json();
