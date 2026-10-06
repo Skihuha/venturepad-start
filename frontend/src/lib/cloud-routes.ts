@@ -373,3 +373,99 @@ async function advisorDirectory() {
   }));
   return { advisors };
 }
+
+// ── Founder Vault ────────────────────────────────────────────────────────────
+async function listVaultFiles() {
+  await requireUserId();
+  const { data, error } = await supabase.from("vault_files" as any).select("*").order("created_at", { ascending: false });
+  fail(error);
+  return data ?? [];
+}
+async function uploadVaultFile({ body }: Ctx) {
+  const uid = await requireUserId();
+  const fd = body as FormData;
+  const file = fd?.get?.("file") as File | null;
+  if (!file) throw { detail: "No file", status_code: 400 };
+  const path = `${uid}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
+  const up = await supabase.storage.from("vault").upload(path, file, { contentType: file.type });
+  fail(up.error);
+  const { data, error } = await supabase.from("vault_files" as any).insert({
+    user_id: uid, filename: file.name, storage_path: path, file_type: file.type || "",
+    file_size: file.size, category: String(fd.get("category") || "general"),
+  }).select().single();
+  fail(error);
+  return data;
+}
+async function updateVaultFile({ m, body }: Ctx) {
+  const patch: Record<string, unknown> = {};
+  for (const k of ["display_name", "description", "section", "is_featured"]) if (body && k in body) patch[k] = body[k];
+  const { data, error } = await supabase.from("vault_files" as any).update(patch).eq("id", m[1]).select().single();
+  fail(error);
+  return data;
+}
+async function deleteVaultFile({ m }: Ctx) {
+  const { data } = await supabase.from("vault_files" as any).select("storage_path").eq("id", m[1]).maybeSingle();
+  if ((data as any)?.storage_path) await supabase.storage.from("vault").remove([(data as any).storage_path]);
+  const { error } = await supabase.from("vault_files" as any).delete().eq("id", m[1]);
+  fail(error);
+  return { ok: true };
+}
+async function getVaultIdentity() {
+  await requireUserId();
+  const { data, error } = await supabase.from("vault_identity" as any).select("*").maybeSingle();
+  fail(error);
+  const d: any = data || {};
+  return { profile: d.profile ?? {}, dna: d.dna ?? {}, voice: d.voice ?? {} };
+}
+async function saveVaultIdentity({ body }: Ctx) {
+  const uid = await requireUserId();
+  const row: Record<string, unknown> = { user_id: uid };
+  for (const k of ["profile", "dna", "voice"]) if (body && k in body) row[k] = body[k];
+  const { error } = await supabase.from("vault_identity" as any).upsert(row);
+  fail(error);
+  return getVaultIdentity();
+}
+async function listShares() {
+  await requireUserId();
+  const { data, error } = await supabase.from("dataroom_shares" as any).select("*").order("created_at", { ascending: false });
+  fail(error);
+  return data ?? [];
+}
+async function createShare({ body }: Ctx) {
+  const uid = await requireUserId();
+  const b = { ...(body || {}) };
+  if (!b.expires_at) delete b.expires_at;
+  const { data, error } = await supabase.from("dataroom_shares" as any).insert({ ...b, user_id: uid }).select().single();
+  fail(error);
+  return data;
+}
+async function updateShare({ m, body }: Ctx) {
+  const { data, error } = await supabase.from("dataroom_shares" as any).update(body || {}).eq("id", m[1]).select().single();
+  fail(error);
+  return data;
+}
+async function deleteShare({ m }: Ctx) {
+  const { error } = await supabase.from("dataroom_shares" as any).delete().eq("id", m[1]);
+  fail(error);
+  return { ok: true };
+}
+async function shareAnalytics() {
+  await requireUserId();
+  const { data, error } = await supabase.from("dataroom_views" as any).select("*").order("created_at", { ascending: false }).limit(200);
+  fail(error);
+  return data ?? [];
+}
+
+ROUTES.push(
+  ["GET", /^\/vault\/files\/?$/, listVaultFiles],
+  ["POST", /^\/vault\/upload\/?$/, uploadVaultFile],
+  ["PATCH", /^\/vault\/files\/([^/]+)\/?$/, updateVaultFile],
+  ["DELETE", /^\/vault\/files\/([^/]+)\/?$/, deleteVaultFile],
+  ["GET", /^\/vault\/identity\/?$/, getVaultIdentity],
+  ["POST", /^\/vault\/identity\/?$/, saveVaultIdentity],
+  ["GET", /^\/vault\/dataroom\/shares\/?$/, listShares],
+  ["POST", /^\/vault\/dataroom\/shares\/?$/, createShare],
+  ["PATCH", /^\/vault\/dataroom\/shares\/([^/]+)\/?$/, updateShare],
+  ["DELETE", /^\/vault\/dataroom\/shares\/([^/]+)\/?$/, deleteShare],
+  ["GET", /^\/vault\/dataroom\/analytics\/?$/, shareAnalytics],
+);

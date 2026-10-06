@@ -214,6 +214,8 @@ class ApiClient {
   }
 
   async upload<T>(path: string, formData: FormData, timeoutMs = 30_000): Promise<T> {
+    const cloud = matchCloudRoute("POST", path, undefined, formData);
+    if (cloud) return (await cloud()) as T;
     const headers: Record<string, string> = {};
     const token = this.getToken?.();
     if (token) {
