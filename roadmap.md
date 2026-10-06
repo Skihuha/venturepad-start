@@ -13,6 +13,6 @@
 
 ## Requested 2026-10-05
 - [x] Login fully on Lovable Cloud (role/profile from Cloud, no Render /auth/me)
-- [ ] Every Render service on Lovable Cloud, falling back to Render only if Cloud fails
+- [ ] Every Render service on Lovable Cloud, falling back to Render only if Cloud fails (done: fallback, credits balance/packs, notifications, advisor directory, account settings; left: vault, Founder DNA, simulations, deck, voice/video, advisor jobs, admin, team, referrals)
 - [ ] Scheduled jobs (articles, investors, opportunities, events) on Lovable Cloud
 - [ ] Populate investors/advisors with fresh data (old data lost)
