@@ -46,7 +46,16 @@ class ApiClient {
     }
   ): Promise<T> {
     const cloud = matchCloudRoute(method, path, options?.params, options?.body);
-    if (cloud) return cloud() as Promise<T>;
+    if (cloud) {
+      try {
+        return (await cloud()) as T;
+      } catch (err: any) {
+        // Lovable Cloud is primary; only fall back to the Render API when the
+        // Cloud call itself failed (not when the user simply isn't signed in).
+        if (err?.status_code === 401) throw err;
+        console.warn(`[cloud] ${method} ${path} failed, falling back to API`, err);
+      }
+    }
 
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
 

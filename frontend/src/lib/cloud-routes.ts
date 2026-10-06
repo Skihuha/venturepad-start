@@ -243,6 +243,12 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/crm\/icp\/?$/, icpGet],
   ["POST", /^\/crm\/icp\/?$/, icpSave],
   ["GET", /^\/auth\/me\/?$/, getMe],
+  ["GET", /^\/credits\/balance\/?$/, creditsBalance],
+  ["GET", /^\/credits\/packs\/?$/, async () => ({ packs: CREDIT_PACKS })],
+  ["GET", /^\/notifications\/?$/, listNotifications],
+  ["PUT", /^\/notifications\/read-all\/?$/, readAllNotifications],
+  ["PUT", /^\/notifications\/([^/]+)\/read\/?$/, readNotification],
+  ["GET", /^\/advisor\/directory\/?$/, advisorDirectory],
   ["GET", /^\/account\/settings\/?$/, getSettings],
   ["PUT", /^\/account\/settings\/?$/, saveSettings],
   ["PATCH", /^\/account\/settings\/?$/, saveSettings],
@@ -308,4 +314,62 @@ async function getMe() {
     stage: profile?.stage || "",
     country: profile?.country || "",
   };
+}
+
+// ── Credits ──────────────────────────────────────────────────────────────────
+const CREDIT_PACKS = [
+  { id: "starter", name: "Starter", credits: 100, price_usd: 5, price_cents: 500, price_kes: 650, popular: false },
+  { id: "builder", name: "Builder", credits: 200, price_usd: 10, price_cents: 1000, price_kes: 1300, popular: true },
+  { id: "pro", name: "Pro", credits: 550, price_usd: 25, price_cents: 2500, price_kes: 3250, popular: false },
+  { id: "studio", name: "Studio", credits: 1200, price_usd: 50, price_cents: 5000, price_kes: 6500, popular: false },
+];
+async function creditsBalance() {
+  const id = await requireUserId();
+  const [{ data: rec, error }, { data: tx }] = await Promise.all([
+    supabase.from("user_credits").select("*").eq("user_id", id).maybeSingle(),
+    supabase.from("credit_transactions").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(15),
+  ]);
+  fail(error);
+  return {
+    balance: rec?.balance ?? 50,
+    lifetime_spent: rec?.lifetime_spent ?? 0,
+    feature_costs: {},
+    transactions: (tx ?? []).map((t: any) => ({ ...t, created_at: String(t.created_at) })),
+  };
+}
+
+// ── Notifications ────────────────────────────────────────────────────────────
+async function listNotifications({ url }: Ctx) {
+  const id = await requireUserId();
+  const limit = Number(url.searchParams.get("limit") || 20);
+  const { data, error } = await supabase.from("notifications").select("*").eq("user_id", id)
+    .order("created_at", { ascending: false }).limit(limit);
+  fail(error);
+  return (data ?? []).map((n: any) => ({ id: n.id, type: n.type, title: n.title, message: n.message, read: n.read, created_at: String(n.created_at), action_url: n.link }));
+}
+async function readNotification({ m }: Ctx) {
+  const { data, error } = await supabase.from("notifications").update({ read: true }).eq("id", m[1]).select().maybeSingle();
+  fail(error);
+  return data;
+}
+async function readAllNotifications() {
+  const id = await requireUserId();
+  const { error } = await supabase.from("notifications").update({ read: true }).eq("user_id", id).eq("read", false);
+  fail(error);
+  return { ok: true };
+}
+
+// ── Advisor directory ────────────────────────────────────────────────────────
+async function advisorDirectory() {
+  const { data, error } = await supabase.from("advisors").select("*").eq("is_active", true)
+    .order("rating", { ascending: false });
+  fail(error);
+  const advisors = (data ?? []).map((a: any) => ({
+    ...a,
+    expertise_areas: a.expertise ?? [],
+    avg_rating: a.rating,
+    pricing: { standard_usd: a.review_price_usd },
+    turnaround_days: a.id.startsWith("ai-") ? { standard: 0, fast: 0, express: 0 } : { standard: 7, fast: 3, express: 1 },
+  }));
+  return { advisors };
 }
