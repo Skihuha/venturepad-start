@@ -277,6 +277,101 @@ export type Database = {
         }
         Relationships: []
       }
+      dataroom_shares: {
+        Row: {
+          allowed_file_ids: Json
+          created_at: string
+          expires_at: string | null
+          id: string
+          investor_email: string | null
+          investor_firm: string | null
+          investor_name: string | null
+          is_active: boolean
+          label: string | null
+          last_viewed_at: string | null
+          requires_nda: boolean
+          token: string
+          total_views: number
+          user_id: string
+          visible_sections: Json
+        }
+        Insert: {
+          allowed_file_ids?: Json
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          investor_email?: string | null
+          investor_firm?: string | null
+          investor_name?: string | null
+          is_active?: boolean
+          label?: string | null
+          last_viewed_at?: string | null
+          requires_nda?: boolean
+          token?: string
+          total_views?: number
+          user_id?: string
+          visible_sections?: Json
+        }
+        Update: {
+          allowed_file_ids?: Json
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          investor_email?: string | null
+          investor_firm?: string | null
+          investor_name?: string | null
+          is_active?: boolean
+          label?: string | null
+          last_viewed_at?: string | null
+          requires_nda?: boolean
+          token?: string
+          total_views?: number
+          user_id?: string
+          visible_sections?: Json
+        }
+        Relationships: []
+      }
+      dataroom_views: {
+        Row: {
+          created_at: string
+          duration_seconds: number | null
+          event: string
+          files_viewed: Json
+          id: string
+          share_id: string
+          viewer_email: string | null
+          viewer_name: string | null
+        }
+        Insert: {
+          created_at?: string
+          duration_seconds?: number | null
+          event?: string
+          files_viewed?: Json
+          id?: string
+          share_id: string
+          viewer_email?: string | null
+          viewer_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number | null
+          event?: string
+          files_viewed?: Json
+          id?: string
+          share_id?: string
+          viewer_email?: string | null
+          viewer_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dataroom_views_share_id_fkey"
+            columns: ["share_id"]
+            isOneToOne: false
+            referencedRelation: "dataroom_shares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       founder_icp: {
         Row: {
           created_at: string
@@ -598,6 +693,81 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      vault_files: {
+        Row: {
+          category: string
+          created_at: string
+          description: string | null
+          display_name: string | null
+          file_size: number
+          file_type: string
+          filename: string
+          id: string
+          is_featured: boolean
+          section: string
+          storage_path: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          display_name?: string | null
+          file_size?: number
+          file_type?: string
+          filename: string
+          id?: string
+          is_featured?: boolean
+          section?: string
+          storage_path: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          display_name?: string | null
+          file_size?: number
+          file_type?: string
+          filename?: string
+          id?: string
+          is_featured?: boolean
+          section?: string
+          storage_path?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vault_identity: {
+        Row: {
+          created_at: string
+          dna: Json
+          profile: Json
+          updated_at: string
+          user_id: string
+          voice: Json
+        }
+        Insert: {
+          created_at?: string
+          dna?: Json
+          profile?: Json
+          updated_at?: string
+          user_id?: string
+          voice?: Json
+        }
+        Update: {
+          created_at?: string
+          dna?: Json
+          profile?: Json
+          updated_at?: string
+          user_id?: string
+          voice?: Json
         }
         Relationships: []
       }
