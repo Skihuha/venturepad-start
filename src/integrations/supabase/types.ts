@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+      advisors: {
+        Row: {
+          availability_status: string
+          avatar_url: string | null
+          bio: string
+          created_at: string
+          expertise: Json
+          full_name: string
+          geography: string | null
+          id: string
+          is_active: boolean
+          jobs_completed: number
+          linkedin_url: string | null
+          min_founder_score: number
+          rating: number
+          review_price_usd: number
+          updated_at: string
+          user_id: string | null
+          verified: boolean
+        }
+        Insert: {
+          availability_status?: string
+          avatar_url?: string | null
+          bio?: string
+          created_at?: string
+          expertise?: Json
+          full_name: string
+          geography?: string | null
+          id: string
+          is_active?: boolean
+          jobs_completed?: number
+          linkedin_url?: string | null
+          min_founder_score?: number
+          rating?: number
+          review_price_usd?: number
+          updated_at?: string
+          user_id?: string | null
+          verified?: boolean
+        }
+        Update: {
+          availability_status?: string
+          avatar_url?: string | null
+          bio?: string
+          created_at?: string
+          expertise?: Json
+          full_name?: string
+          geography?: string | null
+          id?: string
+          is_active?: boolean
+          jobs_completed?: number
+          linkedin_url?: string | null
+          min_founder_score?: number
+          rating?: number
+          review_price_usd?: number
+          updated_at?: string
+          user_id?: string | null
+          verified?: boolean
+        }
+        Relationships: []
+      }
       articles: {
         Row: {
           amount_usd: number | null
@@ -83,6 +143,33 @@ export type Database = {
           updated_at?: string
           url?: string | null
           views_count?: number
+        }
+        Relationships: []
+      }
+      credit_transactions: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string
+          feature: string | null
+          id: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          description: string
+          feature?: string | null
+          id?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string
+          feature?: string | null
+          id?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -394,6 +481,39 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          created_at: string
+          id: string
+          link: string | null
+          message: string
+          read: boolean
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          link?: string | null
+          message?: string
+          read?: boolean
+          title: string
+          type?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          link?: string | null
+          message?: string
+          read?: boolean
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -436,6 +556,30 @@ export type Database = {
           sector?: string | null
           stage?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      user_credits: {
+        Row: {
+          balance: number
+          created_at: string
+          lifetime_spent: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          balance?: number
+          created_at?: string
+          lifetime_spent?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          lifetime_spent?: number
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
