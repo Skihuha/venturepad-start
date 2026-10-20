@@ -5,8 +5,8 @@ import { createClient } from '@supabase/supabase-js';
 // but createClient('', '') throws and blanks the whole page.
 // Hosted builds don't always get the .env file, so fall back to the
 // project's public (publishable) values — safe to ship in browser code.
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://bnqlbdlvxrhqebdmtrsp.supabase.co';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) || 'sb_publishable_AjVgzkPGS9ivLuM79g4Jsw_gGr3lsYb';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://eeojaflzjrnsqmnqbzgg.supabase.co';
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVlb2phZmx6anJuc3FtbnFiemdnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MzkyMjYsImV4cCI6MjA4OTQxNTIyNn0.YuWffLxar3XLPHWisZJfPvUW1DleNeNo2X47TjjO1Xg';
 
 export const isSupabaseConfigured = true;
 

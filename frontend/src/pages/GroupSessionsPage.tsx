@@ -22,7 +22,7 @@ const SESSION_TYPES: Record<string, { label: string; color: string; icon: any }>
   office_hours: { label: "Office Hours", color: "bg-blue-100 text-blue-700", icon: Clock },
   workshop:     { label: "Workshop",     color: "bg-purple-100 text-purple-700", icon: Users },
   ama:          { label: "AMA",          color: "bg-green-100 text-green-700", icon: Mic },
-  masterclass:  { label: "Masterclass",  color: "bg-amber-100 text-amber-700", icon: Star },
+  masterclass:  { label: "Masterclass",  color: "bg-brand-100 text-brand-700", icon: Star },
 };
 
 function toGoogleCalendarUTC(d: Date): string {
@@ -468,7 +468,7 @@ export default function GroupSessionsPage() {
                           isPitch && "bg-rose-500/10 text-rose-600 border-rose-500/20",
                           isMixer && "bg-sky-500/10 text-sky-600 border-sky-500/20",
                           isDemo && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-                          isPanel && "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                          isPanel && "bg-brand-500/10 text-brand-600 border-brand-500/20"
                         )}>
                           {ev.category}
                         </Badge>

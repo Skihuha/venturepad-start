@@ -359,6 +359,11 @@ const App = () => {
                 <AuthPage />
               </Suspense>
             } />
+            <Route path="/auth" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <AuthPage />
+              </Suspense>
+            } />
             {/* OAuth callback — must be public, no layout, no ProtectedRoute */}
             <Route path="/auth/callback" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Completing sign-in…</div>}>

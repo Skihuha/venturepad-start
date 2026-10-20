@@ -56,7 +56,7 @@ interface Skill {
 
 const CAT_CONFIG: Record<string, { label: string; icon: React.ElementType; color: string; dot: string }> = {
   all:          { label: "All Skills", icon: Layers,      color: "text-slate-400",   dot: "bg-slate-400" },
-  fundraising:  { label: "Fundraising", icon: TrendingUp,  color: "text-amber-400",   dot: "bg-amber-400" },
+  fundraising:  { label: "Fundraising", icon: TrendingUp,  color: "text-brand-400",   dot: "bg-brand-400" },
   research:     { label: "Research",    icon: BarChart3,   color: "text-cyan-400",    dot: "bg-cyan-400" },
   marketing:    { label: "Marketing",   icon: Target,      color: "text-emerald-400", dot: "bg-emerald-400" },
   operations:   { label: "Operations",  icon: Zap,         color: "text-orange-400",  dot: "bg-orange-400" },
@@ -67,7 +67,7 @@ const CAT_CONFIG: Record<string, { label: string; icon: React.ElementType; color
 
 const DIFF_CONFIG = {
   easy:   { label: "Quick",    color: "text-emerald-400", bg: "bg-emerald-400/10 border-emerald-400/20" },
-  medium: { label: "Medium",   color: "text-amber-400",   bg: "bg-amber-400/10 border-amber-400/20" },
+  medium: { label: "Medium",   color: "text-brand-400",   bg: "bg-brand-400/10 border-brand-400/20" },
   hard:   { label: "Deep",     color: "text-rose-400",    bg: "bg-rose-400/10 border-rose-400/20" },
 };
 
@@ -152,7 +152,7 @@ function SkillStepCard({
 
               {/* Instruction */}
               <div className="flex items-start gap-2">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-400 mt-0.5 flex-shrink-0" />
+                <AlertTriangle className="h-3.5 w-3.5 text-brand-400 mt-0.5 flex-shrink-0" />
                 <p className="text-xs text-muted-foreground leading-relaxed">{step.instruction}</p>
               </div>
 
@@ -199,8 +199,8 @@ function SkillStepCard({
           >
             <div className="px-5 pb-5">
               <div className="h-px bg-border/50 mb-4" />
-              <div className="bg-amber-500/5 border border-amber-500/20 rounded-[8px] p-4">
-                <p className="text-xs text-amber-400/80 leading-relaxed">
+              <div className="bg-brand-500/5 border border-brand-500/20 rounded-[8px] p-4">
+                <p className="text-xs text-brand-400/80 leading-relaxed">
                   📋 <strong>Manual step:</strong> This step doesn't use AI — it's about gathering or preparing information. Complete it before moving to the next step.
                 </p>
               </div>
@@ -250,8 +250,8 @@ function SkillCard({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {skill.featured && (
-            <span className="flex items-center gap-1 text-[10px] font-black text-amber-400 bg-amber-400/10 border border-amber-400/20 rounded-full px-2 py-0.5 uppercase tracking-wide">
-              <Star className="h-2.5 w-2.5 fill-amber-400" />
+            <span className="flex items-center gap-1 text-[10px] font-black text-brand-400 bg-brand-400/10 border border-brand-400/20 rounded-full px-2 py-0.5 uppercase tracking-wide">
+              <Star className="h-2.5 w-2.5 fill-brand-400" />
               Top Pick
             </span>
           )}
@@ -381,8 +381,8 @@ function SkillDetail({
         </div>
 
         {/* Why this skill now */}
-        <div className="px-8 py-5 bg-amber-500/5 border-b border-amber-500/10">
-          <p className="text-xs font-black text-amber-400 uppercase tracking-wider mb-1">Why This Skill Now</p>
+        <div className="px-8 py-5 bg-brand-500/5 border-b border-brand-500/10">
+          <p className="text-xs font-black text-brand-400 uppercase tracking-wider mb-1">Why This Skill Now</p>
           <p className="text-sm text-foreground/80 leading-relaxed">{skill.why_now}</p>
         </div>
 
@@ -537,7 +537,7 @@ export default function SkillsPage() {
     <div className="max-w-6xl mx-auto w-full space-y-10 animate-fade-in pb-20">
 
       {/* ── Hero header ──────────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl border-2 border-border/50 bg-gradient-to-br from-card via-card to-primary/[0.04] p-8 md:p-10">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border-2 border-border/50 bg-gradient-to-br from-card via-card to-primary/[0.04] p-4 sm:p-8 md:p-10">
         <div className="absolute top-0 right-0 w-80 h-80 bg-primary/[0.04] rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
         <div className="relative z-10">
@@ -550,12 +550,12 @@ export default function SkillsPage() {
             </span>
           </div>
 
-          <h1 className="font-sans text-3xl lg:text-4xl font-black leading-tight mb-3">
+          <h1 className="font-sans text-2xl sm:text-3xl lg:text-4xl font-black leading-tight mb-3">
             Skills that solve real<br />
             <span className="text-primary">founder problems.</span>
           </h1>
 
-          <p className="text-muted-foreground text-base leading-relaxed max-w-2xl mb-6">
+          <p className="text-muted-foreground text-xs sm:text-base leading-relaxed max-w-2xl mb-6">
             Not a prompt library. A system of structured, multi-step AI workflows drawn from the world's
             best LLM skill repositories — transformed for African founders and their specific stage, industry,
             and gaps. Execute each skill with Claude, Gemini, or ChatGPT.
@@ -563,7 +563,7 @@ export default function SkillsPage() {
 
           {/* Context pill */}
           {founderContext ? (
-            <div className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-4 py-2 text-sm">
+            <div className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-foreground/70">
                 Personalised for{" "}
@@ -573,10 +573,10 @@ export default function SkillsPage() {
               </span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/25 rounded-full px-4 py-2 text-sm">
-              <Lock className="h-3.5 w-3.5 text-amber-400" />
+            <div className="inline-flex items-center gap-2 bg-brand-500/10 border border-brand-500/25 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm">
+              <Lock className="h-3.5 w-3.5 text-brand-400" />
               <span className="text-foreground/70">
-                <span className="font-bold text-amber-400">Complete your profile</span> for personalised skill recommendations
+                <span className="font-bold text-brand-400">Complete your profile</span> for personalised skill recommendations
               </span>
             </div>
           )}
@@ -590,7 +590,7 @@ export default function SkillsPage() {
             key={section}
             onClick={() => setActiveSection(section)}
             className={cn(
-              "px-5 py-2.5 rounded-[8px] text-sm font-bold transition-all",
+              "px-4 sm:px-5 py-2 sm:py-2.5 rounded-[8px] text-xs sm:text-sm font-bold transition-all",
               activeSection === section
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "bg-card border-2 border-border text-muted-foreground hover:text-foreground hover:border-primary/30"
@@ -609,8 +609,8 @@ export default function SkillsPage() {
           <section>
             <div className="flex items-center justify-between mb-5">
               <div>
-                <h2 className="text-xl font-black">Recommended for You</h2>
-                <p className="text-sm text-muted-foreground mt-0.5">
+                <h2 className="text-lg sm:text-xl font-black">Recommended for You</h2>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                   Scored by your stage, industry, and known gaps
                 </p>
               </div>
@@ -625,7 +625,7 @@ export default function SkillsPage() {
             </div>
 
             {recommendedSkills.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {recommendedSkills.map((skill) => (
                   <SkillCard
                     key={skill.id}
@@ -637,7 +637,7 @@ export default function SkillsPage() {
               </div>
             ) : (
               /* Fallback: show all featured if no recommendations */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {(allData?.skills ?? [])
                   .filter(s => s.featured)
                   .slice(0, 6)
@@ -654,8 +654,8 @@ export default function SkillsPage() {
 
           {/* By category quick-access */}
           <section>
-            <h2 className="text-lg font-black mb-4">Explore by Challenge</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <h2 className="text-base sm:text-lg font-black mb-4">Explore by Challenge</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
               {Object.entries(CAT_CONFIG)
                 .filter(([k]) => k !== "all")
                 .map(([cat, cfg]) => {

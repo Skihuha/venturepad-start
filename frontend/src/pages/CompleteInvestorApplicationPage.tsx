@@ -102,8 +102,8 @@ export default function CompleteInvestorApplicationPage() {
       <div className="min-h-screen flex items-center justify-center p-4 bg-background">
         <div className="max-w-lg w-full text-center space-y-6 animate-in fade-in">
           <div className={cn("h-20 w-20 rounded-full flex items-center justify-center mx-auto",
-            result.autoVerified ? "bg-green-500/10" : "bg-amber-500/10")}>
-            <CheckCircle className={cn("h-10 w-10", result.autoVerified ? "text-green-500" : "text-amber-500")} />
+            result.autoVerified ? "bg-green-500/10" : "bg-brand-500/10")}>
+            <CheckCircle className={cn("h-10 w-10", result.autoVerified ? "text-green-500" : "text-brand-500")} />
           </div>
           <h1 className="font-sans text-3xl font-bold">{result.autoVerified ? "You're verified! ✅" : "Application Submitted! ✅"}</h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">

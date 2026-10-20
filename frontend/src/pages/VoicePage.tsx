@@ -60,7 +60,7 @@ function ScoreBar({ label, score, max = 10 }: { label: string; score: number; ma
   const pct = Math.round((score / max) * 100);
   const color =
     pct >= 70 ? "bg-emerald-500" :
-    pct >= 45 ? "bg-amber-500" :
+    pct >= 45 ? "bg-brand-500" :
     "bg-rose-500";
   return (
     <div className="space-y-1">
@@ -83,7 +83,7 @@ function ScoreBar({ label, score, max = 10 }: { label: string; score: number; ma
 function ReadinessBadge({ value }: { value: string }) {
   const cfg: Record<string, { label: string; className: string }> = {
     "ready":        { label: "Investor Ready", className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" },
-    "almost ready": { label: "Almost Ready",   className: "bg-amber-500/10 text-amber-600 border-amber-500/30" },
+    "almost ready": { label: "Almost Ready",   className: "bg-brand-500/10 text-brand-600 border-brand-500/30" },
     "not ready":    { label: "Not Ready Yet",  className: "bg-rose-500/10 text-rose-600 border-rose-500/30" },
   };
   const c = cfg[value?.toLowerCase()] ?? cfg["almost ready"];
@@ -383,7 +383,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
           </div>
 
           {/* Sector + Stage */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Sector</label>
               <select
@@ -409,7 +409,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
           </div>
 
           {/* Funding ask + Duration */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Funding ask (USD)</label>
               <Input
@@ -467,7 +467,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
           {/* Feedback tone */}
           <div className="space-y-2">
             <label className="text-sm font-medium">Feedback tone</label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {TONES.map((t) => (
                 <button
                   key={t.value}
@@ -638,33 +638,33 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
     const overall = deepReport.overall_score ?? 0;
     const overallColor =
       overall >= 7 ? "text-emerald-500" :
-      overall >= 5 ? "text-amber-500" :
+      overall >= 5 ? "text-brand-500" :
       "text-rose-500";
 
     return (
       <div className="max-w-2xl mx-auto space-y-6 animate-fade-in pb-12">
 
         {/* Header */}
-        <div className="flex items-start justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div>
             <h1 className="font-sans text-2xl lg:text-3xl font-bold">Pitch Analysis Report</h1>
             {ctx.startup_name && (
               <p className="text-muted-foreground mt-0.5">{ctx.startup_name} · {ctx.sector} · {ctx.stage}</p>
             )}
           </div>
-          <Button variant="ghost" size="sm" className="gap-1 shrink-0" onClick={handleReset}>
+          <Button variant="ghost" size="sm" className="gap-1 shrink-0 w-fit" onClick={handleReset}>
             <RefreshCw className="h-3.5 w-3.5" />
             New pitch
           </Button>
         </div>
 
         {/* Overall score */}
-        <Card className="p-6 flex items-center justify-between">
+        <Card className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Overall Score</p>
-            <p className={`text-5xl font-black ${overallColor}`}>{overall.toFixed(1)}<span className="text-lg font-normal text-muted-foreground">/10</span></p>
+            <p className={`text-4xl sm:text-5xl font-black ${overallColor}`}>{overall.toFixed(1)}<span className="text-lg font-normal text-muted-foreground">/10</span></p>
           </div>
-          <div className="text-right space-y-2">
+          <div className="sm:text-right space-y-2">
             <ReadinessBadge value={deepReport.investor_readiness} />
             {ctx.feedback_tone && (
               <p className="text-xs text-muted-foreground capitalize">{ctx.feedback_tone} feedback</p>
@@ -728,7 +728,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
         {deepReport.contradictions?.length > 0 && (
           <Card className="p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-500" />
+              <AlertTriangle className="h-4 w-4 text-brand-500" />
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                 Contradictions & Weak Signals
               </p>
@@ -742,7 +742,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
                     </span>
                   </div>
                   <p className="text-sm italic text-foreground">"{c.quote}"</p>
-                  <p className="text-xs text-amber-600 dark:text-amber-400">{c.issue}</p>
+                  <p className="text-xs text-brand-600 dark:text-brand-400">{c.issue}</p>
                 </div>
               ))}
             </div>
@@ -793,12 +793,12 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
         <AdvisorCrossSell context="voice" />
 
         {/* Actions */}
-        <div className="flex gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
           <Button size="lg" className="flex-1 gap-2" onClick={() => window.location.href = "/dashboard"}>
             <ArrowRight className="h-4 w-4" />
             Dashboard
           </Button>
-          <Button variant="outline" size="lg" className="gap-2" onClick={handleReset}>
+          <Button variant="outline" size="lg" className="gap-2 sm:shrink-0" onClick={handleReset}>
             <RefreshCw className="h-4 w-4" />
             Record Again
           </Button>

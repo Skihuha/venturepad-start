@@ -124,7 +124,7 @@ export const WovenCanvas = () => {
     const geometry = new THREE.BufferGeometry();
     const torusKnot = new THREE.TorusKnotGeometry(1.8, 0.6, 200, 32);
 
-    // Antigravity Yellow/Gold #F5B942 -> rgb(245, 185, 66)
+    // Brand Green #7ED957 -> rgb(126, 217, 87)
     // Dark mode accents: Navy / Gray
     for (let i = 0; i < particleCount; i++) {
         const vertexIndex = i % torusKnot.attributes.position.count;
@@ -140,10 +140,10 @@ export const WovenCanvas = () => {
         originalPositions[i * 3 + 2] = z;
 
         const color = new THREE.Color();
-        // Use mostly the accent yellow, occasionally white/navy
+        // Use mostly the brand green, occasionally white/navy
         const rand = Math.random();
         if (rand > 0.8) {
-           color.setHex(0xF5B942); // Institutional Yellow
+           color.setHex(0x7ED957); // Brand Green
         } else if (rand > 0.4) {
            color.setHex(isDarkMode ? 0x6B7280 : 0x0F1419); // Grays / Navy
         } else {

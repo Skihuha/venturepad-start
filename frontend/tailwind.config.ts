@@ -83,6 +83,21 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // Brand Green #7ED957 — replaces Institutional Yellow / amber
+        brand: {
+          50:  "#f3fde8",
+          100: "#e4fac9",
+          200: "#cbf595",
+          300: "#a8eb57",
+          400: "#7ED957",  // primary brand green (logo V color)
+          500: "#65c93a",
+          600: "#4da828",
+          700: "#3a821e",
+          800: "#2d661a",
+          900: "#255518",
+          950: "#102c09",
+          DEFAULT: "#7ED957",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

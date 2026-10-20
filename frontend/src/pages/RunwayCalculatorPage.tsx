@@ -57,7 +57,7 @@ export default function RunwayCalculatorPage() {
 
   const runwayStatus = useMemo(() => {
     if (runwayMonths > 18) return { label: "Healthy", color: "text-green-500", bg: "bg-green-500/10" };
-    if (runwayMonths > 6) return { label: "Moderate", color: "text-amber-500", bg: "bg-amber-500/10" };
+    if (runwayMonths > 6) return { label: "Moderate", color: "text-brand-500", bg: "bg-brand-500/10" };
     return { label: "Critical", color: "text-red-500", bg: "bg-red-500/10" };
   }, [runwayMonths]);
 
@@ -180,7 +180,7 @@ export default function RunwayCalculatorPage() {
             <Card className="p-6 space-y-2">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Default Alive?</p>
               <div className="flex items-baseline gap-1">
-                <span className={cn("text-4xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-amber-500")}>
+                <span className={cn("text-4xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
                   {monthlyRevenue >= monthlyBurn ? "YES" : "NO"}
                 </span>
               </div>

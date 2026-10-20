@@ -263,9 +263,9 @@ export default function CohortDashboardPage() {
             </Button>
           </div>
 
-          <div className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/20 px-3.5 py-3 rounded-[6px]">
-            <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-            <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-normal">
+          <div className="flex items-start gap-2.5 bg-brand-500/10 border border-brand-500/20 px-3.5 py-3 rounded-[6px]">
+            <AlertTriangle className="h-4 w-4 text-brand-500 shrink-0 mt-0.5" />
+            <p className="text-[10px] text-brand-600 dark:text-brand-400 leading-normal">
               <strong>Secure Linking Notice:</strong> Your onboarding token is cryptographic and bounded to your specific email address. Linking will grant shared cohort credits.
             </p>
           </div>

@@ -26,8 +26,8 @@
     --primary:             210 25% 8%;
     --primary-foreground:  0 0% 100%;      /* White text */
 
-    /* Accent: Institutional Yellow #F5B942 */
-    --accent:              39 90% 61%;
+    /* Accent: Brand Green #7ED957 (matches logo V color) */
+    --accent:              96 66% 58%;
     --accent-foreground:   210 25% 8%;     /* Navy text */
 
     /* Secondary: Transparent / Gray */
@@ -54,7 +54,7 @@
     /* Borders */
     --border:              220 13% 91%;    /* #E5E7EB Gray-200 */
     --input:               220 13% 91%;    /* #E5E7EB */
-    --ring:                39 90% 61%;     /* #F5B942 Institutional Yellow */
+    --ring:                96 66% 58%;     /* #7ED957 Brand Green */
 
     /* Strict Radii Mapping */
     --radius:              8px;            /* Container radius */
@@ -69,12 +69,12 @@
        background at all until now.) */
     --sidebar-background:           210 20% 98%;
     --sidebar-foreground:           210 25% 8%;
-    --sidebar-primary:              39 90% 61%;
+    --sidebar-primary:              96 66% 58%;
     --sidebar-primary-foreground:   210 25% 8%;
     --sidebar-accent:               210 16% 93%;
     --sidebar-accent-foreground:    210 25% 8%;
     --sidebar-border:               220 13% 89%;
-    --sidebar-ring:                 39 90% 61%;
+    --sidebar-ring:                 96 66% 58%;
   }
 
   /* ── DARK MODE ── */
@@ -93,7 +93,7 @@
     --primary:             210 16% 98%;    /* Off-white */
     --primary-foreground:  210 25% 8%;     /* Navy */
 
-    --accent:              39 90% 61%;     /* Institutional Yellow */
+    --accent:              96 66% 58%;     /* Brand Green */
     --accent-foreground:   210 25% 8%;
 
     --secondary:           214 19% 13%;
@@ -117,7 +117,7 @@
 
     --border:              215 14% 34%;    /* #374151 Gray-700 */
     --input:               215 14% 34%;
-    --ring:                39 90% 61%;
+    --ring:                96 66% 58%;
 
     --surface-base:        210 25% 8%;
     --surface-raised:      214 19% 13%;
@@ -125,12 +125,12 @@
     /* Sidebar layout -- a touch darker/richer than --background for depth. */
     --sidebar-background:           210 28% 6%;
     --sidebar-foreground:           210 16% 98%;
-    --sidebar-primary:              39 90% 61%;
+    --sidebar-primary:              96 66% 58%;
     --sidebar-primary-foreground:   210 25% 8%;
     --sidebar-accent:               214 19% 16%;
     --sidebar-accent-foreground:    210 16% 98%;
     --sidebar-border:               215 14% 30%;
-    --sidebar-ring:                 39 90% 61%;
+    --sidebar-ring:                 96 66% 58%;
   }
 }
 
@@ -243,7 +243,7 @@
     @apply h-[36px] border-[0.5px] border-border rounded-[6px] px-[12px] py-[8px] text-[14px] font-normal bg-transparent transition-all duration-100;
   }
   .form-input:focus-visible {
-    @apply outline-none border-ring shadow-[0_0_0_3px_rgba(245,185,66,0.1)];
+    @apply outline-none border-ring shadow-[0_0_0_3px_rgba(126,217,87,0.15)];
   }
   .form-input:disabled {
     @apply bg-[#F9FAFB] text-[#9CA3AF] dark:bg-[#1A1F26] dark:text-[#6B7280];
@@ -259,6 +259,35 @@
 
   .card-metric {
     @apply bg-[#F9FAFB] dark:bg-[#1A1F26] border-[0.5px] border-border rounded-[8px] p-[16px] min-h-[120px] shadow-none;
+  }
+
+  /* ── Mobile Touch & Alignment Helpers ── */
+  @media (max-width: 640px) {
+    button, [role="button"] {
+      min-height: 38px;
+    }
+    .form-input {
+      font-size: 16px; /* Prevents auto-zoom on iOS inputs */
+    }
+  }
+
+  /* Mobile horizontal scroll without breaking layout */
+  .mobile-scroll-x {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+  }
+
+  /* Clean hidden scrollbar for pill navigation */
+  .pill-nav-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .pill-nav-scroll::-webkit-scrollbar {
+    display: none;
   }
 }
 

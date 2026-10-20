@@ -311,7 +311,7 @@ ${(report.investor_lens || report.investor_match) ? `<div class="section-title">
           <div className="grid gap-5 sm:grid-cols-2">
             {report.core_drive && (
               <div className="p-6 rounded-[8px] bg-secondary/30 border border-border/30 space-y-3">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">Core Drive</span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-brand-600 dark:text-brand-400">Core Drive</span>
                 <p className="text-sm leading-relaxed text-foreground">{report.core_drive}</p>
               </div>
             )}
@@ -1489,9 +1489,9 @@ export default function Agent0Page() {
     return (
       <div className="py-8">
         {reportIsEmpty && (
-          <div className="max-w-3xl mx-auto mb-6 p-5 rounded-[8px] border border-amber-500/30 bg-amber-500/[0.06] flex items-center justify-between gap-4">
+          <div className="max-w-3xl mx-auto mb-6 p-5 rounded-[8px] border border-brand-500/30 bg-brand-500/[0.06] flex items-center justify-between gap-4">
             <div>
-              <p className="font-bold text-sm text-amber-700 dark:text-amber-400">Report content is incomplete</p>
+              <p className="font-bold text-sm text-brand-700 dark:text-brand-400">Report content is incomplete</p>
               <p className="text-xs text-muted-foreground mt-0.5">The AI analysis didn't save correctly. Click regenerate to rebuild the full report from your existing answers.</p>
             </div>
             <Button size="sm" className="gap-2 shrink-0" onClick={handleRegenerate} disabled={submitting}>

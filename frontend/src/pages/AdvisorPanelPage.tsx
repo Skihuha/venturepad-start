@@ -24,8 +24,8 @@ import { cn } from "@/lib/utils";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
-  review_pending: "bg-amber-100 text-amber-700 border-amber-200",
-  pending: "bg-amber-100 text-amber-700 border-amber-200",
+  review_pending: "bg-brand-100 text-brand-700 border-brand-200",
+  pending: "bg-brand-100 text-brand-700 border-brand-200",
   accepted: "bg-blue-100 text-blue-700 border-blue-200",
   in_progress: "bg-purple-100 text-purple-700 border-purple-200",
   revision_requested: "bg-orange-100 text-orange-700 border-orange-200",
@@ -68,7 +68,7 @@ function BadgeChip({ badge }: { badge: { name: string; icon: string; color: stri
     green: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/30",
     blue: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30",
     purple: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30",
-    amber: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
+    brand: "bg-brand-500/10 text-brand-700 dark:text-brand-400 border-brand-500/30",
     teal: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/30",
   };
   return (
@@ -79,7 +79,7 @@ function BadgeChip({ badge }: { badge: { name: string; icon: string; color: stri
 }
 
 function JobBadge({ label }: { label: string }) {
-  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400">💰 High Value</span>;
+  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/10 text-brand-700 dark:text-brand-400">💰 High Value</span>;
   if (label === "Express") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-700 dark:text-red-400">⚡ Express</span>;
   if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-400">🚀 Fast Track</span>;
   if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-700 dark:text-red-400">🔥 Urgent</span>;
@@ -319,9 +319,9 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
 
       {/* Job Actions (new request — status is review_pending or pending) */}
       {(job.status === "review_pending" || job.status === "pending") && (
-        <Card className="p-4 border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
+        <Card className="p-4 border-brand-200 dark:border-brand-800 bg-brand-50/50 dark:bg-brand-950/20">
           <p className="text-sm font-semibold mb-1 flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-amber-600" /> New Request — Action Required
+            <Briefcase className="h-4 w-4 text-brand-600" /> New Request — Action Required
           </p>
           <p className="text-xs text-muted-foreground mb-3">Review the founder's brief above, then accept to start the engagement or decline if it's not a fit.</p>
           <div className="flex gap-3">
@@ -691,8 +691,8 @@ export default function AdvisorPanelPage() {
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8 space-y-4">
-        <div className="h-16 w-16 rounded-[8px] bg-amber-500/10 flex items-center justify-center">
-          <AlertTriangle className="h-8 w-8 text-amber-500" />
+        <div className="h-16 w-16 rounded-[8px] bg-brand-500/10 flex items-center justify-center">
+          <AlertTriangle className="h-8 w-8 text-brand-500" />
         </div>
         <h2 className="text-xl font-bold">Panel Unavailable</h2>
         <p className="text-muted-foreground max-w-sm">Your advisor profile may still be provisioning. Try refreshing — if this persists contact admin.</p>
@@ -712,7 +712,7 @@ export default function AdvisorPanelPage() {
 
   const AVAILABILITY_OPTIONS = [
     { value: "available", label: "Available", color: "text-green-600" },
-    { value: "busy", label: "Busy", color: "text-amber-600" },
+    { value: "busy", label: "Busy", color: "text-brand-600" },
     { value: "accepting_express_only", label: "Express Only", color: "text-orange-600" },
     { value: "on_leave", label: "On Leave", color: "text-red-600" },
   ];
@@ -759,7 +759,7 @@ export default function AdvisorPanelPage() {
                 <div className="text-right shrink-0">
                   <p className="font-black text-base text-primary">${job.price_usd?.toFixed(0)}</p>
                   {job.deadline && (
-                    <p className={cn("text-[10px] font-semibold", isOverdue ? "text-red-600" : isUrgent ? "text-amber-600" : "text-muted-foreground")}>
+                    <p className={cn("text-[10px] font-semibold", isOverdue ? "text-red-600" : isUrgent ? "text-brand-600" : "text-muted-foreground")}>
                       {isOverdue ? `${Math.abs(job.days_until_deadline)}d overdue` : job.days_until_deadline === 0 ? "Due today" : `${job.days_until_deadline}d left`}
                     </p>
                   )}
@@ -807,7 +807,7 @@ export default function AdvisorPanelPage() {
                 "h-9 px-3 pr-8 rounded-lg border text-xs font-semibold bg-card cursor-pointer appearance-none",
                 currentAvail === "available" ? "border-green-400 text-green-700 dark:text-green-400" :
                 currentAvail === "on_leave" ? "border-red-400 text-red-600" :
-                "border-amber-400 text-amber-600"
+                "border-brand-400 text-brand-600"
               )}
             >
               {AVAILABILITY_OPTIONS.map((o) => (
@@ -824,7 +824,7 @@ export default function AdvisorPanelPage() {
       {/* Avg Rating */}
       {advisor?.avg_rating > 0 && (
         <div className="flex items-center gap-2">
-          <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+          <Star className="h-4 w-4 fill-brand-400 text-brand-400" />
           <span className="font-bold text-sm">{advisor.avg_rating.toFixed(1)}</span>
           <span className="text-xs text-muted-foreground">avg rating · {advisor.jobs_completed} jobs completed</span>
         </div>
@@ -847,7 +847,7 @@ export default function AdvisorPanelPage() {
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <FocusStat icon={Briefcase} label="New Requests" value={tf.pending_new ?? 0} color="bg-primary/10 text-primary" />
-              <FocusStat icon={DollarSign} label="High-Value Jobs" value={tf.high_value_count ?? 0} color="bg-amber-500/10 text-amber-600" />
+              <FocusStat icon={DollarSign} label="High-Value Jobs" value={tf.high_value_count ?? 0} color="bg-brand-500/10 text-brand-600" />
               <FocusStat icon={Clock} label="Urgent Deadlines" value={tf.urgent_count ?? 0} color="bg-orange-500/10 text-orange-600" urgent />
               <FocusStat icon={AlertTriangle} label="Overdue Jobs" value={tf.overdue_count ?? 0} color="bg-red-500/10 text-red-600" urgent />
             </div>
@@ -864,7 +864,7 @@ export default function AdvisorPanelPage() {
                 <div>
                   <div className="flex justify-between mb-1.5">
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Response Rate</span>
-                    <span className={cn("text-sm font-bold", (perf.response_rate ?? 100) >= 80 ? "text-green-600 dark:text-green-400" : "text-amber-600")}>
+                    <span className={cn("text-sm font-bold", (perf.response_rate ?? 100) >= 80 ? "text-green-600 dark:text-green-400" : "text-brand-600")}>
                       {perf.response_rate ?? "—"}%
                     </span>
                   </div>
@@ -873,7 +873,7 @@ export default function AdvisorPanelPage() {
                 <div>
                   <div className="flex justify-between mb-1.5">
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Delivery Rate</span>
-                    <span className={cn("text-sm font-bold", (perf.delivery_rate ?? 100) >= 90 ? "text-green-600 dark:text-green-400" : "text-amber-600")}>
+                    <span className={cn("text-sm font-bold", (perf.delivery_rate ?? 100) >= 90 ? "text-green-600 dark:text-green-400" : "text-brand-600")}>
                       {perf.delivery_rate ?? "—"}%
                     </span>
                   </div>
@@ -908,9 +908,9 @@ export default function AdvisorPanelPage() {
                   <TrendingUp className="h-8 w-8 text-green-500/40" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-[8px] bg-amber-500/10 border border-amber-500/20">
+                  <div className="p-3 rounded-[8px] bg-brand-500/10 border border-brand-500/20">
                     <p className="text-xs text-muted-foreground font-semibold mb-1">In Escrow</p>
-                    <p className="text-xl font-bold text-amber-700 dark:text-amber-400">${(earn.pending_payout ?? 0).toLocaleString()}</p>
+                    <p className="text-xl font-bold text-brand-700 dark:text-brand-400">${(earn.pending_payout ?? 0).toLocaleString()}</p>
                   </div>
                   <div className="p-3 rounded-[8px] bg-primary/10 border border-primary/20">
                     <p className="text-xs text-muted-foreground font-semibold mb-1">Projected</p>
@@ -966,7 +966,7 @@ export default function AdvisorPanelPage() {
                   <div key={i} className={cn(
                     "flex gap-3 p-3 rounded-[8px] text-sm",
                     s.type === "warning"
-                      ? "bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300"
+                      ? "bg-brand-500/10 border border-brand-500/20 text-brand-800 dark:text-brand-300"
                       : "bg-primary/5 border border-primary/10 text-foreground"
                   )}>
                     <span className="shrink-0 mt-0.5">{s.type === "warning" ? "⚠️" : "💡"}</span>
@@ -1000,7 +1000,7 @@ export default function AdvisorPanelPage() {
           <Card className="p-6">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
-                <Award className="h-4 w-4 text-amber-500" />
+                <Award className="h-4 w-4 text-brand-500" />
                 <h2 className="font-sans font-bold">Reputation Engine</h2>
               </div>
               <div className="text-right">

@@ -193,8 +193,8 @@ export default function AdvisorDashboardPage() {
                       <img src={adv.avatar_url} alt={adv.full_name} className="h-16 w-16 rounded-full bg-muted object-cover border-2 border-primary/20" />
                       <div>
                         <h3 className="font-sans font-bold text-lg leading-tight">{adv.full_name}</h3>
-                        <div className="flex items-center gap-1 text-amber-500 mt-1 text-sm font-semibold">
-                          <Star className="h-4 w-4 fill-amber-500" /> {adv.rating} ({adv.jobs_completed} reviews)
+                        <div className="flex items-center gap-1 text-brand-500 mt-1 text-sm font-semibold">
+                          <Star className="h-4 w-4 fill-brand-500" /> {adv.rating} ({adv.jobs_completed} reviews)
                         </div>
                       </div>
                     </div>

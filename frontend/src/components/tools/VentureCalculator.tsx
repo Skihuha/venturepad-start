@@ -90,7 +90,7 @@ export function VentureCalculator() {
               { label: "Portfolio Size", val: `${numInvestments} cos`, sub: `Avg ${fmt(avgTicket)} / deal`, color: "border-b-blue-500" },
               { label: "GP Carry", val: fmt(gpCarry), sub: `At ${exitMultiple}x exit`, color: "border-b-violet-500" },
               { label: "LP Net Return", val: fmt(lpNet), sub: "After carry & fees", color: "border-b-emerald-500" },
-              { label: "LP Net MOIC", val: `${lpMOIC.toFixed(2)}x`, sub: "Multiple on capital", color: "border-b-amber-500" },
+              { label: "LP Net MOIC", val: `${lpMOIC.toFixed(2)}x`, sub: "Multiple on capital", color: "border-b-brand-500" },
               { label: "LP Net IRR", val: `${lpIRR.toFixed(1)}%`, sub: `Over ${investmentPeriod} year period`, color: "border-b-cyan-500" },
             ].map(({ label, val, sub, color }) => (
               <Card key={label} className={cn("p-5 border-b-4", color)}>

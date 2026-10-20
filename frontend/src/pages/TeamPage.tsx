@@ -72,7 +72,7 @@ const AVATAR_COLORS = [
   "bg-violet-500",
   "bg-blue-500",
   "bg-emerald-500",
-  "bg-amber-500",
+  "bg-brand-500",
   "bg-rose-500",
   "bg-indigo-500",
   "bg-teal-500",
@@ -161,9 +161,9 @@ function TeamMemberCard({ member, onEdit, onDelete, isDeleting }: TeamMemberCard
 
       {/* ── Key win ────────────────────────────────────────────────────── */}
       {member.key_win && (
-        <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/20 rounded-lg px-3 py-2 mb-4">
-          <Trophy className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-800 dark:text-amber-300 leading-snug font-medium">
+        <div className="flex items-start gap-2 bg-brand-50 dark:bg-brand-500/10 border border-brand-200/60 dark:border-brand-500/20 rounded-lg px-3 py-2 mb-4">
+          <Trophy className="h-4 w-4 text-brand-500 shrink-0 mt-0.5" />
+          <p className="text-xs text-brand-800 dark:text-brand-300 leading-snug font-medium">
             {member.key_win}
           </p>
         </div>
@@ -297,7 +297,7 @@ function MemberForm({
         {/* Key win */}
         <div className="space-y-1.5">
           <Label htmlFor="key_win" className="flex items-center gap-1.5">
-            <Trophy className="h-3.5 w-3.5 text-amber-500" />
+            <Trophy className="h-3.5 w-3.5 text-brand-500" />
             Biggest Win
           </Label>
           <Input
@@ -536,10 +536,10 @@ export default function TeamPage() {
       <Button
         onClick={openAddSheet}
         size="lg"
-        className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-none sm:hidden p-0 z-40"
+        className="fixed bottom-36 right-4 h-11 w-11 rounded-full shadow-md sm:hidden p-0 z-40"
         aria-label="Add team member"
       >
-        <Plus className="h-6 w-6" />
+        <Plus className="h-5 w-5" />
       </Button>
 
       {/* ── Slide-over sheet ──────────────────────────────────────────────── */}

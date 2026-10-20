@@ -43,7 +43,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const CATEGORY_COLORS: Record<string, string> = {
   vcs: "bg-blue-500/10 text-blue-600 border-blue-500/20",
   accelerators: "bg-violet-500/10 text-violet-600 border-violet-500/20",
-  angels: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  angels: "bg-brand-500/10 text-brand-600 border-brand-500/20",
   grants: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
   unknown: "bg-muted text-muted-foreground border-border",
 };
@@ -239,7 +239,7 @@ export default function AdminInvestorScraperPage() {
             { label: "Total Listings", value: stats?.total ?? 0, icon: Building2, color: "text-primary" },
             { label: "Open / Active", value: stats?.open ?? 0, icon: CheckCircle2, color: "text-emerald-600" },
             { label: "Hidden Gems", value: stats?.hidden_gems ?? 0, icon: Gem, color: "text-violet-600" },
-            { label: "AI Verified", value: stats?.ai_verified ?? 0, icon: Zap, color: "text-amber-500" },
+            { label: "AI Verified", value: stats?.ai_verified ?? 0, icon: Zap, color: "text-brand-500" },
           ].map((stat) => (
             <div key={stat.label} className="bg-card border rounded-[8px] p-5 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
@@ -394,7 +394,7 @@ export default function AdminInvestorScraperPage() {
                     <span className={cn(
                       "px-2 py-0.5 rounded-full font-semibold",
                       j.status === "completed" ? "bg-emerald-500/10 text-emerald-600" :
-                      j.status === "running" ? "bg-amber-500/10 text-amber-600" :
+                      j.status === "running" ? "bg-brand-500/10 text-brand-600" :
                       "bg-destructive/10 text-destructive"
                     )}>
                       {j.status}

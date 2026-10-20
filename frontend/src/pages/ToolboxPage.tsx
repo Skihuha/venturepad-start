@@ -22,7 +22,7 @@ import { CompareCalculator } from "@/components/tools/CompareCalculator";
 type TabId = "runway" | "dilution" | "safe" | "note" | "loan" | "venture" | "captable" | "compare";
 
 const TABS: { id: TabId; label: string; icon: React.ElementType; color: string; description: string }[] = [
-  { id: "runway",   label: "Runway",             icon: TrendingDown, color: "text-amber-500",   description: "Cash survival & burn projection" },
+  { id: "runway",   label: "Runway",             icon: TrendingDown, color: "text-brand-500",   description: "Cash survival & burn projection" },
   { id: "dilution", label: "Dilution Sim",       icon: PieIcon,      color: "text-blue-500",    description: "Equity split & round impact" },
   { id: "safe",     label: "SAFE Calculator",    icon: Scale,        color: "text-primary",     description: "Model SAFE note conversion & ownership" },
   { id: "note",     label: "Convertible Note",   icon: Layers,       color: "text-rose-500",    description: "Debt converting to equity with interest" },
@@ -99,23 +99,23 @@ export default function ToolboxPage() {
     <div className={cn("max-w-6xl mx-auto space-y-8 animate-fade-in", pinnedScenarios.length > 0 && "pb-40")}>
       {/* Header */}
       <div className="rounded-[8px] border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
-        <div className="flex-1 p-6 space-y-4">
-          <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-[8px] bg-amber-500/10 flex items-center justify-center shrink-0">
-              <Wrench className="h-6 w-6 text-amber-500" />
+        <div className="flex-1 p-4 sm:p-6 space-y-3 sm:space-y-4">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-[8px] bg-brand-500/10 flex items-center justify-center shrink-0">
+              <Wrench className="h-5 w-5 sm:h-6 sm:w-6 text-brand-500" />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-sans text-2xl font-black">Financial Workbench</h1>
-                <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-500">8 Calculators</span>
+                <h1 className="font-sans text-xl sm:text-2xl font-black">Financial Workbench</h1>
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-500">8 Calculators</span>
                 <HowToButton agentId="toolbox" size="sm" />
               </div>
-              <p className="text-sm font-semibold mt-0.5 text-amber-600 dark:text-amber-400">
+              <p className="text-xs sm:text-sm font-semibold mt-0.5 text-brand-600 dark:text-brand-400">
                 Model your financing decisions before you sign anything
               </p>
             </div>
           </div>
-          <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
             Real-time financial calculators for founders. Model SAFE notes, loan repayments, venture fund economics,
             and cap table dilution — then compare all three financing instruments side-by-side. Pin scenarios to compare two versions of the same deal. Every chart updates live as you type.
           </p>
@@ -123,7 +123,7 @@ export default function ToolboxPage() {
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mb-2">
+      <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-2 -mb-2 mobile-scroll-x">
         {TABS.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -132,13 +132,13 @@ export default function ToolboxPage() {
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
               className={cn(
-                "flex items-center gap-2 px-4 py-2.5 rounded-[8px] border text-sm font-bold whitespace-nowrap transition-all",
+                "flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-[8px] border text-xs sm:text-sm font-bold whitespace-nowrap transition-all shrink-0",
                 isActive
                   ? "bg-card border-primary shadow-sm text-foreground"
                   : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
               )}
             >
-              <Icon className={cn("h-4 w-4 shrink-0", isActive ? tab.color : "text-muted-foreground")} />
+              <Icon className={cn("h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0", isActive ? tab.color : "text-muted-foreground")} />
               {tab.label}
             </button>
           );

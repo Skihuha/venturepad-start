@@ -76,11 +76,11 @@ export default function PublicEventsPage() {
     <div className="space-y-8 pb-16 animate-fade-in">
       {/* Visual Header */}
       <div className="space-y-4 text-center py-6">
-        <Badge variant="outline" className="px-3 py-1 bg-amber-500/10 text-amber-500 border-amber-500/20 text-xs font-black uppercase tracking-widest">
+        <Badge variant="outline" className="px-3 py-1 bg-brand-500/10 text-brand-500 border-brand-500/20 text-xs font-black uppercase tracking-widest">
           💡 Public Access Database
         </Badge>
         <h1 className="font-sans font-black text-4xl md:text-5xl tracking-tight leading-none text-foreground">
-          Silicon Savannah <span className="text-amber-500">VC Events</span> & Networking
+          Silicon Savannah <span className="text-brand-500">VC Events</span> & Networking
         </h1>
         <p className="text-muted-foreground text-sm max-w-2xl mx-auto leading-relaxed">
           Meet active African investors, angels, and program managers live. Ranked by days to event — closest first.
@@ -88,19 +88,19 @@ export default function PublicEventsPage() {
       </div>
 
       {/* Conversion Banner */}
-      <div className="p-6 rounded-[20px] bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden mb-8">
-        <div className="absolute top-0 right-0 p-8 text-amber-500/5 pointer-events-none">
+      <div className="p-4 sm:p-6 rounded-[20px] bg-gradient-to-r from-brand-500/10 via-brand-500/5 to-transparent border border-brand-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative overflow-hidden mb-8">
+        <div className="absolute top-0 right-0 p-8 text-brand-500/5 pointer-events-none">
           <Zap className="h-28 w-28 translate-x-8 -translate-y-8" />
         </div>
         <div className="space-y-1 relative z-10">
-          <h3 className="font-sans font-black text-lg text-foreground flex items-center gap-2">
-            <Zap className="h-5 w-5 text-amber-500" /> Unlock Custom Warm Intros
+          <h3 className="font-sans font-black text-base sm:text-lg text-foreground flex items-center gap-2">
+            <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Unlock Custom Warm Intros
           </h3>
           <p className="text-xs text-muted-foreground max-w-xl">
             Register to unlock our complete database of 400+ African investors, run personalized AI pitch simulations, and map out strategic warm introduction paths through our network.
           </p>
         </div>
-        <Button asChild className="rounded-[12px] font-black text-xs px-6 py-5 gap-1.5 shrink-0 bg-amber-500 hover:bg-amber-600 text-black active:scale-95 transition-transform" style={{ boxShadow: "0 0 20px rgba(245, 158, 11, 0.2)" }}>
+        <Button asChild className="w-full sm:w-auto rounded-[12px] font-black text-xs px-6 py-4 sm:py-5 gap-1.5 shrink-0 bg-brand-500 hover:bg-brand-600 text-black active:scale-95 transition-transform" style={{ boxShadow: "0 0 20px rgba(245, 158, 11, 0.2)" }}>
           <Link to="/login?signup=1">
             Start Preparing Free <ChevronRight className="h-4 w-4" />
           </Link>
@@ -109,21 +109,21 @@ export default function PublicEventsPage() {
 
       {/* Tabs */}
       {!eventsLoading && networkingEvents.length > 0 && (
-        <div className="flex justify-center mb-6">
-          <div className="flex bg-muted/60 p-1 rounded-xl border border-border/40 w-[300px]">
+        <div className="flex justify-center mb-6 px-2">
+          <div className="flex bg-muted/60 p-1 rounded-xl border border-border/40 w-full max-w-[300px]">
             <button
               onClick={() => setActiveTab("all")}
-              className={cn("flex-1 py-2 text-sm font-bold rounded-lg transition-all", activeTab === "all" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+              className={cn("flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg transition-all", activeTab === "all" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               All Events
             </button>
             <button
               onClick={() => setActiveTab("mine")}
-              className={cn("flex-1 py-2 text-sm font-bold rounded-lg transition-all flex items-center justify-center gap-1.5", activeTab === "mine" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+              className={cn("flex-1 py-2 text-xs sm:text-sm font-bold rounded-lg transition-all flex items-center justify-center gap-1.5", activeTab === "mine" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             >
               My RSVP'd
               {Object.values(rsvpEvents).filter(Boolean).length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-600 text-[10px]">
+                <span className="px-1.5 py-0.5 rounded-full bg-brand-500/20 text-brand-600 text-[10px]">
                   {Object.values(rsvpEvents).filter(Boolean).length}
                 </span>
               )}
@@ -154,14 +154,14 @@ export default function PublicEventsPage() {
             const calendarLink = getCalendarLink(ev);
 
             return (
-              <Card key={ev.id} className="p-6 flex flex-col justify-between hover:border-amber-500/40 transition-all duration-300 border border-border/80 relative overflow-hidden group">
+              <Card key={ev.id} className="p-6 flex flex-col justify-between hover:border-brand-500/40 transition-all duration-300 border border-border/80 relative overflow-hidden group">
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <Badge variant="outline" className={cn("text-[10px] font-bold uppercase tracking-wider",
                       isPitch && "bg-rose-500/10 text-rose-600 border-rose-500/20",
                       isMixer && "bg-sky-500/10 text-sky-600 border-sky-500/20",
                       isDemo && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-                      isPanel && "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                      isPanel && "bg-brand-500/10 text-brand-600 border-brand-500/20"
                     )}>
                       {ev.category}
                     </Badge>
@@ -171,7 +171,7 @@ export default function PublicEventsPage() {
                   </div>
 
                   <div>
-                    <h3 className="font-sans font-bold text-lg mb-1 leading-tight group-hover:text-amber-500 transition-colors">{ev.title}</h3>
+                    <h3 className="font-sans font-bold text-lg mb-1 leading-tight group-hover:text-brand-500 transition-colors">{ev.title}</h3>
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
                       {ev.is_virtual ? <Wifi className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
                       {ev.venue ? `${ev.venue}, ` : ""}{ev.location}
@@ -189,7 +189,7 @@ export default function PublicEventsPage() {
 
                   <div className="space-y-2 pt-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <Calendar className="h-4 w-4 text-amber-500 shrink-0" />
+                      <Calendar className="h-4 w-4 text-brand-500 shrink-0" />
                       <span>{ev.event_date || ev.date_time}</span>
                       {ev.event_date && <CountdownBadge deadline={ev.event_date} mode="event" />}
                       {ev.price_display && <span className="text-muted-foreground">· {ev.price_display}</span>}
@@ -219,8 +219,8 @@ export default function PublicEventsPage() {
                     )}
 
                     {ev.tips && (
-                      <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/10 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-amber-500 block mb-0.5">💡 Strategy Tip</span>
+                      <div className="p-3 rounded-lg bg-brand-500/5 border border-brand-500/10 text-xs">
+                        <span className="font-black uppercase text-[9px] tracking-wider text-brand-500 block mb-0.5">💡 Strategy Tip</span>
                         <p className="text-muted-foreground leading-relaxed italic">"{ev.tips}"</p>
                       </div>
                     )}

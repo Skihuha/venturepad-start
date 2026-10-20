@@ -52,7 +52,7 @@ const AGENTS = [
   { id: "a1b", label: "Deck Master",   sub: "Build pitch deck",   href: "/deck/build",  icon: Wand2,         col: "text-violet-500", bg: "bg-violet-500/10" },
   { id: "a1r", label: "Deck Doctor",   sub: "Slide critique",     href: "/deck/review", icon: Stethoscope,   col: "text-blue-500",   bg: "bg-blue-500/10" },
   { id: "a2",  label: "Investor Sim",  sub: "AI VC pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
-  { id: "a3",  label: "Pitch Master",  sub: "Voice & video coach",href: "/pitch",       icon: AudioWaveform, col: "text-amber-500",  bg: "bg-amber-500/10" },
+  { id: "a3",  label: "Pitch Master",  sub: "Voice & video coach",href: "/pitch",       icon: AudioWaveform, col: "text-brand-500",  bg: "bg-brand-500/10" },
   { id: "a4",  label: "DIY King",      sub: "Self-guided modules",href: "/diy",         icon: Crown,         col: "text-orange-500", bg: "bg-orange-500/10" },
   { id: "a5",  label: "Deal Interrogator", sub: "Term sheet & dilution",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
 ];
@@ -65,7 +65,7 @@ const DIMENSIONS = [
   { label: "Vision",     key: "vision",     color: "bg-primary" },
   { label: "Execution",  key: "execution",  color: "bg-violet-500" },
   { label: "Traction",   key: "traction",   color: "bg-emerald-500" },
-  { label: "Governance", key: "governance", color: "bg-amber-500" },
+  { label: "Governance", key: "governance", color: "bg-brand-500" },
 ];
 
 const QUICK_TOOLS = [
@@ -236,12 +236,12 @@ export default function DashboardPage() {
   const scoreRing  = score >= 75 ? "border-green-500/40" : score >= 50 ? "border-accent/40" : "border-border";
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-8 pb-24 space-y-6 animate-fade-in">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-24 space-y-4 sm:space-y-6 animate-fade-in">
 
       {/* ── Fetch failure banner — distinguishes "backend is having trouble" from
           "you genuinely have no data yet" instead of silently looking the same ── */}
       {failedQueries.size > 0 && (
-        <div className="flex items-start gap-2.5 px-4 py-3 rounded-[8px] border border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-400 text-sm">
+        <div className="flex items-start gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 rounded-[8px] border border-brand-500/20 bg-brand-500/5 text-brand-700 dark:text-brand-400 text-xs sm:text-sm">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
           <span>
             Some data couldn't load right now ({Array.from(failedQueries).join(", ")}) — this section may look empty because of a connection issue, not because there's nothing there. Try refreshing in a moment.
@@ -258,7 +258,7 @@ export default function DashboardPage() {
           <h1 className="font-sans text-2xl md:text-3xl lg:text-4xl font-black tracking-tight">
             Command Centre, <span className="text-accent">{firstName}.</span>
           </h1>
-          <p className="text-muted-foreground text-sm mt-1 hidden sm:block">Your readiness diagnostics, agents, and advisor network — in one view.</p>
+          <p className="text-muted-foreground text-xs sm:text-sm mt-1">Your readiness diagnostics, agents, and advisor network — in one view.</p>
         </div>
         
         <div className="flex flex-col sm:items-end gap-2 shrink-0">
@@ -270,7 +270,7 @@ export default function DashboardPage() {
           <Button
             variant="outline"
             size="sm"
-            className="gap-2 h-9 text-xs font-bold"
+            className="gap-2 h-9 text-xs font-bold w-full sm:w-auto"
             onClick={openFeaturesPicker}
             data-tour="add-features-button"
           >
@@ -278,23 +278,23 @@ export default function DashboardPage() {
           </Button>
 
           {/* Accelerator Portal Dropdown Selector */}
-          <div className="relative z-40" ref={portalRef}>
+          <div className="relative z-40 w-full sm:w-auto" ref={portalRef}>
             <button
               onClick={() => setPortalOpen(!portalOpen)}
               className={cn(
-                "flex items-center gap-2.5 px-4 py-2 rounded-[8px] border transition-all text-xs font-bold shadow-sm",
+                "flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto px-4 py-2 rounded-[8px] border transition-all text-xs font-bold shadow-sm",
                 portalOpen
                   ? "bg-secondary border-primary text-foreground"
                   : "bg-card hover:bg-secondary/40 border-border/60 text-muted-foreground hover:text-foreground"
               )}
             >
               <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span>{cohortData ? cohortData.cohort_name : "Accelerator Portal"}</span>
-              <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200", portalOpen && "rotate-180")} />
+              <span className="truncate">{cohortData ? cohortData.cohort_name : "Accelerator Portal"}</span>
+              <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ml-auto sm:ml-0", portalOpen && "rotate-180")} />
             </button>
 
             {portalOpen && (
-              <div className="absolute right-0 mt-2 w-72 p-4 rounded-[12px] bg-card border-2 border-border/70 shadow-2xl space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="absolute right-0 mt-2 w-full sm:w-72 p-4 rounded-[12px] bg-card border-2 border-border/70 shadow-2xl space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
                 {cohortData ? (
                   <>
                     <div className="space-y-1">
@@ -348,7 +348,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Top metric strip ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
         {[
           { label: "Readiness Index",  val: score > 0 ? Math.round(score) : "—", sub: scoreLabel,        col: scoreColor,        action: () => navigate("/agent0") },
           { label: "Reports Completed",val: reports.length,                        sub: "DNA assessments", col: "text-foreground",  action: () => navigate("/agent0") },
@@ -357,11 +357,11 @@ export default function DashboardPage() {
           <Card
             key={card.label}
             onClick={card.action}
-            className="p-5 cursor-pointer hover:border-accent/30 hover:shadow-none transition-all group"
+            className="p-3.5 sm:p-5 cursor-pointer hover:border-accent/30 hover:shadow-none transition-all group"
           >
-            <p className={cn("text-3xl font-black tracking-tight mb-1", card.col)}>{card.val}</p>
-            <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors">{card.label}</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">{card.sub}</p>
+            <p className={cn("text-2xl sm:text-3xl font-black tracking-tight mb-1", card.col)}>{card.val}</p>
+            <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">{card.label}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{card.sub}</p>
           </Card>
         ))}
 
@@ -369,32 +369,32 @@ export default function DashboardPage() {
         <Card
           onClick={() => setCreditsOpen(o => !o)}
           className={cn(
-            "p-5 cursor-pointer hover:shadow-none transition-all group border-2",
+            "p-3.5 sm:p-5 cursor-pointer hover:shadow-none transition-all group border-2",
             creditsOpen ? "border-primary/50 bg-primary/5" : "border-border hover:border-primary/30"
           )}
         >
           <div className="flex items-start justify-between">
-            <p className="text-3xl font-black tracking-tight mb-1 text-accent tabular-nums">
+            <p className="text-2xl sm:text-3xl font-black tracking-tight mb-1 text-accent tabular-nums">
               {creditBalance.toLocaleString()}
             </p>
             <div className={cn(
-              "h-5 w-5 rounded-full flex items-center justify-center transition-all mt-0.5",
+              "h-5 w-5 rounded-full flex items-center justify-center transition-all mt-0.5 shrink-0",
               creditsOpen ? "bg-primary/20 rotate-180" : "bg-muted"
             )}>
               <ChevronDown className="h-3 w-3 text-muted-foreground" />
             </div>
           </div>
-          <div className="flex items-center justify-between mt-1">
+          <div className="flex items-center justify-between mt-1 gap-1">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors">VPCredits</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                {creditsOpen ? "Click to collapse" : "Click to manage"}
+              <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">VPCredits</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                {creditsOpen ? "Collapse" : "Manage"}
               </p>
             </div>
             {myCohortDashboard && (
-              <Badge variant="outline" className="text-[9px] font-bold text-primary border-primary/20 bg-primary/5 flex items-center gap-1 shrink-0">
+              <Badge variant="outline" className="text-[9px] font-bold text-primary border-primary/20 bg-primary/5 flex items-center gap-1 shrink-0 px-1.5 py-0.5">
                 <Shield className="h-2.5 w-2.5" />
-                <span>Pool: {myCohortDashboard.credit_pool - myCohortDashboard.my_credits_consumed}</span>
+                <span className="hidden sm:inline">Pool: </span><span>{myCohortDashboard.credit_pool - myCohortDashboard.my_credits_consumed}</span>
               </Badge>
             )}
           </div>
@@ -403,12 +403,12 @@ export default function DashboardPage() {
 
       {/* ── Credits Centre (inline, below metric strip) ───────────────────── */}
       {creditsOpen && (
-        <div className="rounded-[8px] border border-primary/20 bg-gradient-to-br from-primary/[0.03] to-transparent p-6 space-y-6 animate-fade-in">
+        <div className="rounded-[8px] border border-primary/20 bg-gradient-to-br from-primary/[0.03] to-transparent p-3.5 sm:p-6 space-y-4 sm:space-y-6 animate-fade-in">
 
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-[8px] bg-primary/10 flex items-center justify-center">
+              <div className="h-9 w-9 rounded-[8px] bg-primary/10 flex items-center justify-center shrink-0">
                 <Coins className="h-4 w-4 text-primary" />
               </div>
               <div>
@@ -416,9 +416,9 @@ export default function DashboardPage() {
                 <p className="text-[11px] text-muted-foreground">One unified currency · Claude, Gemini & GPT</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="text-2xl font-black text-primary tabular-nums">{creditBalance.toLocaleString()}</p>
+            <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
+              <div className="text-left sm:text-right">
+                <p className="text-xl sm:text-2xl font-black text-primary tabular-nums">{creditBalance.toLocaleString()}</p>
                 <p className="text-[10px] text-muted-foreground">credits remaining · {lifetimeSpent} used lifetime</p>
               </div>
               <button onClick={() => navigate("/credits")} className="text-[11px] text-accent hover:underline underline-offset-2 shrink-0">
@@ -429,9 +429,9 @@ export default function DashboardPage() {
 
           {/* How it works + AI providers */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card className="p-4 bg-gradient-to-br from-amber-500/5 to-transparent border-amber-500/20">
+            <Card className="p-4 bg-gradient-to-br from-brand-500/5 to-transparent border-brand-500/20">
               <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <Sparkles className="h-3.5 w-3.5 text-brand-500" />
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">How VPCredits Work</p>
               </div>
               <ul className="space-y-1.5 text-xs text-muted-foreground">
@@ -442,7 +442,7 @@ export default function DashboardPage() {
                   "Prompts library is free — credits only for live AI sessions",
                 ].map(line => (
                   <li key={line} className="flex gap-2 items-start">
-                    <span className="text-amber-500 font-bold shrink-0">→</span>{line}
+                    <span className="text-brand-500 font-bold shrink-0">→</span>{line}
                   </li>
                 ))}
               </ul>
@@ -469,7 +469,7 @@ export default function DashboardPage() {
           {/* Feature pricing */}
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Feature Pricing</p>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               {FEATURE_COSTS.map(item => (
                 <div key={item.feature} className="flex items-center justify-between p-3 rounded-[8px] border bg-card hover:bg-muted/30 transition-colors gap-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -495,11 +495,11 @@ export default function DashboardPage() {
               <p className="text-[10px] text-muted-foreground">Secure checkout via Paystack · No recurring charges</p>
             </div>
             {packs.length === 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 {[1,2,3,4].map(i => <Card key={i} className="p-5 animate-pulse h-36" />)}
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 {packs.map((pack: any) => (
                   <Card
                     key={pack.id}
@@ -727,7 +727,7 @@ export default function DashboardPage() {
               </div>
               <Badge variant="outline" className="text-[10px]">6 Agents</Badge>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {AGENTS.map(a => (
                 <button
                   key={a.id}
@@ -737,7 +737,7 @@ export default function DashboardPage() {
                   <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", a.bg)}>
                     <a.icon className={cn("h-4 w-4", a.col)} />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold leading-tight group-hover:text-accent transition-colors truncate">{a.label}</p>
                     <p className="text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">{a.sub}</p>
                   </div>
@@ -777,8 +777,8 @@ export default function DashboardPage() {
                   const raw = dims[d.key];
                   const val = typeof raw === "number" ? Math.round(raw) : null;
                   return (
-                    <div key={d.key} className="flex items-center gap-3">
-                      <span className="text-[11px] text-muted-foreground w-36 shrink-0">{d.label}</span>
+                    <div key={d.key} className="flex items-center gap-2 sm:gap-3">
+                      <span className="text-[11px] text-muted-foreground w-24 sm:w-36 shrink-0 truncate">{d.label}</span>
                       <div className="flex-1"><ScoreBar value={val ?? 0} color={d.color} /></div>
                       <span className={cn("text-[11px] font-bold w-7 text-right shrink-0",
                         val === null ? "text-muted-foreground" : val >= 70 ? "text-green-500" : val >= 50 ? "text-accent" : "text-red-500")}>
@@ -922,7 +922,7 @@ export default function DashboardPage() {
                   href: "/runway",
                   cta: "Open Toolbox",
                   icon: PieChart,
-                  col: "text-amber-500 bg-amber-500/10",
+                  col: "text-brand-500 bg-brand-500/10",
                 },
                 {
                   id: "sim",

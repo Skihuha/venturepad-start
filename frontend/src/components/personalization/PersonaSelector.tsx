@@ -34,7 +34,7 @@ const PERSONAS: PersonaOption[] = [
     description: "Individual HNW investor writing $10K–$500K checks, often sector agnostic.",
     lookingFor: ["Founder story", "Execution speed", "Early traction", "Warm intro"],
     icon: Users,
-    color: "text-amber-500",
+    color: "text-brand-500",
   },
   {
     id: "DFI",

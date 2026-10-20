@@ -103,12 +103,12 @@ const VERDICT = {
   },
   concern: {
     label: "Concern",
-    pill: "bg-amber-500",
-    badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
-    border: "border-amber-500/40",
-    bg: "bg-amber-500/5",
+    pill: "bg-brand-500",
+    badge: "bg-brand-500/10 text-brand-700 dark:text-brand-400 border-brand-500/30",
+    border: "border-brand-500/40",
+    bg: "bg-brand-500/5",
     icon: AlertTriangle,
-    iconColor: "text-amber-500",
+    iconColor: "text-brand-500",
   },
   fail: {
     label: "Fail",
@@ -145,9 +145,9 @@ const BRUTAL_STEPS = [
   {
     key: "what_youre_avoiding" as keyof BrutalCheck,
     icon: AlertTriangle,
-    color: "text-amber-500",
-    bg: "bg-amber-500/10",
-    border: "border-amber-500/20",
+    color: "text-brand-500",
+    bg: "bg-brand-500/10",
+    border: "border-brand-500/20",
     label: "What you're avoiding",
     subtitle: "and what it's costing you",
   },
@@ -543,14 +543,14 @@ export default function DeckReviewPage() {
 
         {/* ── Credits exhausted banner ───────────────────────────────────── */}
         {creditsExhausted && (
-          <div className="flex items-start gap-3 px-5 py-3 rounded-[8px] bg-amber-500/10 border border-amber-500/30">
-            <span className="text-amber-500 text-base mt-0.5 shrink-0">⚠</span>
+          <div className="flex items-start gap-3 px-5 py-3 rounded-[8px] bg-brand-500/10 border border-brand-500/30">
+            <span className="text-brand-500 text-base mt-0.5 shrink-0">⚠</span>
             <div className="text-sm">
-              <span className="font-semibold text-amber-700 dark:text-amber-300">Anthropic API credits exhausted</span>
-              <span className="text-amber-600 dark:text-amber-400">
+              <span className="font-semibold text-brand-700 dark:text-brand-300">Anthropic API credits exhausted</span>
+              <span className="text-brand-600 dark:text-brand-400">
                 {" "}— AI analysis unavailable. Restart backend after topping up credits, then re-upload.{" "}
                 <a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer"
-                  className="underline font-medium hover:text-amber-900 dark:hover:text-amber-100">
+                  className="underline font-medium hover:text-brand-900 dark:hover:text-brand-100">
                   console.anthropic.com
                 </a>
               </span>
@@ -579,8 +579,8 @@ export default function DeckReviewPage() {
                   <span className="text-emerald-600 dark:text-emerald-400">{passCount}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  <span className="text-amber-600 dark:text-amber-400">{concernCount}</span>
+                  <span className="h-2 w-2 rounded-full bg-brand-500" />
+                  <span className="text-brand-600 dark:text-brand-400">{concernCount}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-rose-500" />
@@ -592,7 +592,7 @@ export default function DeckReviewPage() {
               <div className="text-right flex flex-col items-end gap-1">
                 <div className={`text-2xl font-black leading-none ${
                   analysis.overall_score >= 70 ? "text-emerald-500" :
-                  analysis.overall_score >= 50 ? "text-amber-500" : "text-rose-500"
+                  analysis.overall_score >= 50 ? "text-brand-500" : "text-rose-500"
                 }`}>{Math.round(analysis.overall_score)}</div>
                 <div className="text-xs text-muted-foreground">/ 100</div>
                 {analysis.score_history?.delta_vs_last_deck != null && (
@@ -636,12 +636,12 @@ export default function DeckReviewPage() {
               <div className={`flex items-center gap-3 px-5 py-3.5 rounded-[8px] border-2 transition-all ${
                 analysis.deck_summary.fundability === "pass" ? "border-emerald-500/40 bg-emerald-500/5" :
                 analysis.deck_summary.fundability === "fail" ? "border-rose-500/40 bg-rose-500/5" :
-                "border-amber-500/40 bg-amber-500/5"
+                "border-brand-500/40 bg-brand-500/5"
               }`}>
                 <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 text-sm font-black ${
                   analysis.deck_summary.fundability === "pass" ? "bg-emerald-500 text-white" :
                   analysis.deck_summary.fundability === "fail" ? "bg-rose-500 text-white" :
-                  "bg-amber-500 text-white"
+                  "bg-brand-500 text-white"
                 }`}>
                   {Math.round(analysis.overall_score)}
                 </div>
@@ -651,7 +651,7 @@ export default function DeckReviewPage() {
                     <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                       analysis.deck_summary.fundability === "pass" ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400" :
                       analysis.deck_summary.fundability === "fail" ? "bg-rose-500/20 text-rose-700 dark:text-rose-400" :
-                      "bg-amber-500/20 text-amber-700 dark:text-amber-400"
+                      "bg-brand-500/20 text-brand-700 dark:text-brand-400"
                     }`}>{analysis.deck_summary.fundability}</span>
                   </div>
                   <p className="text-xs text-muted-foreground truncate mt-0.5">
@@ -704,7 +704,7 @@ export default function DeckReviewPage() {
                 <div className="space-y-1.5">
                   {[
                     { label: "Pass", count: passCount, color: "text-emerald-500" },
-                    { label: "Concern", count: concernCount, color: "text-amber-500" },
+                    { label: "Concern", count: concernCount, color: "text-brand-500" },
                     { label: "Fail", count: failCount, color: "text-rose-500" },
                   ].map(r => (
                     <div key={r.label} className="flex justify-between text-xs">
@@ -1053,13 +1053,13 @@ export default function DeckReviewPage() {
                 )}
 
                 {/* ── AI REBUILT SLIDE ─────────────────────────────────── */}
-                <Card className="overflow-hidden border-2 border-amber-400/40">
-                  <div className="px-5 py-3.5 border-b bg-gradient-to-r from-amber-500/10 to-yellow-500/5 flex items-center gap-2.5">
-                    <div className="h-8 w-8 rounded-lg bg-amber-500/20 flex items-center justify-center">
-                      <PenLine className="h-4 w-4 text-amber-600" />
+                <Card className="overflow-hidden border-2 border-brand-400/40">
+                  <div className="px-5 py-3.5 border-b bg-gradient-to-r from-brand-500/10 to-yellow-500/5 flex items-center gap-2.5">
+                    <div className="h-8 w-8 rounded-lg bg-brand-500/20 flex items-center justify-center">
+                      <PenLine className="h-4 w-4 text-brand-600" />
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-bold text-sm text-amber-700 dark:text-amber-400 leading-tight">AI Rebuilt Slide</h3>
+                      <h3 className="font-bold text-sm text-brand-700 dark:text-brand-400 leading-tight">AI Rebuilt Slide</h3>
                       <p className="text-[10px] text-muted-foreground">What this slide should look like</p>
                     </div>
                     <Button
@@ -1067,7 +1067,7 @@ export default function DeckReviewPage() {
                       variant="outline"
                       onClick={handleRequestRewrite}
                       disabled={rewriteLoading}
-                      className="h-7 text-xs border-amber-400/40 text-amber-700 hover:bg-amber-500/10 gap-1.5 shrink-0"
+                      className="h-7 text-xs border-brand-400/40 text-brand-700 hover:bg-brand-500/10 gap-1.5 shrink-0"
                     >
                       {rewriteLoading ? (
                         <><Loader2 className="h-3 w-3 animate-spin" /> Rebuilding…</>
@@ -1079,7 +1079,7 @@ export default function DeckReviewPage() {
 
                   {rebuildContent ? (
                     <div className="p-5">
-                      <div className="text-3xl leading-none text-amber-400/30 font-serif mb-1 select-none">"</div>
+                      <div className="text-3xl leading-none text-brand-400/30 font-serif mb-1 select-none">"</div>
                       <p className="text-sm leading-relaxed whitespace-pre-line pl-1 text-foreground/85">
                         {rebuildContent}
                       </p>
@@ -1097,13 +1097,13 @@ export default function DeckReviewPage() {
                             value={rewriteInstructions}
                             onChange={e => setRewriteInstructions(e.target.value)}
                             placeholder="Optional: specific instructions (e.g. 'focus on traction metrics, keep it under 5 bullets')"
-                            className="w-full text-xs p-3 rounded-lg border bg-muted/30 resize-none min-h-[72px] focus:outline-none focus:ring-1 focus:ring-amber-400/60 placeholder:text-muted-foreground/50"
+                            className="w-full text-xs p-3 rounded-lg border bg-muted/30 resize-none min-h-[72px] focus:outline-none focus:ring-1 focus:ring-brand-400/60 placeholder:text-muted-foreground/50"
                           />
                           <Button
                             size="sm"
                             onClick={handleRequestRewrite}
                             disabled={rewriteLoading}
-                            className="w-full gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+                            className="w-full gap-2 bg-brand-500 hover:bg-brand-600 text-white"
                           >
                             {rewriteLoading ? (
                               <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Rebuilding slide…</>

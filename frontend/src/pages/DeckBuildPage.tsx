@@ -158,8 +158,8 @@ const TEMPLATES: Template[] = [
     bestFor: ["SaaS", "B2B tools", "Product-led growth"],
     structure: ["Before State", "Product Tour", "Key Features", "Why It Wins", "Market", "Business Model", "Traction", "Team", "Ask"],
     icon: Monitor,
-    gradient: "from-amber-500 to-orange-600",
-    accent: "border-amber-500/40 bg-amber-500/5",
+    gradient: "from-brand-500 to-orange-600",
+    accent: "border-brand-500/40 bg-brand-500/5",
     founderTypes: ["for_profit"],
   },
 ];
@@ -779,7 +779,7 @@ export default function DeckBuildPage() {
           {/* Optional extras */}
           <details className="group">
             <summary className="text-sm font-semibold cursor-pointer flex items-center gap-2 select-none hover:text-primary transition-colors">
-              <Zap className="h-4 w-4 text-amber-500" />
+              <Zap className="h-4 w-4 text-brand-500" />
               Add more context (optional — improves output quality)
               <ChevronRight className="h-4 w-4 ml-auto group-open:rotate-90 transition-transform" />
             </summary>
@@ -910,11 +910,11 @@ export default function DeckBuildPage() {
   return (
     <div className="flex flex-col h-full animate-fade-in">
       {isCreditsTemplate && (
-        <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5 flex items-center gap-3">
-          <span className="text-amber-600 dark:text-amber-400 text-sm">⚠</span>
-          <p className="text-sm text-amber-700 dark:text-amber-300 flex-1">
+        <div className="bg-brand-500/10 border-b border-brand-500/30 px-6 py-2.5 flex items-center gap-3">
+          <span className="text-brand-600 dark:text-brand-400 text-sm">⚠</span>
+          <p className="text-sm text-brand-700 dark:text-brand-300 flex-1">
             <span className="font-semibold">API credits exhausted</span> — This deck was filled from your form as a starting point.
-            {" "}<a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:text-amber-900 dark:hover:text-amber-100">Add Anthropic credits</a>{" "}
+            {" "}<a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:text-brand-900 dark:hover:text-brand-100">Add Anthropic credits</a>{" "}
             then run Build again for a full AI draft.
           </p>
         </div>
@@ -1117,8 +1117,8 @@ export default function DeckBuildPage() {
 
                   {/* Slide job */}
                   {slide.slide_job && (
-                    <div className="mt-4 p-3 rounded-lg bg-amber-500/5 border border-amber-500/20">
-                      <p className="text-xs text-amber-700 dark:text-amber-400 font-medium mb-0.5">Investor goal for this slide</p>
+                    <div className="mt-4 p-3 rounded-lg bg-brand-500/5 border border-brand-500/20">
+                      <p className="text-xs text-brand-700 dark:text-brand-400 font-medium mb-0.5">Investor goal for this slide</p>
                       <p className="text-xs text-foreground/70">{slide.slide_job}</p>
                     </div>
                   )}

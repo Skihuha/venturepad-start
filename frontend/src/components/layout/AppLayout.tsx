@@ -197,7 +197,7 @@ function AgentsDropdown({
         {/* Must match EXACTLY the same structure as regular nav <Link> items */}
         <button
           className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none tour-journey-pulse",
+            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none tour-journey-pulse",
             isSidebar
               ? cn(
                   "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
@@ -266,7 +266,7 @@ function AgentsDropdown({
 
 // ── Toolbox Dropdown ───────────────────────────────────────────────────────
 const toolboxItems = [
-  { label: "Runway Calculator", href: "/toolbox?tab=runway",   icon: TrendingDown, description: "Cash survival & burn projection",          color: "text-amber-500" },
+  { label: "Runway Calculator", href: "/toolbox?tab=runway",   icon: TrendingDown, description: "Cash survival & burn projection",          color: "text-brand-500" },
   { label: "Dilution Sim",      href: "/toolbox?tab=dilution", icon: PieChart,     description: "Equity split & round impact",              color: "text-blue-500" },
   { label: "SAFE Calculator",   href: "/toolbox?tab=safe",     icon: Scale,        description: "Model SAFE note conversion & ownership",   color: "text-primary" },
   { label: "Loan Calculator",   href: "/toolbox?tab=loan",     icon: Landmark,     description: "Amortisation schedule & interest cost",    color: "text-red-500" },
@@ -281,7 +281,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
       <DropdownMenuTrigger asChild>
         <button
           className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none",
+            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none",
             isSidebar
               ? cn(
                   "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
@@ -458,7 +458,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           to={item.href}
           data-tour={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
           className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-3 py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
+            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
             isSidebar
               ? cn(
                   "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
@@ -578,36 +578,36 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <SidebarInset className="flex flex-col flex-1 min-w-0 bg-transparent">
             {/* ── SECTION: Top Bar Render ─────────────────────────────────────── */}
             <header
-              className="sticky top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-4 border-b border-border/40"
+              className="sticky top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-3 sm:px-4 border-b border-border/40"
               style={{
                 background:   "hsl(var(--background) / 0.8)",
                 backdropFilter: "blur(12px)",
                 WebkitBackdropFilter: "blur(12px)",
               }}
             >
-              <div className="flex items-center gap-4">
-                {layout === "sidebar" && user && <SidebarTrigger className="h-9 w-9 bg-secondary/50 rounded-lg hover:bg-accent/10 hover:text-accent" />}
-                <Link to="/dashboard" className={cn("hover:opacity-80 transition-opacity", layout === "sidebar" ? "md:hidden" : "")}>
+              <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                {layout === "sidebar" && user && <SidebarTrigger className="h-9 w-9 bg-secondary/50 rounded-lg hover:bg-accent/10 hover:text-accent shrink-0" />}
+                <Link to="/dashboard" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0", layout === "sidebar" ? "md:hidden" : "")}>
                   <VenturePrepLogo size="md" />
                 </Link>
               </div>
 
               {/* Right actions */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {/* Tutorials button — re-fires GlobalTour */}
                 <button
                   onClick={handleRestartTour}
-                  className="h-9 px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
+                  className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
                   title="Replay platform walkthrough"
                 >
-                  <BookOpen className="h-3.5 w-3.5" />
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
                   <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
                 </button>
 
                 {/* Theme toggle — cycles all 5 themes */}
                 <button
                   onClick={toggleTheme}
-                  className="h-9 px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
+                  className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
                   title={`Theme: ${THEME_LABELS[theme]} — click to cycle`}
                 >
                   {theme === "light" ? <Sun className="h-3.5 w-3.5" />
@@ -631,7 +631,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
                 <button
                   onClick={handleLogout}
-                  className="h-9 w-9 rounded-[8px] flex items-center justify-center text-xs font-bold border border-border bg-secondary/30 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all md:hidden"
+                  className="h-9 w-9 rounded-[8px] flex items-center justify-center text-xs font-bold border border-border bg-secondary/30 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all md:hidden shrink-0"
                 >
                   {user?.full_name?.[0]?.toUpperCase() || "U"}
                 </button>
@@ -640,27 +640,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
             {/* ── Context Status Bar (Founder Only) ── */}
             {user?.role === "founder" && location.pathname !== "/project" && (
-              <div className="px-4 md:px-6 pt-3">
-                <div className="flex items-center gap-2 md:gap-3 px-3 py-2 rounded-[8px] bg-accent/5 border border-accent/10 group cursor-pointer hover:bg-accent/10 transition-all" onClick={() => navigate("/project")}>
+              <div className="px-3 sm:px-4 md:px-6 pt-3">
+                <div className="flex items-center gap-2 md:gap-3 px-3 py-2 rounded-[8px] bg-accent/5 border border-accent/10 group cursor-pointer hover:bg-accent/10 transition-all overflow-hidden" onClick={() => navigate("/project")}>
                    <Database className="h-3.5 w-3.5 text-accent animate-pulse shrink-0" />
                    <span className="text-[10px] font-black uppercase tracking-widest text-accent/80 shrink-0 hidden sm:block">Context Active</span>
                    <div className="h-1 w-1 rounded-full bg-accent/40 hidden sm:block" />
-                   <span className="text-[10px] font-medium text-muted-foreground truncate">Agents grounded in your Vault identity.</span>
-                   <ChevronRight className="h-3 w-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                   <span className="text-[10px] sm:text-xs font-medium text-muted-foreground truncate">Agents grounded in your Vault identity.</span>
+                   <ChevronRight className="h-3 w-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hidden sm:block" />
                 </div>
               </div>
             )}
 
             {/* ── SECTION: Page Content & Pill Nav Render ─────────────────────── */}
-            <main className={cn("flex-1 overflow-x-hidden relative z-10", layout === "pill" ? "pb-32" : "pb-12")}>
-              <div className="px-4 md:px-8 py-4 md:py-6 relative">
+            <main className={cn("flex-1 overflow-x-hidden relative z-10 w-full min-w-0", layout === "pill" ? "pb-28 sm:pb-32" : "pb-12")}>
+              <div className="px-3 sm:px-4 md:px-8 py-3 sm:py-4 md:py-6 relative max-w-full">
                  {children}
               </div>
             </main>
 
             {/* ── Pill Layout ── */}
             {layout === "pill" && user && (
-              <div className="pill-nav-wrap fixed bottom-4 left-0 right-0 z-50 flex justify-center px-3 pointer-events-none" style={{ bottom: "max(16px, env(safe-area-inset-bottom, 16px))" }}>
+              <div className="pill-nav-wrap fixed bottom-2 sm:bottom-4 left-0 right-0 z-50 flex justify-center px-2 sm:px-3 pointer-events-none" style={{ bottom: "max(12px, env(safe-area-inset-bottom, 12px))" }}>
                 {navCollapsed ? (
                   <button
                     onClick={() => setNavCollapsed(false)}
@@ -679,7 +679,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </button>
                 ) : (
                   <nav
-                    className="pointer-events-auto pill-nav-scroll flex items-center gap-0.5 px-2 py-2 animate-in fade-in slide-in-from-bottom-3"
+                    className="pointer-events-auto pill-nav-scroll flex items-center gap-0.5 px-2 py-1.5 sm:py-2 animate-in fade-in slide-in-from-bottom-3 touch-pan-x"
                     style={{
                       background:   theme === "dark"
                         ? "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)"
@@ -692,7 +692,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         ? "0 16px 48px rgba(0,0,0,0.6), 0 0 0 1px hsl(46 91% 53% / 0.08)"
                         : "0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px hsl(46 91% 53% / 0.06)",
                       overflowX:    "auto",
-                      maxWidth:     "calc(100vw - 24px)",
+                      maxWidth:     "calc(100vw - 16px)",
                     }}
                   >
                     {renderNavItems(false)}
@@ -701,7 +701,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <button
                       onClick={() => setNavCollapsed(true)}
                       className={cn(
-                        "flex flex-col items-center justify-center gap-[3px] px-3.5 py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none hover:bg-red-500/10 group"
+                        "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none hover:bg-red-500/10 group"
                       )}
                       title="Collapse Navigation"
                     >

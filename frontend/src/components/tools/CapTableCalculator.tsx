@@ -151,8 +151,8 @@ export function CapTableCalculator() {
      verdictTitle = "CRITICAL DANGER: Loss of Control";
      verdictText = `You only own ${pct(founderPct)}. You have lost board control and most of the financial upside. At this level, VCs consider founders "demotivated" and might try to replace you.`;
   } else if (founderPct < 50) {
-     verdictColor = "bg-amber-500/10 border-amber-500/30";
-     verdictIcon = <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />;
+     verdictColor = "bg-brand-500/10 border-brand-500/30";
+     verdictIcon = <AlertCircle className="h-5 w-5 text-brand-500 shrink-0 mt-0.5" />;
      verdictTitle = "CAUTION: Low Founder Equity";
      verdictText = `You own ${pct(founderPct)}. This is low if you are pre-Series B. You are at high risk of becoming a minority shareholder in your own company in the next round.`;
   }

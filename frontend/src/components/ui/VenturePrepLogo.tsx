@@ -1,9 +1,7 @@
 /**
  * VenturePrepLogo
  *
- * Antigravity Design System:
- *   "Venture"  — Inter bold, Navy (#0F1419) / Off-white dark mode
- *   "prep"     — Inter bold, Institutional Yellow (#F5B942)
+ * Renders the VenturePrep brand image logo (with giraffe).
  *
  * Usage:
  *   <VenturePrepLogo />              — default size
@@ -11,48 +9,29 @@
  *   <VenturePrepLogo size="sm" />    — smaller (compact bars)
  */
 
+import { cn } from "@/lib/utils";
+
 interface Props {
   /** "sm" | "md" (default) | "lg" */
   size?: "sm" | "md" | "lg";
   className?: string;
 }
 
-const SIZE_MAP = {
-  sm: { venture: "1.1rem",  prep: "1.0rem",  gap: "0px"  },
-  md: { venture: "1.35rem", prep: "1.25rem", gap: "0px"  },
-  lg: { venture: "1.75rem", prep: "1.6rem",  gap: "0px"  },
+const HEIGHT_CLASSES = {
+  sm: "h-7 sm:h-8",
+  md: "h-8 sm:h-10 md:h-11",
+  lg: "h-10 sm:h-12 md:h-14",
 };
 
 export function VenturePrepLogo({ size = "md", className = "" }: Props) {
-  const s = SIZE_MAP[size];
+  const heightClass = HEIGHT_CLASSES[size];
 
   return (
-    <span
-      className={`inline-flex items-baseline select-none ${className}`}
-      style={{ gap: s.gap }}
+    <img
+      src="/ventureprep-logo.png"
+      alt="VenturePrep"
       aria-label="VenturePrep"
-    >
-      <span
-        className="text-[#0F1419] dark:text-[#F9FAFB] font-bold tracking-tight"
-        style={{
-          fontFamily: '"Inter", "Inter var", system-ui, sans-serif',
-          fontSize:   s.venture,
-          lineHeight: 1,
-        }}
-      >
-        Venture
-      </span>
-      <span
-        className="font-bold tracking-tight"
-        style={{
-          fontFamily: '"Inter", "Inter var", system-ui, sans-serif',
-          fontSize:   s.prep,
-          lineHeight: 1,
-          color:      "#F5B942",
-        }}
-      >
-        prep
-      </span>
-    </span>
+      className={cn("w-auto object-contain select-none shrink-0", heightClass, className)}
+    />
   );
 }

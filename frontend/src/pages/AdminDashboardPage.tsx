@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: "bg-amber-500/10 text-amber-600 border-amber-200",
+  pending: "bg-brand-500/10 text-brand-600 border-brand-200",
   approved: "bg-green-500/10 text-green-600 border-green-200",
   rejected: "bg-red-500/10 text-red-600 border-red-200",
   founder: "bg-blue-500/10 text-blue-600 border-blue-200",
@@ -51,8 +51,8 @@ function EngineStatus({ status }: { status: "healthy" | "warning" | "critical" }
     </span>
   );
   if (status === "warning") return (
-    <span className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-      <span className="h-2 w-2 rounded-full bg-amber-500" /> Warning
+    <span className="flex items-center gap-1.5 text-xs font-bold text-brand-600 dark:text-brand-400">
+      <span className="h-2 w-2 rounded-full bg-brand-500" /> Warning
     </span>
   );
   return (
@@ -83,7 +83,7 @@ function EngineCard({ engine }: { engine: any }) {
   const borderColor = engine.status === "critical"
     ? "border-red-400/40 bg-red-50/30 dark:bg-red-950/10"
     : engine.status === "warning"
-    ? "border-amber-400/40 bg-amber-50/30 dark:bg-amber-950/10"
+    ? "border-brand-400/40 bg-brand-50/30 dark:bg-brand-950/10"
     : "border-border";
 
   return (
@@ -93,7 +93,7 @@ function EngineCard({ engine }: { engine: any }) {
           <div className={cn(
             "h-9 w-9 rounded-[8px] flex items-center justify-center shrink-0",
             engine.status === "critical" ? "bg-red-500/10 text-red-600"
-            : engine.status === "warning" ? "bg-amber-500/10 text-amber-600"
+            : engine.status === "warning" ? "bg-brand-500/10 text-brand-600"
             : "bg-primary/10 text-primary"
           )}>
             <Icon className="h-4 w-4" />
@@ -122,7 +122,7 @@ function EngineCard({ engine }: { engine: any }) {
 
       {/* Action if not healthy */}
       {engine.status !== "healthy" && (
-        <div className="mt-3 flex items-start gap-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300">
+        <div className="mt-3 flex items-start gap-2 p-2.5 rounded-lg bg-brand-500/10 border border-brand-500/20 text-xs text-brand-800 dark:text-brand-300">
           <ArrowRight className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           <span>{engine.action}</span>
         </div>
@@ -194,7 +194,7 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
   return (
     <Card className={cn(
       "p-5 border transition-all",
-      app.status === "pending" ? "border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/10" : "border-border"
+      app.status === "pending" ? "border-brand-200/60 bg-brand-50/30 dark:bg-brand-950/10" : "border-border"
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -340,7 +340,7 @@ function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void })
   return (
     <Card className={cn(
       "p-5 border transition-all",
-      deal.submission_status === "pending_review" ? "border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/10" : "border-border"
+      deal.submission_status === "pending_review" ? "border-brand-200/60 bg-brand-50/30 dark:bg-brand-950/10" : "border-border"
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -471,7 +471,7 @@ function InvestorAppCard({ app, onAction }: { app: any; onAction: () => void }) 
   return (
     <Card className={cn(
       "p-5 border transition-all",
-      app.status === "pending" ? "border-amber-200/60 bg-amber-50/30 dark:bg-amber-950/10" : "border-border"
+      app.status === "pending" ? "border-brand-200/60 bg-brand-50/30 dark:bg-brand-950/10" : "border-border"
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -844,7 +844,7 @@ export default function AdminDashboardPage() {
       label: "Est. LLM Cost",
       value: stats ? `$${((stats.llm_cost_by_module?.decks ?? 0) + (stats.llm_cost_by_module?.simulation ?? 0)).toFixed(2)}` : "—",
       icon: DollarSign,
-      color: "text-amber-500",
+      color: "text-brand-500",
     },
   ];
 
@@ -866,12 +866,12 @@ export default function AdminDashboardPage() {
 
       {/* Alert banners */}
       {pendingApps.length > 0 && (
-        <div className="p-4 rounded-[8px] bg-amber-500/10 border border-amber-300 flex items-center gap-3">
-          <Clock className="h-5 w-5 text-amber-600 shrink-0" />
-          <p className="text-sm font-semibold text-amber-700">
+        <div className="p-4 rounded-[8px] bg-brand-500/10 border border-brand-300 flex items-center gap-3">
+          <Clock className="h-5 w-5 text-brand-600 shrink-0" />
+          <p className="text-sm font-semibold text-brand-700">
             {pendingApps.length} advisor application{pendingApps.length > 1 ? "s" : ""} awaiting your review
           </p>
-          <Button size="sm" variant="outline" className="ml-auto border-amber-300 text-amber-700 hover:bg-amber-50"
+          <Button size="sm" variant="outline" className="ml-auto border-brand-300 text-brand-700 hover:bg-brand-50"
             onClick={() => document.getElementById("advisors-tab")?.click()}>
             Review Now →
           </Button>
@@ -917,7 +917,7 @@ export default function AdminDashboardPage() {
             {(criticalEngines + warningEngines) > 0 && (
               <span className={cn(
                 "h-5 w-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center",
-                criticalEngines > 0 ? "bg-red-500" : "bg-amber-500"
+                criticalEngines > 0 ? "bg-red-500" : "bg-brand-500"
               )}>
                 {criticalEngines + warningEngines}
               </span>
@@ -926,7 +926,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="advisors" id="advisors-tab" className="gap-2 relative">
             Advisor Applications
             {pendingApps.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-[10px] font-bold flex items-center justify-center">
                 {pendingApps.length}
               </span>
             )}
@@ -934,7 +934,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="investor-apps" id="investor-apps-tab" className="gap-2 relative">
             Investor Applications
             {pendingInvestorApps.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-[10px] font-bold flex items-center justify-center">
                 {pendingInvestorApps.length}
               </span>
             )}
@@ -942,7 +942,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="deal-verification" id="deal-verification-tab" className="gap-2 relative">
             Deal Verification
             {pendingDeals.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-[10px] font-bold flex items-center justify-center">
                 {pendingDeals.length}
               </span>
             )}
@@ -986,7 +986,7 @@ export default function AdminDashboardPage() {
                   <span className="text-sm font-semibold">{engines.filter((e: any) => e.status === "healthy").length} healthy</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  <AlertTriangle className="h-4 w-4 text-brand-500" />
                   <span className="text-sm font-semibold">{warningEngines} warning</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1025,7 +1025,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingApps.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-amber-600">⏳ Pending Review ({pendingApps.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600">⏳ Pending Review ({pendingApps.length})</p>
                   {pendingApps.map((app) => (
                     <AdvisorAppCard key={app.id} app={app} onAction={refetchApps} />
                   ))}
@@ -1061,7 +1061,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingInvestorApps.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-amber-600">⏳ Pending Review ({pendingInvestorApps.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600">⏳ Pending Review ({pendingInvestorApps.length})</p>
                   {pendingInvestorApps.map((app) => (
                     <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
                   ))}
@@ -1098,7 +1098,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingDeals.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-amber-600">⏳ Pending Review ({pendingDeals.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600">⏳ Pending Review ({pendingDeals.length})</p>
                   {pendingDeals.map((deal) => (
                     <DealReviewCard key={deal.id} deal={deal} onAction={refetchDealsQueue} />
                   ))}
@@ -1260,13 +1260,13 @@ export default function AdminDashboardPage() {
                       <div key={mod.module}>
                         <div className="flex justify-between text-sm mb-1">
                           <span className="font-medium">{mod.module}</span>
-                          <span className={`font-bold ${mod.success_rate >= 80 ? "text-emerald-600" : mod.success_rate >= 50 ? "text-amber-600" : "text-red-600"}`}>
+                          <span className={`font-bold ${mod.success_rate >= 80 ? "text-emerald-600" : mod.success_rate >= 50 ? "text-brand-600" : "text-red-600"}`}>
                             {mod.success_rate}%
                           </span>
                         </div>
                         <div className="w-full bg-muted rounded-full h-2">
                           <div
-                            className={`h-full rounded-full ${mod.success_rate >= 80 ? "bg-emerald-500" : mod.success_rate >= 50 ? "bg-amber-500" : "bg-red-500"}`}
+                            className={`h-full rounded-full ${mod.success_rate >= 80 ? "bg-emerald-500" : mod.success_rate >= 50 ? "bg-brand-500" : "bg-red-500"}`}
                             style={{ width: `${mod.success_rate}%` }}
                           />
                         </div>
@@ -1737,7 +1737,7 @@ function AdvisorMarketplacePanel() {
         {[
           { label: "Total Advisors", value: s.total_advisors ?? 0, icon: Users, color: "text-blue-500" },
           { label: "Total GMV", value: `$${(s.total_gmv ?? 0).toLocaleString()}`, icon: DollarSign, color: "text-green-500" },
-          { label: "Active in Escrow", value: `$${(s.active_escrow ?? 0).toLocaleString()}`, icon: TrendingUp, color: "text-amber-500" },
+          { label: "Active in Escrow", value: `$${(s.active_escrow ?? 0).toLocaleString()}`, icon: TrendingUp, color: "text-brand-500" },
           { label: "Disputes Open", value: s.disputed_requests ?? 0, icon: AlertTriangle, color: s.disputed_requests > 0 ? "text-red-500" : "text-muted-foreground" },
         ].map((c) => (
           <Card key={c.label} className="p-5">
@@ -1753,7 +1753,7 @@ function AdvisorMarketplacePanel() {
       {/* Status breakdown */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Pending Review", value: s.pending_requests ?? 0, color: "text-amber-600" },
+          { label: "Pending Review", value: s.pending_requests ?? 0, color: "text-brand-600" },
           { label: "Active Jobs", value: s.active_requests ?? 0, color: "text-blue-600" },
           { label: "Completed", value: s.completed_requests ?? 0, color: "text-green-600" },
           { label: "Total Requests", value: s.total_requests ?? 0, color: "text-muted-foreground" },
@@ -1804,9 +1804,9 @@ function AdvisorMarketplacePanel() {
               </div>
               <div className="flex items-center gap-3 text-right">
                 {a.verified && <CheckCircle className="h-4 w-4 text-green-500" />}
-                {a.avg_rating > 0 && <span className="text-xs font-bold text-amber-600">★ {a.avg_rating.toFixed(1)}</span>}
+                {a.avg_rating > 0 && <span className="text-xs font-bold text-brand-600">★ {a.avg_rating.toFixed(1)}</span>}
                 <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full",
-                  a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
+                  a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-700"
                 )}>{a.availability_status}</span>
               </div>
             </div>
@@ -1830,7 +1830,7 @@ function AdvisorMarketplacePanel() {
                   r.status === "completed" ? "bg-green-100 text-green-700 border-green-200" :
                   r.status === "in_progress" ? "bg-purple-100 text-purple-700 border-purple-200" :
                   r.status === "declined" ? "bg-red-100 text-red-700 border-red-200" :
-                  "bg-amber-100 text-amber-700 border-amber-200"
+                  "bg-brand-100 text-brand-700 border-brand-200"
                 )}>{r.status?.replace(/_/g, " ")}</span>
               </div>
             </div>

@@ -200,30 +200,30 @@ export default function CreditsPage() {
           </p>
         </Card>
 
-        <Card className="p-6 bg-gradient-to-br from-amber-500/5 to-transparent border-amber-500/20">
+        <Card className="p-6 bg-gradient-to-br from-brand-500/5 to-transparent border-brand-500/20">
           <div className="flex items-center gap-2 mb-3">
-            <Sparkles className="h-4 w-4 text-amber-500" />
+            <Sparkles className="h-4 w-4 text-brand-500" />
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">How VPCredits Work</p>
           </div>
           <ul className="space-y-2 text-xs text-muted-foreground">
             <li className="flex gap-2 items-start">
-              <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
-              <strong className="text-amber-600 dark:text-amber-400">1 VPCredit ≈ $0.05 USD.</strong> Pay only for what you use, no subscriptions.
+              <span className="text-brand-500 font-bold shrink-0 mt-0.5">→</span>
+              <strong className="text-brand-600 dark:text-brand-400">1 VPCredit ≈ $0.05 USD.</strong> Pay only for what you use, no subscriptions.
             </li>
             <li className="flex gap-2 items-start">
-              <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
+              <span className="text-brand-500 font-bold shrink-0 mt-0.5">→</span>
               One unified currency for Claude, Gemini, and GPT-4o models.
             </li>
             <li className="flex gap-2 items-start">
-              <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
+              <span className="text-brand-500 font-bold shrink-0 mt-0.5">→</span>
               Credits deduct when AI starts processing (not on file upload)
             </li>
             <li className="flex gap-2 items-start">
-              <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
+              <span className="text-brand-500 font-bold shrink-0 mt-0.5">→</span>
               No subscription — buy a pack, use at your own pace, never expire
             </li>
             <li className="flex gap-2 items-start">
-              <span className="text-amber-500 font-bold shrink-0 mt-0.5">→</span>
+              <span className="text-brand-500 font-bold shrink-0 mt-0.5">→</span>
               Prompts library is free — credits only apply to live AI sessions
             </li>
           </ul>

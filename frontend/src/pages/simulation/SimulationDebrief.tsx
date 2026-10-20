@@ -53,9 +53,9 @@ export default function SimulationDebrief({ session, report, onReset }: Simulati
       subtitle: "The questions you dodged and what that evasion is costing you",
       content: report.step3_avoidance_cost || "",
       type: "text" as const,
-      color: "border-amber-500/40 bg-amber-500/5",
-      labelColor: "text-amber-600 dark:text-amber-400",
-      numColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      color: "border-brand-500/40 bg-brand-500/5",
+      labelColor: "text-brand-600 dark:text-brand-400",
+      numColor: "bg-brand-500/10 text-brand-600 dark:text-brand-400",
     },
     {
       num: "04",
@@ -207,7 +207,7 @@ export default function SimulationDebrief({ session, report, onReset }: Simulati
                         report.verbal_forensics.filler_density > 5
                           ? "text-red-500"
                           : report.verbal_forensics.filler_density > 2
-                          ? "text-amber-500"
+                          ? "text-brand-500"
                           : "text-emerald-500"
                       )}
                     >
@@ -227,7 +227,7 @@ export default function SimulationDebrief({ session, report, onReset }: Simulati
                         report.verbal_forensics.hedge_count > 6
                           ? "text-red-500"
                           : report.verbal_forensics.hedge_count > 3
-                          ? "text-amber-500"
+                          ? "text-brand-500"
                           : "text-emerald-500"
                       )}
                     >
@@ -247,7 +247,7 @@ export default function SimulationDebrief({ session, report, onReset }: Simulati
                         report.verbal_forensics.precision_ratio > 0.6
                           ? "text-emerald-500"
                           : report.verbal_forensics.precision_ratio > 0.3
-                          ? "text-amber-500"
+                          ? "text-brand-500"
                           : "text-red-500"
                       )}
                     >
@@ -267,7 +267,7 @@ export default function SimulationDebrief({ session, report, onReset }: Simulati
                         report.verbal_forensics.silence_fills > 3
                           ? "text-red-500"
                           : report.verbal_forensics.silence_fills > 1
-                          ? "text-amber-500"
+                          ? "text-brand-500"
                           : "text-emerald-500"
                       )}
                     >

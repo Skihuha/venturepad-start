@@ -310,11 +310,11 @@ export default function Index() {
       />
 
       {/* ── Announcement Banner ──────────────────────────────────────────── */}
-      <div className="fixed top-0 left-0 right-0 z-[60] h-9 flex items-center justify-center"
+      <div className="fixed top-0 left-0 right-0 z-[60] h-9 flex items-center justify-center px-2 text-center"
            style={{ background: "hsl(var(--accent))" }}>
-        <p className="text-black text-[11px] font-black uppercase tracking-[0.2em] flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5" />
-          Africa's Premier Founder Intelligence Platform — Now Live
+        <p className="text-black text-[10px] sm:text-[11px] font-black uppercase tracking-[0.1em] sm:tracking-[0.2em] flex items-center gap-1.5 sm:gap-2 truncate">
+          <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+          <span className="truncate">Africa's Premier Founder Intelligence Platform</span> — Now Live
         </p>
       </div>
 
@@ -322,16 +322,14 @@ export default function Index() {
           NAVBAR
       ══════════════════════════════════════════════════════════════════ */}
       <nav className={cn(
-        "fixed top-9 left-0 right-0 z-50 h-[72px] flex items-center justify-between px-6 md:px-12 transition-all duration-300",
+        "fixed top-9 left-0 right-0 z-50 h-[64px] sm:h-[72px] flex items-center justify-between px-3 sm:px-6 md:px-12 transition-all duration-300",
         navScrolled ? "bg-background/80 backdrop-blur-2xl border-b border-border/40 shadow-none" : "bg-transparent"
       )}>
-        <Link to="/" className="hover:opacity-80 transition-opacity" aria-label="Home">
+        <Link to="/" className="hover:opacity-80 transition-opacity flex items-center shrink-0" aria-label="Home">
           <VenturePrepLogo size="md" />
         </Link>
 
-
-
-        <div className="flex items-center gap-3 md:gap-5">
+        <div className="flex items-center gap-2 sm:gap-3 md:gap-5 shrink-0">
           <div className="hidden md:flex items-center gap-6 mr-2">
             <DropdownMenu>
               <DropdownMenuTrigger className="text-sm font-bold text-muted-foreground hover:text-foreground transition-all uppercase tracking-widest flex items-center gap-1 outline-none">
@@ -362,7 +360,7 @@ export default function Index() {
           </div>
 
           <button onClick={toggle} aria-label="Cycle theme"
-            className="h-9 px-3 rounded-[8px] flex items-center gap-1.5 border border-border/60 text-muted-foreground hover:text-foreground transition-all bg-secondary/30 shrink-0"
+            className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border/60 text-muted-foreground hover:text-foreground transition-all bg-secondary/30 shrink-0"
             title={`Theme: ${THEME_LABELS[theme]}`}>
             {theme === "light" ? <Sun className="h-4 w-4" />
               : theme === "dark" ? <Moon className="h-4 w-4" />
@@ -374,7 +372,7 @@ export default function Index() {
             Log In
           </Link>
           <Link to="/login?signup=1"
-            className="text-sm font-black px-6 py-2.5 rounded-[8px] text-black transition-all active:scale-95 whitespace-nowrap"
+            className="text-xs sm:text-sm font-black px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-[8px] text-black transition-all active:scale-95 whitespace-nowrap shrink-0"
             style={{ background: "hsl(var(--accent))", boxShadow: "0 0 20px hsl(46 91% 53% / 0.3)" }}>
             Start Raising →
           </Link>
@@ -391,21 +389,21 @@ export default function Index() {
       ══════════════════════════════════════════════════════════════════ */}
       <section className="px-6 md:px-12 py-24 bg-background relative overflow-hidden border-b border-border/40">
         {/* Glow Effects */}
-        <div className="absolute top-1/2 right-1/4 -translate-y-1/2 h-[400px] w-[400px] rounded-full bg-amber-500/5 blur-[100px] pointer-events-none" />
+        <div className="absolute top-1/2 right-1/4 -translate-y-1/2 h-[400px] w-[400px] rounded-full bg-brand-500/5 blur-[100px] pointer-events-none" />
         <div className="max-w-6xl mx-auto relative z-10 space-y-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] border border-border/40 text-muted-foreground bg-secondary/30">
-                <Globe className="h-3 w-3 text-amber-500 animate-spin-slow" /> Ecosystem Networking
+                <Globe className="h-3 w-3 text-brand-500 animate-spin-slow" /> Ecosystem Networking
               </div>
               <h2 className="text-4xl md:text-5xl font-sans font-black leading-tight tracking-tight">
-                Live <span className="text-amber-500">VC Mixers & Pitch Events</span> Database
+                Live <span className="text-brand-500">VC Mixers & Pitch Events</span> Database
               </h2>
               <p className="text-muted-foreground text-sm max-w-xl">
                 Skip cold emails. Meet partners and active angels face-to-face. Real-time community events curated directly from Luma and regional venture pipelines.
               </p>
             </div>
-            <Link to="/events" className="inline-flex items-center gap-2 text-sm font-black px-6 py-3 rounded-[8px] bg-amber-500 hover:bg-amber-600 text-black transition-all shrink-0 active:scale-95">
+            <Link to="/events" className="inline-flex items-center gap-2 text-sm font-black px-6 py-3 rounded-[8px] bg-brand-500 hover:bg-brand-600 text-black transition-all shrink-0 active:scale-95">
               Browse All Upcoming Events <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -435,10 +433,10 @@ export default function Index() {
                 category: "demo-day"
               }
             ].map((ev, i) => (
-              <Card key={i} className="p-5 flex flex-col justify-between hover:border-amber-500/40 transition-all border border-border/80 bg-card/40 backdrop-blur-sm">
+              <Card key={i} className="p-5 flex flex-col justify-between hover:border-brand-500/40 transition-all border border-border/80 bg-card/40 backdrop-blur-sm">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <Badge variant="outline" className="text-[9px] font-black uppercase tracking-wider bg-amber-500/5 text-amber-500 border-amber-500/10">
+                    <Badge variant="outline" className="text-[9px] font-black uppercase tracking-wider bg-brand-500/5 text-brand-500 border-brand-500/10">
                       {ev.category}
                     </Badge>
                     <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">Active</span>
@@ -458,7 +456,7 @@ export default function Index() {
                   </div>
                 </div>
                 <div className="mt-4 pt-3 border-t flex justify-end">
-                  <Link to="/events" className="text-[11px] font-bold text-amber-500 hover:underline flex items-center gap-0.5">
+                  <Link to="/events" className="text-[11px] font-bold text-brand-500 hover:underline flex items-center gap-0.5">
                     View strategy tips <ChevronRight className="h-3 w-3" />
                   </Link>
                 </div>
@@ -553,26 +551,29 @@ export default function Index() {
       {/* ══════════════════════════════════════════════════════════════════
           FINAL CTA
       ══════════════════════════════════════════════════════════════════ */}
-      <section className="px-6 md:px-12 py-28 bg-background border-t border-border/40">
+      {/* ══════════════════════════════════════════════════════════════════
+          FINAL CTA
+      ══════════════════════════════════════════════════════════════════ */}
+      <section className="px-4 sm:px-6 md:px-12 py-16 sm:py-28 bg-background border-t border-border/40">
         <div className="max-w-5xl mx-auto">
-          <div className="relative rounded-[4rem] overflow-hidden p-16 md:p-24 text-center space-y-8 border border-border/40"
+          <div className="relative rounded-2xl sm:rounded-[4rem] overflow-hidden p-6 sm:p-16 md:p-24 text-center space-y-6 sm:space-y-8 border border-border/40"
                style={{ background: "linear-gradient(135deg, #0a0a0f 0%, #0f0c1a 100%)" }}>
             <div className="pointer-events-none absolute inset-0 opacity-20 blur-[120px]"
                  style={{ background: "radial-gradient(ellipse at center, hsl(46 91% 53% / 0.6), transparent 70%)" }} />
             <div className="pointer-events-none absolute top-0 left-0 right-0 h-px"
                  style={{ background: "linear-gradient(90deg, transparent, hsl(46 91% 53% / 0.4), transparent)" }} />
-            <div className="relative z-10 space-y-6">
-              <h2 className="text-5xl md:text-7xl font-sans font-black leading-tight text-white tracking-tight">
+            <div className="relative z-10 space-y-4 sm:space-y-6">
+              <h2 className="text-3xl sm:text-5xl md:text-7xl font-sans font-black leading-tight text-white tracking-tight">
                 Ready to fundraise<br />
                 <span style={{ background: "linear-gradient(135deg, hsl(46 91% 53%), hsl(36 100% 60%))", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
                   with clarity?
                 </span>
               </h2>
-              <p className="text-lg text-white/50 max-w-2xl mx-auto leading-relaxed">
+              <p className="text-sm sm:text-lg text-white/50 max-w-2xl mx-auto leading-relaxed">
                 Join 1,000+ founders using VenturePrep to find the right investors and close rounds faster than ever before.
               </p>
               <div className="max-w-md mx-auto relative pt-4">
-                <div className="relative flex items-center">
+                <div className="flex flex-col sm:flex-row gap-2 relative">
                   <Input
                     type="email"
                     placeholder="founder@startup.com"
@@ -583,10 +584,10 @@ export default function Index() {
                         navigate(`/auth?signup=1&email=${encodeURIComponent(waitlistEmail.trim())}`);
                       }
                     }}
-                    className="h-14 md:h-16 pl-6 pr-40 rounded-[2rem] bg-white/5 border-white/10 text-white placeholder:text-white/30 text-lg focus-visible:ring-accent"
+                    className="h-12 sm:h-14 md:h-16 px-5 sm:pl-6 sm:pr-40 rounded-xl sm:rounded-[2rem] bg-white/5 border-white/10 text-white placeholder:text-white/30 text-base sm:text-lg focus-visible:ring-accent"
                   />
                   <Button
-                    className="absolute right-2 h-10 md:h-12 px-6 rounded-[1.5rem] text-black font-black bg-accent hover:bg-accent/90"
+                    className="sm:absolute sm:right-2 h-11 sm:h-10 md:h-12 px-6 rounded-xl sm:rounded-[1.5rem] text-black font-black bg-accent hover:bg-accent/90 shrink-0 w-full sm:w-auto"
                     onClick={() => navigate(waitlistEmail.trim() ? `/auth?signup=1&email=${encodeURIComponent(waitlistEmail.trim())}` : "/auth?signup=1")}
                   >
                     Join Waitlist
@@ -604,12 +605,12 @@ export default function Index() {
       {/* ══════════════════════════════════════════════════════════════════
           FOOTER
       ══════════════════════════════════════════════════════════════════ */}
-      <footer className="px-6 md:px-12 pt-20 pb-12 border-t border-border/40 bg-background">
+      <footer className="px-4 sm:px-6 md:px-12 pt-12 sm:pt-20 pb-12 border-t border-border/40 bg-background">
         <div className="max-w-7xl mx-auto">
           {/* Top row */}
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-12 pb-16 border-b border-border/30">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-8 sm:gap-12 pb-12 sm:pb-16 border-b border-border/30">
             {/* Brand */}
-            <div className="col-span-2 space-y-4">
+            <div className="sm:col-span-2 space-y-4">
               <Link to="/" className="hover:opacity-80 transition-opacity inline-block">
                 <VenturePrepLogo size="md" />
               </Link>
@@ -681,18 +682,18 @@ export default function Index() {
           </div>
 
           {/* Bottom row */}
-          <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
             <p className="text-[11px] text-muted-foreground/40 font-bold uppercase tracking-widest">
               © {new Date().getFullYear()} VenturePrep Africa Technologies. All rights reserved.
             </p>
-            <div className="flex items-center gap-6 text-[11px] text-muted-foreground/40 font-bold uppercase tracking-widest">
+            <div className="flex flex-wrap justify-center items-center gap-4 sm:gap-6 text-[11px] text-muted-foreground/40 font-bold uppercase tracking-widest">
               <Link to="/terms"   className="hover:text-muted-foreground transition-colors">Terms</Link>
               <Link to="/privacy" className="hover:text-muted-foreground transition-colors">Privacy</Link>
               <span>·</span>
               <span>Nairobi</span><span>·</span><span>Lagos</span><span>·</span><span>Cairo</span>
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground/25 mt-6 max-w-3xl leading-relaxed">
+          <p className="text-[10px] text-muted-foreground/25 mt-6 max-w-3xl leading-relaxed text-center md:text-left">
             VenturePrep does not provide financial or investment advice and does not guarantee fundraising outcomes. We provide readiness tools, AI analysis, and investor intelligence to help founders prepare. No success fees charged. Not registered with any securities regulator.
           </p>
         </div>
@@ -701,7 +702,7 @@ export default function Index() {
       {/* ══════════════════════════════════════════════════════════════════
           CHAT BOT
       ══════════════════════════════════════════════════════════════════ */}
-      <div className="fixed bottom-8 right-8 z-[200]">
+      <div className="fixed bottom-4 right-4 sm:bottom-8 sm:right-8 z-[200]">
         <div className="flex flex-col items-end gap-4">
           <AnimatePresence>
             {chatOpen && (
@@ -709,7 +710,7 @@ export default function Index() {
                 initial={{ opacity: 0, y: 16, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 16, scale: 0.95 }}
-                className="w-[340px] md:w-[380px] rounded-[8px] bg-card border border-border shadow-none flex flex-col overflow-hidden"
+                className="w-[calc(100vw-32px)] sm:w-[360px] md:w-[380px] max-w-[380px] rounded-[8px] bg-card border border-border shadow-none flex flex-col overflow-hidden"
               >
                 <div className="px-5 py-4 border-b border-border/40 flex items-center gap-3 bg-card">
                   <div className="h-11 w-11 rounded-full flex items-center justify-center font-black text-black text-lg shrink-0"

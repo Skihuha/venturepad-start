@@ -34,7 +34,7 @@ export function RunwayCalculator() {
   const status = runwayMonths > 18
     ? { label: "Healthy", color: "text-green-500", bg: "bg-green-500/10", border: "border-b-green-500" }
     : runwayMonths > 6
-    ? { label: "Moderate", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-b-amber-500" }
+    ? { label: "Moderate", color: "text-brand-500", bg: "bg-brand-500/10", border: "border-b-brand-500" }
     : { label: "Critical", color: "text-red-500", bg: "bg-red-500/10", border: "border-b-red-500" };
 
   return (
@@ -91,7 +91,7 @@ export function RunwayCalculator() {
             </Card>
             <Card className="p-5 border-b-4 border-b-emerald-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Default Alive?</p>
-              <p className={cn("text-3xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-amber-500")}>
+              <p className={cn("text-3xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
                 {monthlyRevenue >= monthlyBurn ? "YES" : "NO"}
               </p>
               <p className="text-[10px] text-muted-foreground mt-1 font-bold uppercase">Profitability Check</p>

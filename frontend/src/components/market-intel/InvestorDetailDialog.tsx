@@ -45,7 +45,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function overlapBadgeClass(pct: number) {
   if (pct >= 60) return "bg-emerald-500/10 text-emerald-600";
-  if (pct >= 30) return "bg-amber-500/10 text-amber-600";
+  if (pct >= 30) return "bg-brand-500/10 text-brand-600";
   return "bg-secondary text-muted-foreground";
 }
 
@@ -118,7 +118,7 @@ export function InvestorDetailDialog({
               </Badge>
             )}
             {inv.is_ai_generated && (
-              <Badge variant="outline" className="border-none bg-amber-500/10 text-amber-600 text-[10px] font-bold gap-1">
+              <Badge variant="outline" className="border-none bg-brand-500/10 text-brand-600 text-[10px] font-bold gap-1">
                 <AlertTriangle className="h-3 w-3" /> AI-suggested — verify before applying
               </Badge>
             )}
@@ -128,7 +128,7 @@ export function InvestorDetailDialog({
         </DialogHeader>
 
         {inv.is_ai_generated && (
-          <div className="flex items-start gap-2 rounded-[8px] border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+          <div className="flex items-start gap-2 rounded-[8px] border border-brand-500/20 bg-brand-500/5 px-3 py-2.5 text-xs text-brand-700 dark:text-brand-400">
             <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
             <span>This listing was suggested by AI, not scraped from a verified source. Confirm details on the official site before applying.</span>
           </div>
@@ -142,11 +142,11 @@ export function InvestorDetailDialog({
         )}
 
         <Tabs defaultValue="description">
-          <TabsList className="h-10 w-full px-1 bg-muted/60">
-            <TabsTrigger value="description" className="text-xs px-4 font-bold flex-1">Description</TabsTrigger>
-            <TabsTrigger value="fund-size" className="text-xs px-4 font-bold flex-1">Fund Size</TabsTrigger>
-            <TabsTrigger value="portfolio" className="text-xs px-4 font-bold flex-1">Portfolio</TabsTrigger>
-            <TabsTrigger value="eligibility" className="text-xs px-4 font-bold flex-1">Eligibility</TabsTrigger>
+          <TabsList className="h-10 w-full px-1 bg-muted/60 overflow-x-auto justify-start sm:justify-center mobile-scroll-x touch-pan-x scrollbar-none flex">
+            <TabsTrigger value="description" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Description</TabsTrigger>
+            <TabsTrigger value="fund-size" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Fund Size</TabsTrigger>
+            <TabsTrigger value="portfolio" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Portfolio</TabsTrigger>
+            <TabsTrigger value="eligibility" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Eligibility</TabsTrigger>
           </TabsList>
 
           {/* ── Description ──────────────────────────────────────────────── */}
@@ -232,7 +232,7 @@ export function InvestorDetailDialog({
               </div>
             ) : (
               <div className="flex items-start gap-2 rounded-[8px] border border-dashed p-4 text-sm text-muted-foreground">
-                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-500" />
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-brand-500" />
                 <span>Exact eligibility criteria haven't been verified for this listing yet. The tags below are our own sector/geography/stage matching, not the program's literal requirements — use "Get Exact Details" below to try to fetch the real criteria.</span>
               </div>
             )}
@@ -295,7 +295,7 @@ export function InvestorDetailDialog({
               {enriching ? "Looking up exact details…" : "Get Exact Application URL & Eligibility"}
             </Button>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             {applyUrl && (
               <Button
                 className="flex-1 gap-2"
@@ -306,7 +306,7 @@ export function InvestorDetailDialog({
             )}
             <Button
               variant="outline"
-              className="gap-2"
+              className="gap-2 sm:shrink-0"
               onClick={() => onAddToCRM(inv)}
             >
               <Plus className="h-3.5 w-3.5" /> Add to CRM

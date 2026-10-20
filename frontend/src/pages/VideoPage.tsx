@@ -62,7 +62,7 @@ function ScoreBar({ label, score, max = 10 }: { label: string; score: number; ma
   const pct = Math.round((score / max) * 100);
   const color =
     pct >= 70 ? "bg-emerald-500" :
-    pct >= 45 ? "bg-amber-500" :
+    pct >= 45 ? "bg-brand-500" :
     "bg-rose-500";
   return (
     <div className="space-y-1">
@@ -83,7 +83,7 @@ function ScoreBar({ label, score, max = 10 }: { label: string; score: number; ma
 function ReadinessBadge({ value }: { value: string }) {
   const cfg: Record<string, { label: string; className: string }> = {
     "ready":        { label: "Investor Ready", className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" },
-    "almost ready": { label: "Almost Ready",   className: "bg-amber-500/10 text-amber-600 border-amber-500/30" },
+    "almost ready": { label: "Almost Ready",   className: "bg-brand-500/10 text-brand-600 border-brand-500/30" },
     "not ready":    { label: "Not Ready Yet",  className: "bg-rose-500/10 text-rose-600 border-rose-500/30" },
   };
   const c = cfg[value?.toLowerCase()] ?? cfg["almost ready"];
@@ -610,7 +610,7 @@ function VideoPageInner() {
     const overall = deepReport.overall_score ?? 0;
     const overallColor =
       overall >= 7 ? "text-emerald-500" :
-      overall >= 5 ? "text-amber-500" :
+      overall >= 5 ? "text-brand-500" :
       "text-rose-500";
 
     return (
@@ -705,7 +705,7 @@ function VideoPageInner() {
         {deepReport.confidence_gaps?.length > 0 && (
           <Card className="p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-500" />
+              <AlertTriangle className="h-4 w-4 text-brand-500" />
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Confidence Gaps</p>
             </div>
             <div className="space-y-3">
@@ -713,7 +713,7 @@ function VideoPageInner() {
                 <div key={i} className="border border-border rounded-lg p-4 space-y-1.5">
                   <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">{g.timestamp_approx}</span>
                   <p className="text-sm italic text-foreground">"{g.quote}"</p>
-                  <p className="text-xs text-amber-600 dark:text-amber-400">{g.issue}</p>
+                  <p className="text-xs text-brand-600 dark:text-brand-400">{g.issue}</p>
                 </div>
               ))}
             </div>

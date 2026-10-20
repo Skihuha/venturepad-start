@@ -82,55 +82,55 @@ export default function SimulationRoom({
   const difficulty = difficultyOptions.find((d) => d.value === selectedDifficulty);
 
   return (
-    <div className="max-w-5xl mx-auto w-full h-[calc(100vh-5.5rem)] flex gap-4 animate-fade-in mt-0">
+    <div className="max-w-5xl mx-auto w-full h-[calc(100vh-7rem)] sm:h-[calc(100vh-5.5rem)] flex gap-4 animate-fade-in mt-0">
       {/* Chat area */}
-      <div className="flex-1 flex flex-col bg-card border rounded-[8px] shadow-sm overflow-hidden">
+      <div className="flex-1 flex flex-col bg-card border rounded-[8px] shadow-sm overflow-hidden min-w-0">
         {/* ── SECTION: Room Header ─────────────────────────────────────────────── */}
-        <div className="flex items-center gap-3 px-5 py-3.5 border-b bg-muted/30 shrink-0">
-          <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-sm shrink-0">
-            <span className="text-primary-foreground font-bold text-sm">
+        <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 sm:py-3.5 border-b bg-muted/30 shrink-0">
+          <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-sm shrink-0">
+            <span className="text-primary-foreground font-bold text-xs sm:text-sm">
               {personaName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
             </span>
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="font-sans font-semibold text-sm">{personaName}</h2>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h2 className="font-sans font-semibold text-xs sm:text-sm truncate">{personaName}</h2>
               {difficulty && (
-                <Badge variant="outline" className={cn("text-xs", difficulty.color)}>
+                <Badge variant="outline" className={cn("text-[9px] sm:text-xs px-1.5 py-0 shrink-0", difficulty.color)}>
                   {difficulty.label}
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground truncate">{personaFirm}</p>
+            <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{personaFirm}</p>
           </div>
-          <div className="flex items-center gap-3 text-muted-foreground">
-            <div className="flex items-center gap-1.5 text-xs font-mono font-semibold bg-muted px-2.5 py-1 rounded-full">
-              <Clock className="h-3.5 w-3.5" />
+          <div className="flex items-center gap-1.5 sm:gap-3 text-muted-foreground shrink-0">
+            <div className="flex items-center gap-1 text-[10px] sm:text-xs font-mono font-semibold bg-muted px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">
+              <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               {formatTime(elapsedSeconds)}
             </div>
             <Button
               variant="destructive"
               size="sm"
-              className="text-xs h-8"
+              className="text-xs h-7 sm:h-8 px-2 sm:px-3 text-[11px] sm:text-xs"
               onClick={onEnd}
               disabled={loading}
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
-              End & Assess
+              <span className="hidden sm:inline">End & </span>Assess
             </Button>
           </div>
         </div>
 
         {/* ── SECTION: Auto-End / Silence Overlays ─────────────────────────────── */}
         {autoEndPending && (
-          <div className="px-5 py-3 bg-amber-500/10 border-b border-amber-500/20 text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-2 animate-pulse">
-            <Clock className="h-3.5 w-3.5" />
+          <div className="px-3 sm:px-5 py-2.5 sm:py-3 bg-brand-500/10 border-b border-brand-500/20 text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-2 animate-pulse">
+            <Clock className="h-3.5 w-3.5 shrink-0" />
             {session?.persona?.name?.split(" ")[0] || "The investor"} has reached a decision. Generating your debrief in 4 seconds...
           </div>
         )}
 
         {/* ── SECTION: Message List ────────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 bg-zinc-50/50 dark:bg-zinc-950/30">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-3 sm:py-5 space-y-3 sm:space-y-5 bg-zinc-50/50 dark:bg-zinc-950/30">
           {messages.map((msg: any, i: number) => {
             const isFounder = msg.role === "founder";
             const timeLabel = msg.timestamp
@@ -273,7 +273,7 @@ export default function SimulationRoom({
                 questionTimer <= 15
                   ? "bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 animate-pulse"
                   : questionTimer <= 30
-                  ? "bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400"
+                  ? "bg-brand-500/10 border border-brand-500/20 text-brand-600 dark:text-brand-400"
                   : "bg-muted border border-border/30 text-muted-foreground"
               )}
             >
@@ -286,7 +286,7 @@ export default function SimulationRoom({
                     questionTimer <= 15
                       ? "bg-red-500"
                       : questionTimer <= 30
-                      ? "bg-amber-500"
+                      ? "bg-brand-500"
                       : "bg-primary"
                   )}
                   style={{ width: `${(questionTimer / 90) * 100}%` }}
@@ -406,7 +406,7 @@ export default function SimulationRoom({
                         : temperature === "curious"
                         ? "bg-blue-500"
                         : temperature === "neutral"
-                        ? "bg-amber-500"
+                        ? "bg-brand-500"
                         : temperature === "skeptical"
                         ? "bg-orange-500"
                         : "bg-red-500"

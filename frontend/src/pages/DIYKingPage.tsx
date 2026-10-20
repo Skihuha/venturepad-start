@@ -127,7 +127,7 @@ function SkillStepMini({ step, index }: { step: any; index: number }) {
 
 function SkillCard({ skill, onOpen }: { skill: any; onOpen: () => void }) {
   const CAT_COLORS: Record<string, string> = {
-    fundraising:  "text-amber-400",
+    fundraising:  "text-brand-400",
     research:     "text-cyan-400",
     marketing:    "text-emerald-400",
     operations:   "text-orange-400",
@@ -136,7 +136,7 @@ function SkillCard({ skill, onOpen }: { skill: any; onOpen: () => void }) {
     legal:        "text-rose-400",
   };
   const diff = { easy: "Quick", medium: "Medium", hard: "Deep" }[skill.difficulty as string] ?? "Medium";
-  const diffColor = { easy: "text-emerald-400", medium: "text-amber-400", hard: "text-rose-400" }[skill.difficulty as string] ?? "";
+  const diffColor = { easy: "text-emerald-400", medium: "text-brand-400", hard: "text-rose-400" }[skill.difficulty as string] ?? "";
 
   return (
     <motion.div
@@ -146,8 +146,8 @@ function SkillCard({ skill, onOpen }: { skill: any; onOpen: () => void }) {
     >
       {skill.featured && (
         <div className="flex items-center gap-1 mb-3">
-          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-          <span className="text-[10px] font-black text-amber-400 uppercase tracking-wide">Top Pick</span>
+          <Star className="h-3 w-3 fill-brand-400 text-brand-400" />
+          <span className="text-[10px] font-black text-brand-400 uppercase tracking-wide">Top Pick</span>
         </div>
       )}
       <h3 className="font-black text-sm leading-snug mb-1 group-hover:text-primary transition-colors">{skill.title}</h3>
@@ -195,8 +195,8 @@ function SkillModal({ skill, onClose }: { skill: any; onClose: () => void }) {
           <h2 className="text-xl font-black mb-1">{skill.title}</h2>
           <p className="text-sm text-muted-foreground">{skill.tagline}</p>
         </div>
-        <div className="px-7 py-4 bg-amber-500/5 border-b border-amber-500/10">
-          <p className="text-xs font-black text-amber-400 uppercase tracking-wide mb-1">Why This Skill</p>
+        <div className="px-7 py-4 bg-brand-500/5 border-b border-brand-500/10">
+          <p className="text-xs font-black text-brand-400 uppercase tracking-wide mb-1">Why This Skill</p>
           <p className="text-sm text-foreground/80">{skill.why_now}</p>
         </div>
         <div className="px-7 py-4 bg-emerald-500/5 border-b border-emerald-500/10">
@@ -234,7 +234,7 @@ function PromptCard({ prompt }: { prompt: any }) {
   };
 
   const CAT_COLORS: Record<string, string> = {
-    "Fundraising":        "text-amber-400 bg-amber-400/10",
+    "Fundraising":        "text-brand-400 bg-brand-400/10",
     "Market Research":    "text-cyan-400 bg-cyan-400/10",
     "GTM Strategy":       "text-emerald-400 bg-emerald-400/10",
     "Pitch Deck":         "text-violet-400 bg-violet-400/10",
@@ -254,7 +254,7 @@ function PromptCard({ prompt }: { prompt: any }) {
             <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide", catStyle)}>
               {prompt.category}
             </span>
-            {prompt.pinned && <Star className="h-3 w-3 fill-amber-400 text-amber-400" />}
+            {prompt.pinned && <Star className="h-3 w-3 fill-brand-400 text-brand-400" />}
           </div>
           <h3 className="font-bold text-sm group-hover:text-primary transition-colors">{prompt.title}</h3>
           <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{prompt.description || prompt.outcome}</p>
@@ -401,16 +401,16 @@ export default function DIYKingPage() {
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-20">
 
       {/* ── HERO ─────────────────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl border-2 border-border/50 bg-gradient-to-br from-card via-card to-amber-500/[0.04] p-8 md:p-10">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/[0.05] rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl border-2 border-border/50 bg-gradient-to-br from-card via-card to-brand-500/[0.04] p-8 md:p-10">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-500/[0.05] rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-primary/[0.04] rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10">
           {/* Agent badge */}
           <div className="flex items-center gap-3 mb-5 flex-wrap">
-            <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-full px-4 py-1.5">
-              <Crown className="h-4 w-4 text-amber-400" />
-              <span className="text-xs font-black text-amber-400 uppercase tracking-widest">Agent 4</span>
+            <div className="flex items-center gap-2 bg-brand-500/10 border border-brand-500/20 rounded-full px-4 py-1.5">
+              <Crown className="h-4 w-4 text-brand-400" />
+              <span className="text-xs font-black text-brand-400 uppercase tracking-widest">Agent 4</span>
             </div>
             <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-3 py-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -421,7 +421,7 @@ export default function DIYKingPage() {
 
           <h1 className="font-sans text-3xl lg:text-4xl font-black leading-tight mb-3">
             DIY King —{" "}
-            <span className="text-amber-400">Do It Yourself</span>
+            <span className="text-brand-400">Do It Yourself</span>
           </h1>
 
           <p className="text-muted-foreground text-base leading-relaxed max-w-2xl mb-6">
@@ -433,7 +433,7 @@ export default function DIYKingPage() {
           {/* Stats row */}
           <div className="flex flex-wrap gap-4 mb-6">
             {[
-              { label: "Curated Skills", value: skillsData?.skills?.length ?? "15+", icon: Zap, color: "text-amber-400" },
+              { label: "Curated Skills", value: skillsData?.skills?.length ?? "15+", icon: Zap, color: "text-brand-400" },
               { label: "Founder Prompts", value: promptsData?.items?.length ?? "50+", icon: BookOpen, color: "text-violet-400" },
               { label: "AI Tools Supported", value: "3", icon: Brain, color: "text-emerald-400" },
             ].map(stat => (

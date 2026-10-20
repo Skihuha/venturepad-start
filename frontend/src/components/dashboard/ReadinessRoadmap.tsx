@@ -60,7 +60,7 @@ function ScorePill({ score }: { score: number }) {
     score >= 8
       ? "bg-green-500/15 text-green-600 dark:text-green-400"
       : score >= 6
-      ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+      ? "bg-brand-500/15 text-brand-600 dark:text-brand-400"
       : "bg-red-500/15 text-red-600 dark:text-red-400";
   return (
     <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full", color)}>

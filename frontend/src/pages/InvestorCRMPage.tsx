@@ -109,7 +109,7 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
             <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Investor Name</label>
             <Input required value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} placeholder="e.g. Sarah Jenkins" className="h-10 rounded-[8px]" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Organization / VC</label>
               <Input value={form.organization} onChange={e => setForm(p => ({...p, organization: e.target.value}))} placeholder="e.g. Accel" className="h-10 rounded-[8px]" />
@@ -119,7 +119,7 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
               <Input value={form.amount} onChange={e => setForm(p => ({...p, amount: e.target.value}))} placeholder="e.g. 250000" className="h-10 rounded-[8px]" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Email</label>
               <Input type="email" value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))} placeholder="sarah@vc.com" className="h-10 rounded-[8px]" />
@@ -305,7 +305,7 @@ export default function InvestorCRMPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="hidden md:flex flex-col items-end mr-4">
             <span className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Pipeline Health</span>
             <div className="flex items-center gap-3">
@@ -329,28 +329,28 @@ export default function InvestorCRMPage() {
           <Button
             onClick={() => setIsGmailSynced(!isGmailSynced)}
             variant={isGmailSynced ? "secondary" : "outline"}
-            className={cn("gap-2 h-11 px-5 border-2 rounded-[8px] transition-all", isGmailSynced ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "")}
+            className={cn("gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold transition-all", isGmailSynced ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "")}
           >
-            {isGmailSynced ? <ShieldCheck className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
+            {isGmailSynced ? <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
             {isGmailSynced ? "Gmail Synced" : "Sync Gmail"}
           </Button>
-          <Button onClick={() => setShowTemplates(true)} variant="outline" className="gap-2 h-11 px-5 border-2 rounded-[8px]">
-            <Share2 className="h-4 w-4" /> Templates
+          <Button onClick={() => setShowTemplates(true)} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold">
+            <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Templates
           </Button>
-          <Button onClick={() => setShowUpdateWriter(true)} variant="outline" className="gap-2 h-11 px-5 border-2 rounded-[8px]">
-            <Newspaper className="h-4 w-4" /> Write Update
+          <Button onClick={() => setShowUpdateWriter(true)} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold">
+            <Newspaper className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Write Update
           </Button>
-          <Button onClick={() => window.location.href = "/investors"} variant="outline" className="gap-2 h-11 px-5 rounded-[8px] border-2">
-            <UserPlus className="h-4 w-4" /> Discover
+          <Button onClick={() => window.location.href = "/investors"} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 text-xs font-bold">
+            <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Discover
           </Button>
-          <Button onClick={() => setShowAddInvestor(true)} className="gap-2 h-11 px-5 rounded-[8px] shadow-none shadow-primary/20">
-            <Plus className="h-4 w-4" /> Add Investor
+          <Button onClick={() => setShowAddInvestor(true)} className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3.5 sm:px-5 rounded-[8px] shadow-none shadow-primary/20 text-xs font-bold">
+            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add Investor
           </Button>
         </div>
       </div>
 
       {/* ── Toolbar ── */}
-      <div className="flex items-center justify-between border-b border-border pb-4 h-12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4 min-h-12">
         <div className="flex items-center gap-1">
           <Button variant={view === "board" ? "secondary" : "ghost"} size="sm" onClick={() => setView("board")} className="rounded-lg h-9 gap-2 font-bold">
             <Layout className="h-4 w-4" /> Board
@@ -359,12 +359,12 @@ export default function InvestorCRMPage() {
             <List className="h-4 w-4" /> List
           </Button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Rank 3: ICP Profile Button */}
           <Button 
             variant={showICP ? "secondary" : "outline"} 
             size="sm" 
-            className="h-9 gap-2 font-bold border-2 rounded-[8px] hover:border-primary/40"
+            className="h-9 gap-1.5 sm:gap-2 font-bold border-2 rounded-[8px] hover:border-primary/40 text-xs"
             onClick={() => setShowICP(true)}
           >
             <Filter className="h-3.5 w-3.5 text-primary" /> Filter Mandate (ICP)
@@ -374,14 +374,14 @@ export default function InvestorCRMPage() {
             placeholder="Search investors..."
             value={searchQ}
             onChange={e => setSearchQ(e.target.value)}
-            className="h-9 w-48 rounded-lg text-sm bg-card border-border/80 focus:border-primary placeholder:text-muted-foreground/50 text-foreground"
+            className="h-9 w-36 sm:w-48 rounded-lg text-xs sm:text-sm bg-card border-border/80 focus:border-primary placeholder:text-muted-foreground/50 text-foreground"
           />
 
           {/* Rank 5: Export CSV Pipeline */}
           <Button 
             variant="ghost" 
             size="sm" 
-            className="h-9 px-3 gap-2 text-muted-foreground hover:text-foreground hover:bg-secondary/40"
+            className="h-9 px-2.5 sm:px-3 gap-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary/40 text-xs"
             onClick={async () => {
               try {
                 const res = await apiClient.get<Blob>("/crm/export", { responseType: "blob" as any });
@@ -405,7 +405,7 @@ export default function InvestorCRMPage() {
 
       {/* ── Board View ── */}
       {view === "board" && (
-        <div className="overflow-x-auto pb-4 scrollbar-hide">
+        <div className="overflow-x-auto pb-4 mobile-scroll-x">
           <div className="flex gap-6 min-w-max px-1">
             {stages.map((stage) => (
               <div key={stage.id} className="w-[300px] shrink-0 space-y-4">
@@ -470,7 +470,7 @@ export default function InvestorCRMPage() {
                               {investor.relevanceScore != null && (
                                 <Badge variant="outline" className={cn("border-none font-bold text-[9px] py-0",
                                   investor.relevanceScore >= 80 ? "bg-green-500/10 text-green-500" :
-                                  investor.relevanceScore >= 50 ? "bg-amber-500/10 text-amber-500" :
+                                  investor.relevanceScore >= 50 ? "bg-brand-500/10 text-brand-500" :
                                   "bg-red-500/10 text-red-500"
                                 )}>
                                   {investor.relevanceScore}% Match
@@ -481,7 +481,7 @@ export default function InvestorCRMPage() {
                               {investor.verificationStatus && investor.verificationStatus !== "unverified" && (
                                 <Badge variant="outline" className={cn("border-none font-bold text-[9px] py-0 shrink-0",
                                   investor.verificationStatus === "verified" ? "bg-green-500/10 text-green-500" :
-                                  investor.verificationStatus === "risky" ? "bg-amber-500/10 text-amber-500" :
+                                  investor.verificationStatus === "risky" ? "bg-brand-500/10 text-brand-500" :
                                   "bg-red-500/10 text-red-500"
                                 )}>
                                   {investor.verificationStatus === "verified" ? "Verified" :
@@ -498,9 +498,9 @@ export default function InvestorCRMPage() {
                             </div>
 
                             {nextAction && (
-                              <div className="flex items-start gap-2 p-2 rounded-lg bg-amber-400/10 border border-amber-400/20">
-                                <AlertCircle className="h-3 w-3 text-amber-400 shrink-0 mt-0.5" />
-                                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 leading-snug">{nextAction}</span>
+                              <div className="flex items-start gap-2 p-2 rounded-lg bg-brand-400/10 border border-brand-400/20">
+                                <AlertCircle className="h-3 w-3 text-brand-400 shrink-0 mt-0.5" />
+                                <span className="text-[10px] font-bold text-brand-600 dark:text-brand-400 leading-snug">{nextAction}</span>
                               </div>
                             )}
                           </div>
@@ -575,9 +575,9 @@ export default function InvestorCRMPage() {
                             <p className="text-xs text-muted-foreground">{investor.organization}</p>
                           </div>
                           {nextAction && (
-                            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-400/20">
-                              <AlertCircle className="h-3 w-3 text-amber-400 shrink-0" />
-                              <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">{nextAction}</span>
+                            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-400/10 border border-brand-400/20">
+                              <AlertCircle className="h-3 w-3 text-brand-400 shrink-0" />
+                              <span className="text-[11px] font-bold text-brand-600 dark:text-brand-400">{nextAction}</span>
                             </div>
                           )}
                         </div>
@@ -588,7 +588,7 @@ export default function InvestorCRMPage() {
                           {investor.relevanceScore != null && (
                             <Badge variant="outline" className={cn("border-none font-bold text-[10px]",
                               investor.relevanceScore >= 80 ? "bg-green-500/10 text-green-500" :
-                              investor.relevanceScore >= 50 ? "bg-amber-500/10 text-amber-500" :
+                              investor.relevanceScore >= 50 ? "bg-brand-500/10 text-brand-500" :
                               "bg-red-500/10 text-red-500"
                             )}>
                               {investor.relevanceScore}% Match
@@ -599,7 +599,7 @@ export default function InvestorCRMPage() {
                           {investor.verificationStatus && investor.verificationStatus !== "unverified" && (
                             <Badge variant="outline" className={cn("border-none font-bold text-[10px] shrink-0",
                               investor.verificationStatus === "verified" ? "bg-green-500/10 text-green-500" :
-                              investor.verificationStatus === "risky" ? "bg-amber-500/10 text-amber-500" :
+                              investor.verificationStatus === "risky" ? "bg-brand-500/10 text-brand-500" :
                               "bg-red-500/10 text-red-500"
                             )}>
                               {investor.verificationStatus === "verified" ? "Verified" :
@@ -715,7 +715,7 @@ export default function InvestorCRMPage() {
                     {selectedInvestor.relevanceScore != null ? (
                       <Badge variant="outline" className={cn("text-xs font-black px-2.5 py-0.5 border-none",
                         selectedInvestor.relevanceScore >= 80 ? "bg-green-500/20 text-green-500" :
-                        selectedInvestor.relevanceScore >= 50 ? "bg-amber-500/20 text-amber-500" :
+                        selectedInvestor.relevanceScore >= 50 ? "bg-brand-500/20 text-brand-500" :
                         "bg-red-500/20 text-red-500"
                       )}>
                         {selectedInvestor.relevanceScore}% Relevance Match
@@ -759,10 +759,10 @@ export default function InvestorCRMPage() {
 
                 {/* Next Action Alert */}
                 {getNextAction(selectedInvestor) && (
-                  <div className="flex items-start gap-3 p-4 rounded-[8px] bg-amber-400/10 border border-amber-400/20">
-                    <AlertCircle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-3 p-4 rounded-[8px] bg-brand-400/10 border border-brand-400/20">
+                    <AlertCircle className="h-5 w-5 text-brand-400 shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-[10px] font-black text-amber-500 uppercase tracking-wider mb-0.5">Recommended Next Action</p>
+                      <p className="text-[10px] font-black text-brand-500 uppercase tracking-wider mb-0.5">Recommended Next Action</p>
                       <p className="text-sm font-semibold text-foreground">{getNextAction(selectedInvestor)}</p>
                     </div>
                   </div>
@@ -1062,7 +1062,7 @@ export default function InvestorCRMPage() {
                           {selectedInvestor.verificationStatus && selectedInvestor.verificationStatus !== "unverified" ? (
                             <Badge variant="outline" className={cn("text-[9px] font-bold py-0.5 px-2 border-none shrink-0",
                               selectedInvestor.verificationStatus === "verified" ? "bg-green-500/10 text-green-500" :
-                              selectedInvestor.verificationStatus === "risky" ? "bg-amber-500/10 text-amber-500" :
+                              selectedInvestor.verificationStatus === "risky" ? "bg-brand-500/10 text-brand-500" :
                               "bg-red-500/10 text-red-500"
                             )}>
                               {selectedInvestor.verificationStatus === "verified" ? "Verified" :

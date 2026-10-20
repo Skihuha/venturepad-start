@@ -54,8 +54,8 @@ export function ConvertibleNoteCalculator() {
      verdictTitle = "CRITICAL DANGER: Massive Dilution";
      verdictText = `The accrued interest pushes your total debt to ${fmt(totalConversionAmount)}. At this low cap, the investor takes ${pct(noteOwnership)} of your company upon conversion!`;
   } else if (interestRate > 10) {
-     verdictColor = "bg-amber-500/10 border-amber-500/30";
-     verdictIcon = <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />;
+     verdictColor = "bg-brand-500/10 border-brand-500/30";
+     verdictIcon = <AlertCircle className="h-5 w-5 text-brand-500 shrink-0 mt-0.5" />;
      verdictTitle = "CAUTION: High Interest Rate";
      verdictText = `An interest rate of ${interestRate}% is very high for early-stage notes. It compounds aggressively.`;
   }

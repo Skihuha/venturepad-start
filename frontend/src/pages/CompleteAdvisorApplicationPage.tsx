@@ -162,8 +162,8 @@ export default function CompleteAdvisorApplicationPage() {
                 className="resize-none bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
-            <div className="p-3 rounded-[8px] bg-amber-500/5 border border-amber-200 text-xs space-y-1">
-              <p className="font-semibold text-amber-700">⏳ Approval required</p>
+            <div className="p-3 rounded-[8px] bg-brand-500/5 border border-brand-200 text-xs space-y-1">
+              <p className="font-semibold text-brand-700">⏳ Approval required</p>
               <p className="text-muted-foreground">An admin reviews your application within 48 hours. You'll be notified by email.</p>
             </div>
 

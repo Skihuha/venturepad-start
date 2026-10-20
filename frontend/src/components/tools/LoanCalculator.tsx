@@ -93,7 +93,7 @@ export function LoanCalculator() {
             {[
               { label: "Monthly Payment", val: fmt(monthlyPayment), sub: "After grace period", color: "border-b-primary" },
               { label: "Total Repaid", val: fmt(totalPaid), sub: "Principal + Interest", color: "border-b-red-500" },
-              { label: "Total Interest", val: fmt(totalInterest), sub: "Cost of the loan", color: "border-b-amber-500" },
+              { label: "Total Interest", val: fmt(totalInterest), sub: "Cost of the loan", color: "border-b-brand-500" },
               { label: "Interest %", val: pct((totalInterest / principal) * 100), sub: "of principal", color: "border-b-blue-500" },
             ].map(({ label, val, sub, color }) => (
               <Card key={label} className={cn("p-5 border-b-4", color)}>

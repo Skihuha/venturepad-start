@@ -284,8 +284,8 @@ export function VentureChat() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="fixed bottom-[5.5rem] right-4 sm:right-6 z-[100] w-[340px] sm:w-[370px] flex flex-col rounded-[8px] shadow-none overflow-hidden bg-card border border-border/40"
-            style={{ maxHeight: "540px" }}
+            className="fixed bottom-[6rem] sm:bottom-[5.5rem] right-2 sm:right-6 z-[100] w-[calc(100vw-16px)] sm:w-[370px] max-w-[370px] flex flex-col rounded-[8px] shadow-none overflow-hidden bg-card border border-border/40"
+            style={{ maxHeight: "min(540px, calc(100vh - 120px))" }}
           >
             {/* Header */}
             <div className="px-4 py-3.5 border-b border-border/40 flex items-center gap-3 bg-card shrink-0">
@@ -423,14 +423,10 @@ export function VentureChat() {
         onClick={() => { setOpen(o => !o); sessionClosedRef.current = false; }}
         aria-label="Open co-founder chat"
         className={cn(
-          "fixed z-[98] flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95",
+          "fixed bottom-20 sm:bottom-6 right-3 sm:right-10 w-11 h-11 sm:w-[3.25rem] sm:h-[3.25rem] z-[98] flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md",
           pulsing && !open ? "animate-pulse" : "",
         )}
         style={{
-          bottom:     "1.5rem",
-          right:      "2.5rem",
-          width:      "3.25rem",
-          height:     "3.25rem",
           background: "#0055FF",
           boxShadow:  pulsing && !open
             ? "0 0 0 8px rgba(0,85,255,0.15), 0 6px 24px rgba(0,85,255,0.5)"
@@ -441,7 +437,7 @@ export function VentureChat() {
 
         {/* Nudge badge — only when pulsing and closed */}
         {pulsing && !open && (
-          <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-amber-400 border-2 border-background flex items-center justify-center text-[8px] font-black text-black leading-none animate-bounce">
+          <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-brand-400 border-2 border-background flex items-center justify-center text-[8px] font-black text-black leading-none animate-bounce">
             !
           </span>
         )}

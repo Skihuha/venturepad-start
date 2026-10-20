@@ -60,7 +60,7 @@ export default function ObjectionPracticeDesk() {
 
   return (
     <Card className="border border-border/80 bg-card overflow-hidden">
-      <CardHeader className="bg-secondary/10 border-b border-border/50 p-6">
+      <CardHeader className="bg-secondary/10 border-b border-border/50 p-4 sm:p-6">
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-5 w-5 text-accent" />
           <CardTitle className="text-lg font-black">Objection Practice Desk</CardTitle>
@@ -69,7 +69,7 @@ export default function ObjectionPracticeDesk() {
           Got pushback from an investor? Paste it here to generate data-backed, visionary, and low-friction reframing strategies.
         </CardDescription>
       </CardHeader>
-      <CardContent className="p-6 space-y-6">
+      <CardContent className="p-4 sm:p-6 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Input Panel */}
           <div className="lg:col-span-5 space-y-4">
@@ -185,20 +185,20 @@ export default function ObjectionPracticeDesk() {
                   </Card>
 
                   {/* Low Friction */}
-                  <Card className="border border-amber-500/20 bg-amber-500/[0.01]">
+                  <Card className="border border-brand-500/20 bg-brand-500/[0.01]">
                     <div className="p-4 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <MessageSquare className="h-4 w-4 text-amber-500" />
+                          <MessageSquare className="h-4 w-4 text-brand-500" />
                           <span className="text-xs font-black text-foreground">Low-Friction Close</span>
                         </div>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => handleCopy(results.low_friction_reframe, "friction")}
-                          className="h-8 w-8 hover:bg-amber-500/10 hover:text-amber-500"
+                          className="h-8 w-8 hover:bg-brand-500/10 hover:text-brand-500"
                         >
-                          {copiedKey === "friction" ? <Check className="h-4 w-4 text-amber-500" /> : <Copy className="h-4 w-4" />}
+                          {copiedKey === "friction" ? <Check className="h-4 w-4 text-brand-500" /> : <Copy className="h-4 w-4" />}
                         </Button>
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed bg-background/60 p-3 rounded border border-border/40 select-all whitespace-pre-wrap">

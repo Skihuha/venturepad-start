@@ -6,7 +6,7 @@ export default function PrivacyPage() {
         <p className="text-sm text-muted-foreground mt-2">Last updated: [DATE] · Applies to the VenturePrep website and application</p>
       </div>
 
-      <div className="p-4 rounded-[8px] border border-amber-500/30 bg-amber-500/10 text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
+      <div className="p-4 rounded-[8px] border border-brand-500/30 bg-brand-500/10 text-sm text-brand-800 dark:text-brand-300 leading-relaxed">
         <strong>Draft — not yet legally reviewed.</strong> This is a standard starting template describing the data
         this product actually collects and the third-party processors it actually uses. It has not been reviewed
         by a lawyer or checked against local data protection law (e.g. Nigeria's NDPA, Kenya's DPA, POPIA, GDPR for

@@ -71,7 +71,7 @@ function ArticleCard({
           </span>
         )}
         {article.is_featured && (
-          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-100 text-brand-700">
             Featured
           </span>
         )}

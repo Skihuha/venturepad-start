@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 export function ScoreGauge({ score }: { score: number }) {
   const getColor = () => {
     if (score >= 80) return "text-green-500";
-    if (score >= 60) return "text-amber-500";
+    if (score >= 60) return "text-brand-500";
     return "text-red-500";
   };
   const getLabel = () => {
@@ -35,7 +35,7 @@ export function ScoreGauge({ score }: { score: number }) {
           score >= 80
             ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/30"
             : score >= 60
-            ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30"
+            ? "bg-brand-500/10 text-brand-700 dark:text-brand-400 border-brand-500/30"
             : "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30"
         )}
       >
@@ -57,7 +57,7 @@ export function DimensionBar({
 }) {
   const getColor = () => {
     if (score >= 80) return "bg-green-500";
-    if (score >= 60) return "bg-amber-500";
+    if (score >= 60) return "bg-brand-500";
     return "bg-red-500";
   };
   return (
@@ -70,7 +70,7 @@ export function DimensionBar({
             score >= 80
               ? "text-green-600 dark:text-green-400"
               : score >= 60
-              ? "text-amber-600 dark:text-amber-400"
+              ? "text-brand-600 dark:text-brand-400"
               : "text-red-600 dark:text-red-400"
           )}
         >

@@ -72,12 +72,12 @@ export default function SimulationLobby({
     const persona = personas.find((p: any) => p.id === selectedPersona);
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-        <div className="bg-card border border-border rounded-[8px] max-w-md w-full p-7 space-y-5 shadow-none animate-fade-in">
+        <div className="bg-card border border-border rounded-[8px] max-w-md w-full p-5 sm:p-7 space-y-5 shadow-none animate-fade-in max-h-[90vh] overflow-y-auto">
           <div className="space-y-1">
             <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
               Pre-Pitch Checklist
             </p>
-            <h2 className="font-sans text-2xl font-black">Warm up before you enter.</h2>
+            <h2 className="font-sans text-xl sm:text-2xl font-black">Warm up before you enter.</h2>
           </div>
           <div className="p-4 rounded-[8px] bg-emerald-500/5 border border-emerald-500/20 space-y-2">
             <p className="text-sm font-semibold text-foreground">
@@ -100,7 +100,7 @@ export default function SimulationLobby({
               </li>
             ))}
           </ul>
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-3">
             <button
               onClick={() => setSelectedPersona("")}
               className="flex-1 px-4 py-2.5 rounded-[8px] border border-border text-sm font-semibold hover:bg-muted transition-colors"
@@ -132,14 +132,14 @@ export default function SimulationLobby({
     <div className="max-w-5xl mx-auto w-full space-y-10 animate-fade-in py-6 pb-12">
       {/* Agent header */}
       <div className="rounded-[8px] border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
-        <div className="flex-1 p-6 space-y-4">
+        <div className="flex-1 p-4 sm:p-6 space-y-4">
           <div className="flex items-start gap-4">
             <div className="h-12 w-12 rounded-[8px] bg-cyan-500/10 flex items-center justify-center shrink-0">
               <Target className="h-6 w-6 text-cyan-500" />
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-sans text-2xl font-black">Investor Simulator</h1>
+                <h1 className="font-sans text-xl sm:text-2xl font-black">Investor Simulator</h1>
                 <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">
                   Agent 2
                 </span>
@@ -190,7 +190,7 @@ export default function SimulationLobby({
             The conversation will be tailored to what investors actually care about at your stage.
           </p>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
           {stageOptions.map((opt) => (
             <Card
               key={opt.value}
@@ -384,7 +384,7 @@ export default function SimulationLobby({
       {/* Difficulty selection */}
       <div className="space-y-4">
         <h2 className="font-sans font-bold text-xl">Set the Pressure</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
           {difficultyOptions.map((opt) => (
             <Card
               key={opt.value}

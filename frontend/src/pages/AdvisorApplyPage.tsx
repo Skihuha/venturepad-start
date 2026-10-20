@@ -134,8 +134,8 @@ export default function AdvisorApplyPage() {
   if (existingStatus === "pending" && !submitted) {
     return (
       <div className="max-w-xl mx-auto py-20 text-center animate-in fade-in space-y-6">
-        <div className="h-24 w-24 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto">
-          <Clock className="h-12 w-12 text-amber-500" />
+        <div className="h-24 w-24 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto">
+          <Clock className="h-12 w-12 text-brand-500" />
         </div>
         <h1 className="font-sans text-3xl font-bold">Application Under Review</h1>
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">

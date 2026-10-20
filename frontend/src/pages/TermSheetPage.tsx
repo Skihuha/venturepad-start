@@ -169,7 +169,7 @@ export default function TermSheetPage() {
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto px-2 md:px-6 py-6 pb-24 space-y-6 animate-fade-in">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 space-y-4 sm:space-y-6 animate-fade-in">
       
       {/* ── HEADER ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -251,10 +251,10 @@ export default function TermSheetPage() {
                   </li>
                 </ul>
               </div>
-              <div className="pt-6 mt-6 border-t border-rose-500/10 flex items-center justify-between gap-4">
+              <div className="pt-6 mt-6 border-t border-rose-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                 <Button 
                   onClick={() => setDealMode("ai")}
-                  className="bg-rose-500 hover:bg-rose-600 text-white font-black text-xs shadow-md shadow-rose-500/10 h-10 px-5 rounded-lg shrink-0"
+                  className="bg-rose-500 hover:bg-rose-600 text-white font-black text-xs shadow-md shadow-rose-500/10 h-10 px-5 rounded-lg w-full sm:w-auto"
                 >
                   START AI SIMULATION
                 </Button>
@@ -292,14 +292,14 @@ export default function TermSheetPage() {
                   </li>
                 </ul>
               </div>
-              <div className="pt-6 mt-6 border-t border-border/20 flex items-center justify-between gap-4">
+              <div className="pt-6 mt-6 border-t border-border/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                 <Button 
                   onClick={() => setDealMode("manual")}
-                  className="bg-card hover:bg-secondary border border-border text-foreground font-black text-xs h-10 px-5 rounded-lg shrink-0"
+                  className="bg-card hover:bg-secondary border border-border text-foreground font-black text-xs h-10 px-5 rounded-lg w-full sm:w-auto"
                 >
                   OPEN MANUAL CALCULATORS
                 </Button>
-                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider text-green-600 bg-green-500/10 px-2 py-0.5 rounded">
+                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider text-green-600 bg-green-500/10 px-2 py-0.5 rounded w-fit">
                   FREE ACCESS
                 </span>
               </div>
@@ -369,7 +369,7 @@ export default function TermSheetPage() {
       {/* ── MANUAL FINANCIAL MODELING (embedded Toolbox) ── */}
       {screen === "lobby" && dealMode === "manual" && (
         <div className="animate-fade-in space-y-4 pt-4">
-          <div className="flex items-center justify-between bg-primary/5 p-3 rounded-lg border border-primary/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-primary/5 p-3 rounded-lg border border-primary/20">
             <p className="text-xs text-muted-foreground">
               You are viewing the <strong>Manual Calculators Mode</strong>. Use tabs below to manually model round dilutions, cap tables, SAFEs, or convertible debt.
             </p>
@@ -377,7 +377,7 @@ export default function TermSheetPage() {
               size="sm"
               variant="outline"
               onClick={() => setDealMode("choose")}
-              className="text-xs font-bold border-border/40 shrink-0"
+              className="text-xs font-bold border-border/40 shrink-0 w-full sm:w-auto"
             >
               Back to Mode Selection
             </Button>
@@ -409,7 +409,7 @@ export default function TermSheetPage() {
                   analyzing option pool shuffles, liquidation overhangs, and full-ratchet anti-dilutions.
                 </p>
 
-                <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 flex gap-3 text-xs text-amber-500 leading-relaxed">
+                <div className="p-4 rounded-xl bg-brand-500/5 border border-brand-500/20 flex gap-3 text-xs text-brand-500 leading-relaxed">
                   <Info className="h-5 w-5 shrink-0" />
                   <div>
                     <span className="font-bold">Deal Intelligence Protocol:</span> Be prepared to discuss your 
@@ -452,8 +452,8 @@ export default function TermSheetPage() {
                   title: "VC Negotiation Email Scripts",
                   desc: "Copy-pasteable, firm, and founder-aligned emails to renegotiate predatory terms directly.",
                   icon: FileText,
-                  col: "text-amber-500",
-                  bg: "bg-amber-500/10"
+                  col: "text-brand-500",
+                  bg: "bg-brand-500/10"
                 }
               ].map((item, idx) => (
                 <Card key={idx} className="p-5 flex gap-4 items-start border border-border/40 hover:border-rose-500/20 transition-all rounded-[12px]">
@@ -618,7 +618,7 @@ export default function TermSheetPage() {
                 <AlertTriangle className="h-4 w-4" /> Forensically Audited
               </h3>
             </Card>
-            <Card className="p-5 border-l-4 border-l-amber-500 bg-card rounded-xl">
+            <Card className="p-5 border-l-4 border-l-brand-500 bg-card rounded-xl">
               <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Headline terms</p>
               <p className="text-xs font-bold text-foreground mt-1 line-clamp-2 leading-relaxed">
                 {report.headline_terms}
@@ -677,7 +677,7 @@ export default function TermSheetPage() {
                 <div className="space-y-3 pt-2">
                   {[
                     { exit: "$10M Exit", details: report.dilution_sim.founder_payout_at_10m_exit, color: "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/25" },
-                    { exit: "$50M Exit", details: report.dilution_sim.founder_payout_at_50m_exit, color: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25" },
+                    { exit: "$50M Exit", details: report.dilution_sim.founder_payout_at_50m_exit, color: "bg-brand-500/15 text-brand-600 dark:text-brand-400 border-brand-500/25" },
                     { exit: "$100M Exit", details: report.dilution_sim.founder_payout_at_100m_exit, color: "bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/25" }
                   ].map((row, i) => (
                     <div key={i} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border bg-card gap-2">
@@ -692,8 +692,8 @@ export default function TermSheetPage() {
                 </div>
 
                 {report.dilution_sim.preference_overhang_note && (
-                  <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs text-muted-foreground leading-relaxed flex gap-3">
-                    <Info className="h-5 w-5 text-amber-500 shrink-0" />
+                  <div className="p-4 rounded-xl bg-brand-500/5 border border-brand-500/20 text-xs text-muted-foreground leading-relaxed flex gap-3">
+                    <Info className="h-5 w-5 text-brand-500 shrink-0" />
                     <div>
                       <span className="font-bold text-foreground block mb-0.5">Preference Overhang Risk Alert</span>
                       {report.dilution_sim.preference_overhang_note}

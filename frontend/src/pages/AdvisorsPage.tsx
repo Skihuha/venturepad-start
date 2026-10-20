@@ -30,8 +30,8 @@ const SERVICE_TYPES = [
 
 const STATUS_COLORS: Record<string, string> = {
   review_pending: "bg-gray-100 text-gray-700 border-gray-200",
-  review_accepted: "bg-amber-100 text-amber-800 border-amber-200 font-semibold animate-pulse",
-  pending: "bg-amber-100 text-amber-700 border-amber-200",
+  review_accepted: "bg-brand-100 text-brand-800 border-brand-200 font-semibold animate-pulse",
+  pending: "bg-brand-100 text-brand-700 border-brand-200",
   accepted: "bg-blue-100 text-blue-700 border-blue-200",
   in_progress: "bg-purple-100 text-purple-700 border-purple-200",
   revision_requested: "bg-orange-100 text-orange-700 border-orange-200",
@@ -75,7 +75,7 @@ const TIERS = [
 
 const AVAIL_BADGE: Record<string, { label: string; color: string }> = {
   available: { label: "Available", color: "bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400" },
-  busy: { label: "Busy", color: "bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400" },
+  busy: { label: "Busy", color: "bg-brand-100 text-brand-700 dark:bg-brand-950/30 dark:text-brand-400" },
   accepting_express_only: { label: "Express Only", color: "bg-orange-100 text-orange-700 dark:bg-orange-950/30 dark:text-orange-400" },
   on_leave: { label: "On Leave", color: "bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400" },
 };
@@ -201,9 +201,9 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
   };
 
   return (
-    <Card className="p-4 border-amber-200 dark:border-amber-800 bg-amber-50/30 dark:bg-amber-950/20 space-y-3">
+    <Card className="p-4 border-brand-200 dark:border-brand-800 bg-brand-50/30 dark:bg-brand-950/20 space-y-3">
       <p className="font-semibold text-sm flex items-center gap-2">
-        <Star className="h-4 w-4 text-amber-500" /> Rate this delivery
+        <Star className="h-4 w-4 text-brand-500" /> Rate this delivery
       </p>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((s) => (
@@ -216,7 +216,7 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
           >
             <Star className={cn(
               "h-7 w-7 transition-colors",
-              (hover || rating) >= s ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"
+              (hover || rating) >= s ? "fill-brand-400 text-brand-400" : "text-muted-foreground/30"
             )} />
           </button>
         ))}
@@ -964,8 +964,8 @@ export default function AdvisorsPage() {
                         <h3 className="font-sans font-bold text-base leading-tight">{adv.full_name}</h3>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           {rating > 0 && (
-                            <span className="flex items-center gap-1 text-amber-500 text-xs font-semibold">
-                              <Star className="h-3 w-3 fill-amber-500" /> {rating.toFixed(1)}
+                            <span className="flex items-center gap-1 text-brand-500 text-xs font-semibold">
+                              <Star className="h-3 w-3 fill-brand-500" /> {rating.toFixed(1)}
                             </span>
                           )}
                           <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -1009,9 +1009,9 @@ export default function AdvisorsPage() {
                     )}
 
                     {adv.key_win && (
-                      <div className="mb-3 px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-lg flex items-center gap-2">
-                        <Award className="h-4 w-4 text-amber-500 shrink-0" />
-                        <span className="text-xs font-bold text-amber-700 dark:text-amber-500">{adv.key_win}</span>
+                      <div className="mb-3 px-3 py-2 bg-brand-500/10 border border-brand-500/20 rounded-lg flex items-center gap-2">
+                        <Award className="h-4 w-4 text-brand-500 shrink-0" />
+                        <span className="text-xs font-bold text-brand-700 dark:text-brand-500">{adv.key_win}</span>
                       </div>
                     )}
 
@@ -1139,7 +1139,7 @@ export default function AdvisorsPage() {
                         <p className="font-bold text-primary">${job.price_usd?.toFixed(0)}</p>
                         {job.status === "review_accepted" ? (
                           <Button 
-                            className="bg-amber-500 hover:bg-amber-600 text-white font-bold animate-pulse" 
+                            className="bg-brand-500 hover:bg-brand-600 text-white font-bold animate-pulse" 
                             size="sm"
                             onClick={() => setPaymentJob(job)}
                           >
@@ -1166,8 +1166,8 @@ export default function AdvisorsPage() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <Card className="max-w-md w-full p-6 shadow-none space-y-5">
             <div className="text-center">
-              <div className="h-14 w-14 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto mb-3">
-                <CheckCircle className="h-7 w-7 text-amber-500" />
+              <div className="h-14 w-14 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto mb-3">
+                <CheckCircle className="h-7 w-7 text-brand-500" />
               </div>
               <h2 className="font-sans font-bold text-xl">Review Request Approved!</h2>
               <p className="text-muted-foreground text-sm mt-1">
@@ -1517,8 +1517,8 @@ export default function AdvisorsPage() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
-                <p className="text-lg font-black text-amber-500 flex items-center justify-center gap-1">
-                  <Star className="h-4 w-4 fill-amber-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating || 5.0).toFixed(1)}
+                <p className="text-lg font-black text-brand-500 flex items-center justify-center gap-1">
+                  <Star className="h-4 w-4 fill-brand-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating || 5.0).toFixed(1)}
                 </p>
               </div>
               <div>
@@ -1547,7 +1547,7 @@ export default function AdvisorsPage() {
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Deep Sectors Covered</p>
                 <div className="flex flex-wrap gap-1">
                   {(viewingAdvisor.sector_focus || []).map((s: string) => (
-                    <span key={s} className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                    <span key={s} className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-brand-500/10 text-brand-700 dark:text-brand-400">
                       {s}
                     </span>
                   ))}
@@ -1614,7 +1614,7 @@ export default function AdvisorsPage() {
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex gap-1">
                           {[1,2,3,4,5].map(i => (
-                            <Star key={i} className={cn("h-3 w-3", i <= r.rating ? "fill-amber-500 text-amber-500" : "text-muted-foreground/30")} />
+                            <Star key={i} className={cn("h-3 w-3", i <= r.rating ? "fill-brand-500 text-brand-500" : "text-muted-foreground/30")} />
                           ))}
                         </div>
                         <span className="text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>

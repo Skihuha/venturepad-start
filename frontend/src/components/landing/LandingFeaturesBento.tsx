@@ -40,7 +40,7 @@ const InvestorSimulationCard = () => (
         </div>
         <div className="flex justify-between items-center text-xs">
           <span className="font-bold">Real-time Score</span>
-          <span className="text-amber-400 font-black">74/100</span>
+          <span className="text-brand-400 font-black">74/100</span>
         </div>
       </div>
     </CardContent>
@@ -82,7 +82,7 @@ const DeckDoctorCard = () => (
 );
 
 const ToolboxOverviewCard = () => (
-  <Card className="relative h-full w-full overflow-hidden border-border/40 bg-accent/5 hover:border-amber-400/40 transition-all">
+  <Card className="relative h-full w-full overflow-hidden border-border/40 bg-accent/5 hover:border-brand-400/40 transition-all">
     <div
       className="absolute inset-0 opacity-20"
       style={{
@@ -91,8 +91,8 @@ const ToolboxOverviewCard = () => (
       }}
     />
     <CardContent className="relative z-10 flex h-full flex-col items-center justify-center p-6 text-center">
-      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-[8px] bg-amber-500/10 border border-amber-500/20">
-        <Wrench className="h-5 w-5 text-amber-500" />
+      <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-[8px] bg-brand-500/10 border border-brand-500/20">
+        <Wrench className="h-5 w-5 text-brand-500" />
       </div>
       <span className="text-4xl font-black text-accent drop-shadow-sm">7+ Tools</span>
       <span className="text-sm font-bold text-foreground mt-2">Founder Toolbox</span>
@@ -102,10 +102,10 @@ const ToolboxOverviewCard = () => (
 );
 
 const DIYKingCard = () => (
-  <Card className="h-full bg-card/50 backdrop-blur-sm border-border/40 hover:border-amber-400/40 transition-all">
+  <Card className="h-full bg-card/50 backdrop-blur-sm border-border/40 hover:border-brand-400/40 transition-all">
     <CardContent className="flex h-full flex-col justify-center p-6">
       <div className="flex items-center gap-3 mb-2">
-        <Wand2 className="h-5 w-5 text-amber-400" />
+        <Wand2 className="h-5 w-5 text-brand-400" />
         <CardTitle className="text-base font-bold">DIY King · Prompt Engine</CardTitle>
       </div>
       <CardDescription className="text-xs leading-relaxed text-muted-foreground">

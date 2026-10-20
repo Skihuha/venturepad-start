@@ -70,7 +70,7 @@ const STAGES = ["Pre-seed", "Seed", "Series A", "Series B", "Growth"];
 
 const INVESTOR_PERSONAS = [
   { id: "vc_institutional", label: "VC (institutional)", icon: TrendingUp, color: "text-blue-500", bg: "bg-blue-500/10" },
-  { id: "angel_investor", label: "Angel investor", icon: Users, color: "text-amber-500", bg: "bg-amber-500/10" },
+  { id: "angel_investor", label: "Angel investor", icon: Users, color: "text-brand-500", bg: "bg-brand-500/10" },
   { id: "impact_fund", label: "Impact fund", icon: Heart, color: "text-rose-500", bg: "bg-rose-500/10" },
   { id: "dfi", label: "DFI / Development finance", icon: Globe, color: "text-emerald-500", bg: "bg-emerald-500/10" },
   { id: "accelerator", label: "Accelerator", icon: Zap, color: "text-purple-500", bg: "bg-purple-500/10" },

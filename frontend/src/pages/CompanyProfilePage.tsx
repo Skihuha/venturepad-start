@@ -27,7 +27,7 @@ const INSTRUMENT_COLORS: Record<string, string> = {
   SAFE: "bg-violet-500/10 text-violet-600",
   "Convertible Note": "bg-blue-500/10 text-blue-600",
   "Priced Equity": "bg-emerald-500/10 text-emerald-600",
-  "Venture Debt": "bg-amber-500/10 text-amber-600",
+  "Venture Debt": "bg-brand-500/10 text-brand-600",
   Grant: "bg-teal-500/10 text-teal-600",
   Undisclosed: "bg-secondary text-muted-foreground",
 };

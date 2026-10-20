@@ -37,7 +37,7 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
         <span className="text-muted-foreground/70">· you have {data.balance}</span>
       </span>
       {short && (
-        <Link to="/credits" className="flex items-center gap-1 font-semibold text-amber-500 hover:text-amber-400">
+        <Link to="/credits" className="flex items-center gap-1 font-semibold text-brand-500 hover:text-brand-400">
           <AlertTriangle className="h-3.5 w-3.5" /> Top up
         </Link>
       )}

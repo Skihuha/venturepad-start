@@ -25,19 +25,19 @@ export default function PitchAnalysisPage() {
 
       {/* ── Agent header ── */}
       <div className="rounded-[8px] border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
-        <div className="flex-1 p-6 space-y-4">
-          <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-[8px] bg-amber-500/10 flex items-center justify-center shrink-0">
-              <AudioWaveform className="h-6 w-6 text-amber-500" />
+        <div className="flex-1 p-4 sm:p-6 space-y-4">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-[8px] bg-brand-500/10 flex items-center justify-center shrink-0">
+              <AudioWaveform className="h-5 w-5 sm:h-6 sm:w-6 text-brand-500" />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-sans text-2xl font-black">Pitch Master</h1>
-                <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400">Agent 3</span>
-                <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500">Coach</span>
+                <h1 className="font-sans text-xl sm:text-2xl font-black">Pitch Master</h1>
+                <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-400">Agent 3</span>
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-500">Coach</span>
                 <HowToButton agentId="pitch" size="sm" />
               </div>
-              <p className="text-sm font-semibold mt-0.5 text-amber-600 dark:text-amber-400">
+              <p className="text-xs sm:text-sm font-semibold mt-0.5 text-brand-600 dark:text-brand-400">
                 Real-time voice & video feedback — pitch to a simulated investor who catches everything
               </p>
             </div>
@@ -47,7 +47,7 @@ export default function PitchAnalysisPage() {
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
             {[
-              { icon: Activity, label: "Pacing Score", color: "text-amber-500" },
+              { icon: Activity, label: "Pacing Score", color: "text-brand-500" },
               { icon: MessageSquare, label: "Filler Words", color: "text-rose-500" },
               { icon: Brain, label: "Argument Quality", color: "text-blue-500" },
               { icon: Flame, label: "Brutal Check", color: "text-rose-500" },

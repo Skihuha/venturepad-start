@@ -68,8 +68,8 @@ const CATEGORY_CONFIG: Record<
     icon: Zap,
   },
   Fundraising: {
-    color: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    dot: "bg-amber-500",
+    color: "bg-brand-500/10 text-brand-600 dark:text-brand-400",
+    dot: "bg-brand-500",
     icon: TrendingUp,
   },
   "Market Research": {
@@ -140,7 +140,7 @@ const DIFFICULTY_CONFIG: Record<
   },
   medium: {
     label: "Medium",
-    style: "text-amber-600 dark:text-amber-400",
+    style: "text-brand-600 dark:text-brand-400",
   },
   hard: {
     label: "Hard",
@@ -567,7 +567,7 @@ function renderPromptWithHighlights(content: string) {
       return (
         <span
           key={i}
-          className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded px-0.5 font-semibold"
+          className="bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 rounded px-0.5 font-semibold"
         >
           {part}
         </span>
@@ -965,7 +965,7 @@ export default function PromptsPage() {
       {pinnedPrompts.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+            <Star className="h-4 w-4 text-brand-500 fill-brand-500" />
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               Today's Recommended
             </h2>

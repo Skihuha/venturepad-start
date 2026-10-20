@@ -143,77 +143,77 @@ export default function ReferralPage() {
         )}
       </Card>
 
-      {/* Stats */}
-      {stats?.code && (
-        <div className="grid grid-cols-3 gap-4">
-          {[
-            { label: "Total Referrals", value: stats.total_referrals ?? 0, icon: Users },
-            { label: "Credited",        value: stats.credited_referrals ?? 0, icon: CheckCircle },
-            { label: "Credits Earned",  value: stats.total_credits_earned ?? 0, icon: TrendingUp },
-          ].map((s) => (
-            <Card key={s.label} className="p-4 flex flex-col items-center text-center gap-1">
-              <s.icon className="h-5 w-5 text-primary opacity-60 mb-1" />
-              <p className="text-2xl font-bold">{s.value}</p>
-              <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
-            </Card>
-          ))}
-        </div>
-      )}
+        {/* Stats */}
+        {stats?.code && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            {[
+              { label: "Total Referrals", value: stats.total_referrals ?? 0, icon: Users },
+              { label: "Credited",        value: stats.credited_referrals ?? 0, icon: CheckCircle },
+              { label: "Credits Earned",  value: stats.total_credits_earned ?? 0, icon: TrendingUp },
+            ].map((s) => (
+              <Card key={s.label} className="p-4 flex flex-col items-center text-center gap-1">
+                <s.icon className="h-5 w-5 text-primary opacity-60 mb-1" />
+                <p className="text-2xl font-bold">{s.value}</p>
+                <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
+              </Card>
+            ))}
+          </div>
+        )}
 
-      {/* Referral list */}
-      <Card className="p-5 space-y-3">
-        <h3 className="font-semibold text-sm">People you referred</h3>
-        <div className="divide-y">
-          {(() => {
-            const list = stats?.referrals ?? [];
-            if (list.length === 0) {
-              return (
-                <p className="text-xs text-muted-foreground py-4 text-center">
-                  No referrals yet — share your link above to start earning credits.
-                </p>
-              );
-            }
-
-            return list.map((r: any, i: number) => (
-              <div key={i} className="flex items-center justify-between py-2.5">
-                <div>
-                  <p className="text-sm font-medium">{r.referred_name}</p>
-                  <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                    {new Date(r.joined_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                    <span className="text-[9px] bg-secondary border border-border/60 px-1.5 py-0.5 rounded uppercase font-black tracking-widest">{r.status || (r.credits_awarded ? "Active" : "Signed Up")}</span>
+        {/* Referral list */}
+        <Card className="p-4 sm:p-5 space-y-3">
+          <h3 className="font-semibold text-sm">People you referred</h3>
+          <div className="divide-y">
+            {(() => {
+              const list = stats?.referrals ?? [];
+              if (list.length === 0) {
+                return (
+                  <p className="text-xs text-muted-foreground py-4 text-center">
+                    No referrals yet — share your link above to start earning credits.
                   </p>
-                </div>
-                {r.credits_awarded ? (
-                  <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full flex items-center gap-1">
-                    <CheckCircle className="h-3.5 w-3.5" /> +{r.credits_amount || 50} credits
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-bold text-amber-600 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full uppercase tracking-widest">Pending Action</span>
-                )}
-              </div>
-            ));
-          })()}
-        </div>
-      </Card>
+                );
+              }
 
-      {/* Apply a code you received */}
-      <Card className="p-5 space-y-3 border-dashed">
-        <h3 className="font-semibold text-sm">Have a referral code?</h3>
-        <p className="text-xs text-muted-foreground">Enter a friend's referral code to claim your welcome bonus credits.</p>
-        <div className="flex gap-2">
-          <Input
-            placeholder="e.g. CHIDI-A3F2"
-            value={applyCode}
-            onChange={(e) => setApplyCode(e.target.value.toUpperCase())}
-            className="font-mono uppercase h-10"
-            maxLength={10}
-          />
-          <Button onClick={handleApply} disabled={applying || !applyCode.trim()} className="shrink-0 gap-2 h-10">
-            {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-            Apply
-          </Button>
-        </div>
-      </Card>
+              return list.map((r: any, i: number) => (
+                <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5">
+                  <div>
+                    <p className="text-sm font-medium">{r.referred_name}</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                      {new Date(r.joined_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      <span className="text-[9px] bg-secondary border border-border/60 px-1.5 py-0.5 rounded uppercase font-black tracking-widest">{r.status || (r.credits_awarded ? "Active" : "Signed Up")}</span>
+                    </p>
+                  </div>
+                  {r.credits_awarded ? (
+                    <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
+                      <CheckCircle className="h-3.5 w-3.5" /> +{r.credits_amount || 50} credits
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-brand-600 bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full uppercase tracking-widest w-fit">Pending Action</span>
+                  )}
+                </div>
+              ));
+            })()}
+          </div>
+        </Card>
+
+        {/* Apply a code you received */}
+        <Card className="p-4 sm:p-5 space-y-3 border-dashed">
+          <h3 className="font-semibold text-sm">Have a referral code?</h3>
+          <p className="text-xs text-muted-foreground">Enter a friend's referral code to claim your welcome bonus credits.</p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              placeholder="e.g. CHIDI-A3F2"
+              value={applyCode}
+              onChange={(e) => setApplyCode(e.target.value.toUpperCase())}
+              className="font-mono uppercase h-10"
+              maxLength={10}
+            />
+            <Button onClick={handleApply} disabled={applying || !applyCode.trim()} className="shrink-0 gap-2 h-10">
+              {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+              Apply
+            </Button>
+          </div>
+        </Card>
     </div>
   );
 }

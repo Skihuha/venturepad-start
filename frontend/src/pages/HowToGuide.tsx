@@ -174,10 +174,10 @@ const AGENTS = [
     number: 3,
     label: "Pitch Master",
     icon: AudioWaveform,
-    color: "text-amber-400",
-    bg: "bg-amber-400/10",
-    border: "border-amber-400/30",
-    accent: "from-amber-400/10",
+    color: "text-brand-400",
+    bg: "bg-brand-400/10",
+    border: "border-brand-400/30",
+    accent: "from-brand-400/10",
     path: "/pitch",
     tagline: "Pitch Delivery Coach",
     what: "Agent 3 is your pitch delivery coach. It analyses your pitch audio/video submission and gives you feedback on delivery: confidence, clarity, pacing, filler words, energy level, and persuasiveness.",
@@ -226,10 +226,10 @@ const AGENTS = [
     number: 4,
     label: "DIY King",
     icon: Crown,
-    color: "text-amber-400",
-    bg: "bg-amber-400/10",
-    border: "border-amber-400/30",
-    accent: "from-amber-500/10",
+    color: "text-brand-400",
+    bg: "bg-brand-400/10",
+    border: "border-brand-400/30",
+    accent: "from-brand-500/10",
     path: "/diy",
     tagline: "Do It Yourself — LLM Enrichment Engine",
     what: "Agent 4 is your personal AI enrichment toolkit. It gives you two libraries: Skills (multi-step structured AI workflows you execute step-by-step in Claude, ChatGPT, or Gemini) and Prompts (single-use, precision instructions for immediate tasks). Together they make your LLM conversations dramatically more productive.",
@@ -460,8 +460,8 @@ function AgentSection({ agent }: { agent: (typeof AGENTS)[number] }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-card border-2 border-border/50 rounded-[8px] p-5">
           <div className="flex items-center gap-2 mb-3">
-            <Clock className="h-4 w-4 text-amber-400" />
-            <p className="text-xs font-black uppercase tracking-wider text-amber-400">When to Use</p>
+            <Clock className="h-4 w-4 text-brand-400" />
+            <p className="text-xs font-black uppercase tracking-wider text-brand-400">When to Use</p>
           </div>
           <p className="text-sm text-foreground/80 leading-relaxed">{agent.when}</p>
         </div>
@@ -490,9 +490,9 @@ function AgentSection({ agent }: { agent: (typeof AGENTS)[number] }) {
                 <p className="font-bold text-sm mb-1">{s.step}</p>
                 <p className="text-sm text-muted-foreground leading-relaxed">{s.detail}</p>
                 {s.tip && (
-                  <div className="mt-3 flex items-start gap-2 bg-amber-500/5 border border-amber-500/15 rounded-[8px] p-3">
-                    <Lightbulb className="h-3.5 w-3.5 text-amber-400 mt-0.5 shrink-0" />
-                    <p className="text-xs text-amber-400/90 leading-relaxed">{s.tip}</p>
+                  <div className="mt-3 flex items-start gap-2 bg-brand-500/5 border border-brand-500/15 rounded-[8px] p-3">
+                    <Lightbulb className="h-3.5 w-3.5 text-brand-400 mt-0.5 shrink-0" />
+                    <p className="text-xs text-brand-400/90 leading-relaxed">{s.tip}</p>
                   </div>
                 )}
               </div>
@@ -504,13 +504,13 @@ function AgentSection({ agent }: { agent: (typeof AGENTS)[number] }) {
       {/* Pro tips */}
       <div>
         <h3 className="font-black text-lg mb-4 flex items-center gap-2">
-          <Zap className="h-5 w-5 text-amber-400" />
+          <Zap className="h-5 w-5 text-brand-400" />
           Pro Tips & Investor Recs
         </h3>
         <div className="space-y-2">
           {agent.tips.map((tip, i) => (
-            <div key={i} className="flex items-start gap-3 bg-amber-500/5 border border-amber-500/10 rounded-[8px] p-4">
-              <span className="text-amber-400 font-black text-sm shrink-0">→</span>
+            <div key={i} className="flex items-start gap-3 bg-brand-500/5 border border-brand-500/10 rounded-[8px] p-4">
+              <span className="text-brand-400 font-black text-sm shrink-0">→</span>
               <p className="text-sm text-foreground/80 leading-relaxed">{tip}</p>
             </div>
           ))}

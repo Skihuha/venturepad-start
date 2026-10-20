@@ -228,16 +228,27 @@ export default function AuthPage() {
       if (role) {
         sessionStorage.setItem("vp_pending_oauth_role", role);
       }
-      // Managed Google sign-in goes through Lovable Cloud's OAuth broker.
-      // redirect_uri must be a public same-origin URL; the broker sets the
-      // session and returns us here, then we navigate on.
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/auth/callback`,
+      // Try Lovable Cloud OAuth broker first
+      try {
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: `${window.location.origin}/auth/callback`,
+        });
+        if (result.error) throw result.error;
+        if (result.redirected) return;
+        navigate("/auth/callback");
+        return;
+      } catch (lovableErr: any) {
+        console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
+      }
+
+      // Direct Supabase OAuth fallback
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
       });
-      if (result.error) throw result.error;
-      if (result.redirected) return;
-      // Session was set in place (preview popup flow) — finish on the callback page.
-      navigate("/auth/callback");
+      if (error) throw error;
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
@@ -253,16 +264,27 @@ export default function AuthPage() {
   const handleGoogleSignUpWithData = async () => {
     setLoading(true);
     try {
-      // Exclude password (meaningless for OAuth, no reason to persist it even
-      // empty) and email (Google's own account email is authoritative).
       const { password: _pw, email: _email, ...dataToCarry } = data;
       sessionStorage.setItem("vp_pending_oauth_data", JSON.stringify(dataToCarry));
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/auth/callback`,
+      try {
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: `${window.location.origin}/auth/callback`,
+        });
+        if (result.error) throw result.error;
+        if (result.redirected) return;
+        navigate("/auth/callback");
+        return;
+      } catch (lovableErr: any) {
+        console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
+      }
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
       });
-      if (result.error) throw result.error;
-      if (result.redirected) return;
-      navigate("/auth/callback");
+      if (error) throw error;
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
@@ -390,8 +412,8 @@ export default function AuthPage() {
     try {
       const { data: authData, error } = await supabase.auth.signUp({
         email: data.email,
-        password: data.password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             role: data.role,
             full_name: data.full_name,
@@ -482,8 +504,8 @@ export default function AuthPage() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-background">
         <div className="max-w-lg w-full text-center space-y-6 animate-in fade-in">
-          <div className="h-20 w-20 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto">
-            <Clock className="h-10 w-10 text-amber-500" />
+          <div className="h-20 w-20 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto">
+            <Clock className="h-10 w-10 text-brand-500" />
           </div>
           <h1 className="font-sans text-3xl font-bold">Application Submitted! ✅</h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
@@ -523,10 +545,10 @@ export default function AuthPage() {
       <div className="min-h-screen flex items-center justify-center p-4 bg-background">
         <div className="max-w-lg w-full text-center space-y-6 animate-in fade-in">
           <div className={cn("h-20 w-20 rounded-full flex items-center justify-center mx-auto",
-            investorResult.autoVerified ? "bg-green-500/10" : "bg-amber-500/10")}>
+            investorResult.autoVerified ? "bg-green-500/10" : "bg-brand-500/10")}>
             {investorResult.autoVerified
               ? <CheckCircle className="h-10 w-10 text-green-500" />
-              : <Clock className="h-10 w-10 text-amber-500" />}
+              : <Clock className="h-10 w-10 text-brand-500" />}
           </div>
           <h1 className="font-sans text-3xl font-bold">
             {investorResult.autoVerified ? "You're verified! ✅" : "Application Submitted! ✅"}
@@ -551,14 +573,14 @@ export default function AuthPage() {
 
   // ── RENDER ─────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-      <div className="w-full max-w-[420px]">
+    <div className="min-h-screen flex items-center justify-center p-3 sm:p-4 bg-background">
+      <div className="w-full max-w-[440px]">
         {/* Logo */}
-        <Link to="/" className="flex items-center justify-center mb-8 hover:opacity-80 transition-opacity">
+        <Link to="/" className="flex items-center justify-center mb-6 sm:mb-8 hover:opacity-80 transition-opacity">
           <VenturePrepLogo size="lg" />
         </Link>
 
-        <Card className="p-8 shadow-none rounded-3xl bg-card border border-border">
+        <Card className="p-4 sm:p-8 shadow-none rounded-2xl sm:rounded-3xl bg-card border border-border">
 
           {/* ══ LOGIN ══════════════════════════════════════════════════════════ */}
           {!isSignUp ? (
@@ -1016,8 +1038,8 @@ export default function AuthPage() {
                     Almost done, <strong className="text-foreground">{data.full_name.split(" ")[0] || "there"}</strong>! Your application goes to admin for approval.
                   </p>
                 </div>
-                <div className="p-3 rounded-[8px] bg-amber-500/5 border border-amber-200 text-xs space-y-1">
-                  <p className="font-semibold text-amber-700">⏳ Approval required</p>
+                <div className="p-3 rounded-[8px] bg-brand-500/5 border border-brand-200 text-xs space-y-1">
+                  <p className="font-semibold text-brand-700">⏳ Approval required</p>
                   <p className="text-muted-foreground">After signing up, an admin reviews your application within 48 hours. You'll be notified by email.</p>
                 </div>
                 <div className="space-y-1.5">

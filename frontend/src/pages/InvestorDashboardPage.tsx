@@ -28,8 +28,8 @@ export default function InvestorDashboardPage() {
       </div>
 
       {appStatus?.status === "pending" && (
-        <Card className="p-5 border-amber-500/30 bg-amber-500/5 flex items-start gap-3">
-          <Clock className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+        <Card className="p-5 border-brand-500/30 bg-brand-500/5 flex items-start gap-3">
+          <Clock className="h-5 w-5 text-brand-600 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold text-sm">Your application is under review</p>
             <p className="text-sm text-muted-foreground mt-1">

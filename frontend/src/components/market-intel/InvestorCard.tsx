@@ -26,7 +26,7 @@ export const CATEGORIES = [
 export const CATEGORY_COLORS: Record<string, string> = {
   vcs: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
   accelerators: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
-  angels: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+  angels: "bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300",
   grants: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
 };
 
@@ -62,7 +62,7 @@ export function isBestMatch(inv: Investor, founderSector: string): boolean {
 
 export function overlapBadgeClass(pct: number) {
   if (pct >= 60) return "bg-emerald-500/10 text-emerald-600";
-  if (pct >= 30) return "bg-amber-500/10 text-amber-600";
+  if (pct >= 30) return "bg-brand-500/10 text-brand-600";
   return "bg-secondary text-muted-foreground";
 }
 
@@ -102,7 +102,7 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
             </span>
           )}
           {inv.is_ai_generated && (
-            <span className="flex items-center gap-1 text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded-full dark:bg-amber-500/10 dark:text-amber-400">
+            <span className="flex items-center gap-1 text-xs font-semibold text-brand-600 bg-brand-50 px-2 py-1 rounded-full dark:bg-brand-500/10 dark:text-brand-400">
               <AlertTriangle className="h-3 w-3" /> AI-suggested
             </span>
           )}

@@ -89,7 +89,7 @@ export default function AdvisorCrossSell({ context }: { context: CrossSellContex
                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {rating > 0 && (
                     <span className="flex items-center gap-0.5">
-                      <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" /> {rating.toFixed(1)}
+                      <Star className="h-2.5 w-2.5 fill-brand-400 text-brand-400" /> {rating.toFixed(1)}
                     </span>
                   )}
                   {areas[0] && <span className="truncate">{rating > 0 ? "· " : ""}{areas[0]}</span>}

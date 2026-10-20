@@ -22,7 +22,7 @@ export interface MarketIntelCompany {
 
 function overlapBadgeClass(pct: number) {
   if (pct >= 60) return "bg-emerald-500/10 text-emerald-600";
-  if (pct >= 30) return "bg-amber-500/10 text-amber-600";
+  if (pct >= 30) return "bg-brand-500/10 text-brand-600";
   return "bg-secondary text-muted-foreground";
 }
 

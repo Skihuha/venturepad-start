@@ -319,27 +319,27 @@ export default function FounderVaultPage() {
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 p-4">
+    <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6 p-2 sm:p-4">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl font-black flex items-center gap-2">
-            <Database className="h-6 w-6 text-primary" />
-            Founder Vault & Data Room
+          <h1 className="text-xl sm:text-2xl font-black flex items-center gap-2">
+            <Database className="h-5 w-5 sm:h-6 sm:w-6 text-primary shrink-0" />
+            <span>Founder Vault & Data Room</span>
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Organize your startup documents and share a curated investor data room.
           </p>
         </div>
         {/* Completeness pill */}
-        <div className={cn("flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold border", score >= 75 ? "border-green-500/30 text-green-500 bg-green-500/5" : score >= 40 ? "border-yellow-500/30 text-yellow-500 bg-yellow-500/5" : "border-red-500/30 text-red-500 bg-red-500/5")}>
+        <div className={cn("flex items-center gap-2 px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border w-fit shrink-0", score >= 75 ? "border-green-500/30 text-green-500 bg-green-500/5" : score >= 40 ? "border-yellow-500/30 text-yellow-500 bg-yellow-500/5" : "border-red-500/30 text-red-500 bg-red-500/5")}>
           {score >= 75 ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
           {score}% complete
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-border/60">
+      <div className="flex gap-1 border-b border-border/60 overflow-x-auto mobile-scroll-x">
         {[
           { id: "vault",     label: "Vault & Documents", icon: Database },
           { id: "dataroom",  label: "Data Room Links",   icon: Share2 },
@@ -348,7 +348,7 @@ export default function FounderVaultPage() {
           <button
             key={t.id}
             onClick={() => setTab(t.id as any)}
-            className={cn("flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}
+            className={cn("flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0", tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}
           >
             <t.icon className="h-4 w-4" />
             {t.label}
@@ -358,16 +358,16 @@ export default function FounderVaultPage() {
 
       {/* ── TAB: Vault & Documents ──────────────────────────────────────────── */}
       {tab === "vault" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6">
-          {/* Section sidebar */}
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-4 sm:gap-6">
+          {/* Section sidebar - chips on mobile, sidebar on desktop */}
+          <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0 mobile-scroll-x shrink-0">
             <button
               onClick={() => setActiveSection("all")}
-              className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors", activeSection === "all" ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}
+              className={cn("whitespace-nowrap shrink-0 lg:w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors", activeSection === "all" ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}
             >
-              <FolderOpen className="h-4 w-4" />
+              <FolderOpen className="h-4 w-4 shrink-0" />
               All Documents
-              <span className="ml-auto text-xs opacity-60">{files.length}</span>
+              <span className="ml-1.5 lg:ml-auto text-xs opacity-60">{files.length}</span>
             </button>
             {SECTIONS.map(s => {
               const count = files.filter(f => (f.section || "other") === s.key).length;
@@ -375,17 +375,17 @@ export default function FounderVaultPage() {
                 <button
                   key={s.key}
                   onClick={() => setActiveSection(s.key)}
-                  className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors", activeSection === s.key ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}
+                  className={cn("whitespace-nowrap shrink-0 lg:w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors", activeSection === s.key ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}
                 >
-                  <s.icon className={cn("h-4 w-4", s.color)} />
+                  <s.icon className={cn("h-4 w-4 shrink-0", s.color)} />
                   {s.label}
-                  {count > 0 && <span className="ml-auto text-xs opacity-60">{count}</span>}
+                  {count > 0 && <span className="ml-1.5 lg:ml-auto text-xs opacity-60">{count}</span>}
                 </button>
               );
             })}
 
             {/* Completeness breakdown */}
-            <div className="mt-4 pt-4 border-t border-border/40 space-y-2">
+            <div className="hidden lg:block mt-4 pt-4 border-t border-border/40 space-y-2">
               <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-3">Coverage</p>
               {SECTIONS.map(s => {
                 const has = files.some(f => (f.section || "other") === s.key);

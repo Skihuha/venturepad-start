@@ -266,9 +266,9 @@ export default function MarketIntelligencePage() {
 
       {/* ── View tabs ────────────────────────────────────────────────────── */}
       <Tabs value={activeView} onValueChange={setActiveView}>
-        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start">
+        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start mobile-scroll-x touch-pan-x scrollbar-none flex">
           {VIEWS.map((v) => (
-            <TabsTrigger key={v.value} value={v.value} className="px-4 gap-1.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <TabsTrigger key={v.value} value={v.value} className="px-3.5 sm:px-4 gap-1.5 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs sm:text-sm">
               <v.icon className="h-3.5 w-3.5" /> {v.label}
             </TabsTrigger>
           ))}
@@ -344,9 +344,9 @@ export default function MarketIntelligencePage() {
           )}
 
           <Tabs defaultValue="all" onValueChange={setActiveTab}>
-            <TabsList className="w-full md:w-auto overflow-x-auto h-12 px-2 border">
+            <TabsList className="w-full md:w-auto overflow-x-auto h-12 px-2 border mobile-scroll-x touch-pan-x scrollbar-none flex justify-start">
               {CATEGORIES.map((cat) => (
-                <TabsTrigger key={cat.value} value={cat.value} className="px-6 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <TabsTrigger key={cat.value} value={cat.value} className="px-4 sm:px-6 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs sm:text-sm">
                   {cat.label}
                 </TabsTrigger>
               ))}

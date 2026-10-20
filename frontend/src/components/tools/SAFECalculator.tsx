@@ -99,8 +99,8 @@ export function SAFECalculator() {
      verdictTitle = "CRITICAL DANGER: Toxic Term Sheet";
      verdictText = `You are giving away ${pct(safeOwnership)} of your company in a single SAFE! At this rate, you will be uninvestable by Series A. ${discountRate > 30 ? "A discount rate above 30% is predatory." : ""}`;
   } else if (safeOwnership > 15 || discountRate > 20) {
-     verdictColor = "bg-amber-500/10 border-amber-500/30";
-     verdictIcon = <AlertCircle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />;
+     verdictColor = "bg-brand-500/10 border-brand-500/30";
+     verdictIcon = <AlertCircle className="h-5 w-5 text-brand-500 shrink-0 mt-0.5" />;
      verdictTitle = "CAUTION: Expensive Capital";
      verdictText = `You are giving away ${pct(safeOwnership)} of your company. This is a lot for a pre-priced round. ${discountRate > 20 ? "Your discount rate is slightly above market standard (20%)." : ""}`;
   }

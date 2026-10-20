@@ -42,9 +42,9 @@ export const stageOptions = [
     value: "series_b",
     label: "Series B",
     description: "Scale & market dominance",
-    color: "text-amber-500",
-    bg: "bg-amber-500/10 border-amber-500/30",
-    activeBg: "border-amber-500 bg-amber-500/15",
+    color: "text-brand-500",
+    bg: "bg-brand-500/10 border-brand-500/30",
+    activeBg: "border-brand-500 bg-brand-500/15",
   },
 ];
 
@@ -64,9 +64,9 @@ export const difficultyOptions = [
     label: "Standard",
     icon: Meh,
     description: "Typical VC meeting cadence",
-    color: "text-amber-500",
-    bg: "bg-amber-500/10 border-amber-500/30",
-    activeBg: "border-amber-500 bg-amber-500/15",
+    color: "text-brand-500",
+    bg: "bg-brand-500/10 border-brand-500/30",
+    activeBg: "border-brand-500 bg-brand-500/15",
   },
   {
     value: "hard",
@@ -99,7 +99,7 @@ export const getTempLabel = (t: string): { label: string; color: string; emoji: 
   const map: Record<string, { label: string; color: string; emoji: string }> = {
     "engaged":      { label: "Engaged",      color: "text-emerald-500", emoji: "⚡" },
     "curious":      { label: "Curious",       color: "text-blue-500",   emoji: "🔍" },
-    "neutral":      { label: "Neutral",       color: "text-amber-500",  emoji: "😐" },
+    "neutral":      { label: "Neutral",       color: "text-brand-500",  emoji: "😐" },
     "skeptical":    { label: "Skeptical",     color: "text-orange-500", emoji: "🤨" },
     "checking_out": { label: "Checking Out",  color: "text-red-500",    emoji: "❌" },
   };

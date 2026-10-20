@@ -41,7 +41,7 @@ const DEFAULT_STAGES: CRMStage[] = [
   { id: "lead",          name: "Lead",          color: "#94a3b8", order_index: 0 },
   { id: "outreach",      name: "Outreach Sent", color: "#38bdf8", order_index: 1 },
   { id: "first-call",    name: "First Call",    color: "#818cf8", order_index: 2 },
-  { id: "due-diligence", name: "Due Diligence", color: "#fbbf24", order_index: 3 },
+  { id: "due-diligence", name: "Due Diligence", color: "#7ED957", order_index: 3 },
   { id: "term-sheet",    name: "Term Sheet",    color: "#f472b6", order_index: 4 },
   { id: "closed",        name: "Closed / Won",  color: "#10b981", order_index: 5 },
 ];
