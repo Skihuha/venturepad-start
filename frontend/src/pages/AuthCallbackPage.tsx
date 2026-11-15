@@ -55,7 +55,7 @@ export default function AuthCallbackPage() {
         // No stashed form data (e.g. an old tab from before this flow existed)
         // — fall back to sending them to fill one in from scratch.
         try {
-          const appStatus = await apiClient.get<any>("/advisor/application-status");
+          const appStatus = await apiClient.get<any>("/advisor/application-status", undefined, undefined, 3000);
           if (!appStatus.status || appStatus.status === "not_applied") {
             navigate("/complete-advisor-application", { replace: true });
             return;
@@ -73,7 +73,7 @@ export default function AuthCallbackPage() {
           return;
         }
         try {
-          const appStatus = await apiClient.get<any>("/investor/application-status");
+          const appStatus = await apiClient.get<any>("/investor/application-status", undefined, undefined, 3000);
           if (!appStatus.status || appStatus.status === "not_applied") {
             navigate("/complete-investor-application", { replace: true });
             return;
@@ -91,7 +91,7 @@ export default function AuthCallbackPage() {
           return;
         }
         try {
-          const profile = await apiClient.get<any>("/personalization/profile");
+          const profile = await apiClient.get<any>("/personalization/profile", undefined, undefined, 3000);
           if (!profile.startup_name || !profile.sector || !profile.country) {
             navigate("/complete-profile", { replace: true });
             return;
@@ -110,7 +110,6 @@ export default function AuthCallbackPage() {
     // it directly here would send a real admin to the founder dashboard.
     const resolveAuthoritativeRole = async (fallback: string, token: string): Promise<string> => {
       try {
-        const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 4000);
         const resp = await cloudMe();
@@ -139,6 +138,19 @@ export default function AuthCallbackPage() {
       } catch {
         // Backend unreachable — fall back to the metadata-derived role.
       }
+      const current = useAuthStore.getState().user;
+      useAuthStore.getState().setUser({
+        id: current?.id || "",
+        email: current?.email || "",
+        full_name: current?.full_name || "",
+        role: current?.role || fallback,
+        avatar_url: current?.avatar_url ?? null,
+        created_at: current?.created_at || "",
+        founder_type: current?.founder_type || "for_profit",
+        sector: current?.sector || "",
+        stage: current?.stage || "",
+        country: current?.country || "",
+      }, token, true);
       return fallback;
     };
 

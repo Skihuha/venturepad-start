@@ -258,11 +258,20 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
 async function getSettings() {
   const id = await requireUserId();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
-  fail(error);
+  let data: any = null;
+  try {
+    const res = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+    if (res.data) data = res.data;
+  } catch {}
+  if (!data) {
+    try {
+      const res = await supabase.from("users").select("*").eq("id", id).maybeSingle();
+      if (res.data) data = res.data;
+    } catch {}
+  }
   return {
     email: data?.email ?? user?.email ?? "",
-    full_name: data?.full_name ?? user?.user_metadata?.full_name ?? "",
+    full_name: data?.full_name ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "",
     avatar_url: data?.avatar_url ?? null,
     enabled_features: data?.enabled_features ?? null,
     notification_preferences: data?.notification_preferences ?? {},
@@ -275,8 +284,9 @@ async function saveSettings({ body }: Ctx) {
   for (const k of ["full_name", "avatar_url", "enabled_features", "notification_preferences"]) {
     if (body && k in body) patch[k] = body[k];
   }
-  const { error } = await supabase.from("profiles").upsert(patch as any);
-  fail(error);
+  try {
+    await supabase.from("profiles").upsert(patch as any);
+  } catch {}
   return getSettings();
 }
 
@@ -296,23 +306,52 @@ const ROLE_PRIORITY = ["admin", "advisor", "investor", "founder"];
 async function getMe() {
   const { data: { user }, error: uErr } = await supabase.auth.getUser();
   if (uErr || !user) throw { detail: "Please sign in", status_code: 401 };
-  const [{ data: profile }, { data: roles }] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    supabase.from("user_roles").select("role").eq("user_id", user.id),
-  ]);
-  const owned = (roles ?? []).map((r: any) => r.role as string);
-  const role = ROLE_PRIORITY.find((r) => owned.includes(r)) || user.user_metadata?.role || "founder";
+
+  let dbUser: any = null;
+  let profile: any = null;
+  let role = user.user_metadata?.role || "founder";
+
+  // 1. Try public.users table (canonical Supabase database user)
+  try {
+    const { data: uData } = await supabase.from("users").select("*").eq("id", user.id).maybeSingle();
+    if (uData) {
+      dbUser = uData;
+      if (uData.role) role = uData.role;
+    }
+  } catch {}
+
+  // 2. Try founder_profiles or profiles for metadata
+  try {
+    const { data: fData } = await supabase.from("founder_profiles").select("*").eq("user_id", user.id).maybeSingle();
+    if (fData) {
+      profile = fData;
+    } else {
+      const { data: pData } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (pData) profile = pData;
+    }
+  } catch {}
+
+  // 3. Try user_roles table if present (e.g. in Lovable Cloud environments)
+  try {
+    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+    if (roles && roles.length > 0) {
+      const owned = roles.map((r: any) => r.role as string);
+      const matched = ROLE_PRIORITY.find((r) => owned.includes(r));
+      if (matched) role = matched;
+    }
+  } catch {}
+
   return {
     id: user.id,
-    email: profile?.email || user.email || "",
-    full_name: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "",
+    email: profile?.email || dbUser?.email || user.email || "",
+    full_name: profile?.full_name || dbUser?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "",
     role,
     avatar_url: profile?.avatar_url ?? null,
     created_at: user.created_at,
-    founder_type: profile?.founder_type || "for_profit",
-    sector: profile?.sector || "",
-    stage: profile?.stage || "",
-    country: profile?.country || "",
+    founder_type: profile?.founder_type || user.user_metadata?.founder_type || "for_profit",
+    sector: profile?.sector || user.user_metadata?.sector || "",
+    stage: profile?.stage || user.user_metadata?.stage || "",
+    country: profile?.country || user.user_metadata?.country || "",
   };
 }
 

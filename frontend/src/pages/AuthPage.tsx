@@ -228,20 +228,32 @@ export default function AuthPage() {
       if (role) {
         sessionStorage.setItem("vp_pending_oauth_role", role);
       }
-      // Try Lovable Cloud OAuth broker first
-      try {
-        const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: `${window.location.origin}/auth/callback`,
-        });
-        if (result.error) throw result.error;
-        if (result.redirected) return;
-        navigate("/auth/callback");
-        return;
-      } catch (lovableErr: any) {
-        console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
+
+      // Check if running inside Lovable preview iframe
+      const isInLovableIframe = (() => {
+        try {
+          return window.self !== window.top && Boolean(window.parent);
+        } catch {
+          return false;
+        }
+      })();
+
+      // Try Lovable Cloud OAuth broker ONLY if running inside Lovable's preview iframe
+      if (isInLovableIframe) {
+        try {
+          const result = await lovable.auth.signInWithOAuth("google", {
+            redirect_uri: `${window.location.origin}/auth/callback`,
+          });
+          if (result.error) throw result.error;
+          if (result.redirected) return;
+          navigate("/auth/callback");
+          return;
+        } catch (lovableErr: any) {
+          console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
+        }
       }
 
-      // Direct Supabase OAuth fallback
+      // Direct Supabase OAuth (used on localhost, standalone tabs, production, and as Lovable fallback)
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -266,16 +278,27 @@ export default function AuthPage() {
     try {
       const { password: _pw, email: _email, ...dataToCarry } = data;
       sessionStorage.setItem("vp_pending_oauth_data", JSON.stringify(dataToCarry));
-      try {
-        const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: `${window.location.origin}/auth/callback`,
-        });
-        if (result.error) throw result.error;
-        if (result.redirected) return;
-        navigate("/auth/callback");
-        return;
-      } catch (lovableErr: any) {
-        console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
+
+      const isInLovableIframe = (() => {
+        try {
+          return window.self !== window.top && Boolean(window.parent);
+        } catch {
+          return false;
+        }
+      })();
+
+      if (isInLovableIframe) {
+        try {
+          const result = await lovable.auth.signInWithOAuth("google", {
+            redirect_uri: `${window.location.origin}/auth/callback`,
+          });
+          if (result.error) throw result.error;
+          if (result.redirected) return;
+          navigate("/auth/callback");
+          return;
+        } catch (lovableErr: any) {
+          console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
+        }
       }
 
       const { error } = await supabase.auth.signInWithOAuth({
@@ -297,11 +320,11 @@ export default function AuthPage() {
     setLoading(true);
     try {
       const { data: authData, error } = await supabase.auth.signInWithPassword({
-        email: loginEmail, password: loginPassword,
+        email: loginEmail,
+        password: loginPassword,
       });
       if (error) throw error;
 
-      // Password verified by Lovable Cloud — sign in directly (no extra code step).
       await completeLogin(authData);
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" });
@@ -335,17 +358,30 @@ export default function AuthPage() {
   };
 
   const completeLogin = async (authData: any) => {
-    // Supabase's JWT user_metadata.role can be stale — it's only set at signup
-    // and never updated when an admin promotes/demotes someone via
-    // PATCH /admin/users/{id}/role (that only touches our DB). Ask the backend
-    // for the authoritative role before deciding where to send them, so a
-    // promoted admin actually lands on /admin/dashboard instead of /dashboard.
     const metadataRole = authData.user?.user_metadata?.role || "founder";
     let role = metadataRole;
     const token = authData.session?.access_token || authData.access_token;
+
+    // Immediately wire the token provider for any subsequent API requests
+    if (token) {
+      apiClient.setTokenProvider(() => token);
+    }
+
+    const fallbackUser = {
+      id: authData.user?.id || "",
+      email: authData.user?.email || loginEmail || "",
+      full_name: authData.user?.user_metadata?.full_name || authData.user?.user_metadata?.name || "User",
+      role: metadataRole,
+      avatar_url: null,
+      created_at: authData.user?.created_at || "",
+      founder_type: authData.user?.user_metadata?.founder_type || "for_profit",
+      sector: authData.user?.user_metadata?.sector || "",
+      stage: authData.user?.user_metadata?.stage || "",
+      country: authData.user?.user_metadata?.country || "",
+    };
+
     if (token) {
       try {
-        const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 4000);
         const resp = await cloudMe();
@@ -353,36 +389,32 @@ export default function AuthPage() {
         if (resp.ok) {
           const me = await resp.json();
           role = me.role || metadataRole;
-          // ProtectedRoute gates on useAuthStore's user.role, which App.tsx's
-          // own hydrateUser() also resolves independently and asynchronously.
-          // Without pushing our already-resolved role into the store directly,
-          // the two races: navigate() here can land on /admin/dashboard before
-          // hydrateUser's slower correction lands, and ProtectedRoute — reading
-          // the still-stale "founder" from the store — immediately bounces the
-          // admin right back to /dashboard.
-          // Clear any cached data from a previous account in this tab before
-          // adopting the new identity -- queryKeys like ["accountSettings"]
-          // aren't scoped by user id, so without this a fast account switch
-          // (no hard reload) could briefly or persistently show the PREVIOUS
-          // account's enabled_features/nav prefs instead of the new one's.
           queryClient.clear();
           useAuthStore.getState().setUser({
-            id: me.id || authData.user?.id,
-            email: me.email || authData.user?.email || "",
-            full_name: me.full_name || authData.user?.user_metadata?.full_name || "",
+            ...fallbackUser,
+            id: me.id || fallbackUser.id,
+            email: me.email || fallbackUser.email,
+            full_name: me.full_name || fallbackUser.full_name,
             role: me.role || metadataRole,
-            avatar_url: null,
-            created_at: me.created_at || "",
-            founder_type: authData.user?.user_metadata?.founder_type || "for_profit",
-            sector: authData.user?.user_metadata?.sector || "",
-            stage: authData.user?.user_metadata?.stage || "",
-            country: authData.user?.user_metadata?.country || "",
+            created_at: me.created_at || fallbackUser.created_at,
+            founder_type: me.founder_type || fallbackUser.founder_type,
+            sector: me.sector || fallbackUser.sector,
+            stage: me.stage || fallbackUser.stage,
+            country: me.country || fallbackUser.country,
           }, token, true);
+        } else {
+          // Fallback if cloudMe returned non-OK: use authenticated session user
+          queryClient.clear();
+          useAuthStore.getState().setUser(fallbackUser as any, token, true);
         }
       } catch {
-        // Backend unreachable — fall back to the (possibly stale) metadata role
-        // rather than blocking login entirely.
+        // Backend/cloudMe unreachable — fall back to the metadata role and user
+        queryClient.clear();
+        useAuthStore.getState().setUser(fallbackUser as any, token, true);
       }
+    } else {
+      queryClient.clear();
+      useAuthStore.getState().setUser(fallbackUser as any, null, true);
     }
 
     const fromAgent0 = searchParams.get("from") === "agent0";
@@ -412,6 +444,7 @@ export default function AuthPage() {
     try {
       const { data: authData, error } = await supabase.auth.signUp({
         email: data.email,
+        password: data.password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
