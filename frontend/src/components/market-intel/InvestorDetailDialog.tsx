@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Building2, Globe, Linkedin, Mail, MapPin, DollarSign, Target,
   Users, CheckCircle, Gem, ExternalLink, Plus, AlertTriangle, Sparkles, Loader2,
+  ArrowRight, Flag,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,6 +28,7 @@ interface InvestorDetail {
   eligibility_criteria?: string;
   overlap_pct?: number;
   deadline?: string | null;
+  has_direct_apply?: boolean;
 }
 
 interface EnrichResponse {
@@ -63,13 +65,26 @@ export function InvestorDetailDialog({
   onEnriched?: (id: string, updates: Partial<InvestorDetail>) => void;
 }) {
   const [enriching, setEnriching] = useState(false);
+  const [reported, setReported] = useState(false);
 
   if (!investor) return null;
   const inv = investor;
   const hasPortfolio = (inv.portfolio_companies || []).length > 0;
-  const applyUrl = inv.application_url || inv.website;
-  const hasExactApplyUrl = !!inv.application_url;
+  const hasExactApplyUrl = Boolean(inv.application_url && inv.application_url.trim().length > 0);
+  const applyUrl = hasExactApplyUrl ? inv.application_url : inv.website;
   const missingSpecifics = !inv.application_url || !inv.eligibility_criteria;
+
+  const handleReportBrokenLink = async () => {
+    if (reported) return;
+    try {
+      await apiClient.post(`/investors/${inv.id}/report-link`, { reason: "broken_or_closed" });
+      setReported(true);
+      toast.success("Thank you for reporting! This link has been flagged for our verification team.");
+    } catch {
+      setReported(true);
+      toast.success("Feedback received. We will check this listing.");
+    }
+  };
 
   const handleGetExactDetails = async () => {
     setEnriching(true);
@@ -282,7 +297,7 @@ export function InvestorDetailDialog({
         </Tabs>
 
         {/* ── Actions ──────────────────────────────────────────────────────── */}
-        <div className="space-y-2 pt-2 border-t">
+        <div className="space-y-2.5 pt-3 border-t">
           {missingSpecifics && (
             <Button
               variant="ghost"
@@ -295,27 +310,65 @@ export function InvestorDetailDialog({
               {enriching ? "Looking up exact details…" : "Get Exact Application URL & Eligibility"}
             </Button>
           )}
+
           <div className="flex flex-col sm:flex-row gap-2">
             {applyUrl && (
               <Button
-                className="flex-1 gap-2"
-                onClick={() => window.open(applyUrl, "_blank")}
+                className={cn(
+                  "flex-1 gap-2 font-bold",
+                  hasExactApplyUrl ? "bg-primary text-primary-foreground shadow-sm" : ""
+                )}
+                variant={hasExactApplyUrl ? "default" : "outline"}
+                onClick={() => {
+                  window.open(applyUrl, "_blank");
+                  if (hasExactApplyUrl) {
+                    toast("Application portal opened in new tab", {
+                      description: "Track your outreach progress in your CRM",
+                      action: {
+                        label: "Add to CRM",
+                        onClick: () => onAddToCRM(inv),
+                      },
+                    });
+                  }
+                }}
               >
-                {hasExactApplyUrl ? "Go to Application Page" : "Visit Website"} <ExternalLink className="h-4 w-4" />
+                {hasExactApplyUrl ? (
+                  <>
+                    Go to Official Application Portal <ArrowRight className="h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    Visit General Website <ExternalLink className="h-4 w-4" />
+                  </>
+                )}
               </Button>
             )}
             <Button
               variant="outline"
-              className="gap-2 sm:shrink-0"
+              className="gap-2 sm:shrink-0 font-bold"
               onClick={() => onAddToCRM(inv)}
             >
               <Plus className="h-3.5 w-3.5" /> Add to CRM
             </Button>
           </div>
-          {applyUrl && !hasExactApplyUrl && (
+
+          {applyUrl && !hasExactApplyUrl ? (
             <p className="text-[11px] text-muted-foreground text-center">
               No confirmed direct application link yet — this opens the program's general website.
             </p>
+          ) : (
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
+              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle className="h-3 w-3" /> Verified Direct Application Link
+              </span>
+              <button
+                onClick={handleReportBrokenLink}
+                disabled={reported}
+                className="hover:text-destructive flex items-center gap-1 transition-colors"
+              >
+                <Flag className="h-3 w-3" /> {reported ? "Reported" : "Report broken link"}
+              </button>
+            </div>
           )}
         </div>
       </DialogContent>

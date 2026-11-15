@@ -2,12 +2,13 @@ import { useState } from "react";
 import {
   Building2, ExternalLink, CheckCircle, Globe, Linkedin,
   Star, MapPin, DollarSign, Target, Gem, ChevronDown, ChevronUp, Plus,
-  AlertTriangle, RefreshCw, FileText, HeartHandshake,
+  AlertTriangle, RefreshCw, FileText, HeartHandshake, ArrowRight, Sparkles,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 
 // Shared between the Market Intelligence page's Investor Finder tab and the
@@ -51,6 +52,8 @@ export interface Investor {
   deadline?: string | null;
   is_rolling?: boolean;
   is_impact?: boolean;
+  has_direct_apply?: boolean;
+  is_equity_free?: boolean;
 }
 
 export function isBestMatch(inv: Investor, founderSector: string): boolean {
@@ -81,6 +84,16 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
           {CATEGORY_LABELS[inv.category] ?? inv.category}
         </span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {inv.is_equity_free && (
+            <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/30">
+              <Sparkles className="h-3 w-3" /> Equity-Free
+            </span>
+          )}
+          {inv.has_direct_apply && (
+            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full dark:bg-blue-500/15 dark:text-blue-300 border border-blue-500/30">
+              <CheckCircle className="h-3 w-3" /> Direct Form
+            </span>
+          )}
           {typeof inv.overlap_pct === "number" && inv.overlap_pct > 0 && (
             <Badge variant="outline" className={cn("border-none font-bold text-[10px] py-1", overlapBadgeClass(inv.overlap_pct))}>
               {inv.overlap_pct}% Overlap
@@ -99,11 +112,6 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
           {inv.ai_verified && (
             <span className="flex items-center gap-1 text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded-full dark:bg-green-500/10 dark:text-green-400">
               <CheckCircle className="h-3 w-3" /> Verified
-            </span>
-          )}
-          {inv.is_ai_generated && (
-            <span className="flex items-center gap-1 text-xs font-semibold text-brand-600 bg-brand-50 px-2 py-1 rounded-full dark:bg-brand-500/10 dark:text-brand-400">
-              <AlertTriangle className="h-3 w-3" /> AI-suggested
             </span>
           )}
           {inv.is_impact && (
@@ -179,9 +187,19 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
         </div>
       )}
 
-      <div className="mb-5 px-1 py-1">
+      {/* Eligibility criteria highlight */}
+      {inv.eligibility_criteria && (
+        <div className="mb-4 p-2.5 rounded-[8px] bg-muted/40 border border-border/50 text-xs space-y-0.5">
+          <span className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+            <CheckCircle className="h-3 w-3 text-emerald-500" /> Eligibility
+          </span>
+          <p className="text-foreground/90 line-clamp-2 leading-relaxed">{inv.eligibility_criteria}</p>
+        </div>
+      )}
+
+      <div className="mb-4 px-1 py-1">
         <p className="text-sm font-semibold leading-tight">{inv.contact_name}</p>
-        <p className="text-xs text-muted-foreground mb-3">{inv.contact_title}</p>
+        <p className="text-xs text-muted-foreground mb-2.5">{inv.contact_title}</p>
         <div className="flex items-center gap-3">
           {inv.website && (
             <a href={inv.website} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
@@ -191,11 +209,6 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
           {inv.linkedin_url && (
             <a href={inv.linkedin_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-[#0A66C2] transition-colors">
               <Linkedin className="h-4 w-4" /><span>LinkedIn</span>
-            </a>
-          )}
-          {inv.application_url && (
-            <a href={inv.application_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline transition-colors">
-              <FileText className="h-4 w-4" /><span>Apply</span>
             </a>
           )}
         </div>
@@ -213,26 +226,57 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
         </div>
       ) : null}
 
-      <div className="flex gap-2 mt-auto">
+      <div className="flex flex-col gap-2 mt-auto">
+        {inv.has_direct_apply && inv.application_url ? (
+          <div className="flex gap-2">
+            <Button
+              className="flex-1 gap-2 font-bold bg-primary text-primary-foreground shadow-sm hover:opacity-95"
+              onClick={(e) => {
+                e.stopPropagation();
+                window.open(inv.application_url, "_blank");
+                toast("Application portal opened in new tab", {
+                  description: "Track your outreach progress in your CRM",
+                  action: {
+                    label: "Add to CRM",
+                    onClick: () => addInvestorToCRM(inv),
+                  },
+                });
+              }}
+            >
+              Apply Directly <ArrowRight className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              className="gap-1.5 px-3 border-border/60 hover:bg-muted"
+              onClick={(e) => { e.stopPropagation(); onViewDetails(inv); }}
+              title="View Full Details"
+            >
+              Details
+            </Button>
+          </div>
+        ) : (
+          <Button
+            className="w-full gap-2 border-primary/20 hover:border-primary/40"
+            variant="outline"
+            onClick={(e) => { e.stopPropagation(); onViewDetails(inv); }}
+          >
+            View Details & Thesis <ExternalLink className="h-4 w-4" />
+          </Button>
+        )}
+
         <Button
-          className="flex-1 gap-2 border-primary/20 hover:border-primary/40"
+          size="sm"
           variant="outline"
-          onClick={(e) => { e.stopPropagation(); onViewDetails(inv); }}
+          className="w-full rounded-[8px] border-2 gap-2 font-bold text-xs hover:bg-primary/5 hover:border-primary/30 hover:text-primary transition-all"
+          onClick={(e) => {
+            e.stopPropagation();
+            addInvestorToCRM(inv);
+          }}
         >
-          View Details <ExternalLink className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" /> Track in CRM Pipeline
         </Button>
       </div>
-      <Button
-        size="sm"
-        variant="outline"
-        className="w-full mt-2 rounded-[8px] border-2 gap-2 font-bold text-xs hover:bg-primary/5 hover:border-primary/30 hover:text-primary transition-all"
-        onClick={(e) => {
-          e.stopPropagation();
-          addInvestorToCRM(inv);
-        }}
-      >
-        <Plus className="h-3.5 w-3.5" /> Add to CRM Pipeline
-      </Button>
     </Card>
   );
 }
+

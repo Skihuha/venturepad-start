@@ -728,9 +728,11 @@ export default function AdvisorsPage() {
   // ── Payment state ──────────────────────────────────────────────────────────
   const [paymentJob, setPaymentJob] = useState<any>(null);
   const [initializingPayment, setInitializingPayment] = useState(false);
-  const [payMethod, setPayMethod] = useState<"card" | "mpesa">("card");
+  const [payMethod, setPayMethod] = useState<"card" | "mpesa" | "credits" | "sandbox">("card");
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [mpesaLoading, setMpesaLoading] = useState(false);
+  const [creditsLoading, setCreditsLoading] = useState(false);
+  const [sandboxLoading, setSandboxLoading] = useState(false);
 
   const handlePayMpesa = async () => {
     if (!paymentJob || !mpesaPhone) return;
@@ -752,6 +754,46 @@ export default function AdvisorsPage() {
       toast({ title: "M-Pesa payment failed", description: err.detail || err.message, variant: "destructive" });
     } finally {
       setMpesaLoading(false);
+    }
+  };
+
+  const handlePayCredits = async () => {
+    if (!paymentJob) return;
+    setCreditsLoading(true);
+    try {
+      await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/credits`, {});
+      toast({
+        title: "Paid with Credits ✅",
+        description: "50 VenturePad Credits applied. Workspace unlocked.",
+      });
+      const updatedJob = { ...paymentJob, status: "in_progress", payment_status: "held" };
+      setPaymentJob(null);
+      setActiveJob(updatedJob);
+      refetchJobs();
+    } catch (err: any) {
+      toast({ title: "Credits payment failed", description: err.detail || err.message, variant: "destructive" });
+    } finally {
+      setCreditsLoading(false);
+    }
+  };
+
+  const handlePaySandbox = async () => {
+    if (!paymentJob) return;
+    setSandboxLoading(true);
+    try {
+      await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/sandbox`, {});
+      toast({
+        title: "Test Mode Activated ⚡",
+        description: "Instant sandbox activation complete. Entering workspace...",
+      });
+      const updatedJob = { ...paymentJob, status: "in_progress", payment_status: "held" };
+      setPaymentJob(null);
+      setActiveJob(updatedJob);
+      refetchJobs();
+    } catch (err: any) {
+      toast({ title: "Sandbox activation failed", description: err.detail || err.message, variant: "destructive" });
+    } finally {
+      setSandboxLoading(false);
     }
   };
 
@@ -1197,26 +1239,42 @@ export default function AdvisorsPage() {
             {/* Payment Method Selector */}
             <div className="space-y-4 pt-2">
               <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Choose Payment Gateway</Label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <Button 
                   type="button" 
                   variant={payMethod === "card" ? "default" : "outline"} 
-                  className="h-10 text-xs gap-2" 
+                  className="h-10 text-[11px] gap-1.5 px-2" 
                   onClick={() => setPayMethod("card")}
                 >
-                  <CreditCard className="h-3.5 w-3.5" /> Pay with Card
+                  <CreditCard className="h-3.5 w-3.5 shrink-0" /> Card
                 </Button>
                 <Button 
                   type="button" 
                   variant={payMethod === "mpesa" ? "default" : "outline"} 
-                  className="h-10 text-xs gap-2" 
+                  className="h-10 text-[11px] gap-1.5 px-2" 
                   onClick={() => setPayMethod("mpesa")}
                 >
-                  <Smartphone className="h-3.5 w-3.5" /> Pay with M-Pesa
+                  <Smartphone className="h-3.5 w-3.5 shrink-0" /> M-Pesa
+                </Button>
+                <Button 
+                  type="button" 
+                  variant={payMethod === "credits" ? "default" : "outline"} 
+                  className="h-10 text-[11px] gap-1.5 px-2" 
+                  onClick={() => setPayMethod("credits")}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-500" /> Credits
+                </Button>
+                <Button 
+                  type="button" 
+                  variant={payMethod === "sandbox" ? "default" : "outline"} 
+                  className="h-10 text-[11px] gap-1.5 px-2 text-primary font-bold" 
+                  onClick={() => setPayMethod("sandbox")}
+                >
+                  <Zap className="h-3.5 w-3.5 shrink-0 text-amber-500" /> Sandbox
                 </Button>
               </div>
 
-              {payMethod === "card" ? (
+              {payMethod === "card" && (
                 <Button
                   onClick={handlePayNow}
                   disabled={initializingPayment}
@@ -1230,7 +1288,9 @@ export default function AdvisorsPage() {
                   )}
                   Pay ${paymentJob.price_usd?.toFixed(2)} via Paystack
                 </Button>
-              ) : (
+              )}
+
+              {payMethod === "mpesa" && (
                 <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-muted/20">
                   <div className="space-y-1.5">
                     <Label htmlFor="mpesa-phone" className="text-xs font-semibold text-foreground">Safaricom Phone Number</Label>
@@ -1255,6 +1315,58 @@ export default function AdvisorsPage() {
                       <Smartphone className="h-4 w-4" />
                     )}
                     Pay KES {Math.round(paymentJob.price_usd * 130).toLocaleString()} via M-Pesa
+                  </Button>
+                </div>
+              )}
+
+              {payMethod === "credits" && (
+                <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-primary/5 border-primary/20">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-brand-500" /> Pay with VenturePad Credits
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Deduct directly from your platform balance. Instant escrow verification with 0 payment processing fees.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handlePayCredits}
+                    disabled={creditsLoading}
+                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
+                    size="lg"
+                  >
+                    {creditsLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
+                    Pay with 50 VenturePad Credits
+                  </Button>
+                </div>
+              )}
+
+              {payMethod === "sandbox" && (
+                <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-amber-500/10 border-amber-500/20">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Zap className="h-3.5 w-3.5 text-amber-500" /> Instant Sandbox / Dev Activation
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Bypass payment gateway for local preview and testing. Instantly holds escrow in memory and opens your live advisor workspace.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handlePaySandbox}
+                    disabled={sandboxLoading}
+                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                    size="lg"
+                  >
+                    {sandboxLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Zap className="h-4 w-4" />
+                    )}
+                    ⚡ Activate Instantly (Sandbox Test)
                   </Button>
                 </div>
               )}

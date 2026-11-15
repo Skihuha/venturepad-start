@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw } from "lucide-react";
+import { Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, CheckCircle2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
 import { apiClient } from "@/lib/api-client";
@@ -24,10 +24,10 @@ const VIEWS = [
 ];
 
 const emptyCopy: Record<string, { title: string; body: string }> = {
-  grants: { title: "No open grants right now", body: "Check back soon for new grants and non-dilutive calls." },
-  accelerators: { title: "No accelerator cohorts open", body: "Check back soon for new accelerator applications." },
-  "investor-calls": { title: "No open investor calls right now", body: "Investors with a live application window will appear here." },
-  impact: { title: "No impact investors matched", body: "Try clearing filters — impact investors span grants, VCs, and angel networks." },
+  grants: { title: "No open grants right now", body: "Check back soon for new grants and non-dilutive calls. Listings without direct application forms are filtered out." },
+  accelerators: { title: "No accelerator cohorts open", body: "Check back soon for new accelerator applications. Listings without direct application forms are filtered out." },
+  "investor-calls": { title: "No open investor calls right now", body: "Investors with a verified live intake portal will appear here." },
+  impact: { title: "No impact opportunities matched", body: "Try clearing filters — impact opportunities span non-dilutive grants, venture funds, and angel networks." },
 };
 
 interface OpportunitiesResponse { items: Investor[]; total: number; }
@@ -109,9 +109,14 @@ export default function OpportunitiesPage() {
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
-      <div>
-        <h1 className="font-sans text-2xl lg:text-3xl font-bold">Opportunities</h1>
-        <p className="text-muted-foreground mt-1">Grants, accelerator cohorts, and investor calls — ranked by deadline, closest first</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Opportunities</h1>
+          <p className="text-muted-foreground mt-1">Grants, accelerator cohorts, and investor calls — ranked by deadline, closest first</p>
+        </div>
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">
+          <CheckCircle2 className="h-3.5 w-3.5" /> Direct Application Links Only
+        </div>
       </div>
 
       <Tabs value={activeView} onValueChange={setActiveView}>
