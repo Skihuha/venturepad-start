@@ -376,7 +376,7 @@ class LLMService:
             target_model = "gpt-4o-mini"
         elif self.groq_client:
             client = self.groq_client
-            target_model = "llama-3.3-70b-versatile"
+            target_model = "openai/gpt-oss-20b"
 
         if not client:
             yield "I understand. Let's look deeper into that."
@@ -391,8 +391,12 @@ class LLMService:
                 stream=True,
             )
             async for chunk in stream:
-                if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
-                    yield chunk.choices[0].delta.content
+                if chunk.choices and chunk.choices[0].delta:
+                    delta = chunk.choices[0].delta
+                    # Handle both standard content and reasoning/analysis tokens
+                    text_chunk = delta.content or getattr(delta, "reasoning", None)
+                    if text_chunk:
+                        yield text_chunk
         except Exception as e:
             print(f"[STREAM_ERROR] {e}")
             yield "Let's explore your business model in more detail."
