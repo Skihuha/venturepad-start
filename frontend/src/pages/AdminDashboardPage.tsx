@@ -19,6 +19,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { AdminInvestorIntelligenceDirectory } from "@/components/admin/AdminInvestorIntelligenceDirectory";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -958,7 +959,11 @@ export default function AdminDashboardPage() {
           </TabsTrigger>
           <TabsTrigger value="users">All Users</TabsTrigger>
           <TabsTrigger value="audit">Audit</TabsTrigger>
-          <TabsTrigger value="investors">Investors</TabsTrigger>
+          <TabsTrigger value="intel-directory" id="intel-directory-tab" className="gap-2 relative font-semibold text-primary">
+            <Gem className="h-4 w-4 text-brand-500" />
+            Intelligence Directory
+          </TabsTrigger>
+          <TabsTrigger value="investors">Legacy Listings</TabsTrigger>
           <TabsTrigger value="testimonials" className="gap-2">
             <Star className="h-4 w-4" /> Testimonials
           </TabsTrigger>
@@ -1310,7 +1315,12 @@ export default function AdminDashboardPage() {
           )}
         </TabsContent>
 
-        {/* ── Investors Tab ─────────────────────────────────────────────── */}
+        {/* ── Investor Intelligence Directory (Canonical) ────────────────── */}
+        <TabsContent value="intel-directory" className="mt-6">
+          <AdminInvestorIntelligenceDirectory />
+        </TabsContent>
+
+        {/* ── Investors Tab (Legacy) ──────────────────────────────────────── */}
         <TabsContent value="investors" className="mt-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>

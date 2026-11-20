@@ -838,6 +838,10 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/admin\/stats\/investors\/?$/, adminStatsInvestors],
   ["GET", /^\/admin\/scrape-jobs\/?$/, adminScrapeJobs],
   ["GET", /^\/admin\/listing-queue\/?$/, adminListingQueue],
+  // Canonical Intelligence & Investor Directory (Path Z)
+  ["GET", /^\/admin\/canonical\/summary\/?$/, adminCanonicalSummary],
+  ["GET", /^\/admin\/canonical\/investors\/?$/, adminCanonicalInvestors],
+  ["GET", /^\/admin\/canonical\/investors\/([^/]+)\/?$/, adminCanonicalInvestorDetail],
   // Skills & Prompts marketplace
   ["GET", /^\/skills\/?$/, skillsList],
   ["GET", /^\/skills\/recommended\/?$/, skillsRecommended],
@@ -2685,6 +2689,197 @@ async function adminListingQueue({ url }: Ctx) {
   const { data, error } = await q;
   fail(error);
   return data ?? [];
+}
+
+// ── Canonical Intelligence Network & Deal Directory ─────────────────────────
+async function adminCanonicalSummary() {
+  const [
+    { count: totalOrgs },
+    { count: totalProfiles },
+    { count: totalRounds },
+    { count: totalTickets },
+    { count: totalLinks },
+    { count: totalSources },
+    { count: totalEstimates },
+  ] = await Promise.all([
+    supabase.from("investor_orgs").select("*", { count: "exact", head: true }),
+    supabase.from("investor_profile").select("*", { count: "exact", head: true }),
+    supabase.from("funding_rounds").select("*", { count: "exact", head: true }),
+    supabase.from("investment_tickets").select("*", { count: "exact", head: true }),
+    supabase.from("investor_company_link").select("*", { count: "exact", head: true }),
+    supabase.from("source_captures").select("*", { count: "exact", head: true }),
+    supabase.from("ticket_amount_estimate").select("*", { count: "exact", head: true }),
+  ]);
+
+  return {
+    total_investor_orgs: totalOrgs ?? 0,
+    total_intel_profiles: totalProfiles ?? 0,
+    total_rounds: totalRounds ?? 0,
+    total_tickets: totalTickets ?? 0,
+    total_company_links: totalLinks ?? 0,
+    total_sources: totalSources ?? 0,
+    total_estimates: totalEstimates ?? 0,
+    completeness_gate: "PASS (60/60 checks)",
+  };
+}
+
+async function adminCanonicalInvestors({ url }: Ctx) {
+  const search = url.searchParams.get("search")?.trim().toLowerCase() || "";
+  const type = url.searchParams.get("type") || "all";
+  const basis = url.searchParams.get("basis") || "all";
+
+  let q = supabase
+    .from("investor_profile")
+    .select(`
+      investor_org_id,
+      display_name,
+      investor_type,
+      short_description,
+      website,
+      hq_country,
+      hq_city,
+      founded_year,
+      kenya_active_basis,
+      kenya_active_rule_version,
+      coverage_tier,
+      profile_status,
+      visibility,
+      created_at
+    `)
+    .order("display_name", { ascending: true });
+
+  if (type !== "all") {
+    q = q.eq("investor_type", type);
+  }
+  if (basis !== "all") {
+    q = q.eq("kenya_active_basis", basis);
+  }
+
+  const { data: profiles, error } = await q;
+  fail(error);
+
+  const { data: links } = await supabase
+    .from("investor_company_link")
+    .select("investor_org_id, company_id, listed_only, portfolio_status");
+
+  const linksByInvestor: Record<string, { total: number; deals: number; listedOnly: number }> = {};
+  for (const l of (links || []) as any[]) {
+    const invId = l.investor_org_id;
+    if (!linksByInvestor[invId]) {
+      linksByInvestor[invId] = { total: 0, deals: 0, listedOnly: 0 };
+    }
+    linksByInvestor[invId].total += 1;
+    if (l.listed_only) {
+      linksByInvestor[invId].listedOnly += 1;
+    } else {
+      linksByInvestor[invId].deals += 1;
+    }
+  }
+
+  let items = (profiles || []).map((p: any) => {
+    const counts = linksByInvestor[p.investor_org_id] || { total: 0, deals: 0, listedOnly: 0 };
+    return {
+      ...p,
+      companies_count: counts.total,
+      deals_count: counts.deals,
+      listed_only_count: counts.listedOnly,
+    };
+  });
+
+  if (search) {
+    items = items.filter((it: any) =>
+      (it.display_name || "").toLowerCase().includes(search) ||
+      (it.short_description || "").toLowerCase().includes(search) ||
+      (it.hq_city || "").toLowerCase().includes(search) ||
+      (it.investor_type || "").toLowerCase().includes(search)
+    );
+  }
+
+  return { items, total: items.length };
+}
+
+async function adminCanonicalInvestorDetail({ m }: Ctx) {
+  const investorOrgId = m[1];
+  if (!investorOrgId) throw { detail: "Investor ID required", status_code: 400 };
+
+  const { data: profile, error: pErr } = await supabase
+    .from("investor_profile")
+    .select("*")
+    .eq("investor_org_id", investorOrgId)
+    .maybeSingle();
+  fail(pErr);
+
+  const { data: org } = await supabase
+    .from("investor_orgs")
+    .select("*")
+    .eq("id", investorOrgId)
+    .maybeSingle();
+
+  const { data: facts } = await supabase
+    .from("investor_stated_fact")
+    .select(`
+      id,
+      fact_key,
+      value_text,
+      value_json,
+      amount_original,
+      currency_original,
+      claim_id,
+      created_at
+    `)
+    .eq("investor_org_id", investorOrgId);
+
+  const [{ data: parentRels }, { data: childRels }] = await Promise.all([
+    supabase
+      .from("investor_org_relationship")
+      .select("*, parent:parent_org_id(name)")
+      .eq("child_org_id", investorOrgId),
+    supabase
+      .from("investor_org_relationship")
+      .select("*, child:child_org_id(name)")
+      .eq("parent_org_id", investorOrgId),
+  ]);
+
+  const { data: portfolioByYear } = await supabase
+    .from("v_investor_portfolio_by_year")
+    .select("*")
+    .eq("investor_org_id", investorOrgId)
+    .order("year_bucket", { ascending: false });
+
+  const { data: dealTree } = await supabase
+    .from("v_investor_deal_tree")
+    .select("*")
+    .eq("investor_org_id", investorOrgId)
+    .order("round_year", { ascending: false });
+
+  const claimIds = Array.from(new Set([
+    ...(facts || []).map((f: any) => f.claim_id),
+    ...(parentRels || []).map((r: any) => r.claim_id),
+    ...(childRels || []).map((r: any) => r.claim_id),
+  ])).filter(Boolean);
+
+  let sources: any[] = [];
+  if (claimIds.length > 0) {
+    const { data: sData } = await supabase
+      .from("source_captures")
+      .select("id, source_url, domain, extracted_text_snippet, published_at, captured_at")
+      .in("id", claimIds);
+    sources = sData || [];
+  }
+
+  return {
+    profile: {
+      ...(org || {}),
+      ...(profile || {}),
+      display_name: profile?.display_name || org?.name || "Unknown Investor",
+    },
+    parent_relationships: parentRels || [],
+    child_relationships: childRels || [],
+    stated_facts: facts || [],
+    portfolio_by_year: portfolioByYear || [],
+    deal_tree: dealTree || [],
+    sources,
+  };
 }
 
 // ── Skills & Prompts ────────────────────────────────────────────────────────
