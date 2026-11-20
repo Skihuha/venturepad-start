@@ -313,10 +313,12 @@ export default function SimulationPage() {
       await apiClient.post<any>(`/simulation/${session.id}/end`, {}, undefined, 10_000);
       setReportGenerating(true);
 
-      // Poll for the report (up to 90s, every 3s)
+      // Poll for the report (up to 90s, checking immediately then every 2s)
       const MAX_ATTEMPTS = 30;
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        await new Promise((r) => setTimeout(r, 3_000));
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, 2_000));
+        }
         const res = await apiClient.get<any>(`/simulation/report/${session.id}`, undefined, undefined, 10_000);
         if (res?.status === "processing") continue;
         if (res?.score !== undefined) {

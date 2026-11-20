@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   TrendingUp, BarChart3, Newspaper, ExternalLink, DollarSign,
-  Building2, Search, Star, Target, Gem, Users2,
+  Building2, Search, Star, Target, Gem, Users2, CheckCircle2,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -223,6 +223,10 @@ export default function MarketIntelligencePage() {
 
   const displayed = sorted.filter((inv) => {
     const matchesTab = activeTab === "all" || inv.category === activeTab;
+    // Strict rule: If it's a grant or accelerator without a direct application link, hide it
+    if ((inv.category === "grants" || inv.category === "accelerators") && (!inv.has_direct_apply || !inv.application_url)) {
+      return false;
+    }
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       !q ||
@@ -344,13 +348,18 @@ export default function MarketIntelligencePage() {
           )}
 
           <Tabs defaultValue="all" onValueChange={setActiveTab}>
-            <TabsList className="w-full md:w-auto overflow-x-auto h-12 px-2 border mobile-scroll-x touch-pan-x scrollbar-none flex justify-start">
-              {CATEGORIES.map((cat) => (
-                <TabsTrigger key={cat.value} value={cat.value} className="px-4 sm:px-6 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs sm:text-sm">
-                  {cat.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <TabsList className="w-full sm:w-auto overflow-x-auto h-12 px-2 border mobile-scroll-x touch-pan-x scrollbar-none flex justify-start">
+                {CATEGORIES.map((cat) => (
+                  <TabsTrigger key={cat.value} value={cat.value} className="px-4 sm:px-6 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs sm:text-sm">
+                    {cat.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Direct Application Portals Only
+              </div>
+            </div>
 
             <TabsContent value={activeTab} className="mt-8">
               {investorsLoading && !apiData ? (

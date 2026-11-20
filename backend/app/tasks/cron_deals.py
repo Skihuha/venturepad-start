@@ -93,7 +93,7 @@ def _looks_africa_relevant(entry: dict) -> bool:
     return any(kw in text for kw in AFRICA_KEYWORDS)
 
 MAX_PAGES_PER_SOURCE = 12  # hard cap so a misbehaving/dense feed can't loop forever
-CLASSIFY_CONCURRENCY = 8   # concurrent LLM classification calls
+CLASSIFY_CONCURRENCY = 2   # concurrent LLM classification calls — kept conservative to prevent 429 quota exhaustion
 
 
 def _format_amount(amount_usd: Optional[float]) -> str:
@@ -502,6 +502,7 @@ async def _classify_with_limit(sem: asyncio.Semaphore, entry: dict, source_name:
     async with sem:
         try:
             data = await classify_entry(entry)
+            await asyncio.sleep(0.5)
         except Exception as e:
             logger.error(f"[cron_deals] Classification failed for {entry.get('link')}: {e}")
             data = {"kind": "irrelevant"}

@@ -27,24 +27,24 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 111,
           "level": 1,
-          "text": "What specific shift \u2014 in behaviour, technology, or regulation \u2014 makes this the right moment for this idea?",
+          "text": "What specific shift â€” in behaviour, technology, or regulation â€” makes this the right moment for this idea?",
           "is_open_ended": false,
           "choices": [
             {
               "id": "a",
-              "label": "A regulatory adjustment is opening up access to informal sector finance.",
+              "label": "A regulatory change is opening access to a previously locked market segment.",
               "weight": 3,
               "archetype_signal": "strategist"
             },
             {
               "id": "b",
-              "label": "Mobile money infrastructure (like M-Pesa API) has matured enough to support automated micro-transactions.",
+              "label": "A new enabling technology has matured enough to make the solution viable at scale.",
               "weight": 4,
               "archetype_signal": "visionary"
             },
             {
               "id": "c",
-              "label": "Customer frustration with current manual bank and chama solutions has reached a breaking point.",
+              "label": "Customer frustration with existing solutions has reached a breaking point â€” the pain is now loud.",
               "weight": 4,
               "archetype_signal": "missionary"
             }
@@ -58,19 +58,19 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
           "choices": [
             {
               "id": "a",
-              "label": "Legacy banks \u2014 they prioritize corporate balances and ignore micro-businesses entirely.",
+              "label": "Large incumbents â€” they prioritize enterprise accounts and ignore underserved segments entirely.",
               "weight": 3,
               "archetype_signal": "contrarian"
             },
             {
               "id": "b",
-              "label": "Global fintechs \u2014 they fail to understand the relationship trust models of East African merchants.",
+              "label": "Global players â€” they fail to understand the nuanced context and trust dynamics of my target users.",
               "weight": 4,
               "archetype_signal": "missionary"
             },
             {
               "id": "c",
-              "label": "Informal networks \u2014 they are highly local and fail to provide institutional-scale security.",
+              "label": "Informal solutions â€” they are fragmented, manual, and cannot scale beyond a local footprint.",
               "weight": 3,
               "archetype_signal": "builder"
             }
@@ -79,7 +79,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 113,
           "level": 1,
-          "text": "Describe your ideal first customer in one sentence. Not a demographic \u2014 a specific person in a specific situation.",
+          "text": "Describe your ideal first customer in one sentence. Not a demographic â€” a specific person in a specific situation.",
           "is_open_ended": true
         },
         {
@@ -90,19 +90,19 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
           "choices": [
             {
               "id": "a",
-              "label": "We capture 15% of the informal merchant base across major East African urban centres.",
+              "label": "We capture a meaningful share of a large but fragmented market through superior unit economics.",
               "weight": 3,
               "archetype_signal": "strategist"
             },
             {
               "id": "b",
-              "label": "Our customer acquisition costs remain highly organic through word-of-mouth chamas.",
+              "label": "Our customer acquisition stays highly organic through referrals and word-of-mouth retention.",
               "weight": 4,
               "archetype_signal": "community_catalyst"
             },
             {
               "id": "c",
-              "label": "We scale from micro-payments to trade credit lending with negligible default rates.",
+              "label": "We expand from a narrow core use case into an adjacent product suite with strong cross-sell.",
               "weight": 4,
               "archetype_signal": "operator"
             }
@@ -116,19 +116,19 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
           "choices": [
             {
               "id": "a",
-              "label": "Tear down the prototype and sit in the shops of 20 prospective users to discover the gap.",
+              "label": "Tear down the prototype and spend a week sitting with 20 real prospective users to find the gap.",
               "weight": 4,
               "archetype_signal": "missionary"
             },
             {
               "id": "b",
-              "label": "Run a targeted digital campaign offering cash-back incentives to force early trials.",
+              "label": "Run a targeted campaign with a strong incentive to force early trials and generate real signal.",
               "weight": 3,
               "archetype_signal": "hustler"
             },
             {
               "id": "c",
-              "label": "Shift the value proposition to target co-ops and associations who can mandate adoption.",
+              "label": "Shift the value proposition to a buyer who can mandate adoption across a group at once.",
               "weight": 4,
               "archetype_signal": "strategist"
             }
@@ -143,24 +143,24 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 117,
           "level": 2,
-          "text": "Why are you better positioned to build this than anyone else in East Africa right now?",
+          "text": "Why are you better positioned to build this than anyone else right now?",
           "is_open_ended": false,
           "choices": [
             {
               "id": "a",
-              "label": "I have spent years navigating the regulatory and distributor networks in Safari Valley.",
+              "label": "I have deep domain experience navigating the specific ecosystem, regulations, and relationships this requires.",
               "weight": 4,
               "archetype_signal": "strategist"
             },
             {
               "id": "b",
-              "label": "I have technical architecture credentials that allow me to build this at a fraction of standard cost.",
+              "label": "I have technical expertise that lets me build this at a fraction of the cost of any competitor.",
               "weight": 3,
               "archetype_signal": "builder"
             },
             {
               "id": "c",
-              "label": "My deep personal experience makes me refuse to quit until this problem disappears.",
+              "label": "My lived experience with this problem makes it impossible for me to quit until it is solved.",
               "weight": 4,
               "archetype_signal": "missionary"
             }
@@ -216,13 +216,13 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "c",
-              "label": "We need to re-engage their chama head to mandate usage of our digital ledger system.",
+              "label": "We need a re-engagement campaign to remind them of the value and get them back into the habit.",
               "weight": 2,
               "archetype_signal": "strategist"
             },
             {
               "id": "d",
-              "label": "Our payment or cash-out API fee is too high, making manual spreadsheets cheaper.",
+              "label": "Our core workflow is too complex â€” the switching cost from their current process is too high.",
               "weight": 3,
               "archetype_signal": "builder"
             }
@@ -242,7 +242,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "b",
-              "label": "Our relationship-trust networks (chamas) cannot be replicated by foreign tech code alone.",
+              "label": "Our embedded user trust and community networks cannot be replicated by a feature drop from an outsider.",
               "weight": 3,
               "archetype_signal": "community_catalyst"
             },
@@ -337,19 +337,19 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
           "choices": [
             {
               "id": "a",
-              "label": "The micro-ledger/reconciliation table \u2014 keeping track of manual cash matches.",
+              "label": "The core tracking/dashboard view â€” users want visibility before they want anything else.",
               "weight": 4,
               "archetype_signal": "builder"
             },
             {
               "id": "b",
-              "label": "The instant WhatsApp/SMS notification triggers to their customer group.",
+              "label": "The notification or collaboration layer â€” the social proof and sharing mechanics.",
               "weight": 4,
               "archetype_signal": "community_catalyst"
             },
             {
               "id": "c",
-              "label": "The express checkout / payment cash-out interface.",
+              "label": "The transaction or workflow completion screen â€” they care about getting to done faster.",
               "weight": 3,
               "archetype_signal": "operator"
             }
@@ -364,30 +364,30 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 901,
           "level": 2,
-          "text": "Safaricom Business approaches you with a partnership offer to white-label your product under the M-Pesa brand for 30M+ subscribers \u2014 but requires 24 months of exclusivity and 40% revenue share. Your runway is 8 months. You:",
+          "text": "A major platform company approaches you with a partnership offer to white-label your product under their brand for 30M+ users â€” but requires 24 months of exclusivity and 40% revenue share. Your runway is 8 months. You:",
           "is_open_ended": false,
           "choices": [
             {
               "id": "a",
-              "label": "Take it immediately \u2014 Safaricom distribution buys 10 years of growth and guarantees survival.",
+              "label": "Take it immediately â€” their distribution buys 10 years of growth and guarantees survival.",
               "weight": 2,
               "archetype_signal": "hustler"
             },
             {
               "id": "b",
-              "label": "Decline the exclusivity \u2014 giving up customer data ownership and long-term independence is too dangerous.",
+              "label": "Decline the exclusivity â€” giving up customer data ownership and long-term independence is too dangerous.",
               "weight": 4,
               "archetype_signal": "missionary"
             },
             {
               "id": "c",
-              "label": "Negotiate a phased exclusivity based on real subscriber acquisition milestones in Safari Valley.",
+              "label": "Negotiate a phased exclusivity based on real acquisition milestones rather than a blanket lockout.",
               "weight": 4,
               "archetype_signal": "strategist"
             },
             {
               "id": "d",
-              "label": "Propose a pilot in Nairobi/Kisumu first without full corporate lock-in to prove actual unit economics.",
+              "label": "Propose a time-limited pilot first without full corporate lock-in to prove actual unit economics.",
               "weight": 3,
               "archetype_signal": "operator"
             }
@@ -396,12 +396,12 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 902,
           "level": 2,
-          "text": "A county government procurement tender lands on your desk worth 4x your current annual revenue \u2014 but requires 9 months of cycles, a physical county office, and a 90-day payment lag. You:",
+          "text": "A large government procurement tender lands on your desk worth 4x your current annual revenue — but requires 9 months of cycles, a physical local office, and a 90-day payment lag. You:",
           "is_open_ended": false,
           "choices": [
             {
               "id": "a",
-              "label": "Decline the distraction \u2014 government procurement in East Africa is slow and destroys startup momentum.",
+              "label": "Decline the distraction \u2014 long government procurement cycles are slow and destroys startup momentum.",
               "weight": 4,
               "archetype_signal": "operator"
             },
@@ -419,7 +419,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "d",
-              "label": "Pitch them a small sandbox trial with one county department before committing resource reallocation.",
+              "label": "Pitch them a small sandbox trial with one department before committing resource reallocation.",
               "weight": 3,
               "archetype_signal": "builder"
             }
@@ -513,7 +513,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "c",
-              "label": "We need to re-engage their chama head to mandate usage of our digital ledger system.",
+              "label": "We need to run a re-engagement campaign to remind them of the value and get them back into the habit.",
               "weight": 2,
               "archetype_signal": "strategist"
             },
@@ -539,7 +539,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "b",
-              "label": "Our relationship-trust networks (chamas) cannot be replicated by foreign tech code alone.",
+              "label": "Our embedded user trust and community networks cannot be replicated by a feature drop from an outsider.",
               "weight": 3,
               "archetype_signal": "community_catalyst"
             },
@@ -614,7 +614,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "b",
-              "label": "Double down on our organic chama networks \u2014 institutional capital will distort the engine.",
+              "label": "Double down on community-led growth \u2014 institutional capital will distort the engine.",
               "weight": 4,
               "archetype_signal": "community_catalyst"
             },
@@ -693,12 +693,12 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 902,
           "level": 2,
-          "text": "A county government procurement tender lands on your desk worth 4x your current annual revenue \u2014 but requires 9 months of cycles, a physical county office, and a 90-day payment lag. You:",
+          "text": "A large government procurement tender lands on your desk worth 4x your current annual revenue — but requires 9 months of cycles, a physical local office, and a 90-day payment lag. You:",
           "is_open_ended": false,
           "choices": [
             {
               "id": "a",
-              "label": "Decline the distraction \u2014 government procurement in East Africa is slow and destroys startup momentum.",
+              "label": "Decline the distraction \u2014 long government procurement cycles are slow and destroys startup momentum.",
               "weight": 4,
               "archetype_signal": "operator"
             },
@@ -716,7 +716,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "d",
-              "label": "Pitch them a small sandbox trial with one county department before committing resource reallocation.",
+              "label": "Pitch them a small sandbox trial with one department before committing resource reallocation.",
               "weight": 3,
               "archetype_signal": "builder"
             }
@@ -810,7 +810,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "c",
-              "label": "We need to re-engage their chama head to mandate usage of our digital ledger system.",
+              "label": "We need to run a re-engagement campaign to remind them of the value and get them back into the habit.",
               "weight": 2,
               "archetype_signal": "strategist"
             },
@@ -836,7 +836,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "b",
-              "label": "Our relationship-trust networks (chamas) cannot be replicated by foreign tech code alone.",
+              "label": "Our embedded user trust and community networks cannot be replicated by a feature drop from an outsider.",
               "weight": 3,
               "archetype_signal": "community_catalyst"
             },
@@ -990,12 +990,12 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
         {
           "id": 902,
           "level": 2,
-          "text": "A county government procurement tender lands on your desk worth 4x your current annual revenue \u2014 but requires 9 months of cycles, a physical county office, and a 90-day payment lag. You:",
+          "text": "A large government procurement tender lands on your desk worth 4x your current annual revenue — but requires 9 months of cycles, a physical local office, and a 90-day payment lag. You:",
           "is_open_ended": false,
           "choices": [
             {
               "id": "a",
-              "label": "Decline the distraction \u2014 government procurement in East Africa is slow and destroys startup momentum.",
+              "label": "Decline the distraction \u2014 long government procurement cycles are slow and destroys startup momentum.",
               "weight": 4,
               "archetype_signal": "operator"
             },
@@ -1013,7 +1013,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "d",
-              "label": "Pitch them a small sandbox trial with one county department before committing resource reallocation.",
+              "label": "Pitch them a small sandbox trial with one department before committing resource reallocation.",
               "weight": 3,
               "archetype_signal": "builder"
             }
@@ -1107,7 +1107,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "c",
-              "label": "We need to re-engage their chama head to mandate usage of our digital ledger system.",
+              "label": "We need to run a re-engagement campaign to remind them of the value and get them back into the habit.",
               "weight": 2,
               "archetype_signal": "strategist"
             },
@@ -1133,7 +1133,7 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
             },
             {
               "id": "b",
-              "label": "Our relationship-trust networks (chamas) cannot be replicated by foreign tech code alone.",
+              "label": "Our embedded user trust and community networks cannot be replicated by a feature drop from an outsider.",
               "weight": 3,
               "archetype_signal": "community_catalyst"
             },
@@ -1171,3 +1171,4 @@ export const AGENT0_LEVELS_BY_STAGE: Record<string, any[]> = {
     }
   ]
 };
+

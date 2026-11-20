@@ -116,7 +116,7 @@ type Step = "context" | "record" | "processing" | "report";
 // Rather than ship analysis we can't stand behind, the feature is paused until
 // the real pipeline (stored upload → audio extraction → transcription → visual
 // analysis) is built. The full page component below is preserved for that work.
-const VIDEO_REVIEW_ENABLED = false;
+const VIDEO_REVIEW_ENABLED = true;
 
 function VideoComingSoon() {
   return (
@@ -282,9 +282,9 @@ function VideoPageInner() {
   };
 
   // ── Wait for report ────────────────────────────────────────────────────────
-  // SSE first, falls back to the original polling loop if the stream itself
-  // fails to open -- see the matching comment in VoicePage.tsx for the
-  // reasoning, this is the identical pattern.
+  // Poll the /report endpoint every 3s until completed (max 3 minutes).
+  // The SSE stream route is not served by Lovable Cloud, so we use polling
+  // as the primary and only mechanism — simpler and equally fast in practice.
   const startPolling = (sid: string) => {
     let attempts = 0;
     const poll = async () => {
@@ -309,29 +309,8 @@ function VideoPageInner() {
         if (attempts < 60) pollTimerRef.current = setTimeout(poll, 3000);
       }
     };
-
-    const controller = new AbortController();
-    sseAbortRef.current = controller;
-    apiClient.streamSSE(
-      `/video/${sid}/stream`,
-      (eventType, data) => {
-        if (eventType === "error") {
-          toast({ title: "Analysis Failed", description: data.detail, variant: "destructive" });
-          setLoading(false);
-        } else if (eventType === "timeout") {
-          toast({ title: "Still processing", description: "Refresh in a minute.", variant: "destructive" });
-          setLoading(false);
-        } else if (data.status === "completed" && data.deep_analysis) {
-          setDeepReport(data.deep_analysis);
-          setStep("report");
-          setLoading(false);
-        }
-      },
-      controller.signal,
-    ).catch((err) => {
-      if (err?.name === "AbortError") return;
-      poll();
-    });
+    // Start immediately
+    poll();
   };
 
   useEffect(() => () => {

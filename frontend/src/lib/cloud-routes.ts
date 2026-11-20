@@ -497,7 +497,13 @@ async function fetchListings(category?: string | null) {
     map.set(item.id, listingToDict(item));
   }
 
-  return Array.from(map.values());
+  // Rule: For grants, accelerators, or calls, if it's not a verified direct application link, it should NOT be seen.
+  return Array.from(map.values()).filter((item) => {
+    if (item.category === "grants" || item.category === "accelerators") {
+      return Boolean(item.has_direct_apply && item.application_url);
+    }
+    return true;
+  });
 }
 
 async function allInvestors({ url }: Ctx) {
@@ -824,10 +830,10 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/agent0\/my-report\/?$/, agent0MyReport],
   ["POST", /^\/agent0\/link-session\/([^/]+)\/?$/, agent0LinkSession],
   // Market Intelligence
-  ["GET", /^\/market-intelligence\/deals\/?$/, marketIntelDeals],
-  ["GET", /^\/market-intelligence\/companies\/?$/, marketIntelCompanies],
-  ["GET", /^\/market-intelligence\/companies\/([^/]+)\/?$/, marketIntelCompanyById],
-  ["GET", /^\/market-intelligence\/insights\/?$/, marketIntelInsights],
+  ["GET", /^\/market-intel(?:ligence)?\/deals\/?$/, marketIntelDeals],
+  ["GET", /^\/market-intel(?:ligence)?\/companies\/?$/, marketIntelCompanies],
+  ["GET", /^\/market-intel(?:ligence)?\/companies\/([^/]+)\/?$/, marketIntelCompanyById],
+  ["GET", /^\/market-intel(?:ligence)?\/insights\/?$/, marketIntelInsights],
   // Admin dashboards
   ["GET", /^\/admin\/stats\/investors\/?$/, adminStatsInvestors],
   ["GET", /^\/admin\/scrape-jobs\/?$/, adminScrapeJobs],
@@ -2547,15 +2553,51 @@ async function agent0Regenerate({ m }: Ctx) {
 // ── Market Intelligence ─────────────────────────────────────────────────────
 async function marketIntelDeals({ url }: Ctx) {
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") || 20)));
+  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") || 25)));
   const offset = (page - 1) * pageSize;
+  const stage = url.searchParams.get("stage")?.toLowerCase();
+  const sector = url.searchParams.get("sector")?.toLowerCase();
+  const country = url.searchParams.get("country")?.toLowerCase();
 
-  let q = supabase.from("deals").select("*", { count: "exact" }).order("date_announced", { ascending: false, nullsFirst: false }).range(offset, offset + pageSize - 1);
-  const { data, count, error } = await q;
+  let q = supabase.from("deals").select("*", { count: "exact" }).order("date_announced", { ascending: false, nullsFirst: false });
+  if (stage) q = q.ilike("stage", `%${stage}%`);
+
+  const { data: rawDeals, count, error } = await q.range(offset, offset + pageSize - 1);
   fail(error);
+
+  const deals = rawDeals ?? [];
+  const companyIds = Array.from(new Set(deals.map((d: any) => d.company_id).filter(Boolean)));
+  const companyMap = new Map<string, any>();
+
+  if (companyIds.length > 0) {
+    try {
+      const { data: companies } = await supabase.from("companies").select("id, name, sectors, operating_countries, logo_url").in("id", companyIds);
+      (companies ?? []).forEach((c: any) => companyMap.set(c.id, c));
+    } catch {}
+  }
+
+  let items = deals.map((d: any) => {
+    const comp = companyMap.get(d.company_id);
+    return {
+      ...d,
+      company_name: comp?.name || "Startup",
+      company_sectors: comp?.sectors || [],
+      company_countries: comp?.operating_countries || [],
+      company_logo_url: comp?.logo_url || null,
+      source_count: 1 + (d.corroborating_sources?.length || 0),
+    };
+  });
+
+  if (sector) {
+    items = items.filter((d: any) => (d.company_sectors || []).some((s: string) => s.toLowerCase().includes(sector)));
+  }
+  if (country) {
+    items = items.filter((d: any) => (d.company_countries || []).some((c: string) => c.toLowerCase().includes(country)));
+  }
+
   return {
-    items: data ?? [],
-    total: count ?? (data ?? []).length,
+    items,
+    total: count ?? items.length,
     page,
     page_size: pageSize,
   };
@@ -2563,17 +2605,29 @@ async function marketIntelDeals({ url }: Ctx) {
 
 async function marketIntelCompanies({ url }: Ctx) {
   const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") || 20)));
+  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") || 25)));
   const offset = (page - 1) * pageSize;
   const search = url.searchParams.get("q")?.toLowerCase();
+  const sector = url.searchParams.get("sector")?.toLowerCase();
+  const country = url.searchParams.get("country")?.toLowerCase();
 
-  let q = supabase.from("companies").select("*", { count: "exact" }).order("name", { ascending: true }).range(offset, offset + pageSize - 1);
+  let q = supabase.from("companies").select("*", { count: "exact" }).order("name", { ascending: true });
   if (search) q = q.ilike("name", `%${search}%`);
-  const { data, count, error } = await q;
+
+  const { data, count, error } = await q.range(offset, offset + pageSize - 1);
   fail(error);
+
+  let items = data ?? [];
+  if (sector) {
+    items = items.filter((c: any) => (c.sectors || []).some((s: string) => s.toLowerCase().includes(sector)));
+  }
+  if (country) {
+    items = items.filter((c: any) => (c.operating_countries || []).some((g: string) => g.toLowerCase().includes(country)));
+  }
+
   return {
-    items: data ?? [],
-    total: count ?? (data ?? []).length,
+    items,
+    total: count ?? items.length,
     page,
     page_size: pageSize,
   };
@@ -2742,46 +2796,58 @@ const SIMULATION_PERSONAS = [
   {
     id: "alex_chen",
     name: "Alex Chen",
-    firm: "Savanna Capital",
-    role: "Partner, Early-Stage Africa",
-    geography: "East Africa",
+    firm: "Meridian Ventures",
+    role: "Partner, Early-Stage",
+    geography: "Global (US / Europe / MENA)",
     stage: "seed",
     ticket_size: "$250K–$2M",
-    description: "Sector-agnostic early stage. Obsessed with unit economics, who has already paid, and WhatsApp-native distribution.",
-    personality: "Warm but rigorous. Holds an exceptionally high bar for unit margins.",
+    sector_focus: ["SaaS", "Marketplace", "Dev Tools"],
+    stage_focus: ["pre_seed", "seed"],
+    last_investments: ["Forge", "Stackwise", "Parity"],
+    description: "Sector-agnostic early-stage investor obsessed with unit economics, early customer proof, and go-to-market sharpness.",
+    personality: "Warm but rigorous. Holds an exceptionally high bar for unit margins and repeatable sales motion.",
   },
   {
     id: "priya_sharma",
     name: "Priya Sharma",
     firm: "Catalyst Ventures",
     role: "General Partner",
-    geography: "Pan-Africa",
+    geography: "Global (US / Southeast Asia / India)",
     stage: "seed",
     ticket_size: "$500K–$5M",
-    description: "Impact-first B2B focus. Evaluates measurable customer outcomes alongside enterprise sales velocity.",
-    personality: "Strategic, probing. Pushes deep on customer retention and sales cycle length.",
+    sector_focus: ["Enterprise SaaS", "Climate", "Health Tech"],
+    stage_focus: ["seed", "series_a"],
+    last_investments: ["Vanta", "Greencore", "MedPath"],
+    description: "Impact-first B2B investor evaluating measurable customer outcomes alongside enterprise sales velocity and long-term defensibility.",
+    personality: "Strategic, probing. Pushes deep on customer retention, sales cycle length, and pricing power.",
   },
   {
     id: "marcus_okafor",
     name: "Marcus Okafor",
-    firm: "Lagos Growth Capital",
+    firm: "Summit Growth Capital",
     role: "Managing Director",
-    geography: "West Africa",
+    geography: "Global (US / UK / Africa)",
     stage: "series_a",
     ticket_size: "$1M–$10M",
-    description: "Growth-stage specialist. Looks for compounding distribution flywheels, gross margin expansion, and market defensibility.",
-    personality: "Direct, quantitative. Cuts through narrative to look at cohort retention graphs.",
+    sector_focus: ["Fintech", "Logistics", "B2B Platforms"],
+    stage_focus: ["series_a", "series_b"],
+    last_investments: ["TradeFlow", "LumiFin", "RouteX"],
+    description: "Growth-stage specialist focused on compounding distribution flywheels, gross margin expansion, and market defensibility.",
+    personality: "Direct, quantitative. Cuts through narrative to look at cohort retention graphs and payback periods.",
   },
   {
     id: "grace_mukami",
     name: "Grace Mukami",
-    firm: "Rift Valley Seed",
+    firm: "Groundwork Seed Partners",
     role: "Principal",
-    geography: "East Africa",
+    geography: "Global (Emerging Markets)",
     stage: "pre_seed",
     ticket_size: "$100K–$1M",
-    description: "Hands-on operator backing zero-to-one founders in fintech, agritech, and informal retail supply chains.",
-    personality: "Insightful, empathetic, highly focused on founder grit and problem intimacy.",
+    sector_focus: ["Fintech", "AgriTech", "Commerce"],
+    stage_focus: ["pre_seed", "seed"],
+    last_investments: ["Farmable", "Payd", "StoreLink"],
+    description: "Hands-on operator backing zero-to-one founders building in underserved markets with deep customer intimacy.",
+    personality: "Insightful, empathetic, highly focused on founder grit, problem intimacy, and defensible distribution.",
   },
   {
     id: "ben_horowitz",
@@ -2791,8 +2857,25 @@ const SIMULATION_PERSONAS = [
     geography: "Global",
     stage: "series_b",
     ticket_size: "$1M–$15M",
-    description: "Multi-stage institutional partner. Focuses on leadership under stress, culture, and moat defensibility.",
-    personality: "Brutally honest, seasoned operator. Dissects logic like an engine mechanic.",
+    sector_focus: ["Enterprise", "Infrastructure", "AI / ML"],
+    stage_focus: ["series_a", "series_b"],
+    last_investments: ["Ironclad", "Databricks", "Airship"],
+    description: "Multi-stage institutional partner focused on leadership under stress, company culture, and building durable competitive moats.",
+    personality: "Brutally honest, seasoned operator. Dissects logic like an engine mechanic. No tolerance for hand-waving.",
+  },
+  {
+    id: "sarah_kim",
+    name: "Sarah Kim",
+    firm: "Apex Frontier Fund",
+    role: "Partner, Deep Tech",
+    geography: "Global (US / Asia-Pacific)",
+    stage: "seed",
+    ticket_size: "$300K–$3M",
+    sector_focus: ["AI / ML", "Bio Tech", "Deep Tech"],
+    stage_focus: ["seed", "series_a"],
+    last_investments: ["NeuralOps", "BioSync", "QuantumBridge"],
+    description: "Deep-tech investor backing technical founders with platform-level differentiation, strong IP, and clear commercialisation paths.",
+    personality: "Technically rigorous, curious. Will go deep on your technology and ask why a larger incumbent can't replicate it.",
   },
 ];
 
@@ -3445,6 +3528,7 @@ ROUTES.push(
   ["POST", /^\/simulation\/([^/]+)\/message\/?$/, simulationMessage],
   ["POST", /^\/simulation\/([^/]+)\/end\/?$/, simulationEnd],
   ["GET", /^\/simulation\/report\/([^/]+)\/?$/, simulationReport],
+  ["GET", /^\/simulation\/([^/]+)\/report\/?$/, simulationReport],
   ["POST", /^\/crm\/objection-handler\/?$/, crmObjectionHandler],
   // Voice pitch analysis routes
   ["POST", /^\/voice\/start\/?$/, voiceStart],

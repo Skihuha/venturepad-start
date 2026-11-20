@@ -606,31 +606,19 @@ ${(report.investor_lens || report.investor_match) ? `<div class="section-title">
 
 // ── SECTION: SignUpGate Sub-Component ────────────────────────────────────────
 
-function SignUpGate({ onSignUpStarted, onSubmitAnonymous, submitting }: {
+function SignUpGate({ onSignUpStarted, submitting }: {
   onSignUpStarted: () => void;
-  onSubmitAnonymous: (email: string) => void;
   submitting: boolean;
 }) {
-  const [email, setEmail] = useState("");
-  const { toast } = useToast();
-
-  const handleAnon = () => {
-    if (!email.trim() || !email.includes("@")) {
-      toast({ title: "Enter a valid email to receive your report", variant: "destructive" });
-      return;
-    }
-    onSubmitAnonymous(email.trim());
-  };
-
   return (
     <div className="max-w-lg mx-auto py-12 animate-fade-in space-y-8">
       <div className="text-center space-y-4">
         <div className="h-20 w-20 rounded-[8px] bg-emerald-500/10 flex items-center justify-center mx-auto">
           <CheckCircle className="h-10 w-10 text-emerald-500" />
         </div>
-        <h1 className="font-sans text-3xl font-black">Assessment Complete!</h1>
+        <h1 className="font-sans text-3xl font-black">Assessment Complete! 🎉</h1>
         <p className="text-muted-foreground leading-relaxed max-w-sm mx-auto">
-          Your Founder DNA Report is ready to generate. Create a free account to save it permanently — or enter your email for a one-time report.
+          Your Founder DNA Report is ready. Create your free account to unlock it — your report is our welcome gift to you.
         </p>
       </div>
 
@@ -665,41 +653,23 @@ function SignUpGate({ onSignUpStarted, onSubmitAnonymous, submitting }: {
           className="w-full gap-2"
           style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}
           onClick={onSignUpStarted}
+          disabled={submitting}
         >
           <UserPlus className="h-5 w-5" />
-          Sign Up Free — Generate My Report
+          Sign Up Free — Unlock My Report
         </Button>
-      </Card>
 
-      {/* Divider */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1 h-px bg-border" />
-        <span className="text-xs text-muted-foreground">or continue without an account</span>
-        <div className="flex-1 h-px bg-border" />
-      </div>
-
-      {/* Anonymous email option */}
-      <Card className="p-6 space-y-4">
-        <p className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <Mail className="h-4 w-4 text-muted-foreground" />
-          Email me the report (one-time, no account)
+        <p className="text-center text-xs text-muted-foreground">
+          Already have an account?{" "}
+          <a href="/login?from=agent0" className="text-primary font-semibold hover:underline">
+            Log in to view your report →
+          </a>
         </p>
-        <div className="flex gap-2">
-          <Input
-            type="email"
-            placeholder="you@startup.com"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && handleAnon()}
-            className="flex-1"
-          />
-          <Button onClick={handleAnon} disabled={submitting || !email.trim()} size="sm" className="gap-2 shrink-0">
-            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-            {submitting ? "Generating..." : "Generate"}
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground">No spam. No account required. Report won't be saved after this session.</p>
       </Card>
+
+      <div className="p-4 rounded-[8px] bg-muted/40 border text-xs text-muted-foreground text-center leading-relaxed">
+        🔒 Your answers are saved securely. Sign up takes 30 seconds and your report generates immediately after.
+      </div>
     </div>
   );
 }
@@ -1341,8 +1311,13 @@ export default function Agent0Page() {
                className="gap-2 px-10 h-14 font-black shadow-none shadow-gold/20 bg-accent text-black hover:bg-accent-hover"
                disabled={submitting}
                onClick={() => {
-                 setScreen("processing");
-                 submitAssessment(user?.email || null, (collectedAnswersRef as any).current);
+                 // If not logged in, go to signup gate first — the report is the reward for signing up
+                 if (!user) {
+                   setScreen("signup_gate");
+                 } else {
+                   setScreen("processing");
+                   submitAssessment(user.email, (collectedAnswersRef as any).current);
+                 }
                }}
              >
                {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Generate DNA Report"}
@@ -1365,7 +1340,6 @@ export default function Agent0Page() {
       <SignUpGate
         submitting={submitting}
         onSignUpStarted={handleSignUpStarted}
-        onSubmitAnonymous={(email) => submitAssessment(email, collectedAnswers)}
       />
     );
   }

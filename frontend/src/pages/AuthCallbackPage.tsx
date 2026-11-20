@@ -28,14 +28,7 @@ export default function AuthCallbackPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Clear any stale PKCE verifier keys left over from a previous failed attempt.
-    // These keys start with "sb-" and end with "-code-verifier".
-    try {
-      Object.keys(localStorage)
-        .filter(k => k.includes("-code-verifier"))
-        .forEach(k => localStorage.removeItem(k));
-    } catch {}
-
+    // Note: Do not wipe code verifier keys here as PKCE exchange relies on them.
     let done = false;
 
     // `applicationSubmitted` is set true by the full-data path below once we've
@@ -232,8 +225,10 @@ export default function AuthCallbackPage() {
       return;
     }
 
-    // 1. Supabase auto-parses the hash and fires onAuthStateChange.
-    //    Subscribe before calling getSession so we don't miss a fast fire.
+    const code = params.get("code");
+
+    // 1. Supabase auto-parses the hash/session and fires onAuthStateChange.
+    //    Subscribe before calling getSession or exchangeCodeForSession so we don't miss a fast fire.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) {
         subscription.unsubscribe();
@@ -241,22 +236,43 @@ export default function AuthCallbackPage() {
       }
     });
 
-    // 2. Also try getSession immediately in case the event already fired
-    //    before the listener was attached.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        subscription.unsubscribe();
-        applyPendingRoleThenFinish(session);
-      }
-    });
+    // 2. If a PKCE authorization code is present in query string, exchange it for a session.
+    if (code) {
+      supabase.auth.exchangeCodeForSession(code).then(({ data, error: exchangeErr }) => {
+        if (exchangeErr) {
+          console.warn("exchangeCodeForSession error, checking existing session:", exchangeErr.message);
+          supabase.auth.getSession().then(({ data: { session } }) => {
+            if (session?.user) {
+              subscription.unsubscribe();
+              applyPendingRoleThenFinish(session);
+            } else {
+              setError(exchangeErr.message || "Sign-in exchange failed. Please try again.");
+            }
+          });
+        } else if (data?.session) {
+          subscription.unsubscribe();
+          applyPendingRoleThenFinish(data.session);
+        }
+      }).catch((err) => {
+        console.error("exchangeCodeForSession unexpected exception:", err);
+      });
+    } else {
+      // 3. Check getSession immediately in case the session is already active or in hash
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session?.user) {
+          subscription.unsubscribe();
+          applyPendingRoleThenFinish(session);
+        }
+      });
+    }
 
-    // 3. Safety timeout — if nothing resolved in 8 seconds, show an error.
+    // 4. Safety timeout — if nothing resolved in 15 seconds, show an error.
     const timer = setTimeout(() => {
       if (!done) {
         subscription.unsubscribe();
         setError("Sign-in timed out. Please try again.");
       }
-    }, 8000);
+    }, 15000);
 
     return () => {
       done = true;

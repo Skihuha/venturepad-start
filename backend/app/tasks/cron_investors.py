@@ -94,13 +94,26 @@ Respond with ONLY the JSON array, no other text."""
             messages=[{"role": "user", "content": prompt}],
             temperature=1.0,  # Focus on creativity for news items
         )
-        raw = response.strip()
         # Strip any markdown code blocks
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-        return json.loads(raw)
+        if "```" in raw:
+            parts = raw.split("```")
+            for p in parts:
+                p_clean = p.strip()
+                if p_clean.startswith("json"):
+                    p_clean = p_clean[4:].strip()
+                if p_clean.startswith("[") and p_clean.endswith("]"):
+                    raw = p_clean
+                    break
+
+        start = raw.find("[")
+        end = raw.rfind("]")
+        if start != -1 and end != -1 and end > start:
+            raw = raw[start : end + 1]
+
+        import re
+        # Remove trailing commas before closing braces/brackets
+        sanitized = re.sub(r',\s*([\]}])', r'\1', raw)
+        return json.loads(sanitized)
     except Exception as e:
         logger.error(f"[investors_cron] AI generation failed: {e}")
         return []

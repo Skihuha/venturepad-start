@@ -320,10 +320,13 @@ export default function AuthPage() {
     setLoading(true);
     try {
       const { data: authData, error } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
+        email: loginEmail.trim(),
         password: loginPassword,
       });
       if (error) throw error;
+      if (!authData?.session?.access_token || !authData?.user) {
+        throw new Error("Invalid email or password, or email is not confirmed yet.");
+      }
 
       await completeLogin(authData);
     } catch (err: any) {
@@ -362,10 +365,17 @@ export default function AuthPage() {
     let role = metadataRole;
     const token = authData.session?.access_token || authData.access_token;
 
-    // Immediately wire the token provider for any subsequent API requests
-    if (token) {
-      apiClient.setTokenProvider(() => token);
+    if (!token || !authData.user) {
+      toast({
+        title: "Login failed",
+        description: "Could not establish an authenticated session. Please check your credentials.",
+        variant: "destructive",
+      });
+      return;
     }
+
+    // Immediately wire the token provider for any subsequent API requests
+    apiClient.setTokenProvider(() => token);
 
     const fallbackUser = {
       id: authData.user?.id || "",
@@ -380,41 +390,36 @@ export default function AuthPage() {
       country: authData.user?.user_metadata?.country || "",
     };
 
-    if (token) {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4000);
-        const resp = await cloudMe();
-        clearTimeout(timer);
-        if (resp.ok) {
-          const me = await resp.json();
-          role = me.role || metadataRole;
-          queryClient.clear();
-          useAuthStore.getState().setUser({
-            ...fallbackUser,
-            id: me.id || fallbackUser.id,
-            email: me.email || fallbackUser.email,
-            full_name: me.full_name || fallbackUser.full_name,
-            role: me.role || metadataRole,
-            created_at: me.created_at || fallbackUser.created_at,
-            founder_type: me.founder_type || fallbackUser.founder_type,
-            sector: me.sector || fallbackUser.sector,
-            stage: me.stage || fallbackUser.stage,
-            country: me.country || fallbackUser.country,
-          }, token, true);
-        } else {
-          // Fallback if cloudMe returned non-OK: use authenticated session user
-          queryClient.clear();
-          useAuthStore.getState().setUser(fallbackUser as any, token, true);
-        }
-      } catch {
-        // Backend/cloudMe unreachable — fall back to the metadata role and user
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const resp = await cloudMe();
+      clearTimeout(timer);
+      if (resp.ok) {
+        const me = await resp.json();
+        role = me.role || metadataRole;
+        queryClient.clear();
+        useAuthStore.getState().setUser({
+          ...fallbackUser,
+          id: me.id || fallbackUser.id,
+          email: me.email || fallbackUser.email,
+          full_name: me.full_name || fallbackUser.full_name,
+          role: me.role || metadataRole,
+          created_at: me.created_at || fallbackUser.created_at,
+          founder_type: me.founder_type || fallbackUser.founder_type,
+          sector: me.sector || fallbackUser.sector,
+          stage: me.stage || fallbackUser.stage,
+          country: me.country || fallbackUser.country,
+        }, token, true);
+      } else {
+        // Fallback if cloudMe returned non-OK: use authenticated session user
         queryClient.clear();
         useAuthStore.getState().setUser(fallbackUser as any, token, true);
       }
-    } else {
+    } catch {
+      // Backend/cloudMe unreachable — fall back to the metadata role and user
       queryClient.clear();
-      useAuthStore.getState().setUser(fallbackUser as any, null, true);
+      useAuthStore.getState().setUser(fallbackUser as any, token, true);
     }
 
     const fromAgent0 = searchParams.get("from") === "agent0";
@@ -510,19 +515,26 @@ export default function AuthPage() {
           navigate("/complete-investor-application");
         }
       } else {
-        toast({ title: "Welcome aboard! 🎉", description: "Your account is ready. Check your email for a welcome message from Vee." });
+        if (authData?.session?.access_token) {
+          const refCode = searchParams.get("ref");
+          if (refCode) {
+            fetch(`${base}/referrals/apply`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${authData.session.access_token}` },
+              body: JSON.stringify({ code: refCode }),
+            }).catch(() => {});
+          }
 
-        const refCode = searchParams.get("ref");
-        if (refCode && authData.session?.access_token) {
-          fetch(`${base}/referrals/apply`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${authData.session.access_token}` },
-            body: JSON.stringify({ code: refCode }),
-          }).catch(() => {});
+          await completeLogin(authData);
+        } else {
+          toast({
+            title: "Verification Email Sent! ✉️",
+            description: "Account created! Please check your inbox and confirm your email to sign in.",
+            duration: 9000,
+          });
+          setIsSignUp(false);
+          setLoginEmail(data.email);
         }
-
-        const fromAgent0 = searchParams.get("from") === "agent0";
-        navigate(fromAgent0 ? "/agent0" : "/dashboard");
       }
     } catch (err: any) {
       toast({ title: "Sign up failed", description: err.message, variant: "destructive" });

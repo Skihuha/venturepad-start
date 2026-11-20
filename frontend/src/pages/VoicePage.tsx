@@ -255,10 +255,9 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
   };
 
   // ── Wait for deep report ──────────────────────────────────────────────────
-  // SSE first (one push when ready, instead of a request every 3s); falls
-  // back to the original polling loop if the stream itself fails to open
-  // (network hiccup, proxy that buffers/strips SSE, etc.) so this degrades
-  // to the exact previous behavior rather than a dead screen.
+  // Poll the /report endpoint every 3s until completed (max 3 minutes).
+  // The SSE stream route is not served by Lovable Cloud, so we use polling
+  // as the primary and only mechanism — simpler and equally fast in practice.
   const startPolling = (sid: string) => {
     let attempts = 0;
     const poll = async () => {
@@ -284,29 +283,8 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
         if (attempts < 60) pollTimerRef.current = setTimeout(poll, 3000);
       }
     };
-
-    const controller = new AbortController();
-    sseAbortRef.current = controller;
-    apiClient.streamSSE(
-      `/voice/${sid}/stream`,
-      (eventType, data) => {
-        if (eventType === "error") {
-          toast({ title: "Analysis Failed", description: data.detail, variant: "destructive" });
-          setLoading(false);
-        } else if (eventType === "timeout") {
-          toast({ title: "Taking longer than expected", description: "Refresh in a minute to see your report.", variant: "destructive" });
-          setLoading(false);
-        } else if (data.status === "completed" && data.deep_analysis) {
-          setDeepReport(data.deep_analysis);
-          setStep("report");
-          setLoading(false);
-        }
-      },
-      controller.signal,
-    ).catch((err) => {
-      if (err?.name === "AbortError") return;
-      poll(); // stream never opened -- fall back to the proven polling path
-    });
+    // Start immediately
+    poll();
   };
 
   useEffect(() => () => {
