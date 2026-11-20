@@ -216,15 +216,17 @@ export default function MarketIntelligencePage() {
   );
 
   const sorted = [...typeFiltered].sort((a, b) => {
-    const aScore = (isBestMatch(a, founderSector) ? 2 : 0) + (a.hidden_gem ? 1 : 0);
-    const bScore = (isBestMatch(b, founderSector) ? 2 : 0) + (b.hidden_gem ? 1 : 0);
+    const aCanonical = a.is_canonical ? 10 : 0;
+    const bCanonical = b.is_canonical ? 10 : 0;
+    const aScore = aCanonical + (isBestMatch(a, founderSector) ? 2 : 0) + (a.hidden_gem ? 1 : 0);
+    const bScore = bCanonical + (isBestMatch(b, founderSector) ? 2 : 0) + (b.hidden_gem ? 1 : 0);
     return bScore - aScore;
   });
 
   const displayed = sorted.filter((inv) => {
     const matchesTab = activeTab === "all" || inv.category === activeTab;
-    // Strict rule: If it's a grant or accelerator without a direct application link, hide it
-    if ((inv.category === "grants" || inv.category === "accelerators") && (!inv.has_direct_apply || !inv.application_url)) {
+    // Strict rule: If it's a grant or accelerator without a direct application link, hide it (unless it is an Intel-verified canonical profile)
+    if (!inv.is_canonical && (inv.category === "grants" || inv.category === "accelerators") && (!inv.has_direct_apply || !inv.application_url)) {
       return false;
     }
     const q = searchQuery.toLowerCase();

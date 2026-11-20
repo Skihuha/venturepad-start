@@ -54,6 +54,10 @@ export interface Investor {
   is_impact?: boolean;
   has_direct_apply?: boolean;
   is_equity_free?: boolean;
+  is_canonical?: boolean;
+  investor_org_id?: string;
+  kenya_active_basis?: string;
+  coverage_tier?: string;
 }
 
 export function isBestMatch(inv: Investor, founderSector: string): boolean {
@@ -84,6 +88,11 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
           {CATEGORY_LABELS[inv.category] ?? inv.category}
         </span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {inv.is_canonical && (
+            <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full dark:bg-amber-500/15 dark:text-amber-300 border border-amber-500/30">
+              <CheckCircle className="h-3 w-3" /> Intel Verified
+            </span>
+          )}
           {inv.is_equity_free && (
             <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/30">
               <Sparkles className="h-3 w-3" /> Equity-Free

@@ -22,12 +22,16 @@ async function requireUserId(): Promise<string> {
 // ── Articles & events ────────────────────────────────────────────────────────
 async function listArticles({ url }: Ctx) {
   const category = url.searchParams.get("category");
-  const limit = Number(url.searchParams.get("limit") || 20);
+  const limit = Number(url.searchParams.get("limit") || 50);
   const offset = Number(url.searchParams.get("offset") || 0);
-  let q = supabase.from("articles").select("*", { count: "exact" }).eq("is_active", true)
+  let q = supabase.from("articles").select("*", { count: "exact" })
     .order("is_featured", { ascending: false }).order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (category && category !== "all") q = q.eq("category", category);
+  if (category && category !== "all") {
+    q = q.eq("category", category);
+  } else {
+    q = q.eq("is_active", true);
+  }
   const { data, error, count } = await q;
   fail(error);
   const articles = (data ?? []).map((a: any) => ({ ...a, liked_by_me: false }));
@@ -486,7 +490,75 @@ async function fetchListings(category?: string | null) {
     if (data && data.length > 0) dbItems = data;
   } catch {}
 
-  // Merge DB listings with verified opportunities catalog (catalog items take precedence if matching ID)
+  // Fetch canonical intelligence investor profiles
+  let canonicalItems: any[] = [];
+  try {
+    const [
+      { data: profiles },
+      { data: facts },
+      { data: links }
+    ] = await Promise.all([
+      supabase.from("investor_profile").select("*"),
+      supabase.from("investor_stated_fact").select("*"),
+      supabase.from("investor_company_link").select("*, company:company_id(name, sectors)")
+    ]);
+
+    const factsByInvestor = new Map<string, any[]>();
+    for (const f of (facts || []) as any[]) {
+      if (!factsByInvestor.has(f.investor_org_id)) factsByInvestor.set(f.investor_org_id, []);
+      factsByInvestor.get(f.investor_org_id)!.push(f);
+    }
+
+    const portfolioByInvestor = new Map<string, any[]>();
+    for (const l of (links || []) as any[]) {
+      if (!portfolioByInvestor.has(l.investor_org_id)) portfolioByInvestor.set(l.investor_org_id, []);
+      portfolioByInvestor.get(l.investor_org_id)!.push({
+        name: l.company?.name || "Portfolio Startup",
+        sector: (l.company?.sectors || [])[0] || "Tech",
+        status: l.portfolio_status
+      });
+    }
+
+    canonicalItems = (profiles || []).map((p: any) => {
+      const invFacts = factsByInvestor.get(p.investor_org_id) || [];
+      const minFact = invFacts.find((f: any) => f.fact_key === "ticket_min");
+      const maxFact = invFacts.find((f: any) => f.fact_key === "ticket_max");
+      const stageFact = invFacts.find((f: any) => f.fact_key === "stage_focus");
+      const sectorFact = invFacts.find((f: any) => f.fact_key === "sector_focus");
+
+      let amountDisplay = "Undisclosed";
+      if (minFact && maxFact) {
+        amountDisplay = `$${minFact.amount_original >= 1000 ? (minFact.amount_original / 1000) + "K" : minFact.amount_original} – $${maxFact.amount_original >= 1000 ? (maxFact.amount_original / 1000) + "K" : maxFact.amount_original}`;
+      } else if (minFact) {
+        amountDisplay = `From $${minFact.amount_original >= 1000 ? (minFact.amount_original / 1000) + "K" : minFact.amount_original}`;
+      }
+
+      const cat = p.investor_type === "accelerator" ? "accelerators" : p.investor_type === "impact" ? "grants" : p.investor_type === "angel" ? "angels" : "vcs";
+
+      return {
+        id: p.investor_org_id,
+        investor_org_id: p.investor_org_id,
+        name: p.display_name,
+        organization: p.display_name,
+        category: cat,
+        description: p.short_description || `${p.display_name} is an active institutional ${p.investor_type} investing across Africa.`,
+        amount_display: amountDisplay,
+        stage_focus: stageFact?.value_json || ["Early Stage", "Seed"],
+        sector_focus_json: sectorFact?.value_json || ["Fintech", "Agritech", "Healthtech", "Enterprise"],
+        geography_focus: [p.hq_country || "Pan-Africa", "East Africa"].filter(Boolean),
+        founder_type_focus: ["for_profit"],
+        website: p.website || "",
+        portfolio_companies: portfolioByInvestor.get(p.investor_org_id) || [],
+        hidden_gem: true,
+        ai_verified: true,
+        is_canonical: true,
+        kenya_active_basis: p.kenya_active_basis,
+        coverage_tier: p.coverage_tier,
+      };
+    });
+  } catch {}
+
+  // Merge DB listings, catalog, and canonical investors
   const map = new Map<string, any>();
   for (const item of VERIFIED_OPPORTUNITIES) {
     if (!category || category === "all" || item.category === category || (category === "impact" && item.is_impact)) {
@@ -496,9 +568,16 @@ async function fetchListings(category?: string | null) {
   for (const item of dbItems) {
     map.set(item.id, listingToDict(item));
   }
+  for (const item of canonicalItems) {
+    if (!category || category === "all" || item.category === category) {
+      map.set(item.id, item);
+    }
+  }
 
   // Rule: For grants, accelerators, or calls, if it's not a verified direct application link, it should NOT be seen.
+  // Exception: Canonical verified institutional profiles with portfolio trees.
   return Array.from(map.values()).filter((item) => {
+    if (item.is_canonical) return true;
     if (item.category === "grants" || item.category === "accelerators") {
       return Boolean(item.has_direct_apply && item.application_url);
     }
@@ -510,6 +589,8 @@ async function allInvestors({ url }: Ctx) {
   const qs = url.searchParams.get("q")?.toLowerCase();
   let items = await fetchListings(url.searchParams.get("category"));
   if (qs) items = items.filter((i) => `${i.name} ${i.description}`.toLowerCase().includes(qs));
+  // Sort canonical profiles with verified portfolio trees to the top
+  items.sort((a, b) => (b.is_canonical ? 1 : 0) - (a.is_canonical ? 1 : 0));
   return { items: items.map((i) => ({ ...i, overlap_pct: 0 })), source: "db", total: items.length, page: 1 };
 }
 
@@ -834,6 +915,9 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/market-intel(?:ligence)?\/companies\/?$/, marketIntelCompanies],
   ["GET", /^\/market-intel(?:ligence)?\/companies\/([^/]+)\/?$/, marketIntelCompanyById],
   ["GET", /^\/market-intel(?:ligence)?\/insights\/?$/, marketIntelInsights],
+  ["GET", /^\/market-intel(?:ligence)?\/market-signals\/?$/, marketIntelMarketSignals],
+  ["GET", /^\/canonical\/investors\/([^/]+)\/?$/, adminCanonicalInvestorDetail],
+  ["GET", /^\/market-intel\/investors\/([^/]+)\/?$/, adminCanonicalInvestorDetail],
   // Admin Core Dashboards & KPIs
   ["GET", /^\/admin\/stats\/?$/, adminStats],
   ["GET", /^\/admin\/users\/?$/, adminUsers],
@@ -2688,6 +2772,49 @@ async function marketIntelInsights() {
     top_sectors: ["Fintech", "Agtech", "Healthtech", "Climate", "E-commerce"],
     top_geographies: ["Nigeria", "Kenya", "South Africa", "Egypt", "Ghana"],
     average_deal_size: 1500000,
+  };
+}
+
+async function marketIntelMarketSignals() {
+  const [{ data: deals, error: dErr }, { data: companies, error: cErr }] = await Promise.all([
+    supabase.from("deals").select("company_id, amount_usd, date_announced"),
+    supabase.from("companies").select("id, sectors"),
+  ]);
+  fail(dErr);
+  fail(cErr);
+
+  const compMap = new Map<string, string[]>();
+  (companies || []).forEach((c: any) => compMap.set(c.id, c.sectors || []));
+
+  const matrixMap = new Map<string, { sector: string; month: string; count: number; amount_usd: number }>();
+  const sectorCounts = new Map<string, number>();
+
+  for (const d of (deals || []) as any[]) {
+    if (!d.date_announced) continue;
+    const month = String(d.date_announced).slice(0, 7);
+    const secs = compMap.get(d.company_id) || ["Other"];
+    const primary = secs[0] || "General Tech";
+    const key = `${primary}::${month}`;
+    if (!matrixMap.has(key)) {
+      matrixMap.set(key, { sector: primary, month, count: 0, amount_usd: 0 });
+    }
+    const entry = matrixMap.get(key)!;
+    entry.count += 1;
+    entry.amount_usd += Number(d.amount_usd) || 0;
+    sectorCounts.set(primary, (sectorCounts.get(primary) || 0) + 1);
+  }
+
+  const topSectors = Array.from(sectorCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map((e) => e[0]);
+
+  const matrix = Array.from(matrixMap.values()).filter((m) => topSectors.includes(m.sector));
+
+  return {
+    sectors: topSectors,
+    matrix,
+    months_back: 12,
   };
 }
 

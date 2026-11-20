@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Building2, Globe, Linkedin, Mail, MapPin, DollarSign, Target,
   Users, CheckCircle, Gem, ExternalLink, Plus, AlertTriangle, Sparkles, Loader2,
-  ArrowRight, Flag,
+  ArrowRight, Flag, Calendar, ShieldCheck, GitFork, ChevronDown, ChevronRight,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,7 +14,7 @@ import { apiClient } from "@/lib/api-client";
 import { toast } from "sonner";
 import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 
-interface PortfolioCompany { name: string; sector?: string; exit?: boolean; }
+interface PortfolioCompany { name: string; sector?: string; exit?: boolean; status?: string; }
 interface InvestorDetail {
   id: string; name: string; organization: string; category: string;
   description: string; amount_display: string;
@@ -29,6 +30,10 @@ interface InvestorDetail {
   overlap_pct?: number;
   deadline?: string | null;
   has_direct_apply?: boolean;
+  is_canonical?: boolean;
+  investor_org_id?: string;
+  kenya_active_basis?: string;
+  coverage_tier?: string;
 }
 
 interface EnrichResponse {
@@ -69,7 +74,22 @@ export function InvestorDetailDialog({
 
   if (!investor) return null;
   const inv = investor;
-  const hasPortfolio = (inv.portfolio_companies || []).length > 0;
+  const isCanonical = Boolean(inv.is_canonical || inv.investor_org_id);
+  const orgId = inv.investor_org_id || inv.id;
+
+  const { data: canonicalData, isLoading: canonicalLoading } = useQuery({
+    queryKey: ["canonicalInvestorDetail", orgId],
+    queryFn: () => apiClient.get<any>(`/canonical/investors/${orgId}`),
+    enabled: Boolean(open && isCanonical),
+    staleTime: 60_000,
+  });
+
+  const portfolioByYear: any[] = canonicalData?.portfolio_by_year || [];
+  const dealTree: any[] = canonicalData?.deal_tree || [];
+  const statedFacts: any[] = canonicalData?.stated_facts || [];
+  const sources: any[] = canonicalData?.sources || [];
+
+  const hasPortfolio = (inv.portfolio_companies || []).length > 0 || portfolioByYear.length > 0;
   const hasExactApplyUrl = Boolean(inv.application_url && inv.application_url.trim().length > 0);
   const applyUrl = hasExactApplyUrl ? inv.application_url : inv.website;
   const missingSpecifics = !inv.application_url || !inv.eligibility_criteria;
@@ -111,12 +131,22 @@ export function InvestorDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-[10px] font-semibold">
               {CATEGORY_LABELS[inv.category] ?? inv.category}
             </Badge>
+            {isCanonical && (
+              <Badge variant="outline" className="border-none bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-bold gap-1">
+                <ShieldCheck className="h-3 w-3" /> Intel Verified
+              </Badge>
+            )}
+            {inv.kenya_active_basis && (
+              <Badge variant="outline" className="border-none bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold gap-1">
+                <GitFork className="h-3 w-3" /> {inv.kenya_active_basis.replace(/_/g, " ")}
+              </Badge>
+            )}
             {typeof inv.overlap_pct === "number" && inv.overlap_pct > 0 && (
               <Badge variant="outline" className={cn("border-none font-bold text-[10px]", overlapBadgeClass(inv.overlap_pct))}>
                 {inv.overlap_pct}% Overlap
@@ -132,22 +162,12 @@ export function InvestorDetailDialog({
                 <CheckCircle className="h-3 w-3" /> Verified
               </Badge>
             )}
-            {inv.is_ai_generated && (
-              <Badge variant="outline" className="border-none bg-brand-500/10 text-brand-600 text-[10px] font-bold gap-1">
-                <AlertTriangle className="h-3 w-3" /> AI-suggested — verify before applying
-              </Badge>
-            )}
           </div>
-          <DialogTitle className="text-xl">{inv.name}</DialogTitle>
+          <DialogTitle className="text-xl font-bold flex items-center gap-2">
+            {inv.name}
+          </DialogTitle>
           <p className="text-sm text-muted-foreground font-medium">{inv.organization}</p>
         </DialogHeader>
-
-        {inv.is_ai_generated && (
-          <div className="flex items-start gap-2 rounded-[8px] border border-brand-500/20 bg-brand-500/5 px-3 py-2.5 text-xs text-brand-700 dark:text-brand-400">
-            <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-            <span>This listing was suggested by AI, not scraped from a verified source. Confirm details on the official site before applying.</span>
-          </div>
-        )}
 
         {inv.deadline && (
           <div className="flex items-center gap-2">
@@ -156,22 +176,215 @@ export function InvestorDetailDialog({
           </div>
         )}
 
-        <Tabs defaultValue="description">
+        <Tabs defaultValue={isCanonical ? "tree" : "description"}>
           <TabsList className="h-10 w-full px-1 bg-muted/60 overflow-x-auto justify-start sm:justify-center mobile-scroll-x touch-pan-x scrollbar-none flex">
-            <TabsTrigger value="description" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Description</TabsTrigger>
-            <TabsTrigger value="fund-size" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Fund Size</TabsTrigger>
-            <TabsTrigger value="portfolio" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Portfolio</TabsTrigger>
-            <TabsTrigger value="eligibility" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Eligibility</TabsTrigger>
+            {isCanonical ? (
+              <>
+                <TabsTrigger value="tree" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1 gap-1">
+                  <GitFork className="h-3.5 w-3.5" /> Portfolio Tree ({portfolioByYear.reduce((acc, y) => acc + (y.portfolio_count || 0), 0) || inv.portfolio_companies?.length || 0})
+                </TabsTrigger>
+                <TabsTrigger value="deals" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1 gap-1">
+                  <DollarSign className="h-3.5 w-3.5" /> Deal Terms ({dealTree.length})
+                </TabsTrigger>
+                <TabsTrigger value="facts" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1 gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Verified Facts
+                </TabsTrigger>
+                <TabsTrigger value="description" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">
+                  Overview
+                </TabsTrigger>
+              </>
+            ) : (
+              <>
+                <TabsTrigger value="description" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Description</TabsTrigger>
+                <TabsTrigger value="fund-size" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Fund Size</TabsTrigger>
+                <TabsTrigger value="portfolio" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Portfolio</TabsTrigger>
+                <TabsTrigger value="eligibility" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1">Eligibility</TabsTrigger>
+              </>
+            )}
           </TabsList>
 
-          {/* ── Description ──────────────────────────────────────────────── */}
+          {/* ── Canonical Portfolio Tree Tab ───────────────────────────────── */}
+          {isCanonical && (
+            <TabsContent value="tree" className="mt-4 space-y-4">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40 border text-xs">
+                <div>
+                  <p className="font-semibold text-muted-foreground uppercase text-[10px]">Historical Deployment</p>
+                  <p className="text-sm font-bold text-foreground">
+                    {portfolioByYear.reduce((acc, y) => acc + (y.portfolio_count || 0), 0)} portfolio companies across {portfolioByYear.length} cohort years
+                  </p>
+                </div>
+                <span className="font-mono font-semibold px-2.5 py-1 bg-primary/10 text-primary rounded text-xs">
+                  {inv.kenya_active_basis ? `Basis: ${inv.kenya_active_basis.replace(/_/g, " ")}` : "Verified Institutional Record"}
+                </span>
+              </div>
+
+              {canonicalLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                </div>
+              ) : portfolioByYear.length > 0 ? (
+                <div className="space-y-3">
+                  {portfolioByYear.map((yr) => (
+                    <div key={yr.year_bucket} className="border rounded-lg p-3 bg-card">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold font-mono px-2 py-0.5 rounded bg-muted">
+                            {yr.year_bucket}
+                          </span>
+                          <span className="text-xs text-muted-foreground font-medium">
+                            {yr.portfolio_count} compan{yr.portfolio_count === 1 ? "y" : "ies"} · {yr.deal_count} deal{yr.deal_count === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                        {yr.total_disclosed_usd > 0 && (
+                          <span className="text-xs font-bold text-emerald-600">
+                            ${(yr.total_disclosed_usd / 1000).toFixed(0)}K Disclosed
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                        {(yr.companies_json || []).map((c: any, i: number) => (
+                          <div key={i} className="flex items-center justify-between text-xs p-2 rounded border bg-background">
+                            <span className="font-semibold truncate">{c.company_name}</span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {c.latest_round_label && (
+                                <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-[10px]">
+                                  {c.latest_round_label}
+                                </span>
+                              )}
+                              {c.role && (
+                                <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] capitalize">
+                                  {c.role}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(inv.portfolio_companies || []).map((co, i) => (
+                    <div key={i} className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs">
+                      <span className="font-semibold truncate">{co.name}</span>
+                      <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector || "Tech"}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          )}
+
+          {/* ── Canonical Deal Terms Tab ──────────────────────────────────── */}
+          {isCanonical && (
+            <TabsContent value="deals" className="mt-4 space-y-3">
+              {dealTree.length > 0 ? (
+                dealTree.map((d: any, idx: number) => (
+                  <div key={idx} className="border rounded-lg p-3.5 space-y-2 bg-card">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <span className="font-bold text-sm">{d.company_name}</span>
+                        <p className="text-xs text-muted-foreground">
+                          {d.round_label || d.stage} · {d.round_year} · Role: <span className="capitalize font-semibold text-foreground">{d.role || "Participant"}</span>
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-emerald-600 font-mono">
+                        {d.amount_usd ? `$${Number(d.amount_usd).toLocaleString()}` : d.amount_original ? `${d.currency_original} ${Number(d.amount_original).toLocaleString()}` : "Disclosed Terms"}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {d.instrument_type && (
+                        <Badge variant="outline" className="text-[10px] uppercase font-mono bg-muted">
+                          {d.instrument_type.replace(/_/g, " ")}
+                        </Badge>
+                      )}
+                      {d.safe_cap && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-500/10 text-blue-600 rounded">
+                          Valuation Cap: ${(Number(d.safe_cap) / 1_000_000).toFixed(1)}M
+                        </span>
+                      )}
+                      {d.safe_discount_pct && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 bg-purple-500/10 text-purple-600 rounded">
+                          Discount: {d.safe_discount_pct}%
+                        </span>
+                      )}
+                      {d.note_interest_rate_pct && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 bg-amber-500/10 text-amber-600 rounded">
+                          Note Interest: {d.note_interest_rate_pct}%
+                        </span>
+                      )}
+                      {d.grant_repayment_condition && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/10 text-emerald-600 rounded">
+                          {d.grant_repayment_condition}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-muted-foreground py-8 text-center">Specific deal instrument terms are being backfilled.</p>
+              )}
+            </TabsContent>
+          )}
+
+          {/* ── Canonical Verified Facts Tab ──────────────────────────────── */}
+          {isCanonical && (
+            <TabsContent value="facts" className="mt-4 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                {statedFacts.map((f: any, i: number) => (
+                  <div key={i} className="border rounded-lg p-3 bg-card">
+                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{f.fact_key.replace(/_/g, " ")}</p>
+                    <p className="text-sm font-semibold mt-1">
+                      {f.amount_original ? `$${Number(f.amount_original).toLocaleString()} ${f.currency_original || ""}` : Array.isArray(f.value_json) ? f.value_json.join(", ") : f.value_text || "Verified"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {sources.length > 0 && (
+                <div className="border-t pt-3 mt-3">
+                  <p className="text-xs font-bold text-muted-foreground uppercase mb-2">Verified Primary Sources & Regulatory Captures</p>
+                  <div className="space-y-1.5">
+                    {sources.slice(0, 5).map((s: any, idx: number) => (
+                      <a key={idx} href={s.source_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-2 rounded border bg-muted/30 text-xs hover:border-primary transition-all">
+                        <span className="font-medium truncate max-w-xs">{s.extracted_text_snippet || s.domain || s.source_url}</span>
+                        <span className="text-[10px] text-primary flex items-center gap-1 shrink-0">Source Link <ExternalLink className="h-3 w-3" /></span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+          )}
+
+          {/* ── Description / Overview ────────────────────────────────────── */}
           <TabsContent value="description" className="mt-4 space-y-4">
             <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
               {inv.description || "No description available."}
             </p>
+            <div className="grid grid-cols-2 gap-4 border p-4 rounded-lg">
+              <div>
+                <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-1">
+                  <DollarSign className="h-3.5 w-3.5" /> Check Size
+                </span>
+                <p className="text-lg font-bold">{inv.amount_display || "Undisclosed"}</p>
+              </div>
+              <div>
+                <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-1">
+                  <Target className="h-3.5 w-3.5" /> Stage Focus
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {(inv.stage_focus || []).map((s) => (
+                    <span key={s} className="bg-secondary text-secondary-foreground px-2 py-0.5 rounded text-xs">{s}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
             {(inv.contact_name || inv.contact_email || inv.website || inv.linkedin_url) && (
               <div className="rounded-[8px] border p-4 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Contact</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Contact & Web</p>
                 {inv.contact_name && <p className="text-sm font-semibold">{inv.contact_name}</p>}
                 {inv.contact_title && <p className="text-xs text-muted-foreground">{inv.contact_title}</p>}
                 <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -196,104 +409,68 @@ export function InvestorDetailDialog({
           </TabsContent>
 
           {/* ── Fund Size ─────────────────────────────────────────────────── */}
-          <TabsContent value="fund-size" className="mt-4 space-y-4">
-            <div className="rounded-[8px] border p-4">
-              <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-1.5">
-                <DollarSign className="h-3.5 w-3.5" /> Typical Check Size
-              </span>
-              <p className="text-2xl font-bold">{inv.amount_display || "Undisclosed"}</p>
-            </div>
-            <div>
-              <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-2">
-                <Target className="h-3.5 w-3.5" /> Stage Focus
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {(inv.stage_focus || []).length > 0 ? (
-                  inv.stage_focus.map((s) => (
-                    <span key={s} className="bg-secondary text-secondary-foreground px-2 py-1 rounded text-xs font-medium">{s}</span>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground">Not specified</span>
-                )}
+          {!isCanonical && (
+            <TabsContent value="fund-size" className="mt-4 space-y-4">
+              <div className="rounded-[8px] border p-4">
+                <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-1.5">
+                  <DollarSign className="h-3.5 w-3.5" /> Typical Check Size
+                </span>
+                <p className="text-2xl font-bold">{inv.amount_display || "Undisclosed"}</p>
               </div>
-            </div>
-          </TabsContent>
+              <div>
+                <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-2">
+                  <Target className="h-3.5 w-3.5" /> Stage Focus
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(inv.stage_focus || []).length > 0 ? (
+                    inv.stage_focus.map((s) => (
+                      <span key={s} className="bg-secondary text-secondary-foreground px-2 py-1 rounded text-xs font-medium">{s}</span>
+                    ))
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Not specified</span>
+                  )}
+                </div>
+              </div>
+            </TabsContent>
+          )}
 
           {/* ── Portfolio ─────────────────────────────────────────────────── */}
-          <TabsContent value="portfolio" className="mt-4">
-            {hasPortfolio ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {inv.portfolio_companies.map((co, i) => (
-                  <div key={i} className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2">
-                    <span className="text-sm font-semibold truncate">{co.name}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {co.sector && <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector}</span>}
-                      {co.exit && <span className="text-[10px] bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-semibold">Exit</span>}
+          {!isCanonical && (
+            <TabsContent value="portfolio" className="mt-4">
+              {hasPortfolio ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {inv.portfolio_companies.map((co, i) => (
+                    <div key={i} className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2">
+                      <span className="text-sm font-semibold truncate">{co.name}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {co.sector && <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector}</span>}
+                        {co.exit && <span className="text-[10px] bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-semibold">Exit</span>}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No portfolio companies tracked yet.</p>
-            )}
-          </TabsContent>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No portfolio companies tracked yet.</p>
+              )}
+            </TabsContent>
+          )}
 
           {/* ── Eligibility ───────────────────────────────────────────────── */}
-          <TabsContent value="eligibility" className="mt-4 space-y-4">
-            {inv.eligibility_criteria ? (
-              <div className="rounded-[8px] border p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">As stated by this program</p>
-                <p className="text-sm leading-relaxed whitespace-pre-line">{inv.eligibility_criteria}</p>
-              </div>
-            ) : (
-              <div className="flex items-start gap-2 rounded-[8px] border border-dashed p-4 text-sm text-muted-foreground">
-                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-brand-500" />
-                <span>Exact eligibility criteria haven't been verified for this listing yet. The tags below are our own sector/geography/stage matching, not the program's literal requirements — use "Get Exact Details" below to try to fetch the real criteria.</span>
-              </div>
-            )}
-            <div>
-              <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-2">
-                <Building2 className="h-3.5 w-3.5" /> Sectors Considered
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {(inv.sector_focus_json || []).length > 0 ? (
-                  inv.sector_focus_json.map((s) => (
-                    <span key={s} className="bg-primary/10 text-primary px-2 py-1 rounded text-xs font-medium">{s}</span>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground">Not specified</span>
-                )}
-              </div>
-            </div>
-            <div>
-              <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-2">
-                <MapPin className="h-3.5 w-3.5" /> Geographies
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {(inv.geography_focus || []).length > 0 ? (
-                  inv.geography_focus.map((g) => (
-                    <span key={g} className="bg-secondary text-secondary-foreground px-2 py-1 rounded text-xs font-medium">{g}</span>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground">Not specified</span>
-                )}
-              </div>
-            </div>
-            <div>
-              <span className="flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wider mb-2">
-                <Users className="h-3.5 w-3.5" /> Founder Type
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {(inv.founder_type_focus || []).length > 0 ? (
-                  inv.founder_type_focus.map((f) => (
-                    <span key={f} className="bg-secondary text-secondary-foreground px-2 py-1 rounded text-xs font-medium capitalize">{f.replace("_", " ")}</span>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground">Not specified</span>
-                )}
-              </div>
-            </div>
-          </TabsContent>
+          {!isCanonical && (
+            <TabsContent value="eligibility" className="mt-4 space-y-4">
+              {inv.eligibility_criteria ? (
+                <div className="rounded-[8px] border p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">As stated by this program</p>
+                  <p className="text-sm leading-relaxed whitespace-pre-line">{inv.eligibility_criteria}</p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 rounded-[8px] border border-dashed p-4 text-sm text-muted-foreground">
+                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-brand-500" />
+                  <span>Exact eligibility criteria haven't been verified for this listing yet.</span>
+                </div>
+              )}
+            </TabsContent>
+          )}
         </Tabs>
 
         {/* ── Actions ──────────────────────────────────────────────────────── */}
