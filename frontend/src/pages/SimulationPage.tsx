@@ -284,23 +284,55 @@ export default function SimulationPage() {
     setMessages((prev) => [...prev, { role: "founder", content: userMsg }]);
     setSending(true);
     setIsTyping(true);
+
+    let streamBuffer = "";
+    let streamedMessageIndex: number | null = null;
+
     try {
-      const res = await apiClient.post<any>(
-        `/simulation/${session.id}/message`,
+      // 1. Attempt ultra-low-latency SSE streaming
+      await apiClient.postSSE(
+        `/simulation/${session.id}/stream`,
         { content: userMsg },
-        undefined,
-        45_000
+        (chunk) => {
+          setIsTyping(false);
+          if (chunk.token) {
+            streamBuffer += chunk.token;
+            setMessages((prev) => {
+              if (streamedMessageIndex === null) {
+                streamedMessageIndex = prev.length;
+                return [...prev, { role: "persona", content: streamBuffer }];
+              } else {
+                const next = [...prev];
+                next[streamedMessageIndex] = { role: "persona", content: streamBuffer };
+                return next;
+              }
+            });
+          } else if (chunk.done) {
+            startQuestionTimer(selectedDifficulty);
+          }
+        }
       );
-      setIsTyping(false);
-      handleInvestorResponse(res);
-    } catch (e: any) {
-      setIsTyping(false);
-      toast({
-        title: "Failed to send",
-        description: e.detail || e.message,
-        variant: "destructive",
-      });
+    } catch {
+      // 2. Seamless fallback to standard endpoint if streaming fails
+      try {
+        const res = await apiClient.post<any>(
+          `/simulation/${session.id}/message`,
+          { content: userMsg },
+          undefined,
+          45_000
+        );
+        setIsTyping(false);
+        handleInvestorResponse(res);
+      } catch (err: any) {
+        setIsTyping(false);
+        toast({
+          title: "Failed to send",
+          description: err.detail || err.message,
+          variant: "destructive",
+        });
+      }
     } finally {
+      setIsTyping(false);
       setSending(false);
     }
   };

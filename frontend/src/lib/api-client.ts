@@ -213,6 +213,58 @@ class ApiClient {
     }
   }
 
+  /**
+   * Subscribes to a POST-initiated SSE stream.
+   * Useful for interactive chat/simulator streaming turns.
+   */
+  async postSSE(
+    path: string,
+    body: unknown,
+    onChunk: (data: any) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const token = this.getToken?.();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const response = await fetch(url.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok || !response.body) {
+      throw { detail: `POST SSE stream failed with status ${response.status}`, status_code: response.status };
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() || "";
+      for (const frame of frames) {
+        let dataLine: string | null = null;
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("data: ")) dataLine = line.slice(6);
+        }
+        if (dataLine !== null) {
+          try {
+            onChunk(JSON.parse(dataLine));
+          } catch {
+            // malformed frame -- skip
+          }
+        }
+      }
+    }
+  }
+
   async upload<T>(path: string, formData: FormData, timeoutMs = 30_000): Promise<T> {
     const cloud = matchCloudRoute("POST", path, undefined, formData);
     if (cloud) return (await cloud()) as T;

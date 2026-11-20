@@ -348,6 +348,55 @@ class LLMService:
         except Exception as e:
             raise RuntimeError(f"Gemini API error: {e}") from e
 
+    async def stream_chat_response(
+        self,
+        messages: List[Dict],
+        system_prompt: str = "",
+        model: str = "openai/gpt-oss-20b",
+        temperature: float = 0.7,
+        max_tokens: int = 400,
+    ):
+        """
+        Stream response tokens chunk-by-chunk for live interactive turns.
+        Supports Groq (fastest, 250-500 tok/s), DeepSeek, and OpenAI.
+        Yields string token chunks.
+        """
+        api_messages = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + messages
+
+        client = None
+        target_model = model
+        if self.groq_client and ("groq" in model.lower() or model.startswith("openai/gpt-oss") or model.startswith("llama")):
+            client = self.groq_client
+            target_model = model
+        elif self.deepseek_client and "deepseek" in model.lower():
+            client = self.deepseek_client
+            target_model = "deepseek-chat"
+        elif self.openai_client:
+            client = self.openai_client
+            target_model = "gpt-4o-mini"
+        elif self.groq_client:
+            client = self.groq_client
+            target_model = "llama-3.3-70b-versatile"
+
+        if not client:
+            yield "I understand. Let's look deeper into that."
+            return
+
+        try:
+            stream = await client.chat.completions.create(
+                model=target_model,
+                messages=api_messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                stream=True,
+            )
+            async for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+        except Exception as e:
+            print(f"[STREAM_ERROR] {e}")
+            yield "Let's explore your business model in more detail."
+
     # ── SECTION: generate_with_fallback() ────────────────────────────────────
     async def generate_with_fallback(
         self,

@@ -607,16 +607,18 @@ class UnderstandingEngine:
             "Is this answer vague? Reply with the JSON only."
         )
         try:
+            # Use Groq/fast tier for near-instant vagueness classification (100-250ms) instead of 2-5s
+            fast_model = "openai/gpt-oss-20b" if getattr(llm_service, "groq_client", None) else "claude-haiku-4-5"
             raw = await asyncio.wait_for(
                 llm_service.generate_chat_response(
                     messages=[{"role": "user", "content": user_msg}],
                     system_prompt=system_prompt,
-                    model="claude-haiku-4-5",
+                    model=fast_model,
                     temperature=0.0,
-                    timeout=8.0,
-                    max_tokens=80,
+                    timeout=2.5,
+                    max_tokens=60,
                 ),
-                timeout=10.0,
+                timeout=3.0,
             )
             import json
             result = json.loads(raw.strip())

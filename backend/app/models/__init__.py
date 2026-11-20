@@ -24,10 +24,14 @@ from .testimonial import Testimonial
 from .networking_event import NetworkingEvent
 from .accelerator import Organization, Cohort, CohortMember
 from .skills import Skill
-from .fundraising import FundraisingRound, PlaybookProgress, OutreachPerformance
-from .market_intel import Company, Deal, Founder, CompanyFounder
-from .error_log import ErrorLog
-from .subscriptions import Subscription
+from .canonical_v2 import (
+    InvestorOrg, Fund, InvestorPerson, PersonAffiliation, CompanyOperatingMarket,
+    FundingRound, Instrument, InvestmentTicket,
+    InstrumentSAFE, InstrumentConvertibleNote, InstrumentPricedEquity, InstrumentGrant, InstrumentVentureDebt,
+    OutcomeAcquisition, OutcomeClosure,
+    SourceCapture, FieldProvenance, FieldLock, InvestorCoverageLedger
+)
+from .events_v2 import EventOrganizer, EventSeries, CanonicalEvent
 
 # Expose all models for Alembic base
 __all__ = [
@@ -61,5 +65,13 @@ __all__ = [
     "Company", "Deal", "Founder", "CompanyFounder",
     "ErrorLog",
     "Subscription",
+    # Canonical v2 models (Sections 16, 17, 18)
+    "InvestorOrg", "Fund", "InvestorPerson", "PersonAffiliation", "CompanyOperatingMarket",
+    "FundingRound", "Instrument", "InvestmentTicket",
+    "InstrumentSAFE", "InstrumentConvertibleNote", "InstrumentPricedEquity", "InstrumentGrant", "InstrumentVentureDebt",
+    "OutcomeAcquisition", "OutcomeClosure",
+    "SourceCapture", "FieldProvenance", "FieldLock", "InvestorCoverageLedger",
+    # Events v2 models (Section 14)
+    "EventOrganizer", "EventSeries", "CanonicalEvent",
 ]
 
