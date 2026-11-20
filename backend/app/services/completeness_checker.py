@@ -202,6 +202,83 @@ async def _check_index_exists(conn: Any, index_name: str, check_id: str) -> Chec
         )
 
 
+async def _check_view_exists(conn: Any, view_name: str, check_id: str, section: str = "§Z") -> CheckResult:
+    try:
+        count = await conn.fetchval(
+            "SELECT COUNT(*) FROM information_schema.views WHERE table_schema='public' AND table_name=$1",
+            view_name,
+        )
+        if not count:
+            count = await conn.fetchval(
+                "SELECT COUNT(*) FROM pg_matviews WHERE schemaname='public' AND matviewname=$1",
+                view_name,
+            )
+        ok = count and count > 0
+        return CheckResult(
+            id=check_id, section=section,
+            description=f"View '{view_name}' exists",
+            status=PASS if ok else FAIL,
+            detail=f"{'Found' if ok else 'NOT FOUND'} in public schema",
+        )
+    except Exception as exc:
+        return CheckResult(
+            id=check_id, section=section,
+            description=f"View '{view_name}' exists",
+            status=FAIL, detail=str(exc),
+        )
+
+
+async def _check_function_exists(conn: Any, func_name: str, check_id: str, section: str = "§Z") -> CheckResult:
+    try:
+        count = await conn.fetchval(
+            "SELECT COUNT(*) FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid "
+            "WHERE n.nspname='public' AND p.proname=$1",
+            func_name,
+        )
+        ok = count and count > 0
+        return CheckResult(
+            id=check_id, section=section,
+            description=f"Function '{func_name}' exists",
+            status=PASS if ok else FAIL,
+            detail=f"{'Found' if ok else 'NOT FOUND'} in public schema",
+        )
+    except Exception as exc:
+        return CheckResult(
+            id=check_id, section=section,
+            description=f"Function '{func_name}' exists",
+            status=FAIL, detail=str(exc),
+        )
+
+
+async def _check_constraint_exists(conn: Any, table_name: str, match_pattern: str, check_id: str, desc: str, section: str = "§Z") -> CheckResult:
+    try:
+        count = await conn.fetchval(
+            """
+            SELECT COUNT(*) FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            JOIN pg_namespace n ON t.relnamespace = n.oid
+            WHERE n.nspname = 'public' AND t.relname = $1
+              AND (c.conname ILIKE $2 OR pg_get_constraintdef(c.oid) ILIKE $2)
+            """,
+            table_name, f"%{match_pattern}%",
+        )
+        ok = count and count > 0
+        return CheckResult(
+            id=check_id, section=section,
+            description=desc,
+            status=PASS if ok else FAIL,
+            detail=f"Constraint on {table_name}: {'ENFORCED' if ok else 'MISSING'}",
+        )
+    except Exception as exc:
+        return CheckResult(
+            id=check_id, section=section,
+            description=desc,
+            status=FAIL, detail=str(exc),
+        )
+
+
+
+
 async def _check_scheduler_jobs(check_id: str = "C30") -> CheckResult:
     """C30 — APScheduler jobs are registered (in-process check)."""
     try:
@@ -254,7 +331,7 @@ async def _check_ingestion_gateway(check_id: str = "C40") -> CheckResult:
             id=check_id, section="§11",
             description="Ingestion gateway importable and logic correct",
             status=PASS,
-            detail="Africa-relevance check KE→PASS, US→FAIL as expected",
+            detail="Africa-relevance check KE->PASS, US->FAIL as expected",
         )
     except Exception as exc:
         return CheckResult(
@@ -289,7 +366,7 @@ async def _check_seed_importer(check_id: str = "C41") -> CheckResult:
 
 
 async def _check_canonical_models(check_id: str = "C42") -> CheckResult:
-    """C42 — All canonical v2 models importable."""
+    """C42 — All canonical v2 and extension models importable."""
     try:
         from app.models.canonical_v2 import (
             FundingRound, InvestorOrg, InvestorPerson, Fund,
@@ -298,17 +375,20 @@ async def _check_canonical_models(check_id: str = "C42") -> CheckResult:
             InstrumentPricedEquity, InstrumentGrant,
             OutcomeAcquisition, OutcomeClosure,
             InvestorCoverageLedger,
+            InvestorIntelProfile, InvestorStatedFact, InvestorOrgRelationship,
+            InvestorPortfolioListing, InvestorCompanyLink,
+            TicketAmountEstimate, InvestorBuildQueue,
         )
         return CheckResult(
             id=check_id, section="§16",
-            description="All canonical v2 SQLAlchemy models importable",
+            description="All canonical v2 and extension SQLAlchemy models importable",
             status=PASS,
-            detail="FundingRound, InvestorOrg, Instrument subtypes, Evidence, Outcomes all OK",
+            detail="FundingRound, InvestorOrg, Extension models, Evidence, Outcomes all OK",
         )
     except Exception as exc:
         return CheckResult(
             id=check_id, section="§16",
-            description="All canonical v2 SQLAlchemy models importable",
+            description="All canonical v2 and extension SQLAlchemy models importable",
             status=FAIL, detail=str(exc),
         )
 
@@ -458,6 +538,55 @@ async def run_checker(fail_fast: bool = False) -> CheckerReport:
 
         # Row counts
         report.checks.extend(await _check_live_table_row_counts(conn))
+
+        # ── Section Z: Investor Profile and Portfolio Extension ──────────────
+        _Z_TABLES = [
+            ("investor_profile", "ZT01"),
+            ("investor_stated_fact", "ZT02"),
+            ("investor_org_relationship", "ZT03"),
+            ("investor_portfolio_listing", "ZT04"),
+            ("investor_company_link", "ZT05"),
+            ("ticket_amount_estimate", "ZT06"),
+            ("investor_build_queue", "ZT07"),
+        ]
+        for table, cid in _Z_TABLES:
+            result = await _check_table_exists(conn, table, cid, "§Z")
+            report.checks.append(result)
+            if fail_fast and result.status == FAIL:
+                return report
+
+        # Views
+        _Z_VIEWS = [
+            ("v_investor_deal_tree", "ZV01"),
+            ("v_investor_portfolio_by_year", "ZV02"),
+            ("mv_investor_year_activity", "ZV03"),
+        ]
+        for view, cid in _Z_VIEWS:
+            result = await _check_view_exists(conn, view, cid, "§Z")
+            report.checks.append(result)
+            if fail_fast and result.status == FAIL:
+                return report
+
+        # Hierarchy function
+        report.checks.append(await _check_function_exists(conn, "investor_org_descendants", "ZF01", "§Z"))
+
+        # Section Z RLS (Z13)
+        for table, cid in [
+            ("investor_profile", "Z13_a"),
+            ("investor_stated_fact", "Z13_b"),
+            ("investor_org_relationship", "Z13_c"),
+            ("investor_portfolio_listing", "Z13_d"),
+            ("investor_company_link", "Z13_e"),
+            ("ticket_amount_estimate", "Z13_f"),
+            ("investor_build_queue", "Z13_g"),
+        ]:
+            report.checks.append(await _check_rls_enabled(conn, table, cid))
+
+        # Constraints
+        report.checks.append(await _check_constraint_exists(conn, "investor_company_link", "investor_company_link", "Z01", "Z01: investor_company_link unique per investor and company"))
+        report.checks.append(await _check_constraint_exists(conn, "investor_company_link", "portfolio_status", "Z03", "Z03: portfolio_status other than unknown needs claim"))
+        report.checks.append(await _check_constraint_exists(conn, "ticket_amount_estimate", "manual_estimate", "Z08", "Z08: manual_estimate reasoning required"))
+
 
     finally:
         await conn.close()

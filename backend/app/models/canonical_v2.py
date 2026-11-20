@@ -410,3 +410,159 @@ class InvestorCoverageLedger(Base):
     assessment_method = Column(String, default="public_scraping_v1")
 
     created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# 6. INVESTOR PROFILES AND PORTFOLIO TREE EXTENSION (Spec v1.0)
+# ═════════════════════════════════════════════════════════════════════════════
+
+class InvestorIntelProfile(Base):
+    """Section 4.1: Extended investor intelligence profile per investor organization.
+
+    NOTE: class name is InvestorIntelProfile (not InvestorProfile) to avoid a
+    mapper conflict with app.models.users.InvestorProfile which maps to the
+    separate 'investor_profiles' table (user sign-up profiles).
+    """
+    __tablename__ = "investor_profile"
+
+    investor_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), primary_key=True)
+    display_name = Column(String, nullable=False)
+    investor_type = Column(String, nullable=False)  # angel, vc, accelerator, studio, cvc, dfi, impact, pe, grantmaker, venture_debt, other
+    short_description = Column(Text, nullable=True)
+    website = Column(String, nullable=True)
+    hq_country = Column(String, nullable=True)
+    hq_city = Column(String, nullable=True)
+    founded_year = Column(Integer, nullable=True)
+    kenya_active_basis = Column(String, nullable=True)  # K1_OBSERVED_DEAL, K2_STATED_MANDATE, K3_OFFICE_OR_TEAM, K4_PROGRAMME
+    kenya_active_rule_version = Column(String, nullable=True)
+    coverage_tier = Column(Integer, default=0, nullable=False)
+    profile_status = Column(String, default="discovered", nullable=False)
+    last_checked_at = Column(DateTime(timezone=True), nullable=True)
+    visibility = Column(String, default="discoverable", nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=datetime.utcnow)
+
+
+class InvestorStatedFact(Base):
+    """Section 4.2: Stated facts directly reported by the investor organization."""
+    __tablename__ = "investor_stated_fact"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    investor_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), nullable=False, index=True)
+    fund_id = Column(UUID(as_uuid=True), ForeignKey("funds.id", ondelete="SET NULL"), nullable=True)
+    fact_key = Column(String, nullable=False, index=True)
+    value_text = Column(Text, nullable=True)
+    value_json = Column(JSONB, nullable=True)
+    amount_original = Column(Float, nullable=True)
+    currency_original = Column(String, nullable=True)
+    claim_id = Column(UUID(as_uuid=True), ForeignKey("source_captures.id", ondelete="CASCADE"), nullable=False)
+    valid_from = Column(Date, nullable=True)
+    valid_to = Column(Date, nullable=True)
+    known_from = Column(DateTime(timezone=True), server_default=text("now()"))
+    known_to = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class InvestorOrgRelationship(Base):
+    """Section 4.3: Groups, regional arms, brands, and parent-child org hierarchies."""
+    __tablename__ = "investor_org_relationship"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    parent_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), nullable=False, index=True)
+    child_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), nullable=False, index=True)
+    relationship_type = Column(String, nullable=False)  # regional_arm, management_company, brand, network_member, other
+    claim_id = Column(UUID(as_uuid=True), ForeignKey("source_captures.id", ondelete="CASCADE"), nullable=False)
+    valid_from = Column(Date, nullable=True)
+    valid_to = Column(Date, nullable=True)
+    known_from = Column(DateTime(timezone=True), server_default=text("now()"))
+    known_to = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("parent_org_id != child_org_id", name="check_parent_ne_child"),
+    )
+
+
+class InvestorPortfolioListing(Base):
+    """Section 4.4: Companies listed on investor's own channels (claims, not yet confirmed deals)."""
+    __tablename__ = "investor_portfolio_listing"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    investor_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), nullable=False, index=True)
+    fund_id = Column(UUID(as_uuid=True), ForeignKey("funds.id", ondelete="SET NULL"), nullable=True)
+    listed_company_name = Column(String, nullable=False)
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="SET NULL"), nullable=True, index=True)
+    capture_id = Column(UUID(as_uuid=True), ForeignKey("source_captures.id", ondelete="CASCADE"), nullable=False)
+    claim_id = Column(UUID(as_uuid=True), ForeignKey("source_captures.id", ondelete="CASCADE"), nullable=False)
+    evidence_span_text = Column(Text, nullable=False)
+    listed_year_text = Column(String, nullable=True)
+    listed_label_text = Column(String, nullable=True)
+    resolution_status = Column(String, default="unresolved", nullable=False)  # unresolved, resolved, needs_review, rejected
+    first_listed_at = Column(DateTime(timezone=True), server_default=text("now()"))
+    last_listed_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+    __table_args__ = (
+        UniqueConstraint("investor_org_id", "listed_company_name", "capture_id", name="uq_investor_portfolio_listing"),
+    )
+
+
+class InvestorCompanyLink(Base):
+    """Section 4.5: Explicit investor-to-company connection maintained from tickets & listings."""
+    __tablename__ = "investor_company_link"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    investor_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    link_basis = Column(String, nullable=False)  # observed_ticket, programme_participation, listed_on_investor_page, unknown
+    observed_rounds_n = Column(Integer, default=0, nullable=False)
+    first_observed_event_date = Column(Date, nullable=True)
+    first_date_precision = Column(String, nullable=True)
+    last_observed_event_date = Column(Date, nullable=True)
+    last_date_precision = Column(String, nullable=True)
+    portfolio_status = Column(String, default="unknown", nullable=False)  # unknown, active_stated, exited_reported, closed_reported
+    portfolio_status_claim_id = Column(UUID(as_uuid=True), ForeignKey("source_captures.id", ondelete="SET NULL"), nullable=True)
+    listed_only = Column(Boolean, default=False, nullable=False)
+    first_known_from = Column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("investor_org_id", "company_id", name="uq_investor_company_link"),
+    )
+
+
+class TicketAmountEstimate(Base):
+    """Section 4.6: Labelled reasoned estimates for undisclosed tickets."""
+    __tablename__ = "ticket_amount_estimate"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    ticket_id = Column(UUID(as_uuid=True), ForeignKey("investment_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
+    estimate_low = Column(Float, nullable=True)
+    estimate_high = Column(Float, nullable=True)
+    currency_original = Column(String, nullable=False)
+    method = Column(String, nullable=False)  # investor_stated_typical_ticket, round_total_bound, manual_estimate
+    basis_claim_id = Column(UUID(as_uuid=True), ForeignKey("source_captures.id", ondelete="CASCADE"), nullable=False)
+    reasoning = Column(Text, nullable=True)
+    set_by = Column(String, nullable=False)
+    set_at = Column(DateTime(timezone=True), server_default=text("now()"))
+    usd_low = Column(Float, nullable=True)
+    usd_high = Column(Float, nullable=True)
+    fx_rate = Column(Float, nullable=True)
+    fx_source = Column(String, nullable=True)
+    fx_rate_date = Column(Date, nullable=True)
+
+
+class InvestorBuildQueue(Base):
+    """Section 7.1: Investor-first staged build queue."""
+    __tablename__ = "investor_build_queue"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    investor_org_id = Column(UUID(as_uuid=True), ForeignKey("investor_orgs.id", ondelete="CASCADE"), nullable=False, unique=True)
+    build_stage = Column(String, default="queued", nullable=False)
+    priority = Column(Integer, default=100, nullable=False)
+    attempts = Column(Integer, default=0, nullable=False)
+    last_error = Column(Text, nullable=True)
+    budget_cap_usd = Column(Float, default=5.0, nullable=False)
+    spent_usd = Column(Float, default=0.0, nullable=False)
+    lease_until = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at = Column(DateTime(timezone=True), server_default=text("now()"), onupdate=datetime.utcnow)
+

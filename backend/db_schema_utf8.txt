@@ -1,0 +1,214 @@
+﻿=== admin_audit_log ===
+id (uuid), admin_id (uuid), action (character varying), target (character varying), details (jsonb), created_at (timestamp with time zone)
+=== advisor_applications ===
+id (uuid), user_id (uuid), full_name (character varying), bio (text), linkedin_url (character varying), portfolio_url (character varying), expertise_areas (jsonb), sector_focus (jsonb), years_experience (character varying), geography (character varying), why_join (text), status (character varying), rejection_reason (text), reviewed_by (uuid), reviewed_at (timestamp with time zone), created_at (timestamp with time zone)
+=== advisor_deliverables ===
+id (uuid), request_id (uuid), file_url (character varying), created_at (timestamp with time zone), title (character varying), description (text), deliverable_type (character varying), loom_url (character varying), voice_url (character varying), video_url (character varying), thumbnail_url (character varying), duration_seconds (integer), status (character varying), revision_notes (text), submitted_at (timestamp with time zone), notes (text)
+=== advisor_messages ===
+id (uuid), request_id (uuid), sender_id (uuid), content (character varying), read_at (timestamp with time zone), created_at (timestamp with time zone), sender_role (character varying), file_url (character varying), message_type (character varying), is_read_by_advisor (boolean), is_read_by_founder (boolean)
+=== advisor_profiles ===
+id (uuid), user_id (uuid), full_name (character varying), bio (text), expertise (jsonb), pricing (jsonb), verified (boolean), avatar_url (character varying), linkedin_url (character varying), portfolio_url (character varying), calendar_link (character varying), years_experience (integer), sector_focus (jsonb), stage_focus (jsonb), geography (jsonb), languages (jsonb), availability_status (character varying), max_active_jobs (integer), avg_rating (double precision), jobs_completed (integer), key_win (character varying), advising_style (character varying), notable_alumni (jsonb), min_founder_score (integer), packages (jsonb), vetting_sweet_spot (text), vetting_experience (text), vetting_milestone (text), vetting_philosophy (text), created_at (timestamp with time zone), extra_data (jsonb)
+=== advisor_reassignments ===
+id (uuid), request_id (uuid), original_advisor_id (uuid), new_advisor_id (uuid), reason (character varying), created_at (timestamp with time zone)
+=== advisor_requests ===
+id (uuid), founder_id (uuid), advisor_id (uuid), service_type (character varying), status (character varying), price_usd (double precision), deadline (timestamp with time zone), created_at (timestamp with time zone), description (character varying), base_price_usd (double precision), turnaround_tier (character varying), tier_multiplier (double precision), revision_count (integer), max_revisions (integer), updated_at (timestamp with time zone), extra_data (jsonb), user_id (uuid), vault_file_ids (jsonb), payment_status (text), payment_method (text), payment_reference (text), payment_provider (text)
+=== advisor_reviews ===
+id (uuid), request_id (uuid), founder_id (uuid), advisor_id (uuid), rating (integer), review_text (text), is_public (boolean), created_at (timestamp with time zone)
+=== advisor_transactions ===
+id (uuid), request_id (uuid), stripe_payment_intent (character varying), stripe_transfer_id (character varying), amount_usd (double precision), status (character varying), created_at (timestamp with time zone), paystack_reference (character varying), paystack_transfer_code (character varying), platform_fee_usd (double precision), advisor_payout_usd (double precision), payout_status (character varying), mpesa_checkout_id (character varying), reference (text), provider (text), payment_method (text)
+=== agent0_answers ===
+id (uuid), session_id (uuid), question_id (integer), choice_id (character varying), created_at (timestamp with time zone), text_answer (text), archetype_signal (text), weight (integer)
+=== agent0_reports ===
+id (uuid), session_id (uuid), archetype (character varying), strengths (jsonb), weaknesses (jsonb), investor_match (character varying), report_data (jsonb), created_at (timestamp with time zone), archetype_tag (text), score (numeric), updated_at (timestamp with time zone)
+=== agent0_sessions ===
+id (uuid), user_id (uuid), email (character varying), status (character varying), current_level (integer), score (double precision), created_at (timestamp with time zone), founder_stage (character varying), founder_voice_capture (text), updated_at (timestamp with time zone), archetype_scores (jsonb)
+=== alembic_version ===
+version_num (character varying)
+=== article_likes ===
+id (uuid), article_id (uuid), user_id (uuid), created_at (timestamp with time zone)
+=== articles ===
+id (uuid), title (character varying), url (character varying), excerpt (text), image_url (character varying), source_name (character varying), author_name (character varying), tags (jsonb), posted_by_user_id (uuid), posted_by_name (character varying), posted_by_role (character varying), is_featured (boolean), is_active (boolean), created_at (timestamp with time zone), body (text), is_native (boolean), category (character varying), views_count (integer), likes_count (integer), read_time_minutes (integer), updated_at (timestamp with time zone), deal_id (uuid), amount_usd (double precision)
+=== auth_tokens ===
+id (uuid), email (character varying), token (character varying), token_type (character varying), expires_at (timestamp without time zone), created_at (timestamp with time zone)
+=== canonical_events ===
+id (uuid), organizer_id (uuid), series_id (uuid), title (text), description (text), category (text), format (text), country (text), city (text), venue (text), start_date (date), end_date (date), timezone (text), registration_deadline (date), official_event_url (text), registration_endpoint_url (text), endpoint_status (text), cost_type (text), price_display (text), status (text), target_audience (jsonb), sector_focus (jsonb), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== chat_conversations ===
+id (uuid), user_id (uuid), session_id (text), page_path (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== chat_messages ===
+id (uuid), conversation_id (uuid), role (text), content (text), metadata (jsonb), created_at (timestamp with time zone)
+=== cohort_members ===
+id (uuid), cohort_id (uuid), user_id (uuid), role (character varying), credits_consumed (integer), joined_at (timestamp with time zone)
+=== cohorts ===
+id (uuid), organization_id (uuid), name (character varying), start_date (timestamp without time zone), end_date (timestamp without time zone), created_at (timestamp with time zone)
+=== companies ===
+id (uuid), name (character varying), description (character varying), website (character varying), logo_url (character varying), sectors (jsonb), operating_countries (jsonb), business_model (character varying), founded_year (integer), employee_range (character varying), latest_stage (character varying), total_funding_usd (double precision), status (character varying), source_url (character varying), created_at (timestamp with time zone), updated_at (timestamp with time zone), regulator_licensed (boolean), regulator_country (character varying)
+=== company_founders ===
+id (uuid), company_id (uuid), founder_id (uuid), role (character varying), created_at (timestamp with time zone)
+=== company_operating_markets ===
+id (uuid), company_id (uuid), country (text), is_primary (boolean), created_at (timestamp with time zone)
+=== credit_transactions ===
+id (uuid), user_id (uuid), amount (integer), description (character varying), feature (character varying), paystack_reference (character varying), created_at (timestamp with time zone), mpesa_checkout_id (character varying)
+=== crm_custom_stages ===
+id (uuid), founder_id (uuid), stage_id (character varying), name (character varying), color (character varying), order_index (integer), created_at (timestamp with time zone)
+=== crm_investor_entries ===
+id (uuid), founder_id (uuid), investor_listing_id (uuid), name (character varying), organization (character varying), stage_id (character varying), last_contact (character varying), notes (text), amount (character varying), email (character varying), website (character varying), primary_contact (jsonb), scouts (jsonb), portfolio_benchmarks (jsonb), created_at (timestamp with time zone), updated_at (timestamp with time zone), relevance_score (integer), match_rationale (text), verification_status (character varying)
+=== crm_investor_interactions ===
+id (uuid), entry_id (uuid), interaction_type (character varying), interaction_date (timestamp with time zone), notes (text), next_follow_up (timestamp with time zone), created_at (timestamp with time zone)
+=== crm_outreach_templates ===
+id (uuid), founder_id (uuid), name (character varying), channel (character varying), subject (character varying), body (text), variables (jsonb), created_at (timestamp with time zone)
+=== dashboard_activity ===
+id (uuid), user_id (uuid), module (character varying), description (character varying), created_at (timestamp with time zone), action (character varying)
+=== data_room_shares ===
+id (uuid), founder_id (uuid), token (character varying), label (character varying), investor_name (character varying), investor_email (character varying), investor_firm (character varying), requires_nda (boolean), nda_accepted_at (timestamp with time zone), nda_accepted_by (character varying), password_hash (character varying), visible_sections (jsonb), allowed_file_ids (jsonb), is_active (boolean), expires_at (timestamp with time zone), total_views (integer), last_viewed_at (timestamp with time zone), created_at (timestamp with time zone)
+=== data_room_views ===
+id (uuid), share_id (uuid), founder_id (uuid), viewer_name (character varying), viewer_email (character varying), viewer_ip (character varying), files_viewed (jsonb), duration_seconds (integer), event (character varying), created_at (timestamp with time zone)
+=== deals ===
+id (uuid), company_id (uuid), amount_usd (double precision), amount_display (character varying), currency (character varying), stage (character varying), instrument (character varying), date_announced (date), investor_names (jsonb), matched_investor_listing_ids (jsonb), source_url (character varying), source_name (character varying), created_at (timestamp with time zone), corroborating_sources (jsonb), is_self_reported (boolean), submission_status (character varying), submitted_by_user_id (uuid), needs_review (boolean), reviewed_by (uuid), reviewed_at (timestamp with time zone), rejection_reason (text)
+=== deck_analyses ===
+id (uuid), deck_id (uuid), founder_id (uuid), overall_score (double precision), created_at (timestamp with time zone), slides_data (jsonb), analysis_data (jsonb), version (integer)
+=== deck_build_sessions ===
+id (uuid), founder_id (uuid), business_type (character varying), investor_type (character varying), status (character varying), slides (jsonb), export_url (character varying), created_at (timestamp with time zone), meta (jsonb)
+=== deck_uploads ===
+id (uuid), founder_id (uuid), file_url (character varying), status (character varying), created_at (timestamp with time zone), original_filename (character varying), slide_count (integer)
+=== error_logs ===
+id (uuid), feature (character varying), user_id (uuid), user_email (character varying), message (text), detail (text), resolved (boolean), created_at (timestamp with time zone)
+=== event_organizers ===
+id (uuid), name (text), slug (text), website (text), hq_country (text), description (text), logo_url (text), investor_org_id (uuid), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== event_series ===
+id (uuid), organizer_id (uuid), title (text), slug (text), cadence (text), website (text), created_at (timestamp with time zone)
+=== field_locks ===
+id (uuid), entity_table (text), entity_id (uuid), field_name (text), locked_by (uuid), locked_at (timestamp with time zone), reason (text)
+=== field_provenance ===
+id (uuid), entity_table (text), entity_id (uuid), field_name (text), source_capture_id (uuid), evidence_span (text), span_start (integer), span_end (integer), role (text), created_at (timestamp with time zone)
+=== finance_sessions ===
+id (uuid), user_id (uuid), title (character varying), status (character varying), input_data (json), projection_data (json), audit_notes (json), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== finance_turns ===
+id (uuid), session_id (uuid), speaker (character varying), content (character varying), logic_notes (json), created_at (timestamp with time zone)
+=== founder_icp_profiles ===
+id (uuid), founder_id (uuid), target_stages (jsonb), target_sectors (jsonb), target_geographies (jsonb), min_check_size (double precision), max_check_size (double precision), created_at (timestamp with time zone), business_model (character varying)
+=== founder_profiles ===
+id (uuid), user_id (uuid), full_name (character varying), startup_name (character varying), website (character varying), readiness_score (double precision), created_at (timestamp with time zone), country (character varying), sector (character varying), stage (character varying), founder_type (character varying), impact_mission (character varying), funding_target (character varying), investor_persona (character varying), feedback_tone (character varying), target_raise_usd (double precision), traction_summary (text), hardest_objection (text), saved_investor_ids (jsonb), roadmap_data (jsonb), ai_coach_persona (character varying), founder_dna (jsonb), founder_voice (jsonb), author_dna (jsonb), credits (integer), vault_data (jsonb), sub_vertical (character varying), business_model (character varying), target_customer_segment (character varying), monthly_revenue_range (character varying), funding_raised_range (character varying), operating_countries (jsonb), enabled_features (jsonb)
+=== founders ===
+id (uuid), full_name (character varying), linkedin_url (character varying), current_role (character varying), source_url (character varying), created_at (timestamp with time zone)
+=== funding_rounds ===
+id (uuid), company_id (uuid), round_label (text), stage (text), event_date (date), date_precision (text), published_at (timestamp with time zone), captured_at (timestamp with time zone), known_from (timestamp with time zone), known_to (timestamp with time zone), amount_original (numeric), currency_original (text), amount_usd (numeric), amount_type (text), fx_rate (numeric), fx_source (text), fx_rate_date (date), disclosure_status (text), dedupe_key (text), status (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== fundraising_rounds ===
+id (uuid), founder_id (uuid), round_name (character varying), target_amount_usd (double precision), min_check_size_usd (double precision), max_check_size_usd (double precision), pre_money_valuation_usd (double precision), instrument (character varying), discount_rate (double precision), valuation_cap_usd (double precision), target_close_date (character varying), round_status (character varying), use_of_funds (jsonb), arr_usd (double precision), mrr_usd (double precision), active_customers (integer), monthly_burn_usd (double precision), runway_months (integer), soft_circled_usd (double precision), hard_committed_usd (double precision), notes (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== funds ===
+id (uuid), investor_org_id (uuid), name (text), vintage (integer), target_size_original (numeric), reported_size_usd (numeric), currency_original (text), first_close_date (date), final_close_date (date), investment_period_start (date), investment_period_end (date), domicile (text), strategy (text), status (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== group_session_attendees ===
+id (uuid), session_id (uuid), founder_id (uuid), payment_reference (character varying), attended (boolean), joined_at (timestamp with time zone)
+=== group_sessions ===
+id (uuid), advisor_id (uuid), title (character varying), description (character varying), session_type (character varying), max_attendees (integer), price_usd (double precision), scheduled_at (timestamp with time zone), duration_minutes (integer), meeting_link (character varying), recording_url (character varying), status (character varying), tags (jsonb), created_at (timestamp with time zone), updated_at (timestamp with time zone), cohort_id (uuid)
+=== instrument_convertible_notes ===
+instrument_id (uuid), principal_original (numeric), principal_usd (numeric), interest_rate_pct (numeric), interest_basis (text), maturity_date (date), discount_pct (numeric), valuation_cap_usd (numeric), cap_basis (text), qualified_financing_threshold_usd (numeric), secured_flag (boolean)
+=== instrument_grants ===
+instrument_id (uuid), grant_programme_name (text), funder_org_id (uuid), purpose (text), duration_months (integer), matching_funds_required (boolean), match_amount_usd (numeric), repayment_condition (text), equity_claim (text)
+=== instrument_priced_equities ===
+instrument_id (uuid), security_class (text), series_label (text), pre_money_usd (numeric), post_money_usd (numeric), price_per_share (numeric), shares_issued (numeric), option_pool_increase_pct (numeric), valuation_basis (text)
+=== instrument_safes ===
+instrument_id (uuid), safe_form (text), valuation_cap_original (numeric), valuation_cap_usd (numeric), cap_currency (text), cap_basis (text), discount_pct (numeric), mfn_flag (boolean), pro_rata_right_flag (boolean)
+=== instrument_venture_debts ===
+instrument_id (uuid), principal_usd (numeric), interest_rate_pct (numeric), rate_type (text), benchmark (text), upfront_fee_pct (numeric), tenor_months (integer), interest_only_months (integer), collateral_summary (text), warrant_attached_flag (boolean)
+=== instruments ===
+id (uuid), round_id (uuid), instrument_type (text), instrument_status (text), instrument_sequence (integer), created_at (timestamp with time zone)
+=== investment_tickets ===
+id (uuid), round_id (uuid), instrument_id (uuid), investor_org_id (uuid), fund_id (uuid), investor_person_id (uuid), role (text), is_follow_on (boolean), ticket_sequence (integer), amount_original (numeric), currency_original (text), amount_usd (numeric), amount_type (text), disclosure_status (text), created_at (timestamp with time zone)
+=== investor_applications ===
+id (uuid), user_id (uuid), full_name (character varying), firm_name (character varying), title (character varying), work_email (character varying), linkedin_url (character varying), auto_verified (boolean), matched_listing_id (uuid), status (character varying), rejection_reason (text), reviewed_by (uuid), reviewed_at (timestamp with time zone), created_at (timestamp with time zone)
+=== investor_connections ===
+id (uuid), investor_listing_id (uuid), advisor_id (uuid), founder_id (uuid), connection_strength (character varying), context (text), created_at (timestamp with time zone)
+=== investor_coverage_ledgers ===
+id (uuid), investor_org_id (uuid), as_of_date (date), observed_transactions_n (integer), with_amount_n (integer), with_instrument_n (integer), with_role_n (integer), first_observed_date (date), last_observed_deployment_date (date), completeness_assessment (text), assessment_method (text), created_at (timestamp with time zone)
+=== investor_listings ===
+id (uuid), name (character varying), description (character varying), investor_type (character varying), min_check_size (double precision), max_check_size (double precision), deadline (date), application_url (character varying), ai_verified (boolean), human_verified (boolean), status (character varying), created_at (timestamp with time zone), updated_at (timestamp with time zone), organization (character varying), contact_name (character varying), contact_email (character varying), contact_title (character varying), linkedin_url (character varying), category (character varying), amount_display (character varying), stage_focus (jsonb), sector_focus_json (jsonb), geography_focus (jsonb), founder_type_focus (jsonb), portfolio_companies (jsonb), hidden_gem (boolean), website (character varying), linkedin (character varying), twitter (character varying), hot_button (character varying), scar_tissue (character varying), tell (character varying), sig_phrases (character varying), is_ai_generated (boolean), eligibility_criteria (character varying), is_rolling (boolean), is_impact (boolean)
+=== investor_orgs ===
+id (uuid), name (text), legal_name (text), org_type (text), website (text), hq_country (text), description (text), legacy_listing_id (uuid), visibility (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== investor_people ===
+id (uuid), full_name (text), founder_origin (text), linkedin_url (text), email (text), is_angel (boolean), bio (text), visibility (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== investor_profiles ===
+id (uuid), user_id (uuid), full_name (character varying), firm_name (character varying), title (character varying), investor_type (character varying), linkedin_url (character varying), website (character varying), verified (boolean), matched_listing_id (uuid), check_size_min_usd (double precision), check_size_max_usd (double precision), target_sectors (jsonb), target_stages (jsonb), target_geographies (jsonb), target_business_models (jsonb), created_at (timestamp with time zone), extra_data (jsonb)
+=== knowledge_base ===
+id (uuid), namespace (text), title (text), content (text), embedding (jsonb), tags (jsonb), is_active (boolean), priority (integer), source (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== listing_geographies ===
+id (uuid), listing_id (uuid), geography (character varying)
+=== listing_queue ===
+id (uuid), raw_data (jsonb), status (character varying), created_at (timestamp with time zone)
+=== listing_sectors ===
+id (uuid), listing_id (uuid), sector (character varying)
+=== networking_events ===
+id (uuid), title (character varying), date_time (character varying), location (character varying), key_investors (character varying), link (character varying), tips (text), category (character varying), confirmed_attendees (character varying), is_active (boolean), created_at (timestamp with time zone), updated_at (timestamp with time zone), event_date (date), event_end_date (date), registration_deadline (date), description (text), venue (character varying), is_virtual (boolean), organizer (character varying), speakers (jsonb), price_display (character varying), source_platform (character varying)
+=== notifications ===
+id (uuid), user_id (uuid), title (character varying), message (character varying), type (character varying), read (boolean), link (character varying), created_at (timestamp with time zone), entity_type (character varying), entity_id (character varying), email_sent (boolean)
+=== organizations ===
+id (uuid), name (character varying), slug (character varying), credit_pool (integer), credit_limit_per_founder (integer), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== outcome_acquisitions ===
+id (uuid), company_id (uuid), acquirer_org_id (uuid), acquirer_name (text), price_usd (numeric), price_disclosed (boolean), consideration_type (text), announced_date (date), completed_date (date), created_at (timestamp with time zone)
+=== outcome_closures ===
+id (uuid), company_id (uuid), closure_date (date), basis (text), evidence_url (text), created_at (timestamp with time zone)
+=== outreach_performance ===
+id (uuid), founder_id (uuid), investor_entry_id (uuid), template_id (uuid), channel (character varying), subject_line (character varying), body_preview (text), sent_at (timestamp with time zone), opened_at (timestamp with time zone), replied_at (timestamp with time zone), outcome (character varying), created_at (timestamp with time zone)
+=== page_visits ===
+id (uuid), session_id (uuid), path (character varying), title (character varying), time_spent_seconds (double precision), created_at (timestamp with time zone)
+=== person_affiliations ===
+id (uuid), person_id (uuid), investor_org_id (uuid), role_title (text), valid_from (date), valid_to (date), is_current (boolean), created_at (timestamp with time zone)
+=== pitch_reports ===
+id (uuid), session_id (uuid), user_id (uuid), session_type (text), overall_score (numeric), report_data (jsonb), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== pitch_sessions ===
+id (uuid), user_id (uuid), session_type (text), pitch_context (jsonb), transcript (text), duration_seconds (numeric), status (text), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== playbook_progress ===
+id (uuid), founder_id (uuid), step_id (character varying), phase (integer), completed (boolean), completed_at (timestamp with time zone), reference_type (character varying), reference_id (uuid), notes (text), created_at (timestamp with time zone)
+=== prompt_categories ===
+id (uuid), name (character varying), color_code (character varying), created_at (timestamp with time zone)
+=== prompt_queue ===
+id (uuid), raw_text (character varying), source (character varying), status (character varying), created_at (timestamp with time zone)
+=== prompt_scrape_jobs ===
+id (uuid), source (character varying), items_found (integer), status (character varying), created_at (timestamp with time zone)
+=== prompt_sessions ===
+id (uuid), founder_id (uuid), prompt_id (uuid), created_at (timestamp with time zone)
+=== prompts ===
+id (uuid), category_id (uuid), title (character varying), description (character varying), prompt_text (character varying), usage_count (integer), ai_score (double precision), source (character varying), status (character varying), created_at (timestamp with time zone)
+=== reference_tags ===
+id (uuid), category (character varying), value (character varying), label (character varying), active (boolean), created_at (timestamp with time zone)
+=== referral_codes ===
+id (uuid), user_id (uuid), code (character varying), credits_per_referral (integer), created_at (timestamp with time zone)
+=== referrals ===
+id (uuid), referrer_id (uuid), referred_id (uuid), code (character varying), status (character varying), credits_awarded (boolean), credits_amount (integer), created_at (timestamp with time zone)
+=== saved_pitch_scripts ===
+id (uuid), user_id (uuid), name (character varying), startup_name (character varying), sector (character varying), stage (character varying), target_raise_usd (character varying), traction_summary (character varying), investor_persona (character varying), hardest_objection (character varying), feedback_tone (character varying), created_at (timestamp with time zone)
+=== scrape_jobs ===
+id (uuid), source (character varying), status (character varying), items_found (integer), created_at (timestamp with time zone)
+=== simulation_reports ===
+id (uuid), session_id (uuid), user_id (uuid), score (numeric), status (text), report_data (jsonb), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== simulation_sessions ===
+id (uuid), founder_id (uuid), persona_id (character varying), difficulty (character varying), geography (character varying), status (character varying), overall_score (double precision), created_at (timestamp with time zone), reasoning_state (jsonb), claims (jsonb), assumptions (jsonb), gaps (jsonb), risk_flags (jsonb), open_loops (jsonb), current_phase (integer), founder_segment (character varying), understanding_confidence (double precision), user_id (uuid), persona (jsonb), temperature (text), topics_covered (integer), topics_total (integer), phase (integer), messages (jsonb), score (numeric), updated_at (timestamp with time zone)
+=== simulation_turns ===
+id (uuid), session_id (uuid), speaker (character varying), content (character varying), turn_score (double precision), created_at (timestamp with time zone), logic_notes (jsonb)
+=== skills ===
+id (character varying), slug (character varying), title (character varying), tagline (character varying), category (character varying), source (character varying), source_skill (character varying), stages (jsonb), startup_types (jsonb), business_models (jsonb), industries (jsonb), gap_tags (jsonb), difficulty (character varying), time_min (integer), ai_tools (jsonb), outcome (character varying), why_now (character varying), steps (jsonb), featured (boolean), tags (jsonb)
+=== source_captures ===
+id (uuid), source_url (text), domain (text), content_hash (text), cluster_hash (text), extracted_text_snippet (text), published_at (timestamp with time zone), captured_at (timestamp with time zone), llm_provider (text), llm_model (text), prompt_version (text)
+=== specialized_agent_sessions ===
+id (uuid), user_id (uuid), agent_type (character varying), title (character varying), status (character varying), final_report (json), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== specialized_agent_turns ===
+id (uuid), session_id (uuid), speaker (character varying), content (text), logic_notes (json), created_at (timestamp with time zone)
+=== subscriptions ===
+id (uuid), user_id (uuid), product (character varying), status (character varying), amount_usd (double precision), interval (character varying), paystack_authorization_code (character varying), paystack_customer_code (character varying), last_charge_reference (character varying), current_period_start (timestamp with time zone), current_period_end (timestamp with time zone), cancel_at_period_end (boolean), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== team_members ===
+id (uuid), founder_id (uuid), full_name (character varying), role (character varying), bio (text), key_win (character varying), linkedin_url (character varying), order_index (integer), created_at (timestamp without time zone)
+=== testimonials ===
+id (uuid), text (text), image (character varying), name (character varying), role (character varying), is_active (boolean), created_at (timestamp with time zone), updated_at (timestamp with time zone)
+=== user_credits ===
+id (uuid), user_id (uuid), balance (integer), lifetime_spent (integer), updated_at (timestamp with time zone), tier (character varying)
+=== user_sessions ===
+id (uuid), user_id (uuid), session_token (character varying), user_agent (character varying), ip_address (character varying), created_at (timestamp with time zone), referrer (character varying), entry_page (character varying), last_activity (timestamp with time zone), duration_seconds (double precision), is_bounce (boolean)
+=== users ===
+id (uuid), email (character varying), role (character varying), created_at (timestamp with time zone)
+=== vault_access_grants ===
+id (uuid), vault_file_id (uuid), advisor_id (uuid), request_id (uuid), granted_by_founder_id (uuid), access_level (character varying), expires_at (timestamp with time zone), revoked_at (timestamp with time zone), created_at (timestamp with time zone)
+=== vault_files ===
+id (uuid), founder_id (uuid), filename (character varying), file_type (character varying), file_size (integer), file_url (character varying), category (character varying), created_at (timestamp with time zone), display_name (character varying), description (text), section (character varying), is_featured (boolean), version (integer), updated_at (timestamp with time zone)
+=== video_sessions ===
+id (uuid), founder_id (uuid), status (character varying), overall_score (double precision), dimensions_score (jsonb), created_at (timestamp with time zone), pitch_context (jsonb), deep_analysis (jsonb)
+=== voice_sessions ===
+id (uuid), founder_id (uuid), status (character varying), overall_score (double precision), dimensions_score (jsonb), created_at (timestamp with time zone), pitch_context (jsonb), deep_analysis (jsonb)

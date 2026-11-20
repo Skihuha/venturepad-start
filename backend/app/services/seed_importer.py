@@ -122,7 +122,9 @@ def _str_or_none(val: Optional[str]) -> Optional[str]:
     return v if v and v.lower() not in ("", "null", "n/a", "none") else None
 
 
-def _float_or_none(val: str) -> Optional[float]:
+def _float_or_none(val: Optional[str]) -> Optional[float]:
+    if val is None:
+        return None
     v = val.strip()
     if not v or v.lower() in ("null", "n/a", "none"):
         return None
@@ -132,11 +134,15 @@ def _float_or_none(val: str) -> Optional[float]:
         return None
 
 
-def _bool(val: str) -> bool:
+def _bool(val: Optional[str]) -> bool:
+    if val is None:
+        return False
     return val.strip().lower() in ("true", "1", "yes", "y")
 
 
-def _date_or_none(val: str) -> Optional[date]:
+def _date_or_none(val: Optional[str]) -> Optional[date]:
+    if val is None:
+        return None
     v = val.strip()
     if not v or v.lower() in ("null", "n/a", "none"):
         return None
@@ -148,7 +154,9 @@ def _date_or_none(val: str) -> Optional[date]:
     return None
 
 
-def _list_or_empty(val: str) -> List[str]:
+def _list_or_empty(val: Optional[str]) -> List[str]:
+    if val is None:
+        return []
     v = val.strip()
     if not v or v.lower() in ("null", "n/a", "none"):
         return []
@@ -500,6 +508,10 @@ ROW_PROCESSORS = {
     "investors": _process_investor_row,
     "deals": _process_deal_row,
     "tickets": _process_ticket_row,
+    "investor_profiles": None,
+    "portfolio_listings": None,
+    "investments": None,
+    "stated_facts": None,
 }
 
 
@@ -511,7 +523,7 @@ async def import_csv(
     import_type: str,
     dry_run: bool = False,
     batch_label: Optional[str] = None,
-) -> ImportReport:
+) -> Any:
     """
     Import a CSV file (or string) through the ingestion gateway.
 
@@ -519,7 +531,7 @@ async def import_csv(
         session: AsyncSession
         csv_path: Absolute or relative path to the CSV file.
         csv_content: CSV text as string (alternative to csv_path).
-        import_type: "investors" | "deals" | "tickets"
+        import_type: "investors" | "deals" | "tickets" | "investor_profiles" | "portfolio_listings" | "investments"
         dry_run: If True, nothing is committed.
         batch_label: Human-readable label for this import batch.
 
@@ -529,18 +541,31 @@ async def import_csv(
     if import_type not in ROW_PROCESSORS:
         raise ValueError(f"import_type must be one of {list(ROW_PROCESSORS)}, got {import_type!r}")
 
+    if csv_path:
+        text_content = Path(csv_path).read_text(encoding="utf-8-sig")
+    elif csv_content:
+        text_content = csv_content
+    else:
+        raise ValueError("Either csv_path or csv_content must be provided")
+
+    if import_type == "investor_profiles":
+        from app.services.portfolio_extension_importer import import_investor_profiles_csv
+        return await import_investor_profiles_csv(session, text_content, dry_run=dry_run)
+    elif import_type == "portfolio_listings":
+        from app.services.portfolio_extension_importer import import_portfolio_listings_csv
+        return await import_portfolio_listings_csv(session, text_content, dry_run=dry_run)
+    elif import_type == "investments":
+        from app.services.portfolio_extension_importer import import_wide_investments_csv
+        return await import_wide_investments_csv(session, text_content, dry_run=dry_run)
+    elif import_type == "stated_facts":
+        from app.services.portfolio_extension_importer import import_stated_facts_csv
+        return await import_stated_facts_csv(session, text_content, dry_run=dry_run)
+
     batch_id = str(uuid4())
     report = ImportReport(batch_id=batch_id, dry_run=dry_run)
     processor = ROW_PROCESSORS[import_type]
 
-    if csv_path:
-        text = Path(csv_path).read_text(encoding="utf-8-sig")
-    elif csv_content:
-        text = csv_content
-    else:
-        raise ValueError("Either csv_path or csv_content must be provided")
-
-    reader = csv.DictReader(io.StringIO(text))
+    reader = csv.DictReader(io.StringIO(text_content))
     for row_index, row in enumerate(reader, start=1):
         try:
             row_result = await processor(
