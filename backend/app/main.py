@@ -407,3 +407,7 @@ app.include_router(testimonials_router.router, prefix="/api/v1/testimonials", ta
 app.include_router(networking_events_router.router, prefix="/api/v1/networking-events", tags=["Networking Events"])
 app.include_router(fundraising_router.router, prefix="/api/v1/fundraising", tags=["Fundraising"])
 
+from app.routers import canonical_intelligence as canonical_intelligence_router
+app.include_router(canonical_intelligence_router.router, prefix="/api/v1/canonical", tags=["Canonical Intelligence Network"])
+
+

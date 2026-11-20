@@ -21,6 +21,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     from app.tasks.cron_investor_portfolios import run_investor_portfolio_cron
     from app.tasks.cron_regulatory_registries import run_regulatory_registry_cron
     from app.tasks.cron_subscription_billing import run_subscription_billing_cron
+    from app.tasks.cron_canonical_discovery import run_canonical_discovery_cron
 
     # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
     scheduler.add_job(
@@ -95,9 +96,22 @@ def setup_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
 
+    # ── Canonical Intelligence Network discovery: daily at 04:00 UTC ─────────
+    # Runs before the investor enrichment jobs so fresh orgs are available to them.
+    # Sources with longer cooldowns (e.g. weekly) self-throttle inside the cron.
+    scheduler.add_job(
+        run_canonical_discovery_cron,
+        CronTrigger(hour=4, minute=0),
+        id="canonical_discovery_daily",
+        name="Canonical Intelligence Network: Discovery",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+
     logger.info(
         "[scheduler] Jobs registered: "
+        "canonical_discovery(daily 04:00), subscription_billing(daily 05:00), "
         "investors(daily 06:00), prompts(Mon 07:00), articles(48h), deals+events(daily 09:00), "
-        "investor_portfolios(Sun 10:00), regulatory_registries(Sun 11:00), subscription_billing(daily 05:00)"
+        "investor_portfolios(Sun 10:00), regulatory_registries(Sun 11:00)"
     )
     return scheduler

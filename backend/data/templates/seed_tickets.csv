@@ -1,0 +1,19 @@
+investor_canonical_name,company_name,round_label,instrument_type,amount_usd,currency_confirmed,announced_date,is_lead,ticket_note,source_url,raw_text
+# INSTRUCTIONS
+# - investor_canonical_name: REQUIRED. Must exactly match a canonical_name in seed_investors.csv
+#   or an already-imported InvestorOrg row.
+# - company_name: REQUIRED. Must match a company_name in seed_deals.csv or an existing FundingRound.
+# - round_label: REQUIRED. Must match the round_label in the linked deal row.
+# - instrument_type: REQUIRED. One of: safe | convertible_note | priced_equity | grant | venture_debt
+# - amount_usd: Investor's specific ticket size in USD. NULL if unknown or if currency unconfirmed.
+# - currency_confirmed: true | false. Same money group rule as seed_deals.csv.
+# - announced_date: YYYY-MM-DD. NULL if unknown.
+# - is_lead: true | false. true only if the source explicitly states lead investor.
+# - ticket_note: Short free-text note (≤120 chars). NULL if none.
+# - source_url: REQUIRED. URL where ticket data was found.
+# - raw_text: REQUIRED. Verbatim excerpt (≥20 chars) supporting the ticket.
+#
+# Import order: seed_investors.csv → seed_deals.csv → seed_tickets.csv
+# DELETE these comment lines before importing.
+# Example row (delete before importing):
+Savannah Fund,Pezesha,seed,priced_equity,250000,true,2021-06-15,false,Follow-on investment in Pezesha seed round.,https://techcrunch.com/2021/06/15/pezesha/,"Savannah Fund participated in Pezesha's $11M seed round."

@@ -1,0 +1,19 @@
+company_name,round_label,announced_date,amount_usd,currency_confirmed,disclosure_status,country_iso2,sector,stage,press_url,source_url,raw_text
+# INSTRUCTIONS
+# - company_name: REQUIRED. Canonical company name as it appears in public filings.
+# - round_label: REQUIRED. One of: pre_seed | seed | seed_extension | series_a | bridge | grant | debt | undisclosed
+# - announced_date: YYYY-MM-DD format. NULL if not publicly announced.
+# - amount_usd: Number only (no $ sign or commas). NULL if unknown or if currency uncertain.
+# - currency_confirmed: true | false. Set true ONLY when you are certain the amount is in USD.
+#   If false, the importer will store amount as NULL (money group rule).
+# - disclosure_status: public | restricted | private | embargoed. Default: public.
+# - country_iso2: Company's primary country (ISO-2). NULL if unknown.
+# - sector: Primary sector tag (fintech | agritech | healthtech | edtech | logistics | climate | other).
+# - stage: Same as round_label. Can duplicate or be more specific.
+# - press_url: Link to press release or news article confirming the round. NULL if none.
+# - source_url: REQUIRED. URL where this data was found.
+# - raw_text: REQUIRED. Verbatim excerpt (≥20 chars) supporting the row.
+#
+# DELETE these comment lines before importing.
+# Example row (delete before importing):
+Pezesha,seed,2021-06-15,11000000,true,public,KE,fintech,seed,https://techcrunch.com/2021/06/15/pezesha/,https://techcrunch.com/2021/06/15/pezesha/,"Pezesha raises $11M seed round to expand its embedded finance platform."

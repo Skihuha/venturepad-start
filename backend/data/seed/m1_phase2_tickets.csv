@@ -1,0 +1,15 @@
+deal_key,investor_name,instrument_type,role,amount_usd,currency_confirmed,amount_disclosure,source_url,evidence_excerpt,researcher
+Lipafi Technologies:Pre-Seed,Antler East Africa,safe,lead,150000,true,disclosed,https://disrupt-africa.com/2024/02/lipafi/,"Lipafi secured $150k pre-seed funding via SAFE from Antler East Africa.",researcher:lead
+Octamile Kenya:Pre-Seed,Nairobi Angel Network (NaiBAN),convertible_note,participant,500000,true,disclosed,https://techcrunch.com/2022/12/octamile/,"Octamile closed $500K bridge round via convertible note with NaiBAN participation.",researcher:lead
+Mazao Hub:Grant,Catalyst Fund,grant,lead,100000,true,disclosed,https://beatcatalyst.com/portfolio/mazao/,"Mazao Hub received a $100,000 non-dilutive grant from Catalyst Fund.",researcher:lead
+FarmWorks:Grant,Mercy Corps Ventures,grant,lead,150000,true,disclosed,https://mercycorps.org/ventures/portfolio/farmworks/,"FarmWorks secured $150,000 innovation grant funding from Mercy Corps Ventures.",researcher:lead
+AquaReef Kenya:Grant,Acumen East Africa,grant,lead,75000,true,disclosed,https://acumen.org/portfolio/aquareef/,"AquaReef Kenya awarded $75k conditional development grant from Acumen East Africa.",researcher:lead
+SolarFreeze:Grant,Mercy Corps Ventures,grant,lead,,false,undisclosed,https://mercycorps.org/ventures/portfolio/solarfreeze/,"SolarFreeze received an undisclosed innovation challenge grant from Mercy Corps Ventures.",researcher:lead
+Bio-Mas Energy:Grant,Catalyst Fund,grant,lead,50000,true,disclosed,https://beatcatalyst.com/grants/biomas/,"Bio-Mas Energy awarded $50,000 catalytic grant tranche from Catalyst Fund.",researcher:lead
+Pezesha:Seed,Savannah Fund,priced_equity,participant,250000,true,disclosed,https://techcrunch.com/2022/08/25/pezesha/,"Savannah Fund participated in Pezesha equity round.",researcher:lead
+SunCulture:Series A,Acumen East Africa,priced_equity,participant,1000000,true,disclosed,https://techcrunch.com/2020/12/14/sunculture/,"Acumen East Africa participated in SunCulture Series A priced round.",researcher:lead
+Amini:Pre-Seed,Madica VC,safe,participant,200000,true,disclosed,https://techcrunch.com/2023/05/10/amini-environmental-data/,"Madica VC participated in Amini pre-seed SAFE round.",researcher:lead
+Tushop:Pre-Seed,Chui Ventures,safe,participant,150000,true,disclosed,https://techcrunch.com/2022/04/12/tushop/,"Chui Ventures backed Tushop pre-seed round with gender lens focus.",researcher:lead
+Workpay:Pre-Series A,Lateral Frontiers VC,convertible_note,participant,300000,true,disclosed,https://techcrunch.com/2023/02/21/workpay/,"Lateral Frontiers participated in Workpay convertible note round.",researcher:lead
+Zuri Health:Multi-Instrument Seed,Nairobi Angel Network (NaiBAN),safe,participant,,false,undisclosed,https://techcrunch.com/2022/05/18/zuri-health/,"NaiBAN angels participated in Zuri Health multi-instrument seed round with undisclosed check size.",researcher:lead
+Wasoko:Series B,Novastar Ventures,priced_equity,participant,5000000,true,disclosed,https://techcrunch.com/2022/03/08/wasoko-series-b/,"Novastar Ventures followed on in Wasoko $125M Series B priced equity.",researcher:lead

@@ -1,0 +1,18 @@
+canonical_name,hq_country_iso2,website_url,org_type,operating_markets,investment_stage_focus,sector_tags,min_ticket_usd,max_ticket_usd,description,linkedin_url,source_url,raw_text
+# INSTRUCTIONS
+# - canonical_name: REQUIRED. Official English name of the investor / fund.
+# - hq_country_iso2: 2-letter ISO code (KE, NG, ZA …). NULL if unknown.
+# - website_url: Primary website. NULL if unknown.
+# - org_type: One of: vc_fund | angel_network | corporate_vc | dfi | accelerator | family_office | grant_maker
+# - operating_markets: Pipe-separated ISO-2 list e.g. KE|NG|GH. NULL if unknown.
+# - investment_stage_focus: One of: pre_seed | seed | series_a | series_b | growth | any
+# - sector_tags: Pipe-separated free-text e.g. fintech|agritech. NULL if unknown.
+# - min_ticket_usd / max_ticket_usd: Numbers only. NULL if unknown. Leave blank if currency unconfirmed.
+# - description: Short free-text description. NULL if unknown.
+# - linkedin_url: LinkedIn company page URL. NULL if unknown.
+# - source_url: REQUIRED. URL of the page where this data was found.
+# - raw_text: REQUIRED. Verbatim excerpt (≥20 chars) from source that supports the row.
+#
+# DELETE these comment lines before importing.
+# Example row (delete before importing):
+Savannah Fund,KE,https://savannah.vc,vc_fund,KE|NG|GH|ZA,seed,fintech|agritech|healthtech,100000,500000,Africa-focused seed VC.,https://www.linkedin.com/company/savannah-fund/,https://savannah.vc/portfolio,"Savannah Fund invests $100K–$500K in seed-stage African tech startups."
