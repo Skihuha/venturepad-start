@@ -238,27 +238,25 @@ export default function AuthPage() {
         }
       })();
 
-      // Try Lovable Cloud OAuth broker ONLY if running inside Lovable's preview iframe
-      if (isInLovableIframe) {
-        try {
-          const result = await Promise.race([
-            lovable.auth.signInWithOAuth("google", {
-              redirect_uri: `${window.location.origin}/auth/callback`,
-            }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error("Lovable OAuth broker timed out")), 8000)
-            ),
-          ]);
-          if (result.error) throw result.error;
-          if (result.redirected) return;
-          navigate("/auth/callback");
-          return;
-        } catch (lovableErr: any) {
-          console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
-        }
+      const isLovableHosted =
+        isInLovableIframe ||
+        window.location.hostname.endsWith(".lovable.app") ||
+        window.location.hostname.endsWith(".lovableproject.com");
+
+      // Use Lovable Cloud OAuth broker when running in Lovable preview or hosted Lovable domain.
+      // Do NOT race with a short timeout (users need time to complete Google sign-in in the popup)
+      // and do NOT fall back to direct Supabase OAuth on Lovable Cloud (Google OAuth secret lives in Lovable's broker).
+      if (isLovableHosted) {
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: `${window.location.origin}/auth/callback`,
+        });
+        if (result.error) throw result.error;
+        if (result.redirected) return;
+        navigate("/auth/callback");
+        return;
       }
 
-      // Direct Supabase OAuth (used on localhost, standalone tabs, production, and as Lovable fallback)
+      // Direct Supabase OAuth (only for standalone non-Lovable deployments with Supabase Google OAuth configured)
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -292,23 +290,19 @@ export default function AuthPage() {
         }
       })();
 
-      if (isInLovableIframe) {
-        try {
-          const result = await Promise.race([
-            lovable.auth.signInWithOAuth("google", {
-              redirect_uri: `${window.location.origin}/auth/callback`,
-            }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error("Lovable OAuth broker timed out")), 8000)
-            ),
-          ]);
-          if (result.error) throw result.error;
-          if (result.redirected) return;
-          navigate("/auth/callback");
-          return;
-        } catch (lovableErr: any) {
-          console.warn("Lovable OAuth failed, falling back to direct Supabase OAuth", lovableErr);
-        }
+      const isLovableHosted =
+        isInLovableIframe ||
+        window.location.hostname.endsWith(".lovable.app") ||
+        window.location.hostname.endsWith(".lovableproject.com");
+
+      if (isLovableHosted) {
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: `${window.location.origin}/auth/callback`,
+        });
+        if (result.error) throw result.error;
+        if (result.redirected) return;
+        navigate("/auth/callback");
+        return;
       }
 
       const { error } = await supabase.auth.signInWithOAuth({
