@@ -241,9 +241,14 @@ export default function AuthPage() {
       // Try Lovable Cloud OAuth broker ONLY if running inside Lovable's preview iframe
       if (isInLovableIframe) {
         try {
-          const result = await lovable.auth.signInWithOAuth("google", {
-            redirect_uri: `${window.location.origin}/auth/callback`,
-          });
+          const result = await Promise.race([
+            lovable.auth.signInWithOAuth("google", {
+              redirect_uri: `${window.location.origin}/auth/callback`,
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error("Lovable OAuth broker timed out")), 8000)
+            ),
+          ]);
           if (result.error) throw result.error;
           if (result.redirected) return;
           navigate("/auth/callback");
@@ -289,9 +294,14 @@ export default function AuthPage() {
 
       if (isInLovableIframe) {
         try {
-          const result = await lovable.auth.signInWithOAuth("google", {
-            redirect_uri: `${window.location.origin}/auth/callback`,
-          });
+          const result = await Promise.race([
+            lovable.auth.signInWithOAuth("google", {
+              redirect_uri: `${window.location.origin}/auth/callback`,
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error("Lovable OAuth broker timed out")), 8000)
+            ),
+          ]);
           if (result.error) throw result.error;
           if (result.redirected) return;
           navigate("/auth/callback");

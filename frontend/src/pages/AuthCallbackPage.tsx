@@ -30,6 +30,13 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     // Note: Do not wipe code verifier keys here as PKCE exchange relies on them.
     let done = false;
+    let started = false;
+
+    const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+      Promise.race([
+        promise,
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms)),
+      ]);
 
     // `applicationSubmitted` is set true by the full-data path below once we've
     // already POSTed the advisor/investor application ourselves — skips the
@@ -45,8 +52,6 @@ export default function AuthCallbackPage() {
           navigate("/advisor/dashboard", { replace: true });
           return;
         }
-        // No stashed form data (e.g. an old tab from before this flow existed)
-        // — fall back to sending them to fill one in from scratch.
         try {
           const appStatus = await apiClient.get<any>("/advisor/application-status", undefined, undefined, 3000);
           if (!appStatus.status || appStatus.status === "not_applied") {
@@ -56,9 +61,6 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it.
         }
-        // NOTE: the advisor dashboard itself doesn't currently distinguish
-        // pending/rejected from approved — that's a pre-existing gap shared
-        // with the email-signup path, not something new here.
         navigate("/advisor/dashboard", { replace: true });
       } else if (role === "investor") {
         if (applicationSubmitted) {
@@ -77,9 +79,6 @@ export default function AuthCallbackPage() {
         navigate("/investor/dashboard", { replace: true });
       } else {
         if (applicationSubmitted) {
-          // Full founder data was already pushed into user_metadata below, and
-          // the backend provisions FounderProfile from it on first touch — no
-          // need to re-check /personalization/profile.
           navigate("/dashboard", { replace: true });
           return;
         }
@@ -90,41 +89,34 @@ export default function AuthCallbackPage() {
             return;
           }
         } catch {
-          // If the check itself fails, don't block sign-in on it — dashboard
-          // still works, they just won't be prompted to complete their profile.
+          // If the check itself fails, don't block sign-in on it
         }
         navigate("/dashboard", { replace: true });
       }
     };
 
-    // Ask the backend for the authoritative role before routing. Supabase's JWT
-    // user_metadata.role can be stale (e.g. an admin promoted via
-    // PATCH /admin/users/{id}/role only updates our DB, not the JWT), so trusting
-    // it directly here would send a real admin to the founder dashboard.
-    const resolveAuthoritativeRole = async (fallback: string, token: string): Promise<string> => {
+    const resolveAuthoritativeRole = async (
+      fallback: string,
+      token: string,
+      sessionUser?: import("@supabase/supabase-js").User
+    ): Promise<string> => {
+      apiClient.setTokenProvider(() => token);
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4000);
-        const resp = await cloudMe();
-        clearTimeout(timer);
+        const resp = await cloudMe(4000);
         if (resp.ok) {
           const me = await resp.json();
-          // Push the resolved role into the store directly rather than relying
-          // on App.tsx's own (separately-timed) hydrateUser() to catch up —
-          // otherwise ProtectedRoute can read a still-stale role right after
-          // navigate() below and bounce the user straight back out.
           const current = useAuthStore.getState().user;
           useAuthStore.getState().setUser({
-            id: me.id || current?.id || "",
-            email: me.email || current?.email || "",
-            full_name: me.full_name || current?.full_name || "",
+            id: me.id || sessionUser?.id || current?.id || "",
+            email: me.email || sessionUser?.email || current?.email || "",
+            full_name: me.full_name || sessionUser?.user_metadata?.full_name || sessionUser?.user_metadata?.name || current?.full_name || "",
             role: me.role || fallback,
-            avatar_url: current?.avatar_url ?? null,
-            created_at: me.created_at || current?.created_at || "",
-            founder_type: current?.founder_type || "for_profit",
-            sector: current?.sector || "",
-            stage: current?.stage || "",
-            country: current?.country || "",
+            avatar_url: me.avatar_url ?? current?.avatar_url ?? null,
+            created_at: me.created_at || sessionUser?.created_at || current?.created_at || "",
+            founder_type: me.founder_type || current?.founder_type || "for_profit",
+            sector: me.sector || current?.sector || "",
+            stage: me.stage || current?.stage || "",
+            country: me.country || current?.country || "",
           }, token, true);
           return me.role || fallback;
         }
@@ -133,28 +125,20 @@ export default function AuthCallbackPage() {
       }
       const current = useAuthStore.getState().user;
       useAuthStore.getState().setUser({
-        id: current?.id || "",
-        email: current?.email || "",
-        full_name: current?.full_name || "",
+        id: sessionUser?.id || current?.id || "",
+        email: sessionUser?.email || current?.email || "",
+        full_name: sessionUser?.user_metadata?.full_name || sessionUser?.user_metadata?.name || current?.full_name || "",
         role: current?.role || fallback,
         avatar_url: current?.avatar_url ?? null,
-        created_at: current?.created_at || "",
-        founder_type: current?.founder_type || "for_profit",
-        sector: current?.sector || "",
-        stage: current?.stage || "",
-        country: current?.country || "",
+        created_at: sessionUser?.created_at || current?.created_at || "",
+        founder_type: sessionUser?.user_metadata?.founder_type || current?.founder_type || "for_profit",
+        sector: sessionUser?.user_metadata?.sector || current?.sector || "",
+        stage: sessionUser?.user_metadata?.stage || current?.stage || "",
+        country: sessionUser?.user_metadata?.country || current?.country || "",
       }, token, true);
       return fallback;
     };
 
-    // signInWithOAuth has no way to carry the signup wizard's collected data
-    // through the Google redirect directly, so handleGoogleSignUpWithData
-    // (AuthPage.tsx) stashes the whole form in sessionStorage first. Once a
-    // session exists here, push it all into user_metadata via updateUser, then
-    // submit the advisor/investor application ourselves (mirroring exactly
-    // what the email/password path already does right after signUp) — this is
-    // the piece that was missing: previously only `role` survived the
-    // redirect, so Google signups always landed with an empty profile.
     const applyPendingDataThenFinish = async (session: import("@supabase/supabase-js").Session): Promise<boolean> => {
       const pendingDataRaw = sessionStorage.getItem("vp_pending_oauth_data");
       if (!pendingDataRaw) return false;
@@ -162,24 +146,30 @@ export default function AuthCallbackPage() {
 
       try {
         const fullData = JSON.parse(pendingDataRaw);
-        const { error } = await supabase.auth.updateUser({ data: fullData });
+        const { error } = await withTimeout(
+          supabase.auth.updateUser({ data: fullData }),
+          5000,
+          "updateUser"
+        );
         if (error) return false;
 
-        // updateUser() issues a fresh session server-side reflecting the new
-        // metadata — re-fetch it so the token used below actually carries the
-        // fields we just set, instead of the pre-update claims.
-        const { data: { session: freshSession } } = await supabase.auth.getSession();
+        const { data: { session: freshSession } } = await withTimeout(
+          supabase.auth.getSession(),
+          4000,
+          "getSession"
+        );
         const token = freshSession?.access_token || session.access_token;
+        const activeUser = freshSession?.user || session.user;
         const role = fullData.role || "founder";
 
         if (role === "advisor") {
           const applied = await submitAdvisorApplication(token, fullData);
-          finish(await resolveAuthoritativeRole("advisor", token), applied);
+          finish(await resolveAuthoritativeRole("advisor", token, activeUser), applied);
         } else if (role === "investor") {
           const result = await submitInvestorApplication(token, fullData);
-          finish(await resolveAuthoritativeRole("investor", token), result.ok);
+          finish(await resolveAuthoritativeRole("investor", token, activeUser), result.ok);
         } else {
-          finish(await resolveAuthoritativeRole("founder", token), true);
+          finish(await resolveAuthoritativeRole("founder", token, activeUser), true);
         }
         return true;
       } catch {
@@ -187,9 +177,11 @@ export default function AuthCallbackPage() {
       }
     };
 
-    // Older fallback: only `role` was stashed (no longer produced by the
-    // current signup wizard, kept in case another entry point still uses it).
     const applyPendingRoleThenFinish = async (session: import("@supabase/supabase-js").Session) => {
+      if (started || done) return;
+      started = true;
+      apiClient.setTokenProvider(() => session.access_token);
+
       if (await applyPendingDataThenFinish(session)) return;
 
       const pendingRole = sessionStorage.getItem("vp_pending_oauth_role");
@@ -197,16 +189,20 @@ export default function AuthCallbackPage() {
       if (pendingRole && (pendingRole === "founder" || pendingRole === "advisor" || pendingRole === "investor")) {
         sessionStorage.removeItem("vp_pending_oauth_role");
         try {
-          const { data, error } = await supabase.auth.updateUser({ data: { role: pendingRole } });
+          const { data, error } = await withTimeout(
+            supabase.auth.updateUser({ data: { role: pendingRole } }),
+            5000,
+            "updateUserRole"
+          );
           if (!error && data.user) {
-            finish(await resolveAuthoritativeRole(data.user.user_metadata?.role || pendingRole, token));
+            finish(await resolveAuthoritativeRole(data.user.user_metadata?.role || pendingRole, token, data.user));
             return;
           }
         } catch {
-          // fall through — worst case the account provisions as founder (the safe default)
+          // fall through — worst case the account provisions as founder
         }
       }
-      finish(await resolveAuthoritativeRole(session.user.user_metadata?.role || "founder", token));
+      finish(await resolveAuthoritativeRole(session.user.user_metadata?.role || "founder", token, session.user));
     };
 
     // Check for an error in the URL hash (e.g. user denied Google access)
@@ -226,11 +222,12 @@ export default function AuthCallbackPage() {
     }
 
     const code = params.get("code");
+    const hashAccessToken = hash.get("access_token");
+    const hashRefreshToken = hash.get("refresh_token");
 
-    // 1. Supabase auto-parses the hash/session and fires onAuthStateChange.
-    //    Subscribe before calling getSession or exchangeCodeForSession so we don't miss a fast fire.
+    // 1. Subscribe to auth state changes before checking session/exchanging code.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) {
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") && session?.user) {
         subscription.unsubscribe();
         applyPendingRoleThenFinish(session);
       }
@@ -257,22 +254,32 @@ export default function AuthCallbackPage() {
         console.error("exchangeCodeForSession unexpected exception:", err);
       });
     } else {
-      // 3. Check getSession immediately in case the session is already active or in hash
-      supabase.auth.getSession().then(({ data: { session } }) => {
+      // 3. Check getSession immediately; if implicit hash tokens are present but
+      // detectSessionInUrl missed them (e.g. lazy mount race), hydrate manually.
+      supabase.auth.getSession().then(async ({ data: { session } }) => {
         if (session?.user) {
           subscription.unsubscribe();
           applyPendingRoleThenFinish(session);
+        } else if (hashAccessToken && hashRefreshToken) {
+          const { data: setSessionData, error: setErr } = await supabase.auth.setSession({
+            access_token: hashAccessToken,
+            refresh_token: hashRefreshToken,
+          });
+          if (!setErr && setSessionData.session?.user) {
+            subscription.unsubscribe();
+            applyPendingRoleThenFinish(setSessionData.session);
+          }
         }
       });
     }
 
-    // 4. Safety timeout — if nothing resolved in 15 seconds, show an error.
+    // 4. Safety timeout — if nothing resolved in 20 seconds, show an error.
     const timer = setTimeout(() => {
       if (!done) {
         subscription.unsubscribe();
         setError("Sign-in timed out. Please try again.");
       }
-    }, 15000);
+    }, 20000);
 
     return () => {
       done = true;

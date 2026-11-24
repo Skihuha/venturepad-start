@@ -2,10 +2,21 @@
 // fetch Response so existing callers (`resp.ok`, `resp.json()`) keep working.
 import { apiClient } from "@/lib/api-client";
 
-export async function cloudMe(): Promise<{ ok: boolean; json: () => Promise<any> }> {
+export async function cloudMe(timeoutMs = 5000): Promise<{ ok: boolean; json: () => Promise<any> }> {
   try {
-    const me = await apiClient.get<any>("/auth/me");
-    return { ok: true, json: async () => me };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const me = await Promise.race([
+        apiClient.get<any>("/auth/me", undefined, controller.signal, timeoutMs),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("cloudMe timed out")), timeoutMs)
+        ),
+      ]);
+      return { ok: true, json: async () => me };
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return { ok: false, json: async () => ({}) };
   }
