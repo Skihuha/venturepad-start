@@ -16,3 +16,8 @@
 - [ ] Every Render service on Lovable Cloud, falling back to Render only if Cloud fails (done: fallback, credits balance/packs, notifications, advisor directory, account settings; vault; left: Founder DNA, simulations, deck, voice/video, advisor jobs, admin, team, referrals)
 - [ ] Scheduled jobs (articles, investors, opportunities, events) on Lovable Cloud
 - [ ] Populate investors/advisors with fresh data (old data lost)
+
+## Requested 2026-11-24
+- [ ] Review existing Market Intelligence records in Lovable Cloud and recover prior entries where available
+- [ ] Import verified, deadline-based grant calls from the supplied grant workbook
+- [ ] Check the open-grants/opportunities refresh workflow and run or replace it as the available setup permits
