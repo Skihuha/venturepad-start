@@ -10,6 +10,14 @@ interface MarketSignalsResponse {
   months_back: number;
 }
 
+function normalizeSignals(data: Partial<MarketSignalsResponse> | null | undefined): MarketSignalsResponse {
+  return {
+    sectors: Array.isArray(data?.sectors) ? data.sectors : [],
+    matrix: Array.isArray(data?.matrix) ? data.matrix : [],
+    months_back: typeof data?.months_back === "number" ? data.months_back : 0,
+  };
+}
+
 function formatAmount(amount: number): string {
   if (!amount) return "";
   if (amount >= 1_000_000_000) return `$${(amount / 1_000_000_000).toFixed(1)}B`;
@@ -27,7 +35,10 @@ function formatMonth(monthKey: string): string {
 export function MarketSignalsHeatmap() {
   const { data, isLoading } = useQuery({
     queryKey: ["market-signals"],
-    queryFn: () => apiClient.get<MarketSignalsResponse>("/market-intel/market-signals"),
+    queryFn: async () => {
+      const response = await apiClient.get<Partial<MarketSignalsResponse> | null>("/market-intel/market-signals");
+      return normalizeSignals(response);
+    },
     staleTime: 5 * 60_000,
     retry: 1,
   });

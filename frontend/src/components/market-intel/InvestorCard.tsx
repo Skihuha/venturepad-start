@@ -62,7 +62,8 @@ export interface Investor {
 
 export function isBestMatch(inv: Investor, founderSector: string): boolean {
   if (!founderSector) return false;
-  return inv.sector_focus_json.some(
+  const sectors = Array.isArray(inv.sector_focus_json) ? inv.sector_focus_json : [];
+  return sectors.some(
     (s) => s.toLowerCase().includes(founderSector) || founderSector.includes(s.toLowerCase()) || s.toLowerCase() === "all sectors"
   );
 }
@@ -76,7 +77,8 @@ export function overlapBadgeClass(pct: number) {
 export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetails }: { inv: Investor; founderSector: string; addInvestorToCRM: (inv: Investor) => void; onViewDetails: (inv: Investor) => void }) {
   const [showPortfolio, setShowPortfolio] = useState(false);
   const bestMatch = isBestMatch(inv, founderSector);
-  const hasPortfolio = inv.portfolio_companies && inv.portfolio_companies.length > 0;
+  const portfolioCompanies = Array.isArray(inv.portfolio_companies) ? inv.portfolio_companies : [];
+  const hasPortfolio = portfolioCompanies.length > 0;
 
   return (
     <Card
@@ -182,11 +184,11 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
             onClick={(e) => { e.stopPropagation(); setShowPortfolio(!showPortfolio); }}
           >
             {showPortfolio ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            Past Portfolio ({inv.portfolio_companies.length} companies)
+            Past Portfolio ({portfolioCompanies.length} companies)
           </button>
           {showPortfolio && (
             <div className="flex flex-wrap gap-1.5">
-              {inv.portfolio_companies.map((co, i) => (
+              {portfolioCompanies.map((co, i) => (
                 <span key={i} className="text-xs bg-muted px-2 py-1 rounded-full text-muted-foreground border">
                   {co.name}{co.sector ? ` · ${co.sector}` : ""}
                 </span>

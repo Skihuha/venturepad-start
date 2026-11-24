@@ -130,7 +130,11 @@ export default function MarketIntelligencePage() {
       if (filters.country) params.set("country", filters.country);
       if (filters.stage) params.set("stage", filters.stage);
       const qs = params.toString();
-      return apiClient.get<{ items: MarketIntelDeal[]; total: number; gated?: boolean; total_available?: number }>(`/market-intel/deals${qs ? `?${qs}` : ""}`);
+      return apiClient.get<Partial<{ items: MarketIntelDeal[]; total: number; gated?: boolean; total_available?: number }>>(`/market-intel/deals${qs ? `?${qs}` : ""}`).then((response) => ({
+        ...response,
+        items: Array.isArray(response?.items) ? response.items : [],
+        total: typeof response?.total === "number" ? response.total : 0,
+      }));
     },
     staleTime: 5 * 60_000,
     retry: 1,
@@ -145,7 +149,7 @@ export default function MarketIntelligencePage() {
     enabled: activeView === "reports",
   });
 
-  const reports = reportsData?.articles || [];
+  const reports = Array.isArray(reportsData?.articles) ? reportsData.articles : [];
 
   // ── Investor Finder / Similar Companies ────────────────────────────────────
   const user = useAuthStore((s) => s.user);
@@ -182,13 +186,27 @@ export default function MarketIntelligencePage() {
     setSelectedInvestor((prev) => (prev && prev.id === id ? { ...prev, ...updates } : prev));
     queryClient.setQueryData<{ items: Investor[]; source: string; total: number }>(["investors"], (old) => {
       if (!old) return old;
-      return { ...old, items: old.items.map((i) => (i.id === id ? { ...i, ...updates } : i)) };
+      return { ...old, items: (Array.isArray(old.items) ? old.items : []).map((i) => (i.id === id ? { ...i, ...updates } : i)) };
     });
   };
 
   const { data: apiData, isLoading: investorsLoading, isError: investorsError } = useQuery({
     queryKey: ["investors"],
-    queryFn: () => apiClient.get<{ items: Investor[]; source: string; total: number }>("/investors/all"),
+    queryFn: async () => {
+      const response = await apiClient.get<Partial<{ items: Investor[]; source: string; total: number }>>("/investors/all");
+      const items = Array.isArray(response?.items) ? response.items : [];
+      return {
+        ...response,
+        items: items.map((investor) => ({
+          ...investor,
+          stage_focus: Array.isArray(investor.stage_focus) ? investor.stage_focus : [],
+          sector_focus_json: Array.isArray(investor.sector_focus_json) ? investor.sector_focus_json : [],
+          geography_focus: Array.isArray(investor.geography_focus) ? investor.geography_focus : [],
+          founder_type_focus: Array.isArray(investor.founder_type_focus) ? investor.founder_type_focus : [],
+          portfolio_companies: Array.isArray(investor.portfolio_companies) ? investor.portfolio_companies : [],
+        })),
+      };
+    },
     staleTime: 5 * 60_000,
     retry: 1,
     enabled: activeView === "finder",
@@ -202,7 +220,11 @@ export default function MarketIntelligencePage() {
       if (filters.country) params.set("country", filters.country);
       if (filters.stage) params.set("stage", filters.stage);
       const qs = params.toString();
-      return apiClient.get<{ items: MarketIntelCompany[]; total: number; gated?: boolean; total_available?: number }>(`/market-intel/companies${qs ? `?${qs}` : ""}`);
+      return apiClient.get<Partial<{ items: MarketIntelCompany[]; total: number; gated?: boolean; total_available?: number }>>(`/market-intel/companies${qs ? `?${qs}` : ""}`).then((response) => ({
+        ...response,
+        items: Array.isArray(response?.items) ? response.items : [],
+        total: typeof response?.total === "number" ? response.total : 0,
+      }));
     },
     staleTime: 5 * 60_000,
     retry: 1,

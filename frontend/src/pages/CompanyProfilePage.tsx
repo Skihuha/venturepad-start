@@ -75,7 +75,10 @@ export default function CompanyProfilePage() {
     );
   }
 
-  const { company, deals, investors, funding_summary, gated, total_available } = data;
+  const { company, gated, total_available } = data;
+  const deals = Array.isArray(data.deals) ? data.deals : [];
+  const investors = Array.isArray(data.investors) ? data.investors : [];
+  const funding_summary = data.funding_summary ?? { rounds: 0, total_raised_usd: 0, largest_round_usd: 0 };
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-6 animate-fade-in pb-12">

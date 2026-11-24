@@ -23,6 +23,21 @@ interface InsightsResponse {
   available_sectors: string[];
 }
 
+function normalizeInsights(data: Partial<InsightsResponse> | null | undefined): InsightsResponse {
+  return {
+    total_deals: typeof data?.total_deals === "number" ? data.total_deals : 0,
+    total_amount_usd: typeof data?.total_amount_usd === "number" ? data.total_amount_usd : 0,
+    by_instrument: Array.isArray(data?.by_instrument) ? data.by_instrument : [],
+    by_stage: Array.isArray(data?.by_stage) ? data.by_stage : [],
+    by_geography: Array.isArray(data?.by_geography) ? data.by_geography : [],
+    by_business_model: Array.isArray(data?.by_business_model) ? data.by_business_model : [],
+    top_investors: Array.isArray(data?.top_investors) ? data.top_investors : [],
+    velocity: Array.isArray(data?.velocity) ? data.velocity : [],
+    available_countries: Array.isArray(data?.available_countries) ? data.available_countries : [],
+    available_sectors: Array.isArray(data?.available_sectors) ? data.available_sectors : [],
+  };
+}
+
 function formatAmount(amount: number): string {
   if (!amount) return "$0";
   if (amount >= 1_000_000_000) return `$${(amount / 1_000_000_000).toFixed(1)}B`;
@@ -139,11 +154,13 @@ export function MarketInsightsBreakdown() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["market-insights", country, sector],
-    queryFn: () =>
-      apiClient.get<InsightsResponse>("/market-intel/insights", {
+    queryFn: async () => {
+      const response = await apiClient.get<Partial<InsightsResponse> | null>("/market-intel/insights", {
         ...(country ? { country } : {}),
         ...(sector ? { sector } : {}),
-      }),
+      });
+      return normalizeInsights(response);
+    },
     staleTime: 5 * 60_000,
     retry: 1,
   });

@@ -84,12 +84,13 @@ export function InvestorDetailDialog({
     staleTime: 60_000,
   });
 
-  const portfolioByYear: any[] = canonicalData?.portfolio_by_year || [];
-  const dealTree: any[] = canonicalData?.deal_tree || [];
-  const statedFacts: any[] = canonicalData?.stated_facts || [];
-  const sources: any[] = canonicalData?.sources || [];
+  const portfolioByYear: any[] = Array.isArray(canonicalData?.portfolio_by_year) ? canonicalData.portfolio_by_year : [];
+  const dealTree: any[] = Array.isArray(canonicalData?.deal_tree) ? canonicalData.deal_tree : [];
+  const statedFacts: any[] = Array.isArray(canonicalData?.stated_facts) ? canonicalData.stated_facts : [];
+  const sources: any[] = Array.isArray(canonicalData?.sources) ? canonicalData.sources : [];
 
-  const hasPortfolio = (inv.portfolio_companies || []).length > 0 || portfolioByYear.length > 0;
+  const portfolioCompanies = Array.isArray(inv.portfolio_companies) ? inv.portfolio_companies : [];
+  const hasPortfolio = portfolioCompanies.length > 0 || portfolioByYear.length > 0;
   const hasExactApplyUrl = Boolean(inv.application_url && inv.application_url.trim().length > 0);
   const applyUrl = hasExactApplyUrl ? inv.application_url : inv.website;
   const missingSpecifics = !inv.application_url || !inv.eligibility_criteria;
@@ -181,7 +182,7 @@ export function InvestorDetailDialog({
             {isCanonical ? (
               <>
                 <TabsTrigger value="tree" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1 gap-1">
-                  <GitFork className="h-3.5 w-3.5" /> Portfolio Tree ({portfolioByYear.reduce((acc, y) => acc + (y.portfolio_count || 0), 0) || inv.portfolio_companies?.length || 0})
+                  <GitFork className="h-3.5 w-3.5" /> Portfolio Tree ({portfolioByYear.reduce((acc, y) => acc + (y.portfolio_count || 0), 0) || portfolioCompanies.length})
                 </TabsTrigger>
                 <TabsTrigger value="deals" className="text-xs px-3 sm:px-4 font-bold shrink-0 sm:flex-1 gap-1">
                   <DollarSign className="h-3.5 w-3.5" /> Deal Terms ({dealTree.length})
@@ -265,7 +266,7 @@ export function InvestorDetailDialog({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {(inv.portfolio_companies || []).map((co, i) => (
+                  {portfolioCompanies.map((co, i) => (
                     <div key={i} className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs">
                       <span className="font-semibold truncate">{co.name}</span>
                       <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector || "Tech"}</span>
