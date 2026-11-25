@@ -81,10 +81,11 @@ export function isDirectApplicationLink(url: string | null | undefined): boolean
       "slideroom.com",
       "smapply.io",
       "openpitch.com",
+      "globalinnovationchallenge.awardsplatform.com",
       "tefconnect.net"
     ];
     if (portalDomains.some((d) => host.includes(d))) {
-      return full.length > 1 || host.includes("tefconnect");
+      return full.length > 1 || host.includes("tefconnect") || host === "globalinnovationchallenge.awardsplatform.com";
     }
 
     // 2. Reject bare homepages
