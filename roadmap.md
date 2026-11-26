@@ -21,3 +21,4 @@
 - [ ] Review existing Market Intelligence records in Lovable Cloud and recover prior entries where available
 - [ ] Import verified, deadline-based grant calls from the supplied grant workbook
 - [ ] Check the open-grants/opportunities refresh workflow and run or replace it as the available setup permits
+- [ ] Diagnose login timeouts, verify Google sign-in, and add a secure admin-only login history
