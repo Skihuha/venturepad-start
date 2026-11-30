@@ -501,6 +501,27 @@ export type Database = {
         }
         Relationships: []
       }
+      login_history: {
+        Row: {
+          id: string
+          provider: string
+          signed_in_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          provider?: string
+          signed_in_at?: string
+          user_id?: string
+        }
+        Update: {
+          id?: string
+          provider?: string
+          signed_in_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       networking_events: {
         Row: {
           category: string

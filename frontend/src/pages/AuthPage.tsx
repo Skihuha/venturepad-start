@@ -228,42 +228,12 @@ export default function AuthPage() {
       if (role) {
         sessionStorage.setItem("vp_pending_oauth_role", role);
       }
-
-      // Check if running inside Lovable preview iframe
-      const isInLovableIframe = (() => {
-        try {
-          return window.self !== window.top && Boolean(window.parent);
-        } catch {
-          return false;
-        }
-      })();
-
-      const isLovableHosted =
-        isInLovableIframe ||
-        window.location.hostname.endsWith(".lovable.app") ||
-        window.location.hostname.endsWith(".lovableproject.com");
-
-      // Use Lovable Cloud OAuth broker when running in Lovable preview or hosted Lovable domain.
-      // Do NOT race with a short timeout (users need time to complete Google sign-in in the popup)
-      // and do NOT fall back to direct Supabase OAuth on Lovable Cloud (Google OAuth secret lives in Lovable's broker).
-      if (isLovableHosted) {
-        const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: `${window.location.origin}/auth/callback`,
-        });
-        if (result.error) throw result.error;
-        if (result.redirected) return;
-        navigate("/auth/callback");
-        return;
-      }
-
-      // Direct Supabase OAuth (only for standalone non-Lovable deployments with Supabase Google OAuth configured)
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}/auth/callback`,
       });
-      if (error) throw error;
+      if (result.error) throw result.error;
+      if (result.redirected) return;
+      navigate("/auth/callback");
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });
@@ -281,37 +251,12 @@ export default function AuthPage() {
     try {
       const { password: _pw, email: _email, ...dataToCarry } = data;
       sessionStorage.setItem("vp_pending_oauth_data", JSON.stringify(dataToCarry));
-
-      const isInLovableIframe = (() => {
-        try {
-          return window.self !== window.top && Boolean(window.parent);
-        } catch {
-          return false;
-        }
-      })();
-
-      const isLovableHosted =
-        isInLovableIframe ||
-        window.location.hostname.endsWith(".lovable.app") ||
-        window.location.hostname.endsWith(".lovableproject.com");
-
-      if (isLovableHosted) {
-        const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: `${window.location.origin}/auth/callback`,
-        });
-        if (result.error) throw result.error;
-        if (result.redirected) return;
-        navigate("/auth/callback");
-        return;
-      }
-
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}/auth/callback`,
       });
-      if (error) throw error;
+      if (result.error) throw result.error;
+      if (result.redirected) return;
+      navigate("/auth/callback");
     } catch (err: any) {
       setLoading(false);
       toast({ title: "Google sign-in failed", description: err.message, variant: "destructive" });

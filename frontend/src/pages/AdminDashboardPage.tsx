@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { supabase } from "@/lib/supabase";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { AdminInvestorIntelligenceDirectory } from "@/components/admin/AdminInvestorIntelligenceDirectory";
@@ -666,6 +667,42 @@ export default function AdminDashboardPage() {
     queryFn: () => apiClient.get<any[]>("/admin/users"),
   });
 
+  const {
+    data: loginHistory,
+    isLoading: loginHistoryLoading,
+    isError: loginHistoryError,
+    refetch: refetchLoginHistory,
+  } = useQuery({
+    queryKey: ["adminLoginHistory"],
+    queryFn: async () => {
+      const { data: entries, error } = await supabase
+        .from("login_history")
+        .select("id, user_id, provider, signed_in_at")
+        .order("signed_in_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+
+      const userIds = Array.from(new Set((entries ?? [])
+        .map((entry) => entry.user_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)));
+      if (userIds.length === 0) return [];
+
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, email, full_name")
+        .in("id", userIds);
+      if (profilesError) throw profilesError;
+
+      const profilesById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+      return (entries ?? []).map((entry) => ({
+        ...entry,
+        profile: profilesById.get(entry.user_id),
+      }));
+    },
+    staleTime: 30_000,
+    retry: false,
+  });
+
   const { data: applications, isLoading: appsLoading, refetch: refetchApps } = useQuery({
     queryKey: ["advisorApplications"],
     queryFn: () => apiClient.get<any[]>("/admin/advisor-applications"),
@@ -958,6 +995,9 @@ export default function AdminDashboardPage() {
             )}
           </TabsTrigger>
           <TabsTrigger value="users">All Users</TabsTrigger>
+          <TabsTrigger value="login-history" className="gap-2">
+            <Clock className="h-4 w-4" /> Login history
+          </TabsTrigger>
           <TabsTrigger value="audit">Audit</TabsTrigger>
           <TabsTrigger value="intel-directory" id="intel-directory-tab" className="gap-2 relative font-semibold text-primary">
             <Gem className="h-4 w-4 text-brand-500" />
@@ -1201,6 +1241,60 @@ export default function AdminDashboardPage() {
               </div>
             </Card>
           )}
+        </TabsContent>
+
+        {/* ── Login history ─────────────────────────────────────────────── */}
+        <TabsContent value="login-history" className="mt-6">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-border p-5">
+              <h2 className="font-sans text-lg font-bold">Recent successful sign-ins</h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Refresh login history"
+                title="Refresh login history"
+                disabled={loginHistoryLoading}
+                onClick={() => void refetchLoginHistory()}
+              >
+                <RefreshCw className={cn("h-4 w-4", loginHistoryLoading && "animate-spin")} />
+              </Button>
+            </div>
+            {loginHistoryError ? (
+              <div className="p-8 text-center text-sm text-destructive">Couldn’t load login history.</div>
+            ) : loginHistoryLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : !loginHistory?.length ? (
+              <div className="p-8 text-center text-sm text-muted-foreground">No successful sign-ins recorded yet.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/30">
+                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Name</th>
+                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Email</th>
+                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Provider</th>
+                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Signed in</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {loginHistory.map((entry: any) => (
+                      <tr key={entry.id} className="hover:bg-muted/20 transition-colors">
+                        <td className="p-4 font-medium">{entry.profile?.full_name || entry.user_id}</td>
+                        <td className="p-4 text-muted-foreground">{entry.profile?.email || "—"}</td>
+                        <td className="p-4 capitalize">{entry.provider || "unknown"}</td>
+                        <td className="p-4 text-muted-foreground">
+                          {entry.signed_in_at ? new Date(entry.signed_in_at).toLocaleString() : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
         </TabsContent>
 
         {/* ── Audit Tab ─────────────────────────────────────────────────── */}

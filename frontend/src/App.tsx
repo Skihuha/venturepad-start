@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
+import { loginHistoryRecordForAuthEvent } from "@/lib/login-history";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { useAnalytics } from "@/hooks/use-analytics";
@@ -316,6 +317,15 @@ const App = () => {
         queryClient.clear();
         useAuthStore.getState().logout();
       } else if (session?.access_token) {
+        const loginRecord = loginHistoryRecordForAuthEvent(event, session.user);
+        if (loginRecord) {
+          // Defer the table write until after the auth callback releases its lock.
+          window.setTimeout(() => {
+            void supabase.from("login_history").insert(loginRecord).then(({ error }) => {
+              if (error) console.warn("[auth] Could not record successful sign-in:", error.code);
+            }).catch(() => undefined);
+          }, 0);
+        }
         // Covers: INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED
         hydrateUser(session);
       } else if (event !== "INITIAL_SESSION") {

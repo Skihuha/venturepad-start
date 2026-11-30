@@ -31,6 +31,16 @@ export default function AuthCallbackPage() {
     // Note: Do not wipe code verifier keys here as PKCE exchange relies on them.
     let done = false;
     let started = false;
+    let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+    let unsubscribe = () => {};
+
+    const fail = (message: string) => {
+      if (done) return;
+      done = true;
+      if (safetyTimer !== null) clearTimeout(safetyTimer);
+      unsubscribe();
+      setError(message);
+    };
 
     const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
       Promise.race([
@@ -45,6 +55,7 @@ export default function AuthCallbackPage() {
     const finish = async (role: string, applicationSubmitted = false) => {
       if (done) return;
       done = true;
+      if (safetyTimer !== null) clearTimeout(safetyTimer);
       if (role === "admin") {
         navigate("/admin/dashboard", { replace: true });
       } else if (role === "advisor") {
@@ -209,7 +220,7 @@ export default function AuthCallbackPage() {
     const hash = new URLSearchParams(window.location.hash.replace("#", "?"));
     const hashError = hash.get("error_description") || hash.get("error");
     if (hashError) {
-      setError(decodeURIComponent(hashError));
+      fail(hashError);
       return;
     }
 
@@ -217,7 +228,7 @@ export default function AuthCallbackPage() {
     const params = new URLSearchParams(window.location.search);
     const queryError = params.get("error_description") || params.get("error");
     if (queryError) {
-      setError(decodeURIComponent(queryError));
+      fail(queryError);
       return;
     }
 
@@ -232,59 +243,74 @@ export default function AuthCallbackPage() {
         applyPendingRoleThenFinish(session);
       }
     });
+    unsubscribe = () => subscription.unsubscribe();
+
+    // The broker may return either an authorization code or tokens in the URL hash.
+    // Start the deadline before exchanging/restoring the session so a stalled request
+    // reports a useful error instead of leaving the user on a spinner indefinitely.
+    safetyTimer = setTimeout(() => {
+      fail("Sign-in timed out. Please try again.");
+    }, 20000);
 
     // 2. If a PKCE authorization code is present in query string, exchange it for a session.
     if (code) {
-      supabase.auth.exchangeCodeForSession(code).then(({ data, error: exchangeErr }) => {
+      withTimeout(supabase.auth.exchangeCodeForSession(code), 12000, "Google sign-in").then(({ data, error: exchangeErr }) => {
         if (exchangeErr) {
           console.warn("exchangeCodeForSession error, checking existing session:", exchangeErr.message);
-          supabase.auth.getSession().then(({ data: { session } }) => {
+          withTimeout(supabase.auth.getSession(), 5000, "Session restore").then(({ data: { session } }) => {
             if (session?.user) {
               subscription.unsubscribe();
               applyPendingRoleThenFinish(session);
             } else {
-              setError(exchangeErr.message || "Sign-in exchange failed. Please try again.");
+              fail(exchangeErr.message || "Google sign-in could not be completed. Please try again.");
             }
-          });
+          }).catch(() => fail(exchangeErr.message || "Google sign-in could not be completed. Please try again."));
         } else if (data?.session) {
           subscription.unsubscribe();
           applyPendingRoleThenFinish(data.session);
         }
       }).catch((err) => {
         console.error("exchangeCodeForSession unexpected exception:", err);
+        fail(err instanceof Error ? err.message : "Google sign-in could not be completed. Please try again.");
       });
     } else {
       // 3. Check getSession immediately; if implicit hash tokens are present but
       // detectSessionInUrl missed them (e.g. lazy mount race), hydrate manually.
-      supabase.auth.getSession().then(async ({ data: { session } }) => {
+      withTimeout(supabase.auth.getSession(), 8000, "Session restore").then(async ({ data: { session } }) => {
         if (session?.user) {
           subscription.unsubscribe();
           applyPendingRoleThenFinish(session);
         } else if (hashAccessToken && hashRefreshToken) {
-          const { data: setSessionData, error: setErr } = await supabase.auth.setSession({
-            access_token: hashAccessToken,
-            refresh_token: hashRefreshToken,
-          });
-          if (!setErr && setSessionData.session?.user) {
-            subscription.unsubscribe();
-            applyPendingRoleThenFinish(setSessionData.session);
+          try {
+            const { data: setSessionData, error: setErr } = await withTimeout(
+              supabase.auth.setSession({
+                access_token: hashAccessToken,
+                refresh_token: hashRefreshToken,
+              }),
+              8000,
+              "Token restore",
+            );
+            if (setErr) {
+              fail(setErr.message || "Google sign-in could not be completed. Please try again.");
+            } else if (setSessionData.session?.user) {
+              subscription.unsubscribe();
+              applyPendingRoleThenFinish(setSessionData.session);
+            } else {
+              fail("Google did not return a signed-in session. Please try again.");
+            }
+          } catch (err) {
+            fail(err instanceof Error ? err.message : "Google sign-in could not be completed. Please try again.");
           }
         }
+      }).catch((err) => {
+        fail(err instanceof Error ? err.message : "Could not restore your sign-in session. Please try again.");
       });
     }
 
-    // 4. Safety timeout — if nothing resolved in 20 seconds, show an error.
-    const timer = setTimeout(() => {
-      if (!done) {
-        subscription.unsubscribe();
-        setError("Sign-in timed out. Please try again.");
-      }
-    }, 20000);
-
     return () => {
       done = true;
-      clearTimeout(timer);
-      subscription.unsubscribe();
+      if (safetyTimer !== null) clearTimeout(safetyTimer);
+      unsubscribe();
     };
   }, [navigate]);
 
