@@ -21,6 +21,7 @@ import { apiClient } from "@/lib/api-client";
 import { Loader2, AlertCircle } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
+import { recordLoginHistoryOnce } from "@/lib/login-history";
 import { useAuthStore } from "@/stores/auth-store";
 
 export default function AuthCallbackPage() {
@@ -191,6 +192,7 @@ export default function AuthCallbackPage() {
     const applyPendingRoleThenFinish = async (session: import("@supabase/supabase-js").Session) => {
       if (started || done) return;
       started = true;
+      recordLoginHistoryOnce(session);
       apiClient.setTokenProvider(() => session.access_token);
 
       if (await applyPendingDataThenFinish(session)) return;
