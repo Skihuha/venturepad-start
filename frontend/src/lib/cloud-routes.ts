@@ -18,6 +18,18 @@ const fail = (error: { message: string } | null) => {
   if (error) throw { detail: error.message, status_code: 500 };
 };
 
+// Reads the signed-in user from the locally stored session (no network call).
+// Authorization is still enforced server-side: every query carries the JWT and
+// RLS checks it, so this is only used to know *who* to ask for.
+async function sessionUser() {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user ?? null;
+}
+
+// Profile fetched by getMe moments ago; lets getSettings skip a duplicate
+// round trip right after sign-in. Cleared whenever settings are saved.
+let recentProfile: { id: string; at: number; row: any } | null = null;
+
 async function requireUserId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const id = data.session?.user?.id;
@@ -96,7 +108,7 @@ async function getFounderId(): Promise<string> {
   } catch {}
 
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await sessionUser();
     const meta = user?.user_metadata || {};
     const { data: created } = await supabase.from("founder_profiles").insert({
       user_id: userId,
@@ -377,17 +389,12 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
 // ── Account settings ─────────────────────────────────────────────────────────
 async function getSettings() {
   const id = await requireUserId();
-  const { data: { user } } = await supabase.auth.getUser();
-  let data: any = null;
-  try {
-    const res = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
-    if (res.data) data = res.data;
-  } catch {}
+  const user = await sessionUser();
+  let data: any = recentProfile && recentProfile.id === id && Date.now() - recentProfile.at < 10_000 ? recentProfile.row : null;
   if (!data) {
-    try {
-      const res = await supabase.from("users").select("*").eq("id", id).maybeSingle();
-      if (res.data) data = res.data;
-    } catch {}
+    const res = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+    if (res.error) throw { detail: res.error.message, status_code: 500 };
+    data = res.data;
   }
   return {
     email: data?.email ?? user?.email ?? "",
@@ -404,6 +411,7 @@ async function saveSettings({ body }: Ctx) {
   for (const k of ["full_name", "avatar_url", "enabled_features", "notification_preferences"]) {
     if (body && k in body) patch[k] = body[k];
   }
+  recentProfile = null;
   const { error } = await supabase.from("profiles").upsert(patch as any);
   if (error) throw { detail: `Couldn't save your settings: ${error.message}`, status_code: 500 };
   return getSettings();
@@ -422,20 +430,46 @@ export function matchCloudRoute(method: string, path: string, params?: Params, b
 
 // ── Current user (replaces the Python /auth/me) ──────────────────────────────
 const ROLE_PRIORITY = ["admin", "advisor", "investor", "founder"];
-async function getMe() {
-  const { data: { user }, error: uErr } = await supabase.auth.getUser();
-  if (uErr || !user) throw { detail: "Please sign in", status_code: 401 };
+let meInflight: { key: string; promise: Promise<any> } | null = null;
 
+async function getMe() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!session || !user) throw { detail: "Please sign in", status_code: 401 };
+  // App.tsx and AuthCallbackPage can ask at the same moment on sign-in;
+  // share one in-flight request per token instead of firing several.
+  const key = `${user.id}:${session.access_token.slice(-16)}`;
+  if (meInflight?.key === key) return meInflight.promise;
+  const promise = loadMe(user).finally(() => {
+    setTimeout(() => { if (meInflight?.promise === promise) meInflight = null; }, 1500);
+  });
+  meInflight = { key, promise };
+  return promise;
+}
+
+async function loadMe(user: import("@supabase/supabase-js").User) {
   // Role comes ONLY from public.user_roles (written by the signup trigger, the
   // claim_signup_role RPC, or an admin). user_metadata is editable by the user
   // themselves, so it must never decide authorization.
-  const [{ data: roles, error: rErr }, { data: profile }] = await Promise.all([
-    supabase.from("user_roles").select("role").eq("user_id", user.id),
-    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-  ]);
-  if (rErr) throw { detail: "Could not load your account role", status_code: 503 };
-  const owned = (roles ?? []).map((r: any) => String(r.role));
-  const role = ROLE_PRIORITY.find((r) => owned.includes(r)) || "founder";
+  let role = "founder";
+  let profile: any = null;
+  const { data: me, error: meErr } = await supabase.rpc("get_me");
+  if (!meErr && me) {
+    // One round trip (migration 20261201090800_get_me.sql).
+    role = me.role || "founder";
+    profile = me.profile;
+  } else {
+    // get_me not deployed yet → two parallel queries instead.
+    const [{ data: roles, error: rErr }, { data: p }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
+      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    ]);
+    if (rErr) throw { detail: "Could not load your account role", status_code: 503 };
+    const owned = (roles ?? []).map((r: any) => String(r.role));
+    role = ROLE_PRIORITY.find((r) => owned.includes(r)) || "founder";
+    profile = p;
+  }
+  if (profile) recentProfile = { id: user.id, at: Date.now(), row: profile };
 
   return {
     id: user.id,
@@ -735,7 +769,7 @@ async function adminListApplications(kind: "advisor" | "investor") {
 async function adminReviewApplication(kind: "advisor" | "investor", id: string, body: any) {
   const decision = body?.decision === "approved" ? "approved" : body?.decision === "rejected" ? "rejected" : null;
   if (!decision) throw { detail: "decision must be 'approved' or 'rejected'", status_code: 400 };
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await sessionUser();
   const { data: app, error } = await supabase.from("role_applications")
     .update({ status: decision, review_note: body?.rejection_reason || null, reviewed_by: user?.id ?? null, reviewed_at: new Date().toISOString() })
     .eq("id", id).eq("kind", kind).select("*").single();
@@ -1382,7 +1416,7 @@ async function investorAppStatus() {
 // ── Personalization Profile ──────────────────────────────────────────────────
 async function getPersonalizationProfile() {
   const userId = await requireUserId();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await sessionUser();
 
   let profile: any = null;
   try {
@@ -1865,7 +1899,7 @@ async function agent0GeneratePushback() {
 async function agent0Complete({ body }: Ctx) {
   let userId: string | null = null;
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await sessionUser();
     userId = user?.id || null;
   } catch {}
 
@@ -2938,7 +2972,7 @@ async function simulationWhisperSTT({ body }: Ctx) {
 async function simulationStart({ body }: Ctx) {
   let userId: string | null = null;
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await sessionUser();
     userId = user?.id || null;
   } catch {}
 

@@ -260,3 +260,43 @@ Regenerate the seed files with `python3 -I supabase/seed-src/build_seed.py --gre
 
 ### Still on the Python API (not yet migrated)
 These still call the Python API: simulation, deck review/build, voice/video analysis, agent0 report generation, the advisor jobs/payments flows, and the email-OTP verify step in `AuthPage`. In production, `apiClient` now shows "This feature isn't available yet" for them instead of failing silently. Next phase: move each one to an Edge Function, one at a time.
+
+---
+
+## 10. Speed: measure before moving (added 2026-12-01)
+
+**Why the old Supabase setup felt slow:**
+- **The AI path, mostly.** The Render simulation is fast because it uses Groq `openai/gpt-oss-20b` and streams the reply (SSE).
+- **Region distance.** Supabase has no African region, and a project's region can't be changed after creation.
+- **Chatty sign-in.** It made 3 sequential calls (`getUser` → `user_roles` → `profiles`), and `getUser()` was used in 7 places.
+- **Render free plan.** If the service is on it, it sleeps and the first request takes 30–60 s.
+
+**Shipped:**
+- **`/admin/latency`, an admin-only speed test page.** Open it on a phone and a laptop where founders are, press "Run all", then "Copy results". It measures, from that device:
+  - network distance;
+  - a database read;
+  - the session check, in the browser and from the server;
+  - role + profile load;
+  - an Edge Function round trip, with the function's region and its function-to-database time;
+  - time to first AI word through the Lovable gateway and through Groq;
+  - the Render `/health` endpoint;
+  - any candidate Supabase project (paste its URL + publishable key) to compare regions before creating the real one.
+- **`latency-ping` Edge Function.** It's public for the ping; the AI tests are admin-only. The Groq test needs `GROQ_API_KEY` set on the project.
+- **Fewer round trips, on any backend:**
+  - `get_me()` RPC returns role + profile in one call (migration `20261201090800_get_me.sql`), with a fallback to two parallel queries until it's applied;
+  - the app reads the session locally instead of calling `getUser()` (RLS still verifies the JWT on every query);
+  - simultaneous sign-in lookups share one request;
+  - account settings reuse the profile that was just loaded.
+
+**Targets:**
+- network ≤ 250 ms
+- database read ≤ 300 ms
+- sign-in profile ≤ 600 ms
+- function round trip ≤ 400 ms
+- first AI word ≤ 1–1.5 s
+
+**Decision rule:**
+- Create the single backend project in whichever region scores best from founders' devices (most likely London or Frankfurt).
+- Put Render in the same region.
+- Keep the simulation on Groq + streaming.
+- Move a feature off Render only if the test shows it's at least as fast.

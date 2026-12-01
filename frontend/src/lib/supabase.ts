@@ -19,8 +19,8 @@ if (!envUrl || !envKey) {
   console.warn(`[supabase] VITE_SUPABASE_URL points at ${envUrl}, not the Lovable Cloud project. Google sign-in will not work against another project.`);
 }
 
-const supabaseUrl = envUrl || LOVABLE_CLOUD_URL;
-const supabaseAnonKey = envKey || LOVABLE_CLOUD_PUBLISHABLE_KEY;
+export const supabaseUrl = envUrl || LOVABLE_CLOUD_URL;
+export const supabaseAnonKey = envKey || LOVABLE_CLOUD_PUBLISHABLE_KEY;
 
 export const isSupabaseConfigured = true;
 

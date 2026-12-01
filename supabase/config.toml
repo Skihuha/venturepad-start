@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.opportunities-verify]
 verify_jwt = false
+
+[functions.latency-ping]
+verify_jwt = false
