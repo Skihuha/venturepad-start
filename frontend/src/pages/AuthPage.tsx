@@ -1,8 +1,9 @@
 import { cloudMe } from "@/lib/cloud-me";
+import { pythonApiBase } from "@/lib/backend-config";
 import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
-import { lovable } from "@/integrations/lovable";
+import { signInWithGoogle } from "@/lib/google-auth";
 import { isEmbeddedBrowser, EMBEDDED_BROWSER_MESSAGE } from "@/lib/embedded-browser";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -233,9 +234,7 @@ export default function AuthPage() {
       if (role) {
         sessionStorage.setItem("vp_pending_oauth_role", role);
       }
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/auth/callback`,
-      });
+      const result = await signInWithGoogle();
       if (result.error) throw result.error;
       if (result.redirected) return;
       navigate("/auth/callback");
@@ -260,9 +259,7 @@ export default function AuthPage() {
     try {
       const { password: _pw, email: _email, ...dataToCarry } = data;
       sessionStorage.setItem("vp_pending_oauth_data", JSON.stringify(dataToCarry));
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}/auth/callback`,
-      });
+      const result = await signInWithGoogle();
       if (result.error) throw result.error;
       if (result.redirected) return;
       navigate("/auth/callback");
@@ -298,7 +295,7 @@ export default function AuthPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+      const base = pythonApiBase;
       const resp = await fetch(`${base}/auth/otp/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -439,7 +436,7 @@ export default function AuthPage() {
       if (error) throw error;
 
       // ── Fire welcome + verification emails via our API ────────────────────
-      const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+      const base = pythonApiBase;
       fetch(`${base}/auth/send-verification`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

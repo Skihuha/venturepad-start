@@ -4,6 +4,7 @@
 // Members: the `vee-chat` Edge Function (JWT required, rate-limited, history
 //          stored per account in vee_conversations / vee_messages).
 import { supabase } from "@/lib/supabase";
+import { functionRegionHeaders } from "@/lib/backend-config";
 
 export interface VeeReply {
   reply: string;
@@ -96,6 +97,7 @@ export async function askVee(args: { message: string; conversationId?: string | 
   if (!session) throw new VeeError("Your session has ended — sign in to keep chatting with Vee.", "auth_required");
 
   const { data, error } = await supabase.functions.invoke("vee-chat", {
+    headers: functionRegionHeaders(),
     body: {
       message: args.message,
       conversation_id: args.conversationId ?? null,

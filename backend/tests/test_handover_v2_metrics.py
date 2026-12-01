@@ -10,6 +10,17 @@ Verifies all Handover v2.0 requirements against the live database:
 - Metric 7: Real-time SSE streaming for investor simulator
 """
 
+# ── Integration test: needs the canonical-intelligence schema ──
+# These tests run against a live Postgres that has the canonical investor schema
+# (supabase/migrations_unapplied/20261120_*.sql, from the old project). CI's fresh
+# database doesn't have it, so they're opt-in:  RUN_DB_TESTS=1 pytest tests/test_handover_v2_metrics.py
+import os as _os
+import pytest as _pytest
+pytestmark = _pytest.mark.skipif(
+    not _os.getenv("RUN_DB_TESTS"),
+    reason="integration test: set RUN_DB_TESTS=1 against a database with the canonical schema",
+)
+
 import asyncio
 import uuid
 import unittest

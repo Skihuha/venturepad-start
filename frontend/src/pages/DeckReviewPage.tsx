@@ -7,6 +7,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { pythonApiBase } from "@/lib/backend-config";
 import {
   Upload, FileText, Loader2, CheckCircle, XCircle,
   AlertTriangle, ChevronLeft, ChevronRight,
@@ -162,7 +163,7 @@ const BRUTAL_STEPS = [
   },
 ];
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+const API_BASE = pythonApiBase;
 
 // ─── Component ────────────────────────────────────────────────────────────────
 

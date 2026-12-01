@@ -5,6 +5,7 @@
 //   GET  /latency-ping?ai=groq    → same via Groq (the fast model the Render simulation uses)
 // AI tests need a signed-in ADMIN, so nobody else can spend AI credits through it.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { aiChat, AiError } from "../_shared/ai.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -45,28 +46,16 @@ Deno.serve(async (req) => {
     .eq("user_id", user.id).eq("role", "admin").maybeSingle();
   if (!adminRow) return json({ error: "Admins only" }, 403);
 
-  let endpoint: string, key: string | undefined, model: string;
-  if (ai === "groq") {
-    endpoint = "https://api.groq.com/openai/v1/chat/completions";
-    key = Deno.env.get("GROQ_API_KEY");
-    model = url.searchParams.get("model") || "openai/gpt-oss-20b";
-  } else {
-    endpoint = "https://ai.gateway.lovable.dev/v1/chat/completions";
-    key = Deno.env.get("LOVABLE_API_KEY");
-    model = url.searchParams.get("model") || "google/gemini-2.5-flash";
+  try {
+    const r = await aiChat(PROMPT as never, {
+      stream: true, provider: ai, maxTokens: 60, temperature: 0.3,
+      model: url.searchParams.get("model") || (ai === "groq" ? "openai/gpt-oss-20b" : undefined),
+    });
+    // Pass the SSE stream straight through; the page times the first content chunk.
+    return new Response(r.response!.body, {
+      headers: { ...CORS, "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Model": r.model },
+    });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, e instanceof AiError ? e.status : 502);
   }
-  if (!key) return json({ error: `${ai === "groq" ? "GROQ_API_KEY" : "LOVABLE_API_KEY"} is not set on this project` }, 503);
-
-  const upstream = await fetch(endpoint, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages: PROMPT, stream: true, max_tokens: 60, temperature: 0.3 }),
-  });
-  if (!upstream.ok || !upstream.body) {
-    return json({ error: `AI provider returned ${upstream.status}`, detail: (await upstream.text()).slice(0, 300) }, 502);
-  }
-  // Pass the SSE stream straight through; the page times the first content chunk.
-  return new Response(upstream.body, {
-    headers: { ...CORS, "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Model": model },
-  });
 });

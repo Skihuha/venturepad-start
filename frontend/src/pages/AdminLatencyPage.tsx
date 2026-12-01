@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { supabase, supabaseUrl, supabaseAnonKey } from "@/lib/supabase";
+import { backend, functionRegionHeaders } from "@/lib/backend-config";
 import { bust, sample, summarize, timeToFirstToken, verdict, type Stats, type Verdict } from "@/lib/latency";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ export default function AdminLatencyPage() {
   }, [inputs]);
 
   const fnUrl = `${supabaseUrl}/functions/v1/latency-ping`;
-  const baseHeaders = { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` };
+  const baseHeaders = { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}`, ...functionRegionHeaders() };
 
   const aiTest = (provider: "lovable" | "groq") => async (): Promise<Stats> => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -62,7 +63,7 @@ export default function AdminLatencyPage() {
       const t0 = performance.now();
       try {
         const res = await fetch(bust(`${fnUrl}?ai=${provider}`), {
-          headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${session.access_token}` },
+          headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${session.access_token}`, ...functionRegionHeaders() },
         });
         const r = await timeToFirstToken(res, t0);
         times.push(r.ms);
@@ -78,7 +79,7 @@ export default function AdminLatencyPage() {
   const tests: TestDef[] = useMemo(() => {
     const list: TestDef[] = [
       {
-        id: "cloud-net", group: "Lovable Cloud (current backend)", label: "Network round trip", target: 250,
+        id: "cloud-net", group: `Current backend: ${backend.label}`, label: "Network round trip", target: 250,
         why: "Pure distance to the project: a tiny request to the auth server.",
         run: () => sample(7, async () => {
           const r = await fetch(bust(`${supabaseUrl}/auth/v1/health`), { headers: { apikey: supabaseAnonKey } });
@@ -86,7 +87,7 @@ export default function AdminLatencyPage() {
         }),
       },
       {
-        id: "cloud-db", group: "Lovable Cloud (current backend)", label: "Database read", target: 300,
+        id: "cloud-db", group: `Current backend: ${backend.label}`, label: "Database read", target: 300,
         why: "One small query through the API, like most page data.",
         run: () => sample(7, async () => {
           const { error } = await supabase.from("profiles").select("id").limit(1);
@@ -141,7 +142,7 @@ export default function AdminLatencyPage() {
         },
       },
       {
-        id: "ai-lovable", group: "AI first word (streamed)", label: "Lovable AI gateway (Gemini Flash)", target: 1500,
+        id: "ai-lovable", group: "AI first word (streamed)", label: "Lovable AI gateway (Gemini Flash; Lovable Cloud only)", target: 1500,
         why: "Time until the first words of a reply appear. Admin only; costs a few tokens.",
         run: aiTest("lovable"),
       },

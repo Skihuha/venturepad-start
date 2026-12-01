@@ -1,26 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
+import { backend } from '@/lib/backend-config';
 
-// ── Single backend: Lovable Cloud ────────────────────────────────────────────
-// Every build must talk to the SAME Supabase project as Lovable's Google sign-in
-// broker (supabase/config.toml → project bnqlbdlvxrhqebdmtrsp). A previous
-// fallback pointed at the old Python backend's project (eeojaflz…), so any build
-// without env vars signed users in against a different database than the one
-// Google tokens were issued for. The fallback values below are the Lovable Cloud
-// project's public URL and publishable key (safe to ship in browser code).
-const LOVABLE_CLOUD_URL = 'https://bnqlbdlvxrhqebdmtrsp.supabase.co';
-const LOVABLE_CLOUD_PUBLISHABLE_KEY = 'sb_publishable_AjVgzkPGS9ivLuM79g4Jsw_gGr3lsYb';
-
-const envUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const envKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
-
-if (!envUrl || !envKey) {
-  console.warn('[supabase] VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY not set — using the Lovable Cloud defaults.');
-} else if (!envUrl.includes('bnqlbdlvxrhqebdmtrsp')) {
-  console.warn(`[supabase] VITE_SUPABASE_URL points at ${envUrl}, not the Lovable Cloud project. Google sign-in will not work against another project.`);
-}
-
-export const supabaseUrl = envUrl || LOVABLE_CLOUD_URL;
-export const supabaseAnonKey = envKey || LOVABLE_CLOUD_PUBLISHABLE_KEY;
+// ── Single backend ───────────────────────────────────────────────────────────
+// The project is chosen in lib/backend-config.ts (default: our own Supabase
+// project). Lovable-injected VITE_SUPABASE_* values are deliberately ignored:
+// they point at Lovable Cloud, and builds without them previously fell back to a
+// third project, so users could sign in against a different database depending on
+// how the site was built.
+export const supabaseUrl = backend.supabaseUrl;
+export const supabaseAnonKey = backend.publishableKey;
 
 export const isSupabaseConfigured = true;
 

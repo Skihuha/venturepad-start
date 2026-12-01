@@ -6,7 +6,8 @@ import { matchCloudRoute } from "@/lib/cloud-routes";
 
 import type { ApiError } from "@/types/api";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
+import { pythonApiBase } from "@/lib/backend-config";
+const API_BASE_URL = pythonApiBase;
 
 // Default timeout for every API call (milliseconds).
 // AI responses from the backend can take 15-25s on cold starts.

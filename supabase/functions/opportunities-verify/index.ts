@@ -1,5 +1,5 @@
 // ── opportunities-verify ────────────────────────────────────────────────────
-// Daily job (call with the Lovable cron secret). Keeps the Opportunities feed honest:
+// Daily job (call with CRON_SECRET, or LOVABLE_CRON_SECRET on Lovable Cloud). Keeps the Opportunities feed honest:
 //   1. closes items whose deadline has passed          (rule R6)
 //   2. opens 'upcoming' items whose opens_at has arrived
 //   3. link-checks every open/upcoming application URL  (rule R5)
@@ -8,7 +8,7 @@
 //      - anything else / timeout    -> failure; 2 in a row -> status needs_review (hidden)
 //   4. returns a summary, including rolling items not re-confirmed in 90 days
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 
 const INCONCLUSIVE = new Set([401, 403, 405, 429, 503]);
 
@@ -34,7 +34,7 @@ async function checkLink(url: string): Promise<{ status: number | null; ok: bool
 }
 
 Deno.serve(async (req) => {
-  const denied = authenticateCronRequest(req);
+  const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {

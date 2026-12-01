@@ -1,4 +1,5 @@
 import { cloudMe } from "@/lib/cloud-me";
+import { pythonApiBase } from "@/lib/backend-config";
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
@@ -165,7 +166,7 @@ function GlobalTracking() {
 
 const App = () => {
   useEffect(() => {
-    const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+    const API_BASE = pythonApiBase;
 
     // Hydrates the auth store from a Supabase session.
     // Tries to get the authoritative role from our backend /auth/me endpoint.

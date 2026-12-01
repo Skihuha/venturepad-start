@@ -300,3 +300,51 @@ These still call the Python API: simulation, deck review/build, voice/video anal
 - Put Render in the same region.
 - Keep the simulation on Groq + streaming.
 - Move a feature off Render only if the test shows it's at least as fast.
+
+---
+
+## 11. Move to our own Supabase project (done 2026-12-01)
+
+**Finding:** the live site (`venture-prep-start.lovable.app`) was never on Lovable Cloud. Its build fell back to the old project **vprep** (`eeojaflz…`, eu-west-1), so that project held the real users and data. That also explains the Google login failures: Lovable's broker issues Lovable Cloud sessions.
+
+**New backend: VentureprepStart (`bujqxjqwhrisugtipdfn`, eu-west-1).** Everything below was applied through the Management API, and each migration is recorded in `supabase_migrations.schema_migrations`:
+- **Schema:**
+  - all `supabase/migrations`;
+  - `login_history` and the `vault` bucket;
+  - 27 app tables from vprep, recreated from vprep's own catalog with **owner-scoped RLS** (`20261201091000_legacy_app_tables.sql`).
+- **Security fix:** vprep let the public anon key read and modify every founder's Founder DNA, simulations, advisor messages and pitch reports. The new policies restrict each row to its owner (directly, via `founder_profiles` / `advisor_profiles`, or via the advisor request) plus admins. Anonymous Founder DNA sessions stay reachable for 24 h.
+- **Data copied from vprep:**
+  - 54 auth users + 55 identities, with the same IDs and password hashes, so nobody re-registers;
+  - roles restored from `public.users`: 3 admin, 3 advisor, 5 investor, 43 founder;
+  - all 27 app tables (1,033 prompts, 483 Founder DNA answers, 42 founder profiles, 27 simulations, …);
+  - 860 articles, 62 events, 515 investor listings;
+  - 505 companies and 341 deals merged into the new model.
+- **Totals now:**
+  - 1,925 investors;
+  - 527 companies;
+  - 390 deals, of which 334 are published (news-scraped deals with sources are published; pending and rejected keep their status);
+  - 274 legacy grant/accelerator listings held for admin review.
+- **Edge Functions:** `vee-chat`, `latency-ping` and `opportunities-verify` are deployed. AI goes through `_shared/ai.ts` (Groq if `GROQ_API_KEY` is set, otherwise the Lovable gateway), and calls are pinned to eu-west-1 next to the DB: function → DB went from 350–860 ms to about 60 ms.
+- **Scheduling:** pg_cron runs `opportunities-verify` daily at 04:17 UTC, using Vault secrets. The first run checked 8 links: 7 OK, 1 bot-walled (inconclusive).
+- **Auth:**
+  - site URL is the Lovable domain;
+  - redirects allow the live site, Lovable previews and localhost;
+  - Google is enabled.
+- **Frontend:** `lib/backend-config.ts` is the single switch. The default is the own project; `VITE_BACKEND=lovable-cloud` rolls back. Google sign-in uses Supabase OAuth, and the Python API points to Render.
+- **CI/CD:**
+  - `ci.yml` was invalid (`secrets` used in a job-level `if`), which is why every run "failed" with no jobs. It's fixed and actionlint-clean;
+  - the frontend job no longer needs a lockfile and now runs the unit tests;
+  - DB-dependent canonical-schema tests are opt-in (`RUN_DB_TESTS=1`);
+  - `supabase-deploy.yml` applies migrations and deploys functions on merges to `main`.
+
+**Remaining (owner actions):**
+1. Supabase → Edge Functions → Secrets: add `GROQ_API_KEY`. Vee answers "not configured" until it's set.
+2. Supabase → Authentication → SMTP: add Resend. The built-in mailer only sends 2 emails/hour.
+3. Merge to `main`, then **Publish** in Lovable. Users sign in once more, to the same accounts.
+4. Render cut-over:
+   - point `ventureprep-v` at this repo (`backend/`);
+   - set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` and `DATABASE_URL` to the new project;
+   - move to a paid instance when budget allows.
+5. GitHub secrets for auto-deploy: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, plus `RENDER_SERVICE_ID` / `RENDER_API_KEY`.
+6. Copy the 12 files in vprep's `ventureprep-uploads` bucket (needs both projects' service keys).
+7. Keep vprep running until the new setup is verified, then pause it.

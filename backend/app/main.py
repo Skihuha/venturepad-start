@@ -237,12 +237,14 @@ ALLOWED_ORIGINS = [
 # through FRONTEND_URL / ALLOWED_ORIGINS above as before.
 import re as _re
 _VERCEL_ORIGIN_REGEX = _re.compile(r"^https://[a-zA-Z0-9-]+\.vercel\.app$")
+# Lovable: published site (venture-prep-start.lovable.app) and its preview URLs.
+_LOVABLE_ORIGIN_REGEX = _re.compile(r"^https://[a-zA-Z0-9-]+\.(lovable\.app|lovableproject\.com)$")
 
 
 def _origin_allowed(origin: str | None) -> bool:
     if not origin:
         return False
-    return origin in ALLOWED_ORIGINS or bool(_VERCEL_ORIGIN_REGEX.match(origin))
+    return origin in ALLOWED_ORIGINS or bool(_VERCEL_ORIGIN_REGEX.match(origin)) or bool(_LOVABLE_ORIGIN_REGEX.match(origin))
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
@@ -316,7 +318,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_origin_regex=_VERCEL_ORIGIN_REGEX.pattern,
+    allow_origin_regex=f"(?:{_VERCEL_ORIGIN_REGEX.pattern})|(?:{_LOVABLE_ORIGIN_REGEX.pattern})",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

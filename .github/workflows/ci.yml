@@ -58,11 +58,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
 
+      # frontend/ has no lockfile of its own (Lovable manages deps via the root
+      # bun.lock), so `npm ci` can't run here; a plain install matches local dev.
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Type check
         # Non-blocking for now: 17 pre-existing errors (framer-motion/recharts
@@ -71,6 +71,13 @@ jobs:
         # build on them would just teach everyone to ignore red CI. Still
         # runs and reports on every push so the count is visible.
         run: npx tsc --noEmit -p tsconfig.app.json || true
+
+      - name: Unit tests
+        # vitest isn't in package.json (kept out to leave Lovable's lockfile alone),
+        # so install the pinned test runner just for this step.
+        run: |
+          npm install --no-save --no-audit --no-fund vitest@3.2.4 @vitejs/plugin-react-swc@3.11.0
+          npx vitest run
 
       - name: Build (this is what actually has to succeed for deploys to work)
         run: npm run build
@@ -84,25 +91,43 @@ jobs:
   # commit can no longer reach production through this path.
   deploy-backend:
     needs: backend
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.RENDER_SERVICE_ID != ''
+    # `secrets` can't be used in a job-level `if:` (GitHub rejects the whole
+    # workflow file, which is why CI showed "failed" with no jobs). The secret
+    # check now happens in the first step instead.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    env:
+      RENDER_SERVICE_ID: $RENDER_SERVICE_ID
+      RENDER_API_KEY: $RENDER_API_KEY
     steps:
+      - name: Check Render secrets
+        id: check
+        run: |
+          if [ -z "$RENDER_SERVICE_ID" ] || [ -z "$RENDER_API_KEY" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::RENDER_SERVICE_ID / RENDER_API_KEY not set — skipping backend deploy."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Trigger Render deploy
         id: trigger
+        if: steps.check.outputs.ready == 'true'
         run: |
-          RESPONSE=$(curl -s -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID }}/deploys" \
-            -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+          RESPONSE=$(curl -s -X POST "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
+            -H "Authorization: Bearer $RENDER_API_KEY" \
             -H "Content-Type: application/json")
           echo "$RESPONSE"
           DEPLOY_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
           echo "deploy_id=$DEPLOY_ID" >> "$GITHUB_OUTPUT"
 
       - name: Wait for deploy to finish
+        if: steps.check.outputs.ready == 'true'
         run: |
           DEPLOY_ID="${{ steps.trigger.outputs.deploy_id }}"
           for i in $(seq 1 60); do
-            STATUS=$(curl -s "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID }}/deploys/$DEPLOY_ID" \
-              -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")
+            STATUS=$(curl -s "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID" \
+              -H "Authorization: Bearer $RENDER_API_KEY" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")
             echo "deploy status: $STATUS"
             if [ "$STATUS" = "live" ]; then
               exit 0
@@ -117,6 +142,7 @@ jobs:
           exit 1
 
       - name: Smoke test — confirm the deployed instance actually responds
+        if: steps.check.outputs.ready == 'true'
         run: |
           for i in $(seq 1 10); do
             CODE=$(curl -s -o /dev/null -w "%{http_code}" https://ventureprep-v.onrender.com/health)

@@ -8,8 +8,10 @@
 //   history follows the account rather than the browser.
 // - Grounds answers in the user's profile plus live opportunities and active
 //   investors from the database, so Vee doesn't invent programmes.
-// - Calls the LLM through the Lovable AI gateway (LOVABLE_API_KEY stays server-side).
+// - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
+//   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { aiChat, AiError, pickProvider } from "../_shared/ai.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -19,7 +21,6 @@ const CORS = {
 const MAX_MESSAGE_CHARS = 2000;
 const HOURLY_LIMIT = 30;
 const HISTORY_WINDOW = 20;
-const MODEL = Deno.env.get("VEE_MODEL") ?? "google/gemini-2.5-flash";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -52,7 +53,6 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const aiKey = Deno.env.get("LOVABLE_API_KEY");
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   const authHeader = req.headers.get("Authorization") ?? "";
@@ -129,34 +129,20 @@ Deno.serve(async (req) => {
   ].join("\n");
 
   // ── LLM ───────────────────────────────────────────────────────────────────
-  if (!aiKey) return json({ error: "Vee is not configured yet (missing AI key)" }, 503);
+  if (!pickProvider()) return json({ error: "Vee is not configured yet (missing AI key)" }, 503);
   const messages = [
-    { role: "system", content: `${SYSTEM_PROMPT}\n\nCONTEXT\n${context}` },
+    { role: "system" as const, content: `${SYSTEM_PROMPT}\n\nCONTEXT\n${context}` },
     ...history,
-    { role: "user", content: message },
+    { role: "user" as const, content: message },
   ];
   let reply = "";
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 30_000);
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${aiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, messages, temperature: 0.4, max_tokens: 700 }),
-      signal: ctrl.signal,
-    });
-    clearTimeout(timer);
-    if (res.status === 429) return json({ error: "Vee is busy right now — try again in a minute.", code: "rate_limited" }, 429);
-    if (res.status === 402) return json({ error: "Vee's AI credits are used up. The team has been notified.", code: "ai_credits" }, 503);
-    if (!res.ok) {
-      console.error("AI gateway error", res.status, await res.text());
-      return json({ error: "Vee couldn't answer right now." }, 502);
-    }
-    const data = await res.json();
-    reply = String(data?.choices?.[0]?.message?.content ?? "").trim();
+    const r = await aiChat(messages, { model: Deno.env.get("VEE_MODEL") || undefined, maxTokens: 700, temperature: 0.4 });
+    reply = r.text ?? "";
   } catch (e) {
-    console.error("AI gateway call failed", e);
-    return json({ error: "Vee took too long to answer — please try again." }, 504);
+    const status = e instanceof AiError ? e.status : 502;
+    const code = status === 429 ? "rate_limited" : undefined;
+    return json({ error: e instanceof Error ? e.message : "Vee couldn't answer right now.", code }, status);
   }
   if (!reply) return json({ error: "Vee returned an empty answer — please try again." }, 502);
 
@@ -173,7 +159,8 @@ Deno.serve(async (req) => {
   return json({ reply: clean, escalate_whatsapp: escalate, conversation_id: conversationId });
 });
 
-async function countryToIso(admin: ReturnType<typeof createClient>, country?: string | null): Promise<string | null> {
+// deno-lint-ignore no-explicit-any
+async function countryToIso(admin: any, country?: string | null): Promise<string | null> {
   if (!country) return null;
   const { data } = await admin.rpc("country_to_iso2", { _name: country });
   return typeof data === "string" && /^[A-Z]{2}$/.test(data) ? data : null;
