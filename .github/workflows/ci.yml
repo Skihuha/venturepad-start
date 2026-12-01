@@ -60,9 +60,13 @@ jobs:
           node-version: "20"
 
       # frontend/ has no lockfile of its own (Lovable manages deps via the root
-      # bun.lock), so `npm ci` can't run here; a plain install matches local dev.
+      # bun.lock). The root package-lock.json was generated on Windows and makes
+      # Linux resolve Vite 8 without its native binding (npm/cli#4828), so CI
+      # resolves fresh from package.json instead. The repo's lockfile is untouched.
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: |
+          rm -f ../package-lock.json
+          npm install --no-audit --no-fund
 
       - name: Type check
         # Non-blocking for now: 17 pre-existing errors (framer-motion/recharts
@@ -76,7 +80,8 @@ jobs:
         # vitest isn't in package.json (kept out to leave Lovable's lockfile alone),
         # so install the pinned test runner just for this step.
         run: |
-          npm install --no-save --no-audit --no-fund vitest@3.2.4 @vitejs/plugin-react-swc@3.11.0
+          # jsdom goes in the same install so it's hoisted next to vitest (npm workspaces).
+          npm install --no-save --no-audit --no-fund vitest@3.2.4 @vitejs/plugin-react-swc@3.11.0 jsdom@29.0.1
           npx vitest run
 
       - name: Build (this is what actually has to succeed for deploys to work)
@@ -97,8 +102,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
-      RENDER_SERVICE_ID: $RENDER_SERVICE_ID
-      RENDER_API_KEY: $RENDER_API_KEY
+      RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
     steps:
       - name: Check Render secrets
         id: check
