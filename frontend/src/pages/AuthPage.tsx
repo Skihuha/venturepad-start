@@ -435,13 +435,8 @@ export default function AuthPage() {
       });
       if (error) throw error;
 
-      // ── Fire welcome + verification emails via our API ────────────────────
-      const base = pythonApiBase;
-      fetch(`${base}/auth/send-verification`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: data.email, full_name: data.full_name, role: data.role }),
-      }).catch(() => {/* non-blocking */});
+      // Confirmation email: sent by Supabase Auth itself (Resend SMTP).
+      // Welcome email: sent once on first sign-in (lib/welcome-email.ts).
 
       if (data.role === "advisor") {
         const token = authData.session?.access_token;
@@ -473,7 +468,7 @@ export default function AuthPage() {
         if (authData?.session?.access_token) {
           const refCode = searchParams.get("ref");
           if (refCode) {
-            fetch(`${base}/referrals/apply`, {
+            fetch(`${pythonApiBase}/referrals/apply`, {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${authData.session.access_token}` },
               body: JSON.stringify({ code: refCode }),

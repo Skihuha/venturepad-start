@@ -22,6 +22,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
 import { recordLoginHistoryOnce } from "@/lib/login-history";
+import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 import { useAuthStore } from "@/stores/auth-store";
 
 export default function AuthCallbackPage() {
@@ -202,6 +203,7 @@ export default function AuthCallbackPage() {
       if (started || done) return;
       started = true;
       recordLoginHistoryOnce(session);
+      sendWelcomeEmailOnce(session.user?.id);
       apiClient.setTokenProvider(() => session.access_token);
 
       if (await applyPendingDataThenFinish(session)) return;

@@ -1,0 +1,24 @@
+// Sends the branded welcome email once per account, on the first sign-in.
+// The send-email Edge Function only ever emails the signed-in user's own address
+// and records it in email_log, so repeat calls are harmless; the local flag just
+// avoids a network call on every sign-in.
+import { supabase } from "@/lib/supabase";
+import { backend, functionRegionHeaders } from "@/lib/backend-config";
+
+const sentKey = (userId: string) => `vp_welcome_sent:${userId}`;
+
+export function sendWelcomeEmailOnce(userId: string | undefined | null): void {
+  if (!userId || backend.id !== "own" || typeof window === "undefined") return;
+  try {
+    if (localStorage.getItem(sentKey(userId))) return;
+  } catch { /* storage blocked: the server still de-duplicates */ }
+  void supabase.functions
+    .invoke("send-email", { headers: functionRegionHeaders(), body: { template: "welcome" } })
+    .then(({ data, error }) => {
+      if (error) return; // try again on a later sign-in
+      if (data?.ok) {
+        try { localStorage.setItem(sentKey(userId), "1"); } catch { /* ignore */ }
+      }
+    })
+    .catch(() => {});
+}

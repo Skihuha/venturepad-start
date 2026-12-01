@@ -6,6 +6,7 @@
 // AI tests need a signed-in ADMIN, so nobody else can spend AI credits through it.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChat, AiError } from "../_shared/ai.ts";
+import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -37,14 +38,16 @@ Deno.serve(async (req) => {
     return json({ ok: true, region: Deno.env.get("SB_REGION") ?? null, db_ms: dbMs, at: new Date().toISOString() });
   }
 
-  // ── AI first-token test: admins only ──────────────────────────────────────
-  const auth = req.headers.get("Authorization") ?? "";
-  const userClient = createClient(supaUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
-  const { data: { user } } = await userClient.auth.getUser();
-  if (!user) return json({ error: "Sign in as an admin" }, 401);
-  const { data: adminRow } = await admin.from("user_roles").select("role")
-    .eq("user_id", user.id).eq("role", "admin").maybeSingle();
-  if (!adminRow) return json({ error: "Admins only" }, 403);
+  // ── AI first-token test: admins, or internal ops with the cron secret ─────
+  if (authenticateScheduledRequest(req) !== null) {
+    const auth = req.headers.get("Authorization") ?? "";
+    const userClient = createClient(supaUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+    const { data: { user } } = await userClient.auth.getUser();
+    if (!user) return json({ error: "Sign in as an admin" }, 401);
+    const { data: adminRow } = await admin.from("user_roles").select("role")
+      .eq("user_id", user.id).eq("role", "admin").maybeSingle();
+    if (!adminRow) return json({ error: "Admins only" }, 403);
+  }
 
   try {
     const r = await aiChat(PROMPT as never, {

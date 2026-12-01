@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { recordLoginHistoryOnce } from "@/lib/login-history";
+import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { useAnalytics } from "@/hooks/use-analytics";
@@ -326,7 +327,7 @@ const App = () => {
         queryClient.clear();
         useAuthStore.getState().logout();
       } else if (session?.access_token) {
-        if (event === "SIGNED_IN") recordLoginHistoryOnce(session);
+        if (event === "SIGNED_IN") { recordLoginHistoryOnce(session); sendWelcomeEmailOnce(session.user?.id); }
         // Covers: INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED
         hydrateUser(session);
       } else if (event !== "INITIAL_SESSION") {
