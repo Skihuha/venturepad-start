@@ -27,56 +27,48 @@ export interface InvestorApplicationData {
   target_business_models: string[];
 }
 
-function apiBase(): string {
-  return (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
-}
+import { apiClient } from "@/lib/api-client";
 
-export async function submitAdvisorApplication(token: string, data: AdvisorApplicationData): Promise<boolean> {
+// Both submit through apiClient → Lovable Cloud route → public.role_applications.
+// `token` is kept in the signature for existing callers; the Supabase session
+// already carries the user's identity.
+
+export async function submitAdvisorApplication(_token: string, data: AdvisorApplicationData): Promise<boolean> {
   try {
-    const res = await fetch(`${apiBase()}/advisor/apply`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        full_name: data.full_name,
-        bio: data.bio,
-        linkedin_url: data.linkedin_url,
-        portfolio_url: data.portfolio_url || undefined,
-        expertise_areas: data.expertise_areas,
-        sector_focus: [] as string[],
-        years_experience: data.years_experience,
-        geography: data.geography,
-        why_join: data.why_join || undefined,
-      }),
+    await apiClient.post("/advisor/apply", {
+      full_name: data.full_name,
+      bio: data.bio,
+      linkedin_url: data.linkedin_url,
+      portfolio_url: data.portfolio_url || undefined,
+      expertise_areas: data.expertise_areas,
+      sector_focus: [] as string[],
+      years_experience: data.years_experience,
+      geography: data.geography,
+      why_join: data.why_join || undefined,
     });
-    return res.ok;
+    return true;
   } catch (err) {
     console.warn("Advisor application submission error:", err);
     return false;
   }
 }
 
-export async function submitInvestorApplication(token: string, data: InvestorApplicationData): Promise<{ ok: boolean; autoVerified?: boolean }> {
+export async function submitInvestorApplication(_token: string, data: InvestorApplicationData): Promise<{ ok: boolean; autoVerified?: boolean }> {
   try {
-    const res = await fetch(`${apiBase()}/investor/apply`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        full_name: data.full_name,
-        firm_name: data.firm_name || undefined,
-        title: data.title || undefined,
-        investor_type: data.investor_type || undefined,
-        linkedin_url: data.linkedin_url || undefined,
-        check_size_min_usd: data.check_size_min_usd ? Number(data.check_size_min_usd) : undefined,
-        check_size_max_usd: data.check_size_max_usd ? Number(data.check_size_max_usd) : undefined,
-        target_sectors: data.target_sectors,
-        target_stages: data.target_stages,
-        target_geographies: data.target_geographies,
-        target_business_models: data.target_business_models,
-      }),
+    const body = await apiClient.post<{ auto_verified?: boolean }>("/investor/apply", {
+      full_name: data.full_name,
+      firm_name: data.firm_name || undefined,
+      title: data.title || undefined,
+      investor_type: data.investor_type || undefined,
+      linkedin_url: data.linkedin_url || undefined,
+      check_size_min_usd: data.check_size_min_usd ? Number(data.check_size_min_usd) : undefined,
+      check_size_max_usd: data.check_size_max_usd ? Number(data.check_size_max_usd) : undefined,
+      target_sectors: data.target_sectors,
+      target_stages: data.target_stages,
+      target_geographies: data.target_geographies,
+      target_business_models: data.target_business_models,
     });
-    if (!res.ok) return { ok: false };
-    const body = await res.json();
-    return { ok: true, autoVerified: !!body.auto_verified };
+    return { ok: true, autoVerified: !!body?.auto_verified };
   } catch (err) {
     console.warn("Investor application submission error:", err);
     return { ok: false };

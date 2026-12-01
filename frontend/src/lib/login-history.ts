@@ -48,7 +48,7 @@ export function recordLoginHistoryOnce(session: import("@supabase/supabase-js").
   queuedLoginKeys.add(sessionKey);
 
   window.setTimeout(() => {
-    void supabase.from("login_history").insert(record).then(({ error }) => {
+    void Promise.resolve(supabase.from("login_history").insert(record)).then(({ error }) => {
       if (error) {
         queuedLoginKeys.delete(sessionKey);
         try {

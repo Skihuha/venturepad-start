@@ -107,48 +107,56 @@ export default function AuthCallbackPage() {
       }
     };
 
+    // The role ALWAYS comes from the database (/auth/me → public.user_roles).
+    // user_metadata.role is editable by the user, so it is never used for the
+    // role — if the lookup keeps failing we fall back to the least-privileged
+    // role ("founder"), not to whatever the metadata claims.
     const resolveAuthoritativeRole = async (
-      fallback: string,
       token: string,
       sessionUser?: import("@supabase/supabase-js").User
     ): Promise<string> => {
       apiClient.setTokenProvider(() => token);
-      try {
+      let me: any = null;
+      for (const delayMs of [0, 1000, 2500]) {
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
         const resp = await cloudMe(4000);
         if (resp.ok) {
-          const me = await resp.json();
-          const current = useAuthStore.getState().user;
-          useAuthStore.getState().setUser({
-            id: me.id || sessionUser?.id || current?.id || "",
-            email: me.email || sessionUser?.email || current?.email || "",
-            full_name: me.full_name || sessionUser?.user_metadata?.full_name || sessionUser?.user_metadata?.name || current?.full_name || "",
-            role: me.role || fallback,
-            avatar_url: me.avatar_url ?? current?.avatar_url ?? null,
-            created_at: me.created_at || sessionUser?.created_at || current?.created_at || "",
-            founder_type: me.founder_type || current?.founder_type || "for_profit",
-            sector: me.sector || current?.sector || "",
-            stage: me.stage || current?.stage || "",
-            country: me.country || current?.country || "",
-          }, token, true);
-          return me.role || fallback;
+          me = await resp.json();
+          break;
         }
-      } catch {
-        // Backend unreachable — fall back to the metadata-derived role.
       }
       const current = useAuthStore.getState().user;
+      const role = me?.role || "founder";
       useAuthStore.getState().setUser({
-        id: sessionUser?.id || current?.id || "",
-        email: sessionUser?.email || current?.email || "",
-        full_name: sessionUser?.user_metadata?.full_name || sessionUser?.user_metadata?.name || current?.full_name || "",
-        role: current?.role || fallback,
-        avatar_url: current?.avatar_url ?? null,
-        created_at: sessionUser?.created_at || current?.created_at || "",
-        founder_type: sessionUser?.user_metadata?.founder_type || current?.founder_type || "for_profit",
-        sector: sessionUser?.user_metadata?.sector || current?.sector || "",
-        stage: sessionUser?.user_metadata?.stage || current?.stage || "",
-        country: sessionUser?.user_metadata?.country || current?.country || "",
+        id: me?.id || sessionUser?.id || current?.id || "",
+        email: me?.email || sessionUser?.email || current?.email || "",
+        full_name: me?.full_name || sessionUser?.user_metadata?.full_name || sessionUser?.user_metadata?.name || current?.full_name || "",
+        role,
+        avatar_url: me?.avatar_url ?? current?.avatar_url ?? null,
+        created_at: me?.created_at || sessionUser?.created_at || current?.created_at || "",
+        founder_type: me?.founder_type || current?.founder_type || "for_profit",
+        sector: me?.sector || current?.sector || "",
+        stage: me?.stage || current?.stage || "",
+        country: me?.country || current?.country || "",
       }, token, true);
-      return fallback;
+      return role;
+    };
+
+    // Google sign-up: the account row was created before we could tell Supabase
+    // which role was picked, so it was stored as "founder". claim_signup_role
+    // fixes that once, server-side, for brand-new accounts only.
+    const claimRole = async (role: string) => {
+      if (role !== "founder" && role !== "advisor" && role !== "investor") return;
+      try {
+        const { error } = await withTimeout(
+          Promise.resolve(supabase.rpc("claim_signup_role", { p_role: role })),
+          6000,
+          "claimRole",
+        );
+        if (error) console.warn("[auth] claim_signup_role failed:", error.message);
+      } catch (err) {
+        console.warn("[auth] claim_signup_role failed:", err);
+      }
     };
 
     const applyPendingDataThenFinish = async (session: import("@supabase/supabase-js").Session): Promise<boolean> => {
@@ -173,15 +181,16 @@ export default function AuthCallbackPage() {
         const token = freshSession?.access_token || session.access_token;
         const activeUser = freshSession?.user || session.user;
         const role = fullData.role || "founder";
+        await claimRole(role);
 
         if (role === "advisor") {
           const applied = await submitAdvisorApplication(token, fullData);
-          finish(await resolveAuthoritativeRole("advisor", token, activeUser), applied);
+          finish(await resolveAuthoritativeRole(token, activeUser), applied);
         } else if (role === "investor") {
           const result = await submitInvestorApplication(token, fullData);
-          finish(await resolveAuthoritativeRole("investor", token, activeUser), result.ok);
+          finish(await resolveAuthoritativeRole(token, activeUser), result.ok);
         } else {
-          finish(await resolveAuthoritativeRole("founder", token, activeUser), true);
+          finish(await resolveAuthoritativeRole(token, activeUser), true);
         }
         return true;
       } catch {
@@ -198,24 +207,13 @@ export default function AuthCallbackPage() {
       if (await applyPendingDataThenFinish(session)) return;
 
       const pendingRole = sessionStorage.getItem("vp_pending_oauth_role");
-      const token = session.access_token;
-      if (pendingRole && (pendingRole === "founder" || pendingRole === "advisor" || pendingRole === "investor")) {
+      if (pendingRole) {
         sessionStorage.removeItem("vp_pending_oauth_role");
-        try {
-          const { data, error } = await withTimeout(
-            supabase.auth.updateUser({ data: { role: pendingRole } }),
-            5000,
-            "updateUserRole"
-          );
-          if (!error && data.user) {
-            finish(await resolveAuthoritativeRole(data.user.user_metadata?.role || pendingRole, token, data.user));
-            return;
-          }
-        } catch {
-          // fall through — worst case the account provisions as founder
-        }
+        await claimRole(pendingRole);
+        // Keep metadata in sync for display only (never used for authorization).
+        withTimeout(supabase.auth.updateUser({ data: { role: pendingRole } }), 5000, "updateUserRole").catch(() => {});
       }
-      finish(await resolveAuthoritativeRole(session.user.user_metadata?.role || "founder", token, session.user));
+      finish(await resolveAuthoritativeRole(session.access_token, session.user));
     };
 
     // Check for an error in the URL hash (e.g. user denied Google access)
@@ -303,6 +301,13 @@ export default function AuthCallbackPage() {
           } catch (err) {
             fail(err instanceof Error ? err.message : "Google sign-in could not be completed. Please try again.");
           }
+        } else {
+          // No code, no tokens, no session: usually a reload of this page or an
+          // expired link. Give onAuthStateChange a few seconds, then say so
+          // instead of spinning for the full 20 s.
+          setTimeout(() => {
+            if (!started) fail("This sign-in link has expired or was already used. Please sign in again.");
+          }, 4000);
         }
       }).catch((err) => {
         fail(err instanceof Error ? err.message : "Could not restore your sign-in session. Please try again.");

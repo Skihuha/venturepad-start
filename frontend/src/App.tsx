@@ -26,6 +26,7 @@ const DeckPage = lazy(() => import("./pages/DeckPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
+const InvestorProfilePage = lazy(() => import("./pages/InvestorProfilePage"));
 const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
 const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
 const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
@@ -120,6 +121,7 @@ function AppRoutes() {
         <Route path="/investors/company/:id" element={<RedirectToCompanyProfile />} />
         <Route path="/market-intelligence" element={<ProtectedRoute allowedRoles={["founder"]}><MarketIntelligencePage /></ProtectedRoute>} />
         <Route path="/market-intelligence/company/:id" element={<ProtectedRoute allowedRoles={["founder"]}><CompanyProfilePage /></ProtectedRoute>} />
+        <Route path="/market-intelligence/investor/:slug" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorProfilePage /></ProtectedRoute>} />
         {/* Grants/Accelerators/Open Investor Calls -- split out of Market Intelligence
             so that page stays pure market data. */}
         <Route path="/opportunities" element={<ProtectedRoute allowedRoles={["founder"]}><OpportunitiesPage /></ProtectedRoute>} />
@@ -204,7 +206,9 @@ const App = () => {
         const metaUser = {
           id: session.user.id,
           email: session.user.email || "",
-          role: session.user.user_metadata?.role || "founder",
+          // Optimistic guess is ALWAYS the least-privileged role. user_metadata is
+          // user-editable; the real role arrives from /auth/me (user_roles).
+          role: "founder",
           full_name: session.user.user_metadata?.full_name || "New User",
           founder_type: session.user.user_metadata?.founder_type || "for_profit",
           sector: session.user.user_metadata?.sector || "",
@@ -234,7 +238,7 @@ const App = () => {
       const metaUser = {
         id: session.user.id,
         email: session.user.email || "",
-        role: session.user.user_metadata?.role || "founder",
+        role: "founder", // least-privileged guess until /auth/me confirms
         full_name: session.user.user_metadata?.full_name || "New User",
         founder_type: session.user.user_metadata?.founder_type || "for_profit",
         sector: session.user.user_metadata?.sector || "",
@@ -270,10 +274,12 @@ const App = () => {
       // Then upgrade with authoritative DB role (auto-provisions user if new).
       // Hard 5-second timeout so a slow/down backend never hangs the UI.
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        const resp = await cloudMe();
-        clearTimeout(timer);
+        let resp = await cloudMe();
+        for (const delayMs of [1000, 2500]) {
+          if (resp.ok) break;
+          await new Promise((r) => setTimeout(r, delayMs));
+          resp = await cloudMe();
+        }
         if (resp.ok) {
           const me = await resp.json();
           useAuthStore.getState().setUser({
@@ -282,9 +288,9 @@ const App = () => {
             full_name: me.full_name || metaUser.full_name,
           } as any, token, true);
         } else if (!useAuthStore.getState().roleConfirmed) {
-          // Backend responded but not OK (e.g. transient 5xx). Only fall back
-          // to the metadata guess if nothing has confirmed a role yet — one
-          // of the concurrent calls above may already have succeeded.
+          // Role lookup kept failing. Fall back to the least-privileged role
+          // ("founder"), never to user_metadata — unless another concurrent
+          // call has already confirmed the real role.
           useAuthStore.getState().setUser(metaUser as any, token, true);
         }
       } catch {

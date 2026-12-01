@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/api-client";
-import { supabase } from "@/lib/supabase";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { EXPERTISE_OPTIONS, GEOGRAPHY_OPTIONS, TagSelect } from "./AuthPage";
 
@@ -60,25 +59,17 @@ export default function CompleteAdvisorApplicationPage() {
     }
     setSubmitting(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
-      const res = await fetch(`${base}/advisor/apply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({
-          full_name: fullName,
-          bio,
-          linkedin_url: linkedinUrl,
-          portfolio_url: portfolioUrl || undefined,
-          expertise_areas: expertiseAreas,
-          sector_focus: [],
-          years_experience: yearsExperience,
-          geography,
-          why_join: whyJoin || undefined,
-        }),
+      await apiClient.post("/advisor/apply", {
+        full_name: fullName,
+        bio,
+        linkedin_url: linkedinUrl,
+        portfolio_url: portfolioUrl || undefined,
+        expertise_areas: expertiseAreas,
+        sector_focus: [],
+        years_experience: yearsExperience,
+        geography,
+        why_join: whyJoin || undefined,
       });
-      if (!res.ok) throw new Error("Application submission failed");
       navigate("/advisor/dashboard", { replace: true });
     } catch (err: any) {
       toast({ title: "Couldn't submit application", description: "Please try again.", variant: "destructive" });

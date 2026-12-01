@@ -3,6 +3,12 @@
 // Python API. apiClient checks here first; unmatched paths fall through.
 import { supabase } from "@/lib/supabase";
 import { AGENT0_LEVELS_BY_STAGE } from "@/lib/agent0-data";
+import { askVee, veeGuestAnswer } from "@/lib/vee";
+import {
+  marketIntelDeals, marketIntelCompanies, marketIntelCompanyById, marketIntelInsights, marketIntelMarketSignals,
+  marketIntelMap, investorDirectory, investorProfile, allInvestorsLegacy,
+} from "@/lib/market-intel-cloud";
+import { listOpportunities, reportOpportunity } from "@/lib/opportunities-cloud";
 
 type Params = Record<string, string | number | undefined>;
 type Ctx = { url: URL; m: RegExpMatchArray; body: any };
@@ -45,791 +51,9 @@ async function listEvents() {
   return data ?? [];
 }
 
-// ── Investor directory ───────────────────────────────────────────────────────
-
-/**
- * isDirectApplicationLink:
- * Verifies if a URL leads directly to an application portal or form.
- * Returns false if it is merely a generic root homepage or missing.
- */
-export function isDirectApplicationLink(url: string | null | undefined): boolean {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (!trimmed || trimmed === "#" || trimmed === "/" || trimmed.toLowerCase() === "null") return false;
-
-  try {
-    const parsed = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    const pathname = parsed.pathname.toLowerCase().replace(/\/+$/, "");
-    const full = `${pathname}${parsed.search}`;
-
-    // 1. Recognized form and application portals (Typeform, F6S, Airtable, etc.)
-    const portalDomains = [
-      "airtable.com",
-      "typeform.com",
-      "forms.gle",
-      "docs.google.com",
-      "f6s.com",
-      "submittable.com",
-      "gust.com",
-      "notion.site",
-      "jotform.com",
-      "tally.so",
-      "apply.",
-      "lever.co",
-      "greenhouse.io",
-      "slideroom.com",
-      "smapply.io",
-      "openpitch.com",
-      "globalinnovationchallenge.awardsplatform.com",
-      "tefconnect.net"
-    ];
-    if (portalDomains.some((d) => host.includes(d))) {
-      return full.length > 1 || host.includes("tefconnect") || host === "globalinnovationchallenge.awardsplatform.com";
-    }
-
-    // 2. Reject bare homepages
-    if (!pathname || pathname === "/" || pathname === "/index.html" || pathname === "/home" || pathname === "/about") {
-      return false;
-    }
-
-    // 3. Keywords identifying application endpoints
-    const directKeywords = [
-      "apply",
-      "application",
-      "cohort",
-      "fellowship",
-      "grant",
-      "intake",
-      "register",
-      "submit",
-      "pitch",
-      "form"
-    ];
-    if (directKeywords.some((kw) => pathname.includes(kw) || parsed.search.includes(kw))) {
-      return true;
-    }
-
-    // 4. Multi-level deep path (e.g. /programs/fall-cohort)
-    const segments = pathname.split("/").filter(Boolean);
-    return segments.length >= 2;
-  } catch {
-    return false;
-  }
-}
-
-// Verified opportunities catalog with live, tested direct application portals
-const VERIFIED_OPPORTUNITIES = [
-  // ── Grants & Impact (Equity-Free) ──────────
-  {
-    id: "g1",
-    name: "Tony Elumelu Foundation Entrepreneurship Programme",
-    organization: "Tony Elumelu Foundation",
-    category: "grants",
-    description: "Africa's flagship entrepreneurship initiative offering $5,000 non-refundable, equity-free seed capital, 12 weeks of business training, and lifelong mentor network access.",
-    amount_display: "$5,000 (Equity-Free Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Idea", "Pre-Seed"],
-    sector_focus_json: ["All Sectors", "Fintech", "Agritech", "Healthtech"],
-    geography_focus: ["Pan-Africa", "Kenya", "Nigeria", "Ghana", "South Africa", "Rwanda"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.tonyelumelufoundation.org",
-    application_url: "https://www.tefconnect.net/",
-    eligibility_criteria: "African citizens/residents with businesses under 3 years of operation or viable ideas.",
-    deadline: "2027-03-31",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "g2",
-    name: "USAID Development Innovation Ventures (DIV)",
-    organization: "USAID",
-    category: "grants",
-    description: "Year-round open competition providing tiered grant funding for breakthrough innovations that improve lives in developing markets. Zero equity taken.",
-    amount_display: "$50K – $1.5M (Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Pre-Seed", "Seed", "Series A"],
-    sector_focus_json: ["Healthtech", "Agritech", "Edtech", "Clean Energy", "Fintech"],
-    geography_focus: ["Sub-Saharan Africa", "Global", "Kenya", "Nigeria"],
-    founder_type_focus: ["for_profit", "nonprofit"],
-    website: "https://www.usaid.gov/div",
-    application_url: "https://www.usaid.gov/div/apply",
-    eligibility_criteria: "Rigorous evidence of social impact, cost-effectiveness, and viable pathway to financial scale.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "g3",
-    name: "Africa's Business Heroes (Jack Ma Foundation)",
-    organization: "Jack Ma Foundation",
-    category: "grants",
-    description: "Pan-African grant competition awarding 10 African founders a share of $1.5M in non-dilutive grant funds annually with international media spotlight.",
-    amount_display: "$100K – $300K (Non-Dilutive Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Seed", "Series A"],
-    sector_focus_json: ["All Sectors"],
-    geography_focus: ["Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.africabusinessheroes.org",
-    application_url: "https://www.africabusinessheroes.org/en/register",
-    eligibility_criteria: "African national or direct descendant, legally registered company with 3+ years revenue history.",
-    deadline: "2027-05-15",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "g4",
-    name: "GSMA Innovation Fund for Digital Inclusion",
-    organization: "GSMA",
-    category: "grants",
-    description: "Provides catalytic grants and technical support to tech enterprises leveraging mobile connectivity to benefit underserved communities.",
-    amount_display: "$150K – $350K (Non-Dilutive Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Seed", "Series A"],
-    sector_focus_json: ["Mobile Technology", "Fintech", "Agritech", "Climate"],
-    geography_focus: ["Sub-Saharan Africa", "Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.gsma.com",
-    application_url: "https://www.gsma.com/mobilefordevelopment/innovation-fund/apply/",
-    eligibility_criteria: "Active mobile technology product with verifiable user traction and 50%+ low-income user base.",
-    deadline: "2027-06-30",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "g5",
-    name: "Echoing Green Fellowship",
-    organization: "Echoing Green",
-    category: "grants",
-    description: "Two-year fellowship providing $80,000 non-dilutive seed capital, executive coaching, and global network support for founders tackling systemic inequality.",
-    amount_display: "$80,000 (Non-Dilutive Fellowship)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Idea", "Pre-Seed"],
-    sector_focus_json: ["Climate", "Education", "Healthcare", "Economic Justice"],
-    geography_focus: ["Global", "Pan-Africa"],
-    founder_type_focus: ["for_profit", "nonprofit"],
-    website: "https://echoinggreen.org",
-    application_url: "https://echoinggreen.org/fellowship/apply/",
-    eligibility_criteria: "Primary decision-maker, enterprise in early formulation stage (under 2 years operating history).",
-    deadline: "2027-04-18",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "g6",
-    name: "Shell Foundation Access to Energy Catalyst",
-    organization: "Shell Foundation",
-    category: "grants",
-    description: "Enterprise grants for innovative business models delivering clean energy access and sustainable rural mobility to low-income populations.",
-    amount_display: "$100K – $500K (Catalytic Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Seed", "Series A"],
-    sector_focus_json: ["Clean Energy", "Climate", "Mobility", "Agritech"],
-    geography_focus: ["East Africa", "West Africa", "Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://shellfoundation.org",
-    application_url: "https://shellfoundation.org/partnering-with-us/apply/",
-    eligibility_criteria: "Proven business model reducing carbon emissions or increasing rural purchasing power.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "g7",
-    name: "Mastercard Foundation Fund for Resilience and Prosperity",
-    organization: "Mastercard Foundation",
-    category: "grants",
-    description: "Challenge fund awarding non-dilutive grants and technical assistance to African SMEs creating dignified work in agriculture, climate adaptation, and digital economy.",
-    amount_display: "$500K – $2.5M (Non-Dilutive Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Seed", "Series A"],
-    sector_focus_json: ["Agritech", "Climate", "Fintech", "Edtech"],
-    geography_focus: ["Sub-Saharan Africa", "Kenya", "Nigeria", "Ghana", "Rwanda"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.frp.org",
-    application_url: "https://www.frp.org/apply/",
-    eligibility_criteria: "Registered African SMEs with scalable commercial models and measurable youth employment impact.",
-    deadline: "2027-02-28",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "g8",
-    name: "Villgro Africa Health & Life Sciences Grant",
-    organization: "Villgro Africa",
-    category: "grants",
-    description: "Seed grants and incubation support for early-stage African healthcare, biotech, and medical device startups solving last-mile clinical challenges.",
-    amount_display: "$20K – $100K (Equity-Free Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Idea", "Pre-Seed", "Seed"],
-    sector_focus_json: ["Healthtech", "Biotech", "Diagnostics"],
-    geography_focus: ["East Africa", "Kenya", "Uganda", "Tanzania", "Pan-Africa"],
-    founder_type_focus: ["for_profit", "nonprofit"],
-    website: "https://villgroafrica.org",
-    application_url: "https://villgroafrica.org/apply/",
-    eligibility_criteria: "African-based healthcare innovation with functional prototype or clinical validation.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "g9",
-    name: "Acumen Angels & Catalyst Climate Grants",
-    organization: "Acumen",
-    category: "grants",
-    description: "Catalytic philanthropic capital and patient grants supporting early-stage climate adaptation, clean cooking, and smallholder agriculture ventures.",
-    amount_display: "$50K – $250K (Catalytic Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["Climate", "Agritech", "Clean Energy"],
-    geography_focus: ["East Africa", "West Africa", "Kenya", "Nigeria"],
-    founder_type_focus: ["for_profit", "nonprofit"],
-    website: "https://acumen.org",
-    application_url: "https://acumen.org/apply-for-funding/",
-    eligibility_criteria: "Mission-driven enterprise serving low-income households with measurable climate resilience outcomes.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "g10",
-    name: "Google.org Impact Challenge Africa",
-    organization: "Google.org",
-    category: "grants",
-    description: "Non-dilutive grant funding and Google engineering mentorship for nonprofits and social enterprises using AI and technology for economic opportunity.",
-    amount_display: "$100K – $1M (Equity-Free Grant)",
-    is_equity_free: true,
-    is_impact: true,
-    stage_focus: ["Pre-Seed", "Seed", "Series A"],
-    sector_focus_json: ["AI", "Edtech", "Climate", "Civic Tech"],
-    geography_focus: ["Pan-Africa", "Kenya", "Nigeria", "South Africa"],
-    founder_type_focus: ["for_profit", "nonprofit"],
-    website: "https://www.google.org",
-    application_url: "https://www.google.org/our-work/apply/",
-    eligibility_criteria: "Registered organization in Africa building scalable AI or digital public-good solutions.",
-    deadline: "2027-04-30",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-
-  // ── Accelerators ──────────────────────────────────────────
-  {
-    id: "a1",
-    name: "Y Combinator",
-    organization: "Y Combinator",
-    category: "accelerators",
-    description: "The world's premier startup accelerator. Invests $500,000 ($125K on standard post-money SAFE for 7% + $375K uncapped MFN SAFE) with global alumni network.",
-    amount_display: "$500,000 ($125K for 7%)",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["All Sectors", "Fintech", "AI", "SaaS", "B2B Commerce"],
-    geography_focus: ["Global", "Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.ycombinator.com",
-    application_url: "https://www.ycombinator.com/apply",
-    eligibility_criteria: "Technical founders, extreme ambition, prototype or early traction with evidence of execution velocity.",
-    deadline: "2027-04-08",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a2",
-    name: "Techstars Africa",
-    organization: "Techstars",
-    category: "accelerators",
-    description: "13-week accelerator program providing $120,000 in capital, hands-on mentorship, and access to 3,000+ corporate partners and mentors.",
-    amount_display: "$120,000 Investment",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["Fintech", "Logistics", "Healthtech", "B2B SaaS"],
-    geography_focus: ["Pan-Africa", "Kenya", "Nigeria", "Ghana"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.techstars.com",
-    application_url: "https://www.techstars.com/accelerators/apply",
-    eligibility_criteria: "Full-time founding team, scalable technology architecture, initial customer validation.",
-    deadline: "2027-05-20",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a3",
-    name: "Antler Africa (Nairobi Hub)",
-    organization: "Antler",
-    category: "accelerators",
-    description: "Day-zero company builder and early-stage VC. Backs exceptional individuals and teams with $100K–$200K pre-seed capital, co-founder matching, and institutional advisory.",
-    amount_display: "$100K – $200K Pre-Seed",
-    is_equity_free: false,
-    stage_focus: ["Idea", "Pre-Seed"],
-    sector_focus_json: ["All Sectors", "Fintech", "Climate", "B2B Tech"],
-    geography_focus: ["East Africa", "Pan-Africa", "Kenya"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.antler.co",
-    application_url: "https://www.antler.co/apply",
-    eligibility_criteria: "Exceptional individual founders or early co-founding pairs with deep domain mastery.",
-    deadline: "2027-06-01",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a4",
-    name: "Google for Startups Accelerator Africa",
-    organization: "Google",
-    category: "accelerators",
-    description: "3-month equity-free accelerator providing Google AI/Cloud mentors, technical bootcamps, and up to $350K in Google Cloud credits. No equity taken.",
-    amount_display: "$350K Cloud Credits (Zero Equity)",
-    is_equity_free: true,
-    stage_focus: ["Seed", "Series A"],
-    sector_focus_json: ["All Sectors", "AI", "Fintech", "Healthcare"],
-    geography_focus: ["Pan-Africa", "Nigeria", "Kenya", "South Africa", "Egypt"],
-    founder_type_focus: ["for_profit"],
-    website: "https://startup.google.com/accelerator/africa/",
-    application_url: "https://startup.google.com/accelerator/africa/apply/",
-    eligibility_criteria: "Seed to Series A tech startup headquartered in Africa with demonstrable product-market traction.",
-    deadline: "2027-07-15",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a5",
-    name: "MEST Africa Training & Seed Accelerator",
-    organization: "Meltwater Entrepreneurial School of Technology",
-    category: "accelerators",
-    description: "12-month incubation program followed by $100,000 equity seed investment and pan-African hub co-working space in Accra, Nairobi, Lagos, and Cape Town.",
-    amount_display: "$100,000 Equity Investment",
-    is_equity_free: false,
-    stage_focus: ["Idea", "Pre-Seed"],
-    sector_focus_json: ["SaaS", "Fintech", "Logistics", "Edtech"],
-    geography_focus: ["Pan-Africa", "West Africa", "East Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://meltwater.org/mest",
-    application_url: "https://meltwater.org/en/mest/apply",
-    eligibility_criteria: "Early software founders with ambitious Pan-African distribution roadmaps.",
-    deadline: "2027-05-30",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "a6",
-    name: "Founders Factory Africa",
-    organization: "Founders Factory",
-    category: "accelerators",
-    description: "Hands-on venture studio and scale accelerator providing $50K–$150K cash plus 6 months of dedicated growth, engineering, and corporate partnership support.",
-    amount_display: "$50K – $150K Cash + Venture Build",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["Fintech", "Healthtech", "Agritech"],
-    geography_focus: ["Pan-Africa", "Kenya", "Nigeria", "South Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://foundersfactoryafrica.com",
-    application_url: "https://foundersfactoryafrica.com/apply/",
-    eligibility_criteria: "Post-revenue tech startup seeking corporate distribution partnerships in Africa.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a7",
-    name: "Catalyst Fund Climate Resilience Accelerator",
-    organization: "Catalyst Fund",
-    category: "accelerators",
-    description: "Venture-building accelerator investing $100K cash + $100K bespoke venture-building support into pre-seed climate resilience startups across Africa.",
-    amount_display: "$200,000 ($100K Cash + $100K Support)",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed"],
-    sector_focus_json: ["Climate", "Agritech", "Insurtech", "Fintech"],
-    geography_focus: ["Kenya", "Nigeria", "South Africa", "Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.thecatalystfund.com",
-    application_url: "https://www.thecatalystfund.com/apply",
-    eligibility_criteria: "Pre-seed tech startup building climate adaptation or resilience solutions in Africa.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a8",
-    name: "500 Global Flagship Accelerator",
-    organization: "500 Global",
-    category: "accelerators",
-    description: "4-month global accelerator investing $150,000 in early-stage tech startups with intensive growth marketing, fundraising prep, and global investor Demo Day.",
-    amount_display: "$150,000 Investment",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["All Sectors", "Fintech", "SaaS", "AI"],
-    geography_focus: ["Global", "Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://500.co",
-    application_url: "https://500.co/accelerators/apply",
-    eligibility_criteria: "Working product with early customer traction and scalable B2B or B2C distribution.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "a9",
-    name: "Flat6Labs Africa Seed Accelerator",
-    organization: "Flat6Labs",
-    category: "accelerators",
-    description: "4-month seed program offering $50K–$100K in seed funding, mentorship, legal/accounting support, and follow-on capital access across Africa.",
-    amount_display: "$50K – $100K Seed",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["Fintech", "Healthtech", "Edtech", "Logistics"],
-    geography_focus: ["Egypt", "Kenya", "Nigeria", "Pan-Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://www.flat6labs.com",
-    application_url: "https://www.flat6labs.com/apply/",
-    eligibility_criteria: "Tech-enabled startup with MVP and early traction in African markets.",
-    deadline: "2027-03-15",
-    is_rolling: false,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "a10",
-    name: "Baobab Network Accelerator",
-    organization: "The Baobab Network",
-    category: "accelerators",
-    description: "Year-round accelerator investing $100,000 into early-stage African tech startups alongside intensive 12-week venture-building sprints and global expansion support.",
-    amount_display: "$100,000 Investment",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["All Sectors", "Fintech", "Logistics", "Commerce"],
-    geography_focus: ["Pan-Africa", "Kenya", "Nigeria", "Ghana", "South Africa"],
-    founder_type_focus: ["for_profit"],
-    website: "https://thebaobabnetwork.com",
-    application_url: "https://thebaobabnetwork.com/apply/",
-    eligibility_criteria: "Early-stage African technology startup with strong founding team and initial market validation.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-
-  // ── Open Investor Calls ──────────────────────────────────
-  {
-    id: "ic1",
-    name: "Future Africa Open Pitch Intake",
-    organization: "Future Africa",
-    category: "vcs",
-    description: "Open rolling pitch portal for day-one African founders. Writes $50K–$250K checks into pre-seed and seed stage startups solving essential infrastructure needs.",
-    amount_display: "$50K – $250K",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["Fintech", "Healthcare", "Climate", "B2B SaaS"],
-    geography_focus: ["Pan-Africa", "Nigeria", "Kenya"],
-    founder_type_focus: ["for_profit"],
-    website: "https://future.africa",
-    application_url: "https://future.africa/pitch",
-    eligibility_criteria: "High-conviction founders building venture-scalable tech for African markets.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-  {
-    id: "ic2",
-    name: "Microtraction Fast-Track Pitch",
-    organization: "Microtraction",
-    category: "vcs",
-    description: "Nigeria's pre-seed pioneer writing $25K–$100K checks to pre-revenue and early traction teams. 2-week turnaround on initial partner assessment.",
-    amount_display: "$25K – $100K",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed"],
-    sector_focus_json: ["Fintech", "SaaS", "Commerce", "Edtech"],
-    geography_focus: ["West Africa", "Nigeria", "Ghana"],
-    founder_type_focus: ["for_profit"],
-    website: "https://microtraction.com",
-    application_url: "https://microtraction.com/pitch",
-    eligibility_criteria: "Smart, relentless founders at the zero-to-one phase with proprietary software architecture.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "ic3",
-    name: "Savannah Fund Open Deal Intake",
-    organization: "Savannah Fund",
-    category: "vcs",
-    description: "Regional seed fund evaluating B2B infrastructure, cross-border payments, and agritech distribution plays across East Africa.",
-    amount_display: "$50K – $500K",
-    is_equity_free: false,
-    stage_focus: ["Pre-Seed", "Seed"],
-    sector_focus_json: ["SaaS", "Fintech", "Logistics", "Agritech"],
-    geography_focus: ["Kenya", "East Africa", "Ethiopia", "Rwanda"],
-    founder_type_focus: ["for_profit"],
-    website: "https://savannah.vc",
-    application_url: "https://savannah.vc/pitch",
-    eligibility_criteria: "Active customer pilot or initial gross transaction volume in East Africa.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: true,
-  },
-  {
-    id: "ic4",
-    name: "Ingressive Capital Deal Application",
-    organization: "Ingressive Capital",
-    category: "vcs",
-    description: "Seed VC backing high-growth tech founders across Sub-Saharan Africa. Direct review by the investment committee within 10 business days.",
-    amount_display: "$100K – $400K",
-    is_equity_free: false,
-    stage_focus: ["Seed"],
-    sector_focus_json: ["Fintech", "B2B Logistics", "Healthtech"],
-    geography_focus: ["Nigeria", "Kenya", "Ghana", "Egypt"],
-    founder_type_focus: ["for_profit"],
-    website: "https://ingressivecapital.com",
-    application_url: "https://ingressivecapital.com/pitch/",
-    eligibility_criteria: "Post-launch software product with month-on-month user growth.",
-    deadline: null,
-    is_rolling: true,
-    ai_verified: true,
-    hidden_gem: false,
-  },
-];
-
-function listingToDict(l: any) {
-  const rawApply = l.application_url?.trim() || "";
-  const rawWebsite = l.website?.trim() || "";
-  const isDirect = isDirectApplicationLink(rawApply);
-
-  const isEquityFree = Boolean(
-    l.is_equity_free ||
-    l.category === "grants" ||
-    /grant|non-dilutive|equity-free|zero equity/i.test(`${l.name} ${l.description} ${l.amount_display}`)
-  );
-
-  return {
-    ...l,
-    organization: l.organization || l.name,
-    description: l.description || "",
-    amount_display: l.amount_display || "Undisclosed",
-    website: rawWebsite || (isDirect ? "" : rawApply),
-    application_url: isDirect ? rawApply : "",
-    has_direct_apply: isDirect,
-    is_equity_free: isEquityFree,
-    eligibility_criteria: l.eligibility_criteria || "",
-    contact_name: l.contact_name || "",
-    contact_title: l.contact_title || "",
-    contact_email: l.contact_email || "",
-    linkedin_url: l.linkedin_url || "",
-  };
-}
-
-async function fetchListings(category?: string | null) {
-  let dbItems: any[] = [];
-  try {
-    let q = supabase.from("investor_listings").select("*").eq("status", "open")
-      .order("ai_verified", { ascending: false }).order("created_at", { ascending: false });
-    if (category && category !== "all") q = q.eq("category", category);
-    const { data } = await q;
-    if (data && data.length > 0) dbItems = data;
-  } catch {}
-
-  // Fetch canonical intelligence investor profiles
-  let canonicalItems: any[] = [];
-  try {
-    const [
-      { data: profiles },
-      { data: facts },
-      { data: links }
-    ] = await Promise.all([
-      supabase.from("investor_profile").select("*"),
-      supabase.from("investor_stated_fact").select("*"),
-      supabase.from("investor_company_link").select("*, company:company_id(name, sectors)")
-    ]);
-
-    const factsByInvestor = new Map<string, any[]>();
-    for (const f of (facts || []) as any[]) {
-      if (!factsByInvestor.has(f.investor_org_id)) factsByInvestor.set(f.investor_org_id, []);
-      factsByInvestor.get(f.investor_org_id)!.push(f);
-    }
-
-    const portfolioByInvestor = new Map<string, any[]>();
-    for (const l of (links || []) as any[]) {
-      if (!portfolioByInvestor.has(l.investor_org_id)) portfolioByInvestor.set(l.investor_org_id, []);
-      portfolioByInvestor.get(l.investor_org_id)!.push({
-        name: l.company?.name || "Portfolio Startup",
-        sector: (l.company?.sectors || [])[0] || "Tech",
-        status: l.portfolio_status
-      });
-    }
-
-    canonicalItems = (profiles || []).map((p: any) => {
-      const invFacts = factsByInvestor.get(p.investor_org_id) || [];
-      const minFact = invFacts.find((f: any) => f.fact_key === "ticket_min");
-      const maxFact = invFacts.find((f: any) => f.fact_key === "ticket_max");
-      const stageFact = invFacts.find((f: any) => f.fact_key === "stage_focus");
-      const sectorFact = invFacts.find((f: any) => f.fact_key === "sector_focus");
-
-      let amountDisplay = "Undisclosed";
-      if (minFact && maxFact) {
-        amountDisplay = `$${minFact.amount_original >= 1000 ? (minFact.amount_original / 1000) + "K" : minFact.amount_original} – $${maxFact.amount_original >= 1000 ? (maxFact.amount_original / 1000) + "K" : maxFact.amount_original}`;
-      } else if (minFact) {
-        amountDisplay = `From $${minFact.amount_original >= 1000 ? (minFact.amount_original / 1000) + "K" : minFact.amount_original}`;
-      }
-
-      const cat = p.investor_type === "accelerator" ? "accelerators" : p.investor_type === "impact" ? "grants" : p.investor_type === "angel" ? "angels" : "vcs";
-
-      return {
-        id: p.investor_org_id,
-        investor_org_id: p.investor_org_id,
-        name: p.display_name,
-        organization: p.display_name,
-        category: cat,
-        description: p.short_description || `${p.display_name} is an active institutional ${p.investor_type} investing across Africa.`,
-        amount_display: amountDisplay,
-        stage_focus: stageFact?.value_json || ["Early Stage", "Seed"],
-        sector_focus_json: sectorFact?.value_json || ["Fintech", "Agritech", "Healthtech", "Enterprise"],
-        geography_focus: [p.hq_country || "Pan-Africa", "East Africa"].filter(Boolean),
-        founder_type_focus: ["for_profit"],
-        website: p.website || "",
-        portfolio_companies: portfolioByInvestor.get(p.investor_org_id) || [],
-        hidden_gem: true,
-        ai_verified: true,
-        is_canonical: true,
-        kenya_active_basis: p.kenya_active_basis,
-        coverage_tier: p.coverage_tier,
-      };
-    });
-  } catch {}
-
-  // Merge DB listings, catalog, and canonical investors
-  const map = new Map<string, any>();
-  for (const item of VERIFIED_OPPORTUNITIES) {
-    if (!category || category === "all" || item.category === category || (category === "impact" && item.is_impact)) {
-      map.set(item.id, listingToDict(item));
-    }
-  }
-  for (const item of dbItems) {
-    map.set(item.id, listingToDict(item));
-  }
-  for (const item of canonicalItems) {
-    if (!category || category === "all" || item.category === category) {
-      map.set(item.id, item);
-    }
-  }
-
-  // Rule: For grants, accelerators, or calls, if it's not a verified direct application link, it should NOT be seen.
-  // Exception: Canonical verified institutional profiles with portfolio trees.
-  return Array.from(map.values()).filter((item) => {
-    if (item.is_canonical) return true;
-    if (item.category === "grants" || item.category === "accelerators") {
-      return Boolean(item.has_direct_apply && item.application_url);
-    }
-    return true;
-  });
-}
-
-async function allInvestors({ url }: Ctx) {
-  const qs = url.searchParams.get("q")?.toLowerCase();
-  let items = await fetchListings(url.searchParams.get("category"));
-  if (qs) items = items.filter((i) => `${i.name} ${i.description}`.toLowerCase().includes(qs));
-  // Sort canonical profiles with verified portfolio trees to the top
-  items.sort((a, b) => (b.is_canonical ? 1 : 0) - (a.is_canonical ? 1 : 0));
-  return { items: items.map((i) => ({ ...i, overlap_pct: 0 })), source: "db", total: items.length, page: 1 };
-}
-
-async function opportunities({ url }: Ctx) {
-  const category = url.searchParams.get("category");
-  const country = url.searchParams.get("country")?.toLowerCase();
-  const sector = url.searchParams.get("sector")?.toLowerCase();
-  const rolling = url.searchParams.get("rolling");
-  const today = new Date().toISOString().slice(0, 10);
-
-  let items = await fetchListings();
-
-  if (category === "grants" || category === "accelerators") {
-    items = items.filter((i) => i.category === category);
-  } else if (category === "investor-calls") {
-    items = items.filter((i) => ["vcs", "angels"].includes(i.category) && (i.is_rolling || (i.deadline && i.deadline >= today)));
-  } else if (category === "impact") {
-    items = items.filter((i) => i.is_impact);
-  }
-
-  // ── STRICT RULE: If it's not a verified direct application link, it should NOT be seen! ──
-  items = items.filter((i) => i.has_direct_apply && Boolean(i.application_url));
-
-  if (category !== "investor-calls") {
-    items = items.filter((i) => i.is_rolling || !i.deadline || i.deadline >= today);
-  }
-
-  if (country) {
-    items = items.filter((i) => (i.geography_focus || []).some((g: string) => g.toLowerCase().includes(country)));
-  }
-  if (sector) {
-    items = items.filter((i) => (i.sector_focus_json || []).some((s: string) => s.toLowerCase().includes(sector)));
-  }
-  if (rolling === "true") {
-    items = items.filter((i) => i.is_rolling);
-  } else if (rolling === "false") {
-    items = items.filter((i) => !i.is_rolling);
-  }
-
-  const rank = (i: any) => (i.deadline ? 0 : i.is_rolling ? 1 : 2);
-  items.sort((a, b) => rank(a) - rank(b) || String(a.deadline ?? "").localeCompare(String(b.deadline ?? "")) || Number(b.ai_verified) - Number(a.ai_verified));
-  return { items, total: items.length };
-}
-
-async function paginatedListings({ url }: Ctx) {
-  const items = await fetchListings(url.searchParams.get("category"));
-  return { items, total: items.length, page: 1, page_size: items.length };
-}
-
-async function getListing({ m }: Ctx) {
-  const listingId = m[1];
-  const local = VERIFIED_OPPORTUNITIES.find((o) => o.id === listingId);
-  if (local) return listingToDict(local);
-
-  try {
-    const { data } = await supabase.from("investor_listings").select("*").eq("id", listingId).maybeSingle();
-    if (data) return listingToDict(data);
-  } catch {}
-
-  throw { detail: "Not found", status_code: 404 };
-}
-
-async function recommendations() {
-  return (await fetchListings()).slice(0, 10);
-}
-
-async function reportListingLink({ m, body }: Ctx) {
-  const listingId = m[1];
-  const reason = body?.reason || "broken_or_closed";
-  console.log(`[REPORT LINK] Listing ${listingId} reported for ${reason}`);
-  return { ok: true, message: "Thank you for reporting. This listing link has been flagged for verification." };
-}
-
-
+// ── Investor directory, deals, companies, opportunities ──────────────────────
+// Served from Lovable Cloud tables by lib/market-intel-cloud.ts and
+// lib/opportunities-cloud.ts (no hard-coded catalogue in the frontend).
 
 // ── Investor tracker (CRM) ───────────────────────────────────────────────────
 const DEFAULT_STAGES = [
@@ -1037,14 +261,34 @@ async function icpSave({ body }: Ctx) {
 }
 
 // ── Route table ──────────────────────────────────────────────────────────────
+// ── Vee chat (option B: guest FAQ, members → vee-chat Edge Function) ─────────
+async function veeChat({ body }: Ctx) {
+  const msgs: Array<{ role: string; content: string }> = Array.isArray(body?.messages) ? body.messages : [];
+  const last = [...msgs].reverse().find((m) => m?.role === "user")?.content || body?.message || "";
+  const text = String(last).trim();
+  if (!text) throw { detail: "Message is empty", status_code: 400 };
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return veeGuestAnswer(text);
+  try {
+    return await askVee({ message: text, conversationId: body?.conversation_id ?? null, page: body?.context?.current_page });
+  } catch (e: any) {
+    throw { detail: e?.message || "Vee is unavailable right now", status_code: e?.code === "auth_required" ? 401 : e?.code === "rate_limited" ? 429 : 503 };
+  }
+}
+
 const ROUTES: Array<[string, RegExp, Handler]> = [
+  ["POST", /^\/chat\/ventureprep\/?$/, veeChat],
   ["GET", /^\/articles\/?$/, listArticles],
   ["GET", /^\/networking-events\/?$/, listEvents],
-  ["GET", /^\/investors\/all\/?$/, allInvestors],
-  ["GET", /^\/investors\/opportunities\/?$/, opportunities],
-  ["GET", /^\/investors\/listings\/?$/, paginatedListings],
-  ["GET", /^\/investors\/listings\/([^/]+)\/?$/, getListing],
-  ["GET", /^\/investors\/recommendations\/?$/, recommendations],
+  ["GET", /^\/investors\/all\/?$/, allInvestorsLegacy],
+  ["GET", /^\/investors\/opportunities\/?$/, listOpportunities],
+  ["GET", /^\/opportunities\/?$/, listOpportunities],
+  ["POST", /^\/opportunities\/([^/]+)\/report\/?$/, reportOpportunity],
+  ["GET", /^\/investors\/listings\/?$/, allInvestorsLegacy],
+  ["GET", /^\/investors\/listings\/([^/]+)\/?$/, investorProfile],
+  ["GET", /^\/investors\/recommendations\/?$/, async (ctx) => (await allInvestorsLegacy(ctx)).items.slice(0, 10)],
+  ["GET", /^\/market-intel\/directory\/?$/, investorDirectory],
+  ["GET", /^\/market-intel\/map\/?$/, marketIntelMap],
   ["GET", /^\/crm\/investors\/?$/, crmList],
   ["POST", /^\/crm\/investors\/?$/, crmCreate],
   ["PATCH", /^\/crm\/investors\/([^/]+)\/?$/, crmUpdate],
@@ -1081,8 +325,8 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/market-intel(?:ligence)?\/companies\/([^/]+)\/?$/, marketIntelCompanyById],
   ["GET", /^\/market-intel(?:ligence)?\/insights\/?$/, marketIntelInsights],
   ["GET", /^\/market-intel(?:ligence)?\/market-signals\/?$/, marketIntelMarketSignals],
-  ["GET", /^\/canonical\/investors\/([^/]+)\/?$/, adminCanonicalInvestorDetail],
-  ["GET", /^\/market-intel\/investors\/([^/]+)\/?$/, adminCanonicalInvestorDetail],
+  ["GET", /^\/canonical\/investors\/([^/]+)\/?$/, investorProfile],
+  ["GET", /^\/market-intel\/investors\/([^/]+)\/?$/, investorProfile],
   // Admin Core Dashboards & KPIs
   ["GET", /^\/admin\/stats\/?$/, adminStats],
   ["GET", /^\/admin\/users\/?$/, adminUsers],
@@ -1160,9 +404,8 @@ async function saveSettings({ body }: Ctx) {
   for (const k of ["full_name", "avatar_url", "enabled_features", "notification_preferences"]) {
     if (body && k in body) patch[k] = body[k];
   }
-  try {
-    await supabase.from("profiles").upsert(patch as any);
-  } catch {}
+  const { error } = await supabase.from("profiles").upsert(patch as any);
+  if (error) throw { detail: `Couldn't save your settings: ${error.message}`, status_code: 500 };
   return getSettings();
 }
 
@@ -1183,51 +426,28 @@ async function getMe() {
   const { data: { user }, error: uErr } = await supabase.auth.getUser();
   if (uErr || !user) throw { detail: "Please sign in", status_code: 401 };
 
-  let dbUser: any = null;
-  let profile: any = null;
-  let role = user.user_metadata?.role || "founder";
-
-  // 1. Try public.users table (canonical Supabase database user)
-  try {
-    const { data: uData } = await supabase.from("users").select("*").eq("id", user.id).maybeSingle();
-    if (uData) {
-      dbUser = uData;
-      if (uData.role) role = uData.role;
-    }
-  } catch {}
-
-  // 2. Try founder_profiles or profiles for metadata
-  try {
-    const { data: fData } = await supabase.from("founder_profiles").select("*").eq("user_id", user.id).maybeSingle();
-    if (fData) {
-      profile = fData;
-    } else {
-      const { data: pData } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-      if (pData) profile = pData;
-    }
-  } catch {}
-
-  // 3. Try user_roles table if present (e.g. in Lovable Cloud environments)
-  try {
-    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-    if (roles && roles.length > 0) {
-      const owned = roles.map((r: any) => r.role as string);
-      const matched = ROLE_PRIORITY.find((r) => owned.includes(r));
-      if (matched) role = matched;
-    }
-  } catch {}
+  // Role comes ONLY from public.user_roles (written by the signup trigger, the
+  // claim_signup_role RPC, or an admin). user_metadata is editable by the user
+  // themselves, so it must never decide authorization.
+  const [{ data: roles, error: rErr }, { data: profile }] = await Promise.all([
+    supabase.from("user_roles").select("role").eq("user_id", user.id),
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+  ]);
+  if (rErr) throw { detail: "Could not load your account role", status_code: 503 };
+  const owned = (roles ?? []).map((r: any) => String(r.role));
+  const role = ROLE_PRIORITY.find((r) => owned.includes(r)) || "founder";
 
   return {
     id: user.id,
-    email: profile?.email || dbUser?.email || user.email || "",
-    full_name: profile?.full_name || dbUser?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "",
+    email: profile?.email || user.email || "",
+    full_name: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "",
     role,
-    avatar_url: profile?.avatar_url ?? null,
+    avatar_url: profile?.avatar_url ?? user.user_metadata?.avatar_url ?? null,
     created_at: user.created_at,
-    founder_type: profile?.founder_type || user.user_metadata?.founder_type || "for_profit",
-    sector: profile?.sector || user.user_metadata?.sector || "",
-    stage: profile?.stage || user.user_metadata?.stage || "",
-    country: profile?.country || user.user_metadata?.country || "",
+    founder_type: profile?.founder_type || "for_profit",
+    sector: profile?.sector || "",
+    stage: profile?.stage || "",
+    country: profile?.country || "",
   };
 }
 
@@ -1464,38 +684,88 @@ async function advisorDirectory() {
   return { advisors: list };
 }
 
-async function advisorAppStatus() {
+// ── Advisor / investor applications (public.role_applications) ──────────────
+async function applicationStatus(kind: "advisor" | "investor") {
   const userId = await requireUserId();
-  try {
-    const { data: user } = await supabase.from("users").select("role").eq("id", userId).maybeSingle();
-    if (user?.role === "advisor") return { status: "approved" };
-  } catch {}
+  const { data, error } = await supabase.from("role_applications").select("status, review_note")
+    .eq("user_id", userId).eq("kind", kind).maybeSingle();
+  if (error) throw { detail: error.message, status_code: 500 };
+  return data ? { status: data.status, rejection_reason: data.review_note ?? null } : { status: "not_applied" };
+}
 
-  try {
-    const { data } = await supabase.from("advisor_applications").select("status").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (data?.status) return { status: data.status };
-  } catch {}
-  return { status: "not_applied" };
+async function submitApplication(kind: "advisor" | "investor", body: any) {
+  const userId = await requireUserId();
+  const payload = body && typeof body === "object" ? { ...body } : {};
+  // Upsert keeps one application per user per kind; RLS only allows editing it while pending.
+  const { data: existing } = await supabase.from("role_applications").select("id, status")
+    .eq("user_id", userId).eq("kind", kind).maybeSingle();
+  if (existing && existing.status !== "pending") {
+    return { ok: true, status: existing.status, message: `Your ${kind} application was already ${existing.status}.` };
+  }
+  const { error } = existing
+    ? await supabase.from("role_applications").update({ payload }).eq("id", existing.id)
+    : await supabase.from("role_applications").insert({ user_id: userId, kind, payload });
+  if (error) throw { detail: error.message, status_code: 500 };
+  return { ok: true, status: "pending", auto_verified: false, message: "Application submitted for review." };
+}
+
+async function adminListApplications(kind: "advisor" | "investor") {
+  const { data, error } = await supabase.from("role_applications").select("*").eq("kind", kind)
+    .order("created_at", { ascending: false });
+  fail(error);
+  const rows = data ?? [];
+  const ids = rows.map((r: any) => r.user_id);
+  const emails = new Map<string, string>();
+  if (ids.length) {
+    const { data: profiles } = await supabase.from("profiles").select("id, email").in("id", ids);
+    (profiles ?? []).forEach((p: any) => emails.set(p.id, p.email));
+  }
+  // Flatten the payload so the admin cards keep reading app.full_name, app.bio, ...
+  return rows.map((r: any) => ({
+    ...(r.payload || {}),
+    id: r.id,
+    user_id: r.user_id,
+    email: r.payload?.email || r.payload?.work_email || emails.get(r.user_id) || "",
+    status: r.status,
+    rejection_reason: r.review_note,
+    created_at: r.created_at,
+  }));
+}
+
+async function adminReviewApplication(kind: "advisor" | "investor", id: string, body: any) {
+  const decision = body?.decision === "approved" ? "approved" : body?.decision === "rejected" ? "rejected" : null;
+  if (!decision) throw { detail: "decision must be 'approved' or 'rejected'", status_code: 400 };
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: app, error } = await supabase.from("role_applications")
+    .update({ status: decision, review_note: body?.rejection_reason || null, reviewed_by: user?.id ?? null, reviewed_at: new Date().toISOString() })
+    .eq("id", id).eq("kind", kind).select("*").single();
+  if (error) throw { detail: error.message, status_code: 403 };
+  if (decision === "approved") {
+    const { error: roleErr } = await supabase.rpc("admin_set_user_role", { p_user_id: app.user_id, p_role: kind });
+    if (roleErr) throw { detail: `Approved, but the role could not be set: ${roleErr.message}`, status_code: 500 };
+    if (kind === "advisor") {
+      const p = app.payload || {};
+      const { error: advErr } = await supabase.from("advisors").upsert({
+        id: app.user_id, user_id: app.user_id, full_name: p.full_name || "Advisor", bio: p.bio || "",
+        expertise: p.expertise_areas || [], linkedin_url: p.linkedin_url || null, geography: p.geography || null,
+        verified: true, is_active: true,
+      });
+      if (advErr) console.warn("[admin] advisor directory entry not created:", advErr.message);
+    }
+  }
+  return { ok: true, status: decision };
+}
+
+async function advisorAppStatus() {
+  return applicationStatus("advisor");
 }
 
 async function advisorApply({ body }: Ctx) {
-  const userId = await requireUserId();
-  const application = {
-    id: `app-${Date.now()}`,
-    user_id: userId,
-    full_name: body.full_name || "",
-    email: body.email || "",
-    linkedin_url: body.linkedin_url || "",
-    bio: body.bio || "",
-    expertise_areas: body.expertise_areas || [],
-    pricing_standard: Number(body.pricing_standard) || 150,
-    status: "pending",
-    created_at: new Date().toISOString(),
-  };
-  try {
-    await supabase.from("advisor_applications").insert(application);
-  } catch {}
-  return { ok: true, status: "pending", message: "Application submitted for vetting." };
+  return submitApplication("advisor", body);
+}
+
+async function investorApply({ body }: Ctx) {
+  return submitApplication("investor", body);
 }
 
 async function advisorJobsList() {
@@ -1814,7 +1084,7 @@ async function advisorJobMessageSend({ m, body }: Ctx) {
         timestamp: "Just now",
       };
       advisorMessagesMemory.push(aiMsg);
-      supabase.from("advisor_messages").insert(aiMsg).then(() => {}).catch(() => {});
+      void Promise.resolve(supabase.from("advisor_messages").insert(aiMsg)).catch(() => {});
     }, 800);
   }
 
@@ -2106,17 +1376,7 @@ async function advisorUpdateProfile({ body }: Ctx) {
 }
 
 async function investorAppStatus() {
-  const userId = await requireUserId();
-  try {
-    const { data: user } = await supabase.from("users").select("role").eq("id", userId).maybeSingle();
-    if (user?.role === "investor") return { status: "approved" };
-  } catch {}
-
-  try {
-    const { data } = await supabase.from("investor_applications").select("status").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (data?.status) return { status: data.status };
-  } catch {}
-  return { status: "not_applied" };
+  return applicationStatus("investor");
 }
 
 // ── Personalization Profile ──────────────────────────────────────────────────
@@ -2832,157 +2092,6 @@ async function agent0Regenerate({ m }: Ctx) {
   return { ...reportObj, status: "completed" };
 }
 
-// ── Market Intelligence ─────────────────────────────────────────────────────
-async function marketIntelDeals({ url }: Ctx) {
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") || 25)));
-  const offset = (page - 1) * pageSize;
-  const stage = url.searchParams.get("stage")?.toLowerCase();
-  const sector = url.searchParams.get("sector")?.toLowerCase();
-  const country = url.searchParams.get("country")?.toLowerCase();
-
-  let q = supabase.from("deals").select("*", { count: "exact" }).order("date_announced", { ascending: false, nullsFirst: false });
-  if (stage) q = q.ilike("stage", `%${stage}%`);
-
-  const { data: rawDeals, count, error } = await q.range(offset, offset + pageSize - 1);
-  fail(error);
-
-  const deals = rawDeals ?? [];
-  const companyIds = Array.from(new Set(deals.map((d: any) => d.company_id).filter(Boolean)));
-  const companyMap = new Map<string, any>();
-
-  if (companyIds.length > 0) {
-    try {
-      const { data: companies } = await supabase.from("companies").select("id, name, sectors, operating_countries, logo_url").in("id", companyIds);
-      (companies ?? []).forEach((c: any) => companyMap.set(c.id, c));
-    } catch {}
-  }
-
-  let items = deals.map((d: any) => {
-    const comp = companyMap.get(d.company_id);
-    return {
-      ...d,
-      company_name: comp?.name || "Startup",
-      company_sectors: comp?.sectors || [],
-      company_countries: comp?.operating_countries || [],
-      company_logo_url: comp?.logo_url || null,
-      source_count: 1 + (d.corroborating_sources?.length || 0),
-    };
-  });
-
-  if (sector) {
-    items = items.filter((d: any) => (d.company_sectors || []).some((s: string) => s.toLowerCase().includes(sector)));
-  }
-  if (country) {
-    items = items.filter((d: any) => (d.company_countries || []).some((c: string) => c.toLowerCase().includes(country)));
-  }
-
-  return {
-    items,
-    total: count ?? items.length,
-    page,
-    page_size: pageSize,
-  };
-}
-
-async function marketIntelCompanies({ url }: Ctx) {
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") || 25)));
-  const offset = (page - 1) * pageSize;
-  const search = url.searchParams.get("q")?.toLowerCase();
-  const sector = url.searchParams.get("sector")?.toLowerCase();
-  const country = url.searchParams.get("country")?.toLowerCase();
-
-  let q = supabase.from("companies").select("*", { count: "exact" }).order("name", { ascending: true });
-  if (search) q = q.ilike("name", `%${search}%`);
-
-  const { data, count, error } = await q.range(offset, offset + pageSize - 1);
-  fail(error);
-
-  let items = data ?? [];
-  if (sector) {
-    items = items.filter((c: any) => (c.sectors || []).some((s: string) => s.toLowerCase().includes(sector)));
-  }
-  if (country) {
-    items = items.filter((c: any) => (c.operating_countries || []).some((g: string) => g.toLowerCase().includes(country)));
-  }
-
-  return {
-    items,
-    total: count ?? items.length,
-    page,
-    page_size: pageSize,
-  };
-}
-
-async function marketIntelCompanyById({ m }: Ctx) {
-  const id = m[1];
-  const [{ data: company, error: cErr }, { data: deals }] = await Promise.all([
-    supabase.from("companies").select("*").eq("id", id).maybeSingle(),
-    supabase.from("deals").select("*").eq("company_id", id).order("date_announced", { ascending: false }),
-  ]);
-  fail(cErr);
-  if (!company) throw { detail: "Company not found", status_code: 404 };
-  return { ...company, deals: deals ?? [] };
-}
-
-async function marketIntelInsights() {
-  const [{ count: dealCount }, { count: companyCount }] = await Promise.all([
-    supabase.from("deals").select("*", { count: "exact", head: true }),
-    supabase.from("companies").select("*", { count: "exact", head: true }),
-  ]);
-  return {
-    total_deals: dealCount ?? 0,
-    total_companies: companyCount ?? 0,
-    top_sectors: ["Fintech", "Agtech", "Healthtech", "Climate", "E-commerce"],
-    top_geographies: ["Nigeria", "Kenya", "South Africa", "Egypt", "Ghana"],
-    average_deal_size: 1500000,
-  };
-}
-
-async function marketIntelMarketSignals() {
-  const [{ data: deals, error: dErr }, { data: companies, error: cErr }] = await Promise.all([
-    supabase.from("deals").select("company_id, amount_usd, date_announced"),
-    supabase.from("companies").select("id, sectors"),
-  ]);
-  fail(dErr);
-  fail(cErr);
-
-  const compMap = new Map<string, string[]>();
-  (companies || []).forEach((c: any) => compMap.set(c.id, c.sectors || []));
-
-  const matrixMap = new Map<string, { sector: string; month: string; count: number; amount_usd: number }>();
-  const sectorCounts = new Map<string, number>();
-
-  for (const d of (deals || []) as any[]) {
-    if (!d.date_announced) continue;
-    const month = String(d.date_announced).slice(0, 7);
-    const secs = compMap.get(d.company_id) || ["Other"];
-    const primary = secs[0] || "General Tech";
-    const key = `${primary}::${month}`;
-    if (!matrixMap.has(key)) {
-      matrixMap.set(key, { sector: primary, month, count: 0, amount_usd: 0 });
-    }
-    const entry = matrixMap.get(key)!;
-    entry.count += 1;
-    entry.amount_usd += Number(d.amount_usd) || 0;
-    sectorCounts.set(primary, (sectorCounts.get(primary) || 0) + 1);
-  }
-
-  const topSectors = Array.from(sectorCounts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map((e) => e[0]);
-
-  const matrix = Array.from(matrixMap.values()).filter((m) => topSectors.includes(m.sector));
-
-  return {
-    sectors: topSectors,
-    matrix,
-    months_back: 12,
-  };
-}
-
 // ── Admin Core Dashboards & KPIs ────────────────────────────────────────────
 async function adminStats() {
   const [
@@ -3044,13 +2153,11 @@ async function adminUsers({ url }: Ctx) {
 }
 
 async function adminAdvisorApplications() {
-  const { data } = await supabase.from("advisor_applications").select("*").order("created_at", { ascending: false });
-  return data ?? [];
+  return adminListApplications("advisor");
 }
 
 async function adminInvestorApplications() {
-  const { data } = await supabase.from("investor_applications").select("*").order("created_at", { ascending: false });
-  return data ?? [];
+  return adminListApplications("investor");
 }
 
 async function adminDeals({ url }: Ctx) {
@@ -4465,9 +3572,12 @@ ROUTES.push(
   ["POST", /^\/video\/([^/]+)\/end\/?$/, videoEnd],
   ["GET", /^\/video\/([^/]+)\/report\/?$/, videoReport],
   // Listing feedback
-  ["POST", /^\/investors\/([^/]+)\/report-link\/?$/, reportListingLink],
+  ["POST", /^\/investors\/([^/]+)\/report-link\/?$/, reportOpportunity],
   // Advisor Portal, Payments, Messaging, Deliverables & Panel
   ["POST", /^\/advisor\/apply\/?$/, advisorApply],
+  ["POST", /^\/investor\/apply\/?$/, investorApply],
+  ["POST", /^\/admin\/advisor-applications\/([^/]+)\/review\/?$/, ({ m, body }) => adminReviewApplication("advisor", m[1], body)],
+  ["POST", /^\/admin\/investor-applications\/([^/]+)\/review\/?$/, ({ m, body }) => adminReviewApplication("investor", m[1], body)],
   ["GET", /^\/advisor\/jobs\/?$/, advisorJobsList],
   ["POST", /^\/advisor\/jobs\/([^/]+)\/?$/, advisorJobCreate],
   ["POST", /^\/advisor\/jobs\/([^/]+)\/pay\/initialize\/?$/, advisorPayInitialize],

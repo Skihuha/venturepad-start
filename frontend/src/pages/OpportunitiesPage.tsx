@@ -1,192 +1,302 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, CheckCircle2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock,
+  MapPin, Sparkles, Mail,
+} from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuthStore } from "@/stores/auth-store";
-import { apiClient } from "@/lib/api-client";
-import { useInvestorCRMStore } from "@/stores/investor-crm-store";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { InvestorDetailDialog } from "@/components/market-intel/InvestorDetailDialog";
-import { InvestorCard, type Investor } from "@/components/market-intel/InvestorCard";
+import { apiClient } from "@/lib/api-client";
+import { loadCountries } from "@/lib/market-intel-cloud";
+import type { Opportunity } from "@/lib/opportunities-cloud";
+import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 import { OpportunityFilters, EMPTY_FILTERS, type OpportunityFilterState } from "@/components/market-intel/OpportunityFilters";
+import { cn } from "@/lib/utils";
 
-// ── Opportunities: everything time-bound and actionable ("apply by X") --
-// split out of Market Intelligence so that page stays pure market data (deals,
-// signals, investor/company research). Backed by GET /investors/opportunities --
-// purpose-built for this page (no pagination cap, server-side ranking/filtering),
-// distinct from /investors/all which powers Market Intelligence's Investor Finder. ──
+// ── Opportunities: time-bound, actionable programmes ─────────────────────────
+// Served by the `opportunities_live` view (see supabase/migrations/
+// 20261201090300_opportunities.sql): every item has an official source page,
+// an application path, and a future deadline or a re-confirmed rolling intake.
+// Closed or broken items drop out automatically.
 const VIEWS = [
-  { value: "grants", label: "Grants & Calls", icon: Award },
+  { value: "grants", label: "Grants & Funding", icon: Award },
   { value: "accelerators", label: "Accelerators", icon: GraduationCap },
-  { value: "investor-calls", label: "Open Investor Calls", icon: Megaphone },
-  { value: "impact", label: "Impact Investors", icon: HeartHandshake },
+  { value: "investor-calls", label: "Investor Calls & Pitches", icon: Megaphone },
+  { value: "impact", label: "Impact", icon: HeartHandshake },
 ];
 
-const emptyCopy: Record<string, { title: string; body: string }> = {
-  grants: { title: "No open grants right now", body: "Check back soon for new grants and non-dilutive calls. Listings without direct application forms are filtered out." },
-  accelerators: { title: "No accelerator cohorts open", body: "Check back soon for new accelerator applications. Listings without direct application forms are filtered out." },
-  "investor-calls": { title: "No open investor calls right now", body: "Investors with a verified live intake portal will appear here." },
-  impact: { title: "No impact opportunities matched", body: "Try clearing filters — impact opportunities span non-dilutive grants, venture funds, and angel networks." },
+const TYPE_LABEL: Record<Opportunity["type"], string> = {
+  grant: "Grant", accelerator: "Accelerator", investor_call: "Open investor call", competition: "Pitch competition",
+  fellowship: "Fellowship", debt_facility: "Debt / loan", other: "Programme",
 };
 
-interface OpportunitiesResponse { items: Investor[]; total: number; }
+const emptyCopy: Record<string, string> = {
+  grants: "No open grants match these filters right now.",
+  accelerators: "No accelerator cohorts are open for these filters right now.",
+  "investor-calls": "No open investor calls or pitch competitions match these filters right now.",
+  impact: "No impact opportunities match these filters right now.",
+};
 
+interface OpportunitiesResponse {
+  items: Opportunity[];
+  total: number;
+  facets: { countries: { value: string; label: string }[]; sectors: string[] };
+}
+
+function daysAgo(iso: string | null): string {
+  if (!iso) return "";
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+function formatDate(iso: string) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function hostOf(url: string) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+}
+
+// ── Card ─────────────────────────────────────────────────────────────────────
+function OpportunityCard({ o, onReport }: { o: Opportunity; onReport: (o: Opportunity) => void }) {
+  const checked = o.last_link_check_at || o.last_verified_at;
+  return (
+    <Card className={cn("p-5 flex flex-col gap-3 h-full", o.matches_profile && "ring-1 ring-emerald-500/40")}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="secondary" className="text-[10px]">{TYPE_LABEL[o.type]}</Badge>
+          {o.is_equity_free && <Badge className="text-[10px] bg-teal-500/10 text-teal-700 dark:text-teal-300 border-none">Equity-free</Badge>}
+          {o.matches_profile && (
+            <Badge className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-none gap-1">
+              <Sparkles className="h-3 w-3" /> Fits your profile
+            </Badge>
+          )}
+        </div>
+        {o.feed_group === "deadline" && o.deadline && <CountdownBadge deadline={o.deadline} />}
+        {o.feed_group === "rolling" && <Badge variant="outline" className="text-[10px] gap-1 shrink-0"><RefreshCw className="h-3 w-3" /> Rolling</Badge>}
+        {o.feed_group === "upcoming" && <Badge variant="outline" className="text-[10px] gap-1 shrink-0"><CalendarClock className="h-3 w-3" /> Opens soon</Badge>}
+      </div>
+
+      <div>
+        <h3 className="font-bold leading-snug">{o.title}</h3>
+        <p className="text-xs text-muted-foreground mt-0.5">{o.organization}</p>
+      </div>
+
+      {o.amount_display && <p className="text-sm font-semibold text-primary">{o.amount_display}</p>}
+      {o.description && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4">{o.description}</p>}
+
+      <dl className="text-xs space-y-1.5">
+        {o.deadline && (
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground shrink-0">{o.feed_group === "upcoming" ? "Expected window:" : "Deadline:"}</dt>
+            <dd className="font-medium">
+              {o.feed_group === "upcoming" && o.opens_at ? `${formatDate(o.opens_at)} – ` : ""}{formatDate(o.deadline)}
+            </dd>
+          </div>
+        )}
+        {o.country_labels?.length > 0 && (
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground shrink-0"><MapPin className="h-3.5 w-3.5" aria-label="Where" /></dt>
+            <dd>{o.country_labels.join(", ")}</dd>
+          </div>
+        )}
+        {o.eligibility && (
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground shrink-0">Who:</dt>
+            <dd className="line-clamp-3">{o.eligibility}</dd>
+          </div>
+        )}
+        {o.deadline_note && <p className="text-[11px] text-muted-foreground italic">{o.deadline_note}</p>}
+      </dl>
+
+      <div className="mt-auto pt-2 space-y-2">
+        <div className="flex gap-2">
+          {o.apply_via === "email" && o.apply_email ? (
+            <Button asChild size="sm" className="flex-1 gap-1.5">
+              <a href={`mailto:${o.apply_email}`}><Mail className="h-3.5 w-3.5" /> Apply by email</a>
+            </Button>
+          ) : o.application_url ? (
+            <Button asChild size="sm" className="flex-1 gap-1.5">
+              <a href={o.application_url} target="_blank" rel="noopener noreferrer">
+                {o.feed_group === "upcoming" ? "Get ready" : "Apply"} <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" className="gap-1 text-muted-foreground" onClick={() => onReport(o)} aria-label={`Report a problem with ${o.title}`}>
+            <Flag className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+          <ShieldCheck className="h-3 w-3 shrink-0" />
+          Official page: <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(o.source_url)}</a>
+          {checked && <span className="shrink-0">· checked {daysAgo(checked)}</span>}
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+// ── Report dialog ────────────────────────────────────────────────────────────
+const REASONS = [
+  { value: "closed", label: "Applications are closed" },
+  { value: "broken_link", label: "The link doesn't work" },
+  { value: "wrong_info", label: "Details are wrong (deadline, amount…)" },
+  { value: "not_eligible", label: "Not open to African founders" },
+  { value: "other", label: "Something else" },
+];
+
+function ReportDialog({ target, onClose }: { target: Opportunity | null; onClose: () => void }) {
+  const [reason, setReason] = useState("closed");
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  const submit = async () => {
+    if (!target) return;
+    setSending(true);
+    try {
+      const res = await apiClient.post<{ message: string }>(`/opportunities/${target.id}/report`, { reason, note: note || undefined });
+      toast.success(res.message);
+      onClose();
+      setNote("");
+    } catch (e: any) {
+      toast.error(e?.detail || "Couldn't send the report");
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Dialog open={!!target} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Report a problem</DialogTitle>
+          <DialogDescription>{target?.title}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2" role="radiogroup" aria-label="What's wrong?">
+          {REASONS.map((r) => (
+            <label key={r.value} className="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="radio" name="report-reason" value={r.value} checked={reason === r.value} onChange={() => setReason(r.value)} />
+              {r.label}
+            </label>
+          ))}
+          <Textarea placeholder="Anything else we should know? (optional)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={sending}>Cancel</Button>
+          <Button onClick={submit} disabled={sending}>{sending ? "Sending…" : "Send report"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Page ─────────────────────────────────────────────────────────────────────
 export default function OpportunitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("tab") || "grants";
   const setActiveView = (view: string) => setSearchParams(view === "grants" ? {} : { tab: view });
-
-  const user = useAuthStore((s) => s.user);
-  const founderSector = ((user as any)?.sector ?? "").toLowerCase();
-  const { addInvestor } = useInvestorCRMStore();
-  const queryClient = useQueryClient();
-
   const [filters, setFilters] = useState<OpportunityFilterState>(EMPTY_FILTERS);
+  const [reporting, setReporting] = useState<Opportunity | null>(null);
 
-  const handleAddToCRM = (inv: Investor) => {
-    addInvestor({
-      name: inv.contact_name || inv.name,
-      organization: inv.organization,
-      stageId: "lead",
-      email: inv.contact_email,
-      website: inv.website,
-      investor_listing_id: inv.id,
-    });
-    toast.success(`${inv.contact_name || inv.name} added to your CRM`);
-  };
+  const { data: countries } = useQuery({ queryKey: ["ref-countries"], queryFn: loadCountries, staleTime: Infinity });
+  const countryOptions = useMemo(
+    () => (countries ?? []).filter((c) => c.region.endsWith("AFRICA") || c.iso2 === "US").map((c) => c.name).sort(),
+    [countries],
+  );
 
-  const [selectedInvestor, setSelectedInvestor] = useState<Investor | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const handleViewDetails = (inv: Investor) => {
-    setSelectedInvestor(inv);
-    setDetailOpen(true);
-  };
-  const handleEnriched = (id: string, updates: Partial<Investor>) => {
-    setSelectedInvestor((prev) => (prev && prev.id === id ? { ...prev, ...updates } : prev));
-    queryClient.invalidateQueries({ queryKey: ["opportunities"] });
-  };
-
-  // Unfiltered-by-country/sector fetch for the active tab -- drives the filter
-  // dropdown option lists so they always reflect what's actually in this view,
-  // not whatever's left after the user already filtered.
-  const { data: unfilteredData } = useQuery({
-    queryKey: ["opportunities", activeView, "facets"],
-    queryFn: () => apiClient.get<OpportunitiesResponse>("/investors/opportunities", { category: activeView }),
-    staleTime: 5 * 60_000,
-  });
-  const countries = useMemo(() => {
-    const set = new Set<string>();
-    (unfilteredData?.items || []).forEach((inv) => inv.geography_focus?.forEach((g) => set.add(g)));
-    return Array.from(set).sort();
-  }, [unfilteredData]);
-  const sectors = useMemo(() => {
-    const set = new Set<string>();
-    (unfilteredData?.items || []).forEach((inv) => inv.sector_focus_json?.forEach((s) => set.add(s)));
-    return Array.from(set).sort();
-  }, [unfilteredData]);
-
-  const { data: apiData, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["opportunities", activeView, filters],
-    queryFn: () =>
-      apiClient.get<OpportunitiesResponse>("/investors/opportunities", {
-        category: activeView,
-        country: filters.country || undefined,
-        sector: filters.sector || undefined,
-        rolling: filters.rolling || undefined,
-      }),
+    queryFn: () => apiClient.get<OpportunitiesResponse>("/opportunities", {
+      category: activeView,
+      country: filters.country || undefined,
+      sector: filters.sector || undefined,
+      rolling: filters.rolling || undefined,
+    }),
     staleTime: 2 * 60_000,
     retry: 1,
   });
 
-  const items = apiData?.items || [];
-  // Backend already ranks deadline-soonest-first then rolling-basis after --
-  // split into two labeled groups here purely for the section headers.
-  const deadlineItems = items.filter((i) => i.deadline);
-  const rollingItems = items.filter((i) => !i.deadline && i.is_rolling);
-  const ActiveIcon = VIEWS.find((v) => v.value === activeView)?.icon ?? Award;
-  const activeLabel = VIEWS.find((v) => v.value === activeView)?.label ?? "";
+  const items = data?.items ?? [];
+  const groups = [
+    { key: "deadline", title: "Closing soonest", icon: CalendarClock, items: items.filter((i) => i.feed_group === "deadline") },
+    { key: "rolling", title: "Always accepting applications", icon: RefreshCw, items: items.filter((i) => i.feed_group === "rolling") },
+    { key: "upcoming", title: "Opening soon", icon: Sparkles, items: items.filter((i) => i.feed_group === "upcoming") },
+  ].filter((g) => g.items.length > 0);
+  const matched = items.filter((i) => i.matches_profile).length;
 
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
+    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-sans text-2xl lg:text-3xl font-bold">Opportunities</h1>
-          <p className="text-muted-foreground mt-1">Grants, accelerator cohorts, and investor calls — ranked by deadline, closest first</p>
+          <p className="text-muted-foreground mt-1">Grants, accelerators, pitch competitions and open investor calls — closest deadline first</p>
         </div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">
-          <CheckCircle2 className="h-3.5 w-3.5" /> Direct Application Links Only
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">
+          <ShieldCheck className="h-3.5 w-3.5" /> Official links · checked daily
         </div>
       </div>
 
       <Tabs value={activeView} onValueChange={setActiveView}>
-        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start">
+        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start scrollbar-none flex">
           {VIEWS.map((v) => (
-            <TabsTrigger key={v.value} value={v.value} className="px-4 gap-1.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <TabsTrigger key={v.value} value={v.value} className="px-3 sm:px-4 gap-1.5 shrink-0 text-xs sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <v.icon className="h-3.5 w-3.5" /> {v.label}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        <div className="mt-6">
-          <OpportunityFilters filters={filters} onChange={setFilters} countries={countries} sectors={sectors} />
+        <div className="mt-4">
+          <OpportunityFilters filters={filters} onChange={setFilters} countries={countryOptions} sectors={data?.facets.sectors ?? []} />
         </div>
 
         {VIEWS.map((v) => (
-          <TabsContent key={v.value} value={v.value} className="mt-8">
+          <TabsContent key={v.value} value={v.value} className="mt-6">
             {activeView !== v.value ? null : isLoading ? (
-              <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading {v.label.toLowerCase()}…</div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-72 rounded-[8px] border bg-card animate-pulse" />)}
+              </div>
             ) : isError ? (
-              <div className="text-center py-24 bg-card border rounded-[8px]">
-                <ActiveIcon className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
-                <h3 className="text-lg font-semibold">Couldn't load {v.label.toLowerCase()}</h3>
-                <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
+              <div className="text-center py-20 bg-card border rounded-[8px]">
+                <v.icon className="h-10 w-10 text-destructive mx-auto mb-3 opacity-50" />
+                <h3 className="font-semibold">Couldn't load {v.label.toLowerCase()}</h3>
+                <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button>
               </div>
             ) : items.length === 0 ? (
-              <div className="text-center py-24 bg-card border rounded-[8px]">
-                <ActiveIcon className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-                <h3 className="text-lg font-semibold">{emptyCopy[v.value]?.title || "Nothing here yet"}</h3>
-                <p className="text-muted-foreground mt-1">{emptyCopy[v.value]?.body}</p>
+              <div className="text-center py-20 bg-card border rounded-[8px] px-4">
+                <v.icon className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
+                <h3 className="font-semibold">Nothing open right now</h3>
+                <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
+                  {emptyCopy[v.value]} We only list programmes we can link to on their official site with a live deadline, so this page never shows closed calls.
+                </p>
               </div>
             ) : (
-              <div className="space-y-10">
-                {deadlineItems.length > 0 && (
-                  <div>
-                    {rollingItems.length > 0 && (
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4">Ranked by Deadline</h2>
-                    )}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {deadlineItems.map((inv) => (
-                        <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
-                      ))}
-                    </div>
-                  </div>
+              <div className="space-y-8">
+                {matched > 0 && (
+                  <p className="text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4" /> {matched} of {items.length} fit your country and sector.
+                  </p>
                 )}
-                {rollingItems.length > 0 && (
-                  <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-1.5">
-                      <RefreshCw className="h-3 w-3" /> Always Accepting Applications
+                {groups.map((g) => (
+                  <section key={g.key} aria-labelledby={`grp-${g.key}`}>
+                    <h2 id={`grp-${g.key}`} className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                      <g.icon className="h-3.5 w-3.5" /> {g.title} <span className="font-normal">({g.items.length})</span>
                     </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {rollingItems.map((inv) => (
-                        <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
-                      ))}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {g.items.map((o) => <OpportunityCard key={o.id} o={o} onReport={setReporting} />)}
                     </div>
-                  </div>
-                )}
+                  </section>
+                ))}
               </div>
             )}
           </TabsContent>
         ))}
       </Tabs>
 
-      <InvestorDetailDialog
-        investor={selectedInvestor}
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        onAddToCRM={handleAddToCRM}
-        onEnriched={handleEnriched}
-      />
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
     </div>
   );
 }

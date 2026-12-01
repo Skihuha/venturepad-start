@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { lovable } from "@/integrations/lovable";
+import { isEmbeddedBrowser, EMBEDDED_BROWSER_MESSAGE } from "@/lib/embedded-browser";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -220,9 +221,13 @@ export default function AuthPage() {
   // on first sign-in and logs in on every subsequent one, so one handler covers
   // both. `signInWithOAuth` has no way to attach custom user_metadata (unlike
   // signUp) — the role the user picked on the signup screen is stashed in
-  // sessionStorage and applied by AuthCallbackPage via updateUser() once the
-  // OAuth session exists, so it isn't silently lost.
+  // sessionStorage and AuthCallbackPage claims it server-side via the
+  // claim_signup_role RPC once the OAuth session exists.
   const handleGoogleSignIn = async (role?: "founder" | "advisor" | "investor") => {
+    if (isEmbeddedBrowser()) {
+      toast({ title: "Open in your browser to use Google", description: EMBEDDED_BROWSER_MESSAGE, variant: "destructive" });
+      return;
+    }
     setLoading(true);
     try {
       if (role) {
@@ -247,6 +252,10 @@ export default function AuthPage() {
   // AuthCallbackPage reads it back and applies it via updateUser() once the
   // Google session exists, then submits the advisor/investor application.
   const handleGoogleSignUpWithData = async () => {
+    if (isEmbeddedBrowser()) {
+      toast({ title: "Open in your browser to use Google", description: EMBEDDED_BROWSER_MESSAGE, variant: "destructive" });
+      return;
+    }
     setLoading(true);
     try {
       const { password: _pw, email: _email, ...dataToCarry } = data;

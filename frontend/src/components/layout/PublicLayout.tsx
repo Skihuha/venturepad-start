@@ -1,5 +1,6 @@
 import { Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { VentureChat } from "@/components/layout/VentureChat";
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -31,6 +32,8 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-10">
         {children}
       </main>
+      {/* Vee in guest mode for visitors (member mode if they're already signed in) */}
+      <VentureChat />
     </div>
   );
 }

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/api-client";
-import { supabase } from "@/lib/supabase";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { SECTORS, STAGES, COUNTRIES, BUSINESS_MODELS, TagSelect } from "./AuthPage";
@@ -59,28 +58,19 @@ export default function CompleteInvestorApplicationPage() {
     }
     setSubmitting(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      const base = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/$/, "");
-      const res = await fetch(`${base}/investor/apply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({
-          full_name: fullName,
-          firm_name: firmName,
-          title: title || undefined,
-          investor_type: investorType,
-          linkedin_url: linkedinUrl,
-          check_size_min_usd: checkSizeMin ? Number(checkSizeMin) : undefined,
-          check_size_max_usd: checkSizeMax ? Number(checkSizeMax) : undefined,
-          target_sectors: targetSectors,
-          target_stages: targetStages,
-          target_geographies: targetGeographies,
-          target_business_models: targetBusinessModels,
-        }),
+      const body = await apiClient.post<any>("/investor/apply", {
+        full_name: fullName,
+        firm_name: firmName,
+        title: title || undefined,
+        investor_type: investorType,
+        linkedin_url: linkedinUrl,
+        check_size_min_usd: checkSizeMin ? Number(checkSizeMin) : undefined,
+        check_size_max_usd: checkSizeMax ? Number(checkSizeMax) : undefined,
+        target_sectors: targetSectors,
+        target_stages: targetStages,
+        target_geographies: targetGeographies,
+        target_business_models: targetBusinessModels,
       });
-      if (!res.ok) throw new Error("Application submission failed");
-      const body = await res.json();
       setResult({ autoVerified: !!body.auto_verified });
     } catch {
       toast({ title: "Couldn't submit application", description: "Please try again.", variant: "destructive" });

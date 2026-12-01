@@ -315,3 +315,9 @@ table td {
   font-variant-numeric: tabular-nums;
   font-family: 'Roboto Mono', monospace;
 }
+
+/* Floating helpers (Vee, WhatsApp) step aside while a dialog or bottom sheet is
+   open, so they never cover its controls — e.g. the feature picker on phones. */
+body:has([role="dialog"][data-state="open"]) .vp-floating {
+  display: none;
+}

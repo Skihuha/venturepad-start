@@ -5,7 +5,9 @@ import {
   DialogContent,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { FeaturePicker } from "./FeaturePicker";
+import { FeaturePicker, countSelectedFeatures } from "./FeaturePicker";
+import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
 import { apiClient } from "@/lib/api-client";
 import { useMutation } from "@tanstack/react-query";
@@ -26,6 +28,43 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
     mutationFn: (keys: string[]) => apiClient.put("/account/settings", { enabled_features: keys }),
     onSuccess: () => onComplete(features),
   });
+
+  const isMobile = useIsMobile();
+  const continueButton = (
+    <Button
+      className="w-full h-12 rounded-[8px] bg-black text-white font-bold gap-2 shrink-0"
+      onClick={() => saveMutation.mutate(features)}
+      disabled={saveMutation.isPending}
+    >
+      {saveMutation.isPending ? (
+        <Loader2 className="h-5 w-5 animate-spin" />
+      ) : (
+        <>
+          Continue with {countSelectedFeatures(features)} features
+          <ArrowRight className="h-4 w-4" />
+        </>
+      )}
+    </Button>
+  );
+  const saveError = saveMutation.isError ? (
+    <p className="text-xs text-destructive mt-2" role="alert">Couldn't save — check your connection and try again.</p>
+  ) : null;
+
+  // Phone: a full-height bottom sheet — picker scrolls, Continue stays pinned.
+  if (isMobile) {
+    return (
+      <ResponsiveModal
+        open
+        onOpenChange={() => {}}
+        dismissible={false}
+        title={<><Sparkles className="h-5 w-5 text-accent" /> Build your workspace</>}
+        description="Pick what you need now — you can change it any time from your Dashboard."
+        footer={<>{continueButton}{saveError}</>}
+      >
+        <FeaturePicker value={features} onChange={setFeatures} />
+      </ResponsiveModal>
+    );
+  }
 
   return (
     <Dialog open={true} onOpenChange={() => {}}>
@@ -74,20 +113,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
               <FeaturePicker value={features} onChange={setFeatures} />
             </div>
 
-            <Button
-              className="w-full h-12 rounded-[8px] bg-black text-white font-bold gap-2 mt-6 shrink-0"
-              onClick={() => saveMutation.mutate(features)}
-              disabled={saveMutation.isPending}
-            >
-              {saveMutation.isPending ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <>
-                  Continue
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
+            <div className="mt-6">{continueButton}{saveError}</div>
           </div>
         </div>
       </DialogContent>

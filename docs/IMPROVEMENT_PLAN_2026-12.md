@@ -1,6 +1,6 @@
 # VenturePrep — Stabilisation & Improvement Plan (Dec 2026)
 
-Status: **PROPOSED — awaiting sign-off.** Nothing in this plan has been implemented yet.
+Status: **P1–P3 IMPLEMENTED on branch `claude/nifty-heisenberg-fnovo4`** (decisions: Vee option B; import GreenCape + full CDFI list; Lovable Cloud as the single backend). See §9 for what shipped and how to deploy.
 
 Scope: (1) Google login, (2) Vee chat, (3) "Build your dashboard" on mobile, (4) Opportunities,
 (5) Market Intelligence + investor data, (6) competitor review of startuplist.africa.
@@ -222,3 +222,41 @@ I couldn't read the site directly: it sits behind a Vercel bot checkpoint that b
 2. Market Intel data: can you provide read access to the Python backend's database (as an environment secret, never in chat)? Or should I rebuild from the scripts/CSVs in the repo?
 3. CDFI list: skip it, or import only the 15 US VC funds?
 4. Database changes: I'll write SQL migrations in `supabase/migrations/`. Do you apply them through Lovable, or should they be applied another way?
+
+---
+
+## 9. What shipped (2026-12-01) and how to deploy
+
+### Deploy steps (Lovable Cloud project `bnqlbdlvxrhqebdmtrsp`)
+1. Merge the branch, then ask Lovable to **apply the pending migrations in `supabase/migrations/`** (8 new files, `20261201090000` → `20261201090700`, applied in order). The seed files are idempotent; re-running them only fills empty fields. If Lovable's runner rejects the 1.1 MB `…090500_seed_investor_databases.sql`, paste it into the Cloud SQL editor.
+2. Ask Lovable to **deploy the Edge Functions** `vee-chat` and `opportunities-verify` (`supabase/config.toml` holds their JWT settings). `vee-chat` uses `LOVABLE_API_KEY`, which Lovable Cloud provides.
+3. Ask Lovable to **schedule `opportunities-verify` daily** with the project's cron secret.
+4. Optional: set `VITE_WHATSAPP_NUMBER`. The "Talk to a human" link is now hidden until it's set, instead of pointing to a fake number.
+5. As admin, run `select * from admin_list_role_mismatches();` to find existing Google sign-ups stored with the wrong role. Fix each one with `select admin_set_user_role('<user id>', 'investor');`.
+
+### Verified locally
+- All migrations applied twice (idempotent) on Postgres 16 with a stub `auth` schema.
+- RLS checks, run as anon, founder and admin:
+  - role claim works once and can't be used to become admin;
+  - applicants can't approve themselves;
+  - clients can't write Vee messages;
+  - contacts are visible only to signed-in users.
+- `tsc` reports 0 errors (3 before); `vitest` passes 13/13; `vite build` succeeds.
+- Playwright screenshots against seeded data at 390×844 and 1280×900: feature picker sheet, Opportunities, Investor Finder, funding map, investor profile, Vee guest mode.
+- Not verified here: the Edge Functions (no Deno runtime in this container), and real Google sign-in (it needs the live project).
+
+### Data loaded
+1,612 investor profiles in total, from three sources:
+- 262 from deals and research;
+- 112 from GreenCape;
+- 1,264 from the CDFI list, tagged `us-only` and hidden unless the founder opts in.
+
+Plus:
+- 173 companies.
+- 120 deals: 84 published with sources, and 36 `pending_review` from the M1/E2 CSVs, whose source links don't look like real article URLs.
+- 8 live opportunities with official links. 12 legacy listings are held back as `needs_review`.
+
+Regenerate the seed files with `python3 -I supabase/seed-src/build_seed.py --greencape <xlsx> --cdfi <xlsx>`.
+
+### Still on the Python API (not yet migrated)
+These still call the Python API: simulation, deck review/build, voice/video analysis, agent0 report generation, the advisor jobs/payments flows, and the email-OTP verify step in `AuthPage`. In production, `apiClient` now shows "This feature isn't available yet" for them instead of failing silently. Next phase: move each one to an Edge Function, one at a time.

@@ -1,0 +1,293 @@
+import { useMemo } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowLeft, Globe, MapPin, Activity, Briefcase, Users2, ExternalLink, Mail, Phone, Building, Plus, ShieldCheck, Info,
+} from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { apiClient } from "@/lib/api-client";
+import { loadCountries } from "@/lib/market-intel-cloud";
+import { AfricaTileMap } from "@/components/market-intel/AfricaTileMap";
+import { INVESTOR_TYPE_LABEL } from "@/components/market-intel/InvestorDirectory";
+import { useInvestorCRMStore } from "@/stores/investor-crm-store";
+import { toast } from "sonner";
+
+interface ProfileDeal {
+  id: string; company_name: string; company_slug: string; company_sectors: string[]; company_countries: string[];
+  amount_display: string; stage: string | null; instrument: string; date_announced: string | null; date_precision: string;
+  role: "lead" | "participant" | "unknown"; investors: { id: string; slug: string; name: string; role: string }[];
+  source_url?: string; source_name?: string;
+}
+interface Tally { label: string; count: number }
+interface ProfileResponse {
+  investor: any;
+  activity: { deals_total: number; deals_12m: number; leads_total: number; leads_12m: number; portfolio_count: number; round_volume_12m_usd: number; last_deal_date: string | null } | null;
+  deals: ProfileDeal[];
+  sectors_all: Tally[];
+  sectors_12m: Tally[];
+  stages_all: Tally[];
+  countries: Record<string, number>;
+  co_investors: Tally[];
+  portfolio: { id: string; slug: string; name: string; sectors: string[]; status: string; source_url: string | null }[];
+  contacts: { contact_name: string | null; title: string | null; email: string | null; phone: string | null; address: string | null }[] | null;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  deal_backfill: "VenturePrep deal research",
+  deal_research_2026: "VenturePrep deal research (2026 roundups)",
+  static_catalog: "VenturePrep investor catalogue",
+  investor_listings: "VenturePrep investor listings",
+  research_m1: "VenturePrep investor research",
+  research_e2: "VenturePrep investor research",
+  research_e3: "VenturePrep investor research",
+};
+
+function fmtDate(iso: string | null, precision = "day") {
+  if (!iso) return "Date undisclosed";
+  const d = new Date(`${iso}T00:00:00`);
+  return precision === "month" || precision === "quarter"
+    ? d.toLocaleDateString("en-GB", { month: "short", year: "numeric" })
+    : precision === "year" ? String(d.getFullYear()) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function fmtUsd(n: number) {
+  if (!n) return "$0";
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 1e3) return `$${Math.round(n / 1e3)}K`;
+  return `$${n}`;
+}
+
+function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="p-4 rounded-[8px] border bg-card">
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
+      <p className="text-2xl font-bold mt-1 tabular-nums">{value}</p>
+      {hint && <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>}
+    </div>
+  );
+}
+
+function Bars({ rows, empty }: { rows: Tally[]; empty: string }) {
+  if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  const max = Math.max(...rows.map((r) => r.count));
+  return (
+    <ul className="space-y-2">
+      {rows.slice(0, 8).map((r) => (
+        <li key={r.label} className="text-sm" title={`${r.label}: ${r.count} deal${r.count === 1 ? "" : "s"}`}>
+          <div className="flex justify-between gap-2"><span className="truncate">{r.label}</span><span className="tabular-nums font-semibold">{r.count}</span></div>
+          <div className="h-2 mt-1 rounded-full bg-muted overflow-hidden">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(6, (r.count / max) * 100)}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function InvestorProfilePage() {
+  const { slug = "" } = useParams();
+  const { addInvestor } = useInvestorCRMStore();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["investor-profile", slug],
+    queryFn: () => apiClient.get<ProfileResponse>(`/market-intel/investors/${encodeURIComponent(slug)}`),
+    retry: (count, err: any) => err?.status_code !== 404 && count < 1,
+  });
+  const { data: countries } = useQuery({ queryKey: ["ref-countries"], queryFn: loadCountries, staleTime: Infinity });
+  const names = useMemo(() => Object.fromEntries((countries ?? []).map((c) => [c.iso2, c.name])), [countries]);
+
+  if (isLoading) return <div className="max-w-5xl mx-auto w-full p-8 text-center text-muted-foreground animate-pulse">Loading investor profile…</div>;
+  if (isError || !data) {
+    return (
+      <div className="max-w-5xl mx-auto w-full py-20 text-center space-y-3">
+        <p className="font-semibold">{(error as any)?.status_code === 404 ? "We couldn't find that investor." : "Couldn't load this profile."}</p>
+        <Button asChild variant="outline"><Link to="/market-intelligence?tab=finder">Back to Investor Finder</Link></Button>
+      </div>
+    );
+  }
+
+  const { investor: inv, activity: act } = data;
+  const mapData = Object.fromEntries(Object.entries(data.countries).map(([iso, n]) => [iso, { value: n }]));
+  const where = [inv.hq_city, inv.hq_region, inv.hq_country_name].filter(Boolean).join(", ");
+  const ticket = inv.ticket_display || (inv.ticket_min_usd || inv.ticket_max_usd
+    ? `${inv.ticket_min_usd ? fmtUsd(Number(inv.ticket_min_usd)) : "?"} – ${inv.ticket_max_usd ? fmtUsd(Number(inv.ticket_max_usd)) : "?"}` : null);
+
+  const addToCrm = () => {
+    const email = data.contacts?.find((c) => c.email)?.email ?? undefined;
+    addInvestor({ name: inv.name, organization: inv.name, stageId: "lead", website: inv.website ?? undefined, email, investor_listing_id: inv.id });
+    toast.success(`${inv.name} added to your CRM`);
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
+      <Link to="/market-intelligence?tab=finder" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Investor Finder
+      </Link>
+
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <div className="flex flex-wrap gap-1.5">
+            <Badge variant="secondary">{INVESTOR_TYPE_LABEL[inv.investor_type] ?? inv.investor_type}</Badge>
+            {inv.is_impact && <Badge variant="outline">Impact</Badge>}
+            {inv.tags?.includes("us-only") && <Badge variant="outline">US entity needed</Badge>}
+            {inv.tags?.includes("native-cdfi") && <Badge variant="outline">Native CDFI</Badge>}
+          </div>
+          <h1 className="text-2xl lg:text-3xl font-bold break-words">{inv.name}</h1>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {where && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{where}</span>}
+            {inv.website && (
+              <a href={inv.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground underline">
+                <Globe className="h-4 w-4" />{inv.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+              </a>
+            )}
+          </div>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          {inv.application_url && (
+            <Button asChild className="gap-1"><a href={inv.application_url} target="_blank" rel="noopener noreferrer">Pitch / apply <ExternalLink className="h-4 w-4" /></a></Button>
+          )}
+          <Button variant="outline" className="gap-1" onClick={addToCrm}><Plus className="h-4 w-4" /> Add to CRM</Button>
+        </div>
+      </div>
+
+      {inv.description && <p className="text-sm leading-relaxed text-muted-foreground max-w-3xl">{inv.description}</p>}
+
+      {/* Activity */}
+      <section aria-labelledby="activity-h" className="space-y-3">
+        <h2 id="activity-h" className="font-semibold flex items-center gap-2"><Activity className="h-4 w-4" /> Activity</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Stat label="Deals · last 12 months" value={act?.deals_12m ?? 0} hint={act?.leads_12m ? `${act.leads_12m} as lead` : undefined} />
+          <Stat label="Deals on record" value={act?.deals_total ?? 0} hint={act?.leads_total ? `${act.leads_total} as lead` : undefined} />
+          <Stat label="Portfolio companies" value={act?.portfolio_count ?? 0} />
+          <Stat label="Last deal" value={act?.last_deal_date ? fmtDate(act.last_deal_date, "month") : "—"}
+            hint={act?.round_volume_12m_usd ? `${fmtUsd(act.round_volume_12m_usd)} in rounds joined (12 mo)` : undefined} />
+        </div>
+        <p className="text-[11px] text-muted-foreground flex items-start gap-1">
+          <Info className="h-3 w-3 mt-0.5 shrink-0" />
+          Counts come from published deals with a cited source. Round volume is the full size of rounds this investor joined, not their own cheque.
+        </p>
+      </section>
+
+      {/* Where & what */}
+      <div className="grid md:grid-cols-2 gap-4">
+        <Card className="p-5">
+          <h2 className="font-semibold mb-3">Where they've invested</h2>
+          {Object.keys(mapData).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No deals with a known country yet.{inv.focus_labels?.length ? ` Stated focus: ${inv.focus_labels.join(", ")}.` : ""}</p>
+          ) : (
+            <AfricaTileMap data={mapData} names={names} metricLabel="deals" />
+          )}
+          {inv.focus_labels?.length > 0 && Object.keys(mapData).length > 0 && (
+            <p className="text-xs text-muted-foreground mt-3">Stated focus: {inv.focus_labels.join(", ")}</p>
+          )}
+        </Card>
+        <Card className="p-5 space-y-5">
+          <div>
+            <h2 className="font-semibold mb-3">Sectors · last 12 months</h2>
+            <Bars rows={data.sectors_12m} empty="No deals in the last 12 months." />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold mb-3">Sectors · all time</h3>
+            <Bars rows={data.sectors_all} empty={inv.sectors_focus?.length ? `Stated focus: ${inv.sectors_focus.join(", ")}` : "No sector data yet."} />
+          </div>
+          {(data.stages_all.length > 0 || ticket) && (
+            <div className="text-sm space-y-1">
+              {data.stages_all.length > 0 && <p><span className="text-muted-foreground">Stages: </span>{data.stages_all.map((s) => `${s.label} (${s.count})`).join(", ")}</p>}
+              {ticket && <p><span className="text-muted-foreground">Ticket: </span>{ticket}</p>}
+              {inv.instruments?.length > 0 && <p><span className="text-muted-foreground">Instruments: </span>{inv.instruments.join(", ")}</p>}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Deals */}
+      <section aria-labelledby="deals-h">
+        <h2 id="deals-h" className="font-semibold flex items-center gap-2 mb-3"><Briefcase className="h-4 w-4" /> Deals ({data.deals.length})</h2>
+        {data.deals.length === 0 ? (
+          <Card className="p-5 text-sm text-muted-foreground">No published deals linked to this investor yet.</Card>
+        ) : (
+          <div className="space-y-2">
+            {data.deals.map((d) => (
+              <Card key={d.id} className="p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                  <div className="min-w-0">
+                    <Link to={`/market-intelligence/company/${d.company_slug}`} className="font-semibold hover:underline">{d.company_name}</Link>
+                    <span className="text-sm text-muted-foreground"> · {d.stage || "Round"} · {d.amount_display}</span>
+                    {d.role === "lead" && <Badge className="ml-2 text-[10px]">Lead</Badge>}
+                  </div>
+                  <span className="text-xs text-muted-foreground shrink-0">{fmtDate(d.date_announced, d.date_precision)}</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {[...d.company_sectors, ...d.company_countries].join(" · ")}
+                </p>
+                {d.investors.length > 1 && (
+                  <p className="text-xs mt-1">
+                    <span className="text-muted-foreground">With: </span>
+                    {d.investors.filter((i) => i.id !== inv.id).map((i, idx, arr) => (
+                      <span key={i.id}><Link to={`/market-intelligence/investor/${i.slug}`} className="hover:underline">{i.name}</Link>{idx < arr.length - 1 ? ", " : ""}</span>
+                    ))}
+                  </p>
+                )}
+                {d.source_url && (
+                  <a href={d.source_url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted-foreground underline inline-flex items-center gap-1 mt-1">
+                    <ShieldCheck className="h-3 w-3" /> Source: {d.source_name || "link"}
+                  </a>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        {/* Co-investors */}
+        <Card className="p-5">
+          <h2 className="font-semibold flex items-center gap-2 mb-3"><Users2 className="h-4 w-4" /> Frequent co-investors</h2>
+          <Bars rows={data.co_investors} empty="No co-investors on record yet." />
+        </Card>
+        {/* Portfolio */}
+        <Card className="p-5">
+          <h2 className="font-semibold flex items-center gap-2 mb-3"><Building className="h-4 w-4" /> Listed portfolio ({data.portfolio.length})</h2>
+          {data.portfolio.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No portfolio list on record.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {data.portfolio.map((p) => (
+                <li key={p.id}>
+                  <Link to={`/market-intelligence/company/${p.slug}`} className="inline-block text-xs px-2 py-1 rounded-full border hover:bg-muted">
+                    {p.name}{p.status === "exited" ? " (exited)" : ""}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {/* Contacts */}
+      {data.contacts && data.contacts.length > 0 && (
+        <Card className="p-5">
+          <h2 className="font-semibold mb-3">Contact</h2>
+          <ul className="space-y-2 text-sm">
+            {data.contacts.map((c, i) => (
+              <li key={i} className="flex flex-wrap gap-x-4 gap-y-1">
+                {c.contact_name && <span className="font-medium">{c.contact_name}{c.title ? `, ${c.title}` : ""}</span>}
+                {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-1 underline"><Mail className="h-3.5 w-3.5" />{c.email}</a>}
+                {c.phone && <a href={`tel:${c.phone.replace(/\s/g, "")}`} className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{c.phone}</a>}
+                {c.address && <span className="flex items-center gap-1 text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{c.address}</span>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <p className="text-[11px] text-muted-foreground">
+        Source: {SOURCE_LABELS[inv.source] ?? inv.source}{inv.source_url ? <> · <a href={inv.source_url} target="_blank" rel="noopener noreferrer" className="underline">reference</a></> : null}
+        {inv.last_verified_at ? ` · verified ${fmtDate(String(inv.last_verified_at).slice(0, 10))}` : ""}
+      </p>
+    </div>
+  );
+}

@@ -15,10 +15,10 @@ import { useAuthStore } from "@/stores/auth-store";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { VeeGreeting } from "@/components/ui/VeeGreeting";
-import { FeaturePicker } from "@/components/onboarding/FeaturePicker";
+import { FeaturePicker, countSelectedFeatures } from "@/components/onboarding/FeaturePicker";
+import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
 
 /* ─── helpers ──────────────────────────────────────────────────────────── */
@@ -1232,18 +1232,14 @@ export default function DashboardPage() {
       />
 
       {/* ── Add Features (reopens the onboarding feature picker) ──────────── */}
-      <Dialog open={featuresOpen} onOpenChange={setFeaturesOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ListChecks className="h-5 w-5 text-accent" /> Choose Your Features
-            </DialogTitle>
-            <DialogDescription>
-              Add or remove what shows up in your navigation. You can change this anytime.
-            </DialogDescription>
-          </DialogHeader>
-          <FeaturePicker value={draftFeatures} onChange={setDraftFeatures} />
-          <DialogFooter>
+      <ResponsiveModal
+        open={featuresOpen}
+        onOpenChange={setFeaturesOpen}
+        title={<><ListChecks className="h-5 w-5 text-accent" /> Choose your features</>}
+        description="Add or remove what shows up in your navigation. You can change this anytime."
+        footer={
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground mr-auto">{countSelectedFeatures(draftFeatures)} selected</span>
             <Button variant="outline" onClick={() => setFeaturesOpen(false)} disabled={saveFeaturesMutation.isPending}>
               Cancel
             </Button>
@@ -1251,9 +1247,11 @@ export default function DashboardPage() {
               {saveFeaturesMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
               Save
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        <FeaturePicker value={draftFeatures} onChange={setDraftFeatures} />
+      </ResponsiveModal>
     </div>
   );
 }

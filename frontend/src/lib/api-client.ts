@@ -23,6 +23,19 @@ function anySignal(signals: AbortSignal[]): AbortSignal {
   return ctrl.signal;
 }
 
+/**
+ * Static hosts rewrite unknown paths to index.html, so a call to a Python-API
+ * route that isn't deployed comes back as 200 + HTML. Report that clearly
+ * instead of a cryptic "Unexpected token '<'" JSON parse error.
+ */
+async function parseJsonResponse<T>(response: Response): Promise<T> {
+  const type = response.headers.get("content-type") || "";
+  if (type.includes("text/html")) {
+    throw { detail: "This feature isn't available yet — its server isn't connected.", status_code: 503 } satisfies ApiError;
+  }
+  return response.json() as Promise<T>;
+}
+
 class ApiClient {
   private baseUrl: string;
   private getToken: (() => string | null) | null = null;
@@ -45,15 +58,18 @@ class ApiClient {
       timeoutMs?: number;
     }
   ): Promise<T> {
+    // Single source of truth: a route served by Lovable Cloud is NEVER retried
+    // against the old Python API. Falling back silently meant the same screen
+    // could show data from two different databases (or an HTML page on hosts
+    // with no /api proxy). Errors surface to the page instead.
     const cloud = matchCloudRoute(method, path, options?.params, options?.body);
     if (cloud) {
       try {
         return (await cloud()) as T;
       } catch (err: any) {
-        // Lovable Cloud is primary; only fall back to the Render API when the
-        // Cloud call itself failed (not when the user simply isn't signed in).
-        if (err?.status_code === 401) throw err;
-        console.warn(`[cloud] ${method} ${path} failed, falling back to API`, err);
+        if (err && typeof err === "object" && "status_code" in err) throw err;
+        console.error(`[cloud] ${method} ${path} failed`, err);
+        throw { detail: err?.message || "Something went wrong loading this data. Please try again.", status_code: 500 };
       }
     }
 
@@ -106,7 +122,7 @@ class ApiClient {
         return undefined as T;
       }
 
-      return response.json();
+      return await parseJsonResponse<T>(response);
     } catch (err: any) {
       // Translate AbortError into a human-readable message instead of
       // the raw "signal is aborted" browser error.
@@ -295,7 +311,7 @@ class ApiClient {
         throw error;
       }
 
-      return response.json();
+      return await parseJsonResponse<T>(response);
     } finally {
       clearTimeout(timer);
     }

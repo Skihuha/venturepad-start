@@ -21,7 +21,7 @@ export function WhatsAppButton() {
       aria-label="Chat with VenturePrep on WhatsApp"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="fixed bottom-20 sm:bottom-6 right-16 sm:right-[5.5rem] w-11 h-11 sm:w-[3.25rem] sm:h-[3.25rem] z-[97] flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md"
+      className="vp-floating fixed bottom-20 sm:bottom-6 right-16 sm:right-[5.5rem] w-11 h-11 sm:w-[3.25rem] sm:h-[3.25rem] z-[97] flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md"
       style={{
         background:   "#25D366",
         boxShadow:    "0 6px 24px rgba(37,211,102,0.4), 0 0 0 2px rgba(37,211,102,0.12)",

@@ -12,16 +12,15 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
 import { apiClient } from "@/lib/api-client";
-import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
 import { DealRow, type MarketIntelDeal } from "@/components/market-intel/DealRow";
 import { MarketSignalsHeatmap } from "@/components/market-intel/MarketSignalsHeatmap";
 import { MarketInsightsBreakdown } from "@/components/market-intel/MarketInsightsBreakdown";
 import { CompanyCard, type MarketIntelCompany } from "@/components/market-intel/CompanyCard";
-import { InvestorDetailDialog } from "@/components/market-intel/InvestorDetailDialog";
 import { MarketIntelFilters, useMarketIntelFilterParams } from "@/components/market-intel/MarketIntelFilters";
 import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
-import { InvestorCard, CATEGORIES, isBestMatch, type Investor } from "@/components/market-intel/InvestorCard";
+import { InvestorDirectory } from "@/components/market-intel/InvestorDirectory";
+import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
 
 // ── Market Intelligence: pure market data (deals, signals, reports, investor
 // research, comparable companies). Time-bound application content (Grants,
@@ -153,64 +152,9 @@ export default function MarketIntelligencePage() {
 
   // ── Investor Finder / Similar Companies ────────────────────────────────────
   const user = useAuthStore((s) => s.user);
-  const founderType: string = (user as any)?.founder_type ?? "for_profit";
-  const founderSector = ((user as any)?.sector ?? "").toLowerCase();
-  const founderStage: string = (user as any)?.stage ?? "";
-
-  const { addInvestor } = useInvestorCRMStore();
-
-  const handleAddToCRM = (inv: Investor) => {
-    addInvestor({
-      name: inv.contact_name || inv.name,
-      organization: inv.organization,
-      stageId: "lead",
-      email: inv.contact_email,
-      website: inv.website,
-      investor_listing_id: inv.id,
-    });
-    toast.success(`${inv.contact_name || inv.name} added to your CRM`);
-  };
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
-
-  const [selectedInvestor, setSelectedInvestor] = useState<Investor | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const handleViewDetails = (inv: Investor) => {
-    setSelectedInvestor(inv);
-    setDetailOpen(true);
-  };
-
-  const queryClient = useQueryClient();
-  const handleEnriched = (id: string, updates: Partial<Investor>) => {
-    setSelectedInvestor((prev) => (prev && prev.id === id ? { ...prev, ...updates } : prev));
-    queryClient.setQueryData<{ items: Investor[]; source: string; total: number }>(["investors"], (old) => {
-      if (!old) return old;
-      return { ...old, items: (Array.isArray(old.items) ? old.items : []).map((i) => (i.id === id ? { ...i, ...updates } : i)) };
-    });
-  };
-
-  const { data: apiData, isLoading: investorsLoading, isError: investorsError } = useQuery({
-    queryKey: ["investors"],
-    queryFn: async () => {
-      const response = await apiClient.get<Partial<{ items: Investor[]; source: string; total: number }>>("/investors/all");
-      const items = Array.isArray(response?.items) ? response.items : [];
-      return {
-        ...response,
-        items: items.map((investor) => ({
-          ...investor,
-          stage_focus: Array.isArray(investor.stage_focus) ? investor.stage_focus : [],
-          sector_focus_json: Array.isArray(investor.sector_focus_json) ? investor.sector_focus_json : [],
-          geography_focus: Array.isArray(investor.geography_focus) ? investor.geography_focus : [],
-          founder_type_focus: Array.isArray(investor.founder_type_focus) ? investor.founder_type_focus : [],
-          portfolio_companies: Array.isArray(investor.portfolio_companies) ? investor.portfolio_companies : [],
-        })),
-      };
-    },
-    staleTime: 5 * 60_000,
-    retry: 1,
-    enabled: activeView === "finder",
-  });
+  // Founder's own country/sector pre-fill the Investor Finder's "My …" options.
+  const founderCountry: string = (user as any)?.country ?? "";
+  const founderSectorLabel: string = (user as any)?.sector ?? "";
 
   const { data: companiesData, isLoading: companiesLoading, isError: companiesError } = useQuery({
     queryKey: ["market-intel-companies", filters.sector, filters.country, filters.stage],
@@ -231,43 +175,6 @@ export default function MarketIntelligencePage() {
     enabled: activeView === "companies",
   });
 
-  const allInvestors: Investor[] = apiData?.items || [];
-
-  const typeFiltered = allInvestors.filter((inv) =>
-    !inv.founder_type_focus?.length || inv.founder_type_focus.includes(founderType) || inv.founder_type_focus.includes("for_profit")
-  );
-
-  const sorted = [...typeFiltered].sort((a, b) => {
-    const aCanonical = a.is_canonical ? 10 : 0;
-    const bCanonical = b.is_canonical ? 10 : 0;
-    const aScore = aCanonical + (isBestMatch(a, founderSector) ? 2 : 0) + (a.hidden_gem ? 1 : 0);
-    const bScore = bCanonical + (isBestMatch(b, founderSector) ? 2 : 0) + (b.hidden_gem ? 1 : 0);
-    return bScore - aScore;
-  });
-
-  const displayed = sorted.filter((inv) => {
-    const matchesTab = activeTab === "all" || inv.category === activeTab;
-    // Strict rule: If it's a grant or accelerator without a direct application link, hide it (unless it is an Intel-verified canonical profile)
-    if (!inv.is_canonical && (inv.category === "grants" || inv.category === "accelerators") && (!inv.has_direct_apply || !inv.application_url)) {
-      return false;
-    }
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      inv.name.toLowerCase().includes(q) ||
-      (inv.description || "").toLowerCase().includes(q) ||
-      (inv.organization || "").toLowerCase().includes(q) ||
-      (inv.sector_focus_json || []).some((s) => s.toLowerCase().includes(q));
-    return matchesTab && matchesSearch;
-  });
-
-  const bestMatchCount = sorted.filter((inv) => isBestMatch(inv, founderSector)).length;
-  const hiddenGemCount = sorted.filter((inv) => inv.hidden_gem).length;
-  const showBanner = !!(founderSector || founderType || founderStage);
-  const sectorLabel = founderSector ? founderSector.charAt(0).toUpperCase() + founderSector.slice(1) : "";
-  const typeLabel = founderType === "nonprofit" ? "nonprofit" : "for-profit";
-  const stageLabel = founderStage ? ` at ${founderStage} stage` : "";
-
   return (
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
       {/* ── Page header ──────────────────────────────────────────────────── */}
@@ -276,20 +183,8 @@ export default function MarketIntelligencePage() {
           <h1 className="font-sans text-2xl lg:text-3xl font-bold">Market Intelligence</h1>
           <p className="text-muted-foreground mt-1">
             Recent deals, market signals, and investor and company data across your ecosystem
-            {apiData?.source === "db" && <span className="ml-2 text-xs text-emerald-600 font-semibold">● Live DB</span>}
           </p>
         </div>
-        {activeView === "finder" && (
-          <div className="relative w-full md:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search investors, sectors..."
-              className="pl-9 h-12 bg-card border-2"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-        )}
       </div>
 
       {/* ── View tabs ────────────────────────────────────────────────────── */}
@@ -329,6 +224,7 @@ export default function MarketIntelligencePage() {
 
         {/* ── Market Signals ───────────────────────────────────────────── */}
         <TabsContent value="signals" className="mt-8 space-y-8">
+          <FundingMapCard />
           <MarketSignalsHeatmap />
           <MarketInsightsBreakdown />
         </TabsContent>
@@ -353,76 +249,8 @@ export default function MarketIntelligencePage() {
         </TabsContent>
 
         {/* ── Investor Finder ──────────────────────────────────────────── */}
-        <TabsContent value="finder" className="mt-8 space-y-8">
-          {showBanner && allInvestors.length > 0 && (
-            <div className="flex items-start gap-3 px-4 py-3 rounded-[8px] border border-blue-200 bg-blue-50 dark:border-blue-500/20 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 text-sm">
-              <Target className="h-4 w-4 mt-0.5 shrink-0" />
-              <span>
-                Showing <strong>{typeFiltered.length}</strong> opportunities matched to{" "}
-                {sectorLabel && <strong>{sectorLabel} </strong>}
-                <strong>{typeLabel}</strong> founders{stageLabel && <strong>{stageLabel}</strong>}.{" "}
-                {bestMatchCount > 0 && (
-                  <><strong>{bestMatchCount}</strong> have a <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600 dark:text-emerald-400"><Star className="h-3 w-3 fill-current" /> Best Match</span> for your sector.{" "}</>
-                )}
-                {hiddenGemCount > 0 && (
-                  <><strong>{hiddenGemCount}</strong> are <span className="inline-flex items-center gap-0.5 font-semibold text-purple-600 dark:text-purple-400"><Gem className="h-3 w-3" /> Hidden Gems</span> — lesser-known but highly active.</>
-                )}
-              </span>
-            </div>
-          )}
-
-          <Tabs defaultValue="all" onValueChange={setActiveTab}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <TabsList className="w-full sm:w-auto overflow-x-auto h-12 px-2 border mobile-scroll-x touch-pan-x scrollbar-none flex justify-start">
-                {CATEGORIES.map((cat) => (
-                  <TabsTrigger key={cat.value} value={cat.value} className="px-4 sm:px-6 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs sm:text-sm">
-                    {cat.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Direct Application Portals Only
-              </div>
-            </div>
-
-            <TabsContent value={activeTab} className="mt-8">
-              {investorsLoading && !apiData ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="rounded-[8px] border bg-card p-6 space-y-4 animate-pulse">
-                      <div className="h-4 w-24 bg-muted rounded-full" />
-                      <div className="h-5 w-3/4 bg-muted rounded" />
-                      <div className="h-4 w-1/2 bg-muted rounded" />
-                      <div className="space-y-2">
-                        <div className="h-3 bg-muted rounded" />
-                        <div className="h-3 bg-muted rounded w-5/6" />
-                        <div className="h-3 bg-muted rounded w-4/6" />
-                      </div>
-                      <div className="h-9 bg-muted rounded-lg mt-4" />
-                    </div>
-                  ))}
-                </div>
-              ) : investorsError ? (
-                <div className="text-center py-24 bg-card border rounded-[8px]">
-                  <Building2 className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
-                  <h3 className="text-lg font-semibold">Couldn't load investors</h3>
-                  <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
-                </div>
-              ) : displayed.length === 0 ? (
-                <div className="text-center py-24 bg-card border rounded-[8px]">
-                  <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-                  <h3 className="text-lg font-semibold">No matches for this filter</h3>
-                  <p className="text-muted-foreground mt-1">Try a different category or clear the search.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {displayed.map((inv) => (
-                    <InvestorCard key={inv.id} inv={inv} founderSector={founderSector} addInvestorToCRM={handleAddToCRM} onViewDetails={handleViewDetails} />
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-          </Tabs>
+        <TabsContent value="finder" className="mt-6">
+          <InvestorDirectory defaultCountry={founderCountry || undefined} defaultSector={founderSectorLabel || undefined} />
         </TabsContent>
 
         {/* ── Similar Companies ────────────────────────────────────────── */}
@@ -459,13 +287,6 @@ export default function MarketIntelligencePage() {
         </TabsContent>
       </Tabs>
 
-      <InvestorDetailDialog
-        investor={selectedInvestor}
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        onAddToCRM={handleAddToCRM}
-        onEnriched={handleEnriched}
-      />
     </div>
   );
 }

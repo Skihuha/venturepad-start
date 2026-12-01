@@ -104,10 +104,10 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-4xl max-h-[85vh] p-0 overflow-hidden border-none bg-background rounded-[32px] shadow-none">
-        <div className="flex flex-col md:flex-row h-full min-h-[450px] max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90dvh] md:max-h-[85vh] w-[calc(100vw-16px)] md:w-full p-0 overflow-hidden border-none bg-background rounded-[20px] md:rounded-[32px] shadow-none">
+        <div className="flex flex-col md:flex-row h-full md:min-h-[450px] max-h-[90dvh] md:max-h-[85vh] overflow-y-auto">
           {/* Left visual side */}
-          <div className="w-full md:w-[32%] shrink-0 bg-black p-8 text-white flex flex-col justify-between relative overflow-hidden">
+          <div className="hidden md:flex md:w-[32%] shrink-0 bg-black p-8 text-white flex-col justify-between relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-br from-gold/20 via-transparent to-transparent opacity-50" />
 
             <div className="relative z-10">
@@ -132,7 +132,7 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
           </div>
 
           {/* Right content side */}
-          <div className="flex-1 p-8 md:p-12 flex flex-col justify-center bg-card/10">
+          <div className="flex-1 p-5 pt-8 md:p-12 flex flex-col justify-center bg-card/10">
              {step === 1 ? (
                 <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
                    <div>
