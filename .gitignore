@@ -52,3 +52,6 @@ dist-ssr
 *.sln
 *.sw?
 >>>>>>> 2259f7c7ee7a3865ed8ad1828097bfbf6aa6bdaf
+
+# Supabase CLI local state
+supabase/.temp/
