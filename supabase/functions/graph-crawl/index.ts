@@ -111,6 +111,7 @@ function entityName(raw: string | undefined | null): string | null {
   if (/https?:|www\.|\/|@/.test(n)) return null;
   if (/[.!?]\s|[.!?]$/.test(n) && !/\b(inc|ltd|co|corp)\.$/i.test(n)) return null;
   if (n.split(/\s+/).length > 5) return null;
+  if (/\b(log ?in|log ?out|sign ?(in|up)|portal|dashboard|cookies?|privacy|terms of|subscribe|download|read the|our story|get started)\b/i.test(n)) return null;
   if (/^(events?|careers?|jobs|app|login|faq|resources|insights|programs?|accelerators?|community|partners?|mentors?|our team|newsletter|podcast|case studies|apply now|get in touch|join us|all|filter|sort|search|load more|show more)$/i.test(n)) return null;
   return n;
 }
