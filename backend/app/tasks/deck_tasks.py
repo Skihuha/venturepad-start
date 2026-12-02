@@ -336,6 +336,32 @@ def _strip_vision_content(messages: list[dict]) -> list[dict]:
     return out
 
 
+# Providers that just failed with a billing/quota error are skipped for a few
+# minutes. Process-local (a plain dict) because these calls run on background
+# threads with their own event loops, where the shared async cache can't be used.
+# Without this, every slide of every deck paid ~3 s for guaranteed failures
+# (Claude Sonnet, Claude Haiku, DeepSeek) before reaching a working provider.
+_DEAD_PROVIDERS: dict[str, float] = {}
+_DEAD_TTL_SECONDS = 300
+_BILLING_MARKERS = ("credit balance", "insufficient balance", "insufficient_quota", "payment required",
+                    "exceeded your current quota", "no credits remaining")
+
+
+def _provider_dead(name: str) -> bool:
+    import time as _t
+    until = _DEAD_PROVIDERS.get(name, 0.0)
+    return until > _t.monotonic()
+
+
+def _note_provider_error(name: str, err: Exception) -> None:
+    import time as _t
+    text = f"{type(err).__name__} {err}".lower()
+    if any(m in text for m in _BILLING_MARKERS) or " 402" in text:
+        if not _provider_dead(name):
+            print(f"[DECK] {name} out of credit — skipping it for {_DEAD_TTL_SECONDS // 60} min", flush=True)
+        _DEAD_PROVIDERS[name] = _t.monotonic() + _DEAD_TTL_SECONDS
+
+
 async def _call_claude(messages: list[dict], system_prompt: str) -> str:
     """
     Call LLM with full fallback chain for deck analysis.
@@ -350,8 +376,10 @@ async def _call_claude(messages: list[dict], system_prompt: str) -> str:
 
     # ── 1. Claude Sonnet (best quality for deck review JSON) ──────────────────
     anthropic_key = settings.ANTHROPIC_API_KEY or ""
-    if anthropic_key and anthropic_key != "placeholder":
+    if anthropic_key and anthropic_key != "placeholder" and not _provider_dead("anthropic"):
         for model_name in ["claude-sonnet-4-5", "claude-haiku-4-5"]:
+            if _provider_dead("anthropic"):
+                break
             try:
                 client = AsyncAnthropic(api_key=anthropic_key, timeout=90.0)
                 response = await client.messages.create(
@@ -369,13 +397,14 @@ async def _call_claude(messages: list[dict], system_prompt: str) -> str:
                 print(f"[DECK] {model_name} returned empty, trying next", flush=True)
             except Exception as e:
                 print(f"[DECK] {model_name} failed: {type(e).__name__}: {e}", flush=True)
+                _note_provider_error("anthropic", e)
 
     # Strip vision (image) content for text-only providers
     text_messages = _strip_vision_content(messages)
 
     # ── 2. DeepSeek fallback ──────────────────────────────────────────────────
     deepseek_key = getattr(settings, "DEEPSEEK_API_KEY", "") or ""
-    if deepseek_key and deepseek_key != "placeholder":
+    if deepseek_key and deepseek_key != "placeholder" and not _provider_dead("deepseek"):
         try:
             ds_client = AsyncOpenAI(
                 api_key=deepseek_key,
@@ -395,6 +424,7 @@ async def _call_claude(messages: list[dict], system_prompt: str) -> str:
                 return resp
         except Exception as e:
             print(f"[DECK] DeepSeek fallback failed: {type(e).__name__}: {e}", flush=True)
+            _note_provider_error("deepseek", e)
 
     # ── 3. Groq fallback ──────────────────────────────────────────────────────
     groq_key = getattr(settings, "GROQ_API_KEY", "") or ""

@@ -420,8 +420,18 @@ async function saveSettings({ body }: Ctx) {
   return getSettings();
 }
 
+// ── AI agents run on the Python API ──────────────────────────────────────────
+// The Investor Simulation, Voice/Video coaches and Founder DNA (agent0) are real
+// AI pipelines in the Python API (persona prompts, topic state machine, 4-step
+// reports). The browser-side handlers for these paths further down are scripted
+// placeholders with no AI behind them, so they're bypassed. Set to false only to
+// roll back if the Python API is down.
+const AGENTS_ON_PYTHON = true;
+const PYTHON_AGENT_PATHS = /^\/(simulation|voice|video|agent0)(\/|$)/;
+
 export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");
+  if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname)) return null;
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
   for (const [verb, re, handler] of ROUTES) {
     if (verb !== method) continue;
