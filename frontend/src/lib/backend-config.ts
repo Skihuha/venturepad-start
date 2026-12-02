@@ -1,7 +1,6 @@
 // ── Which backend this build talks to ────────────────────────────────────────
-// ONE switch for the whole app. "own" is the Supabase project we control
-// (VentureprepStart, eu-west-1). "lovable-cloud" is Lovable's managed project, kept
-// as a fallback: set VITE_BACKEND=lovable-cloud (or change DEFAULT_BACKEND) to roll back.
+// Authentication and Cloud-owned data use the managed Lovable Cloud project.
+// The old project remains listed only for an intentional future migration.
 //
 // Hard-coded on purpose: Lovable injects its own VITE_SUPABASE_URL into builds, and
 // an earlier build without env vars silently used yet another project. The values
@@ -34,7 +33,7 @@ export const BACKENDS: Record<BackendId, BackendConfig> = {
   "lovable-cloud": {
     id: "lovable-cloud",
     label: "Lovable Cloud",
-    supabaseUrl: "https://bnqlbdlvxrhqebdmtrsp.supabase.co",
+    supabaseUrl: "https://c--81835c29-b8f0-452f-8cb0-356e914dd611-prod.lovable.cloud",
     publishableKey: "sb_publishable_AjVgzkPGS9ivLuM79g4Jsw_gGr3lsYb",
     googleAuth: "lovable",
     functionRegion: null,
@@ -42,15 +41,7 @@ export const BACKENDS: Record<BackendId, BackendConfig> = {
   },
 };
 
-const DEFAULT_BACKEND: BackendId = "own";
-
-function resolve(): BackendConfig {
-  const requested = (import.meta.env.VITE_BACKEND as string | undefined)?.trim();
-  if (requested === "own" || requested === "lovable-cloud") return BACKENDS[requested];
-  return BACKENDS[DEFAULT_BACKEND];
-}
-
-export const backend = resolve();
+export const backend: BackendConfig = BACKENDS["lovable-cloud"];
 
 /** Headers that pin an Edge Function call to the database's region. */
 export function functionRegionHeaders(): Record<string, string> {

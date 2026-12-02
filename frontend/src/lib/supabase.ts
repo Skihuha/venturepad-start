@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { brokeredPreviewStorage } from '../../../src/integrations/supabase/previewAuthStorage';
 import { backend } from '@/lib/backend-config';
 
 // ── Single backend ───────────────────────────────────────────────────────────
@@ -12,12 +13,35 @@ export const supabaseAnonKey = backend.publishableKey;
 
 export const isSupabaseConfigured = true;
 
-// Implicit flow for this pure React SPA. PKCE needs the code verifier to survive
-// a full browser redirect, which is fragile in localStorage-only SPAs ("PKCE code
-// verifier not found in storage"). The callback page still handles ?code= too.
+function createSupabaseFetch(publishableKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
+    );
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    if (
+      publishableKey.startsWith('sb_publishable_') &&
+      headers.get('Authorization') === `Bearer ${publishableKey}`
+    ) {
+      headers.delete('Authorization');
+    }
+
+    headers.set('apikey', publishableKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: {
+    fetch: createSupabaseFetch(supabaseAnonKey),
+  },
   auth: {
-    flowType: 'implicit',
+    storage: brokeredPreviewStorage(),
+    flowType: 'pkce',
     persistSession: true,
     detectSessionInUrl: true,
     autoRefreshToken: true,

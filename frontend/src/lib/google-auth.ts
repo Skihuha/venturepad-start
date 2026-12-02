@@ -41,8 +41,11 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
   if (!url) return { redirected: false, error: new Error("Could not start Google sign-in") };
   // 1) Navigate the top-level tab (works when the frame may navigate its parent).
   try {
-    window.top!.location.href = url;
-    return { redirected: true };
+    const topWindow = window.top;
+    if (topWindow) {
+      topWindow.location.href = url;
+      return { redirected: true };
+    }
   } catch {
     /* sandboxed frame without top-navigation permission */
   }
