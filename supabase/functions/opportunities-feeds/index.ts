@@ -10,9 +10,13 @@
 //   4. publish as 'open' only when: deadline is at least 2 days away AND an official
 //      apply link (off the feed's own site) answers. Otherwise -> needs_review.
 //   Items already stored (same source_url) are never re-added.
+// LinkedIn: scripts/linkedin_opportunities.py (run on an admin's own computer with
+// their own LinkedIn session) POSTs {"posts": [...]} here with the service-role key;
+// those posts go through exactly the same checks instead of the RSS feeds.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
+import { timingSafeEqual } from "node:crypto";
 
 // WordPress feeds show 10 posts per page, so read a few pages of each, plus the
 // sites' entrepreneurship categories (most relevant, so read deeper).
@@ -169,11 +173,67 @@ async function aiFacts(item: FeedItem): Promise<AiFacts | null> {
 // Name of the organisation from the title, for when AI is unavailable ("FATE Foundation Youth … 2027" -> "FATE Foundation Youth …").
 const titleOrg = (t: string) => t.replace(/^(the|call for (proposals|applications)):?\s+/i, "").split(/\s+(?:20\d\d|for|[-–:|(])\s*/)[0].trim().slice(0, 120);
 
+
+// ── LinkedIn posts → feed items ─────────────────────────────────────────────
+// Posts arrive as {url, text, posted_date ("3d", "2w"…), article_url, page}. Links in
+// LinkedIn posts are lnkd.in short links; they are resolved to the real page here.
+interface LinkedInPost { url?: string; text?: string; posted_date?: string; article_url?: string; page?: string }
+const LI_HOME = "https://www.linkedin.com/";
+
+function ageMs(rel?: string): number | null {
+  const m = /(\d+)\s*(h|d|w|mo|m|y)/i.exec(rel ?? "");
+  if (!m) return null;
+  const unit = m[2].toLowerCase();
+  const day = 86400_000;
+  return +m[1] * (unit === "h" ? day / 24 : unit === "d" ? day : unit === "w" ? 7 * day : unit === "y" ? 365 * day : 30 * day);
+}
+
+async function resolveShortLink(url: string): Promise<string> {
+  if (!/^https?:\/\/lnkd\.in\//i.test(url)) return url;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10_000);
+    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
+    clearTimeout(t);
+    if (!/lnkd\.in|linkedin\.com/i.test(new URL(res.url).hostname)) { await res.body?.cancel(); return res.url; }
+    // "You're leaving LinkedIn" page: the destination is the one external link on it.
+    const html = await res.text();
+    const m = /href=["'](https?:\/\/(?!(?:[\w-]+\.)*(?:linkedin\.com|lnkd\.in|licdn\.com))[^"']+)["']/i.exec(html);
+    return m ? decode(m[1]) : url;
+  } catch { return url; }
+}
+
+async function linkedInItems(posts: LinkedInPost[]): Promise<FeedItem[]> {
+  const out: FeedItem[] = [];
+  for (const p of posts) {
+    const text = (p.text ?? "").replace(/\s+/g, " ").trim().slice(0, 6000);
+    if (!p.url || !/^https:\/\/(www\.)?linkedin\.com\//i.test(p.url) || text.length < 40) continue;
+    const urls = [...new Set([...(text.match(/https?:\/\/[^\s)\]>"']+/g) ?? []), ...(p.article_url ? [p.article_url] : [])])].slice(0, 5);
+    const resolved = await Promise.all(urls.map(resolveShortLink));
+    // Make the links look like the "Apply" anchors officialLink() expects.
+    const html = `<p>${text.replace(/[<>]/g, " ")}</p>` + resolved.map((u) => `<a href="${u.replace(/"/g, "%22")}">apply</a>`).join(" ");
+    const firstLine = (p.text ?? "").split(/\n|(?<=[.!?])\s/)[0].replace(/https?:\/\/\S+/g, "").trim();
+    const age = ageMs(p.posted_date);
+    out.push({
+      title: `${p.page ? `${p.page}: ` : ""}${firstLine}`.slice(0, 160),
+      link: p.url.split("?")[0], html, text, categories: [], feed: LI_HOME,
+      published: age === null ? Date.now() : Date.now() - age,
+    });
+  }
+  return out;
+}
+
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 70);
 
 Deno.serve(async (req) => {
-  const denied = authenticateScheduledRequest(req);
-  if (denied) return denied;
+  // Cron secret (daily job) or the service-role key (the local LinkedIn script).
+  const bearer = /^Bearer (\S+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const isService = !!serviceKey && bearer.length === serviceKey.length && timingSafeEqual(new TextEncoder().encode(bearer), new TextEncoder().encode(serviceKey));
+  if (!isService) {
+    const denied = authenticateScheduledRequest(req);
+    if (denied) return denied;
+  }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   const dryRun = !!body.dry_run;
@@ -182,7 +242,9 @@ Deno.serve(async (req) => {
   const summary = { feeds: {} as Record<string, number | string>, seen: 0, relevant: 0, known: 0, published: [] as string[], review: [] as string[], skipped: 0 };
 
   const items: FeedItem[] = [];
-  await Promise.all(FEEDS.map(async (f) => {
+  const fromLinkedIn = Array.isArray(body.posts);
+  if (fromLinkedIn) items.push(...(await linkedInItems(body.posts.slice(0, 300))));
+  else await Promise.all(FEEDS.map(async (f) => {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 15_000);
@@ -199,11 +261,13 @@ Deno.serve(async (req) => {
   summary.seen = items.length;
 
   // Category feeds reach back years; only posts from the last 120 days can still be open.
-  const fresh = Date.now() - 120 * 86400_000;
+  const fresh = Date.now() - (fromLinkedIn ? 45 : 120) * 86400_000;
   const candidates = items.filter((i) => {
     if (i.published < fresh) return false;
     const hay = `${i.title} ${i.categories.join(" ")} ${i.text.slice(0, 1500)}`;
-    return KEEP.test(hay) && !DROP.test(i.title);
+    // A LinkedIn post must also be a call to apply, not just news about startups.
+    if (fromLinkedIn && !/\b(apply|applications?|deadline|call for|nominations?|register)\b/i.test(i.text)) return false;
+    return KEEP.test(hay) && !DROP.test(fromLinkedIn ? i.text.slice(0, 300) : i.title);
   });
   summary.relevant = candidates.length;
   if (body.titles) return new Response(JSON.stringify({ ...summary, titles: candidates.map((c) => c.title), dropped: items.filter((i) => !candidates.includes(i)).map((i) => i.title) }), { headers: { "Content-Type": "application/json" } });
@@ -215,15 +279,18 @@ Deno.serve(async (req) => {
 
   const seenKeys = new Set<string>();
   {
-    const { data: openRows } = await admin.from("opportunities").select("organization, deadline").not("deadline", "is", null).gte("deadline", today);
+    const { data: openRows } = await admin.from("opportunities").select("organization, title, deadline").not("deadline", "is", null).gte("deadline", today);
     const n = (v: string) => v.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-    for (const r of openRows ?? []) seenKeys.add(`${n(r.organization).split(" ").slice(0, 3).join(" ")}|${r.deadline}`);
+    for (const r of openRows ?? []) {
+      seenKeys.add(`${n(r.organization).split(" ").slice(0, 3).join(" ")}|${r.deadline}`);
+      seenKeys.add(`t:${n(titleOrg(r.title)).split(" ").slice(0, 3).join(" ")}|${r.deadline}`);
+    }
   }
   for (const item of candidates) {
     if (knownUrls.has(item.link)) { summary.known++; continue; }
     let dl = findDeadline(item.text);
     let apply = officialLink(item.html, item.feed);
-    if (!dl || !apply) {
+    if ((!dl || !apply) && !fromLinkedIn) { // LinkedIn post pages need a login; the post text is all there is
       const page = await fetchArticle(item.link);
       if (page) {
         const pageText = strip(page);
@@ -248,8 +315,10 @@ Deno.serve(async (req) => {
     const relevantEnough = !!facts || KEEP.test(item.title);
     // The same programme is often posted by several sites: one row per organiser + deadline.
     const dupKey = `${norm(orgName ?? titleOrg(item.title)).split(" ").slice(0, 3).join(" ")}|${dl?.date ?? ""}`;
-    if (dl && seenKeys.has(dupKey)) { summary.skipped++; if (body.list) summary.review.push(`SKIP duplicate: ${item.title.slice(0, 60)}`); continue; }
-    seenKeys.add(dupKey);
+    // …and by the programme name in the title, since the organiser can be written several ways.
+    const titleKey = `t:${norm(titleOrg(item.title)).split(" ").slice(0, 3).join(" ")}|${dl?.date ?? ""}`;
+    if (dl && (seenKeys.has(dupKey) || seenKeys.has(titleKey))) { summary.skipped++; if (body.list) summary.review.push(`SKIP duplicate: ${item.title.slice(0, 60)}`); continue; }
+    seenKeys.add(dupKey); seenKeys.add(titleKey);
     const canPublish = relevantEnough && !!dl && dl.date >= minDeadline && !!apply && !!orgName && (await checkLink(apply)) === true;
     const reasons = [!relevantEnough && "not clearly for startups",!dl && "no deadline stated in the post", dl && dl.date < minDeadline && "deadline under 2 days away", !apply && "no official apply link in the post", !orgName && "organisation not confirmed"].filter(Boolean);
 

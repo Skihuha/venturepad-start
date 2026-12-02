@@ -1,0 +1,1 @@
+linkedin_scraper==3.1.4

@@ -1,0 +1,12 @@
+# Extra LinkedIn company pages to read, one per line: <url> <display name>
+# Investors' company pages already in the database are added automatically.
+# A wrong or renamed page is simply skipped; add any page that posts calls to apply.
+https://www.linkedin.com/company/google-for-startups/ Google for Startups
+https://www.linkedin.com/company/vc4a/ VC4A
+https://www.linkedin.com/company/tony-elumelu-foundation/ Tony Elumelu Foundation
+https://www.linkedin.com/company/mest-africa/ MEST Africa
+https://www.linkedin.com/company/anzisha-prize/ Anzisha Prize
+https://www.linkedin.com/company/africa-business-heroes/ Africa's Business Heroes
+https://www.linkedin.com/company/catalyst-fund/ Catalyst Fund
+https://www.linkedin.com/company/briterbridges/ Briter Bridges
+https://www.linkedin.com/company/opportunity-desk/ Opportunity Desk

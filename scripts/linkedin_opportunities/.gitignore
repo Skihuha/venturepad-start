@@ -1,0 +1,4 @@
+# private: your LinkedIn session and keys never go in git
+linkedin_session.json
+.env
+state.json
