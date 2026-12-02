@@ -423,7 +423,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     navigate("/", { replace: true });
     // Wait a brief moment for the page to unmount and transition to a public route
     setTimeout(async () => {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" }); // this browser only; other devices stay signed in
     }, 100);
   };
 
