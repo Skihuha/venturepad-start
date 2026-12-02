@@ -319,6 +319,9 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/advisor\/directory\/?$/, advisorDirectory],
   ["GET", /^\/advisor\/application-status\/?$/, advisorAppStatus],
   ["GET", /^\/investor\/application-status\/?$/, investorAppStatus],
+  ["GET", /^\/investor\/profile\/?$/, getInvestorProfile],
+  ["PUT", /^\/investor\/profile\/?$/, saveInvestorProfile],
+  ["PATCH", /^\/investor\/profile\/?$/, saveInvestorProfile],
   // Personalization profile (founder profile read/write)
   ["GET", /^\/personalization\/profile\/?$/, getPersonalizationProfile],
   ["PUT", /^\/personalization\/profile\/?$/, savePersonalizationProfile],
@@ -1410,7 +1413,49 @@ async function advisorUpdateProfile({ body }: Ctx) {
 }
 
 async function investorAppStatus() {
-  return applicationStatus("investor");
+  // Covers current applications and the approvals carried over from the old project.
+  const { data, error } = await supabase.rpc("my_investor_application_status");
+  if (error) throw { detail: error.message, status_code: 500 };
+  return data ?? { status: "not_applied" };
+}
+
+// ── Investor profile (firm + thesis) ─────────────────────────────────────────
+const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+function shapeInvestorProfile(row: any) {
+  return {
+    full_name: row?.full_name ?? null,
+    firm_name: row?.firm_name ?? null,
+    title: row?.title ?? null,
+    investor_type: row?.investor_type ?? null,
+    linkedin_url: row?.linkedin_url ?? null,
+    website: row?.website ?? null,
+    verified: !!row?.verified,
+    check_size_min_usd: row?.check_size_min_usd ?? null,
+    check_size_max_usd: row?.check_size_max_usd ?? null,
+    target_sectors: asList(row?.target_sectors),
+    target_stages: asList(row?.target_stages),
+    target_geographies: asList(row?.target_geographies),
+    target_business_models: asList(row?.target_business_models),
+  };
+}
+
+async function getInvestorProfile() {
+  const userId = await requireUserId();
+  const { data, error } = await supabase.from("investor_profiles").select("*").eq("user_id", userId).maybeSingle();
+  fail(error);
+  if (data) return shapeInvestorProfile(data);
+  // Not approved yet: show what they submitted in the application form.
+  const { data: app } = await supabase.from("role_applications").select("payload")
+    .eq("user_id", userId).eq("kind", "investor").maybeSingle();
+  if (!app) throw { detail: "No investor profile yet", status_code: 404 };
+  return shapeInvestorProfile({ ...(app.payload || {}), verified: false });
+}
+
+async function saveInvestorProfile({ body }: Ctx) {
+  const { data, error } = await supabase.rpc("update_my_investor_profile", { p: body ?? {} });
+  if (error) throw { detail: error.message, status_code: error.code === "22023" ? 400 : error.code === "42501" ? 403 : 500 };
+  return shapeInvestorProfile(data);
 }
 
 // ── Personalization Profile ──────────────────────────────────────────────────

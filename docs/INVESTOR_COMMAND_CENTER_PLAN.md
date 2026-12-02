@@ -1,6 +1,6 @@
 # Investor Command Center: plan
 
-Status: **PROPOSED**, awaiting sign-off. Page: `frontend/src/pages/InvestorDashboardPage.tsx` (`/investor/dashboard`).
+Status: **P0 shipped 2026-12-02**; P1 next. Decisions: founders visible by default (opt-out, may become opt-in later); before an intro investors see startup name, sector, raise and the pitch deck; free; 20 intros/week. Page: `frontend/src/pages/InvestorDashboardPage.tsx` (`/investor/dashboard`).
 
 ## 1. Where it stands today
 
@@ -106,6 +106,15 @@ The UI lists the criteria that matched. "Not a fit" feedback lowers similar list
 - **"Who's interested":** views, saves (anonymised as "a seed fund in Nairobi" until an intro), and intro requests with Accept / Decline.
 - **Data room:** on accept, share selected Vault files via the existing data-room links, and track views.
 
+## 6b. P0 as built
+
+- `investor_profiles` (carried over from the old project, 3 verified investors) is the single source for firm and thesis. There is no separate `investor_accounts` table.
+- `update_my_investor_profile(jsonb)`: owner edits; `verified` can't be changed by the investor.
+- The trigger on `role_applications` creates or verifies the profile on approval and un-verifies it on rejection.
+- `my_investor_application_status()` also recognises approvals from the old project. Before this, those 3 investors were sent back to the application form.
+- `public.users` mirrors `auth.users`, and its role follows `user_roles`. This matters for the Python API.
+- On the page: firm, title, verified/under-review/rejected state, the thesis with an Edit dialog, and honest status cards for the parts not built yet.
+
 ## 7. Phases
 
 | Phase | Scope | Done when |
@@ -126,7 +135,14 @@ The UI lists the criteria that matched. "Not a fit" feedback lowers similar list
 - **Playwright on phone + desktop,** with seeded demo data: the investor flow, then the founder accept flow.
 - **Speed:** `get_investor_command_center` under 300 ms from eu-west-1 (checked with the speed test page).
 
-## 9. Decisions needed
+## 9. Decisions (answered 2026-12-02)
+
+1. Visible by default for now (opt-out).
+2. Name, sector, raise amount and pitch deck are visible before an intro.
+3. 20 intros/week (assumed; not yet confirmed).
+4. Free for now.
+
+### Original questions
 
 1. Founder visibility: **opt-in (recommended)** or opt-out?
 2. Before an intro, may investors see the startup name, or only an anonymised card ("Fintech · Seed · Kenya · raising $500K")?
