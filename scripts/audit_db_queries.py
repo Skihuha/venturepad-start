@@ -16,6 +16,7 @@ Known limits: queries combined in one Promise.all statement can bleed into each
 other (false positives), and PostgREST FK-hint embeds (alias:fk_column(cols))
 are reported as unknown relations; check those by hand.
 """
+import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
