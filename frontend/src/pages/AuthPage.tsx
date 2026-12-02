@@ -237,6 +237,12 @@ export default function AuthPage() {
       const result = await signInWithGoogle();
       if (result.error) throw result.error;
       if (result.redirected) return;
+      if (result.openedNewTab) {
+        // Framed (e.g. Lovable's editor preview): Google opened in a new tab.
+        setLoading(false);
+        toast({ title: "Continue in the new tab", description: "Google sign-in opened in a new tab — finish there, then reload this page." });
+        return;
+      }
       navigate("/auth/callback");
     } catch (err: any) {
       setLoading(false);
@@ -262,6 +268,12 @@ export default function AuthPage() {
       const result = await signInWithGoogle();
       if (result.error) throw result.error;
       if (result.redirected) return;
+      if (result.openedNewTab) {
+        // Framed (e.g. Lovable's editor preview): Google opened in a new tab.
+        setLoading(false);
+        toast({ title: "Continue in the new tab", description: "Google sign-in opened in a new tab — finish there, then reload this page." });
+        return;
+      }
       navigate("/auth/callback");
     } catch (err: any) {
       setLoading(false);
