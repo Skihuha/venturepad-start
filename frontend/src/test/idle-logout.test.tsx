@@ -27,8 +27,8 @@ describe("idle logout", () => {
 
   it("does not sign out while ANOTHER tab is active", () => {
     renderHook(() => useIdleLogout());
-    // this tab is idle for 2 hours, but another tab keeps writing activity
-    for (let m = 1; m <= 120; m++) {
+    // this tab is idle for 30 minutes, but another tab keeps writing activity
+    for (let m = 1; m <= 30; m++) {
       act(() => {
         localStorage.setItem("vp-last-activity", String(Date.now()));
         vi.advanceTimersByTime(MIN);
@@ -38,15 +38,15 @@ describe("idle logout", () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
-  it("does not sign out before an hour of inactivity", () => {
+  it("does not sign out before 5 minutes of inactivity", () => {
     renderHook(() => useIdleLogout());
-    act(() => { vi.advanceTimersByTime(59 * MIN); });
+    act(() => { vi.advanceTimersByTime(4.5 * MIN); });
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("signs out ONLY this browser after an hour with no activity anywhere", async () => {
+  it("signs out ONLY this browser after 5 minutes with no activity anywhere", async () => {
     renderHook(() => useIdleLogout());
-    await act(async () => { vi.advanceTimersByTime(61 * MIN); });
+    await act(async () => { vi.advanceTimersByTime(5.5 * MIN); });
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(logout).toHaveBeenCalled();
@@ -55,9 +55,9 @@ describe("idle logout", () => {
 
   it("activity in this tab keeps the session alive", async () => {
     renderHook(() => useIdleLogout());
-    for (let m = 0; m < 90; m += 10) {
+    for (let m = 0; m < 30; m += 2) {
       await act(async () => {
-        vi.advanceTimersByTime(10 * MIN);
+        vi.advanceTimersByTime(2 * MIN);
         window.dispatchEvent(new Event("keydown"));
       });
     }

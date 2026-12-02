@@ -5,14 +5,14 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useToast } from "@/hooks/use-toast";
 
 // How long the user can be inactive (in EVERY open tab of this site) before
-// being signed out. Founders' pitch and financial data is sensitive, so there
-// is a limit, but it must never interrupt someone who is actually working.
-const IDLE_TIMEOUT_MS = 60 * 60 * 1000;
+// being signed out. Set to 5 minutes at the product owner's request
+// (2026-12-02). Any mouse, keyboard, scroll or touch activity in any tab resets it.
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
 // Activity is recorded at most this often (mousemove/scroll fire constantly).
-const ACTIVITY_THROTTLE_MS = 15_000;
+const ACTIVITY_THROTTLE_MS = 5_000;
 // How often each tab checks whether the whole site has gone idle.
-const CHECK_EVERY_MS = 60_000;
+const CHECK_EVERY_MS = 15_000;
 // Shared across tabs of this origin: the last time ANY tab saw activity.
 const LAST_ACTIVITY_KEY = "vp-last-activity";
 
@@ -69,7 +69,7 @@ export function useIdleLogout() {
       navigate("/login", { replace: true });
       toast({
         title: "You've been signed out",
-        description: "You were inactive for over an hour. Sign in again to continue.",
+        description: "You were inactive for 5 minutes. Sign in again to continue.",
       });
     };
 
