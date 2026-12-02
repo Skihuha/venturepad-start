@@ -22,9 +22,12 @@ export default function AdvisorDashboardPage() {
   const { toast } = useToast();
 
   const { data: advisorsRaw, isLoading: advisorsLoading } = useQuery({ queryKey: ["advisors"], queryFn: () => apiClient.get<any>("/advisor/directory") });
-  const advisors = advisorsRaw ?? [];
+  // The directory route returns { advisors: [...] }; accept a bare list too.
+  // (Treating the object as a list crashed the page right after it loaded.)
+  const advisors: any[] = Array.isArray(advisorsRaw) ? advisorsRaw : Array.isArray(advisorsRaw?.advisors) ? advisorsRaw.advisors : [];
 
-  const { data: jobs, refetch: refetchJobs } = useQuery({ queryKey: ["advisorJobs"], queryFn: () => apiClient.get<any>("/advisor/jobs") });
+  const { data: jobsRaw, refetch: refetchJobs } = useQuery({ queryKey: ["advisorJobs"], queryFn: () => apiClient.get<any>("/advisor/jobs") });
+  const jobs: any[] = Array.isArray(jobsRaw) ? jobsRaw : Array.isArray(jobsRaw?.jobs) ? jobsRaw.jobs : [];
 
   const handleRequestSubmit = async () => {
     if (!formData.description) return toast({ title: "Incomplete Request", description: "Please describe what you need.", variant: "destructive" });
@@ -56,7 +59,7 @@ export default function AdvisorDashboardPage() {
       
       // Auto-send uploaded file as a message
       const msgRes = await apiClient.post<any>(`/advisor/jobs/${activeJob.id}/message`, { content: "I've uploaded a new document.", file_url: res.file_url });
-      setActiveJob({ ...activeJob, messages: [...activeJob.messages, ...msgRes.new_messages] });
+      setActiveJob({ ...activeJob, messages: [...(activeJob.messages ?? []), ...(msgRes?.new_messages ?? [])] });
       toast({ title: "File uploaded successfully" });
     } catch(err: any) {
       toast({ title: "Upload failed", variant: "destructive" });
@@ -72,7 +75,7 @@ export default function AdvisorDashboardPage() {
     setIsSubmitting(true);
     try {
       const msgRes = await apiClient.post<any>(`/advisor/jobs/${activeJob.id}/message`, { content: msg });
-      setActiveJob({ ...activeJob, messages: [...activeJob.messages, ...msgRes.new_messages] });
+      setActiveJob({ ...activeJob, messages: [...(activeJob.messages ?? []), ...(msgRes?.new_messages ?? [])] });
     } catch(err: any) {
       toast({ title: "Failed to send message", variant: "destructive" });
     } finally {
@@ -99,7 +102,7 @@ export default function AdvisorDashboardPage() {
 
       <div className="bg-muted/30 p-6 rounded-[8px] border h-[50vh] flex flex-col">
         <div className="flex-1 overflow-y-auto space-y-4 pr-2">
-          {activeJob.messages.map((m: any, i: number) => (
+          {(activeJob.messages ?? []).map((m: any, i: number) => (
              <div key={i} className={`flex ${m.role === "founder" ? "justify-end" : "justify-start"}`}>
                <div className={`max-w-[75%] rounded-[8px] p-4 ${m.role === "founder" ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-card border shadow-sm rounded-bl-sm"}`}>
                  <div className="flex justify-between items-end mb-1">
@@ -199,7 +202,7 @@ export default function AdvisorDashboardPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1 mb-4">
-                      {adv.expertise_areas.map((ex: string) => <span key={ex} className="px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider bg-primary/10 text-primary">{ex}</span>)}
+                      {(adv.expertise_areas ?? []).map((ex: string) => <span key={ex} className="px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider bg-primary/10 text-primary">{ex}</span>)}
                     </div>
                     <p className="text-sm text-muted-foreground flex-1 mb-6 leading-relaxed bg-muted/30 p-3 rounded-lg border">"{adv.bio}"</p>
                     <div className="flex items-center justify-between border-t pt-4 mt-auto">

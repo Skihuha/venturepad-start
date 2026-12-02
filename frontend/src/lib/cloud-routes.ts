@@ -428,10 +428,23 @@ async function saveSettings({ body }: Ctx) {
 // roll back if the Python API is down.
 const AGENTS_ON_PYTHON = true;
 const PYTHON_AGENT_PATHS = /^\/(simulation|voice|video|agent0)(\/|$)/;
+// The advisor's own panel: the browser-side handlers returned a made-up profile
+// ("Sarah Chen"), sample jobs and fixed earnings, and looked profiles up by the
+// wrong key. The Python API builds it from the advisor's real requests,
+// deliverables, payments and reviews.
+const PYTHON_ADVISOR_PANEL = [
+  ["GET", /^\/advisor\/panel\/?$/],
+  ["PATCH", /^\/advisor\/panel\/availability\/?$/],
+  ["POST", /^\/advisor\/panel\/photo\/?$/],
+  ["PATCH", /^\/advisor\/jobs\/[^/]+\/status\/?$/],
+  ["POST", /^\/advisor\/upload\/?$/],
+  ["PUT", /^\/advisor\/profile\/?$/],
+] as const;
 
 export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");
   if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname)) return null;
+  if (AGENTS_ON_PYTHON && PYTHON_ADVISOR_PANEL.some(([v, re]) => v === method && re.test(url.pathname))) return null;
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
   for (const [verb, re, handler] of ROUTES) {
     if (verb !== method) continue;
