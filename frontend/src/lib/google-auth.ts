@@ -10,6 +10,7 @@
 import { supabase } from "@/lib/supabase";
 import { backend } from "@/lib/backend-config";
 import { lovable } from "@/integrations/lovable";
+import { authCallbackUrl } from "@/lib/auth-redirect";
 
 export function isFramed(): boolean {
   try {
@@ -22,7 +23,7 @@ export function isFramed(): boolean {
 export type GoogleSignInResult = { redirected: boolean; openedNewTab?: boolean; error?: Error | null };
 
 export async function signInWithGoogle(): Promise<GoogleSignInResult> {
-  const redirectTo = `${window.location.origin}/auth/callback`;
+  const redirectTo = authCallbackUrl();
   if (backend.googleAuth === "lovable") {
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: redirectTo });
     if ("error" in result && result.error) return { redirected: false, error: result.error as Error };

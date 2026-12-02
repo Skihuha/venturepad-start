@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { signInWithGoogle } from "@/lib/google-auth";
+import { authCallbackUrl } from "@/lib/auth-redirect";
 import { isEmbeddedBrowser, EMBEDDED_BROWSER_MESSAGE } from "@/lib/embedded-browser";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -418,7 +419,7 @@ export default function AuthPage() {
         email: data.email,
         password: data.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: authCallbackUrl(),
           data: {
             role: data.role,
             full_name: data.full_name,
