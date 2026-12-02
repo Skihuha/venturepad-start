@@ -268,6 +268,21 @@ async function aiExtract(kind: "portfolio" | "investors", pageText: string, owne
   } catch { return []; }
 }
 
+// The site's own summary and logo, used to fill empty profiles.
+type SiteMeta = { description?: string; logo?: string };
+function siteMeta(html: string, pageUrl: string): SiteMeta {
+  const meta = (re: RegExp) => decode(re.exec(html)?.[1] ?? "").replace(/\s+/g, " ").trim();
+  const description =
+    meta(/<meta[^>]+(?:name|property)=["'](?:og:description|description|twitter:description)["'][^>]+content=["']([^"']{20,600})["']/i) ||
+    meta(/<meta[^>]+content=["']([^"']{20,600})["'][^>]+(?:name|property)=["'](?:og:description|description)["']/i);
+  const img =
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html)?.[1] ??
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html)?.[1] ??
+    /<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["']/i.exec(html)?.[1];
+  const logo = img ? safeUrl(img, pageUrl)?.toString() : undefined;
+  return { description: description || undefined, logo: logo && /^https:/.test(logo) ? logo : undefined };
+}
+
 async function crawlInvestor(t: Target, deadline: number) {
   const home = safeUrl(t.website.startsWith("http") ? t.website : `https://${t.website}`);
   if (!home) return { status: "failed", error: "bad website", found: [] as Found[], url: t.website };
@@ -275,6 +290,7 @@ async function crawlInvestor(t: Target, deadline: number) {
   const h = await fetchText(home);
   if (!h.ok) return { status: "failed", error: `home ${h.status}`, found: [], url: home.toString() };
   const own = new URL(h.finalUrl).hostname;
+  const meta = siteMeta(h.text, h.finalUrl);
 
   // candidate portfolio pages from same-site links, best first
   const links = new Set<string>();
@@ -306,7 +322,7 @@ async function crawlInvestor(t: Target, deadline: number) {
     const ai = await aiExtract("portfolio", best.text, t.name);
     if (ai.length > best.found.length) best.found = ai;
   }
-  return { status: best.found.length ? "done" : "empty", error: null, found: best.found.slice(0, 300), url: best.url };
+  return { status: best.found.length ? "done" : "empty", error: null, found: best.found.slice(0, 300), url: best.url, meta };
 }
 
 async function crawlCompany(t: Target, deadline: number) {
@@ -316,6 +332,7 @@ async function crawlCompany(t: Target, deadline: number) {
   const h = await fetchText(home);
   if (!h.ok) return { status: "failed", error: `home ${h.status}`, found: [], url: home.toString() };
   const own = new URL(h.finalUrl).hostname;
+  const meta = siteMeta(h.text, h.finalUrl);
   let found = extractBackers(h.text, h.finalUrl, own);
   let url = h.finalUrl;
   if (!found.length && Date.now() < deadline) {
@@ -326,7 +343,7 @@ async function crawlCompany(t: Target, deadline: number) {
       if (a.ok) { found = extractBackers(a.text, a.finalUrl, own); url = a.finalUrl; }
     }
   }
-  return { status: found.length ? "done" : "empty", error: null, found, url };
+  return { status: found.length ? "done" : "empty", error: null, found, url, meta };
 }
 
 Deno.serve(async (req) => {
@@ -374,6 +391,16 @@ Deno.serve(async (req) => {
       const { data: res, error: ingErr } = await admin.rpc("graph_ingest", { _rows: rows, _source: "graph-crawl" });
       if (ingErr) r.error = `ingest: ${ingErr.message}`;
       created = Number((res as { edges_created?: number } | null)?.edges_created ?? 0);
+    }
+    // fill empty description / logo on this node's profile from its own site
+    const m = (r as { meta?: SiteMeta }).meta;
+    if (m && (m.description || m.logo)) {
+      const table = t.entity_type === "investor" ? "investors" : "companies";
+      const { data: cur } = await admin.from(table).select("description, logo_url").eq("id", t.entity_id).maybeSingle();
+      const patch: Record<string, string> = {};
+      if (m.description && !cur?.description) patch.description = m.description.slice(0, 600);
+      if (m.logo && !cur?.logo_url) patch.logo_url = m.logo;
+      if (Object.keys(patch).length) await admin.from(table).update(patch).eq("id", t.entity_id);
     }
     await admin.rpc("graph_finish_crawl", { _type: t.entity_type, _id: t.entity_id, _status: r.status, _url: r.url, _found: r.found.length, _new: created, _error: r.error });
     summary.push({ type: t.entity_type, name: t.name, status: r.status, found: r.found.length, new_edges: created, error: r.error, ...(debug ? { diag: DIAG } : {}) });

@@ -27,6 +27,7 @@ export interface SearchHit { id: string; type: NodeType; kind: NodeKind; name: s
 export interface CoInvestor {
   id: string; slug: string; name: string; kind: NodeKind; type: string;
   shared_companies: number; shared_rounds: number; last_shared: string | null;
+  shared_startups?: { id: string; slug: string; name: string }[];
 }
 export interface PortfolioLink {
   id: string; slug: string; name: string; website: string | null; countries: string[]; sectors: string[];

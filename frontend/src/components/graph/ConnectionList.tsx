@@ -11,6 +11,7 @@ export interface ConnectionItem {
   meta?: ReactNode;      // right-hand detail (e.g. "4 startups together")
   sub?: ReactNode;       // second line (type, evidence label…)
   dot?: string;          // CSS colour of the type dot
+  title?: string;        // full text on hover (e.g. every shared startup)
 }
 
 export function ConnectionList({ items, initial = 10, empty, searchable = true }: {
@@ -37,11 +38,11 @@ export function ConnectionList({ items, initial = 10, empty, searchable = true }
       <ul className="divide-y">
         {shown.map((i) => (
           <li key={i.key}>
-            <Link to={i.href} className="flex items-center gap-3 py-2 -mx-2 px-2 rounded-md hover:bg-muted/60">
+            <Link to={i.href} title={i.title} className="flex items-center gap-3 py-2 -mx-2 px-2 rounded-md hover:bg-muted/60">
               {i.dot && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: i.dot }} aria-hidden />}
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium truncate">{i.name}</span>
-                {i.sub && <span className="block text-xs text-muted-foreground truncate">{i.sub}</span>}
+                {i.sub && <span className="block text-xs text-muted-foreground line-clamp-2">{i.sub}</span>}
               </span>
               {i.meta && <span className="shrink-0 text-xs text-muted-foreground text-right">{i.meta}</span>}
             </Link>

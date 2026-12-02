@@ -33,6 +33,36 @@ async function checkLink(url: string): Promise<{ status: number | null; ok: bool
   }
 }
 
+// Fetch a page's text (first ~1.5 MB) for deadline confirmation.
+async function fetchPageText(url: string): Promise<{ status: number | null; text: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12_000);
+  try {
+    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
+    if (res.status >= 400) { await res.body?.cancel(); return { status: res.status, text: "" }; }
+    const text = (await res.text()).slice(0, 1_500_000).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+    return { status: res.status, text };
+  } catch {
+    return { status: null, text: "" };
+  } finally { clearTimeout(timer); }
+}
+
+// Does the page state this deadline? Accepts the usual ways of writing a date.
+const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+function pageShowsDate(text: string, isoDate: string): boolean {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const full = MONTHS[m - 1], short = full.slice(0, 3);
+  const dd = String(d).padStart(2, "0"), mm = String(m).padStart(2, "0");
+  const t = text.toLowerCase();
+  const ord = `${d}(?:st|nd|rd|th)?`;
+  const patterns = [
+    `${y}-${mm}-${dd}`, `${dd}/${mm}/${y}`, `${d}/${m}/${y}`, `${dd}.${mm}.${y}`,
+    `${ord}\\s+(?:of\\s+)?(?:${full}|${short}\\.?)\\s*,?\\s*${y}`,
+    `(?:${full}|${short}\\.?)\\s+${ord}\\s*,?\\s*${y}`,
+  ];
+  return patterns.some((p) => new RegExp(p).test(t));
+}
+
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
@@ -41,7 +71,54 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
   const today = new Date().toISOString().slice(0, 10);
-  const summary = { closed: 0, opened: 0, checked: 0, ok: 0, inconclusive: 0, failed: 0, hidden: [] as string[], stale_rolling: [] as string[] };
+  const summary = { closed: 0, opened: 0, checked: 0, ok: 0, inconclusive: 0, failed: 0, hidden: [] as string[], stale_rolling: [] as string[],
+                    review: { expired: 0, published: 0, kept: 0 } };
+
+  // 0. Review queue: listings held for a re-check (imported or from feeds).
+  //    deadline passed            -> closed
+  //    dated, future, link loads  -> open (auto-verified note)
+  //    rolling / inconclusive     -> stays in review for a person
+  const { data: queue } = await admin.from("opportunities")
+    .select("id, slug, deadline, is_rolling, application_url, source_url, apply_via, apply_email")
+    .eq("status", "needs_review")
+    .order("last_link_check_at", { ascending: true, nullsFirst: true })
+    .limit(60);
+  for (const item of queue ?? []) {
+    if (item.deadline && item.deadline < today && !item.is_rolling) {
+      await admin.from("opportunities").update({ status: "closed", verification_note: `Closed ${today}: deadline ${item.deadline} has passed.` }).eq("id", item.id);
+      summary.review.expired++;
+      continue;
+    }
+    const dated = !!item.deadline && item.deadline >= today;
+    const pageUrl = item.application_url || item.source_url;
+    if (!dated || !pageUrl) {
+      await admin.from("opportunities").update({
+        last_link_check_at: new Date().toISOString(),
+        verification_note: `Kept for review ${today}: ${!dated ? (item.is_rolling ? "rolling deadline needs a person to confirm" : "no deadline on record") : "no link to check"}.`,
+      }).eq("id", item.id);
+      summary.review.kept++;
+      continue;
+    }
+    // Publish only when the listing's own page states this deadline: a live
+    // link proves the page exists, not that the imported deadline is right.
+    const page = await fetchPageText(pageUrl);
+    const confirmed = page.text.length > 0 && pageShowsDate(page.text, item.deadline!);
+    if (confirmed) {
+      await admin.from("opportunities").update({
+        status: "open", apply_via: "url", application_url: pageUrl,
+        last_verified_at: new Date().toISOString(), last_link_check_at: new Date().toISOString(),
+        last_link_status: page.status, link_check_failures: 0,
+        verification_note: `Auto-verified ${today}: the page states the deadline ${item.deadline} (HTTP ${page.status}).`,
+      }).eq("id", item.id);
+      summary.review.published++;
+    } else {
+      await admin.from("opportunities").update({
+        last_link_check_at: new Date().toISOString(), last_link_status: page.status,
+        verification_note: `Kept for review ${today}: ${page.text ? "deadline " + item.deadline + " not found on the page" : "page did not load (HTTP " + (page.status ?? "timeout") + ")"}.`,
+      }).eq("id", item.id);
+      summary.review.kept++;
+    }
+  }
 
   const { data: closed } = await admin.from("opportunities").update({ status: "closed" })
     .in("status", ["open", "upcoming"]).lt("deadline", today).select("slug");

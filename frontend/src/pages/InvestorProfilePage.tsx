@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -96,6 +96,7 @@ export default function InvestorProfilePage() {
   // /market-intelligence/investor/:slug (in-app) or ?slug= (refresh-safe)
   const slug = params.slug ?? search.get("slug") ?? "";
   const { addInvestor } = useInvestorCRMStore();
+  const [yearFilter, setYearFilter] = useState<number | null>(null);
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["investor-profile", slug],
     queryFn: () => apiClient.get<ProfileResponse>(`/market-intel/investors/${encodeURIComponent(slug)}`),
@@ -122,6 +123,21 @@ export default function InvestorProfilePage() {
   }
 
   const { investor: inv, activity: act } = data;
+
+  // Year-by-year activity from 2020 to this year (every year shown, even empty ones)
+  const thisYear = new Date().getFullYear();
+  const yearOf = (d: ProfileDeal) => (d.date_announced ? Number(String(d.date_announced).slice(0, 4)) : null);
+  const byYear = Array.from({ length: thisYear - 2020 + 1 }, (_, k) => 2020 + k).map((year) => {
+    const ds = data.deals.filter((d) => yearOf(d) === year);
+    return { year, deals: ds.length, leads: ds.filter((d) => d.role === "lead").length };
+  });
+  const maxYear = Math.max(0, ...byYear.map((y) => y.deals));
+  const sectorsSince2020: Tally[] = (() => {
+    const m = new Map<string, number>();
+    data.deals.filter((d) => (yearOf(d) ?? 0) >= 2020).forEach((d) => d.company_sectors.forEach((sct) => m.set(sct, (m.get(sct) || 0) + 1)));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count }));
+  })();
+  const shownDeals = yearFilter === null ? data.deals : data.deals.filter((d) => yearOf(d) === yearFilter);
   const mapData = Object.fromEntries(Object.entries(data.countries).map(([iso, n]) => [iso, { value: n }]));
   const where = [inv.hq_city, inv.hq_region, inv.hq_country_name].filter(Boolean).join(", ");
   const ticket = inv.ticket_display || (inv.ticket_min_usd || inv.ticket_max_usd
@@ -184,6 +200,30 @@ export default function InvestorProfilePage() {
         </p>
       </section>
 
+      {/* Activity by year, 2020 → now (click a year to filter the deals below) */}
+      <section aria-labelledby="years-h" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="years-h" className="font-semibold">Activity by year · 2020 to now</h2>
+          {yearFilter !== null && (
+            <button type="button" onClick={() => setYearFilter(null)} className="text-xs font-semibold text-primary hover:underline">Show all years</button>
+          )}
+        </div>
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+          {byYear.map(({ year, deals, leads }) => (
+            <button key={year} type="button" onClick={() => setYearFilter(yearFilter === year ? null : year)}
+              aria-pressed={yearFilter === year} disabled={deals === 0}
+              className={`rounded-lg border p-2 text-left transition-colors disabled:opacity-50 ${yearFilter === year ? "border-primary bg-primary/10" : "hover:bg-muted"}`}>
+              <span className="block text-[11px] text-muted-foreground">{year}</span>
+              <span className="block text-lg font-bold tabular-nums">{deals}</span>
+              <span className="block h-1.5 mt-1 rounded bg-muted overflow-hidden">
+                <span className="block h-full bg-primary" style={{ width: `${maxYear ? (deals / maxYear) * 100 : 0}%` }} />
+              </span>
+              <span className="block text-[10px] text-muted-foreground mt-1">{leads ? `${leads} as lead` : deals ? "participant" : "no deals"}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* Where & what */}
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="p-5">
@@ -199,8 +239,8 @@ export default function InvestorProfilePage() {
         </Card>
         <Card className="p-5 space-y-5">
           <div>
-            <h2 className="font-semibold mb-3">Sectors · last 12 months</h2>
-            <Bars rows={data.sectors_12m} empty="No deals in the last 12 months." />
+            <h2 className="font-semibold mb-3">Sectors · since 2020</h2>
+            <Bars rows={sectorsSince2020} empty="No dated deals since 2020." />
           </div>
           <div>
             <h3 className="text-sm font-semibold mb-3">Sectors · all time</h3>
@@ -218,12 +258,12 @@ export default function InvestorProfilePage() {
 
       {/* Deals */}
       <section aria-labelledby="deals-h">
-        <h2 id="deals-h" className="font-semibold flex items-center gap-2 mb-3"><Briefcase className="h-4 w-4" /> Deals ({data.deals.length})</h2>
+        <h2 id="deals-h" className="font-semibold flex items-center gap-2 mb-3"><Briefcase className="h-4 w-4" /> Deals ({yearFilter === null ? data.deals.length : `${shownDeals.length} in ${yearFilter}`})</h2>
         {data.deals.length === 0 ? (
           <Card className="p-5 text-sm text-muted-foreground">No published deals linked to this investor yet.</Card>
         ) : (
           <div className="space-y-2">
-            {data.deals.map((d) => (
+            {shownDeals.map((d) => (
               <Card key={d.id} className="p-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                   <div className="min-w-0">

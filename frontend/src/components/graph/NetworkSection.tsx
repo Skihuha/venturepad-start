@@ -62,7 +62,15 @@ export function InvestorNetworkSection({ investorId }: { investorId?: string }) 
               items={co.map((c) => ({
                 key: c.id, href: profilePath({ slug: c.slug }, "investor"), name: c.name,
                 dot: c.kind === "person" ? TYPE_DOT.angel : TYPE_DOT.investor,
-                sub: c.kind === "person" ? "Angel" : INVESTOR_TYPE_SHORT[c.type] ?? "Investor",
+                // which startups they backed together, not just how many
+                sub: (() => {
+                  const kind = c.kind === "person" ? "Angel" : INVESTOR_TYPE_SHORT[c.type] ?? "Investor";
+                  const names = (c.shared_startups ?? []).map((st) => st.name);
+                  if (!names.length) return kind;
+                  const shown = names.slice(0, 4).join(", ");
+                  return `${kind} · Together in: ${shown}${names.length > 4 ? ` +${names.length - 4} more` : ""}`;
+                })(),
+                title: (c.shared_startups ?? []).map((st) => st.name).join(", "),
                 meta: <>{plural(Number(c.shared_companies), "startup")} together{c.shared_rounds ? <><br />{plural(Number(c.shared_rounds), "round")}</> : null}</>,
               }))}
             />
