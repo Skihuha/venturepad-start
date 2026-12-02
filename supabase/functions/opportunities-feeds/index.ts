@@ -1,0 +1,290 @@
+// ── opportunities-feeds ─────────────────────────────────────────────────────
+// Daily job (call with CRON_SECRET). Pulls current funding opportunities from
+// public opportunity-site RSS feeds and adds the startup-relevant ones.
+//   1. read each feed, keep items about startups / founders / SMEs
+//      (scholarships, jobs, internships, degrees and conferences are skipped)
+//   2. the deadline is read from the item's own text ("Deadline: 15 December 2026");
+//      nothing is guessed
+//   3. AI (when a key is set) names the organisation, type, countries and sectors;
+//      the organisation is kept only if those exact words appear in the item
+//   4. publish as 'open' only when: deadline is at least 2 days away AND an official
+//      apply link (off the feed's own site) answers. Otherwise -> needs_review.
+//   Items already stored (same source_url) are never re-added.
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
+import { aiChat } from "../_shared/ai.ts";
+
+// WordPress feeds show 10 posts per page, so read a few pages of each, plus the
+// sites' entrepreneurship categories (most relevant, so read deeper).
+const SITES = [
+  "https://www.opportunitiesforafricans.com",
+  "https://opportunitydesk.org",
+  "https://www.opportunitiesforyouth.org",
+  "https://opportunitiescorners.com",
+];
+const CATEGORY_FEEDS = [
+  "https://www.opportunitiesforafricans.com/category/entrepreneurship/feed/",
+  "https://www.opportunitiesforafricans.com/category/business-competitions/feed/",
+  "https://www.opportunitiesforafricans.com/category/grants/feed/",
+  "https://opportunitydesk.org/category/entrepreneurship/feed/",
+  "https://opportunitydesk.org/category/grants/feed/",
+  "https://www.opportunitiesforyouth.org/category/entrepreneurship/feed/",
+];
+const FEEDS = [
+  ...SITES.flatMap((s) => [1, 2, 3].map((p) => `${s}/feed/${p > 1 ? `?paged=${p}` : ""}`)),
+  ...CATEGORY_FEEDS.flatMap((f) => [1, 2, 3, 4].map((p) => `${f}${p > 1 ? `?paged=${p}` : ""}`)),
+];
+
+const KEEP = /\b(start-?ups?|entrepreneur\w*|founders?|accelerat\w+|incubat\w+|venture|smes?|small businesses|innovation (?:challenge|prize|fund)|pitch|seed fund\w*|business plan|social enterprise\w*|equity-free|non-dilutive)\b/i;
+const DROP = /\b(scholarships?|internships?|vacanc\w+|jobs?\b|master'?s|mba|phd|doctoral|undergraduate|postgraduate|essay|conference|summit|webinar|volunteer\w*|exchange program\w*|training course|online course|writing contest|photography)\b/i;
+
+const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+const MON_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+
+const decode = (s: string) => s
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+  .replace(/&#8217;|&#039;|&rsquo;/g, "'").replace(/&#8211;|&#8212;|&ndash;|&mdash;/g, "-")
+  .replace(/&#8220;|&#8221;|&quot;/g, '"').replace(/&amp;|&#038;/g, "&").replace(/&#124;/g, "|").replace(/&nbsp;|&#160;/g, " ")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const strip = (html: string) => decode(html).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const tag = (xml: string, name: string) => {
+  const m = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i").exec(xml);
+  return m ? decode(m[1]).trim() : "";
+};
+
+interface FeedItem { title: string; link: string; html: string; text: string; categories: string[]; feed: string; published: number }
+
+function parseFeed(xml: string, feed: string): FeedItem[] {
+  const out: FeedItem[] = [];
+  for (const m of xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)) {
+    const it = m[0];
+    const html = tag(it, "content:encoded") || tag(it, "description");
+    const title = strip(tag(it, "title"));
+    const link = strip(tag(it, "link"));
+    if (!title || !link) continue;
+    const categories = [...it.matchAll(/<category[^>]*>([\s\S]*?)<\/category>/gi)].map((c) => strip(c[1]));
+    const published = Date.parse(strip(tag(it, "pubDate"))) || 0;
+    out.push({ title, link, html, text: strip(html), categories, feed, published });
+  }
+  return out;
+}
+
+function toIso(y: number, m: number, d: number): string | null {
+  if (!(y >= 2020 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1) return null;
+  return dt.toISOString().slice(0, 10);
+}
+const monthNo = (s: string) => MONTHS.findIndex((f) => f.startsWith(s.toLowerCase().replace(".", "").slice(0, 3))) + 1;
+
+// First date written right after a deadline phrase. Returns null when the text has none.
+export function findDeadline(text: string): { date: string; quote: string } | null {
+  const cue = /(deadline|closing date|applications? (?:close|closes|due)|apply (?:by|before)|submission deadline|closes on|due date)/gi;
+  for (const c of text.matchAll(cue)) {
+    const win = text.slice(c.index!, c.index! + 120);
+    const pats: [RegExp, (m: RegExpExecArray) => string | null][] = [
+      [new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MON_RE},?\\s+(20\\d\\d)`, "i"), (m) => toIso(+m[3], monthNo(m[2]), +m[1])],
+      [new RegExp(`${MON_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20\\d\\d)`, "i"), (m) => toIso(+m[3], monthNo(m[1]), +m[2])],
+      [/(20\d\d)-(\d{2})-(\d{2})/, (m) => toIso(+m[1], +m[2], +m[3])],
+      [/(\d{1,2})\/(\d{1,2})\/(20\d\d)/, (m) => toIso(+m[3], +m[2], +m[1])], // dd/mm/yyyy (feeds here are non-US)
+    ];
+    let best: { at: number; iso: string; q: string } | null = null;
+    for (const [re, conv] of pats) {
+      const m = re.exec(win);
+      if (!m) continue;
+      const iso = conv(m);
+      if (iso && (!best || m.index < best.at)) best = { at: m.index, iso, q: win.slice(0, m.index + m[0].length) };
+    }
+    if (best) return { date: best.iso, quote: best.q.trim() };
+  }
+  return null;
+}
+
+// Official link: an anchor off the feed's own site whose text says apply / official / register.
+function officialLink(html: string, feedUrl: string, labelledOnly = false): string | null {
+  const home = new URL(feedUrl).hostname.replace(/^www\./, "");
+  const SOCIAL = /(facebook|twitter|x\.com|linkedin|instagram|whatsapp|t\.me|telegram|youtube|pinterest|wp\.com|gravatar)/i;
+  let fallback: string | null = null;
+  for (const a of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let u: URL;
+    try { u = new URL(decode(a[1])); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname.replace(/^www\./, "").endsWith(home) || SOCIAL.test(u.hostname)) continue;
+    const label = strip(a[2]);
+    if (/apply|official|register|application|submit|more information|visit/i.test(label)) return u.toString();
+    fallback ??= u.toString();
+  }
+  return labelledOnly ? null : fallback;
+}
+
+// The article itself, for when the feed only carries an excerpt. Only the post body is kept.
+async function fetchArticle(url: string): Promise<string> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12_000);
+  try {
+    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0)" } });
+    if (!res.ok) { await res.body?.cancel(); return ""; }
+    const html = await res.text();
+    const start = html.search(/<(article|div[^>]+class=["'][^"']*(entry-content|post-content|td-post-content)[^"']*["'])/i);
+    if (start < 0) return "";
+    const body = html.slice(start, start + 300_000);
+    const end = body.slice(200).search(/<(footer|aside)\b|class=["'][^"']*(related|comments|sharedaddy|jp-relatedposts)/i);
+    return end >= 0 ? body.slice(0, end + 200) : body;
+  } catch { return ""; } finally { clearTimeout(timer); }
+}
+
+async function checkLink(url: string): Promise<boolean | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10_000);
+  try {
+    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
+    await res.body?.cancel();
+    if (res.status < 400) return true;
+    if ([401, 403, 405, 429, 503].includes(res.status)) return null;
+    return false;
+  } catch { return false; } finally { clearTimeout(timer); }
+}
+
+function guessType(t: string): string {
+  if (/accelerat|incubat|bootcamp/i.test(t)) return "accelerator";
+  if (/competition|challenge|prize|award|pitch/i.test(t)) return "competition";
+  if (/fellowship/i.test(t)) return "fellowship";
+  if (/loan|debt|credit facility/i.test(t)) return "debt_facility";
+  if (/invest(ment|or)|equity|venture capital|seed fund/i.test(t)) return "investor_call";
+  if (/grant|fund/i.test(t)) return "grant";
+  return "other";
+}
+const TYPES = new Set(["grant", "accelerator", "investor_call", "competition", "fellowship", "debt_facility", "other"]);
+
+interface AiFacts { organization?: string; type?: string; countries?: string[]; sectors?: string[]; startup_relevant?: boolean; amount?: string }
+async function aiFacts(item: FeedItem): Promise<AiFacts | null> {
+  try {
+    const { text } = await aiChat([
+      { role: "system", content: "You extract facts from a funding-opportunity post. Answer with JSON only. Use only words that appear in the post; if unsure, leave the field empty." },
+      { role: "user", content: `Title: ${item.title}\n\nPost:\n${item.text.slice(0, 5000)}\n\nReturn {"organization": the organisation running it, copied exactly as written in the post, "type": one of grant|accelerator|investor_call|competition|fellowship|debt_facility|other, "countries": countries or regions eligible (["Africa"] if pan-African, [] if global), "sectors": up to 3 sectors, "amount": prize or funding amount as written or "", "startup_relevant": true only if startups, founders or small businesses can apply}` },
+    ], { maxTokens: 400, temperature: 0, timeoutMs: 20_000 });
+    const m = /\{[\s\S]*\}/.exec(text ?? "");
+    return m ? JSON.parse(m[0]) : null;
+  } catch (e) { console.warn("aiFacts failed:", (e as Error).message); return null; }
+}
+// Name of the organisation from the title, for when AI is unavailable ("FATE Foundation Youth … 2027" -> "FATE Foundation Youth …").
+const titleOrg = (t: string) => t.replace(/^(the|call for (proposals|applications)):?\s+/i, "").split(/\s+(?:20\d\d|for|[-–:|(])\s*/)[0].trim().slice(0, 120);
+
+const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 70);
+
+Deno.serve(async (req) => {
+  const denied = authenticateScheduledRequest(req);
+  if (denied) return denied;
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const body = await req.json().catch(() => ({}));
+  const dryRun = !!body.dry_run;
+  const today = new Date().toISOString().slice(0, 10);
+  const minDeadline = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  const summary = { feeds: {} as Record<string, number | string>, seen: 0, relevant: 0, known: 0, published: [] as string[], review: [] as string[], skipped: 0 };
+
+  const items: FeedItem[] = [];
+  await Promise.all(FEEDS.map(async (f) => {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15_000);
+      const res = await fetch(f, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0)", Accept: "application/rss+xml, application/xml, text/xml" } });
+      clearTimeout(t);
+      if (!res.ok) { summary.feeds[f] = `HTTP ${res.status}`; await res.body?.cancel(); return; }
+      const got = parseFeed(await res.text(), f);
+      summary.feeds[f] = got.length;
+      items.push(...got);
+    } catch (e) { summary.feeds[f] = `error: ${(e as Error).message.slice(0, 60)}`; }
+  }));
+  const byLink = new Map(items.map((i) => [i.link, i]));
+  items.length = 0; items.push(...byLink.values());
+  summary.seen = items.length;
+
+  // Category feeds reach back years; only posts from the last 120 days can still be open.
+  const fresh = Date.now() - 120 * 86400_000;
+  const candidates = items.filter((i) => {
+    if (i.published < fresh) return false;
+    const hay = `${i.title} ${i.categories.join(" ")} ${i.text.slice(0, 1500)}`;
+    return KEEP.test(hay) && !DROP.test(i.title);
+  });
+  summary.relevant = candidates.length;
+  if (body.titles) return new Response(JSON.stringify({ ...summary, titles: candidates.map((c) => c.title), dropped: items.filter((i) => !candidates.includes(i)).map((i) => i.title) }), { headers: { "Content-Type": "application/json" } });
+
+  const { data: known } = await admin.from("opportunities").select("source_url, slug").in("source_url", candidates.map((c) => c.link));
+  const knownUrls = new Set((known ?? []).map((k) => k.source_url));
+  const { data: slugs } = await admin.from("opportunities").select("slug");
+  const usedSlugs = new Set((slugs ?? []).map((s) => s.slug));
+
+  const seenKeys = new Set<string>();
+  {
+    const { data: openRows } = await admin.from("opportunities").select("organization, deadline").not("deadline", "is", null).gte("deadline", today);
+    const n = (v: string) => v.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    for (const r of openRows ?? []) seenKeys.add(`${n(r.organization).split(" ").slice(0, 3).join(" ")}|${r.deadline}`);
+  }
+  for (const item of candidates) {
+    if (knownUrls.has(item.link)) { summary.known++; continue; }
+    let dl = findDeadline(item.text);
+    let apply = officialLink(item.html, item.feed);
+    if (!dl || !apply) {
+      const page = await fetchArticle(item.link);
+      if (page) {
+        const pageText = strip(page);
+        dl ??= findDeadline(pageText);
+        apply ??= officialLink(page, item.feed, true);
+        if (pageText.length > item.text.length) item.text = pageText;
+      }
+    }
+    if (dl && dl.date < today) { summary.skipped++; if (body.list) summary.review.push(`SKIP closed ${dl.date}: ${item.title.slice(0, 60)}`); continue; } // already closed: don't add
+
+    const facts = await aiFacts(item);
+    if (facts && facts.startup_relevant === false) { summary.skipped++; if (body.list) summary.review.push(`SKIP not for startups: ${item.title.slice(0, 60)}`); continue; }
+    const norm = (v: string) => v.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const lower = `${item.title} ${item.text}`.toLowerCase();
+    const org = facts?.organization && norm(facts.organization).length > 1 && norm(`${item.title} ${item.text}`).includes(norm(facts.organization)) ? facts.organization.slice(0, 120) : null;
+    const type = facts?.type && TYPES.has(facts.type) ? facts.type : guessType(item.title);
+    const amount = facts?.amount && lower.includes(facts.amount.toLowerCase()) ? facts.amount.slice(0, 80) : null;
+
+    // If AI could not answer at all, the title names the organiser well enough; a wrong AI answer still blocks.
+    const orgName = org ?? (facts ? null : titleOrg(item.title));
+    // Without AI there is no relevance check, so the title itself must be about startups/founders.
+    const relevantEnough = !!facts || KEEP.test(item.title);
+    // The same programme is often posted by several sites: one row per organiser + deadline.
+    const dupKey = `${norm(orgName ?? titleOrg(item.title)).split(" ").slice(0, 3).join(" ")}|${dl?.date ?? ""}`;
+    if (dl && seenKeys.has(dupKey)) { summary.skipped++; if (body.list) summary.review.push(`SKIP duplicate: ${item.title.slice(0, 60)}`); continue; }
+    seenKeys.add(dupKey);
+    const canPublish = relevantEnough && !!dl && dl.date >= minDeadline && !!apply && !!orgName && (await checkLink(apply)) === true;
+    const reasons = [!relevantEnough && "not clearly for startups",!dl && "no deadline stated in the post", dl && dl.date < minDeadline && "deadline under 2 days away", !apply && "no official apply link in the post", !orgName && "organisation not confirmed"].filter(Boolean);
+
+    let slug = slugify(item.title) || crypto.randomUUID().slice(0, 8);
+    while (usedSlugs.has(slug)) slug = `${slug.slice(0, 64)}-${crypto.randomUUID().slice(0, 5)}`;
+    usedSlugs.add(slug);
+
+    const row = {
+      slug,
+      title: item.title.slice(0, 200),
+      organization: orgName ?? titleOrg(item.title),
+      type,
+      description: item.text.slice(0, 1200),
+      amount_display: amount,
+      countries: (facts?.countries ?? []).filter((c) => typeof c === "string").slice(0, 10),
+      sectors: (facts?.sectors ?? []).filter((c) => typeof c === "string").slice(0, 3),
+      source_url: item.link,
+      application_url: apply,
+      apply_via: "url",
+      deadline: dl?.date ?? null,
+      deadline_note: dl ? `Post says: “${dl.quote.slice(0, 160)}”` : null,
+      status: canPublish ? "open" : "needs_review",
+      last_verified_at: canPublish ? new Date().toISOString() : null,
+      last_link_check_at: new Date().toISOString(),
+      verification_note: canPublish
+        ? `Auto-added ${today} from ${new URL(item.feed).hostname}: deadline stated in the post, official link answers.`
+        : `From ${new URL(item.feed).hostname} ${today}; held for review: ${reasons.join("; ") || "official link did not answer"}.`,
+      data_source: `feed:${new URL(item.feed).hostname.replace(/^www\./, "")}`,
+    };
+    if (!dryRun) {
+      const { error } = await admin.from("opportunities").insert(row);
+      if (error) { summary.skipped++; continue; }
+    }
+    (canPublish ? summary.published : summary.review).push(canPublish ? item.title.slice(0, 80) : `${item.title.slice(0, 60)} — ${row.verification_note.split(": ").slice(1).join(": ")}${facts ? ` [ai org: ${facts.organization}]` : " [ai: none]"}`);
+  }
+
+  return new Response(JSON.stringify(summary), { headers: { "Content-Type": "application/json" } });
+});
