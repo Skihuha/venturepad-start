@@ -450,7 +450,8 @@ const PYTHON_ADVISOR_PANEL = [
 
 export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");
-  if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname)) return null;
+  // (the persona list is plain data, served from the database: see simulationPersonas)
+  if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname) && !(method === "GET" && /^\/simulation\/personas\/?$/.test(url.pathname))) return null;
   if (AGENTS_ON_PYTHON && PYTHON_ADVISOR_PANEL.some(([v, re]) => v === method && re.test(url.pathname))) return null;
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
   for (const [verb, re, handler] of ROUTES) {
@@ -3062,13 +3063,62 @@ const simReportsMemory = new Map<string, any>();
 const pitchSessionsMemory = new Map<string, any>();
 const pitchReportsMemory = new Map<string, any>();
 
+// Investor personas for the simulator, straight from the database (same
+// selection and shape as the Python /simulation/personas): the 12 newest open
+// investor listings, AI-verified first, optionally filtered by stage. Served
+// here so the lobby loads instantly even while the Python API is waking up.
+// The ids are investor_listings ids, which the Python /simulation/start accepts.
+const PERSONA_STAGE_ALIASES: Record<string, string[]> = {
+  pre_seed: ["pre-seed", "pre_seed"],
+  seed: ["seed"],
+  series_a: ["series a", "series_a", "series-a"],
+  series_b: ["series b", "series_b", "series-b"],
+};
 async function simulationPersonas({ url }: Ctx) {
   const stage = url.searchParams.get("stage");
-  if (stage && stage !== "all") {
-    const filtered = SIMULATION_PERSONAS.filter((p) => p.stage === stage);
-    return { personas: filtered.length > 0 ? filtered : SIMULATION_PERSONAS };
+  const { data, error } = await supabase
+    .from("investor_listings")
+    .select("id, name, organization, contact_name, description, amount_display, sector_focus_json, geography_focus, stage_focus, portfolio_companies, ai_verified, created_at")
+    .eq("status", "open")
+    .order("ai_verified", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error || !data?.length) {
+    // database unreachable: the built-in personas keep the simulator usable
+    if (stage && stage !== "all") {
+      const filtered = SIMULATION_PERSONAS.filter((p) => p.stage === stage);
+      return { personas: filtered.length > 0 ? filtered : SIMULATION_PERSONAS };
+    }
+    return { personas: SIMULATION_PERSONAS };
   }
-  return { personas: SIMULATION_PERSONAS };
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+  let rows = data as any[];
+  const aliases = stage ? PERSONA_STAGE_ALIASES[stage] : undefined;
+  if (aliases) {
+    const matched = rows.filter((r) => list(r.stage_focus).some((sf) => aliases.some((a) => String(sf).toLowerCase().includes(a))));
+    if (matched.length) rows = matched; // fall back to all when nothing matches
+  }
+  const personas = rows.slice(0, 12).map((r) => {
+    const sectors = list(r.sector_focus_json).map(String);
+    const geographies = list(r.geography_focus).map(String);
+    const stages = list(r.stage_focus).map(String);
+    const label = [sectors.slice(0, 2).join(", "), stages.slice(0, 2).join(" / "), geographies[0]].filter(Boolean).join(" · ");
+    return {
+      id: r.id,
+      name: r.contact_name || r.name,
+      firm: r.organization || r.name,
+      geography: geographies.slice(0, 2).join(", "),
+      ticket_size: r.amount_display || "",
+      avatar_url: `https://i.pravatar.cc/150?u=${r.id}`,
+      description: r.description || "",
+      sector_focus: sectors,
+      stage_focus: stages,
+      focus_label: label,
+      last_investments: list(r.portfolio_companies).slice(-3).map((p: any) => p?.name).filter(Boolean),
+      source: "db",
+    };
+  });
+  return { personas };
 }
 
 async function simulationWhisperSTT({ body }: Ctx) {

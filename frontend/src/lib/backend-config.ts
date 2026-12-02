@@ -59,3 +59,19 @@ export function functionRegionHeaders(): Record<string, string> {
 
 /** Base URL of the Python API (Render). VITE_API_BASE_URL overrides it. */
 export const pythonApiBase: string = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || backend.pythonApiBase).replace(/\/$/, "");
+
+/**
+ * Wake the Python API (Render free plan sleeps after ~15 idle minutes and takes
+ * 30–60 s to start). Fired in the background when a signed-in user is present,
+ * at most every 10 minutes, so the server is up by the time they start an agent.
+ * A no-cors GET to /health: no credentials, no response needed.
+ */
+let lastWake = 0;
+export function wakePythonApi(): void {
+  const now = Date.now();
+  if (now - lastWake < 10 * 60_000 || typeof fetch === "undefined") return;
+  lastWake = now;
+  const origin = pythonApiBase.replace(/\/api\/v\d+$/, "");
+  if (!/^https?:\/\//.test(origin)) return; // relative /api (dev proxy): nothing to wake
+  fetch(`${origin}/health`, { mode: "no-cors", cache: "no-store" }).catch(() => { /* best effort */ });
+}

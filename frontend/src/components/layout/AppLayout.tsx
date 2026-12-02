@@ -23,6 +23,7 @@ import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
 import { useTourStore } from "@/stores/tour-store";
 import { NetworkBackground } from "@/components/graph/NetworkBackground";
+import { wakePythonApi } from "@/lib/backend-config";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
 import { FEATURE_REGISTRY, filterByEnabled } from "@/lib/feature-registry";
@@ -359,6 +360,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
+  // Wake the Python API in the background while the user is signed in, so
+  // agents (simulation, Deck Doctor, voice…) don't wait for a cold start.
+  useEffect(() => {
+    if (!user) return;
+    wakePythonApi();
+    const t = setInterval(wakePythonApi, 10 * 60_000);
+    return () => clearInterval(t);
+  }, [user]);
   const { theme, setTheme, toggle: toggleTheme } = useTheme();
   const { startTour } = useTourStore();
   const { layout, setLayout } = useLayoutPref();
