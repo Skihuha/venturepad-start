@@ -1,23 +1,41 @@
+// ── 404: never a dead end ────────────────────────────────────────────────────
+// Unknown address → short error, then the closest page that exists: trim the
+// path from the end until it matches a real route (/market-intelligence/foo/bar
+// → /market-intelligence), else the dashboard (signed in) or home.
 import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useAuthStore } from "@/stores/auth-store";
+import { RedirectWithError } from "@/components/RedirectWithError";
+
+const ROUTES: string[] = typeof __APP_ROUTES__ !== "undefined" ? __APP_ROUTES__ : ["/", "/dashboard"];
+
+export function nearestRoute(pathname: string, signedIn: boolean, routes: string[] = ROUTES): string {
+  const known = new Set(routes);
+  const parts = pathname.split("/").filter(Boolean);
+  while (parts.length > 0) {
+    parts.pop();
+    const candidate = "/" + parts.join("/");
+    if (candidate !== "/" && known.has(candidate)) return candidate;
+  }
+  return signedIn ? "/dashboard" : "/";
+}
+
+const labelFor = (route: string) => {
+  if (route === "/") return "the home page";
+  const last = route.split("/").filter(Boolean).pop() ?? "";
+  return last.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+};
 
 const NotFound = () => {
   const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
+  const signedIn = useAuthStore((s) => s.isAuthenticated);
+  const to = nearestRoute(location.pathname, signedIn);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-muted-foreground">Oops! Page not found</p>
-        <a href="/" className="text-primary underline hover:text-primary/90">
-          Return to Home
-        </a>
-      </div>
-    </div>
+    <RedirectWithError
+      title="Page not found"
+      detail={`“${location.pathname}” doesn't exist.`}
+      to={to}
+      toLabel={labelFor(to)}
+    />
   );
 };
 

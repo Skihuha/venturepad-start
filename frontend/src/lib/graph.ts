@@ -3,6 +3,7 @@
 // founder, investor or admin (public.can_view_graph). Nothing here is capped:
 // the server returns every connection and the UI decides how many to show.
 import { supabase } from "@/lib/supabase";
+import { investorHref, companyHref } from "@/lib/profile-links";
 
 export type NodeType = "investor" | "company";
 export type NodeKind = "organization" | "person";
@@ -65,7 +66,7 @@ export const graphApi = {
 };
 
 export const profilePath = (n: { type?: NodeType; slug: string; id?: string }, type: NodeType = n.type ?? "investor") =>
-  type === "investor" ? `/market-intelligence/investor/${encodeURIComponent(n.slug)}` : `/market-intelligence/company/${encodeURIComponent(n.slug || n.id || "")}`;
+  type === "investor" ? investorHref(n.slug) : companyHref(n.slug || n.id || "");
 
 export const INVESTOR_TYPE_SHORT: Record<string, string> = {
   vc: "VC", angel: "Angel", angel_network: "Angel network", accelerator: "Accelerator", cvc: "Corporate VC", pe: "Private equity",

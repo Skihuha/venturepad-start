@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft, Globe, MapPin, Activity, Briefcase, Users2, ExternalLink, Mail, Phone, Building, Plus, ShieldCheck, Info,
@@ -14,6 +14,8 @@ import { INVESTOR_TYPE_LABEL } from "@/components/market-intel/InvestorDirectory
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
 import { InvestorNetworkSection } from "@/components/graph/NetworkSection";
+import { RedirectWithError } from "@/components/RedirectWithError";
+import { investorHref, companyHref } from "@/lib/profile-links";
 
 interface ProfileDeal {
   id: string; company_name: string; company_slug: string; company_sectors: string[]; company_countries: string[];
@@ -89,16 +91,26 @@ function Bars({ rows, empty }: { rows: Tally[]; empty: string }) {
 }
 
 export default function InvestorProfilePage() {
-  const { slug = "" } = useParams();
+  const params = useParams();
+  const [search] = useSearchParams();
+  // /market-intelligence/investor/:slug (in-app) or ?slug= (refresh-safe)
+  const slug = params.slug ?? search.get("slug") ?? "";
   const { addInvestor } = useInvestorCRMStore();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["investor-profile", slug],
     queryFn: () => apiClient.get<ProfileResponse>(`/market-intel/investors/${encodeURIComponent(slug)}`),
     retry: (count, err: any) => err?.status_code !== 404 && count < 1,
+    enabled: !!slug,
   });
   const { data: countries } = useQuery({ queryKey: ["ref-countries"], queryFn: loadCountries, staleTime: Infinity });
   const names = useMemo(() => Object.fromEntries((countries ?? []).map((c) => [c.iso2, c.name])), [countries]);
 
+  if (!slug || (error as any)?.status_code === 404) {
+    return (
+      <RedirectWithError title="Investor not found" detail="This investor profile doesn't exist or has moved."
+        to="/market-intelligence?tab=finder" toLabel="Investor Finder" />
+    );
+  }
   if (isLoading) return <div className="max-w-5xl mx-auto w-full p-8 text-center text-muted-foreground animate-pulse">Loading investor profile…</div>;
   if (isError || !data) {
     return (
@@ -215,7 +227,7 @@ export default function InvestorProfilePage() {
               <Card key={d.id} className="p-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                   <div className="min-w-0">
-                    <Link to={`/market-intelligence/company/${d.company_slug}`} className="font-semibold hover:underline">{d.company_name}</Link>
+                    <Link to={companyHref(d.company_slug)} className="font-semibold hover:underline">{d.company_name}</Link>
                     <span className="text-sm text-muted-foreground"> · {d.stage || "Round"} · {d.amount_display}</span>
                     {d.role === "lead" && <Badge className="ml-2 text-[10px]">Lead</Badge>}
                   </div>
@@ -228,7 +240,7 @@ export default function InvestorProfilePage() {
                   <p className="text-xs mt-1">
                     <span className="text-muted-foreground">With: </span>
                     {d.investors.filter((i) => i.id !== inv.id).map((i, idx, arr) => (
-                      <span key={i.id}><Link to={`/market-intelligence/investor/${i.slug}`} className="hover:underline">{i.name}</Link>{idx < arr.length - 1 ? ", " : ""}</span>
+                      <span key={i.id}><Link to={investorHref(i.slug)} className="hover:underline">{i.name}</Link>{idx < arr.length - 1 ? ", " : ""}</span>
                     ))}
                   </p>
                 )}

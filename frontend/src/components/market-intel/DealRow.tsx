@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Calendar, ExternalLink, ShieldCheck, BadgeCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { investorHref, companyHref } from "@/lib/profile-links";
 
 export interface MarketIntelDeal {
   id: string;
@@ -40,7 +41,7 @@ export function DealRow({ deal }: { deal: MarketIntelDeal }) {
   return (
     <Card
       className="p-4 flex flex-col md:flex-row md:items-center gap-3 md:gap-6 hover:border-primary/50 transition-all cursor-pointer"
-      onClick={() => navigate(`/market-intelligence/company/${deal.company_id}`)}
+      onClick={() => navigate(companyHref(deal.company_id))}
     >
       <div className="flex-1 min-w-0">
         <p className="font-bold text-sm truncate">{deal.company_name || "Unknown Company"}</p>

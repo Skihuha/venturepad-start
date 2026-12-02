@@ -10,19 +10,22 @@ export default function GraphExplorerPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const explore = useGraphFocus((s) => s.explore);
-  const opened = useRef(false);
+  // Only leave once explore mode has actually been shown and then closed.
+  // (Checking "opened" alone fired on the very first render, before the store
+  // update landed, and sent a fresh tab "back" to a blank page.)
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     useGraphFocus.getState().openExplore(params.get("investor") ?? params.get("company") ?? null);
-    opened.current = true;
     return () => useGraphFocus.getState().closeExplore();
   }, [params]);
 
   useEffect(() => {
-    if (opened.current && !explore) {
-      if (window.history.length > 1) navigate(-1);
-      else navigate("/market-intelligence", { replace: true });
-    }
+    if (explore) { wasOpen.current = true; return; }
+    if (!wasOpen.current) return;
+    // came from inside the app → go back; opened directly → Market Intelligence
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/market-intelligence", { replace: true });
   }, [explore, navigate]);
 
   return <p className="sr-only">Opening the VenturePrep network…</p>;

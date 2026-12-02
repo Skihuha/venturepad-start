@@ -10,6 +10,7 @@ import { apiClient } from "@/lib/api-client";
 import { loadCountries } from "@/lib/market-intel-cloud";
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
+import { investorHref, companyHref } from "@/lib/profile-links";
 
 export const INVESTOR_TYPE_LABEL: Record<string, string> = {
   vc: "VC", cvc: "Corporate VC", venture_debt: "Venture debt", angel: "Angel", angel_network: "Angel network",
@@ -69,7 +70,7 @@ function DirectoryCard({ inv, onAdd }: { inv: DirectoryInvestor; onAdd: (i: Dire
         {inv.tags?.includes("green-finance") && <Badge variant="outline" className="text-[10px]">Green finance</Badge>}
       </div>
       <div>
-        <Link to={`/market-intelligence/investor/${inv.slug}`} className="font-bold leading-snug hover:underline">{inv.name}</Link>
+        <Link to={investorHref(inv.slug)} className="font-bold leading-snug hover:underline">{inv.name}</Link>
         {where && <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1"><MapPin className="h-3 w-3" />{where}</p>}
       </div>
       {inv.description && <p className="text-sm text-muted-foreground line-clamp-3">{inv.description}</p>}
@@ -80,7 +81,7 @@ function DirectoryCard({ inv, onAdd }: { inv: DirectoryInvestor; onAdd: (i: Dire
         {inv.ticket_display && <p className="text-muted-foreground">Ticket: {inv.ticket_display}</p>}
       </div>
       <div className="mt-auto pt-1 flex gap-2">
-        <Button asChild size="sm" className="flex-1"><Link to={`/market-intelligence/investor/${inv.slug}`}>View profile</Link></Button>
+        <Button asChild size="sm" className="flex-1"><Link to={investorHref(inv.slug)}>View profile</Link></Button>
         <Button size="sm" variant="outline" className="gap-1" onClick={() => onAdd(inv)} aria-label={`Add ${inv.name} to CRM`}>
           <Plus className="h-3.5 w-3.5" /> CRM
         </Button>

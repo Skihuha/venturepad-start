@@ -13,6 +13,7 @@ import type { MarketIntelCompany } from "@/components/market-intel/CompanyCard";
 import type { MarketIntelDeal } from "@/components/market-intel/DealRow";
 import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
 import { CompanyNetworkSection } from "@/components/graph/NetworkSection";
+import { RedirectWithError } from "@/components/RedirectWithError";
 
 interface CompanyDetailResponse {
   company: MarketIntelCompany;
@@ -46,11 +47,18 @@ function formatDate(iso: string | null): string {
 }
 
 export default function CompanyProfilePage() {
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  // /market-intelligence/company/:id (in-app) or /market-intelligence/company?id= (refresh-safe)
+  const id = params.id ?? searchParams.get("id") ?? undefined;
   const activeTab = searchParams.get("tab") || "profile";
-  const setActiveTab = (tab: string) => setSearchParams(tab === "profile" ? {} : { tab });
+  // keep ?id= when switching tabs
+  const setActiveTab = (tab: string) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (tab === "profile") next.delete("tab"); else next.set("tab", tab);
+    return next;
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["market-intel-company", id],
@@ -64,15 +72,10 @@ export default function CompanyProfilePage() {
     return <div className="max-w-4xl mx-auto py-24 text-center text-muted-foreground text-sm animate-pulse">Loading company profile…</div>;
   }
 
-  if (!data || data.error || !data.company) {
+  if (!id || !data || data.error || !data.company) {
     return (
-      <div className="max-w-4xl mx-auto py-24 text-center">
-        <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-        <h3 className="text-lg font-semibold">Company not found</h3>
-        <Button variant="outline" className="mt-4" onClick={() => navigate("/market-intelligence?tab=companies")}>
-          <ArrowLeft className="h-4 w-4 mr-2" /> Back to Similar Companies
-        </Button>
-      </div>
+      <RedirectWithError title="Startup not found" detail="This startup profile doesn't exist or has moved."
+        to="/market-intelligence?tab=companies" toLabel="Market Intelligence · Companies" />
     );
   }
 

@@ -7,9 +7,23 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Static page routes from App.tsx: used to write a page shell per route (below)
+// and given to the app so the 404 page can send users to the nearest real page.
+const APP_ROUTES = (() => {
+  try {
+    const app = fs.readFileSync(path.resolve(__dirname, "src/App.tsx"), "utf8");
+    return [...new Set([...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]).filter((r) => !/[:*]/.test(r)))];
+  } catch {
+    return ["/"];
+  }
+})();
+
+let buildOutDir = "";
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   envDir: "..",
+  define: { __APP_ROUTES__: JSON.stringify(APP_ROUTES) },
   plugins: [
     react(),
     // SPA fallback for static hosts: hosts that serve /404.html for unknown paths
@@ -19,8 +33,11 @@ export default defineConfig(({ mode }) => ({
     {
       name: "spa-404-fallback",
       apply: "build",
+      configResolved(config) {
+        buildOutDir = path.resolve(config.root, config.build.outDir);
+      },
       closeBundle() {
-        const out = path.resolve(__dirname, "dist");
+        const out = buildOutDir || path.resolve(__dirname, "dist");
         const index = path.join(out, "index.html");
         if (!fs.existsSync(index)) return;
         fs.copyFileSync(index, path.join(out, "404.html"));
@@ -30,11 +47,7 @@ export default defineConfig(({ mode }) => ({
         // serves it as that folder's index and React Router takes over.
         // Routes with parameters (/market-intelligence/investor/:slug) can't be
         // pre-generated and still rely on in-app navigation.
-        const app = fs.readFileSync(path.resolve(__dirname, "src/App.tsx"), "utf8");
-        const routes = new Set(
-          [...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]).filter((r) => r !== "/" && !/[:*]/.test(r)),
-        );
-        for (const r of routes) {
+        for (const r of APP_ROUTES.filter((x) => x !== "/")) {
           const dir = path.join(out, ...r.split("/").filter(Boolean));
           if (!dir.startsWith(out)) continue;
           fs.mkdirSync(dir, { recursive: true });

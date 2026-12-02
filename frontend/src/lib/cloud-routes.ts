@@ -18,6 +18,12 @@ const fail = (error: { message: string } | null) => {
   if (error) throw { detail: error.message, status_code: 500 };
 };
 
+// Tags may arrive as a JSON array or (older rows) a comma-separated string.
+const asTagList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((t): t is string => typeof t === "string")
+  : typeof v === "string" ? v.split(",").map((t) => t.trim()).filter(Boolean)
+  : [];
+
 // Reads the signed-in user from the locally stored session (no network call).
 // Authorization is still enforced server-side: every query carries the JWT and
 // RLS checks it, so this is only used to know *who* to ask for.
@@ -52,7 +58,7 @@ async function listArticles({ url }: Ctx) {
   }
   const { data, error, count } = await q;
   fail(error);
-  const articles = (data ?? []).map((a: any) => ({ ...a, liked_by_me: false }));
+  const articles = (data ?? []).map((a: any) => ({ ...a, tags: asTagList(a.tags), liked_by_me: false }));
   return { articles, items: articles, total: count ?? articles.length };
 }
 
@@ -1110,17 +1116,17 @@ async function advisorJobMessageSend({ m, body }: Ctx) {
     timestamp: "Just now",
   };
 
-  try {
-    await supabase.from("advisor_messages").insert({
-      id: newMsg.id,
-      request_id: jobId,
-      sender_id: userId,
-      sender_role: "founder",
-      sender_name: "Founder",
-      content: content,
-      file_url: fileUrl,
-    });
-  } catch {}
+  // Save the message. (This used to write a non-existent "sender_name" column and
+  // swallow the error, so founders' messages were silently never stored.)
+  const { error: msgErr } = await supabase.from("advisor_messages").insert({
+    id: newMsg.id,
+    request_id: jobId,
+    sender_id: userId,
+    sender_role: "founder",
+    content: content,
+    file_url: fileUrl,
+  });
+  if (msgErr) throw { detail: `Your message couldn't be sent: ${msgErr.message}`, status_code: 500 };
 
   advisorMessagesMemory.push(newMsg);
 
@@ -2822,7 +2828,7 @@ async function adminCanonicalInvestorDetail({ m }: Ctx) {
 // ── Skills & Prompts ────────────────────────────────────────────────────────
 async function skillsList({ url }: Ctx) {
   const cat = url.searchParams.get("category");
-  let q = supabase.from("skills").select("*").order("created_at", { ascending: false });
+  let q = supabase.from("skills").select("*").order("featured", { ascending: false, nullsFirst: false }).order("title");
   if (cat && cat !== "all") q = q.eq("category", cat);
   const { data, count, error } = await q;
   fail(error);

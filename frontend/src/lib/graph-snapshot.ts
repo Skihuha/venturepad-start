@@ -3,6 +3,7 @@
 // the browser only draws it. The snapshot is cached in localStorage and
 // re-downloaded only when a newer one exists (one tiny call otherwise).
 import { supabase } from "@/lib/supabase";
+import { investorHref, companyHref } from "@/lib/profile-links";
 
 export interface GraphSnapshot {
   v: number;
@@ -64,6 +65,6 @@ export function prepare(snap: GraphSnapshot): PreparedGraph {
 export const nodeHref = (snap: GraphSnapshot, i: number): string | null => {
   if (snap.k[i] === 0 || !snap.sl[i]) return null;
   return snap.k[i] === 3
-    ? `/market-intelligence/company/${encodeURIComponent(snap.sl[i])}`
-    : `/market-intelligence/investor/${encodeURIComponent(snap.sl[i])}`;
+    ? companyHref(snap.sl[i])
+    : investorHref(snap.sl[i]);
 };

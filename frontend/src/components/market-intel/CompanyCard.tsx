@@ -3,6 +3,7 @@ import { Building2, Globe, MapPin, TrendingUp, ShieldCheck } from "lucide-react"
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { investorHref, companyHref } from "@/lib/profile-links";
 
 export interface MarketIntelCompany {
   id: string;
@@ -39,7 +40,7 @@ export function CompanyCard({ company }: { company: MarketIntelCompany }) {
   return (
     <Card
       className="p-6 flex flex-col h-full hover:shadow-none transition-all border-border hover:border-primary/50 cursor-pointer group"
-      onClick={() => navigate(`/market-intelligence/company/${company.id}`)}
+      onClick={() => navigate(companyHref(company.id))}
     >
       <div className="flex items-center justify-between mb-4">
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground">
