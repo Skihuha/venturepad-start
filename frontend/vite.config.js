@@ -22,7 +22,24 @@ export default defineConfig(({ mode }) => ({
       closeBundle() {
         const out = path.resolve(__dirname, "dist");
         const index = path.join(out, "index.html");
-        if (fs.existsSync(index)) fs.copyFileSync(index, path.join(out, "404.html"));
+        if (!fs.existsSync(index)) return;
+        fs.copyFileSync(index, path.join(out, "404.html"));
+        // The published host serves real files only (no SPA fallback), so a
+        // refresh on /dashboard answered "Not Found". Put the app shell at every
+        // static route from App.tsx (dist/dashboard/index.html, …); the host
+        // serves it as that folder's index and React Router takes over.
+        // Routes with parameters (/market-intelligence/investor/:slug) can't be
+        // pre-generated and still rely on in-app navigation.
+        const app = fs.readFileSync(path.resolve(__dirname, "src/App.tsx"), "utf8");
+        const routes = new Set(
+          [...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]).filter((r) => r !== "/" && !/[:*]/.test(r)),
+        );
+        for (const r of routes) {
+          const dir = path.join(out, ...r.split("/").filter(Boolean));
+          if (!dir.startsWith(out)) continue;
+          fs.mkdirSync(dir, { recursive: true });
+          fs.copyFileSync(index, path.join(dir, "index.html"));
+        }
       },
     },
   ],
