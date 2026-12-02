@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   TrendingUp, BarChart3, Newspaper, ExternalLink, DollarSign,
-  Building2, Search, Star, Target, Gem, Users2, CheckCircle2,
+  Building2, Search, Star, Target, Gem, Users2, CheckCircle2, Network,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -185,6 +185,10 @@ export default function MarketIntelligencePage() {
             Recent deals, market signals, and investor and company data across your ecosystem
           </p>
         </div>
+        <Link to="/market-intelligence/graph"
+          className="inline-flex items-center justify-center gap-2 rounded-md border px-4 h-10 text-sm font-semibold hover:bg-muted shrink-0">
+          <Network className="h-4 w-4" /> Investor graph
+        </Link>
       </div>
 
       {/* ── View tabs ────────────────────────────────────────────────────── */}

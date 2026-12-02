@@ -12,6 +12,7 @@ import { apiClient } from "@/lib/api-client";
 import type { MarketIntelCompany } from "@/components/market-intel/CompanyCard";
 import type { MarketIntelDeal } from "@/components/market-intel/DealRow";
 import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
+import { CompanyNetworkSection } from "@/components/graph/NetworkSection";
 
 interface CompanyDetailResponse {
   company: MarketIntelCompany;
@@ -169,6 +170,8 @@ export default function CompanyProfilePage() {
               )}
             </div>
           </Card>
+          {/* Network: every investor (with source) and startups sharing investors */}
+          <CompanyNetworkSection companyId={company.id} />
         </TabsContent>
 
         {/* ── Funding ──────────────────────────────────────────────────── */}
@@ -225,16 +228,7 @@ export default function CompanyProfilePage() {
 
           {gated && <MarketIntelPaywall totalAvailable={total_available} />}
 
-          {investors.length > 0 && (
-            <Card className="p-6">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4">Investors</p>
-              <div className="flex flex-wrap gap-2">
-                {investors.map((inv) => (
-                  <span key={inv} className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground border">{inv}</span>
-                ))}
-              </div>
-            </Card>
-          )}
+
         </TabsContent>
 
         {/* ── Team ─────────────────────────────────────────────────────── */}

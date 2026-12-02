@@ -13,6 +13,7 @@ import { AfricaTileMap } from "@/components/market-intel/AfricaTileMap";
 import { INVESTOR_TYPE_LABEL } from "@/components/market-intel/InvestorDirectory";
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
+import { InvestorNetworkSection } from "@/components/graph/NetworkSection";
 
 interface ProfileDeal {
   id: string; company_name: string; company_slug: string; company_sectors: string[]; company_countries: string[];
@@ -242,30 +243,8 @@ export default function InvestorProfilePage() {
         )}
       </section>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        {/* Co-investors */}
-        <Card className="p-5">
-          <h2 className="font-semibold flex items-center gap-2 mb-3"><Users2 className="h-4 w-4" /> Frequent co-investors</h2>
-          <Bars rows={data.co_investors} empty="No co-investors on record yet." />
-        </Card>
-        {/* Portfolio */}
-        <Card className="p-5">
-          <h2 className="font-semibold flex items-center gap-2 mb-3"><Building className="h-4 w-4" /> Listed portfolio ({data.portfolio.length})</h2>
-          {data.portfolio.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No portfolio list on record.</p>
-          ) : (
-            <ul className="flex flex-wrap gap-1.5">
-              {data.portfolio.map((p) => (
-                <li key={p.id}>
-                  <Link to={`/market-intelligence/company/${p.slug}`} className="inline-block text-xs px-2 py-1 rounded-full border hover:bg-muted">
-                    {p.name}{p.status === "exited" ? " (exited)" : ""}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+      {/* Network: co-investors, portfolio, affiliations (no caps) */}
+      <InvestorNetworkSection investorId={inv.id} />
 
       {/* Contacts */}
       {data.contacts && data.contacts.length > 0 && (

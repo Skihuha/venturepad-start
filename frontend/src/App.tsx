@@ -31,6 +31,7 @@ const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
 const InvestorProfilePage = lazy(() => import("./pages/InvestorProfilePage"));
 const AdminLatencyPage = lazy(() => import("./pages/AdminLatencyPage"));
 const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
+const GraphExplorerPage = lazy(() => import("./pages/GraphExplorerPage"));
 const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
 const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
 const AdvisorPanelPage = lazy(() => import("./pages/AdvisorPanelPage"));
@@ -123,8 +124,10 @@ function AppRoutes() {
         <Route path="/investors" element={<Navigate to="/market-intelligence" replace />} />
         <Route path="/investors/company/:id" element={<RedirectToCompanyProfile />} />
         <Route path="/market-intelligence" element={<ProtectedRoute allowedRoles={["founder"]}><MarketIntelligencePage /></ProtectedRoute>} />
-        <Route path="/market-intelligence/company/:id" element={<ProtectedRoute allowedRoles={["founder"]}><CompanyProfilePage /></ProtectedRoute>} />
-        <Route path="/market-intelligence/investor/:slug" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorProfilePage /></ProtectedRoute>} />
+        {/* The investor graph and its profiles: founders and investors (decision 2026-12-02) */}
+        <Route path="/market-intelligence/graph" element={<ProtectedRoute allowedRoles={["founder", "investor", "admin"]}><GraphExplorerPage /></ProtectedRoute>} />
+        <Route path="/market-intelligence/company/:id" element={<ProtectedRoute allowedRoles={["founder", "investor", "admin"]}><CompanyProfilePage /></ProtectedRoute>} />
+        <Route path="/market-intelligence/investor/:slug" element={<ProtectedRoute allowedRoles={["founder", "investor", "admin"]}><InvestorProfilePage /></ProtectedRoute>} />
         {/* Grants/Accelerators/Open Investor Calls -- split out of Market Intelligence
             so that page stays pure market data. */}
         <Route path="/opportunities" element={<ProtectedRoute allowedRoles={["founder"]}><OpportunitiesPage /></ProtectedRoute>} />

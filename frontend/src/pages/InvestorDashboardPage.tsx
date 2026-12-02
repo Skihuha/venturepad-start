@@ -1,6 +1,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Clock, CheckCircle, Pencil, Loader2, Globe2, Users, Inbox, BarChart3, XCircle } from "lucide-react";
+import { Landmark, Clock, CheckCircle, Pencil, Loader2, Globe2, Users, Inbox, BarChart3, XCircle, Network } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +83,9 @@ export default function InvestorDashboardPage() {
               <Clock className="h-3.5 w-3.5" /> Under review
             </span>
           )}
+          <Button asChild size="sm" variant="outline">
+            <Link to="/market-intelligence/graph"><Network className="h-3.5 w-3.5 mr-1.5" /> Investor graph</Link>
+          </Button>
           <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={isLoading}>
             <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit thesis
           </Button>
