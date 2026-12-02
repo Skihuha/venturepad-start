@@ -165,7 +165,7 @@ async def lifespan(app: FastAPI):
         from app.tasks.scheduler import scheduler, setup_scheduler
         setup_scheduler()
         scheduler.start()
-        print("[OK] Background scheduler started (investors/daily, prompts/weekly, articles/48h).")
+        print("[OK] Background scheduler started.")
 
         # Run initial seeds in background so startup stays fast
         async def _initial_seeds():
@@ -188,7 +188,11 @@ async def lifespan(app: FastAPI):
             except Exception as _e:
                 print(f"[WARN] Initial seed error: {_e}")
 
-        asyncio.create_task(_initial_seeds())
+        from app.tasks.legacy_jobs import legacy_content_jobs_enabled
+        if legacy_content_jobs_enabled():
+            asyncio.create_task(_initial_seeds())
+        else:
+            print("[OK] Content seed jobs paused (ENABLE_LEGACY_CONTENT_JOBS off).")
 
     except Exception as _sched_err:
         print(f"[WARN] Scheduler failed to start: {_sched_err}")

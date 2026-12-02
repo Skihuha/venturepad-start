@@ -22,9 +22,12 @@ def setup_scheduler() -> AsyncIOScheduler:
     from app.tasks.cron_regulatory_registries import run_regulatory_registry_cron
     from app.tasks.cron_subscription_billing import run_subscription_billing_cron
     from app.tasks.cron_canonical_discovery import run_canonical_discovery_cron
+    from app.tasks.legacy_jobs import legacy_content_jobs_enabled
+
+    content_jobs = legacy_content_jobs_enabled()
 
     # ── Investors: daily at 06:00 UTC ──────────────────────────────────────
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_investors_cron,
         CronTrigger(hour=6, minute=0),
         id="investors_daily",
@@ -34,7 +37,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     )
 
     # ── Prompts: every Monday at 07:00 UTC ─────────────────────────────────
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_prompts_cron,
         CronTrigger(day_of_week="mon", hour=7, minute=0),
         id="prompts_weekly",
@@ -44,7 +47,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     )
 
     # ── Articles: every 48 hours at 08:00 UTC ──────────────────────────────
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_articles_cron,
         IntervalTrigger(hours=48),
         id="articles_48h",
@@ -54,7 +57,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     )
 
     # ── Deals: daily at 09:00 UTC ───────────────────────────────────────────
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_deals_cron,
         CronTrigger(hour=9, minute=0),
         id="deals_daily",
@@ -65,7 +68,7 @@ def setup_scheduler() -> AsyncIOScheduler:
 
     # ── Investor portfolios (Market Intel Layer A): weekly, Sunday 10:00 UTC ──
     # Portfolio pages change rarely — daily would just re-fetch unchanged pages.
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_investor_portfolio_cron,
         CronTrigger(day_of_week="sun", hour=10, minute=0),
         id="investor_portfolios_weekly",
@@ -77,7 +80,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     # ── Regulatory registries (Market Intel Layer C): weekly, Sunday 11:00 UTC ──
     # Licensing directories update on the regulator's own schedule (monthly at most) —
     # weekly is already more frequent than needed, kept in step with the portfolio cron.
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_regulatory_registry_cron,
         CronTrigger(day_of_week="sun", hour=11, minute=0),
         id="regulatory_registries_weekly",
@@ -99,7 +102,7 @@ def setup_scheduler() -> AsyncIOScheduler:
     # ── Canonical Intelligence Network discovery: daily at 04:00 UTC ─────────
     # Runs before the investor enrichment jobs so fresh orgs are available to them.
     # Sources with longer cooldowns (e.g. weekly) self-throttle inside the cron.
-    scheduler.add_job(
+    content_jobs and scheduler.add_job(
         run_canonical_discovery_cron,
         CronTrigger(hour=4, minute=0),
         id="canonical_discovery_daily",
@@ -108,6 +111,8 @@ def setup_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
 
+    if not content_jobs:
+        logger.info("[scheduler] Content jobs paused (ENABLE_LEGACY_CONTENT_JOBS is off); only subscription billing is scheduled.")
     logger.info(
         "[scheduler] Jobs registered: "
         "canonical_discovery(daily 04:00), subscription_billing(daily 05:00), "
