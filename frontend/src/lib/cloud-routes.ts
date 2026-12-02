@@ -383,6 +383,7 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/skills\/?$/, skillsList],
   ["GET", /^\/skills\/recommended\/?$/, skillsRecommended],
   ["GET", /^\/prompts\/all\/?$/, promptsAll],
+  ["GET", /^\/admin\/stats\/prompts\/?$/, adminPromptsStats],
   // Account settings
   ["GET", /^\/account\/settings\/?$/, getSettings],
   ["PUT", /^\/account\/settings\/?$/, saveSettings],
@@ -2834,10 +2835,49 @@ async function skillsRecommended() {
   return { skills: data ?? [], context: { matched_stage: "mvp", matched_focus: "fundraising" } };
 }
 
+// The Library page expects { title, content, category (name), description };
+// the table stores prompt_text and a category_id link. Active prompts only
+// (archived ones are kept for history but not shown).
 async function promptsAll() {
-  const { data, count, error } = await supabase.from("prompts").select("*").order("created_at", { ascending: false });
+  const { data, error } = await supabase
+    .from("prompts")
+    .select("id, title, description, prompt_text, usage_count, ai_score, source, created_at, prompt_categories(name)")
+    .eq("status", "active")
+    .order("usage_count", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(1000);
   fail(error);
-  return { items: data ?? [], total: count ?? (data ?? []).length, source: "db" };
+  const items = (data ?? [])
+    .filter((p: any) => p.title && p.prompt_text)
+    .map((p: any) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      content: p.prompt_text,
+      category: p.prompt_categories?.name ?? null,
+      usage_count: p.usage_count ?? 0,
+      ai_score: p.ai_score,
+      source: p.source,
+      created_at: p.created_at,
+    }));
+  return { items, total: items.length, source: "db" };
+}
+
+// Admin › Prompts: library numbers straight from the database (no Render round trip).
+async function adminPromptsStats() {
+  const count = async (q: any) => { const { count: n, error } = await q; fail(error); return n ?? 0; };
+  const [total_active, ai_generated, archived, top] = await Promise.all([
+    count(supabase.from("prompts").select("id", { count: "exact", head: true }).eq("status", "active")),
+    count(supabase.from("prompts").select("id", { count: "exact", head: true }).eq("status", "active").eq("source", "ai_generated")),
+    count(supabase.from("prompts").select("id", { count: "exact", head: true }).eq("status", "archived")),
+    supabase.from("prompts").select("title, usage_count").eq("status", "active")
+      .order("usage_count", { ascending: false, nullsFirst: false }).limit(5),
+  ]);
+  fail((top as any).error);
+  return {
+    total_active, ai_generated, archived,
+    top_prompts: (((top as any).data ?? []) as any[]).map((p) => ({ title: p.title, usage_count: p.usage_count ?? 0 })),
+  };
 }
 
 // ── Founder Vault ────────────────────────────────────────────────────────────

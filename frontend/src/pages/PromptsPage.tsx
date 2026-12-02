@@ -820,7 +820,7 @@ export default function PromptsPage() {
   const allPrompts = useMemo<Prompt[]>(() => {
     const staticTitles = new Set(ALL_PROMPTS.map((p) => p.title.toLowerCase()));
     const apiPrompts: Prompt[] = (apiData?.items || [])
-      .filter((a: any) => !staticTitles.has((a.title || "").toLowerCase()))
+      .filter((a: any) => a?.title && a?.content && !staticTitles.has(String(a.title).toLowerCase()))
       .map((a: any) => ({
         id: a.id,
         category: mapApiCategory(a.category),
@@ -844,7 +844,7 @@ export default function PromptsPage() {
     const staticTitles = new Set(ALL_PROMPTS.map((p) => p.title.toLowerCase()));
     return new Set(
       apiData.items
-        .filter((a) => !staticTitles.has(a.title.toLowerCase()))
+        .filter((a) => a?.title && !staticTitles.has(String(a.title).toLowerCase()))
         .map((a) => a.id as string)
     );
   }, [apiData]);
@@ -859,8 +859,8 @@ export default function PromptsPage() {
   const sector = user?.sector || "[your sector]";
   const stage = user?.stage || "[your stage]";
 
-  function personalize(content: string): string {
-    return content
+  function personalize(content: string | null | undefined): string {
+    return String(content ?? "")
       .replace(/{{company_name}}/g, companyName)
       .replace(/{{sector}}/g, sector)
       .replace(/{{stage}}/g, stage);
