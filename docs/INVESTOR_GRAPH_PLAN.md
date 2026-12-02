@@ -1,6 +1,17 @@
 # Investor & Startup Knowledge Graph: plan
 
-Status: **PROPOSED**, awaiting sign-off (2026-12-02). This extends Investor Finder / Market Intelligence.
+Status: **data layer built and crawling** (2026-12-02). The UI comes after the graph is big.
+Decisions: global scope (not Africa-only), no caps on co-investors (the UI chooses how many to show), the data should map itself by following the chain.
+
+**Live state (2026-12-02):**
+- **Nodes:** 2,658 investors, 1,587 startups.
+- **Links:** 2,899 investment links, 6,176 co-investor pairs, 15,696 startup pairs sharing investors. The most-connected investor has 101 co-investors.
+- **Built:**
+  - resolver and reversible merges;
+  - Wikidata seed;
+  - `graph-crawl` running every 3 minutes;
+  - review queues (152 possible duplicates, 73 unverified AI claims).
+- **Not a source:** startuplist.africa blocks automated access (Vercel bot checkpoint), so it isn't used.
 
 ## 1. The idea in one picture
 
