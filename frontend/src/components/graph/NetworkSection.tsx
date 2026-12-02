@@ -1,51 +1,39 @@
 // ── Network sections for investor and startup profiles ───────────────────────
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
 import { Network, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { graphApi, profilePath, INVESTOR_TYPE_SHORT, type GraphNode, type NodeType } from "@/lib/graph";
-import { NetworkGraph } from "./NetworkGraph";
+import { useGraphFocus } from "@/stores/graph-focus-store";
+import { graphApi, profilePath, INVESTOR_TYPE_SHORT } from "@/lib/graph";
 import { ConnectionList, TYPE_DOT } from "./ConnectionList";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const ROLE_LABEL: Record<string, string> = { member: "Member", lead: "Lead", partner: "Partner", founder: "Founder", advisor: "Advisor", scout: "Scout", other: "Affiliated" };
 
-function useNeighborhood(type: NodeType, id?: string) {
-  return useQuery({
-    queryKey: ["graph-neighborhood", type, id],
-    queryFn: () => graphApi.neighborhood(type, id!, 2, 36),
-    enabled: !!id,
-    staleTime: 10 * 60_000,
-  });
+// Light this node up in the app background while its profile is open.
+function useBackgroundFocus(id?: string) {
+  const setFocus = useGraphFocus((st) => st.setFocus);
+  useEffect(() => {
+    if (!id) return;
+    setFocus(id);
+    return () => setFocus(null);
+  }, [id, setFocus]);
 }
 
-function GraphBlock({ type, id }: { type: NodeType; id?: string }) {
-  const navigate = useNavigate();
-  const isMobile = useIsMobile();
-  const { data, isLoading, isError } = useNeighborhood(type, id);
-  if (isLoading) return <div className="h-[360px] rounded-lg border bg-muted/40 animate-pulse" aria-label="Loading network" />;
-  if (isError || !data || data.nodes.length <= 1) return null;
-  const open = (n: GraphNode) => navigate(profilePath(n, n.type));
+function ShowInNetwork({ id }: { id?: string }) {
+  const openExplore = useGraphFocus((st) => st.openExplore);
+  if (!id) return null;
   return (
-    <div className="space-y-2">
-      <NetworkGraph data={data} height={isMobile ? 340 : 440} onSelect={(n) => (n.key === data.center ? undefined : open(n))} />
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          {plural(data.totals.direct, type === "investor" ? "startup" : "investor")} directly ·{" "}
-          {plural(data.totals.second, type === "investor" ? "co-investor" : "related startup")} one step away
-          {data.nodes.length - 1 < data.totals.direct + data.totals.second ? " · showing the most connected" : ""}
-        </span>
-        <Link to={`/market-intelligence/graph?${type === "investor" ? "investor" : "company"}=${id}`} className="font-semibold text-primary hover:underline">
-          Open in Graph Explorer →
-        </Link>
-      </div>
-    </div>
+    <button type="button" onClick={() => openExplore(id)}
+      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+      <Network className="h-4 w-4" /> Show in network
+    </button>
   );
 }
 
 export function InvestorNetworkSection({ investorId }: { investorId?: string }) {
+  useBackgroundFocus(investorId);
   const { data, isLoading } = useQuery({
     queryKey: ["investor-network", investorId],
     queryFn: () => graphApi.investorNetwork(investorId!),
@@ -57,8 +45,10 @@ export function InvestorNetworkSection({ investorId }: { investorId?: string }) 
   const aff = data?.affiliations ?? [];
   return (
     <Card className="p-5 space-y-4" aria-labelledby="network-h">
-      <h2 id="network-h" className="font-semibold flex items-center gap-2"><Network className="h-4 w-4" /> Network</h2>
-      <GraphBlock type="investor" id={investorId} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="network-h" className="font-semibold flex items-center gap-2"><Network className="h-4 w-4" /> Network</h2>
+        <ShowInNetwork id={investorId} />
+      </div>
       {isLoading ? <div className="h-24 rounded bg-muted/40 animate-pulse" /> : (
         <Tabs defaultValue="co">
           <TabsList className="w-full sm:w-auto overflow-x-auto justify-start">
@@ -106,6 +96,7 @@ export function InvestorNetworkSection({ investorId }: { investorId?: string }) 
 }
 
 export function CompanyNetworkSection({ companyId }: { companyId?: string }) {
+  useBackgroundFocus(companyId);
   const { data, isLoading } = useQuery({
     queryKey: ["company-network", companyId],
     queryFn: () => graphApi.companyNetwork(companyId!),
@@ -116,8 +107,10 @@ export function CompanyNetworkSection({ companyId }: { companyId?: string }) {
   const sim = data?.similar_companies ?? [];
   return (
     <Card className="p-5 space-y-4" aria-labelledby="cnetwork-h">
-      <h2 id="cnetwork-h" className="font-semibold flex items-center gap-2"><Network className="h-4 w-4" /> Network</h2>
-      <GraphBlock type="company" id={companyId} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="cnetwork-h" className="font-semibold flex items-center gap-2"><Network className="h-4 w-4" /> Network</h2>
+        <ShowInNetwork id={companyId} />
+      </div>
       {isLoading ? <div className="h-24 rounded bg-muted/40 animate-pulse" /> : (
         <Tabs defaultValue="inv">
           <TabsList className="w-full sm:w-auto overflow-x-auto justify-start">

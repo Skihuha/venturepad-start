@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
 import {
   LayoutDashboard, Brain, Layers2, Target, AudioWaveform,
-  Building2, UserCheck, BookOpen, Shield, Settings,
+  Building2, UserCheck, BookOpen, Shield, Settings, Network,
   Coins, BarChart3, Briefcase, Sparkles, Sun, Moon, Database,
   ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Zap, Crown,
   TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award
@@ -22,9 +22,8 @@ import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
 import { useTourStore } from "@/stores/tour-store";
-const WovenCanvas = React.lazy(() =>
-  import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas }))
-);
+import { NetworkBackground } from "@/components/graph/NetworkBackground";
+import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
 import { FEATURE_REGISTRY, filterByEnabled } from "@/lib/feature-registry";
 
@@ -512,12 +511,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <SidebarProvider defaultOpen={true}>
         <div className="min-h-screen flex w-full bg-background text-foreground transition-colors duration-300 relative">
           
-          {/* Global Background Effect */}
-          <div className="fixed inset-0 z-0 pointer-events-none opacity-20">
-            <React.Suspense fallback={null}>
-              <WovenCanvas />
-            </React.Suspense>
-          </div>
+          {/* Global background: the VenturePrep investor ↔ startup network
+              (founders, investors, admins); the decorative weave for everyone else */}
+          <NetworkBackground />
 
           {/* ── SECTION: Sidebar Layout Render ─────────────────────────────────── */}
           {layout === "sidebar" && user && (
@@ -594,6 +590,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
               {/* Right actions */}
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {/* Explore the network (brings the background graph to the front) */}
+                {user && ["founder", "investor", "admin"].includes(user.role) && (
+                  <button
+                    onClick={() => useGraphFocus.getState().openExplore()}
+                    className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
+                    title="Explore the VenturePrep network"
+                    aria-label="Explore the VenturePrep network"
+                  >
+                    <Network className="h-3.5 w-3.5 shrink-0" />
+                    <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">Network</span>
+                  </button>
+                )}
+
                 {/* Tutorials button — re-fires GlobalTour */}
                 <button
                   onClick={handleRestartTour}
