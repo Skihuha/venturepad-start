@@ -11,6 +11,9 @@ export function sendWelcomeEmailOnce(userId: string | undefined | null): void {
   if (!userId || backend.id !== "own" || typeof window === "undefined") return;
   try {
     if (localStorage.getItem(sentKey(userId))) return;
+    // At most one attempt per browser session (e.g. while email isn't set up yet).
+    if (sessionStorage.getItem(sentKey(userId))) return;
+    sessionStorage.setItem(sentKey(userId), "tried");
   } catch { /* storage blocked: the server still de-duplicates */ }
   void supabase.functions
     .invoke("send-email", { headers: functionRegionHeaders(), body: { template: "welcome" } })

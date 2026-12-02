@@ -76,7 +76,17 @@ Deno.serve(async (req) => {
   } catch (e) {
     // Release the slot so a later sign-in can retry.
     await admin.from("email_log").delete().eq("user_id", user.id).eq("template", "welcome");
-    console.error("welcome email failed", e instanceof Error ? e.message : e);
+    const msg = e instanceof Error ? e.message : String(e);
+    // Resend refuses everyone but the account owner until a sending domain is
+    // verified. That's a setup gap, not a request failure: answer 200 so the
+    // browser doesn't log an error on every sign-in. The slot was released
+    // above, so the email goes out on a later sign-in once the domain is live.
+    const status = e instanceof EmailError ? e.status : 0;
+    if (status === 403 || /verify a domain|testing emails|domain is not verified/i.test(msg)) {
+      console.warn("welcome email skipped: no verified sending domain yet");
+      return json({ ok: false, skipped: "sending_domain_not_verified" });
+    }
+    console.error("welcome email failed", msg);
     return json({ error: "Email could not be sent" }, 502);
   }
 });
