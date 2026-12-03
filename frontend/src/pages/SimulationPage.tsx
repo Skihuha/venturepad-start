@@ -222,6 +222,7 @@ export default function SimulationPage() {
       setScreen("debrief");
       store.set(ACTIVE_KEY, null);
       queryClient.invalidateQueries({ queryKey: ["simMemory"] });
+      queryClient.invalidateQueries({ queryKey: ["simReports"] });
     } catch (e) {
       const err = e instanceof SimError ? e : null;
       if (err?.code === "empty") {

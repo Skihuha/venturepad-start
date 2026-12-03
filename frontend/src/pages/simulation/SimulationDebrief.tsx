@@ -13,7 +13,8 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { useState } from "react";
-import { RefreshCw, ArrowRight, FileText, Quote, ListChecks, Target, ChevronDown, AlertTriangle, ThumbsUp, ThumbsDown, HelpCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { RefreshCw, ArrowRight, FileText, FolderOpen, Quote, ListChecks, Target, ChevronDown, AlertTriangle, ThumbsUp, ThumbsDown, HelpCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ function Section({ icon: Icon, title, children, className }: { icon: typeof File
 
 export default function SimulationDebrief({ report, onReset }: { report: SimReport; onReset: () => void }) {
   const [showAnswers, setShowAnswers] = useState(false);
+  const navigate = useNavigate();
   const outcome = OUTCOME[report.outcome] ?? OUTCOME.pass;
   const memo = report.ic_memo ?? {};
   const dims = report.dimensions.filter((d) => d.weight > 0);
@@ -185,7 +187,8 @@ export default function SimulationDebrief({ report, onReset }: { report: SimRepo
 
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
         <Button size="lg" className="flex-1 gap-2" onClick={onReset}><RefreshCw className="h-4 w-4" /> Practise again</Button>
-        <Button size="lg" variant="outline" className="flex-1 gap-2" onClick={() => (window.location.href = "/dashboard")}>Dashboard <ArrowRight className="h-4 w-4" /></Button>
+        <Button size="lg" variant="outline" className="flex-1 gap-2" onClick={() => navigate("/simulation/reports")}><FolderOpen className="h-4 w-4" /> All my reports</Button>
+        <Button size="lg" variant="outline" className="flex-1 gap-2" onClick={() => navigate("/dashboard")}>Dashboard <ArrowRight className="h-4 w-4" /></Button>
       </div>
     </div>
   );

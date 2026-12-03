@@ -20,6 +20,7 @@ import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
+import SimReportsList from "@/components/simulation/SimReportsList";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -122,7 +123,8 @@ export default function FounderVaultPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuthStore();
 
-  const [tab, setTab] = useState<"vault" | "dataroom" | "analytics">("vault");
+  const [tab, setTab] = useState<"vault" | "dataroom" | "analytics" | "meetings">(() =>
+    new URLSearchParams(window.location.search).get("tab") === "meetings" ? "meetings" : "vault");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [extracting, setExtracting] = useState<string | null>(null);
@@ -344,6 +346,7 @@ export default function FounderVaultPage() {
           { id: "vault",     label: "Vault & Documents", icon: Database },
           { id: "dataroom",  label: "Data Room Links",   icon: Share2 },
           { id: "analytics", label: "Investor Tracking", icon: Eye },
+          { id: "meetings",  label: "Meeting Reports",   icon: Target },
         ].map(t => (
           <button
             key={t.id}
@@ -540,6 +543,17 @@ export default function FounderVaultPage() {
             </div>
           )}
         </div>
+      )}
+
+      {/* ── TAB: Meeting Reports (saved simulator debriefs) ─────────────────── */}
+      {tab === "meetings" && (
+        <Card className="p-4 sm:p-5 space-y-2">
+          <div>
+            <p className="font-semibold">Investor meeting reports</p>
+            <p className="text-xs text-muted-foreground">Every simulator meeting's debrief is kept here: your score, the investor's memo and what to prepare next.</p>
+          </div>
+          <SimReportsList limit={50} />
+        </Card>
       )}
 
       {/* ── TAB: Investor Tracking ───────────────────────────────────────────── */}

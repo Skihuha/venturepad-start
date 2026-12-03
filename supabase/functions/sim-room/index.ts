@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
       case "report": return await report(admin, user.id, body);
       case "history": return await history(admin, user.id, body);
       case "memory": return await memory(admin, user.id);
+      case "list": return await listReports(admin, user.id, body);
       default: return json({ error: "Unknown action" }, 400);
     }
   } catch (e) {
@@ -326,6 +327,24 @@ async function history(admin: SupabaseClient, userId: string, b: any) {
       ? { role: "persona", content: r.content, speaker: r.logic_notes?.speaker ?? 0, speaker_name: names[r.logic_notes?.speaker ?? 0] }
       : { role: "founder", content: r.content, coach: state.mode === "coach" ? r.logic_notes?.coach ?? null : null, quality: state.mode === "coach" ? r.turn_score : null }),
   });
+}
+
+// Every finished meeting keeps its debrief (reasoning_state._report); this lists them
+// newest first for the dashboard, the Vault and the reports page.
+async function listReports(admin: SupabaseClient, userId: string, b: any) {
+  const f = await founderRow(admin, userId);
+  const limit = Math.min(Math.max(Number(b.limit) || 20, 1), 50);
+  const { data } = await admin.from("simulation_sessions")
+    .select("id, created_at, updated_at, reasoning_state->_report, reasoning_state->engine")
+    .eq("founder_id", f.id).eq("status", "completed").order("created_at", { ascending: false }).limit(limit * 2);
+  const reports = (data ?? []).filter((s: any) => s.engine === "v2" && s._report).slice(0, limit).map((s: any) => {
+    const r = s._report;
+    return {
+      id: s.id, date: s.updated_at ?? s.created_at, score: r.score, outcome: r.outcome, headline: r.headline,
+      persona: r.persona, stage: r.stage, mode: r.mode, difficulty: r.difficulty, practice_focus: r.practice_focus,
+    };
+  });
+  return json({ reports });
 }
 
 async function memory(admin: SupabaseClient, userId: string) {

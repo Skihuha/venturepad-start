@@ -70,6 +70,11 @@ export interface SimMemory {
   arcs: Record<SimStage, string[]>;
 }
 
+export interface SimReportSummary {
+  id: string; date: string; score: number; outcome: SimReport["outcome"]; headline: string;
+  persona: { name: string; firm: string }; stage: SimStage; mode: SimMode; difficulty: SimDifficulty; practice_focus: string;
+}
+
 export type SimErrorCode = "auth_required" | "insufficient_credits" | "ai_unavailable" | "ended" | "empty" | "legacy" | "rate_limited" | "bad_request" | "unavailable";
 export class SimError extends Error {
   constructor(message: string, public code: SimErrorCode, public status = 0) { super(message); }
@@ -107,6 +112,8 @@ export const simRoom = {
   report: (session_id: string) => call<SimReport>({ action: "report", session_id }),
   history: (session_id: string) => call<{ id: string; status: string; messages: SimMessage[]; progress: SimProgress; temperature: string }>({ action: "history", session_id }),
   memory: () => call<SimMemory>({ action: "memory" }),
+  /** Finished meetings with a debrief, newest first */
+  list: (limit = 20) => call<{ reports: SimReportSummary[] }>({ action: "list", limit }),
   transcribe: (audio: Blob) => {
     const fd = new FormData();
     fd.append("file", audio, "answer.webm");

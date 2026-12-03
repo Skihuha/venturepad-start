@@ -20,6 +20,7 @@ import { VeeGreeting } from "@/components/ui/VeeGreeting";
 import { FeaturePicker, countSelectedFeatures } from "@/components/onboarding/FeaturePicker";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
+import SimReportsList from "@/components/simulation/SimReportsList";
 
 /* ─── helpers ──────────────────────────────────────────────────────────── */
 function ScoreBar({ value, max = 100, color = "bg-primary" }: { value: number; max?: number; color?: string }) {
@@ -1087,6 +1088,15 @@ export default function DashboardPage() {
               </div>
             </Card>
           )}
+
+          {/* Investor meeting reports (saved debriefs) */}
+          <Card className="p-5">
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-sm font-bold">Investor Meetings</p>
+              <button onClick={() => navigate("/simulation/reports")} className="text-xs font-semibold text-primary hover:underline">See all</button>
+            </div>
+            <SimReportsList limit={3} />
+          </Card>
 
           {/* Signal Monitor (Thread Radar equivalent) */}
           <Card className="p-5">
