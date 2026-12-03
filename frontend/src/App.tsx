@@ -31,6 +31,7 @@ const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
 const InvestorProfilePage = lazy(() => import("./pages/InvestorProfilePage"));
 const AdminLatencyPage = lazy(() => import("./pages/AdminLatencyPage"));
+const AdminSimulatorPage = lazy(() => import("./pages/AdminSimulatorPage"));
 const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
 const GraphExplorerPage = lazy(() => import("./pages/GraphExplorerPage"));
 const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
@@ -151,6 +152,7 @@ function AppRoutes() {
         <Route path="/guide"   element={<ProtectedRoute><HowToGuide /></ProtectedRoute>} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />
+        <Route path="/admin/simulator" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSimulatorPage /></ProtectedRoute>} />
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
         <Route path="/admin/prompts/workflow" element={<ProtectedRoute allowedRoles={["admin"]}><AdminPromptsWorkflowPage /></ProtectedRoute>} />
         <Route path="/account/settings" element={<ProtectedRoute><AccountSettingsPage /></ProtectedRoute>} />

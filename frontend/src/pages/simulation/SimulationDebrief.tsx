@@ -1,302 +1,191 @@
 // ═══════════════════════════════════════════════════════════════════
 // FILE: simulation/SimulationDebrief.tsx
-// PURPOSE: Post-session debrief screen — renders scoring, 4-step analysis,
-//          trust-loss moments, verbal forensics, and CTA buttons
+// PURPOSE: After the meeting — the investor's decision, a weighted score per
+//          area, the IC memo they'd send their partners, key moments with a
+//          stronger answer, every answer reviewed, and what to prepare next.
 // KEY SECTIONS:
-//   • SimulationDebriefProps interface
-//   • steps array builder (4 analysis steps)
-//   • Debrief render (score card, step cards, trust-loss, forensics, CTAs)
-// EXTERNAL DEPS: lucide-react, Card, Button, Badge, cn,
-//               ScoreGauge + DimensionBar (./SimulationHelpers)
+//   • Outcome + score header
+//   • Weighted dimensions
+//   • IC memo
+//   • Key moments
+//   • Next meeting prep + practice focus
+//   • Answer-by-answer review (collapsible)
 // ═══════════════════════════════════════════════════════════════════
 
-import { Award, AlertTriangle, Zap, RefreshCw, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { RefreshCw, ArrowRight, FileText, Quote, ListChecks, Target, ChevronDown, AlertTriangle, ThumbsUp, ThumbsDown, HelpCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ScoreGauge } from "./SimulationHelpers";
+import type { SimReport } from "@/lib/sim-room";
 import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
+import { stageOptions } from "./simulationConstants";
 
-// ── SECTION: Props Interface ──────────────────────────────────────────────────
-interface SimulationDebriefProps {
-  session: any;
-  report: any;
-  onReset: () => void;
+const OUTCOME: Record<string, { label: string; tone: string }> = {
+  term_sheet_interest: { label: "Wants to talk terms", tone: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" },
+  second_meeting: { label: "Second meeting", tone: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30" },
+  pass: { label: "Pass", tone: "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30" },
+};
+const scoreTone = (s: number | null) => s === null ? "text-muted-foreground" : s >= 70 ? "text-emerald-600 dark:text-emerald-400" : s >= 50 ? "text-brand-600 dark:text-brand-400" : "text-red-600 dark:text-red-400";
+const barTone = (s: number) => (s >= 70 ? "bg-emerald-500" : s >= 50 ? "bg-brand-500" : "bg-red-500");
+const QUALITY = ["No answer", "Weak", "Thin", "OK", "Good", "Excellent"];
+
+function Section({ icon: Icon, title, children, className }: { icon: typeof FileText; title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <Card className={cn("p-4 sm:p-6 space-y-4", className)}>
+      <h2 className="flex items-center gap-2 font-bold text-base sm:text-lg"><Icon className="h-5 w-5 text-primary shrink-0" />{title}</h2>
+      {children}
+    </Card>
+  );
 }
 
-// ── SECTION: Debrief Render ───────────────────────────────────────────────────
-export default function SimulationDebrief({ session, report, onReset }: SimulationDebriefProps) {
-  const steps = [
-    {
-      num: "01",
-      label: "THE REAL STORY",
-      subtitle: "What you were actually saying vs. what you thought you were saying",
-      content: report.step1_real_talk || report.core_thesis || "",
-      type: "text" as const,
-      color: "border-blue-500/40 bg-blue-500/5",
-      labelColor: "text-blue-600 dark:text-blue-400",
-      numColor: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    },
-    {
-      num: "02",
-      label: "WHERE YOUR LOGIC BREAKS",
-      subtitle: "The specific assumptions that don't hold",
-      content: report.step2_broken_logic || report.critical_weak_points || [],
-      type: "list" as const,
-      color: "border-red-500/40 bg-red-500/5",
-      labelColor: "text-red-600 dark:text-red-400",
-      numColor: "bg-red-500/10 text-red-600 dark:text-red-400",
-    },
-    {
-      num: "03",
-      label: "WHAT YOU'RE AVOIDING — AND THE COST",
-      subtitle: "The questions you dodged and what that evasion is costing you",
-      content: report.step3_avoidance_cost || "",
-      type: "text" as const,
-      color: "border-brand-500/40 bg-brand-500/5",
-      labelColor: "text-brand-600 dark:text-brand-400",
-      numColor: "bg-brand-500/10 text-brand-600 dark:text-brand-400",
-    },
-    {
-      num: "04",
-      label: "THE EXPERT GAP",
-      subtitle: "What someone actually at your target level would do differently",
-      content: report.step4_expert_gap || report.expert_founder_actions || [],
-      type: "list" as const,
-      color: "border-emerald-500/40 bg-emerald-500/5",
-      labelColor: "text-emerald-600 dark:text-emerald-400",
-      numColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    },
-  ];
+export default function SimulationDebrief({ report, onReset }: { report: SimReport; onReset: () => void }) {
+  const [showAnswers, setShowAnswers] = useState(false);
+  const outcome = OUTCOME[report.outcome] ?? OUTCOME.pass;
+  const memo = report.ic_memo ?? {};
+  const dims = report.dimensions.filter((d) => d.weight > 0);
 
   return (
-    <div className="max-w-3xl mx-auto w-full space-y-6 animate-fade-in py-8 pb-16">
-      {/* Header */}
-      <div className="text-center space-y-2">
-        <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-semibold mb-2">
-          <Award className="h-4 w-4" /> Brutal Honest Debrief
+    <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
+      {/* ── Outcome + score ── */}
+      <Card className="p-5 sm:p-7">
+        <div className="flex flex-col sm:flex-row gap-5 sm:items-center">
+          <div className="text-center sm:text-left shrink-0">
+            <div className={cn("text-6xl font-black tabular-nums", scoreTone(report.score))}>{Math.round(report.score)}</div>
+            <div className="text-sm text-muted-foreground font-semibold">out of 100</div>
+          </div>
+          <div className="flex-1 space-y-2 sm:border-l sm:pl-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn("text-xs font-bold px-2.5 py-1 rounded-full border", outcome.tone)}>{outcome.label}</span>
+              <span className="text-xs text-muted-foreground">
+                {report.persona.name}{report.persona.firm ? `, ${report.persona.firm}` : ""} · {stageOptions.find((o) => o.value === report.stage)?.label ?? report.stage} · {report.coverage}% of the meeting covered
+              </span>
+            </div>
+            {report.headline && <h1 className="text-lg sm:text-xl font-black leading-snug">{report.headline}</h1>}
+            {report.outcome_reason && <p className="text-sm text-muted-foreground leading-relaxed">"{report.outcome_reason}"</p>}
+          </div>
         </div>
-        <h1 className="font-sans text-4xl font-black">Session Analysis</h1>
-        <p className="text-muted-foreground text-sm">
-          Not a score card. A mirror — with {session?.persona?.name || "the investor"}.
-        </p>
-      </div>
-
-      {/* Score */}
-      <Card className="p-8 text-center border-2 border-primary/20 bg-gradient-to-b from-primary/5 to-transparent">
-        <ScoreGauge score={report.score || 0} />
       </Card>
 
-      {/* 4 Steps */}
-      {steps.map((step) =>
-        (step.type === "text" ? !!step.content : (step.content as string[]).length > 0) ? (
-          <Card key={step.num} className={cn("p-6 border-2", step.color)}>
-            <div className="flex items-start gap-4">
-              <div
-                className={cn(
-                  "h-9 w-9 rounded-[8px] flex items-center justify-center font-black text-sm shrink-0",
-                  step.numColor
-                )}
-              >
-                {step.num}
+      {/* ── Weighted dimensions ── */}
+      <Section icon={Target} title="How they scored you">
+        <p className="text-xs text-muted-foreground -mt-2">Each area counts as much as investors weigh it at your stage. Areas they never got to count against you.</p>
+        <div className="space-y-4">
+          {dims.map((d) => (
+            <div key={d.key} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">
+                  {d.label} <span className="text-xs font-normal text-muted-foreground">· weighs {d.weight}%</span>
+                </span>
+                <span className={cn("text-sm font-bold tabular-nums shrink-0", scoreTone(d.score))}>
+                  {d.score === null ? "Not reached" : `${d.score}/100`}
+                </span>
               </div>
-              <div className="flex-1 space-y-3">
-                <div>
-                  <p className={cn("text-xs font-black uppercase tracking-widest", step.labelColor)}>
-                    {step.label}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{step.subtitle}</p>
+              <div className="h-2 bg-muted rounded-full overflow-hidden">
+                {d.score !== null && <div className={cn("h-full rounded-full", barTone(d.score))} style={{ width: `${d.score}%` }} />}
+              </div>
+              {d.feedback && <p className="text-xs text-muted-foreground leading-relaxed">{d.feedback}</p>}
+            </div>
+          ))}
+        </div>
+        {report.contradictions?.length > 0 && (
+          <div className="rounded-[8px] border border-orange-500/30 bg-orange-500/5 p-3 text-sm space-y-1">
+            <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="h-4 w-4 text-orange-500" /> Things that didn't add up</p>
+            <ul className="text-muted-foreground text-xs space-y-0.5">{report.contradictions.map((c, i) => <li key={i}>• {c}</li>)}</ul>
+          </div>
+        )}
+      </Section>
+
+      {/* ── IC memo ── */}
+      {(memo.summary || memo.strengths?.length || memo.concerns?.length) && (
+        <Section icon={FileText} title="The memo they'd send their partners">
+          {memo.summary && <p className="text-sm leading-relaxed">{memo.summary}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {!!memo.strengths?.length && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5"><ThumbsUp className="h-3.5 w-3.5" /> Strengths</p>
+                <ul className="text-sm text-muted-foreground space-y-1">{memo.strengths.map((s, i) => <li key={i}>• {s}</li>)}</ul>
+              </div>
+            )}
+            {!!memo.concerns?.length && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400 flex items-center gap-1.5"><ThumbsDown className="h-3.5 w-3.5" /> Concerns</p>
+                <ul className="text-sm text-muted-foreground space-y-1">{memo.concerns.map((s, i) => <li key={i}>• {s}</li>)}</ul>
+              </div>
+            )}
+          </div>
+          {!!memo.diligence_questions?.length && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><HelpCircle className="h-3.5 w-3.5" /> What they'd need before investing</p>
+              <ul className="text-sm text-muted-foreground space-y-1">{memo.diligence_questions.map((s, i) => <li key={i}>• {s}</li>)}</ul>
+            </div>
+          )}
+          {memo.recommendation && <p className="text-sm font-semibold border-t pt-3">Recommendation: <span className="font-normal">{memo.recommendation}</span></p>}
+        </Section>
+      )}
+
+      {/* ── Key moments ── */}
+      {report.key_moments?.length > 0 && (
+        <Section icon={Quote} title="The moments that decided it">
+          <div className="space-y-4">
+            {report.key_moments.map((k, i) => (
+              <div key={i} className="space-y-2 border-l-2 border-primary/30 pl-3">
+                {k.quote && <p className="text-sm italic">"{k.quote}"{k.turn ? <span className="not-italic text-xs text-muted-foreground"> — answer {k.turn}</span> : null}</p>}
+                {k.what_happened && <p className="text-sm text-muted-foreground">{k.what_happened}</p>}
+                {k.better_answer && (
+                  <div className="rounded-[8px] bg-emerald-500/5 border border-emerald-500/20 p-3">
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">A stronger answer</p>
+                    <p className="text-sm leading-relaxed">{k.better_answer}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {/* ── Next meeting prep ── */}
+      {(report.next_meeting_prep?.length > 0 || report.practice_focus) && (
+        <Section icon={ListChecks} title="Prepare for the next meeting">
+          {report.practice_focus && (
+            <p className="text-sm rounded-[8px] bg-primary/5 border border-primary/20 p-3"><span className="font-bold">Practise this first: </span>{report.practice_focus}</p>
+          )}
+          {report.next_meeting_prep?.length > 0 && (
+            <>
+              <p className="text-xs text-muted-foreground">Questions you'll face next time — the next simulator meeting will come back to them.</p>
+              <ol className="space-y-1.5 text-sm list-decimal pl-5">{report.next_meeting_prep.map((q, i) => <li key={i}>{q}</li>)}</ol>
+            </>
+          )}
+        </Section>
+      )}
+
+      {/* ── Answer review ── */}
+      {report.answers?.length > 0 && (
+        <Card className="p-4 sm:p-6">
+          <button onClick={() => setShowAnswers((v) => !v)} className="w-full flex items-center justify-between font-bold text-base" aria-expanded={showAnswers}>
+            Every answer, reviewed ({report.answers.length})
+            <ChevronDown className={cn("h-5 w-5 transition-transform", showAnswers && "rotate-180")} />
+          </button>
+          {showAnswers && (
+            <div className="mt-4 space-y-4">
+              {report.answers.map((a) => (
+                <div key={a.index} className="space-y-1.5 border-t pt-4 first:border-t-0 first:pt-0">
+                  <p className="text-xs font-semibold text-muted-foreground">Q{a.index}. {a.question}</p>
+                  <p className="text-sm">{a.answer}</p>
+                  <p className={cn("text-xs font-bold", scoreTone(a.quality * 20))}>{QUALITY[Math.max(0, Math.min(5, Math.round(a.quality)))]}{a.coach?.heard ? <span className="font-normal text-muted-foreground"> — {a.coach.heard}</span> : null}</p>
+                  {a.coach?.better_answer && <p className="text-xs text-muted-foreground italic">Better: "{a.coach.better_answer}"</p>}
                 </div>
-                {step.type === "text" ? (
-                  <p className="text-sm leading-relaxed">{step.content as string}</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {(step.content as string[]).map((item, i) => (
-                      <li key={i} className="flex gap-3 text-sm">
-                        <span className={cn("font-bold shrink-0 mt-0.5", step.labelColor)}>→</span>
-                        <span className="leading-relaxed">{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              ))}
             </div>
-          </Card>
-        ) : null
-      )}
-
-      {/* Trust loss moments */}
-      {report.trust_loss_moments && report.trust_loss_moments.length > 0 && (
-        <Card className="p-6 border-2 border-rose-500/40 bg-rose-500/5">
-          <div className="flex items-start gap-4">
-            <div className="h-9 w-9 rounded-[8px] bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="flex-1 space-y-3">
-              <div>
-                <p className="text-xs font-black uppercase tracking-widest text-rose-600 dark:text-rose-400">
-                  TRUST LOSS MOMENTS
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Specific moments where the investor's confidence in you dropped
-                </p>
-              </div>
-              <div className="space-y-3">
-                {report.trust_loss_moments.map((m: any, i: number) => (
-                  <div
-                    key={i}
-                    className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 space-y-1.5"
-                  >
-                    <p className="text-xs font-semibold text-rose-700 dark:text-rose-300 italic">
-                      "{m.trigger}"
-                    </p>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      <span className="font-bold text-foreground/70">Why it hurt: </span>
-                      {m.reason}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* Next focus */}
-      {(report.next_session_focus || report.next_session_strategy) && (
-        <Card className="p-5 border border-primary/30 bg-primary/5">
-          <div className="flex items-start gap-3">
-            <Zap className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-black uppercase tracking-widest text-primary mb-1">
-                Before Your Next Session
-              </p>
-              <p className="text-sm leading-relaxed">
-                {report.next_session_focus || report.next_session_strategy}
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* ── SECTION: Verbal Forensics ─────────────────────────────────────────── */}
-      {report.verbal_forensics && Object.keys(report.verbal_forensics).length > 0 && (
-        <Card className="p-6 border-2 border-blue-500/30 bg-blue-500/5">
-          <div className="flex items-start gap-4">
-            <div className="h-9 w-9 rounded-[8px] bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 text-sm font-black">
-              %
-            </div>
-            <div className="flex-1 space-y-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">
-                  VERBAL FORENSICS
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  What your speech patterns revealed to the investor
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {report.verbal_forensics.filler_density !== undefined && (
-                  <div className="p-3 rounded-lg bg-card border space-y-0.5">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                      Filler Density
-                    </p>
-                    <p
-                      className={cn(
-                        "text-xl font-black",
-                        report.verbal_forensics.filler_density > 5
-                          ? "text-red-500"
-                          : report.verbal_forensics.filler_density > 2
-                          ? "text-brand-500"
-                          : "text-emerald-500"
-                      )}
-                    >
-                      {report.verbal_forensics.filler_density?.toFixed(1)}
-                      <span className="text-xs font-normal text-muted-foreground ml-1">/exchange</span>
-                    </p>
-                  </div>
-                )}
-                {report.verbal_forensics.hedge_count !== undefined && (
-                  <div className="p-3 rounded-lg bg-card border space-y-0.5">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                      Hedges Used
-                    </p>
-                    <p
-                      className={cn(
-                        "text-xl font-black",
-                        report.verbal_forensics.hedge_count > 6
-                          ? "text-red-500"
-                          : report.verbal_forensics.hedge_count > 3
-                          ? "text-brand-500"
-                          : "text-emerald-500"
-                      )}
-                    >
-                      {report.verbal_forensics.hedge_count}
-                      <span className="text-xs font-normal text-muted-foreground ml-1">phrases</span>
-                    </p>
-                  </div>
-                )}
-                {report.verbal_forensics.precision_ratio !== undefined && (
-                  <div className="p-3 rounded-lg bg-card border space-y-0.5">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                      Answer Precision
-                    </p>
-                    <p
-                      className={cn(
-                        "text-xl font-black",
-                        report.verbal_forensics.precision_ratio > 0.6
-                          ? "text-emerald-500"
-                          : report.verbal_forensics.precision_ratio > 0.3
-                          ? "text-brand-500"
-                          : "text-red-500"
-                      )}
-                    >
-                      {Math.round((report.verbal_forensics.precision_ratio || 0) * 100)}
-                      <span className="text-xs font-normal text-muted-foreground ml-1">% specific</span>
-                    </p>
-                  </div>
-                )}
-                {report.verbal_forensics.silence_fills !== undefined && (
-                  <div className="p-3 rounded-lg bg-card border space-y-0.5">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                      Silence Fills
-                    </p>
-                    <p
-                      className={cn(
-                        "text-xl font-black",
-                        report.verbal_forensics.silence_fills > 3
-                          ? "text-red-500"
-                          : report.verbal_forensics.silence_fills > 1
-                          ? "text-brand-500"
-                          : "text-emerald-500"
-                      )}
-                    >
-                      {report.verbal_forensics.silence_fills}
-                      <span className="text-xs font-normal text-muted-foreground ml-1">times</span>
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          )}
         </Card>
       )}
 
       <AdvisorCrossSell context="simulation" />
 
-      {/* CTAs */}
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <Button size="lg" className="flex-1 gap-2" onClick={onReset}>
-          <RefreshCw className="h-4 w-4" /> Run Another Session
-        </Button>
-        <Button
-          size="lg"
-          variant="outline"
-          className="flex-1 gap-2"
-          onClick={() => (window.location.href = "/dashboard")}
-        >
-          Dashboard <ArrowRight className="h-4 w-4" />
-        </Button>
+        <Button size="lg" className="flex-1 gap-2" onClick={onReset}><RefreshCw className="h-4 w-4" /> Practise again</Button>
+        <Button size="lg" variant="outline" className="flex-1 gap-2" onClick={() => (window.location.href = "/dashboard")}>Dashboard <ArrowRight className="h-4 w-4" /></Button>
       </div>
     </div>
   );

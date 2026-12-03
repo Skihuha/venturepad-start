@@ -4,7 +4,7 @@
 //          and the vault-brief modal that shows before entering the room
 // KEY SECTIONS:
 //   • SimulationLobbyProps interface
-//   • Vault Brief Modal (shown when selectedPersona set and !vaultBriefSeen)
+//   • Pre-meeting card (what the investor knows, the arc, focus from past meetings)
 //   • Lobby render (agent header, stage picker, persona grid, difficulty picker, CTA)
 // EXTERNAL DEPS: lucide-react, Card, Button, Badge, cn, HowToButton,
 //               stageOptions + difficultyOptions (./simulationConstants),
@@ -13,7 +13,7 @@
 
 import {
   Target, Loader2, ArrowRight, MapPin, DollarSign,
-  TrendingUp, CheckCircle2, Briefcase,
+  TrendingUp, CheckCircle2, Briefcase, GraduationCap, Swords, BookOpen, EyeOff, Users, History,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import vcSimulatorVisual from "@/assets/vc-simulator-visual.png";
 import { stageOptions, difficultyOptions } from "./simulationConstants";
 import ObjectionPracticeDesk from "./ObjectionPracticeDesk";
 import CreditCostBadge from "@/components/credits/CreditCostBadge";
+import type { SimMemory, SimMode, SimStage } from "@/lib/sim-room";
 
 // ── SECTION: Props Interface ──────────────────────────────────────────────────
 interface SimulationLobbyProps {
@@ -39,13 +40,26 @@ interface SimulationLobbyProps {
   setSelectedDifficulty: (v: string) => void;
   stageFilter: string;
   setStageFilter: (v: string) => void;
+  memory: SimMemory | null;
+  panelPersona: string;
+  setPanelPersona: (v: string) => void;
+  mode: SimMode;
+  setMode: (v: SimMode) => void;
+  briefMode: "read" | "cold";
+  setBriefMode: (v: "read" | "cold") => void;
   loading: boolean;
-  vaultBriefSeen: boolean;
-  /** Called by vault-brief modal "Enter the Room →" button: sets vaultBriefSeen + starts session */
-  onVaultBriefConfirm: () => void;
-  /** Called by lobby CTA to show the vault brief (sets vaultBriefSeen=false in parent) */
-  onShowVaultBrief: () => void;
+  showBrief: boolean;
+  onShowBrief: () => void;
+  onCloseBrief: () => void;
+  /** Starts the meeting (from the pre-meeting card) */
+  onConfirm: () => void;
 }
+
+const OUTCOME_LABEL: Record<string, string> = {
+  term_sheet_interest: "Wants to talk terms",
+  second_meeting: "Second meeting",
+  pass: "Passed",
+};
 
 // ── SECTION: Lobby + Vault Brief Combined Component ───────────────────────────
 export default function SimulationLobby({
@@ -62,63 +76,89 @@ export default function SimulationLobby({
   setSelectedDifficulty,
   stageFilter,
   setStageFilter,
+  memory,
+  panelPersona,
+  setPanelPersona,
+  mode,
+  setMode,
+  briefMode,
+  setBriefMode,
   loading,
-  vaultBriefSeen,
-  onVaultBriefConfirm,
-  onShowVaultBrief,
+  showBrief,
+  onShowBrief,
+  onCloseBrief,
+  onConfirm,
 }: SimulationLobbyProps) {
-  // ── SECTION: Vault Brief Modal ──────────────────────────────────────────────
-  if (!vaultBriefSeen && selectedPersona) {
+  const arc = memory?.arcs?.[selectedStage as SimStage] ?? [];
+  // ── SECTION: Pre-meeting card ───────────────────────────────────────────────
+  if (showBrief && selectedPersona) {
     const persona = personas.find((p: any) => p.id === selectedPersona);
+    const partner = personas.find((p: any) => p.id === panelPersona);
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
         <div className="bg-card border border-border rounded-[8px] max-w-md w-full p-5 sm:p-7 space-y-5 shadow-none animate-fade-in max-h-[90vh] overflow-y-auto">
           <div className="space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-              Pre-Pitch Checklist
-            </p>
-            <h2 className="font-sans text-xl sm:text-2xl font-black">Warm up before you enter.</h2>
+            <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500">Before you go in</p>
+            <h2 className="font-sans text-xl sm:text-2xl font-black">
+              Meeting {persona?.name || "the investor"}{partner ? ` & ${partner.name}` : ""}
+            </h2>
           </div>
-          <div className="p-4 rounded-[8px] bg-emerald-500/5 border border-emerald-500/20 space-y-2">
-            <p className="text-sm font-semibold text-foreground">
-              {persona?.name || "This investor"} has reviewed your Founder Vault profile.
-            </p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Take a deep breath. They will ask questions based on your specific stage and sector. The goal here is practice, not perfection.
+          <div className="p-4 rounded-[8px] bg-emerald-500/5 border border-emerald-500/20 space-y-2 text-sm">
+            {briefMode === "read" ? (
+              <p className="text-foreground">
+                They've read your founder profile and your latest deck review, so they'll ask about <i>your</i> company — and notice if your answers don't match it.
+              </p>
+            ) : (
+              <p className="text-foreground">They know nothing about you. You'll have to explain the company from scratch, like a cold intro.</p>
+            )}
+            <p className="text-muted-foreground leading-relaxed">
+              It starts like a real meeting: "tell me what you do". Then they go through what matters at {stageOptions.find((o) => o.value === selectedStage)?.label ?? "your stage"}
+              {arc.length ? <> — {arc.join(" → ")}</> : null}. About 12–15 questions, then a decision.
             </p>
           </div>
+          {memory?.focus && memory.focus.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">From your last meetings — expect these</p>
+              <ul className="space-y-1 text-sm text-muted-foreground">
+                {memory.focus.slice(0, 3).map((q, i) => (
+                  <li key={i} className="flex gap-2"><span className="text-emerald-500 font-bold shrink-0">→</span><span>{q}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
           <ul className="space-y-2 text-sm text-muted-foreground">
             {[
-              "Answer the investor's question directly — first sentence, not the third",
-              "State numbers with precision — 'about $50K' is not a number",
-              "If you don't know, say so — then explain why you will know by [date]",
-              "Use this safe environment to test your answers and find your blind spots",
+              "Answer the question in your first sentence, then add context",
+              "Use real numbers — \"about $50K\" is not a number",
+              "If you don't know, say so and say when you will",
+              mode === "coach" ? "Coach mode: no clock, and a tip after every answer" : "Real meeting: a clock on every answer, no tips until the debrief",
             ].map((tip, i) => (
               <li key={i} className="flex gap-2 items-start">
-                <span className="text-emerald-500 font-bold shrink-0">→</span>
+                <span className="text-emerald-500 font-bold shrink-0">✓</span>
                 <span>{tip}</span>
               </li>
             ))}
           </ul>
           <div className="flex flex-col sm:flex-row gap-3">
             <button
-              onClick={() => setSelectedPersona("")}
+              onClick={onCloseBrief}
+              disabled={loading}
               className="flex-1 px-4 py-2.5 rounded-[8px] border border-border text-sm font-semibold hover:bg-muted transition-colors"
             >
-              Change Investor
+              Back
             </button>
             <button
-              onClick={onVaultBriefConfirm}
+              onClick={onConfirm}
               disabled={loading}
               className="flex-1 px-4 py-2.5 rounded-[8px] bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Entering...
+                  Opening the room…
                 </>
               ) : (
-                <>Enter the Room →</>
+                <>Enter the room →</>
               )}
             </button>
           </div>
@@ -149,21 +189,23 @@ export default function SimulationLobby({
                 <HowToButton agentId="simulation" size="sm" />
               </div>
               <p className="text-sm font-semibold mt-0.5 text-cyan-600 dark:text-cyan-400">
-                Survive a brutal Q&A session with an AI partner mapped to a real firm
+                A real first meeting with an investor — then the feedback they'd never give you
               </p>
             </div>
           </div>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            Choose an investor persona and enter the hot seat. The AI plays the role of a partner —
-            pushing back on your market size, challenging your traction, and interrogating your
-            go-to-market. When the session ends, you receive a full post-pitch debrief scoring your
-            composure, thesis clarity, and defense under pressure.
+            The investor opens like they do in real life — "tell me what you do" — then works through
+            what matters at your stage, weighted the way investors weigh it: the team at pre-seed,
+            traction at seed, unit economics at Series A. One follow-up if an answer is unclear, then
+            they move on. You leave with a score, the memo they'd write for their partners, and the
+            questions to prepare for next time.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
             {[
-              "Tests your answers, not just your memorization",
-              "Identifies the exact moments you lose their trust",
-              "Provides safe, low-stakes reps before you pitch VCs",
+              "Asks about your company, not generic questions",
+              "Never asks the same question twice",
+              "Coach mode shows a stronger answer after each reply",
+              "Remembers your weak spots for the next meeting",
             ].map((a, i) => (
               <div key={i} className="flex items-start gap-2 text-sm">
                 <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -181,6 +223,29 @@ export default function SimulationLobby({
           />
         </div>
       </div>
+
+      {/* Last meeting */}
+      {memory?.last && (
+        <Card className="p-4 sm:p-5 flex flex-col sm:flex-row gap-4 sm:items-center">
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
+              <History className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Your last meeting</p>
+              <p className="text-sm font-bold">
+                {memory.last.score}/100 · {OUTCOME_LABEL[memory.last.outcome] ?? memory.last.outcome}
+                <span className="font-normal text-muted-foreground"> with {memory.last.persona?.name}</span>
+              </p>
+            </div>
+          </div>
+          {memory.last.practice_focus && (
+            <p className="text-sm text-muted-foreground sm:border-l sm:pl-4 leading-relaxed">
+              <span className="font-semibold text-foreground">Practise next: </span>{memory.last.practice_focus}
+            </p>
+          )}
+        </Card>
+      )}
 
       {/* Stage picker */}
       <div className="space-y-4">
@@ -209,6 +274,12 @@ export default function SimulationLobby({
             </Card>
           ))}
         </div>
+        {arc.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">How this meeting runs: </span>
+            What you do → {arc.join(" → ")} → their decision.
+          </p>
+        )}
       </div>
 
       {/* Persona selection */}
@@ -402,12 +473,60 @@ export default function SimulationLobby({
         </div>
       </div>
 
+      {/* Meeting setup */}
+      <div className="space-y-4">
+        <h2 className="font-sans font-bold text-xl">Meeting Setup</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <Card className="p-4 space-y-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">How you want to practise</p>
+            {([
+              { v: "coach", icon: GraduationCap, t: "Coach mode", d: "No clock. A tip and a stronger answer after each reply." },
+              { v: "real", icon: Swords, t: "Real meeting", d: "Clock on every answer. Feedback only at the end." },
+            ] as const).map((o) => (
+              <button key={o.v} onClick={() => setMode(o.v)} aria-pressed={mode === o.v}
+                className={cn("w-full text-left flex gap-2.5 p-2.5 rounded-[8px] border-2 transition-all", mode === o.v ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted")}>
+                <o.icon className={cn("h-4 w-4 mt-0.5 shrink-0", mode === o.v ? "text-primary" : "text-muted-foreground")} />
+                <span><span className="block text-sm font-bold">{o.t}</span><span className="block text-xs text-muted-foreground">{o.d}</span></span>
+              </button>
+            ))}
+          </Card>
+          <Card className="p-4 space-y-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">What the investor knows</p>
+            {([
+              { v: "read", icon: BookOpen, t: "Read my materials", d: "Your profile and deck review. Questions about your company." },
+              { v: "cold", icon: EyeOff, t: "Cold intro", d: "Knows nothing. You explain everything from scratch." },
+            ] as const).map((o) => (
+              <button key={o.v} onClick={() => setBriefMode(o.v)} aria-pressed={briefMode === o.v}
+                className={cn("w-full text-left flex gap-2.5 p-2.5 rounded-[8px] border-2 transition-all", briefMode === o.v ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted")}>
+                <o.icon className={cn("h-4 w-4 mt-0.5 shrink-0", briefMode === o.v ? "text-primary" : "text-muted-foreground")} />
+                <span><span className="block text-sm font-bold">{o.t}</span><span className="block text-xs text-muted-foreground">{o.d}</span></span>
+              </button>
+            ))}
+          </Card>
+          <Card className="p-4 space-y-2">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> Add a second partner</p>
+            <p className="text-xs text-muted-foreground">Optional. Two partners take turns asking, like a partner meeting.</p>
+            <select
+              value={panelPersona}
+              onChange={(e) => setPanelPersona(e.target.value)}
+              aria-label="Second partner"
+              className="w-full h-9 rounded-[8px] border bg-background px-2 text-sm"
+            >
+              <option value="">Just one investor</option>
+              {personas.filter((p: any) => p.id !== selectedPersona).map((p: any) => (
+                <option key={p.id} value={p.id}>{p.name}{p.firm && p.firm !== p.name ? ` — ${p.firm}` : ""}</option>
+              ))}
+            </select>
+          </Card>
+        </div>
+      </div>
+
       <CreditCostBadge feature="simulation" className="px-1" />
 
-      {/* CTA — shows vault brief modal (parent resets vaultBriefSeen to false) */}
+      {/* CTA — opens the pre-meeting card */}
       <Button
         size="lg"
-        onClick={onShowVaultBrief}
+        onClick={onShowBrief}
         disabled={loading || !selectedPersona}
         className="w-full gap-2 h-14 text-base"
       >

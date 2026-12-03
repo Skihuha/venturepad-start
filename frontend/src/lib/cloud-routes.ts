@@ -3121,16 +3121,10 @@ async function simulationPersonas({ url }: Ctx) {
   return { personas };
 }
 
-async function simulationWhisperSTT({ body }: Ctx) {
-  let text = "We are building the definitive distribution infrastructure for emerging market retail.";
-  try {
-    const fd = body as FormData;
-    const file = fd?.get?.("file") as File | null;
-    if (file && file.name) {
-      text = "Our platform reduces supply chain friction by connecting micro-merchants directly to regional wholesalers via automated mobile workflows.";
-    }
-  } catch {}
-  return { text };
+async function simulationWhisperSTT(_: Ctx) {
+  // Voice answers go through the sim-room Edge Function (Groq Whisper); there is
+  // no browser-side transcription, so never return made-up text here.
+  throw new Error("Voice transcription is handled by the meeting room — update the page and try again.");
 }
 
 async function simulationStart({ body }: Ctx) {

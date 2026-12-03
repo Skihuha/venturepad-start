@@ -31,7 +31,7 @@ export function pickProvider(requested?: string | null): { provider: AiProvider;
 }
 
 export class AiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public retryAfter = 0) {
     super(message);
   }
 }
@@ -90,4 +90,101 @@ export async function aiChat(
   clearTimeout(timer);
   const text = String(data?.choices?.[0]?.message?.content ?? "").trim();
   return { text, provider, model };
+}
+
+// ── Model chains (used by the investor simulator) ───────────────────────────
+// A chain is a list like ["groq:llama-3.3-70b-versatile", "groq:openai/gpt-oss-120b",
+// "anthropic:claude-haiku-5-5"]. Each entry is tried in order; a busy (429),
+// too-large (413), failing (5xx) or slow model moves on to the next one. Entries
+// whose provider has no key configured are skipped. Never returns made-up text:
+// if every model fails it throws AiError, and the caller shows a real error.
+export interface ChainResult { text: string; model: string; tried: string[] }
+
+async function callOpenAiCompatible(endpoint: string, key: string, model: string, messages: ChatMessage[],
+  o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number; groq: boolean }): Promise<string> {
+  const body: Record<string, unknown> = { model, messages, max_tokens: o.maxTokens, temperature: o.temperature };
+  if (o.json) body.response_format = { type: "json_object" };
+  if (o.groq && model.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
+  if (o.groq && model.startsWith("qwen/")) body.reasoning_format = "hidden"; // never leak its thinking into replies
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), o.timeoutMs);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST", signal: ctrl.signal,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const retry = Number(res.headers.get("retry-after") ?? 0) || 0;
+      throw new AiError(`${model} ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status, retry);
+    }
+    const data = await res.json();
+    return String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    throw new AiError(`${model} timed out`, 504);
+  } finally { clearTimeout(timer); }
+}
+
+async function callAnthropic(key: string, model: string, messages: ChatMessage[],
+  o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number }): Promise<string> {
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const turns = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }));
+  if (!turns.length || turns[0].role !== "user") turns.unshift({ role: "user", content: "(meeting starts)" });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), o.timeoutMs);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", signal: ctrl.signal,
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model, system: o.json ? `${system}\n\nRespond with a single JSON object only.` : system,
+        messages: turns, max_tokens: o.maxTokens, temperature: o.temperature }),
+    });
+    if (!res.ok) throw new AiError(`${model} ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
+    const data = await res.json();
+    return (data?.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    throw new AiError(`${model} timed out`, 504);
+  } finally { clearTimeout(timer); }
+}
+
+export async function aiChain(chain: string[], messages: ChatMessage[],
+  opts: { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number } = {}): Promise<ChainResult> {
+  const o = { maxTokens: opts.maxTokens ?? 400, temperature: opts.temperature ?? 0.6, json: !!opts.json, timeoutMs: opts.timeoutMs ?? 20_000 };
+  const tried: string[] = [];
+  let last: AiError | null = null;
+  for (const entry of chain) {
+    const [provider, ...rest] = entry.split(":");
+    const model = rest.join(":");
+    const key = provider === "anthropic" ? Deno.env.get("ANTHROPIC_API_KEY")
+      : provider === "groq" ? Deno.env.get("GROQ_API_KEY")
+      : provider === "lovable" ? Deno.env.get("LOVABLE_API_KEY") : undefined;
+    if (!key || !model) continue;
+    tried.push(entry);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const text = provider === "anthropic"
+          ? await callAnthropic(key, model, messages, o)
+          : await callOpenAiCompatible(ENDPOINT[provider as AiProvider], key, model, messages, { ...o, groq: provider === "groq" });
+        if (text) return { text, model: entry, tried };
+        last = new AiError(`${entry} returned nothing`, 502);
+        break;
+      } catch (e) {
+        last = e instanceof AiError ? e : new AiError(String(e), 502);
+        console.warn(`[aiChain] ${entry} failed: ${last.message}`);
+        // A short rate-limit pause is worth waiting out once; anything else moves to the next model.
+        const wait = last.status === 429 ? Math.min(last.retryAfter || 0, opts.maxWaitS ?? 6) : 0;
+        if (attempt === 0 && last.status === 429 && wait > 0) { await new Promise((r) => setTimeout(r, wait * 1000)); continue; }
+        break;
+      }
+    }
+  }
+  throw new AiError(last ? `All AI models failed (last: ${last.message})` : "No AI key configured", last?.status === 429 ? 429 : 503);
+}
+
+// Read a chain from an env var ("a,b,c"), falling back to the given default.
+export function chainFromEnv(name: string, fallback: string[]): string[] {
+  const list = (Deno.env.get(name) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : fallback;
 }
