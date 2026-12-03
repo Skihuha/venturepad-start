@@ -47,6 +47,7 @@ export interface SimTurnResult {
 export interface SimReport {
   engine: "v2";
   score: number;
+  /** 0–1 share of the weighted areas the meeting reached */
   coverage: number;
   outcome: "term_sheet_interest" | "second_meeting" | "pass";
   outcome_reason: string;

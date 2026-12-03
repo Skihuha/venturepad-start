@@ -292,7 +292,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         <Card className="p-4">
           {panel.map((x, i) => (
             <div key={i} className={cn("flex items-center gap-3", i > 0 && "mt-3 pt-3 border-t")}>
-              <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0", i === 0 ? "bg-primary" : "bg-violet-600")}>{initials(x.name)}</div>
+              <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0", i === 0 ? "bg-primary text-primary-foreground" : "bg-violet-600 text-white")}>{initials(x.name)}</div>
               <div className="min-w-0">
                 <p className="text-sm font-bold truncate">{x.name}</p>
                 <p className="text-xs text-muted-foreground truncate">{x.firm}</p>

@@ -58,7 +58,7 @@ export default function SimulationDebrief({ report, onReset }: { report: SimRepo
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn("text-xs font-bold px-2.5 py-1 rounded-full border", outcome.tone)}>{outcome.label}</span>
               <span className="text-xs text-muted-foreground">
-                {report.persona.name}{report.persona.firm ? `, ${report.persona.firm}` : ""} · {stageOptions.find((o) => o.value === report.stage)?.label ?? report.stage} · {report.coverage}% of the meeting covered
+                {report.persona.name}{report.persona.firm ? `, ${report.persona.firm}` : ""} · {stageOptions.find((o) => o.value === report.stage)?.label ?? report.stage} · {Math.round(report.coverage * 100)}% of the meeting covered
               </span>
             </div>
             {report.headline && <h1 className="text-lg sm:text-xl font-black leading-snug">{report.headline}</h1>}

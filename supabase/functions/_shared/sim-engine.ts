@@ -367,7 +367,7 @@ Return JSON:
  "temperature": how the investor feels now: "engaged" | "curious" | "neutral" | "skeptical" | "checking_out",
  "coach": {"heard": "what the investor took away, one sentence, honest",
            "strong_answer": [2-3 things a strong answer here would include],
-           "better_answer": "a stronger version of THEIR answer in first person, max 60 words, using only facts they gave; put [brackets] where they need their own number"}}
+           "better_answer": "a stronger version of THEIR answer in first person, max 60 words, using only facts they gave; anything they didn't say (a number, a name, a date) goes in [brackets] like [churn %] — never make it up"}}
 "answer" is "question_back" only if they mainly asked the investor a question.`;
   try {
     const r = await aiChain(ANALYST_CHAIN(), [{ role: "system", content: sys }, { role: "user", content: user }], { json: true, maxTokens: 700, temperature: 0.2, timeoutMs: 15_000 });
@@ -512,7 +512,7 @@ export async function speak(state: SimState, personas: Persona[], brief: Brief, 
 You're in a first meeting with a ${STAGE_LABEL[state.stage]} founder${state.panel > 1 ? `, together with your partner ${names[1 - plan.speaker]}` : ""}. Speak exactly like a real investor in a live conversation: plain spoken English, contractions, short sentences. No lists, no markdown, no stage directions, no emojis, no labels.
 Every reply: first a brief, specific reaction to what they just said (use their words or numbers; skip it if there's nothing worth reacting to), then exactly ONE question. Under 60 words.
 Never ask about something already answered (see WHAT YOU KNOW). Never repeat or rephrase a question from ASKED SO FAR, unless your next move says to clarify.
-Never invent facts about their company.
+Never invent facts about their company, and never do maths on their behalf (don't compute their MRR, margins or LTV) — ask them for the number.
 
 ${briefBlock(brief, state.brief_mode)}
 
@@ -638,7 +638,7 @@ Return JSON:
              "diligence_questions": [3-5 questions you'd need answered before investing],
              "recommendation": "one sentence"},
  "dimension_feedback": {${dims.map((d) => `"${d.key}": "one specific sentence"`).join(", ")}},
- "key_moments": [2-4 items: {"turn": the founder answer number #, "quote": "their exact words, short", "what_happened": "why it helped or hurt", "better_answer": "a stronger answer in first person, max 60 words, using only their facts and [brackets] for numbers they need"}],
+ "key_moments": [2-4 items: {"turn": the founder answer number #, "quote": "their exact words, short", "what_happened": "why it helped or hurt", "better_answer": "a stronger answer in first person, max 60 words, using only facts the founder stated; anything they didn't say (a number, a customer name, a date) goes in [brackets] like [monthly revenue] — never fill it in yourself"}],
  "next_meeting_prep": [3-5 questions they will face next time, phrased as an investor would ask them],
  "practice_focus": "the one thing to practise before the next meeting"}`;
   let out: Record<string, unknown> = {};
