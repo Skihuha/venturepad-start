@@ -13,7 +13,11 @@ ALTER TABLE public.vault_files
   ADD COLUMN IF NOT EXISTS external_url text,                          -- kind = link (Loom, YouTube, Notion, Drive…)
   ADD COLUMN IF NOT EXISTS sheet_meta jsonb,                           -- kind = sheet: [{name, rows, cols}]
   ADD COLUMN IF NOT EXISTS sha256 text,
-  ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'upload';      -- upload|deck_master|link
+  ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'upload',      -- upload|deck_master|link
+  ADD COLUMN IF NOT EXISTS source_ref text;                            -- deck_master: deck_uploads.id
+-- Production already had a nullable `version` column (default 1); make it dependable.
+UPDATE public.vault_files SET version = 1 WHERE version IS NULL;
+ALTER TABLE public.vault_files ALTER COLUMN version SET DEFAULT 1, ALTER COLUMN version SET NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.vault_file_versions (
   file_id uuid NOT NULL REFERENCES public.vault_files(id) ON DELETE CASCADE,

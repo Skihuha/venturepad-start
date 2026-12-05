@@ -53,3 +53,27 @@ Deno.test("answer bank ranking", () => {
   assertEquals(c.rankBank("how much are you raising in this round", bank)[0]?.answer, "$750K seed");
   assertEquals(c.rankBank("weather today", bank).length, 0);
 });
+
+Deno.test("extractJson finds the object inside prose or fences", () => {
+  assertEquals(c.extractJson('Sure!\n```json\n{"a":1,"b":[2]}\n```'), { a: 1, b: [2] });
+  assertEquals(c.extractJson("no json here"), null);
+  assertEquals(c.extractJson("{broken"), null);
+});
+
+Deno.test("sentenceDiff reports added and removed sentences, ignoring spacing and case", () => {
+  const d = c.sentenceDiff("We have 10 customers. Revenue is $5k MRR.\nTeam of 4.", "we have 10  customers. Revenue is $9k MRR.\nTeam of 4. We raised $200k.");
+  assertEquals(d.added, ["Revenue is $9k MRR.", "We raised $200k."]);
+  assertEquals(d.removed, ["Revenue is $5k MRR."]);
+  assertEquals(c.sentenceDiff("Same text here.", "Same text here."), { added: [], removed: [] });
+});
+
+Deno.test("keepRefs drops citations to pages the model wasn't given", () => {
+  const allowed = new Set(["f1:1", "f1:2"]);
+  const out = c.keepRefs([{ file_id: "f1", page_no: 2 }, { file_id: "f1", page_no: "1" }, { file_id: "f2", page_no: 1 }, null, "x"], allowed);
+  assertEquals(out.length, 2);
+  assertEquals(c.keepRefs("nope", allowed), []);
+});
+
+Deno.test("ARCHETYPES all have a name and bio", () => {
+  for (const a of Object.values(c.ARCHETYPES)) assert(a.name && a.bio && a.firm);
+});

@@ -134,3 +134,36 @@ export function parseAiAnswer(raw: string, allowed: Array<{ file_id: string; pag
 }
 
 export const FX_CURRENCIES = ["USD", "EUR", "GBP", "NGN", "KES", "ZAR", "GHS", "EGP", "UGX", "TZS", "RWF", "XOF", "XAF", "MAD", "ETB", "ZMW"];
+
+/** First JSON object in a model reply (models sometimes wrap it in prose or code fences). */
+export function extractJson<T = Record<string, unknown>>(raw: string): T | null {
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]) as T; } catch { return null; }
+}
+
+/** Sentence-level difference between two versions of a document's text. */
+export function sentenceDiff(oldText: string, newText: string, max = 40): { added: string[]; removed: string[] } {
+  const split = (t: string) => t.split(/(?<=[.!?])\s+|\n+/).map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s.length > 3);
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9%$₦€£ ]/g, "");
+  const a = split(oldText), b = split(newText);
+  const A = new Set(a.map(norm)), B = new Set(b.map(norm));
+  return {
+    added: b.filter((s) => !A.has(norm(s))).slice(0, max),
+    removed: a.filter((s) => !B.has(norm(s))).slice(0, max),
+  };
+}
+
+/** Keep only references to pages we actually sent the model. */
+export function keepRefs<T extends { file_id?: unknown; page_no?: unknown }>(items: unknown, allowed: Set<string>): T[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((x): x is T => !!x && typeof x === "object" &&
+    allowed.has(`${(x as T).file_id}:${Number((x as T).page_no)}`));
+}
+
+export const ARCHETYPES: Record<string, { name: string; firm: string; bio: string }> = {
+  pan_african_seed: { name: "Pan-African seed VC", firm: "Seed fund", bio: "Writes $250K–$1.5M first cheques across Nigeria, Kenya, Egypt and South Africa. Obsessed with distribution, unit economics in local currency, and founder-market fit. Has seen many FX-driven collapses." },
+  impact_dfi: { name: "Impact investor / DFI", firm: "Development finance", bio: "Backs companies with measurable social outcomes (financial inclusion, jobs, climate). Asks about governance, compliance, ESG, regulatory licences and audited numbers. Slow, thorough diligence." },
+  global_series_a: { name: "Global Series A VC", firm: "International fund", bio: "US/EU fund that invests in Africa occasionally. Benchmarks against global SaaS/fintech metrics: $1M+ ARR, 3x YoY growth, net revenue retention, CAC payback. Worries about market size in USD and exit paths." },
+  angel_operator: { name: "Angel / operator", firm: "Angel investor", bio: "Former founder or operator who invests $10K–$50K. Cares about the team, speed of execution, early customer love, and whether the founder really understands the customer." },
+};
