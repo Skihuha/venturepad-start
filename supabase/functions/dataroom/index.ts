@@ -1,21 +1,32 @@
 // ── dataroom: the investor side of a shared deck / data room ─────────────────
 // Public (no sign-in). Every check happens here with the service role; investors
 // never touch tables or storage directly. JSON in/out, POST only. Actions:
-//   open   {token}                     → what the link asks for (email? password? NDA?)
-//                                        and the startup name. Counts nothing.
-//   access {token, name?, email?, password?, accept_nda?}
-//                                      → checks each gate the founder switched on, records
-//                                        the NDA for THIS viewer, counts one visit, and
-//                                        returns a viewer token + the room.
-//   room   {token, viewer_token}       → the room again (page reload), no new visit.
-//   file   {token, viewer_token, file_id, download?}
-//                                      → short-lived signed URL (5 min) for one document;
-//                                        download only when the founder allowed it.
-//   leave  {token, viewer_token, seconds} → time spent, stored on the visit.
+//   open      {token}                 → what the link asks for (email? code? password? NDA?) + title/branding
+//   send_code {token, email}          → emails a 6-digit code (only when the founder turned verification on)
+//   access    {token, name?, email?, code?, password?, accept_nda?}
+//                                     → checks each gate, records the NDA for THIS viewer, counts one visit,
+//                                       notifies the founder, returns a viewer token + the room
+//   room      {token, viewer_token}   → the room again (page reload), no new visit
+//   pages     {…, file_id, from, to, size} → signed URLs for rendered page images (+ voice-overs)
+//   sheet     {…, file_id}            → signed URL for a spreadsheet's read-only grid
+//   file      {…, file_id, download?} → signed URL for the raw file (inline types, or download if allowed)
+//   track     {…, items:[{f,v,p,ms,n}]} → page time, batched by the viewer every ~10 s
+//   ask       {…, body, file_id?, page_no?} → question to the founder; instant AI answer if the founder allows
+//   questions {…}                     → this viewer's questions + answers
+//   search    {…, q}                  → full-text search across the documents on this link
+//   fx        {…}                     → exchange rates for the sheet viewer's currency toggle
+//   event     {…, kind, file_id?}     → voice_play | video_play | link_open | update_read
+//   leave     {…, seconds}            → time spent, stored on the visit
 // A viewer token is an HMAC-signed claim set {share, visit, name, email, password
-// version, nda, expiry}. Deactivating/expiring the link or changing its password
-// stops existing tokens immediately because every call re-reads the link.
+// version, nda, expiry}. Turning the link off, letting it expire, changing its
+// password or switching on the NDA cuts existing viewers off immediately.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
+import { baseHtml, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
+import {
+  BOT_UA, EMAIL_RE, emailAllowed, emailDomain, classifyViewer, previewKind, embedUrl, orQuery, snippet,
+  rankBank, parseAiAnswer, FX_CURRENCIES,
+} from "../_shared/dataroom-core.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -28,31 +39,38 @@ const err = (error: string, code: string, status: number) => json({ error, code 
 
 const TOKEN_TTL_S = 12 * 60 * 60;
 const SIGNED_URL_TTL_S = 300;
+const PAGE_URL_TTL_S = 600;
 const VIDEO_URL_TTL_S = 3600; // seeking re-requests the URL, so it has to outlive the viewing
 const MAX_FAILED_PASSWORDS = 8; // per link + IP, per 15 minutes
+const MAX_PAGES_PER_CALL = 12;
 const NDA_TEXT =
   "All materials in this data room are confidential and proprietary. I agree not to disclose, copy, or use " +
   "any information for any purpose other than evaluating a potential investment.";
 
-// Link-preview fetchers and crawlers. They never count as views.
-const BOT_UA =
-  /bot\b|crawler|spider|slurp|facebookexternalhit|facebookcatalog|whatsapp|telegram|slack|discord|linkedin|twitter|skype|embedly|pinterest|vkshare|redditbot|applebot|bingpreview|headlesschrome|lighthouse|preview/i;
-
 const SHARE_COLS =
-  "id,user_id,token,label,investor_name,investor_firm,requires_nda,require_email,allow_download,password_hash,is_active,expires_at,visible_sections,allowed_file_ids";
-const FILE_COLS = "id,filename,display_name,description,file_type,file_size,section,is_featured,created_at,storage_path";
+  "id,user_id,token,label,investor_name,investor_email,investor_firm,requires_nda,require_email,verify_email,allow_download," +
+  "password_hash,is_active,expires_at,visible_sections,allowed_file_ids,file_id,room_id,allow_domains,block_domains," +
+  "crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder";
+const FILE_COLS =
+  "id,filename,display_name,description,file_type,file_size,section,is_featured,created_at,updated_at,storage_path," +
+  "kind,version,render_status,page_count,external_url,sheet_meta";
 
 type Share = {
   id: string; user_id: string; token: string; label: string | null; investor_name: string | null;
-  investor_firm: string | null; requires_nda: boolean; require_email: boolean; allow_download: boolean;
-  password_hash: string | null; is_active: boolean; expires_at: string | null;
-  visible_sections: unknown; allowed_file_ids: unknown;
+  investor_email: string | null; investor_firm: string | null; requires_nda: boolean; require_email: boolean;
+  verify_email: boolean; allow_download: boolean; password_hash: string | null; is_active: boolean;
+  expires_at: string | null; visible_sections: unknown; allowed_file_ids: unknown; file_id: string | null;
+  room_id: string | null; allow_domains: string[] | null; block_domains: string[] | null; crm_entry_id: string | null;
+  crm_autopilot: boolean; enable_qa: boolean; enable_ai_qa: boolean; notify_founder: boolean;
 };
 type VaultFile = {
   id: string; filename: string; display_name: string | null; description: string | null; file_type: string;
-  file_size: number; section: string | null; is_featured: boolean; created_at: string; storage_path: string;
+  file_size: number; section: string | null; is_featured: boolean; created_at: string; updated_at: string;
+  storage_path: string; kind: string; version: number; render_status: string; page_count: number;
+  external_url: string | null; sheet_meta: unknown; folder?: string; position?: number;
 };
 type Claims = { s: string; v: string; n?: string; e?: string; pv: string; nda: boolean; exp: number };
+type Body = Record<string, unknown>;
 
 // ── Signing ──────────────────────────────────────────────────────────────────
 const enc = new TextEncoder();
@@ -98,23 +116,16 @@ async function sha256Hex(s: string): Promise<string> {
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x) : []);
 const passwordVersion = (s: Share) => (s.password_hash ? s.password_hash.slice(-10) : "-");
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+const asksEmail = (s: Share) => s.require_email || s.verify_email || (s.allow_domains?.length ?? 0) > 0;
 
-function isVisible(share: Share, f: VaultFile): boolean {
-  const ids = asList(share.allowed_file_ids);
-  const secs = asList(share.visible_sections);
-  if (ids.length && !ids.includes(f.id)) return false;
-  if (secs.length && !secs.includes(f.section || "other")) return false;
-  return true;
-}
-// What the browser can show inline today. Office files need conversion (Phase 1).
-function previewKind(type: string): "pdf" | "image" | "video" | "text" | null {
-  const t = (type || "").toLowerCase();
-  if (t === "application/pdf") return "pdf";
-  if (t.startsWith("image/")) return "image";
-  if (["video/mp4", "video/webm", "video/quicktime"].includes(t)) return "video";
-  if (t.startsWith("text/plain") || t.startsWith("text/markdown")) return "text";
-  return null;
+/** Keep the response fast: do follow-up work after replying when the runtime allows it. */
+function later(p: Promise<unknown>) {
+  const safe = p.catch((e) => console.error("[dataroom] background:", e?.message ?? e));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(safe);
+  return safe;
 }
 
 async function loadShare(admin: SupabaseClient, token: unknown): Promise<Share | Response> {
@@ -124,7 +135,7 @@ async function loadShare(admin: SupabaseClient, token: unknown): Promise<Share |
   const { data, error } = await admin.from("dataroom_shares").select(SHARE_COLS).eq("token", token).maybeSingle();
   if (error) throw error;
   if (!data) return err("This link is invalid or has been deleted.", "not_found", 404);
-  const share = data as Share;
+  const share = data as unknown as Share;
   if (!share.is_active) return err("The founder has turned this link off.", "inactive", 403);
   if (share.expires_at && new Date(share.expires_at).getTime() < Date.now()) {
     return err("This link has expired. Ask the founder for a new one.", "expired", 403);
@@ -134,10 +145,54 @@ async function loadShare(admin: SupabaseClient, token: unknown): Promise<Share |
 
 async function claimsFor(share: Share, viewerToken: unknown): Promise<Claims | Response> {
   const c = await readClaims(viewerToken);
-  if (!c || c.s !== share.id || c.pv !== passwordVersion(share) || (share.requires_nda && !c.nda)) {
+  if (!c || c.s !== share.id || c.pv !== passwordVersion(share) || (share.requires_nda && !c.nda) ||
+      (asksEmail(share) && !c.e)) {
     return err("Please open the link again.", "gate_required", 401);
   }
   return c;
+}
+
+/** Share + viewer claims in one step for the actions that need both. */
+async function viewer(admin: SupabaseClient, body: Body): Promise<{ share: Share; c: Claims } | Response> {
+  const share = await loadShare(admin, body.token);
+  if (share instanceof Response) return share;
+  const c = await claimsFor(share, body.viewer_token);
+  if (c instanceof Response) return c;
+  return { share, c };
+}
+
+/** The documents this link exposes: one deck, a room's items, or (old links) the filtered vault. */
+async function visibleFiles(admin: SupabaseClient, share: Share): Promise<VaultFile[]> {
+  if (share.file_id) {
+    const { data, error } = await admin.from("vault_files").select(FILE_COLS).eq("id", share.file_id).eq("user_id", share.user_id);
+    if (error) throw error;
+    return ((data ?? []) as unknown as VaultFile[]).map((f) => ({ ...f, folder: "Pitch", position: 0 }));
+  }
+  if (share.room_id) {
+    const { data: items, error: e1 } = await admin.from("dataroom_room_items")
+      .select("file_id,folder,position").eq("room_id", share.room_id);
+    if (e1) throw e1;
+    const ids = (items ?? []).map((i) => i.file_id as string);
+    if (!ids.length) return [];
+    const { data, error } = await admin.from("vault_files").select(FILE_COLS).in("id", ids).eq("user_id", share.user_id);
+    if (error) throw error;
+    const meta = new Map((items ?? []).map((i) => [i.file_id as string, i]));
+    return ((data ?? []) as unknown as VaultFile[])
+      .map((f) => ({ ...f, folder: (meta.get(f.id)?.folder as string) || "Other", position: (meta.get(f.id)?.position as number) ?? 0 }))
+      .sort((a, b) => (a.position! - b.position!) || a.created_at.localeCompare(b.created_at));
+  }
+  const { data, error } = await admin.from("vault_files").select(FILE_COLS).eq("user_id", share.user_id)
+    .order("is_featured", { ascending: false }).order("created_at", { ascending: false });
+  if (error) throw error;
+  const ids = asList(share.allowed_file_ids);
+  const secs = asList(share.visible_sections);
+  return ((data ?? []) as unknown as VaultFile[])
+    .filter((f) => (!ids.length || ids.includes(f.id)) && (!secs.length || secs.includes(f.section || "other")))
+    .map((f) => ({ ...f, folder: f.section || "other" }));
+}
+async function visibleFile(admin: SupabaseClient, share: Share, fileId: unknown): Promise<VaultFile | null> {
+  if (!isUuid(fileId)) return null;
+  return (await visibleFiles(admin, share)).find((f) => f.id === fileId) ?? null;
 }
 
 async function startupName(admin: SupabaseClient, userId: string): Promise<string> {
@@ -147,33 +202,73 @@ async function startupName(admin: SupabaseClient, userId: string): Promise<strin
   return (idn?.profile as Record<string, string> | null)?.startup_name || "";
 }
 
+async function roomInfo(admin: SupabaseClient, share: Share) {
+  if (!share.room_id) return null;
+  const { data } = await admin.from("dataroom_rooms").select("id,name,description,branding").eq("id", share.room_id).maybeSingle();
+  if (!data) return null;
+  const b = (data.branding ?? {}) as { accent?: string; logo_path?: string; welcome?: string };
+  let logo_url: string | null = null;
+  if (b.logo_path && b.logo_path.startsWith(`${share.user_id}/branding/`)) {
+    const { data: s } = await admin.storage.from("vault").createSignedUrl(b.logo_path, 3600);
+    logo_url = s?.signedUrl ?? null;
+  }
+  const accent = typeof b.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(b.accent) ? b.accent : null;
+  return { name: data.name as string, description: data.description as string | null, accent, logo_url, welcome: b.welcome?.slice(0, 600) || null };
+}
+
+async function titleFor(admin: SupabaseClient, share: Share): Promise<string> {
+  if (share.room_id) return (await roomInfo(admin, share))?.name || "Data room";
+  if (share.file_id) {
+    const { data } = await admin.from("vault_files").select("display_name,filename").eq("id", share.file_id).maybeSingle();
+    return data?.display_name || data?.filename || "Document";
+  }
+  return "Data room";
+}
+
 async function roomPayload(admin: SupabaseClient, share: Share, c: Claims) {
-  const { data, error } = await admin.from("vault_files").select(FILE_COLS).eq("user_id", share.user_id)
-    .order("is_featured", { ascending: false }).order("created_at", { ascending: false });
-  if (error) throw error;
-  const files = ((data ?? []) as VaultFile[]).filter((f) => isVisible(share, f)).map((f) => ({
-    id: f.id,
-    filename: f.filename,
-    display_name: f.display_name || f.filename,
-    description: f.description,
-    file_type: f.file_type,
-    file_size: f.file_size,
-    section: f.section || "other",
-    is_featured: f.is_featured,
-    created_at: f.created_at,
-    preview: previewKind(f.file_type),
-  }));
+  const [files, room, startup] = await Promise.all([visibleFiles(admin, share), roomInfo(admin, share), startupName(admin, share.user_id)]);
+  let updates: unknown[] = [];
+  if (share.room_id) {
+    const { data } = await admin.from("dataroom_updates").select("id,title,body,kpis,published_at")
+      .eq("room_id", share.room_id).not("published_at", "is", null).order("published_at", { ascending: false }).limit(24);
+    updates = data ?? [];
+  }
   return {
-    startup_name: await startupName(admin, share.user_id),
+    kind: share.file_id ? "document" : share.room_id ? "room" : "vault",
+    title: room?.name || (share.file_id ? files[0]?.display_name || files[0]?.filename : null) || "Data room",
+    startup_name: startup,
     label: share.label,
     investor_name: share.investor_name,
     investor_firm: share.investor_firm,
     requires_nda: share.requires_nda,
     nda_accepted: c.nda,
     allow_download: share.allow_download,
+    enable_qa: share.enable_qa,
+    enable_ai_qa: share.enable_qa && share.enable_ai_qa,
     viewer: { name: c.n || null, email: c.e || null },
-    files,
+    branding: room ? { accent: room.accent, logo_url: room.logo_url, welcome: room.welcome, description: room.description } : null,
+    files: files.map((f) => ({
+      id: f.id,
+      filename: f.filename,
+      display_name: f.display_name || f.filename,
+      description: f.description,
+      file_type: f.file_type,
+      file_size: f.file_size,
+      section: f.section || "other",
+      folder: f.folder || "Other",
+      is_featured: f.is_featured,
+      created_at: f.created_at,
+      updated_at: f.updated_at,
+      kind: f.kind,
+      version: f.version,
+      page_count: f.page_count,
+      preview: previewKind(f),
+      external_url: f.kind === "link" ? f.external_url : null,
+      embed_url: f.kind === "link" && f.external_url ? embedUrl(f.external_url) : null,
+      sheet_meta: f.kind === "sheet" ? f.sheet_meta : null,
+    })),
     total_files: files.length,
+    updates,
   };
 }
 
@@ -182,43 +277,190 @@ async function logEvent(admin: SupabaseClient, row: Record<string, unknown>) {
   if (error) console.error("[dataroom] log:", error.message);
 }
 
+// ── Founder notifications (in-app always; email if the link allows) ───────────
+async function founderEmail(admin: SupabaseClient, userId: string): Promise<string | null> {
+  const { data } = await admin.auth.admin.getUserById(userId);
+  return data?.user?.email ?? null;
+}
+async function notifyFounder(admin: SupabaseClient, share: Share, n: {
+  type: string; title: string; message: string; email?: boolean; debounceMin?: number; tab?: string;
+}) {
+  const debounce = n.debounceMin ?? 30;
+  if (debounce > 0) {
+    const since = new Date(Date.now() - debounce * 60_000).toISOString();
+    const { count } = await admin.from("notifications").select("id", { count: "exact", head: true })
+      .eq("user_id", share.user_id).eq("type", n.type).eq("entity_id", share.id).gte("created_at", since);
+    if ((count ?? 0) > 0) return;
+  }
+  const link = `/project?tab=${n.tab ?? "activity"}&link=${share.id}`;
+  const { data: row } = await admin.from("notifications").insert({
+    user_id: share.user_id, type: n.type, title: n.title.slice(0, 200), message: n.message.slice(0, 1000),
+    link, read: false, entity_id: share.id, entity_type: "dataroom_share",
+  }).select("id").maybeSingle();
+  if (!n.email || !share.notify_founder) return;
+  const to = await founderEmail(admin, share.user_id);
+  if (!to) return;
+  try {
+    await sendEmail(to, {
+      subject: n.title,
+      html: baseHtml(`<h2 style="font-family:Arial,sans-serif;font-size:20px;margin:0 0 12px;">${escapeHtml(n.title)}</h2>
+        <p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">${escapeHtml(n.message)}</p>
+        <p style="margin-top:24px;"><a href="${siteUrl()}${link}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">See activity</a></p>`, n.message),
+      text: `${n.title}\n\n${n.message}\n\n${siteUrl()}${link}`,
+    });
+    if (row?.id) await admin.from("notifications").update({ email_sent: true }).eq("id", row.id);
+  } catch (e) {
+    console.error("[dataroom] founder email:", (e as Error).message);
+  }
+}
+
+const who = (c: { n?: string; e?: string }) => c.n || c.e || "Someone";
+const linkLabel = (s: Share) => s.label || [s.investor_name, s.investor_firm].filter(Boolean).join(", ") || "your link";
+
+async function afterVisit(admin: SupabaseClient, share: Share, c: Claims, title: string) {
+  await notifyFounder(admin, share, {
+    type: "dataroom_view",
+    title: `${who(c)} opened ${title}`,
+    message: `${who(c)} just opened ${title} (${linkLabel(share)}). You'll see which pages they read in Activity.`,
+    email: true,
+  });
+
+  if (c.e) {
+    const { data: prev } = await admin.from("dataroom_views").select("viewer_email")
+      .eq("share_id", share.id).eq("event", "room_open").neq("visit_id", c.v).not("viewer_email", "is", null).limit(100);
+    const previous = [...new Set((prev ?? []).map((r) => r.viewer_email as string))];
+    const kind = classifyViewer(c.e, share.investor_email, previous);
+    if (kind === "internal") {
+      await notifyFounder(admin, share, {
+        type: "dataroom_forward", debounceMin: 10, email: true,
+        title: `Your link was passed on inside ${emailDomain(c.e)}`,
+        message: `${c.e} opened the link you sent to ${share.investor_email}. A deck moving inside a fund is usually a good sign: it's being shared with colleagues or partners.`,
+      });
+    } else if (kind === "external") {
+      await notifyFounder(admin, share, {
+        type: "dataroom_forward", debounceMin: 10, email: true,
+        title: `Opened by someone outside ${emailDomain(share.investor_email ?? "")}`,
+        message: `${c.e} opened the link you sent to ${share.investor_email}. If you didn't expect that, you can turn the link off in your vault.`,
+      });
+    } else if (kind === "new_viewer") {
+      await notifyFounder(admin, share, {
+        type: "dataroom_forward", debounceMin: 10, email: false,
+        title: `A new person opened ${linkLabel(share)}`,
+        message: `${c.e} is the ${previous.length + 1}${previous.length === 1 ? "nd" : previous.length === 2 ? "rd" : "th"} person to open this link.`,
+      });
+    }
+  }
+
+  if (share.crm_entry_id && share.crm_autopilot) {
+    const { data: entry } = await admin.from("crm_investor_entries").select("stage_id").eq("id", share.crm_entry_id).maybeSingle();
+    if (entry) {
+      const patch: Record<string, unknown> = { last_contact: new Date().toISOString().slice(0, 10), updated_at: new Date().toISOString() };
+      if (entry.stage_id === "lead") patch.stage_id = "outreach";
+      await admin.from("crm_investor_entries").update(patch).eq("id", share.crm_entry_id);
+    }
+  }
+}
+
 // ── Actions ──────────────────────────────────────────────────────────────────
-async function open(admin: SupabaseClient, body: Record<string, unknown>) {
+async function open(admin: SupabaseClient, body: Body) {
   const share = await loadShare(admin, body.token);
   if (share instanceof Response) return share;
+  const [startup, title, room] = await Promise.all([startupName(admin, share.user_id), titleFor(admin, share), roomInfo(admin, share)]);
   return json({
-    startup_name: await startupName(admin, share.user_id),
+    startup_name: startup,
+    title,
     investor_name: share.investor_name,
-    require_email: share.require_email,
+    require_email: asksEmail(share),
+    verify_email: share.verify_email,
+    restricted: (share.allow_domains?.length ?? 0) > 0,
     has_password: !!share.password_hash,
     requires_nda: share.requires_nda,
     nda_text: NDA_TEXT,
+    branding: room ? { accent: room.accent, logo_url: room.logo_url } : null,
   });
 }
 
-async function access(admin: SupabaseClient, req: Request, body: Record<string, unknown>, isBot: boolean) {
+function codeEmail(code: string, startup: string) {
+  const what = startup ? `${startup}'s data room` : "the data room";
+  return {
+    subject: `${code} is your code for ${what}`,
+    html: baseHtml(`<p style="font-family:Arial,sans-serif;font-size:15px;color:#333;">Your code to open ${escapeHtml(what)}:</p>
+      <p style="font-family:Arial,sans-serif;font-size:32px;font-weight:700;letter-spacing:6px;margin:16px 0;">${code}</p>
+      <p style="font-family:Arial,sans-serif;font-size:13px;color:#666;">It expires in 10 minutes. If you didn't ask for it, ignore this email.</p>`, `Your code: ${code}`),
+    text: `Your code to open ${what}: ${code}\nIt expires in 10 minutes.`,
+  };
+}
+
+async function sendCode(admin: SupabaseClient, body: Body) {
+  const share = await loadShare(admin, body.token);
+  if (share instanceof Response) return share;
+  if (!share.verify_email) return err("This link doesn't use email codes.", "bad_request", 400);
+  const email = clean(body.email, 254).toLowerCase();
+  if (!EMAIL_RE.test(email)) return err("That email address doesn't look right.", "bad_email", 400);
+  const allowed = emailAllowed(email, share.allow_domains ?? [], share.block_domains ?? []);
+  if (!allowed.ok) return err(allowed.reason!, "email_blocked", 403);
+
+  const since = new Date(Date.now() - 15 * 60_000).toISOString();
+  const [{ count: mine }, { count: all }] = await Promise.all([
+    admin.from("dataroom_email_codes").select("id", { count: "exact", head: true }).eq("share_id", share.id).eq("email", email).gte("created_at", since),
+    admin.from("dataroom_email_codes").select("id", { count: "exact", head: true }).eq("share_id", share.id).gte("created_at", since),
+  ]);
+  if ((mine ?? 0) >= 3 || (all ?? 0) >= 40) return err("Too many codes requested. Try again in 15 minutes.", "rate_limited", 429);
+
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  const code = String(n).padStart(6, "0");
+  const { data: row, error } = await admin.from("dataroom_email_codes").insert({
+    share_id: share.id, email, code_hash: await sha256Hex(`${share.id}:${email}:${code}`),
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  }).select("id").single();
+  if (error) throw error;
+  try {
+    await sendEmail(email, codeEmail(code, await startupName(admin, share.user_id)));
+  } catch (e) {
+    console.error("[dataroom] code email:", (e as Error).message);
+    await admin.from("dataroom_email_codes").delete().eq("id", row.id);
+    return err("We couldn't send the code right now. Try again in a moment.", "unavailable", 503);
+  }
+  return json({ sent: true });
+}
+
+async function checkCode(admin: SupabaseClient, share: Share, email: string, code: string): Promise<Response | null> {
+  const { data } = await admin.from("dataroom_email_codes").select("id,code_hash,attempts,expires_at")
+    .eq("share_id", share.id).eq("email", email).is("used_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!data || new Date(data.expires_at).getTime() < Date.now()) {
+    return err("Send yourself a new code first.", "code_required", 401);
+  }
+  if (data.attempts >= 5) return err("Too many wrong codes. Send yourself a new one.", "code_required", 401);
+  if (!/^\d{6}$/.test(code) || data.code_hash !== await sha256Hex(`${share.id}:${email}:${code}`)) {
+    await admin.from("dataroom_email_codes").update({ attempts: data.attempts + 1 }).eq("id", data.id);
+    return err("That code is incorrect.", "code_invalid", 401);
+  }
+  await admin.from("dataroom_email_codes").update({ used_at: new Date().toISOString() }).eq("id", data.id);
+  return null;
+}
+
+async function access(admin: SupabaseClient, req: Request, body: Body, isBot: boolean) {
   const share = await loadShare(admin, body.token);
   if (share instanceof Response) return share;
 
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
   const ua = clean(req.headers.get("user-agent"), 400) || null;
   const ipHash = (await sha256Hex(`${ip ?? "?"}|${share.id}`)).slice(0, 32);
-
   const name = clean(body.name, 120);
   const email = clean(body.email, 254).toLowerCase();
 
-  if (share.require_email && !EMAIL_RE.test(email)) {
-    return err("Enter your email address to open this link.", "email_required", 400);
-  }
+  if (asksEmail(share) && !EMAIL_RE.test(email)) return err("Enter your email address to open this link.", "email_required", 400);
   if (email && !EMAIL_RE.test(email)) return err("That email address doesn't look right.", "bad_email", 400);
+  if (email) {
+    const allowed = emailAllowed(email, share.allow_domains ?? [], share.block_domains ?? []);
+    if (!allowed.ok) return err(allowed.reason!, "email_blocked", 403);
+  }
 
   if (share.password_hash) {
-    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const since = new Date(Date.now() - 15 * 60_000).toISOString();
     const { count } = await admin.from("dataroom_access_attempts").select("id", { count: "exact", head: true })
       .eq("share_id", share.id).eq("ip_hash", ipHash).gte("created_at", since);
-    if ((count ?? 0) >= MAX_FAILED_PASSWORDS) {
-      return err("Too many wrong passwords. Try again in 15 minutes.", "rate_limited", 429);
-    }
+    if ((count ?? 0) >= MAX_FAILED_PASSWORDS) return err("Too many wrong passwords. Try again in 15 minutes.", "rate_limited", 429);
     const password = typeof body.password === "string" ? body.password.slice(0, 128) : "";
     const { data: ok, error } = await admin.rpc("dataroom_check_password", { p_share_id: share.id, p_password: password });
     if (error) throw error;
@@ -226,6 +468,11 @@ async function access(admin: SupabaseClient, req: Request, body: Record<string, 
       await admin.from("dataroom_access_attempts").insert({ share_id: share.id, ip_hash: ipHash });
       return err(password ? "That password is incorrect." : "This link needs a password.", "password_required", 401);
     }
+  }
+
+  if (share.verify_email) {
+    const bad = await checkCode(admin, share, email, clean(body.code, 12));
+    if (bad) return bad;
   }
 
   const visitId = crypto.randomUUID();
@@ -243,6 +490,7 @@ async function access(admin: SupabaseClient, req: Request, body: Record<string, 
     s: share.id, v: visitId, n: name || undefined, e: email || undefined,
     pv: passwordVersion(share), nda: share.requires_nda, exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_S,
   };
+  const room = await roomPayload(admin, share, claims);
 
   if (!isBot) {
     const base = { share_id: share.id, visit_id: visitId, viewer_name: name || null, viewer_email: email || null, user_agent: ua };
@@ -250,39 +498,83 @@ async function access(admin: SupabaseClient, req: Request, body: Record<string, 
     await logEvent(admin, { ...base, event: "room_open" });
     const { error } = await admin.rpc("dataroom_count_visit", { p_share_id: share.id });
     if (error) console.error("[dataroom] count:", error.message);
+    later(afterVisit(admin, share, claims, room.title));
   }
 
-  return json({ viewer_token: await signClaims(claims), room: await roomPayload(admin, share, claims) });
+  return json({ viewer_token: await signClaims(claims), room });
 }
 
-async function room(admin: SupabaseClient, body: Record<string, unknown>) {
-  const share = await loadShare(admin, body.token);
-  if (share instanceof Response) return share;
-  const c = await claimsFor(share, body.viewer_token);
-  if (c instanceof Response) return c;
-  return json({ room: await roomPayload(admin, share, c) });
+async function room(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  return json({ room: await roomPayload(admin, v.share, v.c) });
 }
 
-async function file(admin: SupabaseClient, req: Request, body: Record<string, unknown>, isBot: boolean) {
-  const share = await loadShare(admin, body.token);
-  if (share instanceof Response) return share;
-  const c = await claimsFor(share, body.viewer_token);
-  if (c instanceof Response) return c;
-  if (typeof body.file_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.file_id)) {
-    return err("Document not found.", "not_found", 404);
+async function pages(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const f = await visibleFile(admin, v.share, body.file_id);
+  if (!f || previewKind(f) !== "pages") return err("Document not found.", "not_found", 404);
+  const from = Math.max(1, Math.floor(Number(body.from) || 1));
+  const to = Math.min(f.page_count, from + MAX_PAGES_PER_CALL - 1, Math.floor(Number(body.to) || from));
+  if (to < from) return json({ version: f.version, page_count: f.page_count, pages: [] });
+  const size = body.size === "sm" ? "sm" : "lg";
+  const nums = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const prefix = `${v.share.user_id}/renders/${f.id}/v${f.version}`;
+  const { data: signed, error } = await admin.storage.from("vault").createSignedUrls(nums.map((n) => `${prefix}/p${n}-${size}`), PAGE_URL_TTL_S);
+  if (error) throw error;
+  const { data: voices } = await admin.from("vault_file_pages").select("page_no,voice_path,voice_seconds")
+    .eq("file_id", f.id).eq("version", f.version).gte("page_no", from).lte("page_no", to).not("voice_path", "is", null);
+  const voiceUrls = new Map<number, { url: string; seconds: number | null }>();
+  if (voices?.length) {
+    const { data: vs } = await admin.storage.from("vault").createSignedUrls(voices.map((x) => x.voice_path as string), PAGE_URL_TTL_S);
+    voices.forEach((x, i) => { if (vs?.[i]?.signedUrl) voiceUrls.set(x.page_no as number, { url: vs[i].signedUrl, seconds: x.voice_seconds as number | null }); });
   }
-  const { data } = await admin.from("vault_files").select(FILE_COLS)
-    .eq("id", body.file_id).eq("user_id", share.user_id).maybeSingle();
-  const f = data as VaultFile | null;
-  if (!f || !isVisible(share, f)) return err("Document not found.", "not_found", 404);
+  return json({
+    version: f.version,
+    page_count: f.page_count,
+    expires_in: PAGE_URL_TTL_S,
+    pages: nums.map((n, i) => ({ n, url: signed?.[i]?.signedUrl ?? null, voice: voiceUrls.get(n) ?? null })),
+  });
+}
+
+async function sheet(admin: SupabaseClient, req: Request, body: Body, isBot: boolean) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const f = await visibleFile(admin, v.share, body.file_id);
+  if (!f || previewKind(f) !== "sheet") return err("Document not found.", "not_found", 404);
+  const { data, error } = await admin.storage.from("vault")
+    .createSignedUrl(`${v.share.user_id}/renders/${f.id}/v${f.version}/sheet.json`, SIGNED_URL_TTL_S);
+  if (error || !data?.signedUrl) return err("This spreadsheet is unavailable right now.", "unavailable", 503);
+  if (!isBot) {
+    await logEvent(admin, { share_id: v.share.id, visit_id: v.c.v, file_id: f.id, files_viewed: [f.id],
+      viewer_name: v.c.n || null, viewer_email: v.c.e || null, user_agent: clean(req.headers.get("user-agent"), 400) || null, event: "file_view" });
+  }
+  return json({ url: data.signedUrl, version: f.version });
+}
+
+async function file(admin: SupabaseClient, req: Request, body: Body, isBot: boolean) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const { share, c } = v;
+  const f = await visibleFile(admin, share, body.file_id);
+  if (!f) return err("Document not found.", "not_found", 404);
+  const base = { share_id: share.id, visit_id: c.v, file_id: f.id, files_viewed: [f.id], viewer_name: c.n || null,
+    viewer_email: c.e || null, user_agent: clean(req.headers.get("user-agent"), 400) || null };
+
+  if (f.kind === "link") {
+    if (!f.external_url) return err("Document not found.", "not_found", 404);
+    if (!isBot) await logEvent(admin, { ...base, event: "link_open" });
+    return json({ url: f.external_url, embed_url: embedUrl(f.external_url), preview: "link" });
+  }
 
   const download = body.download === true;
   if (download && !share.allow_download) return err("The founder hasn't allowed downloads.", "download_blocked", 403);
-  const preview = previewKind(f.file_type);
-  if (!download && !preview) {
+  const preview = previewKind(f);
+  const inline = preview === "pdf" || preview === "image" || preview === "video" || preview === "text";
+  if (!download && !inline) {
     return err("This file type can't be previewed yet.", share.allow_download ? "download_only" : "no_preview", 415);
   }
-
   const ttl = !download && preview === "video" ? VIDEO_URL_TTL_S : SIGNED_URL_TTL_S;
   const { data: signed, error } = await admin.storage.from("vault")
     .createSignedUrl(f.storage_path, ttl, download ? { download: f.filename } : undefined);
@@ -291,24 +583,222 @@ async function file(admin: SupabaseClient, req: Request, body: Record<string, un
     return err("This document is unavailable right now.", "unavailable", 503);
   }
   if (!isBot) {
-    await logEvent(admin, {
-      share_id: share.id, visit_id: c.v, file_id: f.id, files_viewed: [f.id],
-      viewer_name: c.n || null, viewer_email: c.e || null,
-      user_agent: clean(req.headers.get("user-agent"), 400) || null,
-      event: download ? "download" : "file_view",
-    });
+    await logEvent(admin, { ...base, event: download ? "download" : "file_view" });
+    if (download) {
+      later(notifyFounder(admin, share, {
+        type: "dataroom_download", debounceMin: 10, email: true,
+        title: `${who(c)} downloaded ${f.display_name || f.filename}`,
+        message: `${who(c)} downloaded "${f.display_name || f.filename}" from ${linkLabel(share)}. Downloads usually mean diligence has started.`,
+      }));
+    }
   }
   return json({ url: signed.signedUrl, preview, file_type: f.file_type, expires_in: ttl });
 }
 
-async function leave(admin: SupabaseClient, body: Record<string, unknown>) {
-  const share = await loadShare(admin, body.token);
-  if (share instanceof Response) return share;
-  const c = await claimsFor(share, body.viewer_token);
-  if (c instanceof Response) return c;
+async function track(admin: SupabaseClient, body: Body, isBot: boolean) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  if (isBot || !Array.isArray(body.items)) return json({ ok: true });
+  const files = new Map((await visibleFiles(admin, v.share)).map((f) => [f.id, f]));
+  const items = (body.items as Array<Record<string, unknown>>).slice(0, 200).filter((i) => {
+    const f = files.get(String(i.f));
+    const p = Number(i.p);
+    const max = f?.kind === "sheet" ? (Array.isArray(f.sheet_meta) ? f.sheet_meta.length : 1) : (f?.page_count || 1);
+    return !!f && Number(i.v) === f.version && Number.isInteger(p) && p >= 1 && p <= max && Number(i.ms) >= 0;
+  }).map((i) => ({ f: String(i.f), v: Number(i.v), p: Number(i.p), ms: Math.round(Number(i.ms)), n: Math.round(Number(i.n) || 0) }));
+  if (items.length) {
+    const { error } = await admin.rpc("dataroom_track", { p_share: v.share.id, p_visit: v.c.v, p_items: items });
+    if (error) console.error("[dataroom] track:", error.message);
+  }
+  return json({ ok: true });
+}
+
+async function search(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const q = clean(body.q, 200);
+  const tsq = orQuery(q);
+  if (!tsq) return json({ results: [] });
+  const files = new Map((await visibleFiles(admin, v.share)).map((f) => [f.id, f]));
+  if (!files.size) return json({ results: [] });
+  const { data, error } = await admin.from("vault_file_pages").select("file_id,version,page_no,text")
+    .in("file_id", [...files.keys()]).textSearch("tsv", tsq, { config: "english" }).limit(60);
+  if (error) throw error;
+  const results = (data ?? [])
+    .filter((r) => files.get(r.file_id as string)?.version === r.version)
+    .slice(0, 25)
+    .map((r) => {
+      const f = files.get(r.file_id as string)!;
+      return { file_id: f.id, title: f.display_name || f.filename, page_no: r.page_no, snippet: snippet(String(r.text), q) };
+    });
+  return json({ results });
+}
+
+async function ask(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const { share, c } = v;
+  if (!share.enable_qa) return err("Questions are turned off for this link.", "bad_request", 403);
+  const text = clean(body.body, 1000);
+  if (text.length < 3) return err("Type your question.", "bad_request", 400);
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const { count } = await admin.from("dataroom_questions").select("id", { count: "exact", head: true })
+    .eq("share_id", share.id).eq("visit_id", c.v).gte("created_at", since);
+  if ((count ?? 0) >= 15) return err("You've asked a lot of questions in the last hour. Try again later.", "rate_limited", 429);
+
+  const files = await visibleFiles(admin, share);
+  const fileOk = isUuid(body.file_id) && files.some((f) => f.id === body.file_id);
+  const pageNo = fileOk && Number.isInteger(Number(body.page_no)) ? Number(body.page_no) : null;
+  const { data: q, error } = await admin.from("dataroom_questions").insert({
+    share_id: share.id, visit_id: c.v, viewer_name: c.n || null, viewer_email: c.e || null,
+    file_id: fileOk ? body.file_id : null, page_no: pageNo, body: text,
+  }).select("*").single();
+  if (error) throw error;
+
+  let answered = q;
+  if (share.enable_ai_qa) {
+    try {
+      const ai = await aiAnswer(admin, share, files, text, fileOk ? String(body.file_id) : null, pageNo);
+      if (ai?.confident) {
+        const { data: upd } = await admin.from("dataroom_questions").update({
+          answer: ai.answer, answer_source: ai.fromBank ? "answer_bank" : "ai", citations: ai.citations,
+          status: "ai_answered", answered_at: new Date().toISOString(),
+        }).eq("id", q.id).select("*").single();
+        if (upd) answered = upd;
+      }
+    } catch (e) {
+      console.error("[dataroom] ai answer:", e instanceof AiError ? e.message : e);
+    }
+  }
+  later(notifyFounder(admin, share, {
+    type: "dataroom_question", debounceMin: 0, email: true, tab: "questions",
+    title: answered.status === "ai_answered" ? `${who(c)} asked a question (answered from your documents)` : `${who(c)} asked you a question`,
+    message: `"${text}"${answered.status === "ai_answered" ? `\n\nInstant answer given: ${answered.answer}` : "\n\nAnswer it in your vault; they'll see it next time they open the link."}`,
+  }));
+  return json({ question: publicQuestion(answered) });
+}
+
+async function aiAnswer(admin: SupabaseClient, share: Share, files: VaultFile[], question: string, fileId: string | null, pageNo: number | null) {
+  const byId = new Map(files.map((f) => [f.id, f]));
+  const tsq = orQuery(question);
+  let rows: Array<{ file_id: string; version: number; page_no: number; text: string }> = [];
+  if (tsq && files.length) {
+    const { data } = await admin.from("vault_file_pages").select("file_id,version,page_no,text")
+      .in("file_id", [...byId.keys()]).textSearch("tsv", tsq, { config: "english" }).limit(40);
+    rows = (data ?? []) as typeof rows;
+  }
+  if (fileId && pageNo) {
+    const f = byId.get(fileId);
+    const { data } = await admin.from("vault_file_pages").select("file_id,version,page_no,text")
+      .eq("file_id", fileId).eq("version", f?.version ?? 1).eq("page_no", pageNo).maybeSingle();
+    if (data) rows.unshift(data as (typeof rows)[number]);
+  }
+  const words = (tsq ?? "").split(" | ");
+  const seen = new Set<string>();
+  const context = rows
+    .filter((r) => byId.get(r.file_id)?.version === r.version)
+    .filter((r) => { const k = `${r.file_id}:${r.page_no}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((r, i) => ({ r, score: (i === 0 && fileId ? 100 : 0) + words.filter((w) => r.text.toLowerCase().includes(w)).length }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6)
+    .map(({ r }) => ({ file_id: r.file_id, page_no: r.page_no, title: byId.get(r.file_id)!.display_name || byId.get(r.file_id)!.filename, text: r.text.slice(0, 1500) }));
+
+  const { data: bankRows } = await admin.from("dataroom_answer_bank").select("question,answer").eq("user_id", share.user_id).limit(300);
+  const bank = rankBank(question, bankRows ?? []);
+  if (!context.length && !bank.length) return null;
+
+  const startup = await startupName(admin, share.user_id);
+  const system = `You answer an investor's question about ${startup || "a startup"} on the founder's behalf, using ONLY the material below.
+Rules:
+- Use only facts stated in the excerpts or the founder-approved answers. Never invent or estimate numbers.
+- If the material doesn't clearly answer the question, set "confident" to false and leave "answer" empty: the founder will answer personally.
+- Keep the answer under 120 words, plain and specific. Don't mention "excerpts".
+- Cite the pages you used.
+Reply with JSON only: {"answer": string, "confident": boolean, "from_bank": boolean, "citations": [{"file_id": string, "page_no": number}]}`;
+  const material = [
+    ...bank.map((b, i) => `FOUNDER-APPROVED ANSWER ${i + 1}\nQ: ${b.question}\nA: ${b.answer}`),
+    ...context.map((p) => `EXCERPT file_id=${p.file_id} page_no=${p.page_no} (${p.title}, page ${p.page_no})\n${p.text}`),
+  ].join("\n\n---\n\n");
+  const res = await aiChain(chainFromEnv("DATAROOM_QA_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"]), [
+    { role: "system", content: system },
+    { role: "user", content: `${material}\n\n---\n\nINVESTOR QUESTION: ${question}` },
+  ], { json: true, maxTokens: 700, temperature: 0.1, timeoutMs: 20_000 });
+  return parseAiAnswer(res.text, context);
+}
+
+function publicQuestion(q: Record<string, unknown>) {
+  const answered = q.status === "answered" || q.status === "ai_answered";
+  return {
+    id: q.id, body: q.body, file_id: q.file_id, page_no: q.page_no, created_at: q.created_at, status: q.status,
+    answer: answered ? q.answer : null, answer_source: answered ? q.answer_source : null,
+    citations: answered ? q.citations : [], answered_at: answered ? q.answered_at : null,
+  };
+}
+
+async function questions(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  // Two plain filters (never an interpolated filter string: emails may contain filter syntax).
+  const base = () => admin.from("dataroom_questions").select("*").eq("share_id", v.share.id).neq("status", "hidden")
+    .order("created_at", { ascending: false }).limit(100);
+  const [byVisit, byEmail] = await Promise.all([
+    base().eq("visit_id", v.c.v),
+    v.c.e ? base().eq("viewer_email", v.c.e) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (byVisit.error) throw byVisit.error;
+  if (byEmail.error) throw byEmail.error;
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const r of [...(byVisit.data ?? []), ...(byEmail.data ?? [])]) merged.set(r.id as string, r);
+  const list = [...merged.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return json({ questions: list.map(publicQuestion) });
+}
+
+async function fx(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const { data: cached } = await admin.from("dataroom_fx").select("rates,fetched_at").eq("base", "USD").maybeSingle();
+  const fresh = cached && Date.now() - new Date(cached.fetched_at).getTime() < 24 * 3600_000;
+  let rates = cached?.rates as Record<string, number> | undefined;
+  let fetchedAt = cached?.fetched_at as string | undefined;
+  if (!fresh) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal: ctrl.signal });
+      clearTimeout(t);
+      const j = await res.json();
+      if (res.ok && j?.rates) {
+        rates = Object.fromEntries(FX_CURRENCIES.filter((c) => typeof j.rates[c] === "number").map((c) => [c, j.rates[c]]));
+        fetchedAt = new Date().toISOString();
+        await admin.from("dataroom_fx").upsert({ base: "USD", rates, fetched_at: fetchedAt });
+      }
+    } catch (e) {
+      console.error("[dataroom] fx:", (e as Error).message);
+    }
+  }
+  if (!rates) return err("Exchange rates are unavailable right now.", "unavailable", 503);
+  return json({ base: "USD", rates, fetched_at: fetchedAt, source: "open.er-api.com" });
+}
+
+const EVENT_KINDS = new Set(["voice_play", "video_play", "link_open", "update_read"]);
+async function event(admin: SupabaseClient, req: Request, body: Body, isBot: boolean) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const kind = String(body.kind);
+  if (!EVENT_KINDS.has(kind)) return err("Unknown event", "bad_request", 400);
+  if (isBot) return json({ ok: true });
+  const fileId = isUuid(body.file_id) && (await visibleFile(admin, v.share, body.file_id)) ? body.file_id : null;
+  await logEvent(admin, { share_id: v.share.id, visit_id: v.c.v, file_id: fileId, files_viewed: fileId ? [fileId] : [],
+    viewer_name: v.c.n || null, viewer_email: v.c.e || null, user_agent: clean(req.headers.get("user-agent"), 400) || null, event: kind });
+  return json({ ok: true });
+}
+
+async function leave(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
   const seconds = Math.max(0, Math.min(6 * 3600, Math.round(Number(body.seconds) || 0)));
   await admin.from("dataroom_views").update({ duration_seconds: seconds })
-    .eq("share_id", share.id).eq("visit_id", c.v).eq("event", "room_open");
+    .eq("share_id", v.share.id).eq("visit_id", v.c.v).eq("event", "room_open");
   return json({ ok: true });
 }
 
@@ -321,13 +811,22 @@ Deno.serve(async (req) => {
   const isBot = BOT_UA.test(req.headers.get("user-agent") ?? "");
   try {
     const raw = await req.text();
-    if (raw.length > 8192) return err("Request too large", "bad_request", 413);
-    const body = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
+    if (raw.length > 32_768) return err("Request too large", "bad_request", 413);
+    const body = (raw ? JSON.parse(raw) : {}) as Body;
     switch (body.action) {
       case "open": return await open(admin, body);
+      case "send_code": return await sendCode(admin, body);
       case "access": return await access(admin, req, body, isBot);
       case "room": return await room(admin, body);
+      case "pages": return await pages(admin, body);
+      case "sheet": return await sheet(admin, req, body, isBot);
       case "file": return await file(admin, req, body, isBot);
+      case "track": return await track(admin, body, isBot);
+      case "search": return await search(admin, body);
+      case "ask": return await ask(admin, body);
+      case "questions": return await questions(admin, body);
+      case "fx": return await fx(admin, body);
+      case "event": return await event(admin, req, body, isBot);
       case "leave": return await leave(admin, body);
       default: return err("Unknown action", "bad_request", 400);
     }

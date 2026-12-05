@@ -1,0 +1,269 @@
+// ── Vault document processing, done in the founder's browser ────────────────
+// Why in the browser: our stack has no document-conversion server (no LibreOffice,
+// no worker with a GPU/CPU budget), and the founder's device already has the file.
+// At upload we:
+//   • PDF   → render every page to an image (large for desktop, small for slow
+//             connections) + extract its text (search, AI answers, audits)
+//   • XLSX/CSV → a read-only grid (JSON) investors can view without the raw file
+//   • images / video / text → shown natively, nothing to do
+//   • PPTX / DOCX / Keynote → can't be drawn in a browser: marked "unsupported" and
+//             the founder is asked to also upload a PDF export
+// Investors then see page images, never the original file, unless downloads are on.
+import { supabase } from "@/lib/supabase";
+
+export type DocKind = "pdf" | "slides" | "doc" | "sheet" | "image" | "video" | "text" | "link" | "file";
+
+const EXT_KIND: Record<string, DocKind> = {
+  pdf: "pdf", pptx: "slides", ppt: "slides", odp: "slides", key: "slides",
+  docx: "doc", doc: "doc", odt: "doc",
+  xlsx: "sheet", xls: "sheet", ods: "sheet", csv: "sheet",
+  png: "image", jpg: "image", jpeg: "image", webp: "image", gif: "image",
+  mp4: "video", webm: "video", mov: "video",
+  txt: "text", md: "text",
+};
+export function kindFor(filename: string): DocKind {
+  return EXT_KIND[(filename.split(".").pop() || "").toLowerCase()] ?? "file";
+}
+
+export const MAX_RENDER_PAGES = 150;
+const LG_WIDTH = 1600;
+const SM_WIDTH = 640;
+const MAX_SHEETS = 10;
+const MAX_ROWS = 2000;
+const MAX_COLS = 60;
+
+export const renderPrefix = (userId: string, fileId: string, version: number) =>
+  `${userId}/renders/${fileId}/v${version}`;
+export const pageImagePath = (userId: string, fileId: string, version: number, page: number, size: "lg" | "sm") =>
+  `${renderPrefix(userId, fileId, version)}/p${page}-${size}`;
+export const sheetDataPath = (userId: string, fileId: string, version: number) =>
+  `${renderPrefix(userId, fileId, version)}/sheet.json`;
+export const voicePath = (userId: string, fileId: string, version: number, page: number) =>
+  `${userId}/voice/${fileId}/v${version}/p${page}`;
+
+export interface VaultFileRow {
+  id: string;
+  user_id: string;
+  filename: string;
+  version: number;
+  kind: DocKind;
+}
+
+export interface ProcessResult { status: "ready" | "unsupported" | "failed"; pages: number; message?: string }
+
+export async function sha256Hex(file: Blob): Promise<string | null> {
+  if (file.size > 50 * 1024 * 1024) return null; // not worth holding a big video in memory twice
+  const d = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ── PDF ──────────────────────────────────────────────────────────────────────
+let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
+function loadPdfJs() {
+  if (!pdfjsPromise) {
+    pdfjsPromise = Promise.all([
+      import("pdfjs-dist"),
+      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    ]).then(([lib, worker]) => {
+      lib.GlobalWorkerOptions.workerSrc = worker.default;
+      return lib;
+    });
+  }
+  return pdfjsPromise;
+}
+
+// WebP where the browser can encode it (Chrome, Edge, Firefox, Android); JPEG otherwise (older Safari).
+function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((b) => {
+      if (b && b.type === "image/webp") return resolve(b);
+      canvas.toBlob((j) => (j ? resolve(j) : reject(new Error("Couldn't encode page image"))), "image/jpeg", 0.85);
+    }, "image/webp", quality);
+  });
+}
+
+function downscale(src: HTMLCanvasElement, width: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = Math.round(src.height * (width / src.width));
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+async function upload(path: string, blob: Blob) {
+  const { error } = await supabase.storage.from("vault").upload(path, blob, { contentType: blob.type, upsert: true });
+  if (error) throw new Error(error.message);
+}
+
+async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: number, total: number) => void): Promise<ProcessResult> {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const total = Math.min(doc.numPages, MAX_RENDER_PAGES);
+  const pageRows: Array<Record<string, unknown>> = [];
+  try {
+    for (let n = 1; n <= total; n++) {
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: LG_WIDTH / base.width });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const [lg, sm] = await Promise.all([canvasToBlob(canvas, 0.82), canvasToBlob(downscale(canvas, SM_WIDTH), 0.75)]);
+      await Promise.all([
+        upload(pageImagePath(row.user_id, row.id, row.version, n, "lg"), lg),
+        upload(pageImagePath(row.user_id, row.id, row.version, n, "sm"), sm),
+      ]);
+      const tc = await page.getTextContent();
+      const text = tc.items.map((it) => ("str" in it ? it.str : "")).join(" ").replace(/\s+/g, " ").trim().slice(0, 20000);
+      pageRows.push({ file_id: row.id, version: row.version, page_no: n, width: canvas.width, height: canvas.height, text });
+      page.cleanup();
+      canvas.width = canvas.height = 0; // release memory on phones
+      onProgress?.(n, total);
+    }
+  } finally {
+    await doc.destroy();
+  }
+  for (let i = 0; i < pageRows.length; i += 25) {
+    const { error } = await supabase.from("vault_file_pages" as never).upsert(pageRows.slice(i, i + 25) as never);
+    if (error) throw new Error(error.message);
+  }
+  return {
+    status: "ready",
+    pages: total,
+    message: doc.numPages > MAX_RENDER_PAGES ? `Only the first ${MAX_RENDER_PAGES} pages are shown to investors.` : undefined,
+  };
+}
+
+// ── Sheets ───────────────────────────────────────────────────────────────────
+type Cell = string | number | boolean | null;
+export interface SheetData { sheets: Array<{ name: string; rows: Cell[][]; truncated: boolean }> }
+
+function normaliseCell(v: unknown): Cell {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === "number" || typeof v === "boolean") return v;
+  const s = String(v);
+  const n = s.replace(/,/g, "");
+  return /^-?\d+(\.\d+)?$/.test(n) && n.length < 16 ? Number(n) : s;
+}
+
+export function parseCsv(text: string): Cell[][] {
+  const rows: Cell[][] = [];
+  let row: string[] = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ",") { row.push(cur); cur = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = "";
+      rows.push(row.map(normaliseCell));
+      row = [];
+      if (rows.length > MAX_ROWS) break;
+    } else cur += ch;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row.map(normaliseCell)); }
+  return rows;
+}
+
+async function readSheets(file: File): Promise<SheetData> {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (ext === "csv") {
+    const rows = parseCsv(await file.text());
+    return { sheets: [{ name: file.name.replace(/\.csv$/i, ""), rows: rows.slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLS)), truncated: rows.length > MAX_ROWS }] };
+  }
+  if (ext !== "xlsx") throw new Error("unsupported");
+  const { default: readXlsxFile, readSheetNames } = await import("read-excel-file");
+  const names = (await readSheetNames(file)).slice(0, MAX_SHEETS);
+  const sheets: SheetData["sheets"] = [];
+  for (const name of names) {
+    const raw = await readXlsxFile(file, { sheet: name });
+    sheets.push({
+      name,
+      rows: raw.slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLS).map(normaliseCell)),
+      truncated: raw.length > MAX_ROWS,
+    });
+  }
+  return { sheets };
+}
+
+async function processSheet(file: File, row: VaultFileRow): Promise<ProcessResult> {
+  let data: SheetData;
+  try {
+    data = await readSheets(file);
+  } catch (e) {
+    if ((e as Error).message === "unsupported") {
+      return { status: "unsupported", pages: 0, message: "Save it as .xlsx or .csv so investors can view it in the browser." };
+    }
+    throw e;
+  }
+  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  await upload(sheetDataPath(row.user_id, row.id, row.version), blob);
+  // Each sheet's text (first rows) is indexed like a page, for search and AI answers.
+  const pages = data.sheets.map((s, i) => ({
+    file_id: row.id, version: row.version, page_no: i + 1,
+    text: `${s.name}\n${s.rows.slice(0, 300).map((r) => r.filter((c) => c !== null).join(" | ")).join("\n")}`.slice(0, 20000),
+  }));
+  if (pages.length) {
+    const { error } = await supabase.from("vault_file_pages" as never).upsert(pages as never);
+    if (error) throw new Error(error.message);
+  }
+  await supabase.from("vault_files" as never)
+    .update({ sheet_meta: data.sheets.map((s) => ({ name: s.name, rows: s.rows.length, cols: s.rows[0]?.length ?? 0, truncated: s.truncated })) } as never)
+    .eq("id", row.id);
+  return { status: "ready", pages: data.sheets.length };
+}
+
+// ── Entry point ──────────────────────────────────────────────────────────────
+export async function processVaultFile(file: File, row: VaultFileRow,
+  onProgress?: (done: number, total: number) => void): Promise<ProcessResult> {
+  const setStatus = (patch: Record<string, unknown>) =>
+    supabase.from("vault_files" as never).update(patch as never).eq("id", row.id);
+
+  let result: ProcessResult;
+  if (row.kind === "image" || row.kind === "video" || row.kind === "text") {
+    result = { status: "ready", pages: row.kind === "image" ? 1 : 0 };
+  } else if (row.kind === "slides" || row.kind === "doc") {
+    result = {
+      status: "unsupported", pages: 0,
+      message: "Investors can't preview PowerPoint or Word files in the browser. Also upload a PDF export (File → Export → PDF) for page-by-page viewing and analytics.",
+    };
+  } else if (row.kind === "pdf" || row.kind === "sheet") {
+    await setStatus({ render_status: "processing", render_error: null });
+    try {
+      result = row.kind === "pdf" ? await processPdf(file, row, onProgress) : await processSheet(file, row);
+    } catch (e) {
+      result = { status: "failed", pages: 0, message: `We couldn't prepare this file for investors: ${(e as Error).message}` };
+    }
+  } else {
+    result = { status: "unsupported", pages: 0 };
+  }
+  await setStatus({ render_status: result.status, render_error: result.message ?? null, page_count: result.pages });
+  return result;
+}
+
+/** Remove everything stored for a document: original, every version, page images, sheet data, voice notes. */
+export async function deleteVaultObjects(userId: string, fileId: string, paths: string[], maxVersion: number) {
+  const all = [...paths];
+  for (let v = 1; v <= maxVersion; v++) {
+    for (const prefix of [renderPrefix(userId, fileId, v), `${userId}/voice/${fileId}/v${v}`]) {
+      const { data } = await supabase.storage.from("vault").list(prefix, { limit: 1000 });
+      for (const o of data ?? []) all.push(`${prefix}/${o.name}`);
+    }
+  }
+  for (let i = 0; i < all.length; i += 100) {
+    await supabase.storage.from("vault").remove(all.slice(i, i + 100));
+  }
+}

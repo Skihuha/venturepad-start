@@ -1,0 +1,370 @@
+// ── Founder side of the vault: documents, rooms, links, activity, Q&A, updates ──
+// Direct Supabase calls under row-level security (every table only returns the
+// signed-in founder's own rows). AI and anything privileged goes through the
+// `dataroom-intel` Edge Function.
+import { supabase } from "@/lib/supabase";
+import { functionRegionHeaders } from "@/lib/backend-config";
+import {
+  kindFor, processVaultFile, sha256Hex, deleteVaultObjects, voicePath, pageImagePath, sheetDataPath,
+  type DocKind, type ProcessResult,
+} from "@/lib/vault-processing";
+import type { RoomStage } from "@/lib/dataroom-checklists";
+
+// Supabase's generated types don't include these tables yet; keep the casts in one place.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = (table: string) => supabase.from(table as any) as any;
+
+export class VaultError extends Error {}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function check<T = any>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new VaultError(res.error.message);
+  return res.data;
+}
+async function uid(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user?.id;
+  if (!id) throw new VaultError("Please sign in");
+  return id;
+}
+
+// ── Types ────────────────────────────────────────────────────────────────────
+export interface VaultDoc {
+  id: string; user_id: string; filename: string; storage_path: string; display_name: string | null;
+  description: string | null; file_type: string; file_size: number; category: string; section: string;
+  is_featured: boolean; created_at: string; updated_at: string; version: number; kind: DocKind;
+  render_status: "none" | "processing" | "ready" | "failed" | "unsupported"; render_error: string | null;
+  page_count: number; external_url: string | null; sheet_meta: Array<{ name: string; rows: number; cols: number }> | null;
+  source: string;
+}
+export interface Room {
+  id: string; name: string; stage: RoomStage; description: string | null;
+  branding: { accent?: string; logo_path?: string; welcome?: string }; created_at: string; updated_at: string;
+}
+export interface RoomItem { room_id: string; file_id: string; folder: string; position: number; checklist_key: string | null }
+export interface Share {
+  id: string; token: string; label: string | null; investor_name: string | null; investor_email: string | null;
+  investor_firm: string | null; requires_nda: boolean; require_email: boolean; verify_email: boolean;
+  allow_download: boolean; has_password: boolean; is_active: boolean; expires_at: string | null;
+  total_views: number; last_viewed_at: string | null; visible_sections: string[]; allowed_file_ids: string[];
+  file_id: string | null; room_id: string | null; allow_domains: string[]; block_domains: string[];
+  crm_entry_id: string | null; crm_autopilot: boolean; enable_qa: boolean; enable_ai_qa: boolean;
+  notify_founder: boolean; created_at: string;
+}
+export interface ShareInput {
+  label?: string; investor_name?: string; investor_email?: string; investor_firm?: string;
+  requires_nda?: boolean; require_email?: boolean; verify_email?: boolean; allow_download?: boolean;
+  password?: string; expires_at?: string | null; file_id?: string | null; room_id?: string | null;
+  allow_domains?: string[]; block_domains?: string[]; crm_entry_id?: string | null; crm_autopilot?: boolean;
+  enable_qa?: boolean; enable_ai_qa?: boolean; notify_founder?: boolean; is_active?: boolean;
+}
+export interface Question {
+  id: string; share_id: string; viewer_name: string | null; viewer_email: string | null; file_id: string | null;
+  page_no: number | null; body: string; answer: string | null; answer_source: string | null;
+  citations: Array<{ file_id: string; page_no: number; title?: string }>; status: "open" | "answered" | "ai_answered" | "hidden";
+  created_at: string; answered_at: string | null;
+}
+export interface Update {
+  id: string; room_id: string | null; title: string; body: string; kpis: Array<{ label: string; value: string; change?: string }>;
+  published_at: string | null; emailed_at: string | null; created_at: string;
+}
+
+// ── Documents ────────────────────────────────────────────────────────────────
+export const VAULT_TYPES: Record<string, string> = {
+  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint", doc: "application/msword", xls: "application/vnd.ms-excel",
+  odp: "application/vnd.oasis.opendocument.presentation", odt: "application/vnd.oasis.opendocument.text",
+  ods: "application/vnd.oasis.opendocument.spreadsheet",
+  csv: "text/csv", txt: "text/plain", md: "text/markdown",
+  mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+};
+export const VAULT_ACCEPT = Object.keys(VAULT_TYPES).map((e) => `.${e}`).join(",");
+export const VAULT_MAX_BYTES = 100 * 1024 * 1024;
+
+export function validateUpload(file: File): string {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const type = VAULT_TYPES[ext];
+  if (!type) throw new VaultError("That file type isn't supported. Upload a PDF, slides, document, spreadsheet, image or MP4/WebM video.");
+  if (file.size > VAULT_MAX_BYTES) throw new VaultError("Files can be up to 100 MB. For longer videos, add a YouTube or Loom link instead.");
+  return type;
+}
+
+const safeName = (n: string) => n.replace(/[^\w.-]/g, "_").slice(-120);
+
+export async function listDocs(): Promise<VaultDoc[]> {
+  return check(await db("vault_files").select("*").order("created_at", { ascending: false })) ?? [];
+}
+
+/** Upload + prepare for investors. `onProgress` reports pages rendered. */
+export async function uploadDoc(file: File, opts: { section?: string; display_name?: string } = {},
+  onProgress?: (done: number, total: number) => void): Promise<{ doc: VaultDoc; result: ProcessResult }> {
+  const user = await uid();
+  const contentType = validateUpload(file);
+  const sha = await sha256Hex(file).catch(() => null);
+  if (sha) {
+    const dup = check(await db("vault_files").select("id,display_name,filename,created_at").eq("sha256", sha).limit(1));
+    if (dup?.length) {
+      const d = dup[0];
+      throw new VaultError(`You already uploaded this file ("${d.display_name || d.filename}", ${new Date(d.created_at).toLocaleDateString()}).`);
+    }
+  }
+  const path = `${user}/${crypto.randomUUID()}-${safeName(file.name)}`;
+  const up = await supabase.storage.from("vault").upload(path, file, { contentType });
+  if (up.error) throw new VaultError(up.error.message);
+  const ins = await db("vault_files").insert({
+    user_id: user, filename: file.name, storage_path: path, file_type: contentType, file_size: file.size,
+    category: "general", section: opts.section || "other", display_name: opts.display_name || null,
+    kind: kindFor(file.name), sha256: sha, version: 1,
+  }).select().single();
+  if (ins.error) {
+    await supabase.storage.from("vault").remove([path]);
+    throw new VaultError(ins.error.message);
+  }
+  const doc = ins.data as VaultDoc;
+  const result = await processVaultFile(file, { id: doc.id, user_id: user, filename: doc.filename, version: 1, kind: doc.kind }, onProgress);
+  return { doc: { ...doc, render_status: result.status, render_error: result.message ?? null, page_count: result.pages }, result };
+}
+
+/** New version of an existing document. Links keep pointing at it and show the latest version. */
+export async function replaceDoc(doc: VaultDoc, file: File, changeNote: string,
+  onProgress?: (done: number, total: number) => void): Promise<{ doc: VaultDoc; result: ProcessResult }> {
+  const user = await uid();
+  const contentType = validateUpload(file);
+  const path = `${user}/${crypto.randomUUID()}-${safeName(file.name)}`;
+  const up = await supabase.storage.from("vault").upload(path, file, { contentType });
+  if (up.error) throw new VaultError(up.error.message);
+  check(await db("vault_file_versions").upsert({
+    file_id: doc.id, version: doc.version, storage_path: doc.storage_path, filename: doc.filename,
+    file_type: doc.file_type, file_size: doc.file_size, page_count: doc.page_count, change_summary: changeNote || null,
+  }));
+  const next = doc.version + 1;
+  const kind = kindFor(file.name);
+  const upd = await db("vault_files").update({
+    storage_path: path, filename: file.name, file_type: contentType, file_size: file.size, version: next, kind,
+    sha256: await sha256Hex(file).catch(() => null), render_status: "none", page_count: 0,
+  }).eq("id", doc.id).select().single();
+  if (upd.error) throw new VaultError(upd.error.message);
+  const result = await processVaultFile(file, { id: doc.id, user_id: user, filename: file.name, version: next, kind }, onProgress);
+  return { doc: { ...(upd.data as VaultDoc), render_status: result.status, render_error: result.message ?? null, page_count: result.pages }, result };
+}
+
+/** Re-run page rendering (e.g. after a failure) using the stored original. */
+export async function reprocessDoc(doc: VaultDoc, onProgress?: (done: number, total: number) => void): Promise<ProcessResult> {
+  const { data, error } = await supabase.storage.from("vault").download(doc.storage_path);
+  if (error || !data) throw new VaultError("Couldn't fetch the original file.");
+  const file = new File([data], doc.filename, { type: doc.file_type });
+  return processVaultFile(file, { id: doc.id, user_id: doc.user_id, filename: doc.filename, version: doc.version, kind: doc.kind }, onProgress);
+}
+
+const LINK_HOSTS = /(^|\.)(youtube\.com|youtu\.be|loom\.com|vimeo\.com|notion\.so|notion\.site|docs\.google\.com|drive\.google\.com|figma\.com|calendly\.com|airtable\.com|pitch\.com|canva\.com|dropbox\.com)$/i;
+export async function addLink(url: string, title: string, section = "other"): Promise<VaultDoc> {
+  const user = await uid();
+  let u: URL;
+  try { u = new URL(url.trim()); } catch { throw new VaultError("Enter a full link starting with https://"); }
+  if (u.protocol !== "https:") throw new VaultError("Links must start with https://");
+  const row = {
+    user_id: user, filename: title.trim() || u.hostname, display_name: title.trim() || null, storage_path: "",
+    file_type: "text/uri-list", file_size: 0, section, kind: "link", external_url: u.toString(),
+    render_status: LINK_HOSTS.test(u.hostname) ? "ready" : "unsupported", source: "link",
+  };
+  return check(await db("vault_files").insert(row).select().single());
+}
+
+export async function updateDoc(id: string, patch: Partial<Pick<VaultDoc, "display_name" | "description" | "section" | "is_featured">>) {
+  return check(await db("vault_files").update(patch).eq("id", id).select().single()) as VaultDoc;
+}
+
+export async function deleteDoc(doc: VaultDoc) {
+  const versions = check(await db("vault_file_versions").select("storage_path").eq("file_id", doc.id)) ?? [];
+  const paths = [doc.storage_path, ...versions.map((v: { storage_path: string }) => v.storage_path)].filter(Boolean);
+  check(await db("vault_files").delete().eq("id", doc.id));
+  await deleteVaultObjects(doc.user_id, doc.id, paths, doc.version).catch(() => {});
+}
+
+export interface PageRow { page_no: number; text: string; voice_path: string | null; voice_seconds: number | null; width: number | null; height: number | null }
+export async function listPages(doc: VaultDoc): Promise<PageRow[]> {
+  return check(await db("vault_file_pages").select("page_no,text,voice_path,voice_seconds,width,height")
+    .eq("file_id", doc.id).eq("version", doc.version).order("page_no")) ?? [];
+}
+/** Founder's own preview of rendered pages (small images). */
+export async function pageThumbs(doc: VaultDoc, pages: number[], size: "sm" | "lg" = "sm"): Promise<Record<number, string>> {
+  if (!pages.length) return {};
+  const paths = pages.map((p) => pageImagePath(doc.user_id, doc.id, doc.version, p, size));
+  const { data } = await supabase.storage.from("vault").createSignedUrls(paths, 600);
+  const out: Record<number, string> = {};
+  (data ?? []).forEach((d, i) => { if (d.signedUrl) out[pages[i]] = d.signedUrl; });
+  return out;
+}
+export async function sheetDataUrl(doc: VaultDoc): Promise<string | null> {
+  const { data } = await supabase.storage.from("vault").createSignedUrl(sheetDataPath(doc.user_id, doc.id, doc.version), 600);
+  return data?.signedUrl ?? null;
+}
+export async function originalUrl(doc: VaultDoc): Promise<string | null> {
+  if (!doc.storage_path) return doc.external_url;
+  const { data } = await supabase.storage.from("vault").createSignedUrl(doc.storage_path, 600);
+  return data?.signedUrl ?? null;
+}
+
+// ── Voice-over per page ──────────────────────────────────────────────────────
+export async function saveVoice(doc: VaultDoc, page: number, audio: Blob, seconds: number) {
+  const path = voicePath(doc.user_id, doc.id, doc.version, page);
+  const type = audio.type.split(";")[0] || "audio/webm";
+  const up = await supabase.storage.from("vault").upload(path, audio, { contentType: type, upsert: true });
+  if (up.error) throw new VaultError(up.error.message);
+  check(await db("vault_file_pages").update({ voice_path: path, voice_seconds: Math.round(seconds) })
+    .eq("file_id", doc.id).eq("version", doc.version).eq("page_no", page));
+}
+export async function removeVoice(doc: VaultDoc, page: number) {
+  await supabase.storage.from("vault").remove([voicePath(doc.user_id, doc.id, doc.version, page)]);
+  check(await db("vault_file_pages").update({ voice_path: null, voice_seconds: null })
+    .eq("file_id", doc.id).eq("version", doc.version).eq("page_no", page));
+}
+export async function voiceUrl(path: string): Promise<string | null> {
+  const { data } = await supabase.storage.from("vault").createSignedUrl(path, 600);
+  return data?.signedUrl ?? null;
+}
+
+// ── Rooms ────────────────────────────────────────────────────────────────────
+export async function listRooms(): Promise<Room[]> {
+  return check(await db("dataroom_rooms").select("*").order("created_at", { ascending: false })) ?? [];
+}
+export async function createRoom(name: string, stage: RoomStage): Promise<Room> {
+  return check(await db("dataroom_rooms").insert({ name: name.trim() || "Data room", stage }).select().single());
+}
+export async function updateRoom(id: string, patch: Partial<Pick<Room, "name" | "stage" | "description" | "branding">>): Promise<Room> {
+  return check(await db("dataroom_rooms").update(patch).eq("id", id).select().single());
+}
+export async function deleteRoom(id: string) { check(await db("dataroom_rooms").delete().eq("id", id)); }
+export async function listRoomItems(roomId: string): Promise<RoomItem[]> {
+  return check(await db("dataroom_room_items").select("*").eq("room_id", roomId).order("position")) ?? [];
+}
+export async function addRoomItem(roomId: string, fileId: string, folder: string, checklistKey: string | null = null, position = 0) {
+  check(await db("dataroom_room_items").upsert({ room_id: roomId, file_id: fileId, folder, checklist_key: checklistKey, position }));
+}
+export async function updateRoomItem(roomId: string, fileId: string, patch: Partial<Pick<RoomItem, "folder" | "position" | "checklist_key">>) {
+  check(await db("dataroom_room_items").update(patch).eq("room_id", roomId).eq("file_id", fileId));
+}
+export async function removeRoomItem(roomId: string, fileId: string) {
+  check(await db("dataroom_room_items").delete().eq("room_id", roomId).eq("file_id", fileId));
+}
+export async function uploadBrandLogo(roomId: string, file: File): Promise<string> {
+  const user = await uid();
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 2 * 1024 * 1024) throw new VaultError("Logo must be a PNG, JPG or WebP under 2 MB.");
+  const path = `${user}/branding/${roomId}-${Date.now()}`;
+  const up = await supabase.storage.from("vault").upload(path, file, { contentType: file.type, upsert: true });
+  if (up.error) throw new VaultError(up.error.message);
+  return path;
+}
+
+// ── Links ────────────────────────────────────────────────────────────────────
+// password_hash is write-only from here: the database bcrypt-hashes it on write.
+const SHARE_COLS = "id,token,label,investor_name,investor_email,investor_firm,requires_nda,require_email,verify_email,allow_download,has_password,is_active,expires_at,total_views,last_viewed_at,visible_sections,allowed_file_ids,file_id,room_id,allow_domains,block_domains,crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder,created_at";
+const SHARE_FIELDS: (keyof ShareInput)[] = ["label", "investor_name", "investor_email", "investor_firm", "requires_nda",
+  "require_email", "verify_email", "allow_download", "expires_at", "file_id", "room_id", "allow_domains", "block_domains",
+  "crm_entry_id", "crm_autopilot", "enable_qa", "enable_ai_qa", "notify_founder", "is_active"];
+function shareRow(input: ShareInput): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  for (const k of SHARE_FIELDS) if (k in input && input[k] !== undefined) row[k] = input[k];
+  if (row.expires_at === "") row.expires_at = null;
+  if (row.verify_email) row.require_email = true; // verifying implies asking
+  // undefined = unchanged, "" = remove, anything else = new password
+  if (typeof input.password === "string") row.password_hash = input.password;
+  return row;
+}
+export async function listShares(): Promise<Share[]> {
+  return check(await db("dataroom_shares").select(SHARE_COLS).order("created_at", { ascending: false })) ?? [];
+}
+export async function createShare(input: ShareInput): Promise<Share> {
+  const user = await uid();
+  const row = shareRow(input);
+  if (!row.expires_at) delete row.expires_at;
+  if (input.password === "") delete row.password_hash;
+  return check(await db("dataroom_shares").insert({ ...row, user_id: user }).select(SHARE_COLS).single());
+}
+export async function updateShare(id: string, input: ShareInput): Promise<Share> {
+  return check(await db("dataroom_shares").update(shareRow(input)).eq("id", id).select(SHARE_COLS).single());
+}
+export async function deleteShare(id: string) { check(await db("dataroom_shares").delete().eq("id", id)); }
+export const shareUrl = (token: string) => `${window.location.origin}/dataroom/${token}`;
+
+// ── Activity ─────────────────────────────────────────────────────────────────
+export interface ViewEvent {
+  id: string; share_id: string; visit_id: string | null; file_id: string | null; viewer_name: string | null;
+  viewer_email: string | null; event: string; duration_seconds: number | null; created_at: string;
+}
+export interface PageView { visit_id: string; share_id: string; file_id: string; version: number; page_no: number; ms: number; views: number; last_at: string }
+export async function listEvents(shareIds?: string[], limit = 500): Promise<ViewEvent[]> {
+  let q = db("dataroom_views").select("id,share_id,visit_id,file_id,viewer_name,viewer_email,event,duration_seconds,created_at")
+    .order("created_at", { ascending: false }).limit(limit);
+  if (shareIds?.length) q = q.in("share_id", shareIds);
+  return check(await q) ?? [];
+}
+export async function listPageViews(shareIds: string[]): Promise<PageView[]> {
+  if (!shareIds.length) return [];
+  return check(await db("dataroom_page_views").select("visit_id,share_id,file_id,version,page_no,ms,views,last_at")
+    .in("share_id", shareIds).limit(5000)) ?? [];
+}
+export async function listAgreements(shareId: string) {
+  return check(await db("dataroom_agreements").select("viewer_name,viewer_email,accepted_at,ip_address")
+    .eq("share_id", shareId).order("accepted_at", { ascending: false })) ?? [];
+}
+
+// ── Q&A ──────────────────────────────────────────────────────────────────────
+export async function listQuestions(): Promise<Question[]> {
+  return check(await db("dataroom_questions").select("*").order("created_at", { ascending: false }).limit(300)) ?? [];
+}
+export async function answerQuestion(q: Question, answer: string, saveToBank: boolean) {
+  check(await db("dataroom_questions").update({ answer, answer_source: "founder", status: "answered", answered_at: new Date().toISOString() }).eq("id", q.id));
+  if (saveToBank) await addToBank(q.body, answer);
+}
+export async function setQuestionStatus(id: string, status: Question["status"]) {
+  check(await db("dataroom_questions").update({ status }).eq("id", id));
+}
+export interface BankEntry { id: string; question: string; answer: string; updated_at: string }
+export async function listBank(): Promise<BankEntry[]> {
+  return check(await db("dataroom_answer_bank").select("id,question,answer,updated_at").order("updated_at", { ascending: false })) ?? [];
+}
+export async function addToBank(question: string, answer: string) {
+  check(await db("dataroom_answer_bank").insert({ question: question.slice(0, 1000), answer: answer.slice(0, 4000) }));
+}
+export async function updateBank(id: string, patch: { question?: string; answer?: string }) {
+  check(await db("dataroom_answer_bank").update(patch).eq("id", id));
+}
+export async function deleteBank(id: string) { check(await db("dataroom_answer_bank").delete().eq("id", id)); }
+
+// ── Updates ──────────────────────────────────────────────────────────────────
+export async function listUpdates(): Promise<Update[]> {
+  return check(await db("dataroom_updates").select("*").order("created_at", { ascending: false })) ?? [];
+}
+export async function saveUpdate(u: Partial<Update> & { title: string }): Promise<Update> {
+  const row = { room_id: u.room_id ?? null, title: u.title, body: u.body ?? "", kpis: u.kpis ?? [] };
+  if (u.id) return check(await db("dataroom_updates").update(row).eq("id", u.id).select().single());
+  return check(await db("dataroom_updates").insert(row).select().single());
+}
+export async function deleteUpdate(id: string) { check(await db("dataroom_updates").delete().eq("id", id)); }
+
+// ── CRM (for linking a link to an investor) ──────────────────────────────────
+export interface CrmEntry { id: string; name: string; organization: string; email: string | null; stage_id: string }
+export async function listCrm(): Promise<CrmEntry[]> {
+  return check(await db("crm_investor_entries").select("id,name,organization,email,stage_id").order("created_at", { ascending: false }).limit(500)) ?? [];
+}
+
+// ── Founder AI (dataroom-intel Edge Function) ────────────────────────────────
+export interface Insight<T = Record<string, unknown>> { id: string; kind: string; subject_id: string; data: T; created_at: string }
+export async function latestInsight<T>(kind: string, subjectId: string): Promise<Insight<T> | null> {
+  const rows = check(await db("dataroom_insights").select("*").eq("kind", kind).eq("subject_id", subjectId)
+    .order("created_at", { ascending: false }).limit(1)) ?? [];
+  return rows[0] ?? null;
+}
+export async function intel<T>(action: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("dataroom-intel", { headers: functionRegionHeaders(), body: { action, ...args } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    let detail = "";
+    try { detail = ctx ? (await ctx.clone().json())?.error || "" : ""; } catch { /* not JSON */ }
+    throw new VaultError(detail || "That didn't work. Try again in a moment.");
+  }
+  return data as T;
+}
