@@ -1,53 +1,67 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import {
   Building2, FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye,
   Download, Shield, AlertCircle, BarChart2, Users, Globe, TrendingUp, Cpu, ShieldCheck,
-  Star, Film, Image as ImageIcon, X, KeyRound, Mail,
+  Star, Film, Image as ImageIcon, X, KeyRound, Mail, Link2, ExternalLink, MessageSquare,
+  Search, Feather, Newspaper, ArrowLeft,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  dataroom, viewerSession, RoomError, type Room, type RoomFile, type RoomGates,
+  dataroom, viewerSession, RoomError, PageTracker, prefersLite,
+  type Room, type RoomFile, type RoomGates, type Branding, type SearchHit, type RoomUpdate,
 } from "@/lib/dataroom";
+import { PageViewer, Watermark } from "@/components/dataroom/PageViewer";
+import { SheetViewer } from "@/components/dataroom/SheetViewer";
+import { QaPanel, type QaContext } from "@/components/dataroom/QaPanel";
 
-// ── Section config ────────────────────────────────────────────────────────────
+// ── Section config (whole-vault links group by section; rooms by folder) ──────
 
-const SECTIONS = [
-  { key: "overview",   label: "Company Overview", icon: Building2 },
-  { key: "financials", label: "Financials",        icon: BarChart2 },
-  { key: "legal",      label: "Legal",             icon: ShieldCheck },
-  { key: "team",       label: "Team",              icon: Users },
-  { key: "product",    label: "Product",           icon: Cpu },
-  { key: "market",     label: "Market",            icon: Globe },
-  { key: "traction",   label: "Traction",          icon: TrendingUp },
-  { key: "other",      label: "Other",             icon: FolderOpen },
-];
+const SECTIONS: Record<string, { label: string; icon: typeof Building2 }> = {
+  overview:   { label: "Company Overview", icon: Building2 },
+  financials: { label: "Financials",       icon: BarChart2 },
+  legal:      { label: "Legal",            icon: ShieldCheck },
+  team:       { label: "Team",             icon: Users },
+  product:    { label: "Product",          icon: Cpu },
+  market:     { label: "Market",           icon: Globe },
+  traction:   { label: "Traction",         icon: TrendingUp },
+  other:      { label: "Other",            icon: FolderOpen },
+};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function fileIcon(fileType: string) {
-  const t = fileType || "";
+function fileIcon(file: RoomFile) {
+  const t = file.file_type || "";
+  if (file.kind === "link") return <Link2 className="h-5 w-5 text-sky-400" />;
+  if (file.kind === "sheet" || t.includes("sheet") || t.includes("excel") || t.includes("csv")) return <FileSpreadsheet className="h-5 w-5 text-green-400" />;
   if (t.includes("pdf")) return <FileText className="h-5 w-5 text-red-400" />;
-  if (t.includes("sheet") || t.includes("excel") || t.includes("csv")) return <FileSpreadsheet className="h-5 w-5 text-green-400" />;
   if (t.startsWith("video/")) return <Film className="h-5 w-5 text-blue-400" />;
   if (t.startsWith("image/")) return <ImageIcon className="h-5 w-5 text-amber-400" />;
   return <FileText className="h-5 w-5 text-muted-foreground" />;
 }
 
-function fmtBytes(b: number) {
-  if (!b) return "—";
-  if (b < 1048576) return `${(b / 1024).toFixed(0)} KB`;
-  return `${(b / 1048576).toFixed(1)} MB`;
+function fileMeta(f: RoomFile) {
+  if (f.kind === "link") { try { return new URL(f.external_url || "").hostname.replace(/^www\./, ""); } catch { return "Link"; } }
+  if (f.preview === "pages") return `${f.page_count} page${f.page_count === 1 ? "" : "s"}`;
+  if (f.preview === "sheet" && f.sheet_meta) return `${f.sheet_meta.length} sheet${f.sheet_meta.length === 1 ? "" : "s"}`;
+  if (!f.file_size) return "";
+  return f.file_size < 1048576 ? `${(f.file_size / 1024).toFixed(0)} KB` : `${(f.file_size / 1048576).toFixed(1)} MB`;
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen flex items-center justify-center bg-background px-4">{children}</div>;
+const validAccent = (b?: Branding | null) => (b?.accent && /^#[0-9a-fA-F]{6}$/.test(b.accent) ? b.accent : null);
+
+function Centered({ children, accent }: { children: React.ReactNode; accent?: string | null }) {
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      {accent && <div className="h-1 w-full" style={{ background: accent }} />}
+      <div className="flex-1 flex items-center justify-center px-4">{children}</div>
+    </div>
+  );
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -94,7 +108,7 @@ export default function DataRoomViewPage() {
         const g = await dataroom.open(token);
         if (cancelled) return;
         // No gates switched on: go straight in, we don't ask for anything.
-        if (!g.require_email && !g.has_password && !g.requires_nda) {
+        if (!g.require_email && !g.verify_email && !g.has_password && !g.requires_nda) {
           const { viewer_token, room: r } = await dataroom.access(token, {});
           if (!cancelled) enterRoom(viewer_token, r);
           return;
@@ -108,7 +122,7 @@ export default function DataRoomViewPage() {
     return () => { cancelled = true; };
   }, [token, enterRoom]);
 
-  // Time spent: sent when the tab is hidden or closed (the server keeps the latest value).
+  // Total time in the room: sent when the tab is hidden or closed (the server keeps the latest value).
   const openedAt = useRef<number>(0);
   useEffect(() => {
     if (phase !== "room" || !viewerToken) return;
@@ -155,15 +169,23 @@ function GateForm({ token, gates, onEnter, onFatal }: {
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const accent = validAccent(gates.branding);
+  const needsEmail = gates.require_email || gates.verify_email;
+  const awaitingCode = gates.verify_email && codeSentTo !== email.trim().toLowerCase();
 
   const canSubmit =
-    (!gates.require_email || email.trim().length > 3) &&
+    (!needsEmail || email.trim().length > 3) &&
+    (!gates.verify_email || awaitingCode || code.trim().length >= 6) &&
     (!gates.has_password || password.length > 0) &&
     (!gates.requires_nda || (agreed && name.trim().length >= 2));
+
+  const isFatal = (err: unknown) => err instanceof RoomError && ["not_found", "inactive", "expired"].includes(err.code);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,15 +193,23 @@ function GateForm({ token, gates, onEnter, onFatal }: {
     setBusy(true);
     setFormError(null);
     try {
+      if (awaitingCode) {
+        await dataroom.sendCode(token, email.trim());
+        setCodeSentTo(email.trim().toLowerCase());
+        setCode("");
+        return;
+      }
       const { viewer_token, room } = await dataroom.access(token, {
         name: name.trim() || undefined,
         email: email.trim() || undefined,
+        code: gates.verify_email ? code.trim() : undefined,
         password: gates.has_password ? password : undefined,
         accept_nda: gates.requires_nda ? agreed : undefined,
       });
       onEnter(viewer_token, room);
     } catch (err) {
-      if (err instanceof RoomError && ["not_found", "inactive", "expired"].includes(err.code)) { onFatal(err); return; }
+      if (isFatal(err)) { onFatal(err); return; }
+      if (err instanceof RoomError && err.code === "code_required") setCodeSentTo(null);
       setFormError(err instanceof RoomError ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
@@ -187,14 +217,19 @@ function GateForm({ token, gates, onEnter, onFatal }: {
   };
 
   return (
-    <Centered>
+    <Centered accent={accent}>
       <Card className="w-full max-w-md p-8">
         <form onSubmit={submit} className="space-y-6">
           <div className="text-center space-y-2">
-            <div className="flex items-center justify-center h-14 w-14 rounded-full bg-primary/10 mx-auto">
-              {gates.requires_nda ? <Shield className="h-7 w-7 text-primary" /> : <Lock className="h-7 w-7 text-primary" />}
-            </div>
-            <h1 className="text-xl font-black">{gates.startup_name || "Data Room"}</h1>
+            {gates.branding?.logo_url ? (
+              <img src={gates.branding.logo_url} alt="" className="h-12 max-w-[160px] object-contain mx-auto" />
+            ) : (
+              <div className="flex items-center justify-center h-14 w-14 rounded-full bg-primary/10 mx-auto">
+                {gates.requires_nda ? <Shield className="h-7 w-7 text-primary" /> : <Lock className="h-7 w-7 text-primary" />}
+              </div>
+            )}
+            <h1 className="text-xl font-black">{gates.title || gates.startup_name || "Data Room"}</h1>
+            {gates.startup_name && gates.title !== gates.startup_name && <p className="text-sm font-medium">{gates.startup_name}</p>}
             <p className="text-sm text-muted-foreground">
               {gates.investor_name ? `Shared with ${gates.investor_name}. ` : ""}
               The founder asked for the following before you open it.
@@ -202,10 +237,22 @@ function GateForm({ token, gates, onEnter, onFatal }: {
           </div>
 
           <div className="space-y-3">
-            {gates.require_email && (
+            {needsEmail && (
               <div>
                 <Label htmlFor="dr-email" className="flex items-center gap-1"><Mail className="h-3 w-3" /> Email address</Label>
                 <Input id="dr-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@fund.com" />
+                {gates.restricted && <p className="text-[11px] text-muted-foreground mt-1">Use the email address this link was sent to.</p>}
+              </div>
+            )}
+            {gates.verify_email && !awaitingCode && (
+              <div>
+                <Label htmlFor="dr-code">6-digit code</Label>
+                <Input id="dr-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+                  onChange={e => setCode(e.target.value.replace(/\D/g, ""))} placeholder="Check your inbox" />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  We emailed a code to {codeSentTo}.{" "}
+                  <button type="button" className="underline" onClick={() => setCodeSentTo(null)}>Send a new one</button>
+                </p>
               </div>
             )}
             {gates.requires_nda && (
@@ -231,10 +278,13 @@ function GateForm({ token, gates, onEnter, onFatal }: {
 
           {formError && <p className="text-sm text-destructive">{formError}</p>}
 
-          <Button type="submit" className="w-full" disabled={busy || !canSubmit}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
-            {gates.requires_nda ? "Agree & open" : "Open"}
+          <Button type="submit" className="w-full" disabled={busy || !canSubmit} style={accent ? { background: accent } : undefined}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : awaitingCode ? <Mail className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
+            {awaitingCode ? "Email me a code" : gates.requires_nda ? "Agree & open" : "Open"}
           </Button>
+          {needsEmail && (
+            <p className="text-[10px] text-center text-muted-foreground">Your email is shared only with the founder of this data room.</p>
+          )}
         </form>
       </Card>
     </Centered>
@@ -243,161 +293,338 @@ function GateForm({ token, gates, onEnter, onFatal }: {
 
 // ── Room ──────────────────────────────────────────────────────────────────────
 
-function RoomView({ token, viewerToken, room }: { token: string; viewerToken: string; room: Room }) {
-  const [activeSection, setActiveSection] = useState<string>("all");
-  const [openFile, setOpenFile] = useState<RoomFile | null>(null);
+type Tab = "docs" | "updates";
 
-  const sectionKeys = [...new Set(room.files.map(f => f.section || "other"))];
-  const filteredFiles = activeSection === "all" ? room.files : room.files.filter(f => (f.section || "other") === activeSection);
-  const featuredFiles = room.files.filter(f => f.is_featured);
-  const card = (file: RoomFile) => <FileCard key={file.id} file={file} onOpen={() => setOpenFile(file)} />;
+function RoomView({ token, viewerToken, room }: { token: string; viewerToken: string; room: Room }) {
+  const who = useMemo(() => ({ token, vt: viewerToken }), [token, viewerToken]);
+  const [tracker, setTracker] = useState<PageTracker | null>(null);
+  useEffect(() => {
+    const t = new PageTracker(who);
+    setTracker(t);
+    return () => t.destroy();
+  }, [who]);
+
+  const single = room.kind === "document" && room.files.length === 1;
+  const [openId, setOpenId] = useState<string | null>(single ? room.files[0].id : null);
+  const [jump, setJump] = useState<{ page: number; seq: number } | null>(null);
+  const [page, setPage] = useState<number | null>(null);
+  const [lite, setLite] = useState(prefersLite);
+  const [qaOpen, setQaOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("docs");
+  const [group, setGroup] = useState("all");
+
+  const accent = validAccent(room.branding);
+  const openFile = room.files.find((f) => f.id === openId) ?? null;
+  const mark = [room.viewer.email || room.viewer.name, room.startup_name, "Confidential"].filter(Boolean).join(" · ");
+  const groupOf = useCallback((f: RoomFile) => (room.kind === "room" ? f.folder || "Other" : f.section || "other"), [room.kind]);
+  const groupLabel = (g: string) => (room.kind === "room" ? g : SECTIONS[g]?.label ?? g);
+  const groups = [...new Set(room.files.map(groupOf))];
+  const shown = group === "all" ? room.files : room.files.filter((f) => groupOf(f) === group);
+  const featured = group === "all" ? room.files.filter((f) => f.is_featured) : [];
+
+  const onJump = useCallback((fileId: string, p: number) => {
+    if (!room.files.some((f) => f.id === fileId)) return;
+    setTab("docs");
+    setOpenId(fileId);
+    setJump({ page: p, seq: Date.now() });
+  }, [room.files]);
+
+  const open = (f: RoomFile) => { setOpenId(f.id); setJump(null); setPage(null); };
+  const close = () => { setOpenId(null); setPage(null); };
+
+  const qaContext: QaContext | null = openFile
+    ? { file_id: openFile.id, page_no: openFile.preview === "pages" ? page : null, title: openFile.display_name || openFile.filename }
+    : null;
+
+  const readUpdates = useRef(false);
+  useEffect(() => {
+    if (tab === "updates" && !readUpdates.current) { readUpdates.current = true; dataroom.event(who, "update_read"); }
+  }, [tab, who]);
+
+  const header = (
+    <div className="border-b border-border/60 bg-card/80 backdrop-blur sticky top-0 z-20">
+      {accent && <div className="h-1 w-full" style={{ background: accent }} />}
+      <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+        {openFile && !single && (
+          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={close} aria-label="Back to documents"><ArrowLeft className="h-4 w-4" /></Button>
+        )}
+        {room.branding?.logo_url && <img src={room.branding.logo_url} alt="" className="h-8 max-w-[120px] object-contain shrink-0" />}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-base font-black truncate">{openFile ? openFile.display_name || openFile.filename : room.title || room.startup_name || "Data Room"}</h1>
+          <p className="text-xs text-muted-foreground truncate">
+            {room.startup_name}{openFile ? ` · ${fileMeta(openFile)}` : ` · ${room.total_files} document${room.total_files !== 1 ? "s" : ""}`}
+          </p>
+        </div>
+        {room.files.some((f) => f.preview === "pages" || f.preview === "sheet") && <SearchBox who={who} onJump={onJump} />}
+        {openFile?.preview === "pages" && (
+          <Button size="sm" variant={lite ? "secondary" : "ghost"} className="h-8 gap-1 hidden sm:inline-flex" onClick={() => setLite((l) => !l)}
+            title="Smaller images for slow or expensive data">
+            <Feather className="h-3.5 w-3.5" /> {lite ? "Lite on" : "Lite"}
+          </Button>
+        )}
+        {room.enable_qa && (
+          <Button size="sm" variant={qaOpen ? "secondary" : "outline"} className="h-8 gap-1" onClick={() => setQaOpen((o) => !o)}>
+            <MessageSquare className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Ask</span>
+          </Button>
+        )}
+        {room.nda_accepted && (
+          <Badge variant="outline" className="text-[10px] border-purple-500/40 text-purple-400 gap-1 hidden md:inline-flex">
+            <CheckCircle2 className="h-2.5 w-2.5" /> NDA Signed
+          </Badge>
+        )}
+      </div>
+    </div>
+  );
+
+  const qa = room.enable_qa && qaOpen && (
+    <aside className="w-full sm:w-[340px] shrink-0 border-l border-border/60 bg-card fixed sm:static inset-0 top-auto h-[70vh] sm:h-auto z-30 rounded-t-xl sm:rounded-none shadow-xl sm:shadow-none flex flex-col">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border/50">
+        <p className="text-sm font-semibold">Questions</p>
+        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setQaOpen(false)} aria-label="Close questions"><X className="h-4 w-4" /></Button>
+      </div>
+      <div className="flex-1 min-h-0"><QaPanel who={who} aiEnabled={room.enable_ai_qa} context={qaContext} onJump={onJump} /></div>
+    </aside>
+  );
+
+  if (openFile) {
+    return (
+      <div className="h-screen flex flex-col bg-muted/30">
+        {header}
+        <div className="flex-1 min-h-0 flex">
+          <div className="flex-1 min-w-0">
+            {tracker && <FileView key={openFile.id} who={who} file={openFile} room={room} tracker={tracker} jump={jump} lite={lite} mark={mark} onPage={setPage} />}
+          </div>
+          {qa}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="border-b border-border/60 bg-card/50 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-black">{room.startup_name || "Data Room"}</h1>
-            <p className="text-xs text-muted-foreground">{room.total_files} document{room.total_files !== 1 ? "s" : ""} available</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {room.nda_accepted && (
-              <Badge variant="outline" className="text-[10px] border-purple-500/40 text-purple-400 gap-1">
-                <CheckCircle2 className="h-2.5 w-2.5" /> NDA Signed
-              </Badge>
+    <div className="min-h-screen bg-background flex flex-col">
+      {header}
+      <div className="flex-1 flex min-h-0">
+        <div className="flex-1 min-w-0">
+          <div className="max-w-6xl mx-auto px-4 py-6 space-y-5">
+            {(room.branding?.welcome || room.branding?.description) && (
+              <Card className="p-4 text-sm space-y-1" style={accent ? { borderColor: `${accent}55` } : undefined}>
+                {room.branding.welcome && <p className="whitespace-pre-line">{room.branding.welcome}</p>}
+                {room.branding.description && <p className="text-muted-foreground whitespace-pre-line">{room.branding.description}</p>}
+              </Card>
             )}
-            <Badge variant="outline" className="text-[10px] gap-1"><Eye className="h-2.5 w-2.5" /> Confidential</Badge>
+
+            {room.updates.length > 0 && (
+              <div className="flex gap-1 border-b border-border/60">
+                {(["docs", "updates"] as Tab[]).map((t) => (
+                  <button key={t} onClick={() => setTab(t)}
+                    className={cn("px-3 py-2 text-sm font-medium border-b-2 -mb-px", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+                    style={tab === t && accent ? { borderColor: accent } : undefined}>
+                    {t === "docs" ? "Documents" : <span className="flex items-center gap-1"><Newspaper className="h-3.5 w-3.5" /> Updates ({room.updates.length})</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {tab === "updates" ? <Updates updates={room.updates} /> : (
+              <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-6">
+                {groups.length > 1 ? (
+                  <div className="space-y-1">
+                    <GroupButton active={group === "all"} onClick={() => setGroup("all")} icon={FolderOpen} label="All documents" count={room.files.length} />
+                    {groups.map((g) => (
+                      <GroupButton key={g} active={group === g} onClick={() => setGroup(g)}
+                        icon={room.kind === "room" ? FolderOpen : SECTIONS[g]?.icon ?? FolderOpen}
+                        label={groupLabel(g)} count={room.files.filter((f) => groupOf(f) === g).length} />
+                    ))}
+                  </div>
+                ) : <div className="hidden lg:block" />}
+
+                <div className="space-y-4">
+                  {featured.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
+                        <Star className="h-3 w-3 text-yellow-500" /> Start here
+                      </p>
+                      {featured.map((f) => <FileCard key={f.id} file={f} onOpen={() => open(f)} />)}
+                    </div>
+                  )}
+                  <div className="space-y-2">
+                    {featured.length > 0 && shown.length > featured.length && (
+                      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Everything else</p>
+                    )}
+                    {shown.filter((f) => !featured.includes(f)).map((f) => <FileCard key={f.id} file={f} onOpen={() => open(f)} />)}
+                  </div>
+                  {shown.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-16 text-center">
+                      <FolderOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                      <p className="text-muted-foreground">No documents here yet</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/50">
+            Shared securely with VenturePrep · All materials are confidential
           </div>
         </div>
+        {qa}
       </div>
-
-      <div className="max-w-5xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-6">
-          <div className="space-y-1">
-            <button
-              onClick={() => setActiveSection("all")}
-              className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors", activeSection === "all" ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}
-            >
-              <FolderOpen className="h-4 w-4" /> All Documents
-              <span className="ml-auto text-xs opacity-60">{room.files.length}</span>
-            </button>
-            {SECTIONS.filter(s => sectionKeys.includes(s.key)).map(s => (
-              <button
-                key={s.key}
-                onClick={() => setActiveSection(s.key)}
-                className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors", activeSection === s.key ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}
-              >
-                <s.icon className="h-4 w-4" /> {s.label}
-                <span className="ml-auto text-xs opacity-60">{room.files.filter(f => (f.section || "other") === s.key).length}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-4">
-            {activeSection === "all" && featuredFiles.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                  <Star className="h-3 w-3 text-yellow-500" /> Featured
-                </p>
-                {featuredFiles.map(card)}
-              </div>
-            )}
-            {(activeSection !== "all" || featuredFiles.length < filteredFiles.length) && (
-              <div className="space-y-2">
-                {activeSection === "all" && featuredFiles.length > 0 && (
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">All Documents</p>
-                )}
-                {filteredFiles.filter(f => activeSection !== "all" || !f.is_featured).map(card)}
-              </div>
-            )}
-            {filteredFiles.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <FolderOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
-                <p className="text-muted-foreground">No documents in this section</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/50">
-        Powered by VenturePrep · All materials are confidential
-      </div>
-
-      <DocumentViewer
-        token={token}
-        viewerToken={viewerToken}
-        file={openFile}
-        room={room}
-        onClose={() => setOpenFile(null)}
-      />
     </div>
+  );
+}
+
+function GroupButton({ active, onClick, icon: Icon, label, count }: {
+  active: boolean; onClick: () => void; icon: typeof FolderOpen; label: string; count: number;
+}) {
+  return (
+    <button onClick={onClick}
+      className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left",
+        active ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}>
+      <Icon className="h-4 w-4 shrink-0" /> <span className="truncate">{label}</span>
+      <span className="ml-auto text-xs opacity-60">{count}</span>
+    </button>
   );
 }
 
 function FileCard({ file, onOpen }: { file: RoomFile; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="w-full text-left flex items-start gap-3 p-4 rounded-xl border border-border/60 hover:border-primary/20 hover:bg-primary/[0.02] transition-colors group"
-    >
-      <div className="mt-0.5 flex-shrink-0">{fileIcon(file.file_type)}</div>
+    <button type="button" onClick={onOpen}
+      className="w-full text-left flex items-start gap-3 p-4 rounded-xl border border-border/60 hover:border-primary/20 hover:bg-primary/[0.02] transition-colors group">
+      <div className="mt-0.5 flex-shrink-0">{fileIcon(file)}</div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <p className="font-medium text-sm truncate">{file.display_name || file.filename}</p>
           {file.is_featured && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500 flex-shrink-0" />}
+          {file.version > 1 && <Badge variant="outline" className="text-[9px] px-1 py-0">v{file.version}</Badge>}
         </div>
-        {file.description && <p className="text-xs text-muted-foreground mt-0.5">{file.description}</p>}
-        <p className="text-[10px] text-muted-foreground/50 mt-1">{fmtBytes(file.file_size)}</p>
+        {file.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{file.description}</p>}
+        <p className="text-[10px] text-muted-foreground/60 mt-1">
+          {fileMeta(file)}{file.updated_at ? ` · updated ${new Date(file.updated_at).toLocaleDateString()}` : ""}
+        </p>
       </div>
       <Eye className="h-4 w-4 text-muted-foreground/40 group-hover:text-primary/60 transition-colors flex-shrink-0 mt-0.5" />
     </button>
   );
 }
 
-// ── Viewer: PDF / image / video / text inline; everything else download-if-allowed ──
+function Updates({ updates }: { updates: RoomUpdate[] }) {
+  return (
+    <div className="space-y-4 max-w-3xl">
+      {updates.map((u) => (
+        <Card key={u.id} className="p-5 space-y-3">
+          <div>
+            <p className="text-[11px] text-muted-foreground">{new Date(u.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</p>
+            <h3 className="text-lg font-bold">{u.title}</h3>
+          </div>
+          {u.kpis && u.kpis.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {u.kpis.map((k, i) => (
+                <div key={i} className="rounded-lg bg-muted/50 p-2.5">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{k.label}</p>
+                  <p className="text-base font-bold tabular-nums">{k.value}</p>
+                  {k.change && <p className="text-[11px] text-emerald-500">{k.change}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground whitespace-pre-line">{u.body}</p>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
-function DocumentViewer({ token, viewerToken, file, room, onClose }: {
-  token: string; viewerToken: string; file: RoomFile | null; room: Room; onClose: () => void;
+// ── Search across every page the link shows ──────────────────────────────────
+
+function SearchBox({ who, onJump }: { who: { token: string; vt: string }; onJump: (f: string, p: number) => void }) {
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setHits(null); return; }
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      setBusy(true);
+      dataroom.search(who, term)
+        .then((r) => { if (!cancelled) setHits(r.results); })
+        .catch(() => { if (!cancelled) setHits([]); })
+        .finally(() => { if (!cancelled) setBusy(false); });
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [q, who]);
+
+  return (
+    <div className="relative hidden sm:block">
+      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+      <Input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 200)}
+        placeholder="Search documents" className="h-8 w-44 md:w-60 pl-8 text-xs" />
+      {open && q.trim().length >= 2 && (
+        <div className="absolute right-0 top-10 w-80 max-h-96 overflow-y-auto rounded-lg border border-border bg-popover shadow-lg z-40">
+          {busy && !hits && <div className="p-3 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>}
+          {hits?.length === 0 && <p className="p-3 text-xs text-muted-foreground">Nothing found.</p>}
+          {hits?.map((h, i) => (
+            <button key={i} onMouseDown={(e) => e.preventDefault()} onClick={() => { onJump(h.file_id, h.page_no); setOpen(false); }}
+              className="w-full text-left px-3 py-2 hover:bg-muted/60 border-b border-border/40 last:border-0">
+              <p className="text-xs font-medium truncate">{h.title} <span className="text-muted-foreground font-normal">· p.{h.page_no}</span></p>
+              <p className="text-[11px] text-muted-foreground line-clamp-2">{h.snippet}</p>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── One document, shown the best way we can ──────────────────────────────────
+
+function FileView({ who, file, room, tracker, jump, lite, mark, onPage }: {
+  who: { token: string; vt: string }; file: RoomFile; room: Room; tracker: PageTracker;
+  jump: { page: number; seq: number } | null; lite: boolean; mark: string; onPage: (n: number) => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [embed, setEmbed] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const rich = file.preview === "pages" || file.preview === "sheet";
 
   useEffect(() => {
-    setUrl(null); setText(null); setMsg(null);
-    if (!file) return;
+    setUrl(null); setEmbed(null); setText(null); setMsg(null);
+    if (rich) return;
     if (!file.preview) {
       setMsg(room.allow_download
         ? "This file type can't be previewed in the browser yet. You can download it."
         : "This file type can't be previewed in the browser yet, and the founder hasn't allowed downloads. Ask the founder for a PDF version.");
       return;
     }
+    tracker.setActive(file.id, file.version, 1);
     let cancelled = false;
     setLoading(true);
-    dataroom.file(token, viewerToken, file.id)
-      .then(async ({ url: u, preview }) => {
+    dataroom.file(who.token, who.vt, file.id)
+      .then(async ({ url: u, preview, embed_url }) => {
         if (cancelled) return;
         if (preview === "text") {
           const t = await fetch(u).then(r => r.text()).catch(() => null);
           if (!cancelled) setText(t ?? "Couldn't load this text file.");
         } else {
           setUrl(u);
+          setEmbed(embed_url ?? null);
         }
       })
       .catch(e => { if (!cancelled) setMsg(e instanceof RoomError ? e.message : "Couldn't open this document."); })
       .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [file, token, viewerToken, room.allow_download]);
+    return () => { cancelled = true; tracker.clearActive(); };
+  }, [file, who, room.allow_download, rich, tracker]);
 
   const download = async () => {
-    if (!file) return;
     setDownloading(true);
     try {
-      const { url: u } = await dataroom.file(token, viewerToken, file.id, true);
+      const { url: u } = await dataroom.file(who.token, who.vt, file.id, true);
       window.location.href = u;
     } catch (e) {
       setMsg(e instanceof RoomError ? e.message : "Download failed.");
@@ -406,61 +633,60 @@ function DocumentViewer({ token, viewerToken, file, room, onClose }: {
     }
   };
 
-  const mark = [room.viewer.email || room.viewer.name, room.startup_name, "Confidential"].filter(Boolean).join(" · ");
+  const videoPlayed = useRef(false);
 
   return (
-    <Dialog open={!!file} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-5xl w-[96vw] h-[90vh] flex flex-col p-0 gap-0 [&>button]:hidden">
-        <DialogHeader className="flex-row items-center justify-between space-y-0 px-4 py-3 border-b">
-          <div className="min-w-0">
-            <DialogTitle className="text-sm truncate">{file?.display_name || file?.filename}</DialogTitle>
-            <DialogDescription className="text-xs">{file ? fmtBytes(file.file_size) : ""}</DialogDescription>
-          </div>
-          <div className="flex items-center gap-1">
-            {room.allow_download && (
-              <Button size="sm" variant="outline" onClick={download} disabled={downloading}>
-                {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Download className="h-3.5 w-3.5 mr-1" />} Download
-              </Button>
-            )}
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></Button>
-          </div>
-        </DialogHeader>
-        <div className="relative flex-1 min-h-0 bg-muted/30 overflow-hidden" onContextMenu={e => e.preventDefault()}>
-          {loading && <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
-          {msg && !loading && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-6">
-              <FileText className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground max-w-sm">{msg}</p>
-            </div>
-          )}
-          {url && file?.preview === "pdf" && (
-            <iframe title={file.display_name} src={`${url}#toolbar=${room.allow_download ? 1 : 0}&navpanes=0`} className="w-full h-full border-0" />
-          )}
-          {url && file?.preview === "image" && (
-            <div className="w-full h-full overflow-auto flex items-center justify-center p-4">
-              <img src={url} alt={file.display_name} className="max-w-full max-h-full object-contain select-none" draggable={false} />
-            </div>
-          )}
-          {url && file?.preview === "video" && (
-            <div className="w-full h-full flex items-center justify-center bg-black">
-              <video src={url} controls playsInline preload="metadata" className="max-w-full max-h-full"
-                controlsList={room.allow_download ? undefined : "nodownload"} />
-            </div>
-          )}
-          {text !== null && (
-            <pre className="w-full h-full overflow-auto p-6 text-sm whitespace-pre-wrap font-mono">{text}</pre>
-          )}
-          {(url || text !== null) && file?.preview !== "video" && (
-            <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden select-none">
-              <div className="absolute inset-[-50%] flex flex-wrap content-center gap-x-24 gap-y-20 rotate-[-30deg] opacity-[0.07]">
-                {Array.from({ length: 40 }).map((_, i) => (
-                  <span key={i} className="text-sm font-semibold whitespace-nowrap">{mark}</span>
-                ))}
-              </div>
-            </div>
-          )}
+    <div className="relative h-full flex flex-col">
+      {room.allow_download && file.kind !== "link" && (
+        <div className="absolute right-3 top-3 z-10">
+          <Button size="sm" variant="outline" className="bg-background/90" onClick={download} disabled={downloading}>
+            {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Download className="h-3.5 w-3.5 mr-1" />} Download
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+      <div className="relative flex-1 min-h-0 overflow-hidden" onContextMenu={e => e.preventDefault()}>
+        {file.preview === "pages" && <PageViewer who={who} file={file} tracker={tracker} jumpTo={jump} lite={lite} mark={mark} onPageChange={onPage} />}
+        {file.preview === "sheet" && <SheetViewer who={who} file={file} tracker={tracker} mark={mark} />}
+
+        {loading && <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
+        {msg && !loading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-6">
+            <FileText className="h-10 w-10 text-muted-foreground/40" />
+            <p className="text-sm text-muted-foreground max-w-sm">{msg}</p>
+          </div>
+        )}
+        {url && file.preview === "pdf" && (
+          <iframe title={file.display_name} src={`${url}#toolbar=${room.allow_download ? 1 : 0}&navpanes=0`} className="w-full h-full border-0" />
+        )}
+        {url && file.preview === "image" && (
+          <div className="w-full h-full overflow-auto flex items-center justify-center p-4">
+            <img src={url} alt={file.display_name} className="max-w-full max-h-full object-contain select-none" draggable={false} />
+          </div>
+        )}
+        {url && file.preview === "video" && (
+          <div className="w-full h-full flex items-center justify-center bg-black">
+            <video src={url} controls playsInline preload="metadata" className="max-w-full max-h-full"
+              controlsList={room.allow_download ? undefined : "nodownload"}
+              onPlay={() => { if (!videoPlayed.current) { videoPlayed.current = true; dataroom.event(who, "video_play", file.id); } }} />
+          </div>
+        )}
+        {url && file.preview === "link" && (embed ? (
+          <iframe title={file.display_name} src={embed} className="w-full h-full border-0 bg-black"
+            allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center gap-3 text-center px-6">
+            <Link2 className="h-10 w-10 text-muted-foreground/50" />
+            <p className="text-sm text-muted-foreground max-w-sm">{file.description || "The founder shared a link to an outside page."}</p>
+            <Button asChild onClick={() => dataroom.event(who, "link_open", file.id)}>
+              <a href={url} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink className="h-4 w-4 mr-2" /> Open {fileMeta(file)}</a>
+            </Button>
+          </div>
+        ))}
+        {text !== null && (
+          <pre className="w-full h-full overflow-auto p-6 text-sm whitespace-pre-wrap font-mono bg-card">{text}</pre>
+        )}
+        {(url || text !== null) && (file.preview === "pdf" || file.preview === "image" || file.preview === "text") && <Watermark mark={mark} dense />}
+      </div>
+    </div>
   );
 }
