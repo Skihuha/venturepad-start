@@ -85,6 +85,33 @@ These are real defects in the current code, ordered by severity.
 
 Known limits until Phase 1: Office files (PPTX/DOCX/XLSX) can't be previewed in the browser, so investors see "ask for a PDF" unless downloads are on; the browser's PDF viewer can still save a PDF even when downloads are off (Phase 1 page images fix this); time spent is per visit, not per page.
 
+### 2.2 Phases 1–4: what was built (2026-12-05)
+
+The build follows the Supabase-first architecture in §0.2, not the Celery/Python pipeline in §5 and §8. There is no conversion server: **pages are rendered in the founder's browser** at upload time (pdf.js → WebP, 1600 px and 640 px, plus each page's text), and spreadsheets are parsed in the browser into JSON. This keeps hosting light (decision §0.1) and costs nothing per upload.
+
+| Area | What it does | Where |
+|---|---|---|
+| Database | Documents get `kind`, versions, rendered pages (with full-text search), sheets, links; data rooms with items, folders and checklist slots; per-page reading time (`dataroom_track`, batched); email codes; questions + answer bank; AI insights; investor updates; FX cache. Owner-only RLS everywhere; a trigger stops a link pointing at someone else's file, room or CRM entry | `supabase/migrations/20261205100000_dataroom_platform.sql` |
+| In-browser processing | PDF → page images + text; XLSX/CSV → sheet JSON; SHA-256 duplicate check; PPTX/DOCX marked "download only — upload as PDF" | `frontend/src/lib/vault-processing.ts` |
+| Investor viewer | Page-by-page reader (signed batches of 12, fetched just ahead; **Lite mode** for slow data), founder voice notes under pages, sheets with a **currency converter** (USD, EUR, GBP + 13 African currencies), Loom/YouTube/Vimeo embeds, search across every page, **Ask** with cited answers, updates tab, room branding, optional emailed 6-digit code. Runs outside the founder app shell | `frontend/src/pages/DataRoomViewPage.tsx`, `frontend/src/components/dataroom/*`, `frontend/src/lib/dataroom.ts` |
+| Investor backend | `dataroom` Edge Function: gates, page/sheet/file URLs, tracking, search, AI Q&A (cites only pages it was given; answer bank first), founder notifications (opened, forwarded, downloaded, question), forward detection, CRM autopilot (`lead` → `outreach`) | `supabase/functions/dataroom/index.ts`, `_shared/dataroom-core.ts` (+ tests) |
+| Founder vault | Share-first home ("Send my deck" / "Open a data room"), deck wizard with optional pre-flight, uploads with progress, links, Deck Master import, versions, per-page voice notes, data room builder with stage checklists (incl. CAC/BRS/CIPC registry, tax clearance, licences, data protection), branding, investor updates, links with heat score + page chart + drop-off, questions inbox + answer bank, Startup Identity | `frontend/src/pages/ProjectKnowledgePage.tsx`, `frontend/src/components/vault/*`, `frontend/src/lib/vault-api.ts` |
+| Founder AI | `dataroom-intel` Edge Function: pre-flight (reuses the Deck Master review when the deck came from there), **consistency audit** across documents, **shadow investor** read (CRM investor or archetype), **practice questions from real reading**, version change summary + email to earlier readers (12 h limit), publish/email updates, identity extraction. 30 AI runs per founder per hour; Groq chain set by `DATAROOM_INTEL_CHAIN` | `supabase/functions/dataroom-intel/index.ts` |
+
+**Settings to set before go-live**
+
+- `EMAIL_FROM` on the Edge Functions must be an address on a domain verified in Resend. Until then the sandbox sender only delivers to the Resend account owner, so **email codes, founder alerts, change pushes and update emails won't reach anyone else**. Leave "Verify it with a code" off until this is set.
+- `DATAROOM_VIEWER_SECRET` (optional): signs viewer tokens. Without it the function derives a key from the service-role key.
+- `DATAROOM_QA_CHAIN` / `DATAROOM_INTEL_CHAIN` (optional): override the AI model chains.
+
+**Known limits**
+
+- PPTX/DOCX/ODP are download-only (no conversion server). The app asks founders to upload a PDF instead.
+- Rendering happens in the founder's browser: a 150-page cap per document, and the tab must stay open while pages are prepared ("Prepare again" retries).
+- Videos up to 100 MB play from storage; longer ones should be Loom/YouTube links. No transcoding.
+- Watermarks and no-download deter casual copying; nothing stops a screenshot.
+- Deferred: verified metrics (Paystack/Mono, §7.11), custom domains, advisor review of the room (§7.12), plan gating by credits (§10).
+
 ---
 
 ## 3. Product design: intent-first, not storage-first
@@ -437,6 +464,6 @@ Gate by plan using the existing subscriptions/credits: Free gets 1 deck link at 
 2. ~~Video hosting~~ → decided: light, no transcoding.
 3. ~~Malware scanning~~ → decided: light checks now, pluggable hook.
 4. ~~Viewer email default~~ → decided: founder's choice, off by default (§0.1).
-5. ~~Phase 0 timing~~ → decided: ship now; built (§2.1).
+5. ~~Phase 0 timing~~ → decided: ship now; built (§2.1). Phases 1–4 built too (§2.2).
 
 All five decisions are recorded in §0.1.
