@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams } from "react-router-dom";
 import {
   Zap, Award, Clock, DollarSign, TrendingUp, BarChart3,
@@ -305,7 +306,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
               </div>
             </div>
             <a
-              href={`/dataroom/${job.dataroom_token}`}
+              href={dataroomUrl(job.dataroom_token)}
               target="_blank"
               rel="noreferrer"
             >

@@ -2,6 +2,7 @@
 // Direct Supabase calls under row-level security (every table only returns the
 // signed-in founder's own rows). AI and anything privileged goes through the
 // `dataroom-intel` Edge Function.
+import { dataroomUrl } from "@/lib/auth-redirect";
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 import {
@@ -375,7 +376,8 @@ export async function updateShare(id: string, input: ShareInput): Promise<Share>
   return check(await db("dataroom_shares").update(shareRow(input)).eq("id", id).select(SHARE_COLS).single());
 }
 export async function deleteShare(id: string) { check(await db("dataroom_shares").delete().eq("id", id)); }
-export const shareUrl = (token: string) => `${window.location.origin}/dataroom/${token}`;
+// "/?d=<token>", not "/dataroom/<token>": the host answers deep links with "Not Found" (lib/auth-redirect.ts).
+export const shareUrl = (token: string) => dataroomUrl(token);
 
 // ── Activity ─────────────────────────────────────────────────────────────────
 export interface ViewEvent {

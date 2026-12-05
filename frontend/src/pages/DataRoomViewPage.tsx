@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
+import { appUrl, dataroomTokenFrom } from "@/lib/auth-redirect";
 import {
   Building2, FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye,
   Download, Shield, AlertCircle, BarChart2, Users, Globe, TrendingUp, Cpu, ShieldCheck,
@@ -70,7 +71,9 @@ function Centered({ children, accent }: { children: React.ReactNode; accent?: st
 type Phase = "loading" | "gate" | "room" | "error";
 
 export default function DataRoomViewPage() {
-  const { token = "" } = useParams<{ token: string }>();
+  const params = useParams<{ token: string }>();
+  const { search } = useLocation();
+  const token = params.token ?? dataroomTokenFrom(search) ?? "";
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
   const [gates, setGates] = useState<RoomGates | null>(null);
@@ -298,7 +301,7 @@ function GateForm({ token, gates, onEnter, onFatal }: {
           </Button>
           <p className="text-[10px] text-center text-muted-foreground leading-relaxed">
             The founder can see which pages you view and for how long{needsEmail ? ", and your email" : ""}. Nobody else can.{" "}
-            <a href="/dataroom-privacy" target="_blank" rel="noreferrer" className="underline">Privacy notice</a>
+            <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a>
           </p>
         </form>
       </Card>
@@ -498,7 +501,7 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
           </div>
           <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/60 space-y-1 px-4">
             <p>Shared securely with VenturePrep · All materials are confidential</p>
-            <p>The founder can see which pages you view and for how long. <a href="/dataroom-privacy" target="_blank" rel="noreferrer" className="underline">Privacy notice</a></p>
+            <p>The founder can see which pages you view and for how long. <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a></p>
           </div>
         </div>
         {qa}

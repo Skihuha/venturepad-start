@@ -2,7 +2,8 @@ import { cloudMe } from "@/lib/cloud-me";
 import { pythonApiBase } from "@/lib/backend-config";
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
+import { dataroomTokenFrom } from "@/lib/auth-redirect";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -50,6 +51,12 @@ const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflow
 const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
 const ProjectKnowledgePage = lazy(() => import("./pages/ProjectKnowledgePage"));
 const DataRoomViewPage = lazy(() => import("./pages/DataRoomViewPage"));
+
+/** "/?d=<token>" is an investor link (the host only serves "/" on a fresh load); otherwise the home page. */
+function HomeOrDataroom() {
+  const { search } = useLocation();
+  return dataroomTokenFrom(search) ? <DataRoomViewPage /> : <Index />;
+}
 const DataRoomPrivacyPage = lazy(() => import("./pages/DataRoomPrivacyPage"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage"));
 const SolutionsPage = lazy(() => import("./pages/SolutionsPage"));
@@ -360,7 +367,7 @@ const App = () => {
             {/* Public routes — no layout */}
             <Route path="/" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
-                <Index />
+                <HomeOrDataroom />
               </Suspense>
             } />
             <Route path="/events" element={

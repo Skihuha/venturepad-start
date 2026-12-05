@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams } from "react-router-dom";
 import {
   UserCheck, Star, Briefcase, Search, ArrowRight, Send,
@@ -288,7 +289,7 @@ function DataRoomJobPanel({ job, onUpdated }: { job: any; onUpdated: () => void 
         </div>
         <div className="flex items-center gap-2">
           {job.dataroom_token && (
-            <a href={`/dataroom/${job.dataroom_token}`} target="_blank" rel="noreferrer">
+            <a href={dataroomUrl(job.dataroom_token)} target="_blank" rel="noreferrer">
               <Button size="sm" variant="outline" className="gap-1.5 text-xs">
                 <Eye className="h-3 w-3" /> Preview as Advisor
               </Button>

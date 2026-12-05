@@ -25,7 +25,7 @@
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
-import { baseHtml, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
+import { baseHtml, dataroomLink, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
 
@@ -394,7 +394,7 @@ async function viewersOf(admin: SupabaseClient, uid: string, opts: { fileId?: st
 async function sendAll(list: Array<{ email: string; name: string | null; token: string }>, make: (r: { name: string | null; url: string }) => { subject: string; html: string; text: string }) {
   let sent = 0;
   for (const r of list) {
-    try { await sendEmail(r.email, make({ name: r.name, url: `${siteUrl()}/dataroom/${r.token}` })); sent++; }
+    try { await sendEmail(r.email, make({ name: r.name, url: dataroomLink(r.token) })); sent++; }
     catch (e) { console.error("[dataroom-intel] email:", (e as Error).message); }
   }
   return sent;

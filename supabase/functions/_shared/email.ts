@@ -19,6 +19,15 @@ export function siteUrl(): string {
   return (Deno.env.get("SITE_URL") || "https://venture-prep-start.lovable.app").replace(/\/$/, "");
 }
 
+// The published host answers deep links on a fresh load with "Not Found", so links in
+// emails point at the home page and the app moves itself (frontend lib/auth-redirect.ts).
+export function appLink(path: string): string {
+  return `${siteUrl()}/?to=${encodeURIComponent(path)}`;
+}
+export function dataroomLink(token: string): string {
+  return `${siteUrl()}/?d=${encodeURIComponent(token)}`;
+}
+
 function fromHeader(): string {
   const email = Deno.env.get("EMAIL_FROM") || SANDBOX_FROM;
   if (email === SANDBOX_FROM) return `VenturePrep <${SANDBOX_FROM}>`;
@@ -66,7 +75,7 @@ export function welcomeEmail(firstName: string, role = "founder"): RenderedEmail
   };
   const [headline, tagline] = roleCopy[role] ?? roleCopy.founder;
   const name = escapeHtml(firstName || "there");
-  const dashboard = `${siteUrl()}/${role === "advisor" ? "advisor/dashboard" : role === "investor" ? "investor/dashboard" : "dashboard"}`;
+  const dashboard = appLink(`/${role === "advisor" ? "advisor/dashboard" : role === "investor" ? "investor/dashboard" : "dashboard"}`);
   const html = baseHtml(`
     <h2 style="margin:0 0 6px;font-size:26px;font-weight:700;color:${BRAND_BLACK};font-family:Georgia,serif;">Hi ${name}, welcome aboard.</h2>
     <p style="margin:0 0 4px;font-size:13px;color:${BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;letter-spacing:0.05em;">— Vee, VenturePrep</p>

@@ -26,7 +26,7 @@
 // password or switching on the NDA cuts existing viewers off immediately.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
-import { baseHtml, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
+import { appLink, baseHtml, dataroomLink, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
 import {
   BOT_UA, EMAIL_RE, emailAllowed, emailDomain, classifyViewer, previewKind, embedUrl, orQuery, snippet,
   rankBank, parseAiAnswer, FX_CURRENCIES,
@@ -344,8 +344,8 @@ async function notifyFounder(admin: SupabaseClient, share: Share, n: {
       subject: n.title,
       html: baseHtml(`<h2 style="font-family:Arial,sans-serif;font-size:20px;margin:0 0 12px;">${escapeHtml(n.title)}</h2>
         <p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">${escapeHtml(n.message)}</p>
-        <p style="margin-top:24px;"><a href="${siteUrl()}${link}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">See activity</a></p>`, n.message),
-      text: `${n.title}\n\n${n.message}\n\n${siteUrl()}${link}`,
+        <p style="margin-top:24px;"><a href="${appLink(link)}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">See activity</a></p>`, n.message),
+      text: `${n.title}\n\n${n.message}\n\n${appLink(link)}`,
     });
     if (row?.id) await admin.from("notifications").update({ email_sent: true }).eq("id", row.id);
   } catch (e) {
@@ -903,7 +903,7 @@ async function invite(admin: SupabaseClient, body: Body) {
     if (error) throw error;
     token = child.token as string;
   }
-  const url = `${siteUrl()}/dataroom/${token}`;
+  const url = dataroomLink(token);
   const startup = await startupName(admin, share.user_id);
   const what = startup ? `${startup}'s ${share.room_id ? "data room" : "deck"}` : `a ${share.room_id ? "data room" : "deck"}`;
   let emailed = false;

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dataroom, RoomError, type Room } from "@/lib/dataroom";
 import { RevenueBars } from "./RevenueBars";
+import { appUrl } from "@/lib/auth-redirect";
 
 const ROUND_LABELS: Array<[keyof NonNullable<Room["round"]>, string]> = [
   ["amount", "Raising"], ["instrument", "Instrument"], ["valuation", "Valuation / cap"], ["min_ticket", "Minimum ticket"],
@@ -100,7 +101,7 @@ export function TrackingNotice({ token }: { token: string }) {
   return (
     <div role="status" className="fixed bottom-3 left-3 right-3 sm:right-auto sm:max-w-sm z-40 rounded-lg border border-border bg-card/95 backdrop-blur shadow-lg p-3 text-xs flex items-start gap-2">
       <Eye className="h-4 w-4 shrink-0 mt-px text-muted-foreground" />
-      <p className="flex-1">The founder can see which pages you view and for how long. Nobody else can. <a href="/dataroom-privacy" target="_blank" rel="noreferrer" className="underline">Privacy notice</a></p>
+      <p className="flex-1">The founder can see which pages you view and for how long. Nobody else can. <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a></p>
       <button onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
     </div>
   );

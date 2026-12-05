@@ -28,3 +28,34 @@ describe("rerouteAuthCallback", () => {
     }
   });
 });
+
+import { appUrl, dataroomTokenFrom, dataroomUrl, rerouteDeepLink } from "@/lib/auth-redirect";
+
+describe("deep links through the home page", () => {
+  it("builds investor and app links on the home page", () => {
+    expect(dataroomUrl("abc123DEF_-x", "https://x.app")).toBe("https://x.app/?d=abc123DEF_-x");
+    expect(appUrl("/project?tab=activity&link=1", "https://x.app")).toBe("https://x.app/?to=%2Fproject%3Ftab%3Dactivity%26link%3D1");
+  });
+  it("reads a valid data room token only", () => {
+    expect(dataroomTokenFrom("?d=899ed1aa00112233445566778899aabb")).toBe("899ed1aa00112233445566778899aabb");
+    expect(dataroomTokenFrom("?d=<script>")).toBeNull();
+    expect(dataroomTokenFrom("?x=1")).toBeNull();
+  });
+  it("moves /?to=/path to the path, keeping its query and other params", () => {
+    const { loc, hist, calls } = fake("https://x.app/?to=%2Fproject%3Ftab%3Dactivity%26link%3D1&utm=mail");
+    expect(rerouteDeepLink(loc, hist)).toBe(true);
+    expect(calls).toEqual(["/project?tab=activity&link=1&utm=mail"]);
+  });
+  it("never leaves the site", () => {
+    for (const to of ["//evil.com/x", "https://evil.com", "/\\evil.com", "javascript:alert(1)", "dashboard"]) {
+      const { loc, hist, calls } = fake(`https://x.app/?to=${encodeURIComponent(to)}`);
+      rerouteDeepLink(loc, hist);
+      for (const c of calls) expect(c.startsWith("/") && !c.startsWith("//") && !c.startsWith("/\\")).toBe(true);
+    }
+  });
+  it("leaves other URLs alone", () => {
+    const { loc, hist, calls } = fake("https://x.app/dashboard?to=/x");
+    expect(rerouteDeepLink(loc, hist)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+});

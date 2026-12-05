@@ -1270,7 +1270,7 @@ async def share_vault_with_advisor(
 
     return {
         "dataroom_token": token,
-        "dataroom_url": f"/dataroom/{token}",
+        "dataroom_url": f"/?d={token}",  # the host only serves "/" on a fresh load
         "files_shared": len(vault_files),
     }
 

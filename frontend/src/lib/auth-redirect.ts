@@ -21,3 +21,40 @@ export function rerouteAuthCallback(loc: Location = window.location, hist: Histo
   hist.replaceState(hist.state, "", `/auth/callback${rest ? `?${rest}` : ""}${loc.hash}`);
   return true;
 }
+
+// ── Deep links that survive the host ─────────────────────────────────────────
+// Same host limitation: any path other than "/" answers "Not Found" on a fresh page
+// load. Links that leave the app (investor links, emails, new tabs) therefore point
+// at the home page:
+//   /?d=<token>        investor data room link; rendered at "/" so a reload works too
+//   /?to=/some/path    any other page; moved to that path before the router mounts
+export const DATAROOM_PARAM = "d";
+export const GO_PARAM = "to";
+const TOKEN_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
+export function dataroomUrl(token: string, origin = window.location.origin): string {
+  return `${origin}/?${DATAROOM_PARAM}=${encodeURIComponent(token)}`;
+}
+export function appUrl(path: string, origin = window.location.origin): string {
+  return `${origin}/?${GO_PARAM}=${encodeURIComponent(path)}`;
+}
+/** The data room token in "/?d=<token>", or null. */
+export function dataroomTokenFrom(search: string): string | null {
+  const t = new URLSearchParams(search).get(DATAROOM_PARAM);
+  return t && TOKEN_RE.test(t) ? t : null;
+}
+
+/** Call once before rendering the app. Moves "/?to=/path" to "/path". Returns true if it rewrote the URL. */
+export function rerouteDeepLink(loc: Location = window.location, hist: History = window.history): boolean {
+  if (loc.pathname !== "/") return false;
+  const params = new URLSearchParams(loc.search);
+  const to = params.get(GO_PARAM);
+  // Same-origin paths only: "/x", never "//evil.com" or "/\\evil.com".
+  if (!to || !to.startsWith("/") || to.startsWith("//") || to.startsWith("/\\")) return false;
+  params.delete(GO_PARAM);
+  const target = new URL(to, "https://app.invalid");
+  if (target.origin !== "https://app.invalid") return false;
+  for (const [k, v] of params) target.searchParams.append(k, v);
+  hist.replaceState(hist.state, "", `${target.pathname}${target.search}${loc.hash || target.hash}`);
+  return true;
+}
