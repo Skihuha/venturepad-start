@@ -162,8 +162,6 @@ function AppRoutes() {
         <Route path="/referrals" element={<ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute>} />
         <Route path="/insights" element={<ProtectedRoute><AdvisorInsightsPage /></ProtectedRoute>} />
         <Route path="/portal" element={<ProtectedRoute><CohortDashboardPage /></ProtectedRoute>} />
-        {/* Public data room — no auth required */}
-        <Route path="/dataroom/:token" element={<DataRoomViewPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
@@ -444,6 +442,14 @@ const App = () => {
                   <CompleteInvestorApplicationPage />
                 </Suspense>
               </ProtectedRoute>
+            } />
+
+            {/* Investor view of a shared deck / data room: public, and no app chrome
+                (investors must never see the founder's navigation, chat or account menu). */}
+            <Route path="/dataroom/:token" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <DataRoomViewPage />
+              </Suspense>
             } />
 
             {/* App routes — with sidebar layout */}

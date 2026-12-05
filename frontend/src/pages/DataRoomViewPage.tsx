@@ -327,10 +327,13 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
     setTab("docs");
     setOpenId(fileId);
     setJump({ page: p, seq: Date.now() });
+    if (window.matchMedia("(max-width: 639px)").matches) setQaOpen(false);
   }, [room.files]);
 
-  const open = (f: RoomFile) => { setOpenId(f.id); setJump(null); setPage(null); };
-  const close = () => { setOpenId(null); setPage(null); };
+  // On phones the questions panel is a bottom sheet over the content: get it out of the way when moving around.
+  const smallScreen = () => window.matchMedia("(max-width: 639px)").matches;
+  const open = (f: RoomFile) => { setOpenId(f.id); setJump(null); setPage(null); if (smallScreen()) setQaOpen(false); };
+  const close = () => { setOpenId(null); setPage(null); if (smallScreen()) setQaOpen(false); };
 
   const qaContext: QaContext | null = openFile
     ? { file_id: openFile.id, page_no: openFile.preview === "pages" ? page : null, title: openFile.display_name || openFile.filename }
