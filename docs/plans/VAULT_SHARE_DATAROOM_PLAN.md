@@ -1,6 +1,6 @@
 # Vault → Share & Data Room — Architecture Plan
 
-Status: **Proposal, no code written yet**
+Status: **Approved 2026-12-05. Phase 0 (hardening) built — see §2.1**
 Date: 2026-12-05
 Scope: frontend, backend, data model, file pipeline, scale & security, and features that go beyond Papermark.
 
@@ -12,6 +12,28 @@ Scope: frontend, backend, data model, file pipeline, scale & security, and featu
 - **The vault stops being "upload everything".** It opens on two jobs: **"Share your deck"** (one document, one link, done in about 60 seconds) and **"Build your data room"** (a structured room with a checklist for the founder's stage). Any other upload is a side effect of those two jobs.
 - **Fix Phase 0 before adding features.** Today's data room has security and correctness bugs (section 2) that would hurt us at 100 users.
 - **Our edge over Papermark is what happens around the link.** We already know the founder (DNA), the deck (Deck Master), the investors (investor DB + CRM) and how they pitch (Simulation). The data room should **feed those systems and be fed by them**. Papermark can't do that because it only sees files.
+
+---
+
+## 0.1 Decisions (2026-12-05)
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Build vs embed Papermark | **Build our own, completely.** No Papermark code (AGPL). |
+| 2 | Video hosting | **Keep it light.** MP4/WebM/MOV up to 100 MB, played as uploaded through a signed URL in the browser's own player. No transcoding, no paid video service. Long videos: share a YouTube/Loom link. Revisit only if usage demands it. |
+| 3 | Email from investors | **The founder chooses per link, off by default** (like Papermark's "collect email" switch). Many investors don't want to leave an email to be tracked or chased. Email *verification* (OTP) becomes a second, optional switch in Phase 1. |
+| 4 | Virus scanning | **No heavy scanner now** (ClamAV needs ~1 GB RAM). Light defences instead: strict type allowlist on the storage bucket, no HTML/SVG/executables, files served from the storage domain (not ours) through 5-minute signed URLs, downloads off by default. Phase 1 adds cheap content checks (real file signature, macro-enabled Office files, PDFs with embedded JavaScript/launch actions) inside the processing job, behind a `scan_file()` hook so a hosted scanning API can be plugged in later if needed. |
+| 5 | Phase 0 | **Ship now.** |
+
+## 0.2 Correction: where the vault actually runs
+
+The first draft of this plan assumed the vault ran on the Python API (FastAPI + Celery). Checking the live system showed otherwise:
+
+- The app reads and writes the vault **directly in Supabase** (`frontend/src/lib/cloud-routes.ts`): tables `vault_files`, `dataroom_shares`, `dataroom_views`, protected by row-level security, files in the **private** `vault` bucket. Uploads already go **straight from the browser to storage**, so the "uploads pass through API memory" risk does not apply to the vault.
+- The investor page (`/dataroom/:token`) still called the **Python API**, which reads a *different* table (`data_room_shares`). **Every link a founder created would have shown "not found" to the investor.** No founder had used it yet (0 files, 0 links across 56 users on 2026-12-05).
+- The Python API's own bucket `ventureprep-uploads` was **public** and held 2 founders' deck PDFs and 16 slide thumbnails.
+
+**So the target architecture is Supabase-first:** Postgres tables + row-level security for the founder side, Supabase Edge Functions for investor-facing and privileged logic, Supabase Storage for files. The Python API/Celery is used only where Python is genuinely needed: document conversion and page rendering (LibreOffice, PyMuPDF, OCR) in Phase 1, triggered from a processing queue. Sections 4–8 below describe *what* to build; read "FastAPI router" as "Edge Function" and "Celery job" as "processing worker" wherever they appear, and keep the existing table names (`vault_files`, `dataroom_shares`, `dataroom_views`) rather than the renamed ones.
 
 ---
 
@@ -49,6 +71,20 @@ These are real defects in the current code, ordered by severity.
 7. **Schema changes happen through startup ALTERs.** We are about to add ~10 tables. Move to **Alembic** first, or this becomes unmanageable and risky to deploy.
 8. **Each DB round trip costs 1.7–1.8 s** (noted in `list_vault_files`). Per-page analytics written one row per request would overwhelm the DB. Section 6 covers the fix.
 
+### 2.1 Phase 0: what was built (2026-12-05)
+
+| Fix | Where |
+|---|---|
+| `ventureprep-uploads` bucket made private (nothing used its public URLs); Python creates it private in new environments | `supabase/migrations/20261205090000_dataroom_hardening.sql`, `backend/app/services/storage_service.py` |
+| `vault` bucket: 100 MB limit and a file-type allowlist (PDF, Office/OpenDocument, CSV/TXT/MD, images, MP4/WebM/MOV); the app checks the same list before uploading and gives a clear message | migration, `cloud-routes.ts` |
+| New `dataroom` Edge Function: the only way investors reach anything. Checks link active/expiry, **email (if the founder asked)**, **password (bcrypt, 8 wrong tries per 15 min per IP)**, **NDA signed per viewer** (name, email if given, IP, user agent, exact text, time), then issues a 12-hour signed viewer token. Turning a link off, letting it expire, changing its password or switching on the NDA cuts existing viewers off immediately | `supabase/functions/dataroom/index.ts` |
+| Investors can now **open documents**: PDF, images, video and text inline, behind 5-minute signed URLs (1 hour for video so seeking works); a light watermark with the viewer's email/name; download only when the founder allowed it | `frontend/src/pages/DataRoomViewPage.tsx`, `frontend/src/lib/dataroom.ts` |
+| **Real view counts**: one visit = one view (no more counting NDA accepts and file clicks); link-preview bots (WhatsApp, LinkedIn, Slack, Telegram, Google…) never count; time spent recorded when the tab closes | Edge Function + migration (`dataroom_count_visit`) |
+| Founder's link settings: **Ask for their email (off by default)**, Require an NDA, Allow downloads (off by default), Password, Expiry. The password is hashed by the database on write and never read back | `ProjectKnowledgePage.tsx`, `cloud-routes.ts`, migration trigger |
+| Broken Python public endpoints removed (they read the wrong table) | `backend/app/routers/vault.py` |
+
+Known limits until Phase 1: Office files (PPTX/DOCX/XLSX) can't be previewed in the browser, so investors see "ask for a PDF" unless downloads are on; the browser's PDF viewer can still save a PDF even when downloads are off (Phase 1 page images fix this); time spent is per visit, not per page.
+
 ---
 
 ## 3. Product design: intent-first, not storage-first
@@ -70,7 +106,7 @@ These are real defects in the current code, ordered by severity.
 **"Share your deck" flow (3 steps):**
 1. **Pick the source:** use the last deck from Deck Master (already analysed), upload a new one, or "use the deck I built in Deck Build".
 2. **Run the pre-flight check** (unique to us, section 7.1): the deck's score, its top 3 weaknesses, and "fix now or share anyway".
-3. **Choose the recipient:** pick from the CRM, the investor DB, or type an email. Set protections (email verification on by default, download off by default, expiry) and get the link, a WhatsApp share button and an email-draft button.
+3. **Choose the recipient:** pick from the CRM, the investor DB, or type an email. Set protections (ask for email — founder's choice, off by default; verify email — optional; download off by default; expiry) and get the link, a WhatsApp share button and an email-draft button.
 
 **"Build your data room" flow:**
 - Generate a **stage-aware checklist** with African-market items: CAC / company registry certificate, tax clearance, regulatory licences (CBN, CMA, CBK, FSCA), NDPR / Kenya DPA / POPIA posture, cap table, SHA, financial model, management accounts, customer contracts, IP assignments.
@@ -83,7 +119,7 @@ These are real defects in the current code, ordered by severity.
 - Public route `/v/:slug` (keep `/dataroom/:token` as a redirect). Ship it as a **separate, lightweight bundle** without AppLayout, the stores or the tour. Target under 120 KB JS so it loads fast on mobile data.
 - **Document viewer:** server-rendered page images with an optional text layer. Swipe on mobile, keys on desktop, thumbnail rail, per-page timing.
 - **Data room view:** folder tree, search across all text in the room, "recently updated" badges, Q&A side panel.
-- **Gates, applied in this order:** email OTP or magic link → password → NDA (per viewer, timestamped, IP and typed name captured, PDF certificate stored).
+- **Gates, each one the founder's choice, applied in this order:** email (optional; verification by OTP is a further optional switch) → password → NDA (per viewer, timestamped, IP and typed name captured, PDF certificate stored). With no gates on, the investor goes straight in.
 - **Dynamic watermark:** a CSS/canvas overlay with viewer email, time and IP on every page. Downloads get a **baked-in** watermark from a worker job.
 - **Download control:** per link, per folder and per document. When downloads are off the original file is never sent; only renders are.
 
@@ -213,12 +249,12 @@ Browser ◀─(5) SSE /documents/versions/{id}/events  (scanning → converting 
 | Stage | Tool | Notes |
 |---|---|---|
 | Sniff and validate | magic bytes + `python-magic` | Extend today's allowlist. Reject executables, macros (`vbaProject.bin` in OOXML), encrypted PDFs (ask for the password or reject) |
-| Malware scan | ClamAV sidecar (`clamd`) | Runs before anything is rendered or shared. Infected files are quarantined |
+| Safety checks | **Light (decided):** real file signature must match the extension; reject macro-enabled Office files and PDFs with JavaScript/launch actions; behind a `scan_file()` hook | A hosted scanning API can be plugged into the hook later; no ClamAV container |
 | Normalise to PDF | LibreOffice headless (`soffice --convert-to pdf`) for pptx/docx/odt/rtf/key* | One soffice per worker process, 120 s timeout, memory cap. *Keynote: ask the founder to export, or use CloudConvert as a paid fallback* |
 | Render pages | PyMuPDF (already installed) → **WebP** at 2 widths (640 px mobile, 1600 px desktop) + 200 px thumbnail | About 60–150 KB per page on mobile, roughly 10× smaller than shipping the PDF |
 | Text and OCR | PyMuPDF text; Tesseract OCR when a page has no text layer | Feeds search, AI Q&A and claim extraction |
 | Sheets | `openpyxl`/`pandas` → JSON per sheet (cell values, formats, merged cells), capped at 5k rows/sheet for viewing; render a PDF snapshot too | Viewer shows a read-only grid. **The raw xlsx with formulas is only downloadable if allowed** |
-| Video | ffmpeg → HLS 360p/720p + poster, or **Cloudflare Stream / Mux** (recommended, offloads compute and egress) | Track watch-time segments the same way as pages |
+| Video | **Light (decided):** keep the uploaded MP4/WebM/MOV (≤ 100 MB) and play it through a signed URL; optionally grab one poster frame. No transcoding | Track play/watch time from the player. Longer videos → YouTube/Loom link |
 | Audio | ffmpeg → AAC + waveform JSON; Deepgram transcript (already a dependency) | Used for founder voice notes on slides (section 7.6) |
 | Links (Notion/Drive/Loom/YouTube) | Store the URL, fetch an OG preview, optionally snapshot to PDF with Playwright | Mark as "external, tracking limited" |
 | Images | Pillow → WebP sizes, strip EXIF (GPS!) | |
@@ -397,8 +433,10 @@ Gate by plan using the existing subscriptions/credits: Free gets 1 deck link at 
 
 ## 12. Decisions needed from you
 
-1. **Build vs. embed Papermark.** I recommend we **build** (AGPL licence, single auth/billing/data model). Confirm.
-2. **Video hosting:** Cloudflare Stream / Mux (simple, paid per minute) vs. self-transcoding with ffmpeg on our workers (cheaper per unit, heavier ops). I recommend Stream/Mux.
-3. **Malware scanning:** run a ClamAV container on Render (~1 GB RAM) or use a paid scanning API?
-4. **Viewer email verification default:** on (more secure, slightly more friction for investors) or off with "require email" only? I recommend **on**.
-5. **Phase 0 timing:** the public bucket issue affects existing users today. I suggest shipping Phase 0 immediately, independently of the rest.
+1. ~~Build vs. embed~~ → decided: build our own.
+2. ~~Video hosting~~ → decided: light, no transcoding.
+3. ~~Malware scanning~~ → decided: light checks now, pluggable hook.
+4. ~~Viewer email default~~ → decided: founder's choice, off by default (§0.1).
+5. ~~Phase 0 timing~~ → decided: ship now; built (§2.1).
+
+All five decisions are recorded in §0.1.

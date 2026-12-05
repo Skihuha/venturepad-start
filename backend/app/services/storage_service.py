@@ -48,7 +48,11 @@ def _headers(content_type: str | None = None) -> dict:
 
 async def _ensure_bucket() -> None:
     """Create the bucket if it doesn't exist yet. Idempotent — a 400
-    "already exists" response is the expected steady state, not an error."""
+    "already exists" response is the expected steady state, not an error.
+
+    PRIVATE: it holds founders' pitch decks. Every reader here uses the
+    service-role key, so nothing needs public URLs (it used to be created
+    public; migration 20261205090000_dataroom_hardening closed it)."""
     global _bucket_ready
     if _bucket_ready:
         return
@@ -57,7 +61,7 @@ async def _ensure_bucket() -> None:
             await client.post(
                 f"{_STORAGE_BASE}/bucket",
                 headers=_headers("application/json"),
-                json={"id": BUCKET, "name": BUCKET, "public": True},
+                json={"id": BUCKET, "name": BUCKET, "public": False},
             )
         except Exception:
             pass  # network hiccup here just means upload_bytes will retry-fail loudly instead
@@ -125,8 +129,6 @@ async def delete_object(path: str) -> None:
             print(f"[STORAGE] delete error for {path}: {e}", flush=True)
 
 
-def public_url(path: str) -> str:
-    return f"{_STORAGE_BASE}/object/public/{BUCKET}/{path}"
 
 
 async def ensure_local_copy(local_path: str, storage_path: str) -> bool:

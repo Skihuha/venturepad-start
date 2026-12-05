@@ -28,3 +28,7 @@ verify_jwt = false
 # Checks the user's session itself (and accepts multipart voice uploads).
 [functions.sim-room]
 verify_jwt = false
+
+# Investor side of shared decks / data rooms: public links, checks each gate itself.
+[functions.dataroom]
+verify_jwt = false

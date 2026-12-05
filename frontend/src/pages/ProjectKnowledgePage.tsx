@@ -44,6 +44,9 @@ interface DataRoomShare {
   investor_email?: string;
   investor_firm?: string;
   requires_nda: boolean;
+  require_email: boolean;
+  allow_download: boolean;
+  has_password: boolean;
   is_active: boolean;
   expires_at?: string;
   total_views: number;
@@ -139,8 +142,8 @@ export default function FounderVaultPage() {
   // Share form state
   const [shareForm, setShareForm] = useState({
     label: "", investor_name: "", investor_email: "", investor_firm: "",
-    requires_nda: false, visible_sections: [] as string[], allowed_file_ids: [] as string[],
-    expires_at: "",
+    requires_nda: false, require_email: false, allow_download: false, password: "",
+    visible_sections: [] as string[], allowed_file_ids: [] as string[], expires_at: "",
   });
 
   // Identity / DNA state
@@ -198,8 +201,8 @@ export default function FounderVaultPage() {
       if (!uploaded.section || uploaded.section === "other") {
         setEditFile({ ...uploaded, section: "other" });
       }
-    } catch {
-      toast({ variant: "destructive", title: "Upload Failed" });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Upload Failed", description: (err as { detail?: string })?.detail });
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -270,13 +273,14 @@ export default function FounderVaultPage() {
     try {
       const payload: any = { ...shareForm };
       if (!payload.expires_at) delete payload.expires_at;
+      if (!payload.password) delete payload.password;
       const share = await apiClient.post<DataRoomShare>("/vault/dataroom/shares", payload);
       setShares(prev => [share, ...prev]);
       setShowShareModal(false);
-      setShareForm({ label: "", investor_name: "", investor_email: "", investor_firm: "", requires_nda: false, visible_sections: [], allowed_file_ids: [], expires_at: "" });
+      setShareForm({ label: "", investor_name: "", investor_email: "", investor_firm: "", requires_nda: false, require_email: false, allow_download: false, password: "", visible_sections: [], allowed_file_ids: [], expires_at: "" });
       toast({ title: "Data room link created" });
-    } catch {
-      toast({ variant: "destructive", title: "Failed to create link" });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Failed to create link", description: (err as { detail?: string })?.detail });
     } finally {
       setCreatingShare(false);
     }
@@ -412,7 +416,7 @@ export default function FounderVaultPage() {
                 )}
               </div>
               <div className="flex gap-2">
-                <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.csv,.txt,.xlsx,.xls,.doc,.docx,.pptx,.ppt,.png,.jpg,.jpeg" onChange={handleFileUpload} />
+                <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.pptx,.ppt,.docx,.doc,.odt,.odp,.xlsx,.xls,.ods,.csv,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov" onChange={handleFileUpload} />
                 <Button size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Upload className="h-4 w-4 mr-1" />}
                   Upload File
@@ -505,6 +509,9 @@ export default function FounderVaultPage() {
                             <Lock className="h-2.5 w-2.5 mr-1" /> NDA
                           </Badge>
                         )}
+                        {share.require_email && <Badge variant="outline" className="text-[10px] py-0">Email asked</Badge>}
+                        {share.has_password && <Badge variant="outline" className="text-[10px] py-0">Password</Badge>}
+                        <Badge variant="outline" className="text-[10px] py-0">{share.allow_download ? "Downloads on" : "View only"}</Badge>
                       </div>
                       <div className="flex items-center gap-4 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1"><Eye className="h-3 w-3" /> {share.total_views} view{share.total_views !== 1 ? "s" : ""}</span>
@@ -715,18 +722,39 @@ export default function FounderVaultPage() {
                 ))}
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="nda" checked={shareForm.requires_nda} onChange={e => setShareForm(f => ({ ...f, requires_nda: e.target.checked }))} />
-                <Label htmlFor="nda" className="cursor-pointer flex items-center gap-1"><Lock className="h-3 w-3" /> Require NDA</Label>
-              </div>
-              <div className="flex-1">
-                <Label className="text-xs text-muted-foreground">Expires (optional)</Label>
-                <Input type="date" value={shareForm.expires_at} onChange={e => setShareForm(f => ({ ...f, expires_at: e.target.value }))} className="h-8 text-sm" />
+            <div className="space-y-2.5 rounded-lg border border-border/60 p-3">
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">What investors see first</p>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={shareForm.require_email} onChange={e => setShareForm(f => ({ ...f, require_email: e.target.checked }))} />
+                <span>Ask for their email
+                  <span className="block text-xs text-muted-foreground">Off: anyone with the link opens it straight away. Some investors prefer not to leave an email.</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={shareForm.requires_nda} onChange={e => setShareForm(f => ({ ...f, requires_nda: e.target.checked }))} />
+                <span className="flex items-center gap-1"><Lock className="h-3 w-3" /> Require an NDA
+                  <span className="text-xs text-muted-foreground">(each viewer signs with their name)</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={shareForm.allow_download} onChange={e => setShareForm(f => ({ ...f, allow_download: e.target.checked }))} />
+                <span>Allow downloads
+                  <span className="block text-xs text-muted-foreground">Off: documents open in the browser only.</span>
+                </span>
+              </label>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Password (optional)</Label>
+                  <Input type="text" autoComplete="off" value={shareForm.password} onChange={e => setShareForm(f => ({ ...f, password: e.target.value }))} placeholder="At least 4 characters" className="h-8 text-sm" />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Expires (optional)</Label>
+                  <Input type="date" value={shareForm.expires_at} onChange={e => setShareForm(f => ({ ...f, expires_at: e.target.value }))} className="h-8 text-sm" />
+                </div>
               </div>
             </div>
             <div className="flex gap-2 pt-2">
-              <Button className="flex-1" onClick={handleCreateShare} disabled={creatingShare}>
+              <Button className="flex-1" onClick={handleCreateShare} disabled={creatingShare || (shareForm.password.length > 0 && shareForm.password.length < 4)}>
                 {creatingShare ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <LinkIcon className="h-4 w-4 mr-2" />}
                 Generate Link
               </Button>
