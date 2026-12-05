@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, CheckCircle2, Circle, FolderOpen, Loader2, Palette, Plus, Share2, Trash2, Upload,
-  X, Newspaper, Sparkles, Send, ShieldAlert,
+  X, Newspaper, Sparkles, Send, ShieldAlert, Banknote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,6 +24,7 @@ import { DocIcon, EmptyState, docTitle, errMsg, fmtDate } from "./common";
 import { UploadJobs, useUploader } from "./DocumentsPanel";
 import { InsightShell, ShadowTab, useInsight } from "./DocWorkspace";
 import { AuditView, type AuditData } from "./InsightViews";
+import { RoundPanel } from "./RoundPanel";
 
 export function RoomsPanel({ rooms, setRooms, docs, setDocs, onShare, openRoomId, setOpenRoomId }: {
   rooms: Room[];
@@ -109,7 +110,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
   const filled = new Set(present.map((i) => i.checklist_key).filter(Boolean) as string[]);
   const c = completeness(room.stage, filled);
 
-  const patchRoom = async (patch: Partial<Pick<Room, "name" | "stage" | "description" | "branding">>) => {
+  const patchRoom = async (patch: Partial<Pick<Room, "name" | "stage" | "description" | "branding" | "round" | "show_verified">>) => {
     try { onChanged(await updateRoom(room.id, patch)); } catch (e) { toast({ variant: "destructive", title: "Couldn't save", description: errMsg(e) }); }
   };
 
@@ -148,6 +149,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
       <Tabs defaultValue="contents">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="contents"><FolderOpen className="h-3.5 w-3.5 mr-1" /> Contents</TabsTrigger>
+          <TabsTrigger value="round"><Banknote className="h-3.5 w-3.5 mr-1" /> Round & proof</TabsTrigger>
           <TabsTrigger value="checks"><ShieldAlert className="h-3.5 w-3.5 mr-1" /> AI checks</TabsTrigger>
           <TabsTrigger value="updates"><Newspaper className="h-3.5 w-3.5 mr-1" /> Investor updates</TabsTrigger>
           <TabsTrigger value="brand"><Palette className="h-3.5 w-3.5 mr-1" /> Look & welcome</TabsTrigger>
@@ -156,6 +158,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
           {items === null ? <div className="py-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
             : <Contents room={room} items={present} docs={docs} setDocs={setDocs} reload={reload} />}
         </TabsContent>
+        <TabsContent value="round"><RoundPanel room={room} onSave={patchRoom} /></TabsContent>
         <TabsContent value="checks"><Checks room={room} docs={docs} items={present} /></TabsContent>
         <TabsContent value="updates"><Updates room={room} /></TabsContent>
         <TabsContent value="brand"><Brand room={room} onSave={patchRoom} /></TabsContent>
@@ -283,7 +286,7 @@ function ExtraRow({ room, item, doc, onRemove, reload }: { room: Room; item: Roo
 function Checks({ room, docs, items }: { room: Room; docs: VaultDoc[]; items: RoomItem[] }) {
   const audit = useInsight<AuditData>("audit", room.id);
   const names = Object.fromEntries(docs.map((d) => [d.id, docTitle(d)]));
-  const readable = items.filter((i) => { const d = docs.find((x) => x.id === i.file_id); return d && (d.kind === "pdf" || d.kind === "sheet") && d.render_status === "ready"; }).length;
+  const readable = items.filter((i) => { const d = docs.find((x) => x.id === i.file_id); return d && (d.kind === "pdf" || d.kind === "sheet" || d.page_count > 0) && d.render_status === "ready"; }).length;
   return (
     <div className="space-y-6 pt-2">
       <div className="space-y-2">

@@ -52,6 +52,7 @@ export interface HeatInput {
   downloads: number;
   questions: number;
   returnVisits: number;      // visits after the first
+  teamLinks?: number;        // colleagues the investor shared it with ("share with my team")
   now?: number;
 }
 export interface Heat { score: number; label: "Hot" | "Warm" | "Cool" | "Cold" | "Not opened"; reasons: string[] }
@@ -76,9 +77,10 @@ export function heatScore(h: HeatInput): Heat {
   if (minutes >= 5) reasons.push(`${Math.round(minutes)} minutes spent`);
   const back = h.returnVisits >= 3 ? 15 : h.returnVisits === 2 ? 11 : h.returnVisits === 1 ? 7 : 0;
   if (h.returnVisits >= 1) reasons.push(`Came back ${h.returnVisits} time${h.returnVisits > 1 ? "s" : ""}`);
-  const intent = Math.min(15, h.downloads * 6 + h.questions * 5);
+  const intent = Math.min(15, h.downloads * 6 + h.questions * 5 + (h.teamLinks ?? 0) * 8);
   if (h.downloads) reasons.push(`Downloaded ${h.downloads} file${h.downloads > 1 ? "s" : ""}`);
   if (h.questions) reasons.push(`Asked ${h.questions} question${h.questions > 1 ? "s" : ""}`);
+  if (h.teamLinks) reasons.push(`Shared it with ${h.teamLinks} colleague${h.teamLinks > 1 ? "s" : ""}`);
   const score = Math.min(100, recency + depth + time + back + intent);
   const label = score >= 65 ? "Hot" : score >= 40 ? "Warm" : score >= 20 ? "Cool" : "Cold";
   return { score, label, reasons };
@@ -90,4 +92,18 @@ export function fmtDuration(ms: number): string {
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ${s % 60}s`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+/** Same as pageStats, from rows already summed in the database (dataroom_page_stats). */
+export function pageStatsFromAgg(rows: Array<{ file_id: string; version: number; page_no: number; ms: number; viewers: number }>,
+  fileId: string, version: number, pageCount: number): PageStat[] {
+  const out: PageStat[] = Array.from({ length: pageCount }, (_, i) => ({ page_no: i + 1, ms: 0, viewers: 0, avgMs: 0 }));
+  for (const r of rows) {
+    if (r.file_id !== fileId || r.version !== version || r.page_no < 1 || r.page_no > pageCount) continue;
+    const s = out[r.page_no - 1];
+    s.ms += Number(r.ms);
+    s.viewers += r.viewers;
+  }
+  for (const s of out) s.avgMs = s.viewers ? Math.round(s.ms / s.viewers) : 0;
+  return out;
 }

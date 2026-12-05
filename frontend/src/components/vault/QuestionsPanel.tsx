@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  addToBank, answerQuestion, deleteBank, listBank, listQuestions, setQuestionStatus, updateBank,
+  addToBank, answerQuestion, approveDraft, deleteBank, listBank, listQuestions, setQuestionStatus, updateBank,
   type BankEntry, type Question, type Share, type VaultDoc,
 } from "@/lib/vault-api";
 import { EmptyState, docTitle, errMsg, timeAgo } from "./common";
@@ -21,12 +21,12 @@ export function QuestionsPanel({ shares, docs, focusShareId, onCount }: {
   const [view, setView] = useState<"inbox" | "bank">("inbox");
   const [list, setList] = useState<Question[] | null>(null);
   const [filter, setFilter] = useState<"open" | "all">("open");
-  const load = useCallback(() => listQuestions().then((q) => { setList(q); onCount?.(q.filter((x) => x.status === "open").length); }).catch(() => setList([])), [onCount]);
+  const load = useCallback(() => listQuestions().then((q) => { setList(q); onCount?.(q.filter((x) => x.status === "open" || x.status === "ai_draft").length); }).catch(() => setList([])), [onCount]);
   useEffect(() => { void load(); }, [load]);
 
   const shareById = new Map(shares.map((s) => [s.id, s]));
   const docName = (id: string | null) => { const d = id ? docs.find((x) => x.id === id) : null; return d ? docTitle(d) : null; };
-  const shown = (list ?? []).filter((q) => q.status !== "hidden" && (filter === "all" || q.status === "open" || q.status === "ai_answered"))
+  const shown = (list ?? []).filter((q) => q.status !== "hidden" && (filter === "all" || q.status === "open" || q.status === "ai_draft" || q.status === "ai_answered"))
     .sort((a, b) => Number(b.share_id === focusShareId) - Number(a.share_id === focusShareId));
 
   return (
@@ -54,10 +54,30 @@ export function QuestionsPanel({ shares, docs, focusShareId, onCount }: {
 
 function QuestionCard({ q, share, docName, highlight, onDone }: { q: Question; share?: Share; docName: string | null; highlight: boolean; onDone: () => void }) {
   const { toast } = useToast();
-  const [text, setText] = useState(q.status === "ai_answered" ? q.answer ?? "" : "");
+  const [text, setText] = useState(q.status === "ai_answered" ? q.answer ?? "" : q.status === "ai_draft" ? q.draft_answer ?? "" : "");
   const [bank, setBank] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(q.status === "open");
+  const [editing, setEditing] = useState(q.status === "open" && q.kind !== "comment");
+  const approve = async () => {
+    setBusy(true);
+    try { await approveDraft(q); toast({ title: "Approved", description: "The investor now sees the answer." }); onDone(); }
+    catch (e) { toast({ variant: "destructive", title: "Couldn't approve", description: errMsg(e) }); }
+    finally { setBusy(false); }
+  };
+  if (q.kind === "comment") {
+    return (
+      <Card className={cn("p-4 space-y-1", highlight && "border-primary/40")}>
+        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+          <MessageSquare className="h-3 w-3" /> Comment from {q.viewer_name || q.viewer_email || (share ? whoFor(share) : "your reviewer")} · {timeAgo(q.created_at)}
+          {docName ? ` · ${docName}${q.page_no ? `, page ${q.page_no}` : ""}` : ""}
+        </p>
+        <p className="text-sm whitespace-pre-line">{q.body}</p>
+        <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setQuestionStatus(q.id, "hidden").then(onDone)}>
+          <CheckCircle2 className="h-3 w-3 mr-1" /> Done
+        </Button>
+      </Card>
+    );
+  }
 
   const send = async () => {
     if (!text.trim()) return;
@@ -80,12 +100,25 @@ function QuestionCard({ q, share, docName, highlight, onDone }: { q: Question; s
         </div>
         {q.status === "open" && <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-500">Needs answer</Badge>}
         {q.status === "ai_answered" && <Badge variant="outline" className="text-[10px] gap-1"><Bot className="h-3 w-3" /> AI answered</Badge>}
+        {q.status === "ai_draft" && <Badge variant="outline" className="text-[10px] gap-1 border-amber-500/40 text-amber-500"><Bot className="h-3 w-3" /> AI draft: approve?</Badge>}
+        {q.revised_at && <Badge variant="outline" className="text-[10px]">Corrected</Badge>}
         {q.status === "answered" && <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-3 w-3" /> Answered</Badge>}
       </div>
       {q.answer && !editing && (
         <div className="rounded-md bg-muted/50 p-2.5 text-sm space-y-1">
           <p className="text-[10px] text-muted-foreground flex items-center gap-1">{q.answer_source === "founder" ? <><User className="h-3 w-3" /> Your answer</> : <><Bot className="h-3 w-3" /> Answer they saw</>}</p>
           <p className="whitespace-pre-line">{q.answer}</p>
+        </div>
+      )}
+      {q.status === "ai_draft" && !editing && (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5 text-sm space-y-2">
+          <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Bot className="h-3 w-3" /> Drafted from your documents. The investor sees nothing until you approve.</p>
+          <p className="whitespace-pre-line">{q.draft_answer}</p>
+          {q.citations?.length > 0 && <p className="text-[10px] text-muted-foreground">Sources: {q.citations.map((c) => `${c.title ?? "document"} p.${c.page_no}`).join(", ")}</p>}
+          <div className="flex gap-2">
+            <Button size="sm" onClick={approve} disabled={busy}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}Approve</Button>
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-3 w-3 mr-1" /> Edit first</Button>
+          </div>
         </div>
       )}
       {editing ? (
@@ -98,7 +131,7 @@ function QuestionCard({ q, share, docName, highlight, onDone }: { q: Question; s
             <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground" onClick={hide}><EyeOff className="h-3.5 w-3.5 mr-1" /> Hide</Button>
           </div>
         </div>
-      ) : (
+      ) : q.status !== "ai_draft" && (
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(true)}>
           <Pencil className="h-3 w-3 mr-1" /> {q.status === "ai_answered" ? "Confirm or correct" : "Edit answer"}
         </Button>

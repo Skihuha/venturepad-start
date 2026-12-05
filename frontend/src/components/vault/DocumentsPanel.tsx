@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Upload, Link2, Loader2, MoreHorizontal, Share2, Rocket, Mic, Trash2, Pencil, RefreshCw, Star, GitCompare,
-  FolderOpen, Presentation, BrainCircuit, CheckCircle2, AlertCircle,
+  FolderOpen, Presentation, BrainCircuit, CheckCircle2, AlertCircle, ScanText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  addLink, deleteDoc, intel, reprocessDoc, updateDoc, uploadDoc, validateUpload, VAULT_ACCEPT, type VaultDoc,
+  addLink, deleteDoc, docsByIds, importGoogle, intel, isStale, readScannedPages, reprocessDoc, updateDoc, uploadDoc,
+  validateUpload, vaultStatus, VAULT_ACCEPT, type VaultDoc,
 } from "@/lib/vault-api";
 import { DocIcon, EmptyState, RenderBadge, SECTIONS, docMeta, docTitle, errMsg } from "./common";
 import type { DocTab } from "./DocWorkspace";
@@ -82,9 +83,22 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
   const [edit, setEdit] = useState<VaultDoc | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
+  const [server, setServer] = useState(false);
+  useEffect(() => { void vaultStatus().then((s) => setServer(s.render_service)); }, []);
   const upsert = (d: VaultDoc) => setDocs((list) => (list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? d : x)) : [d, ...list]));
   const uploader = useUploader(upsert);
+
+  // Documents being prepared on the server (or having scanned pages read) update themselves.
+  const pending = docs.filter((d) => (d.render_status === "processing" && !isStale(d)) || d.ocr_status === "running").map((d) => d.id).join(",");
+  useEffect(() => {
+    if (!pending || uploader.busy) return;
+    const t = window.setInterval(() => {
+      docsByIds(pending.split(",")).then((rows) => rows.forEach((r) => upsert(r))).catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [pending, uploader.busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = section === "all" ? docs : docs.filter((d) => (d.section || "other") === section);
 
@@ -108,6 +122,16 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
     try { upsert(await updateDoc(d.id, { is_featured: !d.is_featured })); } catch (e) { toast({ variant: "destructive", title: errMsg(e) }); }
   };
 
+  const readScans = async (d: VaultDoc) => {
+    setWorking(d.id);
+    try {
+      const r = await readScannedPages(d);
+      if (r.started) { upsert({ ...d, ocr_status: "running" }); toast({ title: `Reading ${r.pages} scanned page${r.pages === 1 ? "" : "s"}`, description: "This takes a minute or two. You can keep working." }); }
+      else toast({ title: r.message || "Nothing to read" });
+    } catch (e) { toast({ variant: "destructive", title: "Couldn't read the scanned pages", description: errMsg(e) }); }
+    finally { setWorking(null); }
+  };
+
   const extract = async (d: VaultDoc) => {
     setWorking(d.id);
     try {
@@ -126,6 +150,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
           {uploader.busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Upload className="h-4 w-4 mr-1.5" />} Upload
         </Button>
         <Button size="sm" variant="outline" onClick={() => setLinkOpen(true)}><Link2 className="h-4 w-4 mr-1.5" /> Add a link</Button>
+        <Button size="sm" variant="outline" onClick={() => setGoogleOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> From Google</Button>
         <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> From Deck Master</Button>
         <p className="text-[11px] text-muted-foreground basis-full sm:basis-auto sm:ml-auto">PDF works best: investors read it page by page and you see which pages they read.</p>
       </div>
@@ -151,8 +176,11 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
       ) : (
         <div className="space-y-2">
           {shown.map((d) => {
-            const paged = d.kind === "pdf" && d.render_status === "ready";
-            const canRetry = (d.kind === "pdf" || d.kind === "sheet") && (d.render_status === "failed" || d.render_status === "none");
+            const paged = (d.kind === "pdf" || d.kind === "slides" || d.kind === "doc") && d.render_status === "ready" && d.page_count > 0;
+            const office = d.kind === "slides" || d.kind === "doc";
+            const canRetry = ((d.kind === "pdf" || d.kind === "sheet") && (d.render_status === "failed" || d.render_status === "none" || isStale(d)))
+              || (office && server && d.render_status !== "processing" && !paged);
+            const canOcr = server && paged && (d.low_text_pages ?? 0) > 0 && d.ocr_status !== "running" && d.ocr_status !== "done";
             return (
               <div key={d.id} className={cn("flex items-center gap-3 p-3 rounded-xl border transition-colors",
                 d.is_featured ? "border-yellow-500/30 bg-yellow-500/[0.03]" : "border-border/60 hover:border-primary/20")}>
@@ -164,7 +192,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
                     <RenderBadge doc={d} />
                     {d.source === "deck_master" && <Badge variant="outline" className="text-[10px]">Deck Master</Badge>}
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{docMeta(d)}{d.render_error ? ` · ${d.render_error}` : ""}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{docMeta(d)}{d.render_error ? ` · ${d.render_error}` : ""}{d.ocr_status === "running" ? " · reading scanned pages…" : ""}</p>
                 </div>
                 {working === d.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                 <Button size="sm" variant="outline" className="h-8 hidden sm:inline-flex" onClick={() => onShare(d)}><Share2 className="h-3.5 w-3.5 mr-1" /> Share</Button>
@@ -175,10 +203,11 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
                     {paged && <DropdownMenuItem onClick={() => onOpen(d, "preflight")}><Rocket className="h-4 w-4 mr-2" /> Pre-flight check</DropdownMenuItem>}
                     {paged && <DropdownMenuItem onClick={() => onOpen(d, "pages")}><Mic className="h-4 w-4 mr-2" /> Pages & voice notes</DropdownMenuItem>}
                     {d.kind !== "link" && <DropdownMenuItem onClick={() => onOpen(d, "versions")}><GitCompare className="h-4 w-4 mr-2" /> New version</DropdownMenuItem>}
-                    {canRetry && <DropdownMenuItem onClick={() => retry(d)}><RefreshCw className="h-4 w-4 mr-2" /> Prepare again</DropdownMenuItem>}
+                    {canRetry && <DropdownMenuItem onClick={() => retry(d)}><RefreshCw className="h-4 w-4 mr-2" /> {office && !paged ? "Make readable page by page" : "Prepare again"}</DropdownMenuItem>}
+                    {canOcr && <DropdownMenuItem onClick={() => readScans(d)}><ScanText className="h-4 w-4 mr-2" /> Read scanned pages</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => setEdit({ ...d })}><Pencil className="h-4 w-4 mr-2" /> Rename & describe</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => toggleStar(d)}><Star className="h-4 w-4 mr-2" /> {d.is_featured ? "Unfeature" : "Feature (show first)"}</DropdownMenuItem>
-                    {(d.kind === "pdf" || d.kind === "sheet") && d.render_status === "ready" && (
+                    {(paged || d.kind === "sheet") && d.render_status === "ready" && (
                       <DropdownMenuItem onClick={() => extract(d)}><BrainCircuit className="h-4 w-4 mr-2" /> Read into my Startup Identity</DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
@@ -194,7 +223,45 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
       <EditDialog doc={edit} onClose={() => setEdit(null)} onSaved={(d) => { upsert(d); setEdit(null); }} />
       <LinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} onSaved={(d) => { upsert(d); setLinkOpen(false); }} />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={upsert} />
+      <GoogleDialog open={googleOpen} onClose={() => setGoogleOpen(false)} onImported={upsert} />
     </div>
+  );
+}
+
+/** Google Slides/Docs/Sheets or a Drive PDF, shared "anyone with the link". */
+export function GoogleDialog({ open, onClose, onImported }: { open: boolean; onClose: () => void; onImported: (d: VaultDoc) => void }) {
+  const { toast } = useToast();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const go = async () => {
+    setBusy(true);
+    setStatus("Copying from Google…");
+    try {
+      const { doc, result } = await importGoogle(url.trim(), (d, t) => setStatus(t ? `Preparing pages ${d}/${t}` : "Preparing on our server…"));
+      onImported(doc);
+      toast({ title: "Added to your vault", description: result.status === "ready" ? "It's ready to share." : result.message });
+      setUrl("");
+      onClose();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Couldn't import that", description: errMsg(e) });
+    } finally { setBusy(false); setStatus(""); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add from Google</DialogTitle>
+          <DialogDescription>Paste a Google Slides, Docs or Sheets link (or a PDF in Drive). In Google, set Share → General access to "Anyone with the link" first. We take a copy; edits in Google later need a new version here.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/presentation/d/…" />
+          <Button className="w-full" onClick={go} disabled={busy || !/google\.com\//.test(url)}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}{busy ? status : "Import"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -48,7 +48,8 @@ export type PreviewKind = "pages" | "pdf" | "image" | "video" | "text" | "sheet"
 export function previewKind(f: { kind?: string | null; file_type: string; render_status?: string | null; page_count?: number | null; external_url?: string | null }): PreviewKind {
   if (f.kind === "link") return f.external_url ? "link" : null;
   if (f.kind === "sheet" && f.render_status === "ready") return "sheet";
-  if (f.render_status === "ready" && (f.page_count ?? 0) > 0 && (f.kind === "pdf")) return "pages";
+  // PDFs, and PowerPoint/Word files the render service converted, read page by page.
+  if (f.render_status === "ready" && (f.page_count ?? 0) > 0 && (f.kind === "pdf" || f.kind === "slides" || f.kind === "doc")) return "pages";
   const t = (f.file_type || "").toLowerCase();
   if (t === "application/pdf") return "pdf"; // not rendered yet (older upload): browser viewer
   if (t.startsWith("image/")) return "image";
@@ -167,3 +168,19 @@ export const ARCHETYPES: Record<string, { name: string; firm: string; bio: strin
   global_series_a: { name: "Global Series A VC", firm: "International fund", bio: "US/EU fund that invests in Africa occasionally. Benchmarks against global SaaS/fintech metrics: $1M+ ARR, 3x YoY growth, net revenue retention, CAC payback. Worries about market size in USD and exit paths." },
   angel_operator: { name: "Angel / operator", firm: "Angel investor", bio: "Former founder or operator who invests $10K–$50K. Cares about the team, speed of execution, early customer love, and whether the founder really understands the customer." },
 };
+
+/** Google Slides/Docs/Sheets or a Drive file shared by link → the URL that exports it. */
+export function googleExport(raw: string): { url: string; ext: "pdf" | "xlsx"; fallbackName: string; section: string; source: string } | null {
+  let u: URL;
+  try { u = new URL(raw); } catch { return null; }
+  const id = /\/d\/([A-Za-z0-9_-]{20,})/.exec(u.pathname)?.[1] ?? u.searchParams.get("id");
+  if (!id || !/^[A-Za-z0-9_-]{20,}$/.test(id)) return null;
+  if (u.hostname === "docs.google.com") {
+    if (u.pathname.startsWith("/presentation/")) return { url: `https://docs.google.com/presentation/d/${id}/export/pdf`, ext: "pdf", fallbackName: "Slides", section: "overview", source: raw };
+    if (u.pathname.startsWith("/document/")) return { url: `https://docs.google.com/document/d/${id}/export?format=pdf`, ext: "pdf", fallbackName: "Document", section: "other", source: raw };
+    if (u.pathname.startsWith("/spreadsheets/")) return { url: `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`, ext: "xlsx", fallbackName: "Spreadsheet", section: "financials", source: raw };
+    return null;
+  }
+  if (u.hostname === "drive.google.com") return { url: `https://drive.google.com/uc?export=download&id=${id}`, ext: "pdf", fallbackName: "Document", section: "other", source: raw };
+  return null;
+}

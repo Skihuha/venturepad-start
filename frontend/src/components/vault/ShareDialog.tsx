@@ -2,7 +2,7 @@
 // Every gate is off by default: the founder decides what to ask investors for
 // (many investors won't type an email just to read a deck).
 import { useEffect, useState } from "react";
-import { Check, Copy, Loader2, MessageCircle, Mail, ChevronDown } from "lucide-react";
+import { Check, Copy, Loader2, MessageCircle, Mail, ChevronDown, Zap, Shield, ShieldCheck, GraduationCap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +10,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  createShare, updateShare, listCrm, shareUrl,
-  type CrmEntry, type Room, type Share, type ShareInput, type VaultDoc,
+  createShare, updateShare, listAdvisorJobs, listCrm, sendLinkToAdvisor, shareUrl, vaultStatus,
+  type AdvisorJob, type CrmEntry, type Room, type Share, type ShareInput, type VaultDoc,
 } from "@/lib/vault-api";
 import { ToggleRow, docTitle, errMsg } from "./common";
 
@@ -22,6 +22,25 @@ const emptyForm = {
   require_email: false, verify_email: false, requires_nda: false, allow_download: false,
   password: "", expires_at: "", allow_domains: "", block_domains: "",
   enable_qa: true, enable_ai_qa: false, notify_founder: true, crm_entry_id: "", crm_autopilot: true,
+  ai_review: false, purpose: "investor" as "investor" | "advisor", allow_comments: false, advisor_job: "",
+};
+type Form = typeof emptyForm;
+
+// Three ready-made levels so a first-time founder doesn't face ten switches; "Customise" shows them all.
+type Preset = "quick" | "standard" | "confidential" | "advisor";
+const PRESETS: Record<Preset, { label: string; hint: string; icon: typeof Zap; apply: (f: Form, emailReady: boolean) => Form }> = {
+  quick: { label: "Quick", hint: "No gates. Best for a first, cold send.", icon: Zap,
+    apply: (f) => ({ ...f, purpose: "investor", require_email: false, verify_email: false, requires_nda: false, allow_download: false,
+      enable_qa: true, enable_ai_qa: false, ai_review: false, allow_comments: false }) },
+  standard: { label: "Standard", hint: "Asks for their email. AI drafts answers you approve.", icon: Shield,
+    apply: (f) => ({ ...f, purpose: "investor", require_email: true, verify_email: false, requires_nda: false, allow_download: false,
+      enable_qa: true, enable_ai_qa: true, ai_review: true, allow_comments: false }) },
+  confidential: { label: "Confidential", hint: "Verified email, NDA, no downloads. For diligence.", icon: ShieldCheck,
+    apply: (f, emailReady) => ({ ...f, purpose: "investor", require_email: true, verify_email: emailReady, requires_nda: true, allow_download: false,
+      enable_qa: true, enable_ai_qa: true, ai_review: true, allow_comments: false }) },
+  advisor: { label: "Advisor review", hint: "An advisor reads and leaves page comments for you.", icon: GraduationCap,
+    apply: (f) => ({ ...f, purpose: "advisor", require_email: true, verify_email: false, requires_nda: false, allow_download: false,
+      enable_qa: false, enable_ai_qa: false, ai_review: false, allow_comments: true, crm_entry_id: "" }) },
 };
 
 const splitList = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -43,11 +62,17 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
   const [created, setCreated] = useState<Share | null>(null);
   const [copied, setCopied] = useState(false);
   const [more, setMore] = useState(false);
+  const [preset, setPreset] = useState<Preset | null>("quick");
+  const [emailReady, setEmailReady] = useState(true);
+  const [jobs, setJobs] = useState<AdvisorJob[]>([]);
+  useEffect(() => { if (open) void vaultStatus().then((st) => setEmailReady(st.email_ready)); }, [open]);
+  useEffect(() => { if (open && form.purpose === "advisor") listAdvisorJobs().then(setJobs).catch(() => setJobs([])); }, [open, form.purpose]);
+  const choose = (p: Preset) => { setPreset(p); setForm((f) => PRESETS[p].apply(f, emailReady)); };
   const set = <K extends keyof typeof emptyForm>(k: K, v: (typeof emptyForm)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
     if (!open) return;
-    setCreated(null); setCopied(false); setMore(false);
+    setCreated(null); setCopied(false); setMore(false); setPreset(share ? null : "quick");
     if (share) {
       setForm({
         label: share.label ?? "", investor_name: share.investor_name ?? "", investor_email: share.investor_email ?? "",
@@ -57,6 +82,7 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
         allow_domains: (share.allow_domains ?? []).join(", "), block_domains: (share.block_domains ?? []).join(", "),
         enable_qa: share.enable_qa, enable_ai_qa: share.enable_ai_qa, notify_founder: share.notify_founder,
         crm_entry_id: share.crm_entry_id ?? "", crm_autopilot: share.crm_autopilot,
+        ai_review: share.ai_review, purpose: share.purpose, allow_comments: share.allow_comments, advisor_job: "",
       });
     } else setForm(emptyForm);
     listCrm().then(setCrm).catch(() => setCrm([]));
@@ -97,6 +123,9 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
         notify_founder: form.notify_founder,
         crm_entry_id: form.crm_entry_id || null,
         crm_autopilot: form.crm_autopilot,
+        ai_review: form.enable_qa && form.enable_ai_qa && form.ai_review,
+        purpose: form.purpose,
+        allow_comments: form.allow_comments,
       };
       if (form.password) input.password = form.password;
       if (!share) {
@@ -105,6 +134,10 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
       }
       const saved = share ? await updateShare(share.id, input) : await createShare(input);
       onSaved(saved);
+      if (!share && form.purpose === "advisor" && form.advisor_job) {
+        try { await sendLinkToAdvisor(form.advisor_job, shareUrl(saved.token), ""); toast({ title: "Sent to your advisor", description: "It's in your job chat." }); }
+        catch { toast({ variant: "destructive", title: "Link created, but we couldn't post it in the job chat", description: "Copy it and send it yourself." }); }
+      }
       if (share) { toast({ title: "Link updated" }); onClose(); }
       else setCreated(saved);
     } catch (e) {
@@ -150,8 +183,31 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
           </div>
         ) : (
           <div className="space-y-4">
+            {!share && (
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(PRESETS) as Preset[]).map((k) => {
+                  const P = PRESETS[k];
+                  return (
+                    <button key={k} type="button" onClick={() => choose(k)}
+                      className={cn("rounded-lg border p-2.5 text-left transition-colors", preset === k ? "border-primary bg-primary/5" : "border-border/60 hover:border-primary/30")}>
+                      <p className="text-sm font-semibold flex items-center gap-1.5"><P.icon className="h-3.5 w-3.5 text-primary" /> {P.label}</p>
+                      <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">{P.hint}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {form.purpose === "advisor" && !share && (
+              <div>
+                <Label className="text-xs">Send it into an advisor job (optional)</Label>
+                <select value={form.advisor_job} onChange={(e) => set("advisor_job", e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+                  <option value="">Just give me the link</option>
+                  {jobs.map((j) => <option key={j.id} value={j.id}>{j.service_type || "Advisor job"}{j.status ? ` · ${j.status}` : ""}</option>)}
+                </select>
+              </div>
+            )}
             <div className="space-y-2">
-              {crm.length > 0 && (
+              {crm.length > 0 && form.purpose === "investor" && (
                 <div>
                   <Label className="text-xs">From your investor CRM (optional)</Label>
                   <select value={form.crm_entry_id} onChange={(e) => pickCrm(e.target.value)}
@@ -170,21 +226,34 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
               <div><Label className="text-xs">Label for you</Label><Input value={form.label} onChange={(e) => set("label", e.target.value)} placeholder="e.g. Intro via Demo Day" /></div>
             </div>
 
+            {preset && !share && (
+              <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setPreset(null)}>
+                <ChevronDown className="h-3.5 w-3.5" /> Customise the settings
+              </button>
+            )}
+            {(!preset || share) && (<>
             <div className="rounded-lg border border-border/60 px-3 divide-y divide-border/50">
               <ToggleRow label="Ask for their email" hint="Off by default. Some investors won't open links that ask."
                 checked={form.require_email || form.verify_email} onChange={(v) => setForm((f) => ({ ...f, require_email: v, verify_email: v ? f.verify_email : false }))} />
               {(form.require_email || form.verify_email) && (
-                <ToggleRow label="Verify it with a code" hint="We email a 6-digit code before they can open it."
-                  checked={form.verify_email} onChange={(v) => set("verify_email", v)} />
+                <ToggleRow label="Verify it with a code"
+                  hint={emailReady ? "We email a 6-digit code before they can open it." : "Not available yet: VenturePrep's email sender is still being set up. Until then we only ask for the email."}
+                  checked={form.verify_email && emailReady} disabled={!emailReady} onChange={(v) => set("verify_email", v)} />
               )}
               <ToggleRow label="Require an NDA" hint="They type their name and accept before opening." checked={form.requires_nda} onChange={(v) => set("requires_nda", v)} />
               <ToggleRow label="Allow downloads" hint="Off: they can read but not save the files." checked={form.allow_download} onChange={(v) => set("allow_download", v)} />
               <ToggleRow label="Let them ask questions" checked={form.enable_qa} onChange={(v) => set("enable_qa", v)} />
               {form.enable_qa && (
-                <ToggleRow label="Instant AI answers from your documents" hint="Only answers what your documents say, with page references. You see every question."
+                <ToggleRow label="AI answers from your documents" hint="Only answers what your documents say, with page references. You see every question."
                   checked={form.enable_ai_qa} onChange={(v) => set("enable_ai_qa", v)} />
               )}
+              {form.enable_qa && form.enable_ai_qa && (
+                <ToggleRow label="I approve AI answers first" hint="Safer: the AI drafts, you approve or edit, then they see it. Off: they get the answer instantly."
+                  checked={form.ai_review} onChange={(v) => set("ai_review", v)} />
+              )}
+              <ToggleRow label="Page comments" hint="For advisors or co-founders reviewing: comments come only to you." checked={form.allow_comments} onChange={(v) => set("allow_comments", v)} />
             </div>
+            </>)}
 
             <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setMore((m) => !m)}>
               <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", more && "rotate-180")} /> More options

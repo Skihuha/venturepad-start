@@ -17,6 +17,10 @@
 //   fx        {…}                     → exchange rates for the sheet viewer's currency toggle
 //   event     {…, kind, file_id?}     → voice_play | video_play | link_open | update_read
 //   leave     {…, seconds}            → time spent, stored on the visit
+//   invite    {…, name?, email}       → "share with my team": a tracked link of their own for a colleague
+//   comment   {…, body, file_id?, page_no?} → private page comment for the founder (advisor review links)
+// `access` also returns a remember token (30 days). Sending it back as {remember} skips the
+// email/code step on that device; password changes and new NDA requirements still apply.
 // A viewer token is an HMAC-signed claim set {share, visit, name, email, password
 // version, nda, expiry}. Turning the link off, letting it expire, changing its
 // password or switching on the NDA cuts existing viewers off immediately.
@@ -38,6 +42,8 @@ const json = (body: unknown, status = 200) =>
 const err = (error: string, code: string, status: number) => json({ error, code }, status);
 
 const TOKEN_TTL_S = 12 * 60 * 60;
+const REMEMBER_TTL_S = 30 * 24 * 60 * 60;
+const MAX_TEAM_LINKS = 10; // per original link
 const SIGNED_URL_TTL_S = 300;
 const PAGE_URL_TTL_S = 600;
 const VIDEO_URL_TTL_S = 3600; // seeking re-requests the URL, so it has to outlive the viewing
@@ -50,7 +56,7 @@ const NDA_TEXT =
 const SHARE_COLS =
   "id,user_id,token,label,investor_name,investor_email,investor_firm,requires_nda,require_email,verify_email,allow_download," +
   "password_hash,is_active,expires_at,visible_sections,allowed_file_ids,file_id,room_id,allow_domains,block_domains," +
-  "crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder";
+  "crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder,ai_review,parent_share_id,invited_by,purpose,allow_comments";
 const FILE_COLS =
   "id,filename,display_name,description,file_type,file_size,section,is_featured,created_at,updated_at,storage_path," +
   "kind,version,render_status,page_count,external_url,sheet_meta";
@@ -62,6 +68,7 @@ type Share = {
   expires_at: string | null; visible_sections: unknown; allowed_file_ids: unknown; file_id: string | null;
   room_id: string | null; allow_domains: string[] | null; block_domains: string[] | null; crm_entry_id: string | null;
   crm_autopilot: boolean; enable_qa: boolean; enable_ai_qa: boolean; notify_founder: boolean;
+  ai_review: boolean; parent_share_id: string | null; invited_by: string | null; purpose: string; allow_comments: boolean;
 };
 type VaultFile = {
   id: string; filename: string; display_name: string | null; description: string | null; file_type: string;
@@ -69,7 +76,8 @@ type VaultFile = {
   storage_path: string; kind: string; version: number; render_status: string; page_count: number;
   external_url: string | null; sheet_meta: unknown; folder?: string; position?: number;
 };
-type Claims = { s: string; v: string; n?: string; e?: string; pv: string; nda: boolean; exp: number };
+// k = "r" marks a remember token: it can only be exchanged for a new visit, never used as a viewer token.
+type Claims = { s: string; v: string; n?: string; e?: string; pv: string; nda: boolean; exp: number; k?: "r" };
 type Body = Record<string, unknown>;
 
 // ── Signing ──────────────────────────────────────────────────────────────────
@@ -118,6 +126,9 @@ const passwordVersion = (s: Share) => (s.password_hash ? s.password_hash.slice(-
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const asksEmail = (s: Share) => s.require_email || s.verify_email || (s.allow_domains?.length ?? 0) > 0;
+/** Codes can only be emailed from a verified sender; without one, fall back to "ask for email" so nobody is locked out. */
+const emailReady = () => !!Deno.env.get("EMAIL_FROM");
+const verifies = (s: Share) => s.verify_email && emailReady();
 
 /** Keep the response fast: do follow-up work after replying when the runtime allows it. */
 function later(p: Promise<unknown>) {
@@ -145,7 +156,7 @@ async function loadShare(admin: SupabaseClient, token: unknown): Promise<Share |
 
 async function claimsFor(share: Share, viewerToken: unknown): Promise<Claims | Response> {
   const c = await readClaims(viewerToken);
-  if (!c || c.s !== share.id || c.pv !== passwordVersion(share) || (share.requires_nda && !c.nda) ||
+  if (!c || c.k || c.s !== share.id || c.pv !== passwordVersion(share) || (share.requires_nda && !c.nda) ||
       (asksEmail(share) && !c.e)) {
     return err("Please open the link again.", "gate_required", 401);
   }
@@ -204,7 +215,7 @@ async function startupName(admin: SupabaseClient, userId: string): Promise<strin
 
 async function roomInfo(admin: SupabaseClient, share: Share) {
   if (!share.room_id) return null;
-  const { data } = await admin.from("dataroom_rooms").select("id,name,description,branding").eq("id", share.room_id).maybeSingle();
+  const { data } = await admin.from("dataroom_rooms").select("id,name,description,branding,round,show_verified").eq("id", share.room_id).maybeSingle();
   if (!data) return null;
   const b = (data.branding ?? {}) as { accent?: string; logo_path?: string; welcome?: string };
   let logo_url: string | null = null;
@@ -213,7 +224,28 @@ async function roomInfo(admin: SupabaseClient, share: Share) {
     logo_url = s?.signedUrl ?? null;
   }
   const accent = typeof b.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(b.accent) ? b.accent : null;
-  return { name: data.name as string, description: data.description as string | null, accent, logo_url, welcome: b.welcome?.slice(0, 600) || null };
+  return {
+    name: data.name as string, description: data.description as string | null, accent, logo_url, welcome: b.welcome?.slice(0, 600) || null,
+    round: cleanRound(data.round), show_verified: data.show_verified !== false,
+  };
+}
+
+/** The round card, with only known keys and short strings (the founder types these). */
+function cleanRound(raw: unknown) {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const keys = ["amount", "currency", "instrument", "valuation", "min_ticket", "committed", "close_date", "lead", "use_of_funds"];
+  const out: Record<string, string> = {};
+  for (const k of keys) if (typeof r[k] === "string" && (r[k] as string).trim()) out[k] = (r[k] as string).trim().slice(0, k === "use_of_funds" ? 400 : 80);
+  return Object.keys(out).length ? out : null;
+}
+
+/** Latest verified revenue snapshot, monthly totals only. */
+async function verifiedRevenue(admin: SupabaseClient, userId: string) {
+  const { data } = await admin.from("dataroom_verifications").select("provider,account_label,period_start,period_end,monthly,verified_at")
+    .eq("user_id", userId).order("verified_at", { ascending: false }).limit(1).maybeSingle();
+  if (!data) return null;
+  const ageDays = (Date.now() - new Date(data.verified_at).getTime()) / 86_400_000;
+  return ageDays > 120 ? null : data; // stale proof is worse than none
 }
 
 async function titleFor(admin: SupabaseClient, share: Share): Promise<string> {
@@ -227,6 +259,7 @@ async function titleFor(admin: SupabaseClient, share: Share): Promise<string> {
 
 async function roomPayload(admin: SupabaseClient, share: Share, c: Claims) {
   const [files, room, startup] = await Promise.all([visibleFiles(admin, share), roomInfo(admin, share), startupName(admin, share.user_id)]);
+  const verified = room?.show_verified ? await verifiedRevenue(admin, share.user_id) : null;
   let updates: unknown[] = [];
   if (share.room_id) {
     const { data } = await admin.from("dataroom_updates").select("id,title,body,kpis,published_at")
@@ -244,7 +277,12 @@ async function roomPayload(admin: SupabaseClient, share: Share, c: Claims) {
     nda_accepted: c.nda,
     allow_download: share.allow_download,
     enable_qa: share.enable_qa,
-    enable_ai_qa: share.enable_qa && share.enable_ai_qa,
+    enable_ai_qa: share.enable_qa && share.enable_ai_qa && !share.ai_review,
+    allow_comments: share.allow_comments,
+    purpose: share.purpose,
+    can_invite: !!c.e && share.purpose === "investor",
+    round: room?.round ?? null,
+    verified,
     viewer: { name: c.n || null, email: c.e || null },
     branding: room ? { accent: room.accent, logo_url: room.logo_url, welcome: room.welcome, description: room.description } : null,
     files: files.map((f) => ({
@@ -262,6 +300,7 @@ async function roomPayload(admin: SupabaseClient, share: Share, c: Claims) {
       kind: f.kind,
       version: f.version,
       page_count: f.page_count,
+      preparing: f.render_status === "processing" || (f.render_status === "none" && (f.kind === "pdf" || f.kind === "sheet")),
       preview: previewKind(f),
       external_url: f.kind === "link" ? f.external_url : null,
       embed_url: f.kind === "link" && f.external_url ? embedUrl(f.external_url) : null,
@@ -371,7 +410,7 @@ async function open(admin: SupabaseClient, body: Body) {
     title,
     investor_name: share.investor_name,
     require_email: asksEmail(share),
-    verify_email: share.verify_email,
+    verify_email: verifies(share),
     restricted: (share.allow_domains?.length ?? 0) > 0,
     has_password: !!share.password_hash,
     requires_nda: share.requires_nda,
@@ -394,7 +433,7 @@ function codeEmail(code: string, startup: string) {
 async function sendCode(admin: SupabaseClient, body: Body) {
   const share = await loadShare(admin, body.token);
   if (share instanceof Response) return share;
-  if (!share.verify_email) return err("This link doesn't use email codes.", "bad_request", 400);
+  if (!verifies(share)) return err("This link doesn't use email codes.", "bad_request", 400);
   const email = clean(body.email, 254).toLowerCase();
   if (!EMAIL_RE.test(email)) return err("That email address doesn't look right.", "bad_email", 400);
   const allowed = emailAllowed(email, share.allow_domains ?? [], share.block_domains ?? []);
@@ -446,8 +485,17 @@ async function access(admin: SupabaseClient, req: Request, body: Body, isBot: bo
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
   const ua = clean(req.headers.get("user-agent"), 400) || null;
   const ipHash = (await sha256Hex(`${ip ?? "?"}|${share.id}`)).slice(0, 32);
-  const name = clean(body.name, 120);
-  const email = clean(body.email, 254).toLowerCase();
+  // A remember token from an earlier visit on this device stands in for email, code and password.
+  let remembered: Claims | null = null;
+  if (body.remember !== undefined) {
+    const r = await readClaims(body.remember);
+    if (!r || r.k !== "r" || r.s !== share.id || r.pv !== passwordVersion(share)) {
+      return err("Please open the link again.", "remember_invalid", 401);
+    }
+    remembered = r;
+  }
+  const name = clean(body.name, 120) || remembered?.n || "";
+  const email = (clean(body.email, 254) || remembered?.e || "").toLowerCase();
 
   if (asksEmail(share) && !EMAIL_RE.test(email)) return err("Enter your email address to open this link.", "email_required", 400);
   if (email && !EMAIL_RE.test(email)) return err("That email address doesn't look right.", "bad_email", 400);
@@ -456,7 +504,7 @@ async function access(admin: SupabaseClient, req: Request, body: Body, isBot: bo
     if (!allowed.ok) return err(allowed.reason!, "email_blocked", 403);
   }
 
-  if (share.password_hash) {
+  if (share.password_hash && !remembered) {
     const since = new Date(Date.now() - 15 * 60_000).toISOString();
     const { count } = await admin.from("dataroom_access_attempts").select("id", { count: "exact", head: true })
       .eq("share_id", share.id).eq("ip_hash", ipHash).gte("created_at", since);
@@ -470,13 +518,13 @@ async function access(admin: SupabaseClient, req: Request, body: Body, isBot: bo
     }
   }
 
-  if (share.verify_email) {
+  if (verifies(share) && !(remembered?.e && remembered.e === email)) {
     const bad = await checkCode(admin, share, email, clean(body.code, 12));
     if (bad) return bad;
   }
 
   const visitId = crypto.randomUUID();
-  if (share.requires_nda) {
+  if (share.requires_nda && !remembered?.nda) {
     if (body.accept_nda !== true) return err("Accept the NDA to open this data room.", "nda_required", 400);
     if (name.length < 2) return err("Type your full name to sign the NDA.", "name_required", 400);
     const { error } = await admin.from("dataroom_agreements").insert({
@@ -494,14 +542,15 @@ async function access(admin: SupabaseClient, req: Request, body: Body, isBot: bo
 
   if (!isBot) {
     const base = { share_id: share.id, visit_id: visitId, viewer_name: name || null, viewer_email: email || null, user_agent: ua };
-    if (share.requires_nda) await logEvent(admin, { ...base, event: "nda_accept" });
+    if (share.requires_nda && !remembered?.nda) await logEvent(admin, { ...base, event: "nda_accept" });
     await logEvent(admin, { ...base, event: "room_open" });
     const { error } = await admin.rpc("dataroom_count_visit", { p_share_id: share.id });
     if (error) console.error("[dataroom] count:", error.message);
     later(afterVisit(admin, share, claims, room.title));
   }
 
-  return json({ viewer_token: await signClaims(claims), room });
+  const remember = await signClaims({ ...claims, k: "r", exp: Math.floor(Date.now() / 1000) + REMEMBER_TTL_S });
+  return json({ viewer_token: await signClaims(claims), remember_token: remember, returning: !!remembered, room });
 }
 
 async function room(admin: SupabaseClient, body: Body) {
@@ -638,7 +687,9 @@ async function ask(admin: SupabaseClient, body: Body) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
   const { share, c } = v;
-  if (!share.enable_qa) return err("Questions are turned off for this link.", "bad_request", 403);
+  const kind = body.kind === "comment" ? "comment" : "question";
+  if (kind === "comment" && !share.allow_comments) return err("Comments are turned off for this link.", "bad_request", 403);
+  if (kind === "question" && !share.enable_qa) return err("Questions are turned off for this link.", "bad_request", 403);
   const text = clean(body.body, 1000);
   if (text.length < 3) return err("Type your question.", "bad_request", 400);
   const since = new Date(Date.now() - 3600_000).toISOString();
@@ -651,29 +702,38 @@ async function ask(admin: SupabaseClient, body: Body) {
   const pageNo = fileOk && Number.isInteger(Number(body.page_no)) ? Number(body.page_no) : null;
   const { data: q, error } = await admin.from("dataroom_questions").insert({
     share_id: share.id, visit_id: c.v, viewer_name: c.n || null, viewer_email: c.e || null,
-    file_id: fileOk ? body.file_id : null, page_no: pageNo, body: text,
+    file_id: fileOk ? body.file_id : null, page_no: pageNo, body: text, kind,
   }).select("*").single();
   if (error) throw error;
 
   let answered = q;
-  if (share.enable_ai_qa) {
+  if (kind === "question" && share.enable_ai_qa) {
     try {
       const ai = await aiAnswer(admin, share, files, text, fileOk ? String(body.file_id) : null, pageNo);
       if (ai?.confident) {
-        const { data: upd } = await admin.from("dataroom_questions").update({
-          answer: ai.answer, answer_source: ai.fromBank ? "answer_bank" : "ai", citations: ai.citations,
-          status: "ai_answered", answered_at: new Date().toISOString(),
-        }).eq("id", q.id).select("*").single();
+        // With "I approve AI answers" on, the answer waits as a draft only the founder sees.
+        const patch = share.ai_review
+          ? { draft_answer: ai.answer, answer_source: ai.fromBank ? "answer_bank" : "ai", citations: ai.citations, status: "ai_draft" }
+          : { answer: ai.answer, answer_source: ai.fromBank ? "answer_bank" : "ai", citations: ai.citations,
+              status: "ai_answered", answered_at: new Date().toISOString() };
+        const { data: upd } = await admin.from("dataroom_questions").update(patch).eq("id", q.id).select("*").single();
         if (upd) answered = upd;
       }
     } catch (e) {
       console.error("[dataroom] ai answer:", e instanceof AiError ? e.message : e);
     }
   }
+  const st = answered.status as string;
   later(notifyFounder(admin, share, {
-    type: "dataroom_question", debounceMin: 0, email: true, tab: "questions",
-    title: answered.status === "ai_answered" ? `${who(c)} asked a question (answered from your documents)` : `${who(c)} asked you a question`,
-    message: `"${text}"${answered.status === "ai_answered" ? `\n\nInstant answer given: ${answered.answer}` : "\n\nAnswer it in your vault; they'll see it next time they open the link."}`,
+    type: kind === "comment" ? "dataroom_comment" : "dataroom_question", debounceMin: 0, email: true, tab: "questions",
+    title: kind === "comment" ? `${who(c)} left a comment${pageNo ? ` on page ${pageNo}` : ""}`
+      : st === "ai_answered" ? `${who(c)} asked a question (answered from your documents)`
+      : st === "ai_draft" ? `${who(c)} asked a question: an AI answer is waiting for your approval`
+      : `${who(c)} asked you a question`,
+    message: `"${text}"${kind === "comment" ? ""
+      : st === "ai_answered" ? `\n\nInstant answer given: ${answered.answer}`
+      : st === "ai_draft" ? `\n\nDraft answer: ${answered.draft_answer}\n\nApprove or edit it in your vault before they see it.`
+      : "\n\nAnswer it in your vault; they'll see it next time they open the link."}`,
   }));
   return json({ question: publicQuestion(answered) });
 }
@@ -729,9 +789,11 @@ Reply with JSON only: {"answer": string, "confident": boolean, "from_bank": bool
 function publicQuestion(q: Record<string, unknown>) {
   const answered = q.status === "answered" || q.status === "ai_answered";
   return {
-    id: q.id, body: q.body, file_id: q.file_id, page_no: q.page_no, created_at: q.created_at, status: q.status,
+    // A draft awaiting the founder's approval looks exactly like an open question.
+    id: q.id, body: q.body, file_id: q.file_id, page_no: q.page_no, created_at: q.created_at, status: q.status === "ai_draft" ? "open" : q.status,
     answer: answered ? q.answer : null, answer_source: answered ? q.answer_source : null,
     citations: answered ? q.citations : [], answered_at: answered ? q.answered_at : null,
+    kind: q.kind ?? "question", revised_at: answered ? q.revised_at ?? null : null,
   };
 }
 
@@ -802,6 +864,73 @@ async function leave(admin: SupabaseClient, body: Body) {
   return json({ ok: true });
 }
 
+// ── "Share with my team": a named, tracked link for a colleague ──────────────
+// Passing a deck to a partner is the best signal a founder can get, so it shouldn't
+// look like a leak. Each colleague gets a link of their own under the original one.
+async function invite(admin: SupabaseClient, body: Body) {
+  const v = await viewer(admin, body);
+  if (v instanceof Response) return v;
+  const { share, c } = v;
+  if (share.purpose !== "investor" || !c.e) {
+    return err("Open the link with your email address to share it with your team.", "bad_request", 403);
+  }
+  const email = clean(body.email, 254).toLowerCase();
+  const name = clean(body.name, 120);
+  if (!EMAIL_RE.test(email)) return err("That email address doesn't look right.", "bad_email", 400);
+  if (email === c.e) return err("That's your own email address.", "bad_email", 400);
+  const allowed = emailAllowed(email, share.allow_domains ?? [], share.block_domains ?? []);
+  if (!allowed.ok) return err(allowed.reason!, "email_blocked", 403);
+
+  const rootId = share.parent_share_id ?? share.id;
+  const { data: kids } = await admin.from("dataroom_shares").select("id,token,investor_email").eq("parent_share_id", rootId).limit(50);
+  const existing = (kids ?? []).find((k) => (k.investor_email ?? "").toLowerCase() === email);
+  let token = existing?.token as string | undefined;
+  if (!token) {
+    if ((kids?.length ?? 0) >= MAX_TEAM_LINKS) return err("This link has been shared with the maximum number of colleagues. Ask the founder for more.", "rate_limited", 429);
+    const { data: root, error: e1 } = await admin.from("dataroom_shares").select(
+      "user_id,file_id,room_id,requires_nda,allow_download,expires_at,visible_sections,allowed_file_ids,allow_domains,block_domains," +
+      "enable_qa,enable_ai_qa,ai_review,notify_founder,verify_email,investor_firm,investor_name").eq("id", rootId).single();
+    if (e1 || !root) throw e1 ?? new Error("root link missing");
+    const r = root as unknown as Record<string, unknown>;
+    const { data: child, error } = await admin.from("dataroom_shares").insert({
+      user_id: r.user_id, file_id: r.file_id, room_id: r.room_id, requires_nda: r.requires_nda, allow_download: r.allow_download,
+      expires_at: r.expires_at, visible_sections: r.visible_sections, allowed_file_ids: r.allowed_file_ids,
+      allow_domains: r.allow_domains, block_domains: r.block_domains, enable_qa: r.enable_qa, enable_ai_qa: r.enable_ai_qa,
+      ai_review: r.ai_review, notify_founder: r.notify_founder, verify_email: r.verify_email, require_email: true,
+      investor_name: name || email, investor_email: email, investor_firm: r.investor_firm,
+      label: `Shared by ${c.n || c.e}`, parent_share_id: rootId, invited_by: c.e, crm_autopilot: false,
+    }).select("token").single();
+    if (error) throw error;
+    token = child.token as string;
+  }
+  const url = `${siteUrl()}/dataroom/${token}`;
+  const startup = await startupName(admin, share.user_id);
+  const what = startup ? `${startup}'s ${share.room_id ? "data room" : "deck"}` : `a ${share.room_id ? "data room" : "deck"}`;
+  let emailed = false;
+  if (emailReady()) {
+    try {
+      await sendEmail(email, {
+        subject: `${c.n || c.e} shared ${what} with you`,
+        html: baseHtml(`<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">${escapeHtml(c.n || c.e!)} thought you should see ${escapeHtml(what)}.</p>
+          <p style="margin-top:20px;"><a href="${url}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">Open it</a></p>
+          <p style="font-family:Arial,sans-serif;font-size:12px;color:#888;">This link is just for you. The founder can see which pages are read.</p>`, `${c.n || c.e} shared ${what}`),
+        text: `${c.n || c.e} shared ${what} with you: ${url}\nThe founder can see which pages are read.`,
+      });
+      emailed = true;
+    } catch (e) {
+      console.error("[dataroom] invite email:", (e as Error).message);
+    }
+  }
+  if (!existing) {
+    later(notifyFounder(admin, share, {
+      type: "dataroom_team", debounceMin: 0, email: true,
+      title: `${who(c)} shared ${linkLabel(share) === "your link" ? "your link" : "it"} with ${name || email}`,
+      message: `${who(c)} passed ${what} to ${name ? `${name} (${email})` : email}. They have their own tracked link, so you'll see what they read. A deck moving inside a fund is one of the strongest signals you can get.`,
+    }));
+  }
+  return json({ url, emailed });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return err("Method not allowed", "bad_request", 405);
@@ -828,6 +957,8 @@ Deno.serve(async (req) => {
       case "fx": return await fx(admin, body);
       case "event": return await event(admin, req, body, isBot);
       case "leave": return await leave(admin, body);
+      case "invite": return await invite(admin, body);
+      case "comment": return await ask(admin, { ...body, kind: "comment" });
       default: return err("Unknown action", "bad_request", 400);
     }
   } catch (e) {

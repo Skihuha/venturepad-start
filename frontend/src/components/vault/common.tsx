@@ -6,7 +6,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import type { VaultDoc } from "@/lib/vault-api";
+import { isStale, type VaultDoc } from "@/lib/vault-api";
 import type { Heat } from "@/lib/dataroom-metrics";
 
 export const SECTIONS = [
@@ -69,6 +69,11 @@ export function docMeta(d: VaultDoc) {
 /** How investors will see this document, in founder language. */
 export function RenderBadge({ doc }: { doc: VaultDoc }) {
   if (doc.kind === "link") return null;
+  if (doc.render_status === "processing" && isStale(doc)) {
+    return <Badge variant="outline" className="text-[10px] gap-1 border-red-500/40 text-red-400" title="Preparing stopped before it finished (the page was closed or the phone locked). Use Prepare again.">
+      <AlertCircle className="h-2.5 w-2.5" /> Preparing stopped
+    </Badge>;
+  }
   if (doc.render_status === "processing") return <Badge variant="outline" className="text-[10px] gap-1"><Loader2 className="h-2.5 w-2.5 animate-spin" /> Preparing</Badge>;
   if (doc.render_status === "failed") return <Badge variant="outline" className="text-[10px] gap-1 border-red-500/40 text-red-400"><AlertCircle className="h-2.5 w-2.5" /> Couldn't prepare</Badge>;
   if (doc.render_status === "unsupported" && (doc.kind === "slides" || doc.kind === "doc")) {
@@ -76,7 +81,13 @@ export function RenderBadge({ doc }: { doc: VaultDoc }) {
       <AlertCircle className="h-2.5 w-2.5" /> Download only: upload as PDF
     </Badge>;
   }
-  if (doc.render_status === "ready" && (doc.kind === "pdf" || doc.kind === "sheet")) {
+  if (doc.render_status === "ready" && (doc.low_text_pages ?? 0) > 0 && doc.ocr_status !== "done") {
+    return <Badge variant="outline" className="text-[10px] gap-1 border-amber-500/40 text-amber-500"
+      title="These pages are images (scanned). Investors can't search them and AI can't read them until the text is read.">
+      <AlertCircle className="h-2.5 w-2.5" /> {doc.low_text_pages} page{doc.low_text_pages === 1 ? "" : "s"} without text
+    </Badge>;
+  }
+  if (doc.render_status === "ready" && (doc.kind === "pdf" || doc.kind === "sheet" || ((doc.kind === "slides" || doc.kind === "doc") && doc.page_count > 0))) {
     return <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-2.5 w-2.5" /> Ready to share</Badge>;
   }
   return null;

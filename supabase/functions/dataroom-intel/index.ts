@@ -12,11 +12,17 @@
 //   push_changes   {file_id, note?}      → email that summary to everyone who opened the old version
 //   publish_update {update_id, email?}   → publish an investor update to a room (+ email its viewers)
 //   identity       {file_id}             → fill the empty Startup Identity fields from a document
+//   status         {}                    → what's switched on: verified email sender, render service, AI budget left
+//   import_url     {url}                 → copy a Google Slides/Docs/Sheets or Drive PDF (shared by link) into the vault
+//   server_render  {file_id}             → pages + text prepared by the render service (PowerPoint/Word, phones)
+//   ocr            {file_id}             → read the text of scanned pages (render service, Tesseract)
+//   verify_revenue {secret_key, months?} → monthly Paystack totals saved as a "verified revenue" snapshot;
+//                                          the key is used once and never stored
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { baseHtml, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
-import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE } from "../_shared/dataroom-core.ts";
+import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -27,8 +33,13 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 
-const AI_PER_HOUR = 30;
-const CHAIN = () => chainFromEnv("DATAROOM_INTEL_CHAIN", ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"]);
+// AI budget per founder per hour, in units: heavy reads cost more than light ones, so one
+// serious pre-raise session (pre-flight, audit, a few shadow reads, practice) fits.
+const AI_UNITS_PER_HOUR = 40;
+const AI_COST: Record<string, number> = { preflight: 2, audit: 4, shadow: 4, practice: 1, changes: 1, identity: 1 };
+// Claude is the fallback when Groq is busy or down (skipped unless ANTHROPIC_API_KEY is set).
+const CHAIN = () => chainFromEnv("DATAROOM_INTEL_CHAIN",
+  ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "anthropic:claude-haiku-5-5", "groq:openai/gpt-oss-20b"]);
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 type Body = Record<string, unknown>;
 type Doc = { id: string; filename: string; display_name: string | null; kind: string; version: number; page_count: number;
@@ -90,10 +101,15 @@ async function pageText(admin: SupabaseClient, docs: Doc[], budget: number, perP
   return { text: blocks.join("\n\n"), refs, index };
 }
 
-async function rateLimit(admin: SupabaseClient, uid: string) {
+async function unitsUsed(admin: SupabaseClient, uid: string) {
   const since = new Date(Date.now() - 3600_000).toISOString();
-  const { count } = await admin.from("dataroom_insights").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("created_at", since);
-  if ((count ?? 0) >= AI_PER_HOUR) throw new HttpError(429, "You've run a lot of AI checks this hour. Try again a bit later.");
+  const { data } = await admin.from("dataroom_insights").select("kind").eq("user_id", uid).gte("created_at", since).limit(500);
+  return (data ?? []).reduce((n, r) => n + (AI_COST[r.kind as string] ?? 1), 0);
+}
+async function rateLimit(admin: SupabaseClient, uid: string, kind: string) {
+  if ((await unitsUsed(admin, uid)) + (AI_COST[kind] ?? 1) > AI_UNITS_PER_HOUR) {
+    throw new HttpError(429, "You've used this hour's AI checks. Lighter checks (practice questions, changes) may still fit; heavier ones free up within the hour.");
+  }
 }
 async function ai<T>(system: string, user: string, maxTokens = 1800): Promise<T> {
   const res = await aiChain(CHAIN(), [{ role: "system", content: system }, { role: "user", content: user }],
@@ -184,7 +200,7 @@ async function preflight(admin: SupabaseClient, uid: string, b: Body) {
     };
     return json(await save(admin, uid, "preflight", "file", d.id, data));
   }
-  await rateLimit(admin, uid);
+  await rateLimit(admin, uid, "preflight");
   const { text, refs } = await pageText(admin, docs, 24_000, 1200);
   if (!text) throw new HttpError(409, "This document has no readable text yet. Wait for it to finish preparing, or upload a PDF.");
   const r = await ai<{ score?: number; verdict?: string; strengths?: string[]; weakest?: unknown[]; missing?: string[] }>(
@@ -203,10 +219,20 @@ Reply JSON: {"score": 0-100, "verdict": one sentence, "strengths": [max 3], "wea
 
 // ── Consistency audit ────────────────────────────────────────────────────────
 async function audit(admin: SupabaseClient, uid: string, b: Body) {
-  await rateLimit(admin, uid);
+  await rateLimit(admin, uid, "audit");
   const { docs, subjectType, subjectId } = await docsFor(admin, uid, b);
-  const { text, refs } = await pageText(admin, docs, 30_000, 1400);
-  if (!text) throw new HttpError(409, "None of these documents has readable text yet.");
+  const { text: pages, refs } = await pageText(admin, docs, 30_000, 1400);
+  if (!pages) throw new HttpError(409, "None of these documents has readable text yet.");
+  // The round card is checked like a page: "raising $1.5M" in the deck vs "$2M" on the card is a conflict.
+  let text = pages;
+  if (subjectType === "room") {
+    const { data: room } = await admin.from("dataroom_rooms").select("round").eq("id", subjectId).maybeSingle();
+    const round = Object.entries((room?.round ?? {}) as Record<string, unknown>).filter(([, v]) => typeof v === "string" && v);
+    if (round.length) {
+      text = `[file_id=round page_no=1] (Round card)\n${round.map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`).join("\n")}\n\n${pages}`;
+      refs.add("round:1");
+    }
+  }
   const r = await ai<{ claims?: unknown[]; conflicts?: Array<Record<string, unknown>>; unsupported?: unknown[] }>(
     `You check a startup's investor documents for numbers that contradict each other, before an investor finds them.
 1. Extract the key quantitative claims: revenue/MRR/ARR/GMV, customers/users, growth rates, burn, runway, cash, amount raising, valuation, headcount, CAC, LTV, margins, retention, market size.
@@ -220,7 +246,7 @@ Reply JSON: {"claims":[{"metric","value","period","file_id","page_no"}], "confli
     explanation: String(c.explanation ?? ""), statements: keepRefs(c.statements, refs),
   })).filter((c) => c.statements.length >= 2);
   const data = {
-    documents: docs.map((d) => ({ id: d.id, title: title(d) })),
+    documents: [...docs.map((d) => ({ id: d.id, title: title(d) })), ...(refs.has("round:1") ? [{ id: "round", title: "Round card" }] : [])],
     claims: keepRefs(r.claims, refs).slice(0, 60), conflicts, unsupported: keepRefs(r.unsupported, refs).slice(0, 10),
   };
   return json(await save(admin, uid, "audit", subjectType, subjectId, data));
@@ -228,7 +254,7 @@ Reply JSON: {"claims":[{"metric","value","period","file_id","page_no"}], "confli
 
 // ── Shadow investor ──────────────────────────────────────────────────────────
 async function shadow(admin: SupabaseClient, uid: string, b: Body) {
-  await rateLimit(admin, uid);
+  await rateLimit(admin, uid, "shadow");
   const { docs, subjectType, subjectId } = await docsFor(admin, uid, b);
   let persona: { name: string; firm: string; bio: string };
   if (isUuid(b.investor_listing_id)) {
@@ -268,7 +294,7 @@ Reply JSON: {"pages":[{"file_id","page_no","interest":0-10,"reaction","question"
 
 // ── Practice from real behaviour ─────────────────────────────────────────────
 async function practice(admin: SupabaseClient, uid: string, b: Body) {
-  await rateLimit(admin, uid);
+  await rateLimit(admin, uid, "practice");
   if (!isUuid(b.share_id)) throw new HttpError(400, "Pick a link.");
   const { data: share } = await admin.from("dataroom_shares").select("id,label,investor_name,investor_firm,file_id,room_id")
     .eq("id", b.share_id).eq("user_id", uid).maybeSingle();
@@ -311,7 +337,7 @@ Reply JSON: {"items":[{"question","why","how_to_answer","file_id","page_no"}]} (
 
 // ── Versions: what changed + tell people ─────────────────────────────────────
 async function changes(admin: SupabaseClient, uid: string, b: Body) {
-  await rateLimit(admin, uid);
+  await rateLimit(admin, uid, "changes");
   const { docs } = await docsFor(admin, uid, { file_id: b.file_id });
   const d = docs[0];
   if (d.version < 2) throw new HttpError(409, "Upload a new version first; there's nothing to compare yet.");
@@ -435,7 +461,7 @@ const DNA_FIELDS: Record<string, string> = {
   use_of_funds: "what the money will be spent on", geography: "countries the company operates in",
 };
 async function identity(admin: SupabaseClient, uid: string, b: Body) {
-  await rateLimit(admin, uid);
+  await rateLimit(admin, uid, "identity");
   const { docs } = await docsFor(admin, uid, { file_id: b.file_id });
   const { text } = await pageText(admin, docs, 24_000, 1500);
   if (!text) throw new HttpError(409, "This document has no readable text yet. PDFs and spreadsheets work best.");
@@ -464,6 +490,216 @@ Reply JSON with exactly these keys: ${JSON.stringify(DNA_FIELDS)}`, text, 1200);
   return json({ filled });
 }
 
+
+// ── What's switched on ───────────────────────────────────────────────────────
+const renderService = () => {
+  const url = (Deno.env.get("RENDER_SERVICE_URL") ?? "").replace(/\/+$/, "");
+  const secret = Deno.env.get("RENDER_SERVICE_SECRET") ?? "";
+  return url && secret ? { url, secret } : null;
+};
+async function status(admin: SupabaseClient, uid: string) {
+  const used = await unitsUsed(admin, uid);
+  return json({
+    email_ready: !!Deno.env.get("EMAIL_FROM"),
+    render_service: !!renderService(),
+    ai_units_left: Math.max(0, AI_UNITS_PER_HOUR - used),
+    ai_units_per_hour: AI_UNITS_PER_HOUR,
+    ai_cost: AI_COST,
+  });
+}
+
+/** Keep working after replying (rendering takes longer than a request should). */
+function later(p: Promise<unknown>) {
+  const safe = p.catch((e) => console.error("[dataroom-intel] background:", e?.message ?? e));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(safe);
+  return safe;
+}
+
+// ── Google Slides / Docs / Sheets and Drive files, shared "anyone with the link" ──
+async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
+  const g = googleExport(typeof b.url === "string" ? b.url.trim() : "");
+  if (!g) throw new HttpError(400, "Paste a Google Slides, Docs, Sheets or Drive link.");
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 45_000);
+  let res: Response;
+  try { res = await fetch(g.url, { signal: ctrl.signal, redirect: "follow" }); }
+  catch { throw new HttpError(504, "Google took too long to send the file. Try again."); }
+  finally { clearTimeout(t); }
+  const type = (res.headers.get("content-type") ?? "").toLowerCase();
+  if (!res.ok || type.includes("text/html")) {
+    throw new HttpError(403, "We couldn't open that file. In Google, click Share → General access → \"Anyone with the link\" (Viewer), then try again.");
+  }
+  const size = Number(res.headers.get("content-length") ?? 0);
+  if (size > 100 * 1024 * 1024) throw new HttpError(413, "That file is over 100 MB.");
+  const blob = await res.blob();
+  if (blob.size > 100 * 1024 * 1024) throw new HttpError(413, "That file is over 100 MB.");
+  const isPdf = g.ext === "pdf";
+  if (isPdf && !type.includes("pdf")) throw new HttpError(415, "That Drive file isn't a PDF. Upload it directly instead.");
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const named = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1];
+  let base = (named ? decodeURIComponent(named) : "").replace(/\.[a-z0-9]+$/i, "") || g.fallbackName;
+  base = base.replace(/[^\w .()-]/g, "_").slice(0, 90);
+  const filename = `${base}.${g.ext}`;
+  const contentType = isPdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const path = `${uid}/${crypto.randomUUID()}-${filename.replace(/[^\w.-]/g, "_").slice(-100)}`;
+  const up = await admin.storage.from("vault").upload(path, blob, { contentType });
+  if (up.error) throw up.error;
+  const { data: row, error } = await admin.from("vault_files").insert({
+    user_id: uid, filename, storage_path: path, file_type: contentType, file_size: blob.size, category: "general",
+    section: typeof b.section === "string" ? b.section.slice(0, 40) : g.section, kind: isPdf ? "pdf" : "sheet", version: 1,
+    source: "google", source_ref: g.source,
+  }).select("*").single();
+  if (error) { await admin.storage.from("vault").remove([path]); throw error; }
+  return json({ doc: row });
+}
+
+// ── Render service: PowerPoint/Word → pages, phone uploads, scanned-page text ──
+// The service (services/render) converts with LibreOffice, rasterises with Poppler and
+// reads scanned pages with Tesseract. It never gets database or storage keys: it reads
+// the original through a short-lived signed URL and writes page images to signed upload URLs.
+async function renderCall(path: string, body: unknown, timeoutMs = 140_000) {
+  const svc = renderService();
+  if (!svc) throw new HttpError(503, "The document render service isn't switched on yet.");
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${svc.url}${path}`, {
+      method: "POST", signal: ctrl.signal,
+      headers: { "content-type": "application/json", "x-render-secret": svc.secret },
+      body: JSON.stringify(body),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(String(j?.detail ?? j?.error ?? `render service ${res.status}`));
+    return j;
+  } finally { clearTimeout(t); }
+}
+
+type RenderDoc = Doc & { storage_path: string };
+async function renderableDoc(admin: SupabaseClient, uid: string, fileId: unknown): Promise<RenderDoc> {
+  if (!isUuid(fileId)) throw new HttpError(400, "Pick a document.");
+  const { data } = await admin.from("vault_files").select(`${DOC_COLS},storage_path`).eq("id", fileId).eq("user_id", uid).maybeSingle();
+  if (!data) throw new HttpError(404, "Document not found.");
+  const d = data as unknown as RenderDoc;
+  if (!["pdf", "slides", "doc"].includes(d.kind)) throw new HttpError(415, "Only PDF, PowerPoint and Word files are prepared this way.");
+  return d;
+}
+
+const MAX_PAGES = 150;
+async function serverRender(admin: SupabaseClient, uid: string, b: Body) {
+  const d = await renderableDoc(admin, uid, b.file_id);
+  if (!renderService()) throw new HttpError(503, "The document render service isn't switched on yet.");
+  await admin.from("vault_files").update({ render_status: "processing", render_error: null, render_started_at: new Date().toISOString() }).eq("id", d.id);
+  later(runRender(admin, uid, d));
+  return json({ started: true });
+}
+
+async function runRender(admin: SupabaseClient, uid: string, d: RenderDoc) {
+  const fail = (msg: string) => admin.from("vault_files").update({ render_status: "failed", render_error: msg }).eq("id", d.id);
+  try {
+    const { data: src } = await admin.storage.from("vault").createSignedUrl(d.storage_path, 900);
+    if (!src?.signedUrl) throw new Error("original missing");
+    // 1. Convert if needed and count pages; the service keeps the PDF for a few minutes under job_id.
+    const prep = await renderCall("/prepare", { source_url: src.signedUrl, filename: d.filename });
+    const total = Math.min(Number(prep.pages) || 0, MAX_PAGES);
+    if (!total) throw new Error("no pages");
+    // 2. One signed upload URL per page image.
+    const prefix = `${uid}/renders/${d.id}/v${d.version}`;
+    const uploads: Record<string, { lg: string; sm: string }> = {};
+    for (let n = 1; n <= total; n++) {
+      const [lg, sm] = await Promise.all(["lg", "sm"].map((size) =>
+        admin.storage.from("vault").createSignedUploadUrl(`${prefix}/p${n}-${size}`, { upsert: true })));
+      if (!lg.data?.signedUrl || !sm.data?.signedUrl) throw new Error("couldn't sign uploads");
+      uploads[n] = { lg: lg.data.signedUrl, sm: sm.data.signedUrl };
+    }
+    // 3. Render, upload, and read the text (Tesseract on pages without a text layer).
+    const out = await renderCall("/render", { job_id: prep.job_id, uploads, ocr: true }, 300_000);
+    const pages = (out.pages ?? []) as Array<{ n: number; width: number; height: number; text: string; ocr?: boolean }>;
+    if (pages.length !== total) throw new Error(`rendered ${pages.length}/${total} pages`);
+    const rows = pages.map((p) => ({ file_id: d.id, version: d.version, page_no: p.n, width: p.width, height: p.height, text: String(p.text ?? "").slice(0, 20000) }));
+    for (let i = 0; i < rows.length; i += 25) {
+      const { error } = await admin.from("vault_file_pages").upsert(rows.slice(i, i + 25));
+      if (error) throw error;
+    }
+    const low = rows.filter((r) => r.text.trim().length < 20).length;
+    await admin.from("vault_files").update({
+      render_status: "ready", page_count: total, low_text_pages: low,
+      ocr_status: pages.some((p) => p.ocr) ? "done" : "none",
+      render_error: Number(prep.pages) > MAX_PAGES ? `Only the first ${MAX_PAGES} pages are shown to investors.` : null,
+    }).eq("id", d.id);
+  } catch (e) {
+    console.error("[dataroom-intel] render:", (e as Error).message);
+    await fail(d.kind === "pdf" ? "We couldn't prepare this file on our server. Try \"Prepare again\" on a computer." : "We couldn't convert this file. Export it to PDF and upload that instead.");
+  }
+}
+
+async function ocr(admin: SupabaseClient, uid: string, b: Body) {
+  const d = await renderableDoc(admin, uid, b.file_id);
+  if (!renderService()) throw new HttpError(503, "Text recognition isn't switched on yet.");
+  const { data: rows } = await admin.from("vault_file_pages").select("page_no,text").eq("file_id", d.id).eq("version", d.version).order("page_no");
+  const pages = (rows ?? []).filter((r) => String(r.text ?? "").trim().length < 20).map((r) => r.page_no as number).slice(0, MAX_PAGES);
+  if (!pages.length) return json({ pages: 0, message: "Every page already has readable text." });
+  await admin.from("vault_files").update({ ocr_status: "running" }).eq("id", d.id);
+  later((async () => {
+    try {
+      const { data: src } = await admin.storage.from("vault").createSignedUrl(d.storage_path, 900);
+      if (!src?.signedUrl) throw new Error("original missing");
+      const out = await renderCall("/ocr", { source_url: src.signedUrl, filename: d.filename, pages }, 300_000);
+      let read = 0;
+      for (const p of (out.pages ?? []) as Array<{ n: number; text: string }>) {
+        const text = String(p.text ?? "").replace(/\s+/g, " ").trim().slice(0, 20000);
+        if (!text) continue;
+        read++;
+        await admin.from("vault_file_pages").update({ text }).eq("file_id", d.id).eq("version", d.version).eq("page_no", p.n);
+      }
+      await admin.from("vault_files").update({ ocr_status: "done", low_text_pages: Math.max(0, pages.length - read) }).eq("id", d.id);
+    } catch (e) {
+      console.error("[dataroom-intel] ocr:", (e as Error).message);
+      await admin.from("vault_files").update({ ocr_status: "failed" }).eq("id", d.id);
+    }
+  })());
+  return json({ started: true, pages: pages.length });
+}
+
+// ── Verified revenue (Paystack) ──────────────────────────────────────────────
+// The founder pastes a live secret key; we read monthly totals once and store only the
+// totals. Investors see "verified via Paystack" with the months, never the key or customers.
+async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
+  const key = typeof b.secret_key === "string" ? b.secret_key.trim() : "";
+  if (!/^sk_live_[A-Za-z0-9]{20,}$/.test(key)) {
+    throw new HttpError(400, key.startsWith("sk_test_") ? "That's a test key: test payments aren't real revenue. Use your live secret key." : "Paste your Paystack live secret key (it starts with sk_live_).");
+  }
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { count } = await admin.from("dataroom_verifications").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("verified_at", since);
+  if ((count ?? 0) >= 5) throw new HttpError(429, "You've verified several times today. Try again tomorrow.");
+  const months = Math.min(12, Math.max(3, Math.floor(Number(b.months) || 6)));
+  const now = new Date();
+  const monthly: Array<{ month: string; currency: string; amount: number; count: number }> = [];
+  for (let i = months; i >= 1; i--) { // completed months only: a half month looks like a drop
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i + 1, 1) - 1);
+    const q = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
+    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { headers: { Authorization: `Bearer ${key}` } });
+    if (res.status === 401) throw new HttpError(401, "Paystack didn't accept that key. Copy the live secret key from Settings → API Keys.");
+    if (!res.ok) throw new HttpError(502, "Paystack didn't answer. Try again in a minute.");
+    const j = await res.json();
+    const month = start.toISOString().slice(0, 7);
+    const byCur = (j?.data?.total_volume_by_currency ?? []) as Array<{ currency: string; amount: number }>;
+    const txCount = Number(j?.data?.total_transactions ?? 0) || 0;
+    if (!byCur.length) monthly.push({ month, currency: "NGN", amount: 0, count: txCount });
+    for (const c of byCur) monthly.push({ month, currency: String(c.currency).slice(0, 3), amount: Math.round(Number(c.amount) || 0) / 100, count: txCount });
+  }
+  const f = await founder(admin, uid);
+  const { data: row, error } = await admin.from("dataroom_verifications").insert({
+    user_id: uid, provider: "paystack", account_label: f?.startup_name ?? null,
+    period_start: monthly[0]?.month ? `${monthly[0].month}-01` : now.toISOString().slice(0, 10),
+    period_end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0)).toISOString().slice(0, 10), monthly,
+  }).select("*").single();
+  if (error) throw error;
+  return json({ verification: row });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -488,6 +724,11 @@ Deno.serve(async (req) => {
       case "push_changes": return await pushChanges(admin, user.id, body);
       case "publish_update": return await publishUpdate(admin, user.id, body);
       case "identity": return await identity(admin, user.id, body);
+      case "status": return await status(admin, user.id);
+      case "import_url": return await importUrl(admin, user.id, body);
+      case "server_render": return await serverRender(admin, user.id, body);
+      case "ocr": return await ocr(admin, user.id, body);
+      case "verify_revenue": return await verifyRevenue(admin, user.id, body);
       default: return json({ error: "Unknown action" }, 400);
     }
   } catch (e) {

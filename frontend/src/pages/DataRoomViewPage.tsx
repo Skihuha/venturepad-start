@@ -4,7 +4,7 @@ import {
   Building2, FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye,
   Download, Shield, AlertCircle, BarChart2, Users, Globe, TrendingUp, Cpu, ShieldCheck,
   Star, Film, Image as ImageIcon, X, KeyRound, Mail, Link2, ExternalLink, MessageSquare,
-  Search, Feather, Newspaper, ArrowLeft,
+  Search, Feather, Newspaper, ArrowLeft, UsersRound, Hourglass,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import {
 import { PageViewer, Watermark } from "@/components/dataroom/PageViewer";
 import { SheetViewer } from "@/components/dataroom/SheetViewer";
 import { QaPanel, type QaContext } from "@/components/dataroom/QaPanel";
+import { InviteDialog, RoundCardView, TrackingNotice, VerifiedRevenueView } from "@/components/dataroom/RoomExtras";
 
 // ── Section config (whole-vault links group by section; rooms by folder) ──────
 
@@ -76,8 +77,9 @@ export default function DataRoomViewPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [viewerToken, setViewerToken] = useState<string | null>(null);
 
-  const enterRoom = useCallback((vt: string, r: Room) => {
+  const enterRoom = useCallback((vt: string, r: Room, remember?: string) => {
     viewerSession.set(token, vt);
+    if (remember) viewerSession.remember(token, remember);
     setViewerToken(vt);
     setRoom(r);
     setPhase("room");
@@ -104,13 +106,25 @@ export default function DataRoomViewPage() {
           viewerSession.clear(token);
         }
       }
+      // Returning on this device: the remember token stands in for email, code and password.
+      const remembered = viewerSession.remembered(token);
+      if (remembered) {
+        try {
+          const r = await dataroom.returning(token, remembered);
+          if (!cancelled) enterRoom(r.viewer_token, r.room, r.remember_token);
+          return;
+        } catch (e) {
+          if (e instanceof RoomError && ["not_found", "inactive", "expired"].includes(e.code)) { if (!cancelled) fail(e); return; }
+          viewerSession.forget(token); // password changed, new NDA, or expired: ask again
+        }
+      }
       try {
         const g = await dataroom.open(token);
         if (cancelled) return;
         // No gates switched on: go straight in, we don't ask for anything.
         if (!g.require_email && !g.verify_email && !g.has_password && !g.requires_nda) {
-          const { viewer_token, room: r } = await dataroom.access(token, {});
-          if (!cancelled) enterRoom(viewer_token, r);
+          const { viewer_token, remember_token, room: r } = await dataroom.access(token, {});
+          if (!cancelled) enterRoom(viewer_token, r, remember_token);
           return;
         }
         setGates(g);
@@ -165,7 +179,7 @@ export default function DataRoomViewPage() {
 
 function GateForm({ token, gates, onEnter, onFatal }: {
   token: string; gates: RoomGates;
-  onEnter: (vt: string, r: Room) => void; onFatal: (e: unknown) => void;
+  onEnter: (vt: string, r: Room, remember?: string) => void; onFatal: (e: unknown) => void;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -199,14 +213,14 @@ function GateForm({ token, gates, onEnter, onFatal }: {
         setCode("");
         return;
       }
-      const { viewer_token, room } = await dataroom.access(token, {
+      const { viewer_token, remember_token, room } = await dataroom.access(token, {
         name: name.trim() || undefined,
         email: email.trim() || undefined,
         code: gates.verify_email ? code.trim() : undefined,
         password: gates.has_password ? password : undefined,
         accept_nda: gates.requires_nda ? agreed : undefined,
       });
-      onEnter(viewer_token, room);
+      onEnter(viewer_token, room, remember_token);
     } catch (err) {
       if (isFatal(err)) { onFatal(err); return; }
       if (err instanceof RoomError && err.code === "code_required") setCodeSentTo(null);
@@ -282,9 +296,10 @@ function GateForm({ token, gates, onEnter, onFatal }: {
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : awaitingCode ? <Mail className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
             {awaitingCode ? "Email me a code" : gates.requires_nda ? "Agree & open" : "Open"}
           </Button>
-          {needsEmail && (
-            <p className="text-[10px] text-center text-muted-foreground">Your email is shared only with the founder of this data room.</p>
-          )}
+          <p className="text-[10px] text-center text-muted-foreground leading-relaxed">
+            The founder can see which pages you view and for how long{needsEmail ? ", and your email" : ""}. Nobody else can.{" "}
+            <a href="/dataroom-privacy" target="_blank" rel="noreferrer" className="underline">Privacy notice</a>
+          </p>
         </form>
       </Card>
     </Centered>
@@ -312,6 +327,7 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
   const [qaOpen, setQaOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("docs");
   const [group, setGroup] = useState("all");
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const accent = validAccent(room.branding);
   const openFile = room.files.find((f) => f.id === openId) ?? null;
@@ -365,9 +381,14 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
             <Feather className="h-3.5 w-3.5" /> {lite ? "Lite on" : "Lite"}
           </Button>
         )}
-        {room.enable_qa && (
+        {room.can_invite && (
+          <Button size="sm" variant="ghost" className="h-8 gap-1" onClick={() => setInviteOpen(true)} title="Give a colleague their own link">
+            <UsersRound className="h-3.5 w-3.5" /> <span className="hidden md:inline">Share with my team</span>
+          </Button>
+        )}
+        {(room.enable_qa || room.allow_comments) && (
           <Button size="sm" variant={qaOpen ? "secondary" : "outline"} className="h-8 gap-1" onClick={() => setQaOpen((o) => !o)}>
-            <MessageSquare className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Ask</span>
+            <MessageSquare className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{room.enable_qa ? "Ask" : "Comment"}</span>
           </Button>
         )}
         {room.nda_accepted && (
@@ -379,13 +400,13 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
     </div>
   );
 
-  const qa = room.enable_qa && qaOpen && (
+  const qa = (room.enable_qa || room.allow_comments) && qaOpen && (
     <aside className="w-full sm:w-[340px] shrink-0 border-l border-border/60 bg-card fixed sm:static inset-0 top-auto h-[70vh] sm:h-auto z-30 rounded-t-xl sm:rounded-none shadow-xl sm:shadow-none flex flex-col">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border/50">
-        <p className="text-sm font-semibold">Questions</p>
+        <p className="text-sm font-semibold">{room.enable_qa ? "Questions" : "Comments for the founder"}</p>
         <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setQaOpen(false)} aria-label="Close questions"><X className="h-4 w-4" /></Button>
       </div>
-      <div className="flex-1 min-h-0"><QaPanel who={who} aiEnabled={room.enable_ai_qa} context={qaContext} onJump={onJump} /></div>
+      <div className="flex-1 min-h-0"><QaPanel who={who} aiEnabled={room.enable_ai_qa} questions={room.enable_qa} comments={!!room.allow_comments} context={qaContext} onJump={onJump} /></div>
     </aside>
   );
 
@@ -399,6 +420,8 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
           </div>
           {qa}
         </div>
+        <TrackingNotice token={token} />
+        {inviteOpen && <InviteDialog who={who} onClose={() => setInviteOpen(false)} />}
       </div>
     );
   }
@@ -414,6 +437,13 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
                 {room.branding.welcome && <p className="whitespace-pre-line">{room.branding.welcome}</p>}
                 {room.branding.description && <p className="text-muted-foreground whitespace-pre-line">{room.branding.description}</p>}
               </Card>
+            )}
+
+            {(room.round || room.verified) && (
+              <div className={cn("grid gap-3", room.round && room.verified ? "md:grid-cols-2" : "")}>
+                {room.round && <RoundCardView round={room.round} accent={accent} />}
+                {room.verified && <VerifiedRevenueView v={room.verified} />}
+              </div>
             )}
 
             {room.updates.length > 0 && (
@@ -466,12 +496,15 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
               </div>
             )}
           </div>
-          <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/50">
-            Shared securely with VenturePrep · All materials are confidential
+          <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/60 space-y-1 px-4">
+            <p>Shared securely with VenturePrep · All materials are confidential</p>
+            <p>The founder can see which pages you view and for how long. <a href="/dataroom-privacy" target="_blank" rel="noreferrer" className="underline">Privacy notice</a></p>
           </div>
         </div>
         {qa}
       </div>
+      <TrackingNotice token={token} />
+      {inviteOpen && <InviteDialog who={who} onClose={() => setInviteOpen(false)} />}
     </div>
   );
 }
@@ -504,6 +537,7 @@ function FileCard({ file, onOpen }: { file: RoomFile; onOpen: () => void }) {
         <p className="text-[10px] text-muted-foreground/60 mt-1">
           {fileMeta(file)}{file.updated_at ? ` · updated ${new Date(file.updated_at).toLocaleDateString()}` : ""}
         </p>
+        {file.preparing && <p className="text-[11px] text-amber-600 mt-1 flex items-center gap-1"><Hourglass className="h-3 w-3" /> The founder is still preparing this one. Check back shortly.</p>}
       </div>
       <Eye className="h-4 w-4 text-muted-foreground/40 group-hover:text-primary/60 transition-colors flex-shrink-0 mt-0.5" />
     </button>
@@ -599,6 +633,10 @@ function FileView({ who, file, room, tracker, jump, lite, mark, onPage }: {
   useEffect(() => {
     setUrl(null); setEmbed(null); setText(null); setMsg(null);
     if (rich) return;
+    if (!file.preview && file.preparing) {
+      setMsg("The founder is still preparing this document for reading. Check back in a few minutes.");
+      return;
+    }
     if (!file.preview) {
       setMsg(room.allow_download
         ? "This file type can't be previewed in the browser yet. You can download it."

@@ -48,6 +48,7 @@ export interface RoomFile {
   external_url: string | null;
   embed_url: string | null;
   sheet_meta: SheetMeta[] | null;
+  preparing?: boolean;
 }
 
 export interface Kpi { label: string; value: string; change?: string }
@@ -70,6 +71,14 @@ export interface Room {
   files: RoomFile[];
   total_files: number;
   updates: RoomUpdate[];
+  allow_comments?: boolean;
+  purpose?: "investor" | "advisor";
+  can_invite?: boolean;
+  round?: Partial<Record<"amount" | "currency" | "instrument" | "valuation" | "min_ticket" | "committed" | "close_date" | "lead" | "use_of_funds", string>> | null;
+  verified?: {
+    provider: string; account_label: string | null; period_start: string; period_end: string; verified_at: string;
+    monthly: Array<{ month: string; currency: string; amount: number; count: number }>;
+  } | null;
 }
 
 export interface PageImage { n: number; url: string | null; voice: { url: string; seconds: number | null } | null }
@@ -87,6 +96,8 @@ export interface Question {
   answer_source: "founder" | "ai" | "answer_bank" | null;
   citations: Citation[];
   answered_at: string | null;
+  kind?: "question" | "comment";
+  revised_at?: string | null;
 }
 
 export interface SearchHit { file_id: string; title: string; page_no: number; snippet: string }
@@ -94,7 +105,7 @@ export interface SearchHit { file_id: string; title: string; page_no: number; sn
 export type RoomErrorCode =
   | "not_found" | "inactive" | "expired" | "gate_required" | "email_required" | "bad_email" | "email_blocked"
   | "code_required" | "code_invalid" | "password_required" | "rate_limited" | "nda_required" | "name_required"
-  | "download_blocked" | "download_only" | "no_preview" | "unavailable" | "bad_request";
+  | "download_blocked" | "download_only" | "no_preview" | "unavailable" | "bad_request" | "remember_invalid";
 
 export class RoomError extends Error {
   constructor(message: string, public code: RoomErrorCode, public status = 0) { super(message); }
@@ -134,12 +145,19 @@ function beacon(body: Record<string, unknown>) {
   } catch { /* page is unloading */ }
 }
 
-// The viewer token lives for this browser tab only (12 h max, server-checked).
+// The viewer token (12 h, server-checked) lives for this tab: each new tab or return is a new
+// visit, which is what "came back 3 times" counts. The remember token (30 days, per link) lets a
+// returning investor skip the email/code step; the server still re-checks password and NDA.
 const storeKey = (token: string) => `dataroom:${token}`;
+const rememberKey = (token: string) => `dataroom:r:${token}`;
+const safe = <T,>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 export const viewerSession = {
-  get: (token: string) => sessionStorage.getItem(storeKey(token)),
-  set: (token: string, vt: string) => sessionStorage.setItem(storeKey(token), vt),
-  clear: (token: string) => sessionStorage.removeItem(storeKey(token)),
+  get: (token: string) => safe(() => sessionStorage.getItem(storeKey(token)), null),
+  set: (token: string, vt: string) => safe(() => sessionStorage.setItem(storeKey(token), vt), undefined),
+  clear: (token: string) => safe(() => sessionStorage.removeItem(storeKey(token)), undefined),
+  remembered: (token: string) => safe(() => localStorage.getItem(rememberKey(token)), null),
+  remember: (token: string, rt: string) => safe(() => localStorage.setItem(rememberKey(token), rt), undefined),
+  forget: (token: string) => safe(() => { localStorage.removeItem(rememberKey(token)); sessionStorage.removeItem(storeKey(token)); }, undefined),
 };
 
 type V = { token: string; vt: string };
@@ -149,7 +167,13 @@ export const dataroom = {
   open: (token: string) => call<RoomGates>({ action: "open", token }),
   sendCode: (token: string, email: string) => call<{ sent: boolean }>({ action: "send_code", token, email }),
   access: (token: string, a: { name?: string; email?: string; code?: string; password?: string; accept_nda?: boolean }) =>
-    call<{ viewer_token: string; room: Room }>({ action: "access", token, ...a }),
+    call<{ viewer_token: string; remember_token?: string; returning?: boolean; room: Room }>({ action: "access", token, ...a }),
+  returning: (token: string, remember: string) =>
+    call<{ viewer_token: string; remember_token?: string; returning?: boolean; room: Room }>({ action: "access", token, remember }),
+  invite: ({ token, vt }: V, email: string, name: string) =>
+    call<{ url: string; emailed: boolean }>({ action: "invite", token, viewer_token: vt, email, name }),
+  comment: ({ token, vt }: V, body: string, file_id?: string | null, page_no?: number | null) =>
+    call<{ question: Question }>({ action: "comment", token, viewer_token: vt, body, file_id, page_no }),
   room: (token: string, viewer_token: string) => call<{ room: Room }>({ action: "room", token, viewer_token }),
   pages: ({ token, vt }: V, file_id: string, from: number, to: number, size: "lg" | "sm") =>
     call<PagesResult>({ action: "pages", token, viewer_token: vt, file_id, from, to, size }),

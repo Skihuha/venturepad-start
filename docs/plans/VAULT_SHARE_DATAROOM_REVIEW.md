@@ -181,3 +181,52 @@ Fix what would embarrass us in the first week.
   - fewer than 5% of gate attempts abandoned;
   - AI answers corrected by founders under 10%.
 - **AI:** pre-flight rated useful (thumbs up) by more than 70% of founders who run it.
+
+---
+
+## 8. Build status (phases A–C, 2026-12-05)
+
+Built on branch `claude/affectionate-goodall-sw5ip4`. New migration: `20261206100000_dataroom_v2.sql`. New service: `services/render/`.
+
+### Built
+- **A1 Email codes:** the server only enforces "verify with a code" when `EMAIL_FROM` is set, otherwise it falls back to "ask for email". The share dialog disables the toggle and says why.
+- **A2 Stuck documents:** `render_started_at`; anything processing for over 10 minutes shows "Preparing stopped" with a retry button. There's a leave-page warning while rendering, and the investor sees "still preparing" for that file. The nightly cleanup marks renders older than a day as failed.
+- **A3 Server-side analytics:** `dataroom_link_stats()`, `dataroom_page_stats(share)` and `dataroom_visits(share, limit)`. They are RLS-safe (own rows only) and return no raw rows.
+- **A4 Privacy:**
+  - a tracking notice on the gate, a dismissible notice in the reader and a note in the footer;
+  - a public notice at `/dataroom-privacy`;
+  - `dataroom_cleanup()` runs nightly via pg_cron. It deletes codes and attempts after 30 days, raw views and page views after 18 months, and keeps the latest 5 insights of each kind.
+- **A5 AI answer safety:**
+  - AI answers are labelled;
+  - a per-link "AI drafts, I approve" option (`ai_draft`, hidden from the investor until approved or edited);
+  - "Updated by the founder" appears when an answer is revised.
+- **A6 Scanned pages:** `low_text_pages` is counted at render time and shown on the document, with "Read scanned pages" (OCR) when the render service is set up.
+- **B1 Remember the investor:** a 30-day remember token per link, kept in `localStorage`. The viewer token stays per tab, so return visits still count. Password and NDA are re-checked on the server.
+- **B2 Round card:** shown at the top of the room and included in the AI numbers check.
+- **B3 Share with my team:** a child link per colleague (up to 10), copying the parent's settings. The founder sees "+N colleagues" and gets a "partner meeting" next step.
+- **B4 Next step card:** shown in the link detail and on the vault home. It drafts a message (never mentions tracking), offers WhatsApp/email/copy, and has "I followed up" (`followed_up_at`).
+- **B5 Presets:** Quick, Standard, Confidential and Advisor review, with "Customise" for the full settings.
+- **B6 Google Slides/Docs/Sheets import** from a public link.
+- **B7 AI resilience:** Claude Haiku in the chain (used once `ANTHROPIC_API_KEY` is set). Each user has a budget of 40 units per hour, weighted by cost (audit and shadow 4, preflight 2, the rest 1).
+- **C1 Render service** (`services/render/`, FastAPI with LibreOffice, pdftoppm and Tesseract): PPTX, DOCX and ODP become real pages, and phones hand the rendering to the server. The service only talks to our Supabase host through signed URLs and never holds keys.
+- **C2 OCR** with Tesseract (English and French) in the same service, instead of a vision model: it's cheaper and private.
+- **C3 Verified revenue via Paystack:** monthly totals of completed months only, with a `sk_live_` key used once and never stored (5 checks a day). Investors see it for 120 days.
+- **C4 Admin funnel card:** links sent, opened within 7 days, read 60% or more, asked a question, meeting or later. It also shows forwards, follow-ups, AI answers and corrections, and stuck documents.
+- **C5 Advisor review:** the advisor preset turns on page comments that only the founder sees, and sends the link into an advisor job's chat.
+
+### Not done, or done differently
+- **A7** Running the AI tools on 3 real decks needs live keys and a deploy. Do this first after go-live settings.
+- **B4** "Write the CRM stage when the founder confirms" isn't built yet. CRM autopilot still moves the stage on investor activity.
+- **B5** Questions aren't folded into Activity on phones yet.
+- **C6** Old page renders aren't removed from storage, because SQL can't delete storage objects. This needs a small scheduled function later.
+- The background server render can be cut off by the edge function time limit on very long decks. Stale detection then offers a retry.
+
+### Go-live settings (founder action)
+| Where | Setting | Why |
+|---|---|---|
+| Supabase secrets | `EMAIL_FROM` (address on a Resend-verified domain) | Turns on email codes, team invites by email |
+| Supabase secrets | `ANTHROPIC_API_KEY` | Second AI provider (fallback) |
+| Render | Deploy `services/render` (Docker, Starter plan or above) with `RENDER_SERVICE_SECRET` and `SUPABASE_URL` | Office files as pages, phone rendering, OCR |
+| Supabase secrets | `RENDER_SERVICE_URL`, `RENDER_SERVICE_SECRET` (same value) | Lets `dataroom-intel` call the service |
+| Supabase | Apply `20261206100000_dataroom_v2.sql`; deploy `dataroom` and `dataroom-intel` | Merging to `main` does this |
+| Supabase | Make sure `pg_cron` is enabled | Nightly `dataroom-cleanup` |

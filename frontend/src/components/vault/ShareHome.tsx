@@ -7,10 +7,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import type { Room, Share, VaultDoc } from "@/lib/vault-api";
 import { DocIcon, HeatBadge, docMeta, docTitle, timeAgo } from "./common";
-import { ImportDialog, UploadJobs, useUploader } from "./DocumentsPanel";
+import { GoogleDialog, ImportDialog, UploadJobs, useUploader } from "./DocumentsPanel";
 import { InsightShell, useInsight } from "./DocWorkspace";
 import { PreflightView, type PreflightData } from "./InsightViews";
 import { shareHeat, targetName, useActivity, whoFor } from "./LinksPanel";
+import { NextStepsList } from "./NextSteps";
 
 const EVENT_TEXT: Record<string, string> = {
   room_open: "opened", file_view: "viewed", download: "downloaded", nda_accept: "signed the NDA for",
@@ -23,8 +24,8 @@ export function ShareHome({ docs, setDocs, rooms, shares, openQuestions, onShare
 }) {
   const [wizard, setWizard] = useState(false);
   const { data } = useActivity(shares);
-  const hot = useMemo(() => !data ? [] : shares.filter((s) => s.is_active).map((s) => ({ s, heat: shareHeat(s, docs, data) }))
-    .filter((x) => x.heat.visits > 0).sort((a, b) => b.heat.score - a.heat.score).slice(0, 4), [data, shares, docs]);
+  const hot = useMemo(() => !data ? [] : shares.filter((s) => s.is_active).map((s) => ({ s, heat: shareHeat(s, data) }))
+    .filter((x) => x.heat.visits > 0).sort((a, b) => b.heat.score - a.heat.score).slice(0, 4), [data, shares]);
   const feed = useMemo(() => (data?.events ?? []).filter((e) => EVENT_TEXT[e.event]).slice(0, 8), [data]);
   const shareById = new Map(shares.map((s) => [s.id, s]));
 
@@ -52,6 +53,8 @@ export function ShareHome({ docs, setDocs, rooms, shares, openQuestions, onShare
           <ArrowRight className="h-4 w-4 text-amber-500" />
         </button>
       )}
+
+      {data && <NextStepsList shares={shares} activity={data} docs={docs} rooms={rooms} onOpenLink={onOpenLink} />}
 
       {shares.length > 0 && (
         <div className="grid lg:grid-cols-2 gap-4">
@@ -98,7 +101,8 @@ function DeckWizard({ open, onClose, docs, setDocs, onShare }: {
   const uploader = useUploader(upsert);
   const decks = docs.filter((d) => d.kind === "pdf" || d.kind === "slides");
   const doc = docs.find((d) => d.id === picked) ?? null;
-  const ready = !!doc && doc.kind === "pdf" && doc.render_status === "ready";
+  const ready = !!doc && (doc.kind === "pdf" || doc.kind === "slides") && doc.render_status === "ready" && doc.page_count > 0;
+  const [googleOpen, setGoogleOpen] = useState(false);
 
   const close = () => { setPicked(null); onClose(); };
 
@@ -115,6 +119,7 @@ function DeckWizard({ open, onClose, docs, setDocs, onShare }: {
               onChange={async (e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; const [d] = await uploader.run(f, { section: "overview" }); if (d) setPicked(d.id); }} />
             <div className="flex gap-2">
               <Button onClick={() => input.current?.click()} disabled={uploader.busy}>{uploader.busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Upload className="h-4 w-4 mr-1.5" />} Upload PDF</Button>
+              <Button variant="outline" onClick={() => setGoogleOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> Google Slides</Button>
               <Button variant="outline" onClick={() => setImportOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> From Deck Master</Button>
             </div>
             <UploadJobs jobs={uploader.jobs} onClear={uploader.clear} />
@@ -126,12 +131,13 @@ function DeckWizard({ open, onClose, docs, setDocs, onShare }: {
               </button>
             ))}
             <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={(d) => { upsert(d); setPicked(d.id); }} />
+            <GoogleDialog open={googleOpen} onClose={() => setGoogleOpen(false)} onImported={(d) => { upsert(d); setPicked(d.id); }} />
           </div>
         ) : (
           <div className="space-y-4">
             {ready ? <Preflight doc={doc} /> : (
-              <p className={cn("text-sm rounded-lg p-3", doc.kind === "slides" ? "bg-amber-500/10 text-amber-600" : "bg-muted")}>
-                {doc.kind === "slides"
+              <p className={cn("text-sm rounded-lg p-3", doc.kind === "slides" && doc.render_status !== "processing" ? "bg-amber-500/10 text-amber-600" : "bg-muted")}>
+                {doc.kind === "slides" && doc.render_status !== "processing"
                   ? "PowerPoint files can only be downloaded, not read in the browser, and you won't see page-by-page activity. Export to PDF and upload that instead if you can."
                   : doc.render_status === "processing" ? "Still preparing the pages…" : "This deck isn't ready for page-by-page reading, but you can still share it."}
               </p>

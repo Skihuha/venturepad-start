@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Copy, Download, Eye, FileSignature, Link2, Loader2, MessageSquare, Pencil, Power, Share2, Trash2, Users,
-  Clock, TrendingDown, Dumbbell,
+  Clock, TrendingDown, Dumbbell, UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,15 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  deleteShare, listAgreements, listEvents, listPageViews, listQuestions, listRoomItems, shareUrl, updateShare,
-  type PageView, type Question, type Room, type Share, type VaultDoc, type ViewEvent,
+  deleteShare, linkStats, listAgreements, listEvents, listQuestions, pageStatsFor, shareUrl, updateShare, visitsFor,
+  type LinkStats, type PageAgg, type Question, type Room, type Share, type VaultDoc, type ViewEvent, type Visit,
 } from "@/lib/vault-api";
-import { biggestDropoff, fmtDuration, funnel, heatScore, pageStats, type Heat } from "@/lib/dataroom-metrics";
+import { biggestDropoff, fmtDuration, funnel, heatScore, pageStatsFromAgg, type Heat } from "@/lib/dataroom-metrics";
 import { EmptyState, HeatBadge, docTitle, errMsg, fmtDate, timeAgo } from "./common";
 import { InsightShell, useInsight } from "./DocWorkspace";
 import { PracticeView, type PracticeData } from "./InsightViews";
+import { FollowUpCard } from "./NextSteps";
 
-export interface Activity { events: ViewEvent[]; pages: PageView[]; questions: Question[]; roomFiles: Record<string, string[]> }
+/** Everything the lists need, counted in the database (one row per link, however busy it is). */
+export interface Activity { stats: Map<string, LinkStats>; questions: Question[]; events: ViewEvent[] }
 
 export function useActivity(shares: Share[]) {
   const [data, setData] = useState<Activity | null>(null);
@@ -26,47 +28,33 @@ export function useActivity(shares: Share[]) {
   const ids = shares.map((s) => s.id).join(",");
   useEffect(() => {
     let cancelled = false;
-    const shareIds = ids ? ids.split(",") : [];
-    const roomIds = [...new Set(shares.map((s) => s.room_id).filter(Boolean) as string[])];
     Promise.all([
-      shareIds.length ? listEvents(shareIds, 3000) : Promise.resolve([]),
-      listPageViews(shareIds),
-      listQuestions().catch(() => []),
-      Promise.all(roomIds.map((r) => listRoomItems(r).then((items) => [r, items.map((i) => i.file_id)] as const).catch(() => [r, []] as const))),
-    ]).then(([events, pages, questions, rooms]) => {
-      if (!cancelled) setData({ events, pages, questions, roomFiles: Object.fromEntries(rooms) });
-    }).catch(() => { if (!cancelled) setData({ events: [], pages: [], questions: [], roomFiles: {} }); });
+      linkStats().catch(() => [] as LinkStats[]),
+      listQuestions().catch(() => [] as Question[]),
+      ids ? listEvents(undefined, 40).catch(() => [] as ViewEvent[]) : Promise.resolve([] as ViewEvent[]),
+    ]).then(([stats, questions, events]) => {
+      if (!cancelled) setData({ stats: new Map(stats.map((r) => [r.share_id, r])), questions, events });
+    });
     return () => { cancelled = true; };
-  }, [ids, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ids, tick]);
   return { data, refresh: () => setTick((t) => t + 1) };
 }
 
-/** Files a link shows (for page coverage). */
-function filesFor(share: Share, docs: VaultDoc[], a: Activity): VaultDoc[] {
-  if (share.file_id) return docs.filter((d) => d.id === share.file_id);
-  if (share.room_id) { const ids = new Set(a.roomFiles[share.room_id] ?? []); return docs.filter((d) => ids.has(d.id)); }
-  return docs;
-}
-
-export function shareHeat(share: Share, docs: VaultDoc[], a: Activity): Heat & { visits: number } {
-  const ev = a.events.filter((e) => e.share_id === share.id);
-  const opens = ev.filter((e) => e.event === "room_open");
-  const visits = new Set(opens.map((e) => e.visit_id ?? e.id)).size;
-  const files = filesFor(share, docs, a);
-  const current = new Map(files.map((f) => [f.id, f.version]));
-  const seen = new Set(a.pages.filter((p) => p.share_id === share.id && current.get(p.file_id) === p.version).map((p) => `${p.file_id}:${p.page_no}`));
-  const totalPages = files.reduce((n, f) => n + (f.kind === "sheet" ? f.sheet_meta?.length ?? 1 : f.page_count || 0), 0);
+export function shareHeat(share: Share, a: Activity): Heat & { visits: number; stats: LinkStats | null } {
+  const st = a.stats.get(share.id) ?? null;
+  if (!st) return { ...heatScore({ visits: 0, lastActivity: null, totalSeconds: 0, pagesSeen: 0, totalPages: 0, downloads: 0, questions: 0, returnVisits: 0 }), visits: 0, stats: null };
   const heat = heatScore({
-    visits,
-    lastActivity: ev[0]?.created_at ?? share.last_viewed_at,
-    totalSeconds: opens.reduce((n, e) => n + (e.duration_seconds ?? 0), 0),
-    pagesSeen: seen.size,
-    totalPages,
-    downloads: ev.filter((e) => e.event === "download").length,
-    questions: a.questions.filter((q) => q.share_id === share.id).length,
-    returnVisits: Math.max(0, visits - 1),
+    visits: st.visits,
+    lastActivity: st.last_activity ?? share.last_viewed_at,
+    totalSeconds: Number(st.total_seconds),
+    pagesSeen: st.pages_seen,
+    totalPages: st.total_pages,
+    downloads: st.downloads,
+    questions: st.questions,
+    returnVisits: Math.max(0, st.visits - 1),
+    teamLinks: st.team_links,
   });
-  return { ...heat, visits };
+  return { ...heat, visits: st.visits, stats: st };
 }
 
 export function targetName(share: Share, docs: VaultDoc[], rooms: Room[]) {
@@ -83,97 +71,103 @@ export function LinksPanel({ shares, setShares, docs, rooms, selectedId, setSele
   const { toast } = useToast();
   const { data, refresh } = useActivity(shares);
   const selected = shares.find((s) => s.id === selectedId) ?? null;
+  const replace = (u: Share) => setShares((l) => l.map((x) => (x.id === u.id ? u : x)));
 
   const toggle = async (s: Share) => {
-    try { const u = await updateShare(s.id, { is_active: !s.is_active }); setShares((l) => l.map((x) => (x.id === u.id ? u : x))); }
+    try { replace(await updateShare(s.id, { is_active: !s.is_active })); }
     catch (e) { toast({ variant: "destructive", title: "Couldn't change the link", description: errMsg(e) }); }
   };
   const remove = async (s: Share) => {
     if (!confirm("Delete this link? Anyone who has it loses access, and its activity is deleted.")) return;
-    try { await deleteShare(s.id); setShares((l) => l.filter((x) => x.id !== s.id)); setSelectedId(null); }
+    try { await deleteShare(s.id); setShares((l) => l.filter((x) => x.id !== s.id && x.parent_share_id !== s.id)); setSelectedId(null); }
     catch (e) { toast({ variant: "destructive", title: "Delete failed", description: errMsg(e) }); }
   };
   const copy = (s: Share) => navigator.clipboard.writeText(shareUrl(s.token)).then(() => toast({ title: "Link copied" }));
 
   if (selected) {
-    return <LinkDetail share={selected} docs={docs} rooms={rooms} activity={data} onBack={() => setSelectedId(null)}
-      onCopy={() => copy(selected)} onEdit={() => onEdit(selected)} onToggle={() => toggle(selected)} onDelete={() => remove(selected)} onRefresh={refresh} />;
+    return <LinkDetail share={selected} shares={shares} docs={docs} rooms={rooms} activity={data} onBack={() => setSelectedId(selected.parent_share_id ?? null)}
+      onSelect={setSelectedId} onCopy={() => copy(selected)} onEdit={() => onEdit(selected)} onToggle={() => toggle(selected)}
+      onDelete={() => remove(selected)} onRefresh={refresh} onChanged={replace} />;
   }
 
-  if (!shares.length) {
+  const top = shares.filter((s) => !s.parent_share_id);
+  if (!top.length) {
     return <EmptyState icon={Share2} title="No links yet" body="Make one link per investor. You'll see who opened it, which pages they read and when they come back.">
       <Button onClick={onNew}><Share2 className="h-4 w-4 mr-1.5" /> Share something</Button>
     </EmptyState>;
   }
 
-  const rows = shares.map((s) => ({ s, heat: data ? shareHeat(s, docs, data) : null }))
+  const rows = top.map((s) => ({ s, heat: data ? shareHeat(s, data) : null }))
     .sort((a, b) => Number(b.s.is_active) - Number(a.s.is_active) || (b.heat?.score ?? 0) - (a.heat?.score ?? 0));
 
   return (
     <div className="space-y-2">
-      {rows.map(({ s, heat }) => (
-        <div key={s.id} onClick={() => setSelectedId(s.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setSelectedId(s.id)}
-          className={cn("flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-colors hover:border-primary/30", s.is_active ? "border-border/60" : "border-border/40 opacity-60")}>
-          <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-sm font-medium truncate">{whoFor(s)}</p>
-              {heat && <HeatBadge heat={heat} />}
-              {!s.is_active && <Badge variant="outline" className="text-[10px]">Off</Badge>}
+      {rows.map(({ s, heat }) => {
+        const team = heat?.stats?.team_links ?? 0;
+        return (
+          <div key={s.id} onClick={() => setSelectedId(s.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setSelectedId(s.id)}
+            className={cn("flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-colors hover:border-primary/30", s.is_active ? "border-border/60" : "border-border/40 opacity-60")}>
+            <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-sm font-medium truncate">{whoFor(s)}</p>
+                {heat && <HeatBadge heat={heat} />}
+                {team > 0 && <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-500"><UsersRound className="h-2.5 w-2.5" /> +{team} colleague{team > 1 ? "s" : ""}</Badge>}
+                {s.purpose === "advisor" && <Badge variant="outline" className="text-[10px]">Advisor review</Badge>}
+                {!s.is_active && <Badge variant="outline" className="text-[10px]">Off</Badge>}
+              </div>
+              <p className="text-[11px] text-muted-foreground truncate">
+                {targetName(s, docs, rooms)} · {heat ? `${heat.visits} visit${heat.visits === 1 ? "" : "s"}` : "…"} · last opened {timeAgo(s.last_viewed_at)}
+                {s.followed_up_at ? ` · followed up ${timeAgo(s.followed_up_at)}` : ""}
+              </p>
             </div>
-            <p className="text-[11px] text-muted-foreground truncate">
-              {targetName(s, docs, rooms)} · {heat ? `${heat.visits} visit${heat.visits === 1 ? "" : "s"}` : "…"} · last opened {timeAgo(s.last_viewed_at)}
-            </p>
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); copy(s); }} aria-label="Copy link"><Copy className="h-3.5 w-3.5" /></Button>
           </div>
-          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); copy(s); }} aria-label="Copy link"><Copy className="h-3.5 w-3.5" /></Button>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
 // ── One link in depth ───────────────────────────────────────────────────────
-function LinkDetail({ share, docs, rooms, activity, onBack, onCopy, onEdit, onToggle, onDelete, onRefresh }: {
-  share: Share; docs: VaultDoc[]; rooms: Room[]; activity: Activity | null;
-  onBack: () => void; onCopy: () => void; onEdit: () => void; onToggle: () => void; onDelete: () => void; onRefresh: () => void;
+function LinkDetail({ share, shares, docs, rooms, activity, onBack, onSelect, onCopy, onEdit, onToggle, onDelete, onRefresh, onChanged }: {
+  share: Share; shares: Share[]; docs: VaultDoc[]; rooms: Room[]; activity: Activity | null;
+  onBack: () => void; onSelect: (id: string) => void; onCopy: () => void; onEdit: () => void; onToggle: () => void;
+  onDelete: () => void; onRefresh: () => void; onChanged: (s: Share) => void;
 }) {
   const [ndas, setNdas] = useState<Array<{ viewer_name: string; viewer_email: string | null; accepted_at: string }>>([]);
+  const [pages, setPages] = useState<PageAgg[] | null>(null);
+  const [visits, setVisits] = useState<Visit[] | null>(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => { if (share.requires_nda) listAgreements(share.id).then(setNdas).catch(() => setNdas([])); }, [share.id, share.requires_nda]);
+  useEffect(() => {
+    setPages(null); setVisits(null);
+    pageStatsFor(share.id).then(setPages).catch(() => setPages([]));
+    visitsFor(share.id).then(setVisits).catch(() => setVisits([]));
+  }, [share.id, tick]);
   const practice = useInsight<PracticeData>("practice", share.id);
   const names = Object.fromEntries(docs.map((d) => [d.id, docTitle(d)]));
 
-  const visits = useMemo(() => {
-    if (!activity) return [];
-    const ev = activity.events.filter((e) => e.share_id === share.id);
-    const by = new Map<string, ViewEvent[]>();
-    for (const e of ev) { const k = e.visit_id ?? e.id; by.set(k, [...(by.get(k) ?? []), e]); }
-    return [...by.entries()].map(([id, list]) => {
-      const open = list.find((e) => e.event === "room_open");
-      const ms = activity.pages.filter((p) => p.visit_id === id).reduce((n, p) => n + p.ms, 0);
-      return {
-        id, when: list[list.length - 1].created_at, name: list.find((e) => e.viewer_name)?.viewer_name ?? null,
-        email: list.find((e) => e.viewer_email)?.viewer_email ?? null,
-        seconds: Math.max(open?.duration_seconds ?? 0, Math.round(ms / 1000)),
-        files: new Set(list.filter((e) => e.file_id).map((e) => e.file_id)).size,
-        downloads: list.filter((e) => e.event === "download").length,
-        voice: list.some((e) => e.event === "voice_play"),
-      };
-    }).filter((v) => v.when).sort((a, b) => b.when.localeCompare(a.when));
-  }, [activity, share.id]);
-
-  const heat = activity ? shareHeat(share, docs, activity) : null;
-  const questions = activity?.questions.filter((q) => q.share_id === share.id) ?? [];
-  const readDocs = activity ? docs.filter((d) => activity.pages.some((p) => p.share_id === share.id && p.file_id === d.id && p.version === d.version) && d.kind === "pdf") : [];
+  const heat = activity ? shareHeat(share, activity) : null;
+  const questions = activity?.questions.filter((q) => q.share_id === share.id && q.kind !== "comment") ?? [];
+  const comments = activity?.questions.filter((q) => q.share_id === share.id && q.kind === "comment") ?? [];
+  const team = shares.filter((s) => s.parent_share_id === share.id);
+  const parent = share.parent_share_id ? shares.find((s) => s.id === share.parent_share_id) : null;
+  const readDocs = useMemo(() => !pages ? [] : docs.filter((d) => d.page_count > 0 && (d.kind === "pdf" || d.kind === "slides" || d.kind === "doc")
+    && pages.some((p) => p.file_id === d.id && p.version === d.version)), [pages, docs]);
+  const refresh = () => { setTick((t) => t + 1); onRefresh(); };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={onBack} aria-label="All links"><ArrowLeft className="h-4 w-4" /></Button>
+        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={onBack} aria-label={parent ? "Back to the original link" : "All links"}><ArrowLeft className="h-4 w-4" /></Button>
         <div className="min-w-0 flex-1">
           <p className="font-semibold truncate">{whoFor(share)}</p>
-          <p className="text-xs text-muted-foreground truncate">{targetName(share, docs, rooms)} · created {fmtDate(share.created_at)}{share.expires_at ? ` · expires ${fmtDate(share.expires_at)}` : ""}</p>
+          <p className="text-xs text-muted-foreground truncate">
+            {parent ? `Shared by ${share.invited_by ?? whoFor(parent)} · ` : ""}{targetName(share, docs, rooms)} · created {fmtDate(share.created_at)}{share.expires_at ? ` · expires ${fmtDate(share.expires_at)}` : ""}
+          </p>
         </div>
-        <div className="flex gap-1">
+        <div className="flex gap-1 flex-wrap">
           <Button size="sm" variant="outline" onClick={onCopy}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
           <Button size="sm" variant="ghost" onClick={onEdit}><Pencil className="h-3.5 w-3.5 mr-1" /> Settings</Button>
           <Button size="sm" variant="ghost" onClick={onToggle}><Power className="h-3.5 w-3.5 mr-1" /> {share.is_active ? "Turn off" : "Turn on"}</Button>
@@ -185,8 +179,8 @@ function LinkDetail({ share, docs, rooms, activity, onBack, onCopy, onEdit, onTo
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             <Stat icon={Eye} label="Visits" value={String(heat?.visits ?? 0)} />
-            <Stat icon={Clock} label="Time reading" value={fmtDuration(visits.reduce((n, v) => n + v.seconds, 0) * 1000)} />
-            <Stat icon={Download} label="Downloads" value={String(visits.reduce((n, v) => n + v.downloads, 0))} />
+            <Stat icon={Clock} label="Time reading" value={fmtDuration(Number(heat?.stats?.total_seconds ?? 0) * 1000)} />
+            <Stat icon={Download} label="Downloads" value={String(heat?.stats?.downloads ?? 0)} />
             <Stat icon={MessageSquare} label="Questions" value={String(questions.length)} />
           </div>
           {heat && heat.visits > 0 && (
@@ -196,17 +190,48 @@ function LinkDetail({ share, docs, rooms, activity, onBack, onCopy, onEdit, onTo
             </Card>
           )}
 
-          {readDocs.map((d) => <PageChart key={d.id} doc={d} rows={activity.pages.filter((p) => p.share_id === share.id)} />)}
+          {share.purpose === "investor" && <FollowUpCard share={share} heat={heat} docs={docs} rooms={rooms} onChanged={onChanged} />}
+
+          {team.length > 0 && (
+            <Card className="p-4 space-y-2">
+              <p className="text-sm font-semibold flex items-center gap-1.5"><UsersRound className="h-4 w-4 text-emerald-500" /> Shared with their team</p>
+              <p className="text-xs text-muted-foreground">Each colleague got a link of their own, so you see what they read. A deck moving inside a fund is one of the strongest signals you can get.</p>
+              {team.map((t) => {
+                const h = shareHeat(t, activity);
+                return (
+                  <button key={t.id} onClick={() => onSelect(t.id)} className="w-full flex items-center gap-2 rounded-md p-1.5 text-left hover:bg-muted/50">
+                    <span className="text-sm truncate flex-1">{whoFor(t)}</span>
+                    <HeatBadge heat={h} />
+                  </button>
+                );
+              })}
+            </Card>
+          )}
+
+          {pages === null ? <div className="py-4 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
+            : readDocs.map((d) => <PageChart key={d.id} doc={d} rows={pages} />)}
+
+          {comments.length > 0 && (
+            <Card className="p-4 space-y-2">
+              <p className="text-sm font-semibold flex items-center gap-1.5"><MessageSquare className="h-4 w-4" /> Comments</p>
+              {comments.map((c) => (
+                <div key={c.id} className="text-xs border-l-2 border-primary/40 pl-2">
+                  <p className="text-muted-foreground">{c.viewer_name || c.viewer_email || "Reviewer"}{c.page_no ? ` · ${names[c.file_id ?? ""] ?? "document"} p.${c.page_no}` : ""} · {timeAgo(c.created_at)}</p>
+                  <p className="whitespace-pre-line">{c.body}</p>
+                </div>
+              ))}
+            </Card>
+          )}
 
           <Card className="p-4 space-y-2">
             <p className="text-sm font-semibold flex items-center gap-1.5"><Users className="h-4 w-4" /> Visits</p>
-            {visits.length === 0 ? <p className="text-xs text-muted-foreground">Not opened yet.</p> : (
+            {visits === null ? <Loader2 className="h-4 w-4 animate-spin" /> : visits.length === 0 ? <p className="text-xs text-muted-foreground">Not opened yet.</p> : (
               <div className="divide-y divide-border/50">
-                {visits.slice(0, 50).map((v) => (
-                  <div key={v.id} className="py-2 flex items-center gap-3 text-xs">
+                {visits.map((v) => (
+                  <div key={v.visit_id} className="py-2 flex items-center gap-3 text-xs">
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{v.name || v.email || "Anonymous"}{v.name && v.email ? <span className="text-muted-foreground font-normal"> · {v.email}</span> : null}</p>
-                      <p className="text-muted-foreground">{new Date(v.when).toLocaleString()}</p>
+                      <p className="font-medium truncate">{v.viewer_name || v.viewer_email || "Anonymous"}{v.viewer_name && v.viewer_email ? <span className="text-muted-foreground font-normal"> · {v.viewer_email}</span> : null}</p>
+                      <p className="text-muted-foreground">{new Date(v.started_at).toLocaleString()}{v.user_agent && /Mobile|Android|iPhone/i.test(v.user_agent) ? " · on a phone" : ""}</p>
                     </div>
                     <span className="tabular-nums text-muted-foreground shrink-0">{fmtDuration(v.seconds * 1000)}</span>
                     {v.downloads > 0 && <Badge variant="outline" className="text-[9px]">downloaded</Badge>}
@@ -215,18 +240,20 @@ function LinkDetail({ share, docs, rooms, activity, onBack, onCopy, onEdit, onTo
                 ))}
               </div>
             )}
-            <button className="text-[11px] text-muted-foreground hover:text-foreground" onClick={onRefresh}>Refresh</button>
+            <button className="text-[11px] text-muted-foreground hover:text-foreground" onClick={refresh}>Refresh</button>
           </Card>
 
-          <Card className="p-4 space-y-2">
-            <p className="text-sm font-semibold flex items-center gap-1.5"><Dumbbell className="h-4 w-4" /> Prepare for your next conversation</p>
-            <InsightShell {...practice} has={!!practice.insight} cta="What will they ask me?" when={practice.insight?.created_at}
-              onRun={() => practice.run("practice", { share_id: share.id })}>
-              {practice.insight ? <PracticeView data={practice.insight.data} names={names} /> : !practice.running && (
-                <p className="text-xs text-muted-foreground">Uses the pages this investor lingered on and the questions they asked to predict their hardest questions.</p>
-              )}
-            </InsightShell>
-          </Card>
+          {share.purpose === "investor" && (
+            <Card className="p-4 space-y-2">
+              <p className="text-sm font-semibold flex items-center gap-1.5"><Dumbbell className="h-4 w-4" /> Prepare for your next conversation</p>
+              <InsightShell {...practice} has={!!practice.insight} cta="What will they ask me?" when={practice.insight?.created_at}
+                onRun={() => practice.run("practice", { share_id: share.id })}>
+                {practice.insight ? <PracticeView data={practice.insight.data} names={names} /> : !practice.running && (
+                  <p className="text-xs text-muted-foreground">Uses the pages this investor lingered on and the questions they asked to predict their hardest questions.</p>
+                )}
+              </InsightShell>
+            </Card>
+          )}
 
           {share.requires_nda && (
             <Card className="p-4 space-y-2">
@@ -251,9 +278,9 @@ function Stat({ icon: Icon, label, value }: { icon: typeof Eye; label: string; v
   );
 }
 
-/** Time per page (bars) and how many readers reached each page (line of dots). */
-export function PageChart({ doc, rows }: { doc: VaultDoc; rows: PageView[] }) {
-  const stats = pageStats(rows, doc.id, doc.version, doc.page_count);
+/** Time per page (bars) and how many readers reached each page. */
+export function PageChart({ doc, rows }: { doc: VaultDoc; rows: PageAgg[] }) {
+  const stats = pageStatsFromAgg(rows, doc.id, doc.version, doc.page_count);
   const reach = funnel(stats);
   const drop = biggestDropoff(stats);
   const max = Math.max(1, ...stats.map((s) => s.avgMs));

@@ -57,7 +57,7 @@ export default function FounderVaultPage() {
       .catch((e) => toast({ variant: "destructive", title: "Couldn't load your vault", description: e instanceof Error ? e.message : undefined }))
       .finally(() => { if (!cancelled) setLoading(false); });
     listQuestions()
-      .then((q) => { if (!cancelled) setOpenQuestions(q.filter((x) => x.status === "open").length); }).catch(() => {});
+      .then((q) => { if (!cancelled) setOpenQuestions(q.filter((x) => (x.status === "open" || x.status === "ai_draft")).length); }).catch(() => {});
     apiClient.get<{ profile?: { startup_name?: string } }>("/vault/identity").then((r) => { if (!cancelled) setStartupName(r?.profile?.startup_name || ""); }).catch(() => {});
     return () => { cancelled = true; };
   }, [toast]);

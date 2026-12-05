@@ -21,6 +21,7 @@ import { supabase } from "@/lib/supabase";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { AdminInvestorIntelligenceDirectory } from "@/components/admin/AdminInvestorIntelligenceDirectory";
+import { dataroomFunnel } from "@/lib/vault-api";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -630,6 +631,42 @@ function ErrorLogCard({ log, onAction }: { log: any; onAction: () => void }) {
 
 // ── Main Admin Dashboard ───────────────────────────────────────────────────────
 
+// ── Data room funnel (did shared links lead to meetings?) ─────────────────────
+function DataroomFunnelCard() {
+  const { data, isLoading, isError } = useQuery({ queryKey: ["admin-dataroom-funnel"], queryFn: () => dataroomFunnel(30), staleTime: 300_000 });
+  if (isError) return null;
+  const pct = (n: number) => (data && data.links ? `${Math.round((100 * n) / data.links)}%` : "–");
+  const steps = data ? [
+    { label: "Links sent", value: data.links, sub: `${data.founders} founders` },
+    { label: "Opened in 7 days", value: data.opened_7d, sub: pct(data.opened_7d) },
+    { label: "Read 60%+", value: data.deep_read, sub: pct(data.deep_read) },
+    { label: "Asked a question", value: data.asked, sub: pct(data.asked) },
+    { label: "Meeting or later", value: data.meetings, sub: pct(data.meetings) },
+  ] : [];
+  return (
+    <Card className="p-5 space-y-3">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Data rooms, last 30 days</span>
+        {data && <span className="text-xs text-muted-foreground ml-auto">
+          {data.team_links} forwarded to colleagues · {data.followed_up} followed up · {data.ai_answers} AI answers ({data.ai_corrected} corrected)
+          {data.stuck_docs > 0 && <span className="text-red-600 font-semibold"> · {data.stuck_docs} documents stuck preparing</span>}
+        </span>}
+      </div>
+      {isLoading ? <div className="h-12 rounded bg-muted animate-pulse" /> : (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {steps.map((s) => (
+            <div key={s.label}>
+              <p className="text-xl font-bold">{s.value}</p>
+              <p className="text-xs">{s.label}</p>
+              <p className="text-[11px] text-muted-foreground">{s.sub}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function AdminDashboardPage() {
   const { toast } = useToast();
 
@@ -944,6 +981,8 @@ export default function AdminDashboardPage() {
           </Card>
         ))}
       </div>
+
+      <DataroomFunnelCard />
 
       {/* Tabs */}
       <Tabs defaultValue="engines">

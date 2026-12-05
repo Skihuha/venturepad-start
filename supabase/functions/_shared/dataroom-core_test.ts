@@ -77,3 +77,18 @@ Deno.test("keepRefs drops citations to pages the model wasn't given", () => {
 Deno.test("ARCHETYPES all have a name and bio", () => {
   for (const a of Object.values(c.ARCHETYPES)) assert(a.name && a.bio && a.firm);
 });
+
+Deno.test("googleExport maps Google links to export URLs", () => {
+  const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+  assertEquals(c.googleExport(`https://docs.google.com/presentation/d/${id}/edit#slide=id.p`)?.url, `https://docs.google.com/presentation/d/${id}/export/pdf`);
+  assertEquals(c.googleExport(`https://docs.google.com/document/d/${id}/edit`)?.ext, "pdf");
+  assertEquals(c.googleExport(`https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`)?.ext, "xlsx");
+  assertEquals(c.googleExport(`https://drive.google.com/file/d/${id}/view?usp=sharing`)?.url, `https://drive.google.com/uc?export=download&id=${id}`);
+  assertEquals(c.googleExport("https://example.com/d/" + id), null);
+  assertEquals(c.googleExport("not a url"), null);
+});
+
+Deno.test("previewKind reads converted PowerPoint page by page", () => {
+  assertEquals(c.previewKind({ kind: "slides", file_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", render_status: "ready", page_count: 9 }), "pages");
+  assertEquals(c.previewKind({ kind: "slides", file_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", render_status: "unsupported", page_count: 0 }), null);
+});

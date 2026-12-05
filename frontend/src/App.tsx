@@ -50,6 +50,7 @@ const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflow
 const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
 const ProjectKnowledgePage = lazy(() => import("./pages/ProjectKnowledgePage"));
 const DataRoomViewPage = lazy(() => import("./pages/DataRoomViewPage"));
+const DataRoomPrivacyPage = lazy(() => import("./pages/DataRoomPrivacyPage"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage"));
 const SolutionsPage = lazy(() => import("./pages/SolutionsPage"));
 const RunwayCalculatorPage = lazy(() => import("./pages/RunwayCalculatorPage"));
@@ -449,6 +450,11 @@ const App = () => {
             <Route path="/dataroom/:token" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
                 <DataRoomViewPage />
+              </Suspense>
+            } />
+            <Route path="/dataroom-privacy" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <DataRoomPrivacyPage />
               </Suspense>
             } />
 

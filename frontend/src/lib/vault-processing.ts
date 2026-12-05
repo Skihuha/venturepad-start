@@ -6,8 +6,10 @@
 //             connections) + extract its text (search, AI answers, audits)
 //   • XLSX/CSV → a read-only grid (JSON) investors can view without the raw file
 //   • images / video / text → shown natively, nothing to do
-//   • PPTX / DOCX / Keynote → can't be drawn in a browser: marked "unsupported" and
-//             the founder is asked to also upload a PDF export
+//   • PPTX / DOCX / Keynote → can't be drawn in a browser: the render service converts
+//             them when it's switched on (vault-api decides); otherwise "unsupported"
+// While a render runs, closing the tab asks for confirmation; a render abandoned anyway
+// shows as stale after 10 minutes with "Prepare again".
 // Investors then see page images, never the original file, unless downloads are on.
 import { supabase } from "@/lib/supabase";
 
@@ -26,8 +28,11 @@ export function kindFor(filename: string): DocKind {
 }
 
 export const MAX_RENDER_PAGES = 150;
-const LG_WIDTH = 1600;
+// Phones: smaller page images, so rendering fits in memory and uploads cost less data.
+const PHONE = typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const LG_WIDTH = PHONE ? 1200 : 1600;
 const SM_WIDTH = 640;
+const LOW_TEXT = 20; // characters: fewer means a scanned page (no text layer)
 const MAX_SHEETS = 10;
 const MAX_ROWS = 2000;
 const MAX_COLS = 60;
@@ -49,7 +54,13 @@ export interface VaultFileRow {
   kind: DocKind;
 }
 
-export interface ProcessResult { status: "ready" | "unsupported" | "failed"; pages: number; message?: string }
+export interface ProcessResult { status: "ready" | "unsupported" | "failed"; pages: number; message?: string; lowText?: number }
+
+// ── "Don't close this tab yet" while pages are being prepared here ─────────────
+let activeRenders = 0;
+const beforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+function renderStarted() { if (activeRenders++ === 0) window.addEventListener("beforeunload", beforeUnload); }
+function renderEnded() { if (--activeRenders <= 0) { activeRenders = 0; window.removeEventListener("beforeunload", beforeUnload); } }
 
 export async function sha256Hex(file: Blob): Promise<string | null> {
   if (file.size > 50 * 1024 * 1024) return null; // not worth holding a big video in memory twice
@@ -136,6 +147,7 @@ async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: num
   return {
     status: "ready",
     pages: total,
+    lowText: pageRows.filter((r) => String(r.text).length < LOW_TEXT).length,
     message: doc.numPages > MAX_RENDER_PAGES ? `Only the first ${MAX_RENDER_PAGES} pages are shown to investors.` : undefined,
   };
 }
@@ -241,16 +253,20 @@ export async function processVaultFile(file: File, row: VaultFileRow,
       message: "Investors can't preview PowerPoint or Word files in the browser. Also upload a PDF export (File → Export → PDF) for page-by-page viewing and analytics.",
     };
   } else if (row.kind === "pdf" || row.kind === "sheet") {
-    await setStatus({ render_status: "processing", render_error: null });
+    await setStatus({ render_status: "processing", render_error: null, render_started_at: new Date().toISOString() });
+    renderStarted();
     try {
       result = row.kind === "pdf" ? await processPdf(file, row, onProgress) : await processSheet(file, row);
     } catch (e) {
       result = { status: "failed", pages: 0, message: `We couldn't prepare this file for investors: ${(e as Error).message}` };
+    } finally {
+      renderEnded();
     }
   } else {
     result = { status: "unsupported", pages: 0 };
   }
-  await setStatus({ render_status: result.status, render_error: result.message ?? null, page_count: result.pages });
+  await setStatus({ render_status: result.status, render_error: result.message ?? null, page_count: result.pages,
+    ...(row.kind === "pdf" ? { low_text_pages: result.lowText ?? 0, ocr_status: "none" } : {}) });
   return result;
 }
 
