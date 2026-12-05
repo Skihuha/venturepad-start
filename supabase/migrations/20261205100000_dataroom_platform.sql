@@ -163,7 +163,7 @@ CREATE INDEX IF NOT EXISTS dataroom_answer_bank_user_idx ON public.dataroom_answ
 CREATE TABLE IF NOT EXISTS public.dataroom_insights (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('preflight', 'audit', 'shadow', 'practice', 'changes')),
+  kind text NOT NULL CHECK (kind IN ('preflight', 'audit', 'shadow', 'practice', 'changes', 'identity')),
   subject_type text NOT NULL,          -- file|room|share
   subject_id uuid NOT NULL,
   data jsonb NOT NULL,

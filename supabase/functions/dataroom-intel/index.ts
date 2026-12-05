@@ -11,6 +11,7 @@
 //   changes        {file_id}             → what changed between the last two versions
 //   push_changes   {file_id, note?}      → email that summary to everyone who opened the old version
 //   publish_update {update_id, email?}   → publish an investor update to a room (+ email its viewers)
+//   identity       {file_id}             → fill the empty Startup Identity fields from a document
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
@@ -426,6 +427,43 @@ async function publishUpdate(admin: SupabaseClient, uid: string, b: Body) {
   return json({ published: true, sent, recipients });
 }
 
+// ── Startup identity from a document ─────────────────────────────────────────
+const DNA_FIELDS: Record<string, string> = {
+  problem: "the problem, in 1-2 sentences", solution: "the solution, in 1-2 sentences", target_market: "who the customers are and the market size claimed",
+  business_model: "how the company makes money", traction: "the key traction numbers", team: "founders and key team, with relevant background",
+  revenue_monthly: "monthly revenue in USD as a number, or null", fundraising_ask_usd: "amount being raised in USD as a number, or null",
+  use_of_funds: "what the money will be spent on", geography: "countries the company operates in",
+};
+async function identity(admin: SupabaseClient, uid: string, b: Body) {
+  await rateLimit(admin, uid);
+  const { docs } = await docsFor(admin, uid, { file_id: b.file_id });
+  const { text } = await pageText(admin, docs, 24_000, 1500);
+  if (!text) throw new HttpError(409, "This document has no readable text yet. PDFs and spreadsheets work best.");
+  const r = await ai<Record<string, unknown>>(
+    `Extract facts about this startup from its own documents. Use only what is written; use null when something isn't stated. Never guess.
+Reply JSON with exactly these keys: ${JSON.stringify(DNA_FIELDS)}`, text, 1200);
+  const { data: row } = await admin.from("vault_identity").select("dna").eq("user_id", uid).maybeSingle();
+  const dna = { ...((row?.dna ?? {}) as Record<string, unknown>) };
+  const filled: string[] = [];
+  for (const k of Object.keys(DNA_FIELDS)) {
+    const v = r[k];
+    const empty = dna[k] === undefined || dna[k] === null || dna[k] === "";
+    if (!empty || v === null || v === undefined || v === "") continue;
+    if (k === "revenue_monthly" || k === "fundraising_ask_usd") {
+      const n = Number(String(v).replace(/[^0-9.]/g, ""));
+      if (!Number.isFinite(n) || n <= 0) continue;
+      dna[k] = Math.round(n);
+    } else dna[k] = String(v).slice(0, 1200);
+    filled.push(k.replace(/_/g, " "));
+  }
+  if (filled.length) {
+    const { error } = await admin.from("vault_identity").upsert({ user_id: uid, dna, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  }
+  await save(admin, uid, "identity", "file", docs[0].id, { filled });
+  return json({ filled });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -449,6 +487,7 @@ Deno.serve(async (req) => {
       case "changes": return await changes(admin, user.id, body);
       case "push_changes": return await pushChanges(admin, user.id, body);
       case "publish_update": return await publishUpdate(admin, user.id, body);
+      case "identity": return await identity(admin, user.id, body);
       default: return json({ error: "Unknown action" }, 400);
     }
   } catch (e) {
