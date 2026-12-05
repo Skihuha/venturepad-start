@@ -6,7 +6,8 @@ short-lived signed download URL and writes page images to signed upload URLs.
 
   POST /prepare {source_url, filename}            -> {job_id, pages}
        PowerPoint/Word/ODP/ODT are converted to PDF with LibreOffice; PDFs are used as-is.
-  POST /render  {job_id, uploads: {n: {lg, sm}}, ocr} -> {pages: [{n, width, height, text, ocr}]}
+  POST /render  {job_id, uploads: {n: {lg, sm}}, ocr, keep} -> {pages: [{n, width, height, text, ocr}]}
+       Called once per chunk of pages; keep=true leaves the PDF for the next chunk.
        Each page -> WebP 1600 px (lg) and 640 px (sm), uploaded; text from the PDF's text
        layer, or Tesseract when a page has none (scanned) and ocr=true.
   POST /ocr     {source_url, filename, pages: [n]}  -> {pages: [{n, text}]}
@@ -154,6 +155,7 @@ class RenderBody(BaseModel):
     job_id: str
     uploads: dict[str, dict[str, str]]
     ocr: bool = True
+    keep: bool = False  # more chunks to come: keep the converted PDF for the next call
 
 
 class OcrBody(BaseModel):
@@ -210,7 +212,10 @@ async def render(body: RenderBody, x_render_secret: str | None = Header(None)) -
                 text, used_ocr = await asyncio.to_thread(_ocr, png), True
             png.unlink(missing_ok=True)
             out.append({"n": n, "width": w, "height": h, "text": text[:20000], "ocr": used_ocr})
-    shutil.rmtree(job, ignore_errors=True)
+    if not body.keep:
+        shutil.rmtree(job, ignore_errors=True)
+    else:
+        os.utime(job)  # keep it fresh for the TTL sweep
     return {"pages": out}
 
 

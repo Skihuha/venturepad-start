@@ -2,13 +2,13 @@
 // The drafted message never mentions tracking (no "I saw you read page 7"): the
 // page insight is a tip for the founder only.
 import { useState } from "react";
-import { ArrowRight, CheckCheck, Copy, Mail, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarCheck, CheckCheck, Copy, Mail, MessageCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { updateShare, type LinkStats, type Room, type Share, type VaultDoc } from "@/lib/vault-api";
+import { recordFollowUp, type LinkStats, type Room, type Share, type VaultDoc } from "@/lib/vault-api";
 import type { Heat } from "@/lib/dataroom-metrics";
 import { docTitle, errMsg, fmtDate, timeAgo } from "./common";
 import { shareHeat, whoFor, type Activity } from "./LinksPanel";
@@ -97,10 +97,19 @@ export function FollowUpCard({ share, heat, docs, rooms, onChanged }: {
     return share.followed_up_at ? <p className="text-xs text-muted-foreground flex items-center gap-1"><CheckCheck className="h-3.5 w-3.5" /> Followed up {timeAgo(share.followed_up_at)}. We'll suggest the next step when they're active again.</p> : null;
   }
   const message = text ?? f.message;
-  const done = async () => {
+  const STAGE_NAMES: Record<string, string> = { outreach: "Outreach Sent", "first-call": "First Call" };
+  const done = async (outcome: "sent" | "call") => {
     setBusy(true);
-    try { onChanged(await updateShare(share.id, { followed_up_at: new Date().toISOString() })); toast({ title: "Marked as followed up" }); }
-    catch (e) { toast({ variant: "destructive", title: "Couldn't save", description: errMsg(e) }); }
+    try {
+      const r = await recordFollowUp(share.id, outcome);
+      onChanged({ ...share, followed_up_at: r.followed_up_at, crm_entry_id: r.crm_entry_id });
+      toast({
+        title: outcome === "call" ? "Call booked. Well done." : "Marked as followed up",
+        description: r.crm_entry_id
+          ? (r.stage_changed && r.stage_id ? `Moved to "${STAGE_NAMES[r.stage_id] ?? r.stage_id}" in your investor CRM.` : "Logged in your investor CRM.")
+          : undefined,
+      });
+    } catch (e) { toast({ variant: "destructive", title: "Couldn't save", description: errMsg(e) }); }
     finally { setBusy(false); }
   };
   return (
@@ -119,7 +128,10 @@ export function FollowUpCard({ share, heat, docs, rooms, onChanged }: {
           <a href={`mailto:${share.investor_email ?? ""}?body=${encodeURIComponent(message)}`}><Mail className="h-3.5 w-3.5 mr-1" /> Email</a>
         </Button>
         <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(message).then(() => toast({ title: "Copied" }))}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
-        <Button size="sm" onClick={done} disabled={busy} className="ml-auto"><CheckCheck className="h-3.5 w-3.5 mr-1" /> I followed up</Button>
+        <span className="ml-auto flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => done("sent")} disabled={busy}><CheckCheck className="h-3.5 w-3.5 mr-1" /> I followed up</Button>
+          <Button size="sm" onClick={() => done("call")} disabled={busy}><CalendarCheck className="h-3.5 w-3.5 mr-1" /> Call booked</Button>
+        </span>
       </div>
     </Card>
   );

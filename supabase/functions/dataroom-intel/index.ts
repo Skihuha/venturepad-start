@@ -14,14 +14,19 @@
 //   identity       {file_id}             → fill the empty Startup Identity fields from a document
 //   status         {}                    → what's switched on: verified email sender, render service, AI budget left
 //   import_url     {url}                 → copy a Google Slides/Docs/Sheets or Drive PDF (shared by link) into the vault
-//   server_render  {file_id}             → pages + text prepared by the render service (PowerPoint/Word, phones)
+//   server_render  {file_id}             → pages + text prepared by the render service (PowerPoint/Word, phones),
+//                                          in chunks that hand off to a fresh invocation
+//   resume_render  {file_id}             → pick up a server render whose worker went quiet
 //   ocr            {file_id}             → read the text of scanned pages (render service, Tesseract)
 //   verify_revenue {secret_key, months?} → monthly Paystack totals saved as a "verified revenue" snapshot;
 //                                          the key is used once and never stored
+// Scheduled (Bearer CRON_SECRET): resume_renders (every 5 min), purge_old_renders (nightly),
+// resume_render {file_id, handoff: true} (a render handing its remaining pages to a new run).
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { baseHtml, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
+import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
 
 const CORS = {
@@ -587,51 +592,157 @@ async function renderableDoc(admin: SupabaseClient, uid: string, fileId: unknown
 }
 
 const MAX_PAGES = 150;
+// Long decks are rendered in chunks. Each invocation works for at most RENDER_BUDGET_MS, then
+// hands the rest to a fresh invocation (or the 5-minute resume job, or the founder's open
+// vault page), so no single run hits the Edge Function time limit.
+const RENDER_CHUNK = 12;
+const RENDER_BUDGET_MS = 95_000;
+type RenderJob = { job_id: string; total: number; next: number; source_pages: number; ocr_any: boolean; low: number };
+
 async function serverRender(admin: SupabaseClient, uid: string, b: Body) {
   const d = await renderableDoc(admin, uid, b.file_id);
   if (!renderService()) throw new HttpError(503, "The document render service isn't switched on yet.");
-  await admin.from("vault_files").update({ render_status: "processing", render_error: null, render_started_at: new Date().toISOString() }).eq("id", d.id);
-  later(runRender(admin, uid, d));
+  const job: RenderJob = { job_id: "", total: 0, next: 1, source_pages: 0, ocr_any: false, low: 0 };
+  await admin.from("vault_files").update({
+    render_status: "processing", render_error: null, render_started_at: new Date().toISOString(), render_job: job,
+  }).eq("id", d.id);
+  later(continueRender(admin, d.id, true));
   return json({ started: true });
 }
 
-async function runRender(admin: SupabaseClient, uid: string, d: RenderDoc) {
-  const fail = (msg: string) => admin.from("vault_files").update({ render_status: "failed", render_error: msg }).eq("id", d.id);
+/** The founder's vault page calls this while it polls, in case a worker went quiet. */
+async function resumeRender(admin: SupabaseClient, uid: string, b: Body) {
+  if (!isUuid(b.file_id)) throw new HttpError(400, "Pick a document.");
+  const { data } = await admin.from("vault_files").select("id").eq("id", b.file_id).eq("user_id", uid).maybeSingle();
+  if (!data) throw new HttpError(404, "Document not found.");
+  later(continueRender(admin, data.id as string, false));
+  return json({ ok: true });
+}
+
+/** Hand the rest of a render to a new invocation (needs CRON_SECRET; otherwise the resume job or the open page picks it up). */
+async function handOff(fileId: string) {
+  const secret = Deno.env.get("CRON_SECRET") ?? Deno.env.get("LOVABLE_CRON_SECRET");
+  if (!secret) return;
   try {
-    const { data: src } = await admin.storage.from("vault").createSignedUrl(d.storage_path, 900);
-    if (!src?.signedUrl) throw new Error("original missing");
-    // 1. Convert if needed and count pages; the service keeps the PDF for a few minutes under job_id.
-    const prep = await renderCall("/prepare", { source_url: src.signedUrl, filename: d.filename });
-    const total = Math.min(Number(prep.pages) || 0, MAX_PAGES);
-    if (!total) throw new Error("no pages");
-    // 2. One signed upload URL per page image.
-    const prefix = `${uid}/renders/${d.id}/v${d.version}`;
-    const uploads: Record<string, { lg: string; sm: string }> = {};
-    for (let n = 1; n <= total; n++) {
-      const [lg, sm] = await Promise.all(["lg", "sm"].map((size) =>
-        admin.storage.from("vault").createSignedUploadUrl(`${prefix}/p${n}-${size}`, { upsert: true })));
-      if (!lg.data?.signedUrl || !sm.data?.signedUrl) throw new Error("couldn't sign uploads");
-      uploads[n] = { lg: lg.data.signedUrl, sm: sm.data.signedUrl };
-    }
-    // 3. Render, upload, and read the text (Tesseract on pages without a text layer).
-    const out = await renderCall("/render", { job_id: prep.job_id, uploads, ocr: true }, 300_000);
-    const pages = (out.pages ?? []) as Array<{ n: number; width: number; height: number; text: string; ocr?: boolean }>;
-    if (pages.length !== total) throw new Error(`rendered ${pages.length}/${total} pages`);
-    const rows = pages.map((p) => ({ file_id: d.id, version: d.version, page_no: p.n, width: p.width, height: p.height, text: String(p.text ?? "").slice(0, 20000) }));
-    for (let i = 0; i < rows.length; i += 25) {
-      const { error } = await admin.from("vault_file_pages").upsert(rows.slice(i, i + 25));
+    await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/dataroom-intel`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ action: "resume_render", file_id: fileId, handoff: true }),
+    });
+  } catch (e) { console.error("[dataroom-intel] hand-off:", (e as Error).message); }
+}
+
+async function continueRender(admin: SupabaseClient, fileId: string, force: boolean) {
+  const t0 = Date.now();
+  const { data: claimed } = await admin.rpc("vault_claim_render", { p_file: fileId, p_force: force });
+  if (!claimed) return; // another worker is on it, or it's finished
+  const { data } = await admin.from("vault_files").select(`${DOC_COLS},storage_path,render_job`).eq("id", fileId).maybeSingle();
+  if (!data?.render_job) return;
+  const d = data as unknown as RenderDoc;
+  const job = { ...(data.render_job as RenderJob) };
+  const uid = d.user_id;
+  const save = (extra: Record<string, unknown> = {}) =>
+    admin.from("vault_files").update({ render_job: job, render_started_at: new Date().toISOString(), ...extra }).eq("id", d.id);
+  try {
+    let expiredRetries = 0;
+    while (job.next <= job.total || !job.job_id) {
+      if (Date.now() - t0 > RENDER_BUDGET_MS) {
+        // Make the lease immediately claimable by the next worker, then hand off.
+        await admin.from("vault_files").update({ render_job: job, render_started_at: new Date(Date.now() - 120_000).toISOString() }).eq("id", d.id);
+        await handOff(d.id);
+        return;
+      }
+      if (!job.job_id) {
+        // Convert if needed and count pages; the service keeps the PDF for 15 minutes under job_id.
+        const { data: src } = await admin.storage.from("vault").createSignedUrl(d.storage_path, 900);
+        if (!src?.signedUrl) throw new Error("original missing");
+        const prep = await renderCall("/prepare", { source_url: src.signedUrl, filename: d.filename });
+        job.job_id = String(prep.job_id);
+        job.source_pages = Number(prep.pages) || 0;
+        job.total = Math.min(job.source_pages, MAX_PAGES);
+        if (!job.total) throw new Error("no pages");
+        await save();
+        continue;
+      }
+      const from = job.next, to = Math.min(job.total, from + RENDER_CHUNK - 1);
+      const prefix = `${uid}/renders/${d.id}/v${d.version}`;
+      const uploads: Record<string, { lg: string; sm: string }> = {};
+      for (let n = from; n <= to; n++) {
+        const [lg, sm] = await Promise.all(["lg", "sm"].map((size) =>
+          admin.storage.from("vault").createSignedUploadUrl(`${prefix}/p${n}-${size}`, { upsert: true })));
+        if (!lg.data?.signedUrl || !sm.data?.signedUrl) throw new Error("couldn't sign uploads");
+        uploads[n] = { lg: lg.data.signedUrl, sm: sm.data.signedUrl };
+      }
+      let out;
+      try {
+        out = await renderCall("/render", { job_id: job.job_id, uploads, ocr: true, keep: to < job.total }, 140_000);
+      } catch (e) {
+        // The service forgot the job (restart or 15-minute expiry): prepare again and carry on.
+        if (/expired|prepare again/i.test((e as Error).message) && expiredRetries++ < 2) { job.job_id = ""; continue; }
+        throw e;
+      }
+      const pages = (out.pages ?? []) as Array<{ n: number; width: number; height: number; text: string; ocr?: boolean }>;
+      if (pages.length !== to - from + 1) throw new Error(`rendered ${pages.length}/${to - from + 1} pages`);
+      const rows = pages.map((p) => ({ file_id: d.id, version: d.version, page_no: p.n, width: p.width, height: p.height, text: String(p.text ?? "").slice(0, 20000) }));
+      const { error } = await admin.from("vault_file_pages").upsert(rows);
       if (error) throw error;
+      job.low += rows.filter((r) => r.text.trim().length < 20).length;
+      job.ocr_any = job.ocr_any || pages.some((p) => p.ocr);
+      job.next = to + 1;
+      // Show progress: the page count grows as chunks land.
+      await save({ page_count: to });
     }
-    const low = rows.filter((r) => r.text.trim().length < 20).length;
     await admin.from("vault_files").update({
-      render_status: "ready", page_count: total, low_text_pages: low,
-      ocr_status: pages.some((p) => p.ocr) ? "done" : "none",
-      render_error: Number(prep.pages) > MAX_PAGES ? `Only the first ${MAX_PAGES} pages are shown to investors.` : null,
+      render_status: "ready", page_count: job.total, low_text_pages: job.low, render_job: null,
+      ocr_status: job.ocr_any ? "done" : "none",
+      render_error: job.source_pages > MAX_PAGES ? `Only the first ${MAX_PAGES} pages are shown to investors.` : null,
     }).eq("id", d.id);
   } catch (e) {
     console.error("[dataroom-intel] render:", (e as Error).message);
-    await fail(d.kind === "pdf" ? "We couldn't prepare this file on our server. Try \"Prepare again\" on a computer." : "We couldn't convert this file. Export it to PDF and upload that instead.");
+    await admin.from("vault_files").update({
+      render_status: "failed", render_job: null,
+      render_error: d.kind === "pdf" ? "We couldn't prepare this file on our server. Try \"Prepare again\" on a computer." : "We couldn't convert this file. Export it to PDF and upload that instead.",
+    }).eq("id", d.id);
   }
+}
+
+// ── Scheduled jobs (CRON_SECRET) ─────────────────────────────────────────────
+/** Every 5 minutes: pick up server renders whose worker went quiet. */
+async function resumeRenders(admin: SupabaseClient) {
+  const quiet = new Date(Date.now() - 60_000).toISOString();
+  const { data } = await admin.from("vault_files").select("id").eq("render_status", "processing")
+    .not("render_job", "is", null).lt("render_started_at", quiet).limit(5);
+  for (const r of data ?? []) later(continueRender(admin, r.id as string, false));
+  return json({ resumed: (data ?? []).length });
+}
+
+/** Nightly: delete page images and voice notes of versions replaced more than 90 days ago.
+ *  Page text and reading analytics stay. */
+async function purgeOldRenders(admin: SupabaseClient) {
+  const { data, error } = await admin.rpc("vault_stale_render_versions", { p_limit: 50 });
+  if (error) throw error;
+  let objects = 0;
+  const rows = (data ?? []) as Array<{ user_id: string; file_id: string; version: number }>;
+  for (const v of rows) {
+    const paths: string[] = [];
+    for (const prefix of [`${v.user_id}/renders/${v.file_id}/v${v.version}`, `${v.user_id}/voice/${v.file_id}/v${v.version}`]) {
+      for (let offset = 0; ; offset += 1000) {
+        const { data: list } = await admin.storage.from("vault").list(prefix, { limit: 1000, offset });
+        for (const o of list ?? []) paths.push(`${prefix}/${o.name}`);
+        if (!list || list.length < 1000) break;
+      }
+    }
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: rmErr } = await admin.storage.from("vault").remove(paths.slice(i, i + 100));
+      if (rmErr) throw rmErr;
+    }
+    objects += paths.length;
+    await admin.from("vault_file_pages").update({ voice_path: null, voice_seconds: null })
+      .eq("file_id", v.file_id).eq("version", v.version).not("voice_path", "is", null);
+    await admin.from("vault_file_versions").update({ renders_purged_at: new Date().toISOString() })
+      .eq("file_id", v.file_id).eq("version", v.version);
+  }
+  return json({ versions: rows.length, objects });
 }
 
 async function ocr(admin: SupabaseClient, uid: string, b: Body) {
@@ -704,6 +815,23 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
+  const body = (await req.json().catch(() => ({}))) as Body;
+  // Scheduled jobs and render hand-offs authenticate with CRON_SECRET, not a user session.
+  if (body.action === "resume_renders" || body.action === "purge_old_renders" || (body.action === "resume_render" && body.handoff === true)) {
+    const denied = authenticateScheduledRequest(req);
+    if (denied) return denied;
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    try {
+      if (body.action === "resume_renders") return await resumeRenders(admin);
+      if (body.action === "purge_old_renders") return await purgeOldRenders(admin);
+      if (!isUuid(body.file_id)) return json({ error: "file_id" }, 400);
+      later(continueRender(admin, body.file_id as string, true));
+      return json({ ok: true });
+    } catch (e) {
+      console.error("[dataroom-intel] job:", e);
+      return json({ error: (e as Error).message }, 500);
+    }
+  }
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
   const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
@@ -711,7 +839,6 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   try {
-    const body = (await req.json().catch(() => ({}))) as Body;
     switch (body.action) {
       case "decks": return await decks(admin, user.id);
       case "import_deck": return await importDeck(admin, user.id, body);
@@ -727,6 +854,7 @@ Deno.serve(async (req) => {
       case "status": return await status(admin, user.id);
       case "import_url": return await importUrl(admin, user.id, body);
       case "server_render": return await serverRender(admin, user.id, body);
+      case "resume_render": return await resumeRender(admin, user.id, body);
       case "ocr": return await ocr(admin, user.id, body);
       case "verify_revenue": return await verifyRevenue(admin, user.id, body);
       default: return json({ error: "Unknown action" }, 400);

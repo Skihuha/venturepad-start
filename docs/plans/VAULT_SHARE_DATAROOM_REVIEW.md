@@ -214,12 +214,15 @@ Built on branch `claude/affectionate-goodall-sw5ip4`. New migration: `2026120610
 - **C4 Admin funnel card:** links sent, opened within 7 days, read 60% or more, asked a question, meeting or later. It also shows forwards, follow-ups, AI answers and corrections, and stuck documents.
 - **C5 Advisor review:** the advisor preset turns on page comments that only the founder sees, and sends the link into an advisor job's chat.
 
-### Not done, or done differently
-- **A7** Running the AI tools on 3 real decks needs live keys and a deploy. Do this first after go-live settings.
-- **B4** "Write the CRM stage when the founder confirms" isn't built yet. CRM autopilot still moves the stage on investor activity.
-- **B5** Questions aren't folded into Activity on phones yet.
-- **C6** Old page renders aren't removed from storage, because SQL can't delete storage objects. This needs a small scheduled function later.
-- The background server render can be cut off by the edge function time limit on very long decks. Stale detection then offers a retry.
+### Finished afterwards (migration `20261207100000_dataroom_v3.sql`)
+- **B4 Follow-ups write to the CRM:** the next-step card has "I followed up" and "Call booked". Both log an interaction and set last contact. "Call booked" moves the investor to First Call. If the link had no CRM entry, one is created from the investor's name, fund and email, or an existing entry with the same email is reused (`dataroom_record_followup`).
+- **B5 Phones:** the Questions tab folds into "Links & activity" as a Links / Questions switch.
+- **C6 Old page images:** a nightly job (`purge_old_renders`) deletes the images and voice notes of versions replaced more than 90 days ago. Page text and reading analytics stay.
+- **Long server renders:** pages are rendered in chunks of 12. Each run works for at most 95 s and then hands the rest to a fresh run, protected by a lease (`vault_claim_render`) so two workers never overlap. If a hand-off is lost, the 5-minute `resume_renders` job or the founder's open vault page picks it up. If the render service restarts mid-way, the run prepares the document again and carries on.
+- **Done differently: C2 OCR** uses Tesseract in the render service instead of a vision model. It's cheaper and private.
+
+### Still open
+- **A7:** run the AI tools on 3 real decks once live keys are set.
 
 ### Go-live settings (founder action)
 | Where | Setting | Why |
@@ -230,3 +233,4 @@ Built on branch `claude/affectionate-goodall-sw5ip4`. New migration: `2026120610
 | Supabase secrets | `RENDER_SERVICE_URL`, `RENDER_SERVICE_SECRET` (same value) | Lets `dataroom-intel` call the service |
 | Supabase | Apply `20261206100000_dataroom_v2.sql`; deploy `dataroom` and `dataroom-intel` | Merging to `main` does this |
 | Supabase | Make sure `pg_cron` is enabled | Nightly `dataroom-cleanup` |
+| Supabase | `pg_net` enabled, plus Vault secrets `cron_secret` (= the `CRON_SECRET` function secret) and `project_url`. Same as `opportunities-verify`; re-run the v3 migration after setting them | Render resume every 5 min, nightly image purge, instant render hand-offs |

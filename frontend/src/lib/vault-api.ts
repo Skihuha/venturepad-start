@@ -200,13 +200,23 @@ async function shouldUseServer(kind: DocKind): Promise<boolean> {
 async function serverPrepare(fileId: string, onProgress?: (done: number, total: number) => void): Promise<ProcessResult> {
   await intel("server_render", { file_id: fileId });
   const started = Date.now();
-  while (Date.now() - started < 8 * 60_000) {
+  let lastNudge = 0;
+  while (Date.now() - started < 15 * 60_000) {
     await new Promise((r) => setTimeout(r, 3000));
-    const row = check(await db("vault_files").select("render_status,render_error,page_count").eq("id", fileId).single()) as
-      { render_status: VaultDoc["render_status"]; render_error: string | null; page_count: number };
-    onProgress?.(0, 0);
+    const row = check(await db("vault_files").select("render_status,render_error,page_count,render_started_at,render_job").eq("id", fileId).single()) as {
+      render_status: VaultDoc["render_status"]; render_error: string | null; page_count: number;
+      render_started_at: string | null; render_job: { total?: number; next?: number } | null;
+    };
     if (row.render_status === "ready") return { status: "ready", pages: row.page_count, message: row.render_error ?? undefined };
     if (row.render_status === "failed") return { status: "failed", pages: 0, message: row.render_error ?? undefined };
+    const total = row.render_job?.total ?? 0;
+    onProgress?.(total ? Math.max(0, (row.render_job?.next ?? 1) - 1) : 0, total);
+    // Long decks render in chunks; if the worker went quiet, ask the server to carry on.
+    const beat = row.render_started_at ? new Date(row.render_started_at).getTime() : 0;
+    if (row.render_job && Date.now() - beat > 75_000 && Date.now() - lastNudge > 60_000) {
+      lastNudge = Date.now();
+      intel("resume_render", { file_id: fileId }).catch(() => {});
+    }
   }
   return { status: "ready", pages: 0, message: "Still preparing on our server. It will finish even if you close this page." };
 }
@@ -355,6 +365,11 @@ export async function createShare(input: ShareInput): Promise<Share> {
   if (!row.expires_at) delete row.expires_at;
   if (input.password === "") delete row.password_hash;
   return check(await db("dataroom_shares").insert({ ...row, user_id: user }).select(SHARE_COLS).single());
+}
+/** "I followed up" / "Call booked": records it on the link and moves the CRM stage (creating the CRM entry if needed). */
+export async function recordFollowUp(shareId: string, outcome: "sent" | "call") {
+  return check(await rpc("dataroom_record_followup", { p_share: shareId, p_outcome: outcome })) as
+    { followed_up_at: string; crm_entry_id: string | null; stage_id: string | null; stage_changed: boolean };
 }
 export async function updateShare(id: string, input: ShareInput): Promise<Share> {
   return check(await db("dataroom_shares").update(shareRow(input)).eq("id", id).select(SHARE_COLS).single());

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 import { listDocs, listQuestions, listRooms, listShares, type Room, type Share, type VaultDoc } from "@/lib/vault-api";
@@ -37,6 +38,13 @@ export default function FounderVaultPage() {
   const [params, setParams] = useSearchParams();
   const tab = (TABS.some((t) => t.id === params.get("tab")) ? params.get("tab") : "home") as Tab;
   const linkParam = params.get("link");
+  // On phones, Questions lives inside "Links & activity" as a second view (one less tab to scroll to).
+  const isMobile = useIsMobile();
+  const tabs = isMobile ? TABS.filter((t) => t.id !== "questions") : TABS;
+  const activeTab: Tab = isMobile && tab === "questions" ? "activity" : tab;
+  useEffect(() => {
+    document.getElementById(`vault-tab-${activeTab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeTab]);
   const roomParam = params.get("room");
 
   const [loading, setLoading] = useState(true);
@@ -78,12 +86,12 @@ export default function FounderVaultPage() {
       </div>
 
       <div className="flex gap-1 border-b border-border/60 overflow-x-auto mobile-scroll-x">
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => go(t.id)}
+        {tabs.map((t) => (
+          <button key={t.id} id={`vault-tab-${t.id}`} onClick={() => go(t.id)}
             className={cn("flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0",
-              tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="h-4 w-4" /> {t.label}
-            {t.id === "questions" && openQuestions > 0 && <Badge className="h-4 px-1 text-[10px] ml-0.5">{openQuestions}</Badge>}
+            {(t.id === "questions" || (isMobile && t.id === "activity")) && openQuestions > 0 && <Badge className="h-4 px-1 text-[10px] ml-0.5">{openQuestions}</Badge>}
           </button>
         ))}
       </div>
@@ -103,6 +111,16 @@ export default function FounderVaultPage() {
             <RoomsPanel rooms={rooms} setRooms={setRooms} docs={docs} setDocs={setDocs}
               onShare={(r) => setShareDlg({ target: { room_id: r.id } })}
               openRoomId={roomParam} setOpenRoomId={(id) => go("rooms", id ? { room: id } : {})} />
+          )}
+          {isMobile && activeTab === "activity" && !linkParam && (
+            <div className="flex rounded-lg border border-border/60 p-0.5 text-xs font-medium">
+              {([["activity", "Links"], ["questions", "Questions"]] as const).map(([id, label]) => (
+                <button key={id} onClick={() => go(id)}
+                  className={cn("flex-1 rounded-md py-1.5 flex items-center justify-center gap-1", tab === id ? "bg-primary/10 text-primary" : "text-muted-foreground")}>
+                  {label}{id === "questions" && openQuestions > 0 && <Badge className="h-4 px-1 text-[10px]">{openQuestions}</Badge>}
+                </button>
+              ))}
+            </div>
           )}
           {tab === "activity" && (
             <LinksPanel shares={shares} setShares={setShares} docs={docs} rooms={rooms}
