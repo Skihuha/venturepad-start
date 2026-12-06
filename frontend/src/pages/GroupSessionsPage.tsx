@@ -1,9 +1,10 @@
-// ── Events: upcoming founder & developer events in Nairobi ────────────────────
+// ── Events: upcoming founder, developer and business events ──────────────────
 // One list, refreshed every morning by the events-feed job (Luma, Eventbrite, Meetup,
-// GDG). Past events never show: the query only returns today onwards.
+// GDG Nairobi, and SME Support Centre's African trade events). Past events never
+// show: the query only returns today onwards.
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Calendar, CalendarPlus, ChevronRight, Code2, Lightbulb, MapPin, Rocket, Search, Ticket, Users, Wifi,
+  Briefcase, Calendar, CalendarPlus, ChevronRight, Code2, Globe2, Lightbulb, MapPin, Rocket, Search, Ticket, Users, Wifi,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -19,13 +20,16 @@ interface EventRow {
   speakers?: Array<string | { name: string; title?: string }> | null; category: string; audience?: string | null;
   event_date: string | null; event_end_date: string | null; starts_at?: string | null; ends_at?: string | null;
   venue: string | null; is_virtual: boolean; organizer: string | null; price_display: string | null;
-  image_url?: string | null; attendee_count?: number | null; source_platform: string | null;
+  image_url?: string | null; attendee_count?: number | null; source_platform: string | null; country?: string | null;
 }
 
-type Who = "all" | "founders" | "developers";
+type Who = "all" | "founders" | "developers" | "business";
+type Where = "all" | "nairobi" | "africa";
 type When = "all" | "week" | "month";
 
 const SOURCE: Record<string, string> = { luma: "Luma", eventbrite: "Eventbrite", meetup: "Meetup", gdg: "GDG Nairobi" };
+/** In Nairobi (or online), as opposed to elsewhere in Africa. */
+const isLocal = (ev: EventRow) => ev.is_virtual || /nairobi/i.test(`${ev.location} ${ev.venue ?? ""}`) || (ev.source_platform !== "sme" && !ev.country);
 const CATEGORY_STYLE: Record<string, string> = {
   pitch: "bg-rose-500/10 text-rose-600 border-rose-500/20",
   "demo-day": "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
@@ -33,6 +37,9 @@ const CATEGORY_STYLE: Record<string, string> = {
   mixer: "bg-sky-500/10 text-sky-600 border-sky-500/20",
   conference: "bg-amber-500/10 text-amber-700 border-amber-500/20",
   summit: "bg-amber-500/10 text-amber-700 border-amber-500/20",
+  expo: "bg-teal-500/10 text-teal-700 border-teal-500/20",
+  "trade-fair": "bg-teal-500/10 text-teal-700 border-teal-500/20",
+  forum: "bg-indigo-500/10 text-indigo-600 border-indigo-500/20",
 };
 
 const todayNairobi = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
@@ -82,6 +89,7 @@ function EventCard({ ev }: { ev: EventRow }) {
           <Badge variant="outline" className={cn("text-[10px] font-bold uppercase tracking-wider", CATEGORY_STYLE[ev.category])}>{ev.category.replace("-", " ")}</Badge>
           {(ev.audience === "founders" || ev.audience === "both") && <Badge variant="secondary" className="text-[10px] gap-1"><Rocket className="h-3 w-3" /> Founders</Badge>}
           {(ev.audience === "developers" || ev.audience === "both") && <Badge variant="secondary" className="text-[10px] gap-1"><Code2 className="h-3 w-3" /> Developers</Badge>}
+          {ev.audience === "business" && <Badge variant="secondary" className="text-[10px] gap-1"><Briefcase className="h-3 w-3" /> Business</Badge>}
           {soon && <Badge className="text-[10px]">{soon}</Badge>}
         </div>
 
@@ -106,6 +114,9 @@ function EventCard({ ev }: { ev: EventRow }) {
         {who && (
           <p className="text-xs"><span className="font-semibold">Speakers & names mentioned: </span><span className="text-muted-foreground">{who}</span></p>
         )}
+        {ev.source_platform === "sme" && (
+          <p className="text-[11px] text-muted-foreground">Listed by <a href="https://sme-supportcentre.com/trade-events/" target="_blank" rel="noreferrer" className="underline">SME Support Centre</a></p>
+        )}
         {ev.tips && (
           <p className="text-xs rounded-md bg-primary/5 border border-primary/10 p-2.5 flex gap-1.5">
             <Lightbulb className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" /> <span>{ev.tips}</span>
@@ -117,7 +128,7 @@ function EventCard({ ev }: { ev: EventRow }) {
             <a href={calendarLink(ev)} target="_blank" rel="noreferrer"><CalendarPlus className="h-3.5 w-3.5" /> Add to calendar</a>
           </Button>
           <Button size="sm" className="h-8 text-xs gap-1 ml-auto" asChild>
-            <a href={ev.link} target="_blank" rel="noreferrer">Register{ev.source_platform && SOURCE[ev.source_platform] ? ` on ${SOURCE[ev.source_platform]}` : ""} <ChevronRight className="h-3.5 w-3.5" /></a>
+            <a href={ev.link} target="_blank" rel="noreferrer">{ev.source_platform === "sme" ? "Event website" : `Register${ev.source_platform && SOURCE[ev.source_platform] ? ` on ${SOURCE[ev.source_platform]}` : ""}`} <ChevronRight className="h-3.5 w-3.5" /></a>
           </Button>
         </div>
       </div>
@@ -128,6 +139,7 @@ function EventCard({ ev }: { ev: EventRow }) {
 export default function GroupSessionsPage() {
   const [who, setWho] = useState<Who>("all");
   const [when, setWhen] = useState<When>("all");
+  const [where, setWhere] = useState<Where>("all");
   const [search, setSearch] = useState("");
 
   const { data: events = [], isLoading, isError } = useQuery({
@@ -142,11 +154,12 @@ export default function GroupSessionsPage() {
     const q = search.trim().toLowerCase();
     return events.filter((ev) => {
       if (!ev.event_date || (ev.event_end_date ?? ev.event_date) < today || ev.event_date > until) return false;
-      if (who !== "all" && ev.audience && ev.audience !== who && ev.audience !== "both") return false;
+      if (who === "business" ? ev.audience !== "business" : who !== "all" && ev.audience && ev.audience !== who && ev.audience !== "both") return false;
+      if (where !== "all" && isLocal(ev) !== (where === "nairobi")) return false;
       if (q && ![ev.title, ev.organizer, ev.description, ev.location].some((x) => x?.toLowerCase().includes(q))) return false;
       return true;
     });
-  }, [events, who, when, search]);
+  }, [events, who, when, where, search]);
 
   const byMonth = useMemo(() => {
     const groups = new Map<string, EventRow[]>();
@@ -169,7 +182,7 @@ export default function GroupSessionsPage() {
           <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center"><Calendar className="h-5 w-5 text-primary" /></div>
           <h1 className="font-sans text-3xl font-bold">Events</h1>
         </div>
-        <p className="text-muted-foreground text-sm">Upcoming events in Nairobi for founders and developers: pitch nights, investor meetups, conferences, hackathons and tech meetups. Updated every morning from Luma, Eventbrite, Meetup and GDG.</p>
+        <p className="text-muted-foreground text-sm">Upcoming events for founders, developers and the business community: pitch nights, investor meetups, hackathons and tech meetups in Nairobi, plus trade fairs, expos and business forums across Africa. Updated every morning from Luma, Eventbrite, Meetup, GDG and SME Support Centre.</p>
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center gap-3">
@@ -177,6 +190,11 @@ export default function GroupSessionsPage() {
           <Pill active={who === "all"} onClick={() => setWho("all")}>Everyone</Pill>
           <Pill active={who === "founders"} onClick={() => setWho("founders")}><Rocket className="h-3 w-3" /> Founders</Pill>
           <Pill active={who === "developers"} onClick={() => setWho("developers")}><Code2 className="h-3 w-3" /> Developers</Pill>
+          <Pill active={who === "business"} onClick={() => setWho("business")}><Briefcase className="h-3 w-3" /> Business & expos</Pill>
+          <span className="w-px bg-border mx-1" />
+          <Pill active={where === "all"} onClick={() => setWhere("all")}>Anywhere</Pill>
+          <Pill active={where === "nairobi"} onClick={() => setWhere("nairobi")}><MapPin className="h-3 w-3" /> Nairobi & online</Pill>
+          <Pill active={where === "africa"} onClick={() => setWhere("africa")}><Globe2 className="h-3 w-3" /> Across Africa</Pill>
           <span className="w-px bg-border mx-1" />
           <Pill active={when === "all"} onClick={() => setWhen("all")}>Any time</Pill>
           <Pill active={when === "week"} onClick={() => setWhen("week")}>Next 7 days</Pill>

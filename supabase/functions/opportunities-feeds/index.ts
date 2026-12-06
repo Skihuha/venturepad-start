@@ -10,6 +10,8 @@
 //   4. publish as 'open' only when: deadline is at least 2 days away AND an official
 //      apply link (off the feed's own site) answers. Otherwise -> needs_review.
 //   Items already stored (same source_url) are never re-added.
+// SME Support Centre: POST {"source":"sme"} (own daily schedule) reads the
+// sme-supportcentre.com funding table (curated, updated weekly) — see runSme().
 // LinkedIn: scripts/linkedin_opportunities.py (run on an admin's own computer with
 // their own LinkedIn session) POSTs {"posts": [...]} here with the service-role key;
 // those posts go through exactly the same checks instead of the RSS feeds.
@@ -17,6 +19,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
 import { timingSafeEqual } from "node:crypto";
+import { fetchTable, fundingTitle, SME_FUNDING_PAGE, smeFunding, type SmeFunding } from "../_shared/sme-centre.ts";
 
 // WordPress feeds show 10 posts per page, so read a few pages of each, plus the
 // sites' entrepreneurship categories (most relevant, so read deeper).
@@ -225,6 +228,128 @@ async function linkedInItems(posts: LinkedInPost[]): Promise<FeedItem[]> {
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 70);
 
+// ── SME Support Centre funding table ────────────────────────────────────────
+// Every row is a live call a person curates weekly, so everything listed is taken:
+//   new row    -> added; 'open' when its deadline is 2+ days away (or it is rolling)
+//                 and its apply link answers, otherwise 'needs_review'
+//   known row  -> deadline / rolling refreshed; rolling ones stay confirmed while listed
+//   dropped    -> a rolling call that is no longer listed goes to review
+//   past       -> rows whose deadline has passed are not added (the verifier closes old ones)
+const SME_SOURCE = "feed:sme-supportcentre.com";
+const SME_MAX_NEW = 90; // per run; the rest come the next morning
+
+async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]); }
+  }));
+  return out;
+}
+
+/** AI: a short programme title, the type and any stated amount, from the call's own words. */
+async function smeFacts(batch: SmeFunding[]): Promise<Array<{ title?: string; type?: string; amount?: string } | null>> {
+  try {
+    const { text } = await aiChat([
+      { role: "system", content: "You label funding calls. Answer with JSON only. Use only words from each call; never invent amounts." },
+      { role: "user", content: `Calls: ${JSON.stringify(batch.map((f, i) => ({ i, funder: f.funder, call: f.text.slice(0, 700) })))}
+Return {"calls":[{"i":index,"title":"the programme's name as written (max 90 chars), else '<funder> <what it funds>'","type":"grant|accelerator|investor_call|competition|fellowship|debt_facility|other","amount":"funding amount exactly as written, or ''"}]}` },
+    ], { maxTokens: 1800, temperature: 0, timeoutMs: 40_000 });
+    const m = /\{[\s\S]*\}/.exec(text ?? "");
+    const arr = m ? (JSON.parse(m[0]).calls ?? []) : [];
+    return batch.map((_, i) => arr.find((x: any) => x?.i === i) ?? null);
+  } catch (e) { console.warn("smeFacts failed:", (e as Error).message); return batch.map(() => null); }
+}
+
+async function runSme(admin: any, dryRun: boolean) {
+  const today = new Date().toISOString().slice(0, 10);
+  const minDeadline = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  const now = new Date().toISOString();
+  const summary = { listed: 0, known: 0, refreshed: 0, past: 0, duplicates: 0, published: [] as string[], review: [] as string[], unlisted: 0, deferred: 0, errors: [] as string[] };
+  const rows = await fetchTable(SME_FUNDING_PAGE);
+  const items = rows.map((r) => smeFunding(r, today)).filter((x): x is SmeFunding => !!x);
+  summary.listed = items.length;
+
+  const { data: mine } = await admin.from("opportunities").select("id, source_url, status, deadline, is_rolling").eq("data_source", SME_SOURCE);
+  const known = new Map<string, any>((mine ?? []).map((r: any) => [r.source_url, r]));
+
+  // Known rows: keep the deadline current.
+  for (const f of items.filter((x) => known.has(x.source_url))) {
+    summary.known++;
+    const r = known.get(f.source_url);
+    const patch: Record<string, unknown> = { deadline_note: `SME Support Centre lists the deadline as “${f.deadlineText.slice(0, 120)}”.` };
+    if (f.deadline && f.deadline !== r.deadline) patch.deadline = f.deadline;
+    if (f.rolling) { patch.is_rolling = true; patch.rolling_confirmed_at = now; }
+    if (f.past && r.status !== "closed") { patch.status = "closed"; patch.verification_note = `Closed ${today}: the listed deadline has passed.`; }
+    if (!dryRun) await admin.from("opportunities").update(patch).eq("id", r.id);
+    summary.refreshed++;
+  }
+  // Rolling calls no longer listed: a person should look before they stay up.
+  const listed = new Set(items.map((f) => f.source_url));
+  const gone = (mine ?? []).filter((r: any) => !listed.has(r.source_url) && r.is_rolling && r.status === "open");
+  summary.unlisted = gone.length;
+  if (!dryRun && gone.length) await admin.from("opportunities").update({ status: "needs_review", verification_note: `Held ${today}: no longer listed by SME Support Centre.` }).in("id", gone.map((r: any) => r.id));
+
+  // New rows.
+  let fresh = items.filter((f) => !known.has(f.source_url));
+  summary.past = fresh.filter((f) => f.past).length;
+  fresh = fresh.filter((f) => !f.past);
+  // Already on the list from another feed: same funder and deadline.
+  const norm = (v: string) => v.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").slice(0, 3).join(" ");
+  const { data: dated } = await admin.from("opportunities").select("organization, deadline").neq("data_source", SME_SOURCE).not("deadline", "is", null).gte("deadline", today);
+  const taken = new Set((dated ?? []).map((r: any) => `${norm(r.organization)}|${r.deadline}`));
+  const before = fresh.length;
+  fresh = fresh.filter((f) => !(f.deadline && taken.has(`${norm(f.funder)}|${f.deadline}`)));
+  summary.duplicates = before - fresh.length;
+  summary.deferred = Math.max(0, fresh.length - SME_MAX_NEW);
+  fresh = fresh.slice(0, SME_MAX_NEW);
+
+  const facts: Array<{ title?: string; type?: string; amount?: string } | null> = [];
+  for (let i = 0; i < fresh.length; i += 15) facts.push(...(await smeFacts(fresh.slice(i, i + 15))));
+  const linkOk = await pool(fresh, 8, (f) => f.apply[0] ? checkLink(f.apply[0].url) : Promise.resolve(false as boolean | null));
+
+  const { data: slugs } = await admin.from("opportunities").select("slug");
+  const usedSlugs = new Set((slugs ?? []).map((s: any) => s.slug));
+  for (let i = 0; i < fresh.length; i++) {
+    const f = fresh[i], ai = facts[i];
+    const lower = f.text.toLowerCase();
+    const title = (ai?.title && ai.title.length > 4 ? ai.title : fundingTitle(f)).slice(0, 200);
+    const type = ai?.type && TYPES.has(ai.type) ? ai.type : guessType(f.text);
+    const amount = ai?.amount && lower.includes(ai.amount.toLowerCase()) ? ai.amount.slice(0, 80) : null;
+    const apply = f.apply[0]?.url ?? null;
+    // The list is curated by people; a link that refuses bots (403/429…) still counts as live.
+    const live = linkOk[i] !== false && !!apply;
+    const timely = (!!f.deadline && f.deadline >= minDeadline) || (!f.deadline && f.rolling);
+    const canPublish = live && timely;
+    const reasons = [!apply && "no apply link", apply && !live && "apply link did not answer", !timely && (f.deadline ? "deadline under 2 days away" : "no deadline stated")].filter(Boolean);
+    let slug = slugify(title) || crypto.randomUUID().slice(0, 8);
+    while (usedSlugs.has(slug)) slug = `${slug.slice(0, 64)}-${crypto.randomUUID().slice(0, 5)}`;
+    usedSlugs.add(slug);
+    const others = f.apply.slice(1).map((a) => `${a.label || "Apply"}: ${a.url}`).join("\n");
+    const row = {
+      slug, title, organization: f.funder, type,
+      description: (f.text + (others ? `\n\nOther application links:\n${others}` : "")).slice(0, 2000),
+      amount_display: amount, countries: f.countries, sectors: f.sectors,
+      eligibility: f.countriesText ? `Open to: ${f.countriesText}` : null,
+      source_url: f.source_url, application_url: apply, apply_via: "url",
+      deadline: f.deadline, is_rolling: !f.deadline && f.rolling, rolling_confirmed_at: !f.deadline && f.rolling ? now : null,
+      deadline_note: `SME Support Centre lists the deadline as “${f.deadlineText.slice(0, 120)}”.`,
+      status: canPublish ? "open" : "needs_review",
+      last_verified_at: canPublish ? now : null, last_link_check_at: now,
+      verification_note: canPublish
+        ? `Added ${today} from SME Support Centre's funding list; apply link answers.`
+        : `From SME Support Centre ${today}; held for review: ${reasons.join("; ")}.`,
+      data_source: SME_SOURCE,
+    };
+    if (!dryRun) {
+      const { error } = await admin.from("opportunities").insert(row);
+      if (error) { summary.errors.push(`${title.slice(0, 40)}: ${error.message}`); continue; }
+    }
+    (canPublish ? summary.published : summary.review).push(`${f.deadline ?? (f.rolling ? "rolling" : "?")} ${title.slice(0, 70)}${canPublish ? "" : ` — ${reasons.join("; ")}`}`);
+  }
+  return summary;
+}
+
 Deno.serve(async (req) => {
   // Cron secret (daily job) or the service-role key (the local LinkedIn script).
   const bearer = /^Bearer (\S+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
@@ -237,6 +362,15 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   const dryRun = !!body.dry_run;
+  if (body.source === "sme") {
+    try {
+      const out = await runSme(admin, dryRun);
+      console.log("opportunities-feeds sme", JSON.stringify({ ...out, published: out.published.length, review: out.review.length }));
+      return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
+    } catch (e) {
+      return new Response(JSON.stringify({ error: (e as Error).message }), { status: 502, headers: { "Content-Type": "application/json" } });
+    }
+  }
   const today = new Date().toISOString().slice(0, 10);
   const minDeadline = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
   const summary = { feeds: {} as Record<string, number | string>, seen: 0, relevant: 0, known: 0, published: [] as string[], review: [] as string[], skipped: 0 };

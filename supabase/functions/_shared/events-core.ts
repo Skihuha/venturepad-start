@@ -8,7 +8,7 @@
 //   gdg.community.dev/gdg-nairobi/        __NEXT_DATA__ props.pageProps.prerenderData.upcomingEvents.results[]
 //   any event's own page                  JSON-LD Event (full description, organizer, offers)
 
-export type EventSource = "luma" | "eventbrite" | "meetup" | "gdg";
+export type EventSource = "luma" | "eventbrite" | "meetup" | "gdg" | "sme";
 
 export interface RawEvent {
   source: EventSource;
@@ -194,6 +194,7 @@ const NAIROBI = /\b(nairobi|westlands|kilimani|upper ?hill|karen|lavington|parkl
 /** In Nairobi (or Kenya without a city), or online. Events elsewhere are dropped. */
 export function inScope(e: RawEvent): boolean {
   if (e.online) return true;
+  if (e.source === "sme") return true; // curated trade events across Africa: all of them
   const where = [e.city, e.venue, e.address].filter(Boolean).join(" ");
   if (NAIROBI.test(where)) return true;
   const c = (e.country ?? "").toLowerCase();
@@ -202,12 +203,14 @@ export function inScope(e: RawEvent): boolean {
 
 const FOUNDER = /\b(start-?ups?|founders?|entrepreneur\w*|pitch\w*|investor\w*|venture|vc|angel|fundrais\w*|funding|accelerat\w+|incubat\w+|demo ?day|fintech|innovation|sme|business growth|scale-?up|ecosystem|tech summit|africa tech|product|growth)\b/i;
 const DEV = /\b(developers?|devs?|devfest|hackathon|coding|code|programming|software|engineer\w*|ai|ml|machine learning|data science|cloud|aws|azure|gcp|google|python|javascript|react|flutter|android|web3|blockchain|open source|devops|api|gdg|tech talk|meetup|build with)\b/i;
-const NOISE = /\b(cpr|acls|pals|first aid|nursing|pediatric|medical training|church|believers|worship|gospel|wedding|party|birthday|dinner with|concert|music|fashion|beauty|laundry|cooking|yoga|fitness|zumba|hiking|movie|comedy|karaoke|odoo|phone repair|instructor development|job search|jobs? in|land a job|job seekers?|resume|side hustle|personal brand|easy english|safari|study abroad|university fair|college fair|life support)\b/i;
+const NOISE = /\b(cpr|acls|pals|first aid|nursing|pediatric|medical training|church|believers|worship|gospel|wedding|party|birthday|dinner with|concert|music|fashion|beauty|laundry|cooking|yoga|fitness|zumba|hiking|movie|comedy|karaoke|odoo|phone repair|instructor development|job search|jobs? in|land a job|job seekers?|resume|side hustle|personal brand|easy english|safari|study abroad|university fair|college fair|education fair|life support|bible|art (?:expo|exhibition|fair)|wedding expo|bridal)\b/i;
+
+const BUSINESS = /\b(expo|exhibition|trade (?:fair|show|mission)|fair|b2b|business (?:forum|networking|summit|week|conference|expo)|smes?|msmes?|chamber of commerce|manufacturers?|exporters?|importers?|investment forum|trade|industry week|agribusiness|business community|traders?)\b/i;
 
 /** Keyword view of who an event is for (used when no AI key is set, and as a sanity check on the AI). */
-export function keywordAudience(e: RawEvent): { founders: boolean; developers: boolean; noise: boolean } {
+export function keywordAudience(e: RawEvent): { founders: boolean; developers: boolean; business: boolean; noise: boolean } {
   const text = `${e.title}\n${e.organizer ?? ""}\n${(e.description ?? "").slice(0, 1500)}`;
-  return { founders: FOUNDER.test(text), developers: DEV.test(text), noise: NOISE.test(e.title) };
+  return { founders: FOUNDER.test(text), developers: DEV.test(text), business: BUSINESS.test(text), noise: NOISE.test(e.title) };
 }
 
 /** Same event listed twice (Meetup promoting an Eventbrite event, etc.). */

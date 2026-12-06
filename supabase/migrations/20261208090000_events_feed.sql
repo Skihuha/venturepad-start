@@ -1,10 +1,12 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- Events tab: real upcoming events in Nairobi for founders and developers,
+-- Events tab: real upcoming events in Nairobi for founders, developers and the
+-- business community, plus trade fairs and expos across Africa,
 -- refreshed every morning by the events-feed Edge Function (06:37 Nairobi).
 -- Safe to run twice.
 -- ─────────────────────────────────────────────────────────────────────────────
 ALTER TABLE public.networking_events
-  ADD COLUMN IF NOT EXISTS audience text,              -- founders | developers | both
+  ADD COLUMN IF NOT EXISTS audience text,              -- founders | developers | both | business
+  ADD COLUMN IF NOT EXISTS country text,               -- where it happens (null when online)
   ADD COLUMN IF NOT EXISTS full_description text,      -- the event page's own text
   ADD COLUMN IF NOT EXISTS starts_at timestamptz,
   ADD COLUMN IF NOT EXISTS ends_at timestamptz,
