@@ -120,8 +120,8 @@ async function report(admin: SupabaseClient, uid: string, email: string | null, 
   if (cost) {
     const { error } = await admin.rpc("sim_spend_credits", { _user: uid, _feature: "founder_dna", _cost: cost });
     if (error) {
-      if (/insufficient_credits/.test(error.message)) throw new HttpError(402, `A re-take costs ${cost} credits — top up on the Credits page.`, "insufficient_credits");
-      throw new HttpError(500, "Couldn't charge credits");
+      if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "Your first Founder DNA is free. A re-take comes with the Pitch Pack or Raise Week on the Packages page.", "insufficient_credits");
+      throw new HttpError(500, "Couldn't start — nothing was charged");
     }
   }
 

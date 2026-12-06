@@ -14,6 +14,7 @@ import { INVESTOR_TYPE_LABEL } from "@/components/market-intel/InvestorDirectory
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
 import { InvestorNetworkSection } from "@/components/graph/NetworkSection";
+import { InvestorGate } from "@/components/billing/InvestorGate";
 import { RedirectWithError } from "@/components/RedirectWithError";
 import { investorHref, companyHref } from "@/lib/profile-links";
 
@@ -184,6 +185,7 @@ export default function InvestorProfilePage() {
 
       {inv.description && <p className="text-sm leading-relaxed text-muted-foreground max-w-3xl">{inv.description}</p>}
 
+      <InvestorGate investorKey={String(inv.id)} name={inv.name}>
       {/* Activity */}
       <section aria-labelledby="activity-h" className="space-y-3">
         <h2 id="activity-h" className="font-semibold flex items-center gap-2"><Activity className="h-4 w-4" /> Activity</h2>
@@ -314,6 +316,8 @@ export default function InvestorProfilePage() {
           </ul>
         </Card>
       )}
+
+      </InvestorGate>
 
       <p className="text-[11px] text-muted-foreground">
         Source: {SOURCE_LABELS[inv.source] ?? inv.source}{inv.source_url ? <> · <a href={inv.source_url} target="_blank" rel="noopener noreferrer" className="underline">reference</a></> : null}

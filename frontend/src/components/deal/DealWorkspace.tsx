@@ -56,7 +56,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
   const patch = useCallback((p: Partial<DealFile>) => setDeal((d) => ({ ...d, ...p })), []);
   const fail = useCallback((e: DealError) => {
     toast({
-      title: e.code === "insufficient_credits" ? "Not enough credits" : "That didn't work",
+      title: e.code === "insufficient_credits" ? "Nothing left in your package" : "That didn't work",
       description: e.message, variant: "destructive",
     });
   }, [toast]);
@@ -83,7 +83,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
       setReadKeys(new Set(Object.entries(res.read).filter(([, x]) => x !== null && x !== undefined).map(([k]) => k)));
       setVersions(await dealRoom.versions(deal.id));
       setPicked(null);
-      toast({ title: "Terms read", description: `${res.summary || "Check the terms below"} · ${res.charged} credits used` });
+      toast({ title: "Terms read", description: `${res.summary || "Check the terms below"}` });
     } catch (e) {
       fail(e instanceof DealError ? e : new DealError((e as Error).message, "unavailable"));
     } finally { setReviewing(false); }
@@ -207,7 +207,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
                   <Button type="button" size="sm" variant="outline" disabled={emailBusy} onClick={writeEmail}>
                     {emailBusy ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Mail className="h-4 w-4 mr-1" />}Draft the email
                   </Button>
-                  <span className="text-[11px] text-muted-foreground">{DEAL_COSTS.counter} credit</span>
+                  <span className="text-[11px] text-muted-foreground">free</span>
                 </div>
                 {email && (
                   <Card className="p-3 space-y-2 text-xs" data-testid="counter-email">

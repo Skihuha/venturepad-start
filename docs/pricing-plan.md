@@ -1,8 +1,8 @@
-# VenturePrep pricing: pay-as-you-use and day passes (KES)
+# VenturePrep pricing: packages from KES 100 (no subscription)
 
-December 2026. A plan, not built yet. Goal: 1,000 paying founders a month, profit on every
-sale from day one, no subscriptions. All prices in Kenyan shillings, VAT included, paid
-with M-Pesa through Paystack.
+December 2026. **Built** (packages, M-Pesa and card through Paystack, advisor escrow and
+payouts). Goal: 1,000 paying founders a month, profit on every sale from day one, no
+subscriptions. All prices in Kenyan shillings, VAT included.
 
 ---
 
@@ -59,121 +59,109 @@ matatu fares) charge small amounts often, for a short time, with M-Pesa. Founder
 in bursts: the week before a pitch, the day a term sheet arrives. So we sell **bursts**:
 one action, one day, one week.
 
-## 3. The model
+## 3. The model (as built)
 
-### Free (to win users)
+Founders buy a **package**: one M-Pesa payment, no renewal. Each package lasts a set time
+and includes a number of uses. Every AI action takes one use from the package that ends
+soonest; if the AI fails, the use is given back. Old credits still work as a fallback
+until they run out.
+
+### Free
 - First Founder DNA report.
-- **First Deck Doctor review free**, replacing the 50 sign-up credits. It costs us ~KES 5
-  and is the strongest "wow" moment.
-- Deck format check, Deal Room planning, "Price my round", explain cards, sample term
-  sheet tour, all calculators, the Vault, data room basics.
-- Vee: 10 messages a day.
+- **Welcome gift on sign-up** (replaces the 50 free credits): 1 deck review, 1 investor
+  meeting, 2 investor profiles, valid 7 days. Costs us about KES 20 per sign-up.
+- 1 investor profile a day; Deal Room counter-offer emails; deck format check, Deal Room
+  planning, "Price my round", explain cards, calculators, the Vault.
 
-### Pay per use (M-Pesa prompt on the phone, or from a wallet)
+### Packages
 
-| Action | Price (KES, VAT incl.) | VAT | Payment fee | AI | **We keep** | Margin |
+| Package | KES (VAT incl.) | Lasts | Includes |
+|---|---|---|---|
+| **Day Access** | **100** | 24 hours | 2 deck reviews, 2 investor meetings, 5 investor profiles |
+| Pitch Pack | 300 | 7 days | 4 deck reviews, 6 meetings, 15 investor profiles, 1 Founder DNA retake |
+| Deal Pack | 500 | 14 days | 4 term sheet reads, 4 negotiation practices, 2 meetings, 5 investor profiles |
+| Raise Week | 700 | 7 days | 6 deck reviews, 12 meetings, 30 investor profiles, 2 term sheet reads, 3 practices, 1 DNA retake |
+| Raise Month | 1,999 | 30 days | 15 deck reviews, 40 meetings, 100 investor profiles, 6 term sheet reads, 10 practices, 2 DNA retakes |
+
+Prices and allowances live in the `billing_products` table, so they can change without a
+deploy.
+
+### What we keep on each package
+
+AI cost per use (from section 1): deck 5, meeting 15, term sheet 5, practice 8, DNA 2,
+investor profile 0. VAT is 16/116 of the price; Paystack about 2.04% (fee plus VAT on it).
+
+| Package | Price | VAT | Paystack | AI if every use is taken | **Kept, typical (60% used)** | **Kept, worst case** |
 |---|---|---|---|---|---|---|
-| Deck Doctor review | 299 | 41 | 6 | 5 | **247** | 82% |
-| Deck: new version | 149 | 21 | 3 | 5 | **120** | 81% |
-| Investor meeting (simulation) | 199 | 27 | 4 | 15 | **153** | 77% |
-| Term sheet read | 399 | 55 | 8 | 5 | **331** | 83% |
-| Term sheet: new version | 199 | 27 | 4 | 5 | **163** | 82% |
-| Negotiation practice | 149 | 21 | 3 | 8 | **117** | 79% |
-| Founder DNA re-take | 99 | 14 | 2 | 2 | **81** | 82% |
+| Day Access | 100 | 14 | 2 | 40 | **60 (60%)** | 44 (44%) |
+| Pitch Pack | 300 | 41 | 6 | 112 | **185 (62%)** | 141 (47%) |
+| Deal Pack | 500 | 69 | 10 | 82 | **372 (74%)** | 339 (68%) |
+| Raise Week | 700 | 97 | 14 | 246 | **442 (63%)** | 343 (49%) |
+| Raise Month | 1,999 | 276 | 41 | 789 | **1,209 (60%)** | 893 (45%) |
 
-### Passes (one payment, no auto-renew, no card needed)
+Every package is profitable even if the founder uses everything in it.
 
-| Pass | Price | Lasts | Fair-use limits | We keep (typical use) | We keep (worst case: every limit used) |
-|---|---|---|---|---|---|
-| **Day Pass** | KES 249 | 24 hours | 2 deck reviews, 4 investor meetings, 2 term sheet reads, 3 practices, 80 Vee messages | 167 (67%) | 86 (34%) |
-| **Pitch Week** | KES 999 | 7 days | 6 decks, 15 meetings, 6 term sheets, 10 practices, 400 Vee | 690 (69%) | 376 (38%) |
-| **Raise Month** | KES 2,499 | 30 days | 15 decks, 40 meetings, 15 term sheets, 25 practices, 1,500 Vee | 1,761 (70%) | 778 (31%) |
-
-A Day Pass costs less than one deck review plus one meeting bought separately (KES 498).
-That's the upsell: "Doing more than one thing today? Get the Day Pass for KES 249."
-The limits exist to stop abuse, not to protect costs: even a founder who maxes out every
-pass still leaves us at least 31%.
-
-### Wallet
-Top up any amount from KES 100 by M-Pesa. Each action or pass is paid from it in one tap,
-without an M-Pesa prompt every time. Refunds (when the AI fails) go back to the wallet, as
-credits do today. Existing credits convert at **1 credit = KES 5** (56 users; most hold
-the 50 free credits, so about KES 250 each).
-
-### Advisors
-- The advisor sets their price in KES; **minimum KES 1,500** a session.
-- **VenturePrep keeps 30% when we found the client**, **10% when the advisor brings their
-  own client** through their booking link (the Intro.co model). The payment fee comes out
-  of our share.
-- The founder pays into escrow by M-Pesa. Money goes to the advisor when the founder
-  accepts the deliverable (the flow the app already has). Payout to M-Pesa or bank through
-  Paystack Transfers (check that Kenya M-Pesa payouts are on our Paystack account).
-- On a KES 5,000 session at 30%: KES 1,500 commission − KES 207 VAT − KES 102 payment fee
-  = **KES 1,191 kept**; the advisor gets KES 3,500.
-- 30% is above Clarity's 15%. To keep good advisors: 10% for their own clients, and their
-  first 3 marketplace bookings at 20%.
+### Advisors (as built)
+- **We collect the full amount** by M-Pesa or card and hold it. The price is worked out on
+  our server from the advisor's listed price (× 1.5 fast, × 2.5 express), shown in KES at
+  the app's fixed rate of 130 per US$.
+- When the payment lands we record the split: **we keep 30%** when the founder found the
+  advisor on VenturePrep, **10%** when the advisor brought their own client. Admin →
+  **Payments** shows, for every job: what the founder paid, what we keep, what the advisor
+  gets, and whether it's paid out. Admin can switch the source (30% ↔ 10%) and mark a
+  payout paid with the M-Pesa code.
+- Payouts are made by hand for now (M-Pesa or bank). The founder releases the job when they
+  accept the work.
+- On a KES 5,000 job at 30%: KES 1,500 − KES 207 VAT − KES 102 Paystack = **KES 1,191
+  kept**; the advisor gets KES 3,500.
 
 ## 4. 1,000 paying founders a month
 
-**Expected mix:** 40% pay per use (~KES 498 each, e.g. a deck review plus a meeting),
-35% buy Day Passes (1.5 each), 18% Pitch Week, 7% Raise Month, plus 50 advisor bookings
-averaging KES 5,000.
+**Expected mix:** half buy Day Access (1.5 times a month on average), 25% a Pitch Pack, 10% a
+Deal Pack, 10% Raise Week, 5% Raise Month, plus 50 advisor jobs averaging KES 5,000.
 
 | | KES / month |
 |---|---|
-| Revenue from tools (average KES 685 per founder) | 684,675 |
-| − VAT (16% inside the price) | −94,438 |
-| − Paystack fees (~2.0%) | −13,939 |
-| − AI | −81,432 |
-| − Fixed hosting (Supabase Pro, Render starter, Lovable, email, domain; with buffer) | −15,000 |
-| + Advisor commission, after VAT and fees | +59,566 |
-| **Left before salaries and marketing** | **≈ 539,000 (~US$4,150)** |
+| Package sales | 369,950 |
+| − VAT (16% inside the price) | −51,028 |
+| − Paystack (~2.04%) | −7,547 |
+| − AI (60% of allowances used) | −78,150 |
+| − Fixed hosting (Supabase Pro, Render, Lovable, email, domain; with buffer) | −15,000 |
+| + Advisor commission, after VAT and fees | +59,555 |
+| **Left before salaries and marketing** | **≈ 277,800 (~US$2,140)** |
 
-**Cautious mix:** 60% buy one deck review, 30% one Day Pass, 8% a week, 2% a month, and only
-10 advisor bookings: ≈ **KES 285,000 a month** left.
+**Cautious:** 1,000 founders each buy one Day Access and nothing else, no advisor jobs:
+≈ KES 60,000 kept − 15,000 hosting = **KES 45,000**. Still profitable; the larger packages
+are where the money is, so the app points to them when a founder runs out.
 
-**Break-even:** 90 Day Passes a month (3 a day) cover all fixed hosting. From the first
-paying founder onward, every sale's price is more than its VAT, payment fee and AI cost.
+**Break-even:** 250 Day Access sales a month (about 8 a day) cover fixed hosting.
 
 ## 5. Tax and compliance
-- Prices include 16% VAT from day one, so nothing changes when we register. At ~KES 685k a
-  month we pass the **KES 5M yearly VAT threshold** in about 8 months, and registration
-  becomes compulsory. Once registered, receipts must go through **KRA eTIMS**.
+- Prices include 16% VAT from day one. Registration becomes compulsory above KES 5M a year;
+  once registered, receipts go through **KRA eTIMS**.
 - Since 1 July 2026, payment-processing fees carry VAT (counted above).
-- Advisor payments: we are an agent collecting for the advisor; VAT is due on our
-  commission only. Confirm this with an accountant before launch.
+- Advisor payments: we collect as an agent for the advisor; VAT is due on our commission
+  only. Confirm with an accountant.
 
-## 6. Building it (after you approve the prices)
+## 6. How it's built
+- **Database** (`supabase/migrations/20261212090000_billing_packages.sql`):
+  `billing_products`, `billing_payments`, `billing_passes`, `billing_usage`,
+  `billing_unlocks`. `sim_spend_credits` now takes from a package first, then old credits;
+  `sim_refund_credits` gives the use back. `billing_fulfil` grants a package or records the
+  advisor split, once per payment. A trigger stops anyone but the server marking an
+  advisor job paid.
+- **`payments` Edge Function**: M-Pesa prompt (Paystack charge API), card checkout
+  (Paystack hosted page), status check (asks Paystack again), and the Paystack webhook
+  (signature checked with HMAC-SHA512).
+- **Screens**: Packages page at `/credits`; "Uses 1 deck review · 2 left" next to buttons;
+  advisor payment in KES by M-Pesa or card; investor profiles open per use; Admin →
+  Payments.
 
-1. **`payments` Edge Function** (Supabase, always on): start an M-Pesa prompt with
-   Paystack's charge API or a Paystack checkout (M-Pesa and card); verify the Paystack
-   webhook signature (HMAC-SHA512 with the secret key); verify every reference again with
-   Paystack before granting anything, and never grant twice.
-2. **Tables:** `price_list` (change prices without a deploy), `purchases`, `passes` (user,
-   type, start, end, usage against limits), `wallets` (KES balance). Convert credits.
-3. **One `charge(user, action)` database function** used by every Edge Function in place of
-   `sim_spend_credits`: active pass with room → use it; else wallet; else answer "pay
-   KES X" so the app shows the M-Pesa prompt. Refunds return to the pass or wallet.
-4. **Every place that charges today switches to it:** founder-dna (re-take), deck-doctor
-   (review, new version, first one free), sim-room (meeting), deal-room (read, new version,
-   practice; counter email free), dataroom-intel (stays free, rate-limited), Vee
-   (10 free messages a day, unlimited on a pass).
-5. **Advisors:** real escrow through `payments`, 30% / 10% fee, payouts with Paystack
-   Transfers. Remove the fake payment code.
-6. **Screens:** a new "Pricing & wallet" page in place of Credits; "KES 249 Day Pass" and
-   "Pay KES 299 with M-Pesa" buttons where the founder needs them; the price shown on
-   every button before they tap.
-7. **Keys:** the Paystack secret key must be added to Supabase secrets, and the webhook URL
-   set in the Paystack dashboard. Test with Paystack's **test** keys first, then switch to
-   live.
-
-## 7. Decisions for you
-1. Do these prices work: 249 / 999 / 2,499 passes, 199–399 per action?
-2. Is the first Deck Doctor review free (instead of 50 sign-up credits)?
-3. Advisors: 30% when we find the client and 10% when they bring their own, with 20% for each
-   advisor's first 3 bookings?
-4. Should I copy the Paystack key from Render into Supabase secrets without showing it, or
-   will you paste it in the Supabase dashboard?
+## 7. To switch it on
+1. Add `PAYSTACK_SECRET_KEY` to Supabase → Edge Functions → Secrets (test key first).
+2. In Paystack → Settings → API Keys & Webhooks, set the webhook URL to
+   `https://bujqxjqwhrisugtipdfn.supabase.co/functions/v1/payments`.
+3. Check that M-Pesa is enabled on the Paystack account (Kenya), then switch to the live key.
 
 ## Sources
 - Paystack Kenya fees: [naiforge](https://naiforge.com/blog/kenya-payment-gateway-comparison), [wise-hustlers](https://wise-hustlers.com/blog/payment-gateway-comparison-kenya) (third-party, Aug–Nov 2026; confirm on Paystack's pricing page)

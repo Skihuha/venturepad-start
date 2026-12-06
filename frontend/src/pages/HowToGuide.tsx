@@ -42,7 +42,7 @@ const ALL_GUIDES = [
       },
       {
         step: "Reveal your Founder Type",
-        detail: "Sign in at the end if you haven't. Your answers are saved on your device until then. Your first report is free; a re-take costs 5 credits.",
+        detail: "Sign in at the end if you haven't. Your answers are saved on your device until then. Your first report is free; a re-take comes with the Pitch Pack or Raise Week.",
         tip: null,
       },
       {
@@ -56,7 +56,7 @@ const ALL_GUIDES = [
       "Every quote in the report is checked against your answers — Vee can't put words in your mouth.",
     ],
     faq: [
-      { q: "Can I retake it?", a: "Yes — your first report is free and a re-take costs 5 credits. Earlier reports stay in your history." },
+      { q: "Can I retake it?", a: "Yes — your first report is free; a re-take comes with the Pitch Pack or Raise Week. Earlier reports stay in your history." },
       { q: "Is my data private?", a: "Yes. Your Founder DNA report is private to your account and never shared without consent." },
       { q: "What are the 8 Founder Types?", a: "The Mad Scientist, The Rocket Engineer, The Craftsman, The Architect, The Hustler, The Growth Machine, The Community Chief and The Dealmaker." },
     ],
@@ -93,7 +93,7 @@ const ALL_GUIDES = [
       },
       {
         step: "Deck Doctor — Upload your deck",
-        detail: "Open Deck Doctor, pick your stage (pre-seed, seed, Series A) and upload your deck as a PDF. We first check it's actually a pitch deck (free); a full review is 8 credits, 4 for a new version, refunded if the review fails.",
+        detail: "Open Deck Doctor, pick your stage (pre-seed, seed, Series A) and upload your deck as a PDF. We first check it's actually a pitch deck (free); a full review uses 1 deck review from your package (Day Access, KES 100, includes 2), given back if the review fails.",
         tip: "PowerPoint, Keynote, Canva or Google Slides: export as PDF first so the words can be read.",
       },
       {

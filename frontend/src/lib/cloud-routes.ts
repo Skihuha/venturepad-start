@@ -540,7 +540,7 @@ async function creditsBalance() {
   ]);
   fail(error);
   return {
-    balance: rec?.balance ?? 50,
+    balance: rec?.balance ?? 0,
     lifetime_spent: rec?.lifetime_spent ?? 0,
     feature_costs: {},
     transactions: (tx ?? []).map((t: any) => ({ ...t, created_at: String(t.created_at) })),
@@ -882,7 +882,7 @@ async function advisorJobCreate({ m, body }: Ctx) {
   const isFree = priceUsd === 0 || isAi;
 
   const newJob: any = {
-    id: `req-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    id: isAi ? `req-${Date.now()}-${Math.random().toString(36).substring(2, 7)}` : crypto.randomUUID(),
     user_id: userId,
     founder_id: userId,
     advisor_id: advisorId,
@@ -900,11 +900,13 @@ async function advisorJobCreate({ m, body }: Ctx) {
     days_until_deadline: tier === "express" ? 1 : tier === "fast" ? 3 : 7,
   };
 
-  try {
-    await supabase.from("advisor_requests").insert({
+  if (!isAi) {
+    // founder_id references founder_profiles.id (not the auth user id)
+    const { data: fp } = await supabase.from("founder_profiles").select("id").eq("user_id", userId).maybeSingle();
+    const { error } = await supabase.from("advisor_requests").insert({
       id: newJob.id,
       user_id: userId,
-      founder_id: userId,
+      founder_id: fp?.id ?? null,
       advisor_id: advisorId,
       service_type: serviceType,
       description: description,
@@ -914,7 +916,8 @@ async function advisorJobCreate({ m, body }: Ctx) {
       status: newJob.status,
       payment_status: newJob.payment_status,
     });
-  } catch {}
+    if (error) throw new Error(`Couldn't create the request: ${error.message}`);
+  }
 
   advisorRequestsMemory.unshift(newJob);
 
@@ -965,134 +968,7 @@ async function advisorJobCreate({ m, body }: Ctx) {
   return newJob;
 }
 
-async function advisorPayInitialize({ m }: Ctx) {
-  const jobId = m[1];
-  const ref = `paystack_ref_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const authUrl = `${origin}/advisors?payment_ref=${ref}&job_id=${jobId}`;
-
-  const tx = {
-    id: `tx-${Date.now()}`,
-    request_id: jobId,
-    reference: ref,
-    provider: "paystack",
-    amount_usd: 150,
-    status: "pending",
-    created_at: new Date().toISOString(),
-  };
-  advisorTransactionsMemory.push(tx);
-
-  try {
-    await supabase.from("advisor_transactions").insert(tx);
-  } catch {}
-
-  return {
-    authorization_url: authUrl,
-    reference: ref,
-  };
-}
-
-async function advisorPayMpesa({ m, body }: Ctx) {
-  const jobId = m[1];
-  const ref = `mpesa_stk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-  // Find job in memory or DB and mark held (escrow)
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.status = "in_progress";
-    job.payment_status = "held";
-    job.payment_provider = "mpesa";
-    job.payment_reference = ref;
-  }
-
-  try {
-    await supabase.from("advisor_requests").update({
-      status: "in_progress",
-      payment_status: "held",
-      payment_provider: "mpesa",
-      payment_reference: ref,
-    }).eq("id", jobId);
-  } catch {}
-
-  return {
-    status: "pending",
-    reference: ref,
-    message: `STK push initiated to ${body.phone_number || "mobile device"}. Enter Safaricom PIN to complete direct payment.`,
-  };
-}
-
-async function advisorPayCredits({ m }: Ctx) {
-  const jobId = m[1];
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.status = "in_progress";
-    job.payment_status = "held";
-    job.payment_provider = "credits";
-  }
-
-  try {
-    await supabase.from("advisor_requests").update({
-      status: "in_progress",
-      payment_status: "held",
-      payment_provider: "credits",
-    }).eq("id", jobId);
-  } catch {}
-
-  return { ok: true, status: "held", message: "VenturePad Credits applied. Workspace activated." };
-}
-
-async function advisorPaySandbox({ m }: Ctx) {
-  const jobId = m[1];
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.status = "in_progress";
-    job.payment_status = "held";
-    job.payment_provider = "sandbox";
-  }
-
-  try {
-    await supabase.from("advisor_requests").update({
-      status: "in_progress",
-      payment_status: "held",
-      payment_provider: "sandbox",
-    }).eq("id", jobId);
-  } catch {}
-
-  return { ok: true, status: "held", message: "Sandbox test payment applied. Workspace activated instantly." };
-}
-
-async function advisorPayStatus({ url }: Ctx) {
-  const searchParams = new URL(url).searchParams;
-  const reference = searchParams.get("reference") || "";
-  const jobIdParam = searchParams.get("job_id");
-
-  // Activate matching job
-  let targetJob = advisorRequestsMemory.find((j) => j.payment_reference === reference || (jobIdParam && j.id === jobIdParam));
-  if (!targetJob && advisorRequestsMemory.length > 0) {
-    targetJob = advisorRequestsMemory[0];
-  }
-
-  if (targetJob) {
-    targetJob.status = "in_progress";
-    targetJob.payment_status = "held";
-    targetJob.payment_reference = reference;
-  }
-
-  try {
-    if (reference) {
-      await supabase.from("advisor_requests").update({
-        status: "in_progress",
-        payment_status: "held",
-      }).or(`payment_reference.eq.${reference}${jobIdParam ? `,id.eq.${jobIdParam}` : ""}`);
-    }
-  } catch {}
-
-  return {
-    status: "held",
-    amount_usd: targetJob?.price_usd || 150,
-    reference,
-  };
-}
+// Advisor payments run in the `payments` Edge Function (lib/billing.ts).
 
 async function advisorJobMessagesList({ m }: Ctx) {
   const jobId = m[1];
@@ -3812,11 +3688,6 @@ ROUTES.push(
   ["POST", /^\/admin\/investor-applications\/([^/]+)\/review\/?$/, ({ m, body }) => adminReviewApplication("investor", m[1], body)],
   ["GET", /^\/advisor\/jobs\/?$/, advisorJobsList],
   ["POST", /^\/advisor\/jobs\/([^/]+)\/?$/, advisorJobCreate],
-  ["POST", /^\/advisor\/jobs\/([^/]+)\/pay\/initialize\/?$/, advisorPayInitialize],
-  ["POST", /^\/advisor\/jobs\/([^/]+)\/pay\/mpesa\/?$/, advisorPayMpesa],
-  ["POST", /^\/advisor\/jobs\/([^/]+)\/pay\/credits\/?$/, advisorPayCredits],
-  ["POST", /^\/advisor\/jobs\/([^/]+)\/pay\/sandbox\/?$/, advisorPaySandbox],
-  ["GET", /^\/advisor\/pay\/status\/?$/, advisorPayStatus],
   ["GET", /^\/advisor\/jobs\/([^/]+)\/messages\/?$/, advisorJobMessagesList],
   ["POST", /^\/advisor\/jobs\/([^/]+)\/messages\/?$/, advisorJobMessageSend],
   ["POST", /^\/advisor\/jobs\/([^/]+)\/message\/?$/, advisorJobMessageSend],

@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { AdminInvestorIntelligenceDirectory } from "@/components/admin/AdminInvestorIntelligenceDirectory";
 import { dataroomFunnel } from "@/lib/vault-api";
+import { AdminPayments } from "@/components/admin/AdminPayments";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1052,6 +1053,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="marketplace" className="gap-2">
             <Building2 className="h-4 w-4" /> Marketplace
           </TabsTrigger>
+          <TabsTrigger value="payments" className="gap-2">Payments</TabsTrigger>
         </TabsList>
         </div>
 
@@ -1841,6 +1843,10 @@ export default function AdminDashboardPage() {
         </TabsContent>
 
         {/* ── Advisor Marketplace Tab ─────────────────────────────────────── */}
+        <TabsContent value="payments" className="mt-6">
+          <AdminPayments />
+        </TabsContent>
+
         <TabsContent value="marketplace" className="mt-6 space-y-6">
           <AdvisorMarketplacePanel />
         </TabsContent>

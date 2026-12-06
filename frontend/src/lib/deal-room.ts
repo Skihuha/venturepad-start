@@ -1,7 +1,7 @@
 // ── Deal Room client ─────────────────────────────────────────────────
 // Saved deals live in `deal_files` (row-level security: a founder sees only their own).
 // The AI parts (reading a term sheet, the counter email, the negotiation practice call)
-// go through the `deal-room` Edge Function, which charges credits only when it works.
+// go through the `deal-room` Edge Function, which uses your package only when it works.
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 import { DEFAULT_CAP_TABLE, EMPTY_TERMS, type CapTable, type DealTerms } from "@/lib/deal-math";

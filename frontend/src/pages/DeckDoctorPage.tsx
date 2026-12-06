@@ -65,13 +65,13 @@ export default function DeckDoctorPage() {
       const slides = await readDeck(file, user.id, (done, total) => setView({ kind: "working", step: "reading", done, total }));
       setView({ kind: "working", step: "reviewing", done: 0, total: slides.length });
       const result = await deckDoctor.review({ title: name, file_name: file.name, stage, slides, parent_id: parent?.id ?? null });
-      if (result.charged) toast({ title: `${result.charged} credits used` });
+      if (result.charged) toast({ title: "1 deck review used from your package" });
       setView({ kind: "result", result, slides, title: name });
       if (result.id) setParams({ id: result.id }, { replace: true });
       refresh();
     } catch (e) {
       const err = e instanceof DeckError ? e : new DeckError("Something went wrong reading your deck.", "unavailable");
-      toast({ title: err.code === "insufficient_credits" ? "Not enough credits" : "Deck Doctor couldn't finish", description: err.message, variant: "destructive" });
+      toast({ title: err.code === "insufficient_credits" ? "No deck reviews left" : "Deck Doctor couldn't finish", description: err.message, variant: "destructive" });
       if (err.code === "insufficient_credits") navigate("/credits");
       setView({ kind: "start" });
     }
@@ -102,7 +102,7 @@ export default function DeckDoctorPage() {
             {parent && (
               <div className="rounded-lg bg-primary/10 p-3 text-sm flex items-center gap-2">
                 <RefreshCw className="h-4 w-4 text-primary" />
-                <span className="flex-1">New version of <b>{parent.title}</b> (v{parent.version}) — we'll show what got better. 4 credits.</span>
+                <span className="flex-1">New version of <b>{parent.title}</b> (v{parent.version}) — we'll show what got better.</span>
                 <Button size="sm" variant="ghost" onClick={() => setParent(null)}>Cancel</Button>
               </div>
             )}
@@ -122,7 +122,7 @@ export default function DeckDoctorPage() {
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
             <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()} data-testid="deck-upload"><FileUp className="h-4 w-4 mr-2" />Upload your deck (PDF)</Button>
             <p className="text-[11px] text-muted-foreground text-center">
-              Checking the format is free. A full review is {parent ? 4 : 8} credits — refunded automatically if the review fails. PowerPoint / Keynote / Canva: export as PDF first.
+              Checking the format is free. A full review uses 1 deck review from your package (Day Access, KES 100, includes 2) — given back if the review fails. PowerPoint / Keynote / Canva: export as PDF first.
             </p>
           </Card>
 

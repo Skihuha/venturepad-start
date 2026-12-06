@@ -86,7 +86,7 @@ export function DocumentInput({ busy, cost, again, onSubmit }: Props) {
         <Button type="button" disabled={!ready || busy || text.length > 60000} onClick={() => onSubmit(text, source || "Pasted text")}>
           {busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />Reading the terms…</> : again ? "Read the new version" : "Read this term sheet"}
         </Button>
-        <span className="text-[11px] text-muted-foreground">{cost} credits · charged only if it works{again && " · new versions cost less"}</span>
+        <span className="text-[11px] text-muted-foreground">1 term sheet read from your package · given back if it fails</span>
       </div>
     </div>
   );

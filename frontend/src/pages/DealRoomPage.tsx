@@ -20,8 +20,8 @@ import ToolboxPage from "./ToolboxPage";
 
 const PATHS: Array<{ key: DealPath; title: string; sub: string; icon: typeof Target; note: string }> = [
   { key: "plan", title: "I'm planning my raise", sub: "How much to raise, on what terms, and what you keep after this round and the next.", icon: Target, note: "Free" },
-  { key: "review", title: "I have a term sheet or SAFE", sub: "Upload it. We read every clause, show what you'd take home, and the 3 things worth asking for.", icon: FileSearch, note: "8 credits per document" },
-  { key: "compare", title: "I'm comparing offers", sub: "Two term sheets, or a SAFE vs equity vs a loan — side by side on your own numbers.", icon: GitCompare, note: "Free (reading a document: 8 credits)" },
+  { key: "review", title: "I have a term sheet or SAFE", sub: "Upload it. We read every clause, show what you'd take home, and the 3 things worth asking for.", icon: FileSearch, note: "1 term sheet read per document" },
+  { key: "compare", title: "I'm comparing offers", sub: "Two term sheets, or a SAFE vs equity vs a loan — side by side on your own numbers.", icon: GitCompare, note: "Free (reading a document uses 1 term sheet read)" },
 ];
 
 export default function DealRoomPage() {

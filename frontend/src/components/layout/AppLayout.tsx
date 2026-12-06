@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadBilling, timeLeft } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -174,13 +175,11 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
 
 // ── SECTION: Helper Components (CreditsBalance, AgentsDropdown, ToolboxDropdown)
 function CreditsBalance() {
-  const { data } = useQuery({
-    queryKey: ["creditsBalance"],
-    queryFn:  () => apiClient.get<any>("/credits/balance"),
-    staleTime: 60_000,
-    retry: false,
-  });
-  return <span className="tabular-nums">{data?.balance ?? "—"}</span>;
+  const { data } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false });
+  if (!data) return <span className="tabular-nums">—</span>;
+  const pass = data.passes[data.passes.length - 1];
+  if (pass) return <span className="tabular-nums">{timeLeft(pass.ends_at)}</span>;
+  return <span className="tabular-nums">{data.credits > 0 ? `${data.credits} credits` : "Get access"}</span>;
 }
 
 // ── Agents Dropdown ────────────────────────────────────────────────────────
@@ -559,7 +558,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     style={{ boxShadow: "0 2px 10px hsl(46 91% 53% / 0.12)" }}
                   >
                     <Coins className="h-4 w-4" />
-                    <CreditsBalance /> Credits
+                    <CreditsBalance />
                   </Link>
                 </div>
                 <SidebarMenu>

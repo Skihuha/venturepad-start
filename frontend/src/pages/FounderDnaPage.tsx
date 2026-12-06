@@ -111,7 +111,7 @@ export default function FounderDnaPage() {
       setReport(r);
       setScreen("report");
       setParams({ report: r.session_id }, { replace: true });
-      if (r.charged) toast({ title: `${r.charged} credits used` });
+      if (r.charged) toast({ title: "1 Founder DNA retake used from your package" });
     } catch (e) {
       const err = e instanceof DnaError ? e : new DnaError((e as Error).message, "unavailable");
       toast({ title: err.code === "junk" ? "Not so fast 😏" : "Couldn't build your report", description: err.message, variant: "destructive" });

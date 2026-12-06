@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { kenyanPhone, paymentStatus, startCheckout, waitForPayment } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -454,7 +455,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
           )}>
             {job.status?.replace(/_/g, " ") || "Pending"}
           </span>
-          <p className="text-sm font-bold text-primary">${job.price_usd?.toFixed(0)}</p>
+          <p className="text-sm font-bold text-primary">{kes(job.price_usd)}</p>
         </div>
       </div>
 
@@ -592,6 +593,9 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
   );
 }
 
+/** Advisor prices are listed in US$; founders pay in KES at the app's fixed rate (incl. VAT). */
+const kes = (usd: number | null | undefined) => `KES ${Math.round((usd || 0) * 130).toLocaleString()}`;
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AdvisorsPage() {
@@ -600,33 +604,23 @@ export default function AdvisorsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Handle Paystack payment return
+  // Back from Paystack checkout: /advisors?reference=vp_…
   useEffect(() => {
-    const paymentRef = searchParams.get("payment_ref");
-    if (!paymentRef) return;
-
-    // Remove from URL immediately
-    setSearchParams((p) => { p.delete("payment_ref"); return p; }, { replace: true });
-
-    // Verify payment status
-    apiClient.get<any>(`/advisor/pay/status?reference=${paymentRef}`)
-      .then((res) => {
-        if (res.status === "held" || res.status === "transferred") {
-          toast({
-            title: "Payment confirmed ✅",
-            description: `$${res.amount_usd} received. Your advisor has been notified.`,
-          });
-        } else {
-          toast({
-            title: "Payment pending",
-            description: "Your payment is being processed. You'll be notified when confirmed.",
-          });
-        }
-        queryClient.invalidateQueries({ queryKey: ["myAdvisorJobs"] });
-      })
-      .catch(() => {
-        toast({ title: "Could not verify payment", description: "Please check your requests." });
-      });
+    const ref = searchParams.get("reference") || searchParams.get("trxref");
+    if (!ref) return;
+    setSearchParams((p) => { p.delete("reference"); p.delete("trxref"); return p; }, { replace: true });
+    (async () => {
+      try {
+        let s = await paymentStatus(ref);
+        if (s.status === "pending") s = await waitForPayment(ref, { timeoutMs: 30_000, everyMs: 3000 });
+        toast(s.status === "success"
+          ? { title: "Payment confirmed ✅", description: `KES ${s.amount_kes.toLocaleString()} received and held until you accept the work. Your advisor has been notified.` }
+          : { title: s.status === "pending" ? "Payment pending" : "Payment not completed", description: s.message });
+      } catch (e: any) {
+        toast({ title: "Could not check the payment", description: e.message });
+      }
+      queryClient.invalidateQueries({ queryKey: ["myAdvisorJobs"] });
+    })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -729,72 +723,39 @@ export default function AdvisorsPage() {
   // ── Payment state ──────────────────────────────────────────────────────────
   const [paymentJob, setPaymentJob] = useState<any>(null);
   const [initializingPayment, setInitializingPayment] = useState(false);
-  const [payMethod, setPayMethod] = useState<"card" | "mpesa" | "credits" | "sandbox">("card");
-  const [mpesaPhone, setMpesaPhone] = useState("");
+  const [mpesaPhone, setMpesaPhone] = useState(() => localStorage.getItem("vp_mpesa_phone") ?? "");
   const [mpesaLoading, setMpesaLoading] = useState(false);
-  const [creditsLoading, setCreditsLoading] = useState(false);
-  const [sandboxLoading, setSandboxLoading] = useState(false);
+  const [mpesaWaiting, setMpesaWaiting] = useState<string | null>(null);
 
   const handlePayMpesa = async () => {
-    if (!paymentJob || !mpesaPhone) return;
+    if (!paymentJob) return;
+    if (!kenyanPhone(mpesaPhone)) {
+      toast({ title: "Check the number", description: "Enter your M-Pesa number, e.g. 0712 345 678.", variant: "destructive" });
+      return;
+    }
     setMpesaLoading(true);
     try {
-      const res = await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/mpesa`, {
-        phone_number: mpesaPhone,
-      });
-      if (res.status === "pending") {
-        toast({
-          title: "STK Push Initiated 📲",
-          description: "Please check your phone and enter your Safaricom PIN to complete direct payment.",
-        });
+      localStorage.setItem("vp_mpesa_phone", mpesaPhone);
+      const r = await startCheckout({ job_id: paymentJob.id }, "mpesa", mpesaPhone);
+      setMpesaWaiting(r.message ?? "Check your phone and enter your M-Pesa PIN.");
+      const s = await waitForPayment(r.reference);
+      if (s.status === "success") {
+        toast({ title: "Payment confirmed ✅", description: `KES ${s.amount_kes.toLocaleString()} held until you accept the work.` });
+        const updatedJob = { ...paymentJob, status: "in_progress", payment_status: "held" };
         setPaymentJob(null);
-        setMpesaPhone("");
-        refetchJobs();
+        setActiveJob(updatedJob);
+      } else if (s.status === "pending") {
+        toast({ title: "Still waiting for M-Pesa", description: "If you paid, your request will start within a minute." });
+        setPaymentJob(null);
+      } else {
+        toast({ title: "Payment not completed", description: s.message, variant: "destructive" });
       }
+      refetchJobs();
     } catch (err: any) {
-      toast({ title: "M-Pesa payment failed", description: err.detail || err.message, variant: "destructive" });
+      toast({ title: "M-Pesa payment failed", description: err.message, variant: "destructive" });
     } finally {
       setMpesaLoading(false);
-    }
-  };
-
-  const handlePayCredits = async () => {
-    if (!paymentJob) return;
-    setCreditsLoading(true);
-    try {
-      await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/credits`, {});
-      toast({
-        title: "Paid with Credits ✅",
-        description: "50 VenturePad Credits applied. Workspace unlocked.",
-      });
-      const updatedJob = { ...paymentJob, status: "in_progress", payment_status: "held" };
-      setPaymentJob(null);
-      setActiveJob(updatedJob);
-      refetchJobs();
-    } catch (err: any) {
-      toast({ title: "Credits payment failed", description: err.detail || err.message, variant: "destructive" });
-    } finally {
-      setCreditsLoading(false);
-    }
-  };
-
-  const handlePaySandbox = async () => {
-    if (!paymentJob) return;
-    setSandboxLoading(true);
-    try {
-      await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/sandbox`, {});
-      toast({
-        title: "Test Mode Activated ⚡",
-        description: "Instant sandbox activation complete. Entering workspace...",
-      });
-      const updatedJob = { ...paymentJob, status: "in_progress", payment_status: "held" };
-      setPaymentJob(null);
-      setActiveJob(updatedJob);
-      refetchJobs();
-    } catch (err: any) {
-      toast({ title: "Sandbox activation failed", description: err.detail || err.message, variant: "destructive" });
-    } finally {
-      setSandboxLoading(false);
+      setMpesaWaiting(null);
     }
   };
 
@@ -808,7 +769,8 @@ export default function AdvisorsPage() {
     try {
       const finalDescription = `**Hardest Objection:** ${hardestObjection || "None provided"}\n**Target Slide/Focus:** ${targetSlide || "General"}\n**Main Concern:** ${description}${deckLink ? `\n\n**Deck Link:** ${deckLink}` : ""}`;
       const finalServiceType = selectedPackage ? selectedPackage.name : serviceType;
-      const finalPrice = selectedPackage ? selectedPackage.price_usd : (requestModal.review_price_usd || requestModal.pricing?.standard_usd || 0);
+      const base = selectedPackage ? selectedPackage.price_usd : (requestModal.review_price_usd || requestModal.pricing?.standard_usd || 0);
+      const finalPrice = Math.round(base * (tier === "express" ? 2.5 : tier === "fast" ? 1.5 : 1));
 
       const newJob = await apiClient.post<any>(
         `/advisor/jobs/${requestModal.id}`,
@@ -848,16 +810,10 @@ export default function AdvisorsPage() {
     if (!paymentJob) return;
     setInitializingPayment(true);
     try {
-      const res = await apiClient.post<any>(`/advisor/jobs/${paymentJob.id}/pay/initialize`, {});
-      if (res.authorization_url) {
-        // Redirect to Paystack checkout in same tab; they'll come back to /advisors
-        window.location.href = res.authorization_url;
-      } else {
-        toast({ title: "Payment error", description: "No checkout URL returned", variant: "destructive" });
-      }
+      const res = await startCheckout({ job_id: paymentJob.id }, "checkout", undefined, "/advisors");
+      if (res.authorization_url) window.location.href = res.authorization_url;
     } catch (err: any) {
-      toast({ title: "Payment failed", description: err.detail || err.message, variant: "destructive" });
-    } finally {
+      toast({ title: "Payment failed", description: err.message, variant: "destructive" });
       setInitializingPayment(false);
     }
   };
@@ -1080,7 +1036,7 @@ export default function AdvisorsPage() {
                     <div className="flex items-center justify-between pt-3 border-t mt-auto" onClick={e => e.stopPropagation()}>
                       <div>
                         <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide">Average Price</p>
-                        <p className="font-bold text-base">${adv.review_price_usd || "250"}</p>
+                        <p className="font-bold text-base">{kes(adv.review_price_usd || 150)}</p>
                       </div>
                       
                       {isLocked ? (
@@ -1179,7 +1135,7 @@ export default function AdvisorsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0" onClick={e => e.stopPropagation()}>
-                        <p className="font-bold text-primary">${job.price_usd?.toFixed(0)}</p>
+                        <p className="font-bold text-primary">{kes(job.price_usd)}</p>
                         {job.status === "review_accepted" ? (
                           <Button 
                             className="bg-brand-500 hover:bg-brand-600 text-white font-bold animate-pulse" 
@@ -1212,15 +1168,15 @@ export default function AdvisorsPage() {
               <div className="h-14 w-14 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle className="h-7 w-7 text-brand-500" />
               </div>
-              <h2 className="font-sans font-bold text-xl">Review Request Approved!</h2>
+              <h2 className="font-sans font-bold text-xl">Pay to start</h2>
               <p className="text-muted-foreground text-sm mt-1">
-                Your advisor is ready. Complete your payment to activate the workspace.
+                We hold your payment and release it to the advisor only when you accept the work.
               </p>
             </div>
-            
+
             <div className="bg-muted/40 rounded-[8px] p-4 space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Service Type</span>
+                <span className="text-muted-foreground">Service</span>
                 <span className="font-medium">{paymentJob.service_type}</span>
               </div>
               <div className="flex justify-between">
@@ -1228,150 +1184,33 @@ export default function AdvisorsPage() {
                 <span className="font-medium capitalize">{paymentJob.turnaround_tier}</span>
               </div>
               <div className="flex justify-between border-t pt-2 mt-2">
-                <span className="font-semibold text-foreground">Total USD</span>
-                <span className="font-bold text-primary text-base">${paymentJob.price_usd?.toFixed(2)}</span>
+                <span className="font-semibold text-foreground">Total</span>
+                <span className="font-bold text-primary text-base" data-testid="advisor-kes">KES {Math.round((paymentJob.price_usd || 0) * 130).toLocaleString()}</span>
               </div>
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Equivalent KES (for M-Pesa)</span>
-                <span className="font-semibold">{Math.round(paymentJob.price_usd * 130).toLocaleString()} KES</span>
-              </div>
+              <p className="text-[11px] text-muted-foreground">Includes VAT. The final amount is confirmed by our server from the advisor's listed price.</p>
             </div>
 
-            {/* Payment Method Selector */}
-            <div className="space-y-4 pt-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Choose Payment Gateway</Label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <Button 
-                  type="button" 
-                  variant={payMethod === "card" ? "default" : "outline"} 
-                  className="h-10 text-[11px] gap-1.5 px-2" 
-                  onClick={() => setPayMethod("card")}
-                >
-                  <CreditCard className="h-3.5 w-3.5 shrink-0" /> Card
+            {mpesaWaiting ? (
+              <div className="flex flex-col items-center gap-3 py-4 text-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-sm">{mpesaWaiting}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="mpesa-phone" className="text-xs font-semibold text-foreground">M-Pesa number</Label>
+                  <Input id="mpesa-phone" inputMode="tel" placeholder="0712 345 678" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} className="h-10" />
+                </div>
+                <Button onClick={handlePayMpesa} disabled={mpesaLoading || initializingPayment} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2" size="lg">
+                  {mpesaLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
+                  Pay with M-Pesa
                 </Button>
-                <Button 
-                  type="button" 
-                  variant={payMethod === "mpesa" ? "default" : "outline"} 
-                  className="h-10 text-[11px] gap-1.5 px-2" 
-                  onClick={() => setPayMethod("mpesa")}
-                >
-                  <Smartphone className="h-3.5 w-3.5 shrink-0" /> M-Pesa
-                </Button>
-                <Button 
-                  type="button" 
-                  variant={payMethod === "credits" ? "default" : "outline"} 
-                  className="h-10 text-[11px] gap-1.5 px-2" 
-                  onClick={() => setPayMethod("credits")}
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-500" /> Credits
-                </Button>
-                <Button 
-                  type="button" 
-                  variant={payMethod === "sandbox" ? "default" : "outline"} 
-                  className="h-10 text-[11px] gap-1.5 px-2 text-primary font-bold" 
-                  onClick={() => setPayMethod("sandbox")}
-                >
-                  <Zap className="h-3.5 w-3.5 shrink-0 text-amber-500" /> Sandbox
+                <Button variant="outline" onClick={handlePayNow} disabled={initializingPayment || mpesaLoading} className="w-full gap-2">
+                  {initializingPayment ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                  Pay by card
                 </Button>
               </div>
-
-              {payMethod === "card" && (
-                <Button
-                  onClick={handlePayNow}
-                  disabled={initializingPayment}
-                  className="w-full gap-2 mt-2"
-                  size="lg"
-                >
-                  {initializingPayment ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <CreditCard className="h-4 w-4" />
-                  )}
-                  Pay ${paymentJob.price_usd?.toFixed(2)} via Paystack
-                </Button>
-              )}
-
-              {payMethod === "mpesa" && (
-                <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-muted/20">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="mpesa-phone" className="text-xs font-semibold text-foreground">Safaricom Phone Number</Label>
-                    <Input 
-                      id="mpesa-phone" 
-                      placeholder="e.g. 254712345678" 
-                      value={mpesaPhone} 
-                      onChange={(e) => setMpesaPhone(e.target.value)} 
-                      className="h-10"
-                    />
-                    <p className="text-[10px] text-muted-foreground">Format: 2547XXXXXXXX or 07XXXXXXXX</p>
-                  </div>
-                  <Button
-                    onClick={handlePayMpesa}
-                    disabled={mpesaLoading || !mpesaPhone}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                    size="lg"
-                  >
-                    {mpesaLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Smartphone className="h-4 w-4" />
-                    )}
-                    Pay KES {Math.round(paymentJob.price_usd * 130).toLocaleString()} via M-Pesa
-                  </Button>
-                </div>
-              )}
-
-              {payMethod === "credits" && (
-                <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-primary/5 border-primary/20">
-                  <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-brand-500" /> Pay with VenturePad Credits
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Deduct directly from your platform balance. Instant escrow verification with 0 payment processing fees.
-                    </p>
-                  </div>
-                  <Button
-                    onClick={handlePayCredits}
-                    disabled={creditsLoading}
-                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
-                    size="lg"
-                  >
-                    {creditsLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-4 w-4" />
-                    )}
-                    Pay with 50 VenturePad Credits
-                  </Button>
-                </div>
-              )}
-
-              {payMethod === "sandbox" && (
-                <div className="space-y-3 mt-2 border p-3.5 rounded-[8px] bg-amber-500/10 border-amber-500/20">
-                  <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Zap className="h-3.5 w-3.5 text-amber-500" /> Instant Sandbox / Dev Activation
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Bypass payment gateway for local preview and testing. Instantly holds escrow in memory and opens your live advisor workspace.
-                    </p>
-                  </div>
-                  <Button
-                    onClick={handlePaySandbox}
-                    disabled={sandboxLoading}
-                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold"
-                    size="lg"
-                  >
-                    {sandboxLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Zap className="h-4 w-4" />
-                    )}
-                    ⚡ Activate Instantly (Sandbox Test)
-                  </Button>
-                </div>
-              )}
-            </div>
+            )}
 
             <Button 
               variant="ghost" 
@@ -1412,7 +1251,7 @@ export default function AdvisorsPage() {
                         {pkg.description && <p className="text-xs text-muted-foreground mt-1">{pkg.description}</p>}
                       </div>
                       <div className="flex flex-col items-end">
-                        <p className="font-black text-lg text-primary ml-4 shrink-0">${pkg.price_usd}</p>
+                        <p className="font-black text-lg text-primary ml-4 shrink-0">{kes(pkg.price_usd)}</p>
                       </div>
                     </button>
                   ))}
@@ -1440,14 +1279,14 @@ export default function AdvisorsPage() {
                           <TIcon className={cn("h-4 w-4 mb-1.5", isActive ? "text-primary" : "text-muted-foreground")} />
                           <p className="font-bold text-sm">{t.label}</p>
                           <p className="text-[10px] text-muted-foreground">{t.days}</p>
-                          {price !== null && <p className="text-xs font-bold text-primary mt-1">${price}</p>}
+                          {price !== null && <p className="text-xs font-bold text-primary mt-1">{kes(price)}</p>}
                         </button>
                       );
                     })}
                   </div>
                   {basePrice > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Estimated total: <span className="font-bold text-foreground">${estimatedPrice}</span>
+                      Estimated total: <span className="font-bold text-foreground">{kes(estimatedPrice)}</span>
                       {tier !== "standard" && <span className="text-primary"> ({tierMultiplier}× multiplier)</span>}
                     </p>
                   )}

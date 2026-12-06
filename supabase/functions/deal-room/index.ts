@@ -8,7 +8,7 @@
 //   practice_start  {deal_id, asks}                negotiation practice with the investor. 4 credits.
 //   practice_turn   {practice_id, message}         the investor's reply (max 14 founder turns).
 //   practice_end    {practice_id}                  coaching debrief (saved).
-// Credits are charged up front and refunded if the AI can't answer.
+// One use of the package (or old credits) is taken up front and refunded if the AI can't answer.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChat, AiError } from "../_shared/ai.ts";
 import {
@@ -72,8 +72,8 @@ async function ownDeal(admin: SupabaseClient, userId: string, id: unknown) {
 async function charged<T>(admin: SupabaseClient, userId: string, feature: string, cost: number, run: () => Promise<T>): Promise<T> {
   const { error } = await admin.rpc("sim_spend_credits", { _user: userId, _feature: feature, _cost: cost });
   if (error) {
-    if (/insufficient_credits/.test(error.message)) throw new HttpError(402, `This costs ${cost} credit${cost > 1 ? "s" : ""} — top up on the Credits page.`, "insufficient_credits");
-    throw new HttpError(500, "Couldn't charge credits");
+    if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "You've used what your package includes for this. Get Day Access (KES 100) or a Deal Pack on the Packages page.", "insufficient_credits");
+    throw new HttpError(500, "Couldn't start — nothing was charged");
   }
   try {
     return await run();

@@ -255,11 +255,11 @@ export default function AccountSettingsPage() {
           <Card className="p-6">
             <h3 className="font-sans font-semibold mb-2">Current Plan</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              VenturePrep runs on pay-as-you-go credits rather than a subscription — buy credits as you need them for Agent 0, Deck Doctor, Simulation, and more.
+              VenturePrep is pay as you go, not a subscription. Buy a package for the days you need it — Day Access is KES 100 — with M-Pesa or a card.
             </p>
             <Button className="gap-2" onClick={() => navigate("/credits")}>
               <CreditCard className="h-4 w-4" />
-              Buy Credits
+              See packages
             </Button>
           </Card>
         </TabsContent>

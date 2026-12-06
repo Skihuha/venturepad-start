@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { allowanceList, loadBilling, timeLeft } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card } from "@/components/ui/card";
@@ -74,22 +75,12 @@ const QUICK_TOOLS = [
   { label: "Insights",    href: "/insights",  icon: Newspaper,    col: "text-teal-500"   },
 ];
 
-const FEATURE_COSTS = [
-  { feature: "Agent 0 — Founder DNA", cost: 5,  icon: "🧠", note: "FREE for first run" },
-  { feature: "Investor Simulation",   cost: 10, icon: "🎯" },
-  { feature: "Deal Room — read a term sheet", cost: 8, icon: "⚖️", note: "4 for each new version · planning is free" },
-  { feature: "Deal Room — negotiation practice", cost: 4, icon: "🤝" },
-  { feature: "Deck Doctor",           cost: 8,  icon: "🔬" },
-];
-
 /* ─── main ──────────────────────────────────────────────────────────────── */
 export default function DashboardPage() {
   const navigate  = useNavigate();
   const { user }  = useAuthStore();
   const { toast } = useToast();
   const firstName = user?.full_name?.split(" ")[0] || "Founder";
-  const [creditsOpen, setCreditsOpen] = useState(false);
-  const [purchasing, setPurchasing] = useState<string | null>(null);
 
   // Several dashboard queries below swallow fetch errors into empty defaults so the
   // page still renders instead of crashing — but that means a real backend outage
@@ -154,8 +145,8 @@ export default function DashboardPage() {
   const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => { markFailed("advisor jobs"); return []; }) });
   const { data: articles }  = useQuery({ queryKey: ["articles"],        queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => { markFailed("insights"); return { items: [] }; }) });
   const { data: fundingArticles } = useQuery({ queryKey: ["ecosystem-feed"], queryFn: () => apiClient.get<any>("/articles?category=funding&limit=5").catch(() => { markFailed("ecosystem feed"); return { items: [] }; }) });
-  const { data: balanceData, refetch: refetchCredits } = useQuery({ queryKey: ["creditsBalance"], queryFn: () => apiClient.get<any>("/credits/balance").catch(() => { markFailed("credits balance"); return { balance: 0, lifetime_spent: 0, transactions: [] }; }) });
-  const { data: packsData }  = useQuery({ queryKey: ["creditPacks"],   queryFn: () => apiClient.get<any>("/credits/packs").catch(() => ({ packs: [] })), enabled: creditsOpen });
+  const { data: billing } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, retry: false });
+  const activePass = billing?.passes[billing.passes.length - 1];
   
   // Accelerator Portal auto-discovery query
   const { data: cohortData, refetch: refetchCohort } = useQuery({
@@ -199,23 +190,6 @@ export default function DashboardPage() {
       });
     } finally {
       setRedeeming(false);
-    }
-  };
-
-  const creditBalance   = balanceData?.balance ?? 0;
-  const lifetimeSpent   = balanceData?.lifetime_spent ?? 0;
-  const transactions: any[] = balanceData?.transactions ?? [];
-  const packs: any[]        = packsData?.packs ?? [];
-
-  const handlePurchase = async (packId: string) => {
-    setPurchasing(packId);
-    try {
-      const res = await apiClient.post<any>("/credits/purchase", { pack_id: packId });
-      if (res.checkout_url) window.location.href = res.checkout_url;
-    } catch (e: any) {
-      toast({ title: "Purchase failed", description: e.detail || e.message, variant: "destructive" });
-    } finally {
-      setPurchasing(null);
     }
   };
 
@@ -360,217 +334,19 @@ export default function DashboardPage() {
           </Card>
         ))}
 
-        {/* Platform Credits — click to expand Credits Centre */}
-        <Card
-          onClick={() => setCreditsOpen(o => !o)}
-          className={cn(
-            "p-3.5 sm:p-5 cursor-pointer hover:shadow-none transition-all group border-2",
-            creditsOpen ? "border-primary/50 bg-primary/5" : "border-border hover:border-primary/30"
-          )}
-        >
-          <div className="flex items-start justify-between">
-            <p className="text-2xl sm:text-3xl font-black tracking-tight mb-1 text-accent tabular-nums">
-              {creditBalance.toLocaleString()}
-            </p>
-            <div className={cn(
-              "h-5 w-5 rounded-full flex items-center justify-center transition-all mt-0.5 shrink-0",
-              creditsOpen ? "bg-primary/20 rotate-180" : "bg-muted"
-            )}>
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            </div>
-          </div>
-          <div className="flex items-center justify-between mt-1 gap-1">
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">VPCredits</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                {creditsOpen ? "Collapse" : "Manage"}
-              </p>
-            </div>
-            {myCohortDashboard && (
-              <Badge variant="outline" className="text-[9px] font-bold text-primary border-primary/20 bg-primary/5 flex items-center gap-1 shrink-0 px-1.5 py-0.5">
-                <Shield className="h-2.5 w-2.5" />
-                <span className="hidden sm:inline">Pool: </span><span>{myCohortDashboard.credit_pool - myCohortDashboard.my_credits_consumed}</span>
-              </Badge>
-            )}
-          </div>
+        {/* Package — what's left, or get one */}
+        <Card onClick={() => navigate("/credits")} className="p-3.5 sm:p-5 cursor-pointer hover:shadow-none transition-all group border-2 border-border hover:border-primary/30" data-testid="dashboard-package">
+          <p className="text-2xl sm:text-3xl font-black tracking-tight mb-1 text-accent tabular-nums">
+            {activePass ? timeLeft(activePass.ends_at) : "KES 100"}
+          </p>
+          <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">
+            {activePass ? "Package active" : "Day Access"}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
+            {activePass ? allowanceList(billing?.left ?? {}).slice(0, 2).join(" · ") || "all used" : "2 deck reviews · 2 meetings · 5 investors"}
+          </p>
         </Card>
       </div>
-
-      {/* ── Credits Centre (inline, below metric strip) ───────────────────── */}
-      {creditsOpen && (
-        <div className="rounded-[8px] border border-primary/20 bg-gradient-to-br from-primary/[0.03] to-transparent p-3.5 sm:p-6 space-y-4 sm:space-y-6 animate-fade-in">
-
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-[8px] bg-primary/10 flex items-center justify-center shrink-0">
-                <Coins className="h-4 w-4 text-primary" />
-              </div>
-              <div>
-                <p className="font-bold text-sm">VPCredits Centre</p>
-                <p className="text-[11px] text-muted-foreground">One unified currency · Claude, Gemini & GPT</p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40">
-              <div className="text-left sm:text-right">
-                <p className="text-xl sm:text-2xl font-black text-primary tabular-nums">{creditBalance.toLocaleString()}</p>
-                <p className="text-[10px] text-muted-foreground">credits remaining · {lifetimeSpent} used lifetime</p>
-              </div>
-              <button onClick={() => navigate("/credits")} className="text-[11px] text-accent hover:underline underline-offset-2 shrink-0">
-                Full page →
-              </button>
-            </div>
-          </div>
-
-          {/* How it works + AI providers */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card className="p-4 bg-gradient-to-br from-brand-500/5 to-transparent border-brand-500/20">
-              <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="h-3.5 w-3.5 text-brand-500" />
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">How VPCredits Work</p>
-              </div>
-              <ul className="space-y-1.5 text-xs text-muted-foreground">
-                {[
-                  "One credit price — same cost across Claude, Gemini, and GPT",
-                  "Credits deduct when AI starts processing, not on upload",
-                  "No subscription — buy a pack, use at your own pace, never expire",
-                  "Prompts library is free — credits only for live AI sessions",
-                ].map(line => (
-                  <li key={line} className="flex gap-2 items-start">
-                    <span className="text-brand-500 font-bold shrink-0">→</span>{line}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">AI Providers</p>
-              {[
-                { name: "Claude",  company: "Anthropic", emoji: "⚡", note: "Structured analysis & pitch coaching" },
-                { name: "Gemini",  company: "Google",    emoji: "♊", note: "Video presence & multimodal feedback" },
-                { name: "GPT-4o", company: "OpenAI",    emoji: "🤖", note: "Voice & text analysis" },
-              ].map(p => (
-                <div key={p.name} className="flex items-center gap-3 p-3 rounded-[8px] border bg-card">
-                  <span className="text-lg">{p.emoji}</span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold">{p.name} <span className="text-[10px] text-muted-foreground font-normal">· {p.company}</span></p>
-                    <p className="text-[10px] text-muted-foreground truncate">{p.note}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Feature pricing */}
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Feature Pricing</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-              {FEATURE_COSTS.map(item => (
-                <div key={item.feature} className="flex items-center justify-between p-3 rounded-[8px] border bg-card hover:bg-muted/30 transition-colors gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base shrink-0">{item.icon}</span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold truncate">{item.feature}</p>
-                      {item.note && <p className="text-[10px] text-green-600 dark:text-green-400 font-medium">{item.note}</p>}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
-                    <Zap className="h-2.5 w-2.5 text-primary" />
-                    <span className="text-xs font-bold text-primary tabular-nums">{item.cost}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Credit packs */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Buy Credits</p>
-              <p className="text-[10px] text-muted-foreground">Secure checkout via Paystack · No recurring charges</p>
-            </div>
-            {packs.length === 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                {[1,2,3,4].map(i => <Card key={i} className="p-5 animate-pulse h-36" />)}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                {packs.map((pack: any) => (
-                  <Card
-                    key={pack.id}
-                    className={cn(
-                      "p-4 relative flex flex-col gap-2 border-2 transition-all hover:shadow-none",
-                      pack.popular ? "border-primary bg-primary/5" : "hover:border-primary/40"
-                    )}
-                  >
-                    {pack.popular && (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                        <Badge className="bg-primary text-primary-foreground text-[10px] px-2.5 py-0.5">Popular</Badge>
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-[10px] font-bold text-muted-foreground">{pack.name}</p>
-                      <p className="text-2xl font-black text-primary tabular-nums">
-                        {pack.credits >= 1000 ? `${pack.credits / 1000}k` : pack.credits}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">VPCredits</p>
-                    </div>
-                    <div className="mt-auto">
-                      <p className="text-base font-bold">${pack.price_usd.toFixed(2)}</p>
-                      <p className="text-[10px] text-muted-foreground mb-2">${(pack.price_usd / pack.credits * 100).toFixed(1)}¢/credit</p>
-                      <Button
-                        size="sm"
-                        className="w-full gap-1.5"
-                        variant={pack.popular ? "default" : "outline"}
-                        onClick={() => handlePurchase(pack.id)}
-                        disabled={!!purchasing}
-                      >
-                        {purchasing === pack.id
-                          ? <Loader2 className="h-3 w-3 animate-spin" />
-                          : <CreditCard className="h-3 w-3" />
-                        }
-                        {purchasing === pack.id ? "Opening..." : "Buy"}
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Transaction history */}
-          {transactions.length > 0 && (
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3 flex items-center gap-2">
-                <Clock className="h-3.5 w-3.5" /> Recent Transactions
-              </p>
-              <div className="space-y-1.5">
-                {transactions.slice(0, 6).map((tx: any) => (
-                  <div key={tx.id} className="flex items-center justify-between p-3 rounded-[8px] border bg-card">
-                    <div className="flex items-center gap-3">
-                      {tx.amount > 0
-                        ? <TrendingUp className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                        : <TrendingDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      }
-                      <div>
-                        <p className="text-xs font-medium">{tx.description}</p>
-                        {tx.created_at && (
-                          <p className="text-[10px] text-muted-foreground">
-                            {new Date(tx.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <span className={cn("text-xs font-bold tabular-nums", tx.amount > 0 ? "text-green-600 dark:text-green-400" : "text-muted-foreground")}>
-                      {tx.amount > 0 ? "+" : ""}{tx.amount}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* ── Main 3-column grid ───────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -860,7 +636,7 @@ export default function DashboardPage() {
               {[
                 { label: "Assessments",      val: reports.length,    icon: Brain },
                 { label: "Active Workspaces",val: activeJobs.length, icon: Users },
-                { label: "Credits Remaining",val: creditBalance,     icon: Zap   },
+                { label: "Package",          val: activePass ? timeLeft(activePass.ends_at) : "None", icon: Zap   },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

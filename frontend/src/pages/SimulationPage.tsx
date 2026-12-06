@@ -199,8 +199,8 @@ export default function SimulationPage() {
     } catch (e) {
       const err = e instanceof SimError ? e : new SimError("Couldn't open the meeting room.", "unavailable");
       toast({
-        title: err.code === "insufficient_credits" ? "Not enough credits" : err.code === "ai_unavailable" ? "The investor isn't available right now" : "Couldn't start the meeting",
-        description: err.code === "ai_unavailable" ? "Your credits were refunded. Try again in a minute." : err.message,
+        title: err.code === "insufficient_credits" ? "No investor meetings left" : err.code === "ai_unavailable" ? "The investor isn't available right now" : "Couldn't start the meeting",
+        description: err.code === "ai_unavailable" ? "Nothing was used from your package. Try again in a minute." : err.message,
         variant: "destructive",
       });
     } finally {

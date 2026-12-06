@@ -92,7 +92,12 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
   } else if (typeof b.job_id === "string") {
     const { data: job } = await admin.from("advisor_requests")
       .select("id, founder_id, user_id, advisor_id, service_type, turnaround_tier, payment_status").eq("id", b.job_id).maybeSingle();
-    if (!job || (job.founder_id !== user.id && job.user_id !== user.id)) throw new HttpError(404, "We couldn't find that request.");
+    let mine = !!job && job.user_id === user.id;
+    if (job && !mine && job.founder_id) {
+      const { data: fp } = await admin.from("founder_profiles").select("id").eq("id", job.founder_id).eq("user_id", user.id).maybeSingle();
+      mine = !!fp;
+    }
+    if (!job || !mine) throw new HttpError(404, "We couldn't find that request.");
     if (job.payment_status && job.payment_status !== "unpaid") throw new HttpError(409, "This request is already paid.", "already_paid");
     const { data: profile } = await admin.from("advisor_profiles").select("id, pricing, packages").eq("id", job.advisor_id).maybeSingle();
     if (!profile) throw new HttpError(404, "That advisor is no longer taking requests.");

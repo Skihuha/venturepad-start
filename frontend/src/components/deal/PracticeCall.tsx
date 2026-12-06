@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { DEAL_COSTS, DealError, dealRoom, type Ask, type Practice, type PracticeDebrief, type PracticeMessage } from "@/lib/deal-room";
+import { DealError, dealRoom, type Ask, type Practice, type PracticeDebrief, type PracticeMessage } from "@/lib/deal-room";
 
 type Props = { dealId: string; asks: Ask[]; investor: string; onError: (e: DealError) => void };
 
@@ -57,7 +57,7 @@ export function PracticeCall({ dealId, asks, investor, onError }: Props) {
         <Button type="button" variant="outline" disabled={!asks.length || busy === "start"} onClick={start}>
           {busy === "start" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Mic className="h-4 w-4 mr-1" />}Start the practice call
         </Button>
-        <span className="ml-2 text-[11px] text-muted-foreground">{DEAL_COSTS.practice} credits</span>
+        <span className="ml-2 text-[11px] text-muted-foreground">1 practice from your package</span>
       </div>
     );
   }
@@ -100,7 +100,7 @@ export function PracticeCall({ dealId, asks, investor, onError }: Props) {
           {debrief.went_well.length > 0 && <div><b>What went well</b><ul className="list-disc pl-4">{debrief.went_well.map((x) => <li key={x}>{x}</li>)}</ul></div>}
           {debrief.improve.length > 0 && <div><b>Do better next time</b><ul className="list-disc pl-4">{debrief.improve.map((x) => <li key={x}>{x}</li>)}</ul></div>}
           {debrief.next_line && <p className="rounded-md bg-primary/5 border border-primary/15 px-2 py-1.5"><b>Try saying:</b> “{debrief.next_line}”</p>}
-          <Button type="button" variant="outline" size="sm" onClick={start} disabled={!!busy}>Practise again ({DEAL_COSTS.practice} credits)</Button>
+          <Button type="button" variant="outline" size="sm" onClick={start} disabled={!!busy}>Practise again</Button>
         </Card>
       )}
     </div>
