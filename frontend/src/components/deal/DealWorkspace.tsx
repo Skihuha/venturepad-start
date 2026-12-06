@@ -45,7 +45,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
     setSaved("saving");
     const h = setTimeout(() => {
       dealRoom.update(deal.id, {
-        title: deal.title, investor_name: deal.investor_name, crm_entry_id: deal.crm_entry_id, status: deal.status,
+        title: deal.title, path: deal.path, investor_name: deal.investor_name, crm_entry_id: deal.crm_entry_id, status: deal.status,
         terms: clean(deal.terms), cap_table: deal.cap_table, assumptions: deal.assumptions, compare_terms: deal.compare_terms,
       }).then(() => setSaved("saved")).catch(() => setSaved("error"));
     }, 700);
