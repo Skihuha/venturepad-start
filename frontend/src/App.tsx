@@ -1,6 +1,7 @@
 import { cloudMe } from "@/lib/cloud-me";
 import { pythonApiBase } from "@/lib/backend-config";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useRef } from "react";
+import { reloadIfStale } from "@/lib/app-version";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
 import { dataroomTokenFrom } from "@/lib/auth-redirect";
@@ -178,6 +179,13 @@ function AppRoutes() {
 
 function GlobalTracking() {
   useAnalytics();
+  // A new release came out while this tab was open: load it on this navigation.
+  const loc = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    reloadIfStale(loc.pathname + loc.search + loc.hash);
+  }, [loc.pathname, loc.search, loc.hash]);
   return null;
 }
 
