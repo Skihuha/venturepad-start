@@ -1,4 +1,4 @@
-// ── Deal Interrogator client ─────────────────────────────────────────────────
+// ── Deal Room client ─────────────────────────────────────────────────
 // Saved deals live in `deal_files` (row-level security: a founder sees only their own).
 // The AI parts (reading a term sheet, the counter email, the negotiation practice call)
 // go through the `deal-room` Edge Function, which charges credits only when it works.
@@ -71,7 +71,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
     const known: DealErrorCode[] = ["auth_required", "insufficient_credits", "ai_unavailable", "ended", "empty", "too_long", "bad_request", "not_found"];
     const c: DealErrorCode = known.includes(code as DealErrorCode) ? (code as DealErrorCode)
       : status === 401 ? "auth_required" : status === 402 ? "insufficient_credits" : status === 503 ? "ai_unavailable" : "unavailable";
-    throw new DealError(detail || "The Deal Interrogator is having trouble connecting. Try again in a moment.", c, status);
+    throw new DealError(detail || "The Deal Room is having trouble connecting. Try again in a moment.", c, status);
   }
   return data as T;
 }

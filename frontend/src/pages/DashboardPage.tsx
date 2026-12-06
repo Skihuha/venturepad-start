@@ -51,7 +51,7 @@ const AGENTS = [
   { id: "a0",  label: "Founder DNA",   sub: "Readiness audit",    href: "/agent0",      icon: Brain,         col: "text-primary",    bg: "bg-primary/10" },
   { id: "a1r", label: "Deck Doctor",   sub: "Slide critique",     href: "/deck/review", icon: Stethoscope,   col: "text-blue-500",   bg: "bg-blue-500/10" },
   { id: "a2",  label: "Investor Sim",  sub: "AI VC pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
-  { id: "a5",  label: "Deal Interrogator", sub: "Term sheets & raise maths",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
+  { id: "a5",  label: "Deal Room", sub: "Term sheets & raise maths",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
 ];
 
 // Matches the exact dimension_scores keys Agent 0's report generates
@@ -77,8 +77,8 @@ const QUICK_TOOLS = [
 const FEATURE_COSTS = [
   { feature: "Agent 0 — Founder DNA", cost: 5,  icon: "🧠", note: "FREE for first run" },
   { feature: "Investor Simulation",   cost: 10, icon: "🎯" },
-  { feature: "Deal Interrogator — read a term sheet", cost: 8, icon: "⚖️", note: "4 for each new version · planning is free" },
-  { feature: "Deal Interrogator — negotiation practice", cost: 4, icon: "🤝" },
+  { feature: "Deal Room — read a term sheet", cost: 8, icon: "⚖️", note: "4 for each new version · planning is free" },
+  { feature: "Deal Room — negotiation practice", cost: 4, icon: "🤝" },
   { feature: "Deck Doctor",           cost: 8,  icon: "🔬" },
 ];
 

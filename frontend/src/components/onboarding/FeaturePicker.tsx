@@ -10,7 +10,7 @@ const GROUP_LABELS: Record<FeatureGroup, string> = {
   agents: "AI Agents",
   toolbox: "Toolbox",
 };
-// Groups with nothing visible (the Toolbox is inside the Deal Interrogator for the MVP) are left out.
+// Groups with nothing visible (the Toolbox is inside the Deal Room for the MVP) are left out.
 const GROUPS: FeatureGroup[] = (["nav", "agents", "toolbox"] as FeatureGroup[]).filter((g) => FEATURE_REGISTRY.some((f) => f.group === g));
 
 interface FeaturePickerProps {

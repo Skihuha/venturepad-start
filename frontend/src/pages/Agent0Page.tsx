@@ -161,7 +161,7 @@ function ReportCard({ report, onRetake, isLoggedIn }: {
     "pitch":     { label: "Investor Simulation", href: "/simulation" },
     "investor":  { label: "Investor Discovery", href: "/investors" },
     "market":    { label: "Deck Doctor", href: "/deck/review" },
-    "financial": { label: "Deal Interrogator", href: "/term-sheet?mode=tools" },
+    "financial": { label: "Deal Room", href: "/term-sheet?mode=tools" },
     "team":      { label: "Simulation", href: "/simulation" },
     "execution": { label: "Simulation", href: "/simulation" },
     "traction":  { label: "Simulation", href: "/simulation" },

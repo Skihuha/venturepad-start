@@ -1,4 +1,4 @@
-// ── deal-room: the Deal Interrogator's AI ────────────────────────────────────
+// ── deal-room: the Deal Room's AI ────────────────────────────────────
 // Signed-in founders only; JSON in/out. Replaces the old Python /specialized-agents
 // route. The AI reads documents and writes words; all money maths happens in the app.
 //   review          {deal_id, text, source_name?}  read a term sheet / SAFE / offer:
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to use the Deal Interrogator", code: "auth_required" }, 401);
+  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to use the Deal Room", code: "auth_required" }, 401);
   const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);

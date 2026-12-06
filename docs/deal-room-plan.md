@@ -1,9 +1,9 @@
-# Deal Interrogator: plan for the MVP
+# Deal Room (formerly Deal Interrogator): plan for the MVP
 
 December 2026. Scope: the MVP shows four agents: **Founder DNA, Deck Doctor, Investor
-Simulation, Deal Interrogator**. Pitch Master, DIY King and Deck Maker are parked (code
+Simulation, Deal Room**. Pitch Master, DIY King and Deck Maker are parked (code
 kept, hidden, links forward; see `frontend/src/lib/mvp.ts`). The Toolbox calculators now
-live only inside the Deal Interrogator.
+live only inside the Deal Room.
 
 ---
 
@@ -20,12 +20,12 @@ live only inside the Deal Interrogator.
 | Clause library with ratings and African notes | `frontend/src/lib/deal-clauses.ts` (rating from the numbers, never the AI), shown with the document's own words in `components/deal/ClauseReview.tsx`. **Still needs a lawyer's review.** |
 | Version compare | "What changed from v1 to v2" under the document |
 | One-page terms summary | `lib/deal-summary.ts` → print / save as PDF |
-| Negotiation practice from the top asks | `components/deal/PracticeCall.tsx` (inside the Deal Interrogator rather than the simulator; same "investor defends their terms" idea) |
+| Negotiation practice from the top asks | `components/deal/PracticeCall.tsx` (inside the Deal Room rather than the simulator; same "investor defends their terms" idea) |
 | Simulation → "Model the deal" | `SimulationDebrief.tsx`, when the outcome is "Wants to talk terms" |
 | Ask consistency | The planning path compares the planned raise with the Vault's fundraising ask, which the deck review and simulator read |
 | CRM and lawyer hand-off | Investor field picks from the CRM (`crm_entry_id`); "Get a lawyer to check this" opens Advisors filtered by `?q=legal` |
 
-Still open from section 7: the name, a lawyer to review the clause guide, and which
+Still open from section 7: a lawyer to review the clause guide, and which
 markets to tune first.
 
 ---
@@ -55,7 +55,7 @@ What is wrong, in order of impact:
 | 7 | **8 credits are charged before anything happens.** | A founder who only wanted a quick question pays for a full audit. |
 | 8 | **Tone is adversarial**: "predatory", "landmines", "Forensically Audited", "Active Deal Shield". | It reads as gimmicky to investors and frightens first-time founders off standard terms (see §3). |
 | 9 | **Generic, US-centric knowledge.** Nothing on how deals are actually done in Kenya, Nigeria, South Africa or Egypt. | Our edge is African founders; this is where we should be better than a generic chatbot. |
-| 10 | **Names**: "Agent 3 · Specialised Agent", "Deal Room & Term Sheet Interrogator", "Equity Guardian", "Deal & Equity Shield", nav "A3 · Deal Interrogator". The Venture Fund calculator is for fund managers, not founders. | Founders can't tell what this is or that it's one thing. |
+| 10 | **Names**: "Agent 3 · Specialised Agent", "Deal Room & Term Sheet Interrogator", "Equity Guardian", "Deal & Equity Shield", nav "A3 · Deal Room". The Venture Fund calculator is for fund managers, not founders. | Founders can't tell what this is or that it's one thing. |
 
 ---
 
@@ -150,7 +150,7 @@ tab bar.
 
 ## 5. How the four MVP agents link up
 
-| From | To Deal Interrogator | Back out |
+| From | To Deal Room | Back out |
 |------|----------------------|----------|
 | **Founder DNA** | Risk appetite and negotiation style set the tone of the advice (a conflict-avoidant founder gets scripts that are firm but gentle). | "Negotiation" becomes a readiness dimension. |
 | **Deck Doctor** | The deck's Ask slide (amount, use of funds) pre-fills "Planning my raise". | A mismatch between the deck's ask and the modelled raise is flagged in both places. |
@@ -203,8 +203,8 @@ tab bar.
 
 ## 7. Decisions needed
 
-1. **Name:** keep "Deal Interrogator", or rename it "Deal Room"? A friendlier name
-   fits the new tone. (Not to be confused with the investor-facing *data room*.)
+1. **Name:** decided — **Deal Room** (formerly "Deal Interrogator"). The route stays `/term-sheet`.
+   (Not to be confused with the investor-facing *data room*.)
 2. **Pricing:** planning free, and the term-sheet review charged per report (8
    credits), with re-reviews of a new version cheaper?
 3. **Legal review:** is there a lawyer (perhaps an Advisor) who can check the clause

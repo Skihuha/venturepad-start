@@ -1,6 +1,6 @@
 // ── MVP scope ─────────────────────────────────────────────────────────────────
 // The MVP shows four agents: Founder DNA, Deck Doctor, Investor Simulation and the
-// Deal Interrogator (which now holds the financial calculators). Everything below
+// Deal Room (which now holds the financial calculators). Everything below
 // is PARKED: the code, data and routes stay, but nothing in the app links to it and
 // its URLs forward to the closest MVP screen. To bring a feature back, delete its
 // line here; nav, dashboard, guide and redirects all read this list.
@@ -13,9 +13,9 @@ export const PARKED: Record<string, { feature?: string; redirect: string; why: s
   "/prompts":       { redirect: "/dashboard", why: "part of DIY King" },
   "/deck/build":    { redirect: "/deck/review", why: "Deck Maker needs templates we don't have yet" },
   "/deck/architect":{ redirect: "/deck/review", why: "Deck Maker" },
-  "/runway":        { redirect: "/term-sheet?mode=tools&tab=runway", why: "calculators live inside the Deal Interrogator" },
-  "/dilution":      { redirect: "/term-sheet?mode=tools&tab=dilution", why: "calculators live inside the Deal Interrogator" },
-  "/toolbox":       { feature: "toolbox", redirect: "/term-sheet?mode=tools", why: "calculators live inside the Deal Interrogator" },
+  "/runway":        { redirect: "/term-sheet?mode=tools&tab=runway", why: "calculators live inside the Deal Room" },
+  "/dilution":      { redirect: "/term-sheet?mode=tools&tab=dilution", why: "calculators live inside the Deal Room" },
+  "/toolbox":       { feature: "toolbox", redirect: "/term-sheet?mode=tools", why: "calculators live inside the Deal Room" },
 };
 
 export const PARKED_FEATURE_KEYS = new Set(Object.values(PARKED).map((p) => p.feature).filter(Boolean) as string[]);

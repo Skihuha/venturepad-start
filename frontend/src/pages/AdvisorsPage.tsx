@@ -631,7 +631,7 @@ export default function AdvisorsPage() {
   }, []);
 
   // Browse state
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? ""); // ?q=lawyer from the Deal Interrogator
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? ""); // ?q=lawyer from the Deal Room
   const [viewingAdvisor, setViewingAdvisor] = useState<any>(null);
   const { data: viewingAdvisorReviews = [] } = useQuery({
     queryKey: ["advisorReviews", viewingAdvisor?.id],

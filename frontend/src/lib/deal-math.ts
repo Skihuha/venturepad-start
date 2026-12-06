@@ -1,5 +1,5 @@
 // ── Deal maths ───────────────────────────────────────────────────────────────
-// One place for every number the Deal Interrogator shows: ownership after a round,
+// One place for every number the Deal Room shows: ownership after a round,
 // SAFE / note conversion, the option-pool shuffle, exit payouts with liquidation
 // preferences, loan cost and the raise a runway needs. The AI never does maths: it
 // only reads terms out of documents; these functions turn terms into numbers, so the

@@ -41,7 +41,7 @@ interface PinnedScenario {
   pinnedAt: string;
 }
 
-/** `embedded`: shown inside the Deal Interrogator — no page header, no Venture Fund calculator (that's for fund managers). */
+/** `embedded`: shown inside the Deal Room — no page header, no Venture Fund calculator (that's for fund managers). */
 export default function ToolboxPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabs = embedded ? EMBEDDED_TABS : TABS;
@@ -96,7 +96,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
 
   const handleTabChange = (id: TabId) => {
     setActiveTab(id);
-    // Keep other params (the Deal Interrogator embeds this page with ?mode=tools).
+    // Keep other params (the Deal Room embeds this page with ?mode=tools).
     setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", id); return next; }, { replace: true });
   };
 

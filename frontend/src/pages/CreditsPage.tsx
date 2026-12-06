@@ -24,8 +24,8 @@ import { cn } from "@/lib/utils";
 const FEATURE_COSTS = [
   { feature: "Agent 0 — Founder DNA", cost: 5, icon: "🧠", note: "FREE for your first run" },
   { feature: "Investor Simulation", cost: 10, icon: "🎯" },
-  { feature: "Deal Interrogator — read a term sheet", cost: 8, icon: "⚖️", note: "4 for each new version · planning is free" },
-  { feature: "Deal Interrogator — negotiation practice", cost: 4, icon: "🤝" },
+  { feature: "Deal Room — read a term sheet", cost: 8, icon: "⚖️", note: "4 for each new version · planning is free" },
+  { feature: "Deal Room — negotiation practice", cost: 4, icon: "🤝" },
   { feature: "Deck Doctor", cost: 8, icon: "🔬" },
 ];
 

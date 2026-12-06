@@ -37,7 +37,7 @@ export const ALL_FEATURES: FeatureDef[] = [
   { key: "agent2-sim", label: "A2 · Investor Sim", href: "/simulation", icon: Target, group: "agents", description: "Practice pitching to a simulated VC that pushes back like a real investor would — a rehearsal room before the real thing.", defaultEnabled: false },
   { key: "agent3-pitch", label: "A3 · Pitch Master", href: "/pitch", icon: AudioWaveform, group: "agents", description: "Record your pitch delivery and get feedback on pacing, filler words, and confidence — for how you say it, not what's on the slide.", defaultEnabled: false },
   { key: "agent4-diy", label: "A4 · DIY King", href: "/diy", icon: Crown, group: "agents", description: "Curated prompts and skills to get more out of your own LLM subscription — for founders who'd rather self-serve than use the built-in agents.", defaultEnabled: false },
-  { key: "agent5-terms", label: "A3 · Deal Interrogator", href: "/term-sheet", icon: Scale, group: "agents", description: "Check a term sheet or SAFE before you sign, and model your raise: dilution, SAFE conversion, runway and cap table.", defaultEnabled: true },
+  { key: "agent5-terms", label: "A3 · Deal Room", href: "/term-sheet", icon: Scale, group: "agents", description: "Check a term sheet or SAFE before you sign, and model your raise: dilution, SAFE conversion, runway and cap table.", defaultEnabled: true },
 ];
 
 /** What the app shows: everything that isn't parked for after the MVP. */

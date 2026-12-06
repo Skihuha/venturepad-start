@@ -1,4 +1,4 @@
-// ── Deal Interrogator (/term-sheet) ──────────────────────────────────────────
+// ── Deal Room (/term-sheet) ──────────────────────────────────────────
 // "Where are you in your raise?" → plan / review a term sheet / compare offers.
 // Each path saves a deal file (deal_files) that every screen reads and writes.
 // Query params: ?deal=<id> opens a deal; ?new=plan|review|compare&investor=<name>
@@ -67,8 +67,8 @@ export default function DealRoomPage() {
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-[10px] font-bold tracking-widest uppercase mb-1">A3 · Deal Interrogator</Badge>
-          <h1 className="font-sans text-2xl md:text-3xl font-black tracking-tight">Deal Interrogator</h1>
+          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-[10px] font-bold tracking-widest uppercase mb-1">A3 · Deal Room</Badge>
+          <h1 className="font-sans text-2xl md:text-3xl font-black tracking-tight">Deal Room</h1>
           <p className="text-sm text-muted-foreground">Know what you're signing — and what you'd take home — before you sign it.</p>
         </div>
         <div className="flex gap-1 rounded-lg bg-secondary/40 p-1 w-fit">

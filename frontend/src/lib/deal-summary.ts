@@ -82,6 +82,6 @@ ${pays ? `<h2>If the company is sold</h2><table><tr><th>Sale price</th><th>Found
 ${asks.length ? `<h2>Our asks</h2><ol>${asks.map((a) => `<li><b>${esc(a.title)}:</b> ${esc(a.ask)}${a.trade ? ` <i>(Trade: ${esc(a.trade)})</i>` : ""}</li>`).join("")}</ol>` : ""}
 <h2>Terms</h2><table>${rows}</table>
 ${clauseRows ? `<h2>Clause check</h2><table><tr><th>Term</th><th>This deal</th><th>Rating</th></tr>${clauseRows}</table>` : ""}
-<p class="muted">Prepared with VenturePrep's Deal Interrogator. Payouts assume a sale right after this deal and treat earlier investors as ordinary shareholders. This is not legal or financial advice — have a lawyer review the documents before you sign.</p>
+<p class="muted">Prepared with VenturePrep's Deal Room. Payouts assume a sale right after this deal and treat earlier investors as ordinary shareholders. This is not legal or financial advice — have a lawyer review the documents before you sign.</p>
 </body></html>`;
 }

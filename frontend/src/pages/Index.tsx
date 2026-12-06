@@ -350,7 +350,7 @@ export default function Index() {
                   <DropdownMenuItem asChild><Link to="/deck/review" className="flex items-center gap-2"><Wand2 className="h-4 w-4 text-purple-400" /> Deck Doctor</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/simulation" className="flex items-center gap-2"><Target className="h-4 w-4 text-emerald-400" /> Pitch Simulator</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/investors" className="flex items-center gap-2"><Globe className="h-4 w-4 text-sky-400" /> Investor Database</Link></DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/term-sheet" className="flex items-center gap-2"><PieChart className="h-4 w-4 text-rose-400" /> Deal Interrogator</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link to="/term-sheet" className="flex items-center gap-2"><PieChart className="h-4 w-4 text-rose-400" /> Deal Room</Link></DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -632,7 +632,7 @@ export default function Index() {
                   { l: "Founder DNA", h: "/agent0" },
                   { l: "Deck Doctor", h: "/deck/review" },
                   { l: "Pitch Simulator", h: "/simulation" },
-                  { l: "Deal Interrogator", h: "/term-sheet" },
+                  { l: "Deal Room", h: "/term-sheet" },
                 ].map(item => <li key={item.l}><Link to={item.h} className="hover:text-foreground transition-colors">{item.l}</Link></li>)}
               </ul>
             </div>
