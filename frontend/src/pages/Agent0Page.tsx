@@ -156,12 +156,12 @@ function ReportCard({ report, onRetake, isLoggedIn }: {
   isLoggedIn?: boolean;
 }) {
   const BLIND_SPOT_TOOL_MAP: Record<string, { label: string; href: string }> = {
-    "narrative": { label: "Deck Master", href: "/deck/build" },
-    "story":     { label: "Deck Master", href: "/deck/build" },
-    "pitch":     { label: "Pitch Master", href: "/pitch" },
+    "narrative": { label: "Deck Doctor", href: "/deck/review" },
+    "story":     { label: "Deck Doctor", href: "/deck/review" },
+    "pitch":     { label: "Investor Simulation", href: "/simulation" },
     "investor":  { label: "Investor Discovery", href: "/investors" },
     "market":    { label: "Deck Doctor", href: "/deck/review" },
-    "financial": { label: "Agent Toolbox", href: "/toolbox" },
+    "financial": { label: "Deal Interrogator", href: "/term-sheet?mode=tools" },
     "team":      { label: "Simulation", href: "/simulation" },
     "execution": { label: "Simulation", href: "/simulation" },
     "traction":  { label: "Simulation", href: "/simulation" },

@@ -92,7 +92,8 @@ export default function ToolboxPage() {
 
   const handleTabChange = (id: TabId) => {
     setActiveTab(id);
-    setSearchParams({ tab: id }, { replace: true });
+    // Keep other params (the Deal Interrogator embeds this page with ?mode=tools).
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", id); return next; }, { replace: true });
   };
 
   return (

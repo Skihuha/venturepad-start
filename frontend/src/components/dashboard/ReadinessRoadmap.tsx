@@ -40,10 +40,11 @@ const TOOL_ICONS: Record<string, React.ElementType> = {
 };
 
 const TOOL_HREFS: Record<string, string> = {
-  voice: "/voice",
-  deck: "/deck/build",
+  // Pitch Master (voice/video) and Deck Maker are parked for the MVP (lib/mvp.ts).
+  voice: "/simulation",
+  deck: "/deck/review",
   simulation: "/simulation",
-  video: "/video",
+  video: "/simulation",
   advisor: "/advisors",
 };
 

@@ -9,10 +9,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
+import { isParked } from "@/lib/mvp";
 
 // ── Agent Guide Data ──────────────────────────────────────────────────────────
 
-const AGENTS = [
+// Guides for parked (post-MVP) features are kept but not shown: see lib/mvp.ts.
+const ALL_GUIDES = [
   {
     id: "agent0",
     number: 0,
@@ -393,6 +395,7 @@ const AGENTS = [
     ]
   },
 ];
+const AGENTS = ALL_GUIDES.filter((a) => !isParked(a.path));
 
 // ── Table of Contents ─────────────────────────────────────────────────────────
 

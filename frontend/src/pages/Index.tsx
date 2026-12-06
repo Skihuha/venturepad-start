@@ -120,14 +120,14 @@ const FEATURES = [
   {
     badge: "Deck Studio · Agent 1",
     headline: "Build a deck that survives due diligence",
-    sub: "Deck Doctor gives you slide-by-slide critique from an investor's perspective — not a designer's. Deck Master builds you a pitch from scratch using your Founder Vault context. Both live in the same place.",
+    sub: "Deck Doctor gives you slide-by-slide critique from an investor's perspective — not a designer's — using your Founder Vault context. Both live in the same place.",
     points: [
       "AI slide-by-slide critique with investor-grade scoring",
-      "Deck Master: AI-guided pitch deck builder from zero",
+      "Concrete rewrites for every weak slide",
       "Narrative scoring: problem, solution, market, traction, ask",
       "Context-aware: pulls from your Founder Vault automatically",
     ],
-    cta: { label: "Build My Deck", href: "/deck/build" },
+    cta: { label: "Review My Deck", href: "/deck/review" },
     mockup: "deck",
     flip: true,
   },
@@ -347,10 +347,10 @@ export default function Index() {
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase tracking-widest">Platform Products</DropdownMenuLabel>
                   <DropdownMenuItem asChild><Link to="/agent0" className="flex items-center gap-2"><Brain className="h-4 w-4 text-primary" /> Founder DNA</Link></DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/deck/build" className="flex items-center gap-2"><Wand2 className="h-4 w-4 text-purple-400" /> Deck Master</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link to="/deck/review" className="flex items-center gap-2"><Wand2 className="h-4 w-4 text-purple-400" /> Deck Doctor</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/simulation" className="flex items-center gap-2"><Target className="h-4 w-4 text-emerald-400" /> Pitch Simulator</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/investors" className="flex items-center gap-2"><Globe className="h-4 w-4 text-sky-400" /> Investor Database</Link></DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/toolbox" className="flex items-center gap-2"><PieChart className="h-4 w-4 text-rose-400" /> Financial Workbench</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link to="/term-sheet" className="flex items-center gap-2"><PieChart className="h-4 w-4 text-rose-400" /> Deal Interrogator</Link></DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -630,10 +630,9 @@ export default function Index() {
               <ul className="space-y-3 text-[13px] text-muted-foreground">
                 {[
                   { l: "Founder DNA", h: "/agent0" },
-                  { l: "Deck Master", h: "/deck/build" },
                   { l: "Deck Doctor", h: "/deck/review" },
                   { l: "Pitch Simulator", h: "/simulation" },
-                  { l: "Pitch Analysis", h: "/pitch" },
+                  { l: "Deal Interrogator", h: "/term-sheet" },
                 ].map(item => <li key={item.l}><Link to={item.h} className="hover:text-foreground transition-colors">{item.l}</Link></li>)}
               </ul>
             </div>
@@ -645,7 +644,6 @@ export default function Index() {
                 {[
                   { l: "Investor Database", h: "/investors" },
                   { l: "Investor CRM", h: "/crm" },
-                  { l: "Financial Workbench", h: "/toolbox" },
                   { l: "Founder Vault", h: "/project" },
                   { l: "Advisor Panel", h: "/advisors" },
                 ].map(item => <li key={item.l}><Link to={item.h} className="hover:text-foreground transition-colors">{item.l}</Link></li>)}

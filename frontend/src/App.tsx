@@ -5,6 +5,7 @@ import { reloadIfStale } from "@/lib/app-version";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
 import { dataroomTokenFrom } from "@/lib/auth-redirect";
+import { PARKED, mvpHref } from "@/lib/mvp";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -54,6 +55,14 @@ const ProjectKnowledgePage = lazy(() => import("./pages/ProjectKnowledgePage"));
 const DataRoomViewPage = lazy(() => import("./pages/DataRoomViewPage"));
 
 /** "/?d=<token>" is an investor link (the host only serves "/" on a fresh load); otherwise the home page. */
+/** Parked (post-MVP) screens forward to the closest MVP screen; see lib/mvp.ts. */
+function MvpGate({ path, children }: { path: string; children: React.ReactNode }) {
+  const { search } = useLocation();
+  if (!(path in PARKED)) return <>{children}</>;
+  const tab = new URLSearchParams(search).get("tab");
+  return <Navigate to={mvpHref(tab ? `${path}?tab=${tab}` : path)} replace />;
+}
+
 function HomeOrDataroom() {
   const { search } = useLocation();
   return dataroomTokenFrom(search) ? <DataRoomViewPage /> : <Index />;
@@ -121,15 +130,15 @@ function AppRoutes() {
         <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["founder"]}><DashboardPage /></ProtectedRoute>} />
         <Route path="/deck" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
         <Route path="/deck/review" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
-        <Route path="/deck/build" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
+        <Route path="/deck/build" element={<MvpGate path="/deck/build"><ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute></MvpGate>} />
         <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
-        <Route path="/pitch" element={<ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute>} />
+        <Route path="/pitch" element={<MvpGate path="/pitch"><ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute></MvpGate>} />
         {/* Voice/video used to be separate pages — now tabs inside Pitch Master. Redirect old links/bookmarks instead of breaking them. */}
-        <Route path="/voice" element={<Navigate to="/pitch?tab=voice" replace />} />
-        <Route path="/video" element={<Navigate to="/pitch?tab=video" replace />} />
-        <Route path="/runway" element={<ProtectedRoute allowedRoles={["founder"]}><RunwayCalculatorPage /></ProtectedRoute>} />
-        <Route path="/dilution" element={<ProtectedRoute allowedRoles={["founder"]}><DilutionCalculatorPage /></ProtectedRoute>} />
-        <Route path="/toolbox" element={<ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute>} />
+        <Route path="/voice" element={<MvpGate path="/voice"><Navigate to="/pitch?tab=voice" replace /></MvpGate>} />
+        <Route path="/video" element={<MvpGate path="/video"><Navigate to="/pitch?tab=video" replace /></MvpGate>} />
+        <Route path="/runway" element={<MvpGate path="/runway"><ProtectedRoute allowedRoles={["founder"]}><RunwayCalculatorPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/dilution" element={<MvpGate path="/dilution"><ProtectedRoute allowedRoles={["founder"]}><DilutionCalculatorPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/toolbox" element={<MvpGate path="/toolbox"><ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute></MvpGate>} />
         {/* /investors merged into /market-intelligence (Phase 2 full consolidation) — kept as
             redirects so old bookmarks/shared links still resolve. */}
         <Route path="/investors" element={<Navigate to="/market-intelligence" replace />} />
@@ -153,10 +162,10 @@ function AppRoutes() {
         <Route path="/advisors" element={<ProtectedRoute allowedRoles={["founder"]}><AdvisorsPage /></ProtectedRoute>} />
         {/* Advisor command centre — advisors manage their own work */}
         <Route path="/advisor/panel" element={<ProtectedRoute allowedRoles={["advisor"]}><AdvisorPanelPage /></ProtectedRoute>} />
-        <Route path="/prompts" element={<ProtectedRoute><PromptsPage /></ProtectedRoute>} />
-        <Route path="/skills"  element={<ProtectedRoute><SkillsPage /></ProtectedRoute>} />
+        <Route path="/prompts" element={<MvpGate path="/prompts"><ProtectedRoute><PromptsPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/skills"  element={<MvpGate path="/skills"><ProtectedRoute><SkillsPage /></ProtectedRoute></MvpGate>} />
         <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
-        <Route path="/diy"     element={<ProtectedRoute><DIYKingPage /></ProtectedRoute>} />
+        <Route path="/diy"     element={<MvpGate path="/diy"><ProtectedRoute><DIYKingPage /></ProtectedRoute></MvpGate>} />
         <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><TermSheetPage /></ProtectedRoute>} />
         <Route path="/guide"   element={<ProtectedRoute><HowToGuide /></ProtectedRoute>} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />

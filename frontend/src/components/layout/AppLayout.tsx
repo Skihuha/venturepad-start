@@ -27,6 +27,7 @@ import { wakePythonApi } from "@/lib/backend-config";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
 import { FEATURE_REGISTRY, filterByEnabled } from "@/lib/feature-registry";
+import { isParked } from "@/lib/mvp";
 
 import { 
   DropdownMenu, 
@@ -165,8 +166,10 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
     user?.role === "advisor"  ? advisorNav  :
     user?.role === "investor" ? investorNav :
     filterByEnabled(founderNav, enabledFeatures);
+  // Parked (post-MVP) screens never show in any role's nav: see lib/mvp.ts.
+  const visibleNav = allNav.filter((i) => !isParked(i.href));
   const agents = user?.role === "founder" ? filterByEnabled(agentTools, enabledFeatures) : agentTools;
-  return { allNav, agents };
+  return { allNav: visibleNav, agents };
 }
 
 // ── SECTION: Helper Components (CreditsBalance, AgentsDropdown, ToolboxDropdown)

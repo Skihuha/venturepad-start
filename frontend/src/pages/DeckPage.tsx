@@ -8,6 +8,7 @@ import DeckReviewPage from "./DeckReviewPage";
 import DeckBuildPage from "./DeckBuildPage";
 import deckStudioVisual from "@/assets/deck-studio-visual.png";
 import { HowToButton } from "@/components/ui/HowToButton";
+import { DECK_BUILDER_PARKED } from "@/lib/mvp";
 
 type DeckTab = "architect" | "doctor" | null;
 
@@ -48,6 +49,8 @@ export default function DeckPage() {
   
   // Determine initial state based on URL, or default to null for the gateway
   const getInitialTab = (): DeckTab => {
+    // Deck Maker (Architect) is parked for the MVP: the page is Deck Doctor only.
+    if (DECK_BUILDER_PARKED) return "doctor";
     if (location.pathname.includes("review") || location.pathname.includes("doctor")) return "doctor";
     if (location.pathname.includes("architect") || location.pathname.includes("build")) return "architect";
     return null;
@@ -58,7 +61,7 @@ export default function DeckPage() {
   // Keep URL in sync
   useEffect(() => {
     if (activeTab === "doctor") {
-      window.history.replaceState(null, "", "/deck/doctor");
+      window.history.replaceState(null, "", "/deck/review"); // a real route, so a reload works
     } else if (activeTab === "architect") {
       window.history.replaceState(null, "", "/deck/architect");
     } else {
@@ -143,12 +146,12 @@ export default function DeckPage() {
     <div className="max-w-5xl mx-auto w-full flex flex-col space-y-4 animate-fade-in py-4 pb-12">
       
       {/* Back to gateway button */}
-      <button 
+      {!DECK_BUILDER_PARKED && <button 
         onClick={() => setActiveTab(null)}
         className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit mb-2"
       >
         <ChevronLeft className="h-4 w-4" /> Back to Studio Gateway
-      </button>
+      </button>}
 
       {/* ── Agent description banner ── */}
       <div className="mb-6 rounded-xl border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
@@ -179,7 +182,7 @@ export default function DeckPage() {
       </div>
 
       {/* ── Tab switcher (secondary nav) ── */}
-      <div className="flex items-center gap-1 p-1 bg-muted rounded-lg w-fit mb-6 shrink-0">
+      {!DECK_BUILDER_PARKED && <div className="flex items-center gap-1 p-1 bg-muted rounded-lg w-fit mb-6 shrink-0">
         {(["architect", "doctor"] as const).map((tab) => {
           const t = TAB_META[tab];
           const TIcon = t.icon;
@@ -199,7 +202,7 @@ export default function DeckPage() {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {/* ── Page content ── */}
       <div className="flex-1 min-h-0 bg-card rounded-xl border p-1 shadow-sm">

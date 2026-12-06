@@ -49,12 +49,9 @@ function StatusChip({ status }: { status: string }) {
 /* ─── constants ─────────────────────────────────────────────────────────── */
 const AGENTS = [
   { id: "a0",  label: "Founder DNA",   sub: "Readiness audit",    href: "/agent0",      icon: Brain,         col: "text-primary",    bg: "bg-primary/10" },
-  { id: "a1b", label: "Deck Master",   sub: "Build pitch deck",   href: "/deck/build",  icon: Wand2,         col: "text-violet-500", bg: "bg-violet-500/10" },
   { id: "a1r", label: "Deck Doctor",   sub: "Slide critique",     href: "/deck/review", icon: Stethoscope,   col: "text-blue-500",   bg: "bg-blue-500/10" },
   { id: "a2",  label: "Investor Sim",  sub: "AI VC pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
-  { id: "a3",  label: "Pitch Master",  sub: "Voice & video coach",href: "/pitch",       icon: AudioWaveform, col: "text-brand-500",  bg: "bg-brand-500/10" },
-  { id: "a4",  label: "DIY King",      sub: "Self-guided modules",href: "/diy",         icon: Crown,         col: "text-orange-500", bg: "bg-orange-500/10" },
-  { id: "a5",  label: "Deal Interrogator", sub: "Term sheet & dilution",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
+  { id: "a5",  label: "Deal Interrogator", sub: "Term sheets & raise maths",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
 ];
 
 // Matches the exact dimension_scores keys Agent 0's report generates

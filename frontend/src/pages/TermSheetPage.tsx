@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Scale, FileText, Coins, Sparkles, AlertTriangle, CheckCircle2,
   Copy, Play, ArrowRight, TrendingDown, ArrowLeft, RefreshCw,
@@ -60,7 +60,13 @@ export default function TermSheetPage() {
   const [report, setReport] = useState<TermSheetReport | null>(null);
   const [auditNotes, setAuditNotes] = useState<string[]>([]);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [dealMode, setDealMode] = useState<"choose" | "ai" | "manual">("choose");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // ?mode=tools opens the calculators directly (old /toolbox links land here).
+  const [dealMode, setDealModeState] = useState<"choose" | "ai" | "manual">(searchParams.get("mode") === "tools" ? "manual" : "choose");
+  const setDealMode = (m: "choose" | "ai" | "manual") => {
+    setDealModeState(m);
+    setSearchParams(m === "manual" ? { mode: "tools" } : {}, { replace: true });
+  };
 
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -270,9 +276,9 @@ export default function TermSheetPage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2.5 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 w-fit">
                   <Wrench className="h-4 w-4 text-primary animate-pulse" />
-                  <span className="text-xs font-black text-primary uppercase tracking-widest">Option B · Manual Modeler</span>
+                  <span className="text-xs font-black text-primary uppercase tracking-widest">Option B · Deal Calculators</span>
                 </div>
-                <h3 className="text-lg md:text-xl font-black text-foreground">Manual Financial Calculators</h3>
+                <h3 className="text-lg md:text-xl font-black text-foreground">Model your raise yourself</h3>
                 <p className="text-muted-foreground text-xs leading-relaxed">
                   Take the numbers into your own hands. Use our premium manual calculators to compute round dilutive impact, 
                   model post-money SAFE conversion thresholds, compare loan interest amortization rates, or design your next round cap table.
@@ -297,7 +303,7 @@ export default function TermSheetPage() {
                   onClick={() => setDealMode("manual")}
                   className="bg-card hover:bg-secondary border border-border text-foreground font-black text-xs h-10 px-5 rounded-lg w-full sm:w-auto"
                 >
-                  OPEN MANUAL CALCULATORS
+                  OPEN DEAL CALCULATORS
                 </Button>
                 <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider text-green-600 bg-green-500/10 px-2 py-0.5 rounded w-fit">
                   FREE ACCESS
@@ -371,7 +377,7 @@ export default function TermSheetPage() {
         <div className="animate-fade-in space-y-4 pt-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-primary/5 p-3 rounded-lg border border-primary/20">
             <p className="text-xs text-muted-foreground">
-              You are viewing the <strong>Manual Calculators Mode</strong>. Use tabs below to manually model round dilutions, cap tables, SAFEs, or convertible debt.
+              <strong>Deal calculators</strong>: runway, dilution, SAFE and convertible-note conversion, loans, cap table, and a side-by-side compare.
             </p>
             <Button
               size="sm"
