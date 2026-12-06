@@ -52,3 +52,6 @@ verify_jwt = false
 
 [functions.payments]
 verify_jwt = false
+
+[functions.investor-agent]
+verify_jwt = false
