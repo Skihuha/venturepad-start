@@ -24,10 +24,9 @@ import { cn } from "@/lib/utils";
 const FEATURE_COSTS = [
   { feature: "Agent 0 — Founder DNA", cost: 5, icon: "🧠", note: "FREE for your first run" },
   { feature: "Investor Simulation", cost: 10, icon: "🎯" },
+  { feature: "Deal Interrogator — read a term sheet", cost: 8, icon: "⚖️", note: "4 for each new version · planning is free" },
+  { feature: "Deal Interrogator — negotiation practice", cost: 4, icon: "🤝" },
   { feature: "Deck Doctor", cost: 8, icon: "🔬" },
-  { feature: "Deck Architect", cost: 15, icon: "✨" },
-  { feature: "Voice Analysis", cost: 3, icon: "🎙️" },
-  { feature: "Video Analysis", cost: 3, icon: "🎬" },
 ];
 
 const AI_PROVIDERS = [

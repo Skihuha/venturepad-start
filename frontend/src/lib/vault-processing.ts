@@ -70,7 +70,7 @@ export async function sha256Hex(file: Blob): Promise<string | null> {
 
 // ── PDF ──────────────────────────────────────────────────────────────────────
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
-function loadPdfJs() {
+export function loadPdfJs() {
   if (!pdfjsPromise) {
     pdfjsPromise = Promise.all([
       import("pdfjs-dist"),

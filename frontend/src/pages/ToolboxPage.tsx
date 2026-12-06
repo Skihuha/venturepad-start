@@ -32,6 +32,8 @@ const TABS: { id: TabId; label: string; icon: React.ElementType; color: string; 
   { id: "compare",  label: "Compare",            icon: GitCompare,   color: "text-cyan-500",    description: "SAFE vs Loan vs Equity side-by-side" },
 ];
 
+const EMBEDDED_TABS = TABS.filter(t => t.id !== "venture");
+
 interface PinnedScenario {
   label: string;
   tab: string;
@@ -39,11 +41,13 @@ interface PinnedScenario {
   pinnedAt: string;
 }
 
-export default function ToolboxPage() {
+/** `embedded`: shown inside the Deal Interrogator — no page header, no Venture Fund calculator (that's for fund managers). */
+export default function ToolboxPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const tabs = embedded ? EMBEDDED_TABS : TABS;
   const tabParam = searchParams.get("tab") as TabId | null;
   const [activeTab, setActiveTab] = useState<TabId>(
-    tabParam && TABS.some(t => t.id === tabParam) ? tabParam : "safe"
+    tabParam && tabs.some(t => t.id === tabParam) ? tabParam : "safe"
   );
   const [pinnedScenarios, setPinnedScenarios] = useState<PinnedScenario[]>([]);
   const [showCompare, setShowCompare] = useState(false);
@@ -52,8 +56,8 @@ export default function ToolboxPage() {
   // Sync when URL param changes
   useEffect(() => {
     const p = searchParams.get("tab") as TabId | null;
-    if (p && TABS.some(t => t.id === p)) setActiveTab(p);
-  }, [searchParams]);
+    if (p && tabs.some(t => t.id === p)) setActiveTab(p);
+  }, [searchParams, tabs]);
 
   // Vault pre-fill
   useEffect(() => {
@@ -99,7 +103,7 @@ export default function ToolboxPage() {
   return (
     <div className={cn("max-w-6xl mx-auto space-y-8 animate-fade-in", pinnedScenarios.length > 0 && "pb-40")}>
       {/* Header */}
-      <div className="rounded-[8px] border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
+      {!embedded && <div className="rounded-[8px] border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
         <div className="flex-1 p-4 sm:p-6 space-y-3 sm:space-y-4">
           <div className="flex items-start gap-3 sm:gap-4">
             <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-[8px] bg-brand-500/10 flex items-center justify-center shrink-0">
@@ -121,11 +125,11 @@ export default function ToolboxPage() {
             and cap table dilution — then compare all three financing instruments side-by-side. Pin scenarios to compare two versions of the same deal. Every chart updates live as you type.
           </p>
         </div>
-      </div>
+      </div>}
 
       {/* Tab bar */}
       <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-2 -mb-2 mobile-scroll-x">
-        {TABS.map(tab => {
+        {tabs.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -165,7 +169,7 @@ export default function ToolboxPage() {
         {activeTab === "safe"     && <SAFECalculator />}
         {activeTab === "note"     && <ConvertibleNoteCalculator />}
         {activeTab === "loan"     && <LoanCalculator />}
-        {activeTab === "venture"  && <VentureCalculator />}
+        {activeTab === "venture"  && !embedded && <VentureCalculator />}
         {activeTab === "captable" && <CapTableCalculator />}
         {activeTab === "compare"  && <CompareCalculator />}
       </div>

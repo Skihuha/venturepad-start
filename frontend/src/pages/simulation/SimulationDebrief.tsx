@@ -13,6 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { RefreshCw, ArrowRight, FileText, Quote, ListChecks, Target, ChevronDown, AlertTriangle, ThumbsUp, ThumbsDown, HelpCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,14 @@ export default function SimulationDebrief({ report, onReset }: { report: SimRepo
             {report.outcome_reason && <p className="text-sm text-muted-foreground leading-relaxed">"{report.outcome_reason}"</p>}
           </div>
         </div>
+        {report.outcome === "term_sheet_interest" && (
+          <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3" data-testid="model-deal-cta">
+            <p className="text-sm flex-1"><b>They want to talk terms.</b> Model the deal before the next call: what you'd give up, what you'd take home, and what to ask for.</p>
+            <Button asChild size="sm" className="shrink-0">
+              <Link to={`/term-sheet?new=review&investor=${encodeURIComponent(report.persona.name || "")}`}>Model the deal <ArrowRight className="h-4 w-4 ml-1" /></Link>
+            </Button>
+          </div>
+        )}
       </Card>
 
       {/* ── Weighted dimensions ── */}

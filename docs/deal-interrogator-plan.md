@@ -7,7 +7,30 @@ live only inside the Deal Interrogator.
 
 ---
 
-## 1. Where it stands today (honest audit)
+## 0. Status: Phases 1–3 built (December 2026)
+
+| Plan item | Where it is now |
+|-----------|-----------------|
+| AI on an Edge Function, credits charged only on success | `supabase/functions/deal-room` (`review` 8 credits, a new version 4, `counter` 1, `practice_start` 4; refunded if the AI fails). The old Python `/specialized-agents` chat is no longer used by the page. |
+| Deal maths with a liquidation waterfall | `frontend/src/lib/deal-math.ts` (SAFE/note conversion, priced rounds, pool shuffle, 1x/2x, participating, caps, loans, runway raise); tests in `src/test/deal-math.test.ts` |
+| Upload PDF / Word / paste / from the Vault | `frontend/src/lib/doc-text.ts` (read in the browser; .docx without a library) and `components/deal/DocumentInput.tsx` |
+| Saved deals, versions, "My deals" | Migration `20261209090000_deal_room.sql`: `deal_files`, `deal_file_versions`, `deal_practice` (owner-only row-level security) |
+| "Not legal advice" notice; Venture Fund calculator hidden | `pages/DealRoomPage.tsx`; `ToolboxPage embedded` |
+| Start screen and three paths | `pages/DealRoomPage.tsx`, `components/deal/DealWorkspace.tsx` |
+| Clause library with ratings and African notes | `frontend/src/lib/deal-clauses.ts` (rating from the numbers, never the AI), shown with the document's own words in `components/deal/ClauseReview.tsx`. **Still needs a lawyer's review.** |
+| Version compare | "What changed from v1 to v2" under the document |
+| One-page terms summary | `lib/deal-summary.ts` → print / save as PDF |
+| Negotiation practice from the top asks | `components/deal/PracticeCall.tsx` (inside the Deal Interrogator rather than the simulator; same "investor defends their terms" idea) |
+| Simulation → "Model the deal" | `SimulationDebrief.tsx`, when the outcome is "Wants to talk terms" |
+| Ask consistency | The planning path compares the planned raise with the Vault's fundraising ask, which the deck review and simulator read |
+| CRM and lawyer hand-off | Investor field picks from the CRM (`crm_entry_id`); "Get a lawyer to check this" opens Advisors filtered by `?q=legal` |
+
+Still open from section 7: the name, a lawyer to review the clause guide, and which
+markets to tune first.
+
+---
+
+## 1. Where it stood before (audit)
 
 What a founder sees at `/term-sheet`:
 

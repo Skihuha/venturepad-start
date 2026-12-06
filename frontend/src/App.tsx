@@ -45,7 +45,7 @@ const AdvisorApplyPage = lazy(() => import("./pages/AdvisorApplyPage"));
 const PromptsPage = lazy(() => import("./pages/PromptsPage"));
 const SkillsPage  = lazy(() => import("./pages/SkillsPage"));
 const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
-const TermSheetPage = lazy(() => import("./pages/TermSheetPage"));
+const DealRoomPage = lazy(() => import("./pages/DealRoomPage"));
 const HowToGuide  = lazy(() => import("./pages/HowToGuide"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
@@ -166,7 +166,7 @@ function AppRoutes() {
         <Route path="/skills"  element={<MvpGate path="/skills"><ProtectedRoute><SkillsPage /></ProtectedRoute></MvpGate>} />
         <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
         <Route path="/diy"     element={<MvpGate path="/diy"><ProtectedRoute><DIYKingPage /></ProtectedRoute></MvpGate>} />
-        <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><TermSheetPage /></ProtectedRoute>} />
+        <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><DealRoomPage /></ProtectedRoute>} />
         <Route path="/guide"   element={<ProtectedRoute><HowToGuide /></ProtectedRoute>} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />

@@ -40,3 +40,6 @@ verify_jwt = false
 # Founder AI tools for the vault (pre-flight, audit, shadow investor...): checks the session itself.
 [functions.dataroom-intel]
 verify_jwt = false
+
+[functions.deal-room]
+verify_jwt = false
