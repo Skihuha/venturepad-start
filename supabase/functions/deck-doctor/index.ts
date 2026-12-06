@@ -9,7 +9,7 @@
 //     4. Deck level: top 5 changes, numbers that don't match, drafts of missing slides.
 //   8 credits (4 for a new version of a reviewed deck); refunded if the AI fails.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
-import { aiChat } from "../_shared/ai.ts";
+import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import {
   cleanCard, cleanDeck, compareVersions, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
@@ -28,7 +28,21 @@ class HttpError extends Error { constructor(public status: number, message: stri
 const COST = 8;
 const VERSION_COST = 4;
 const CHECKS_PER_HOUR = 15;
-const BATCH = 5;
+const BATCH = 3;          // slides per AI call (dense slides make big prompts)
+const PARALLEL = 2;       // AI calls at once — more trips Groq's per-minute token limit
+// Each Groq model has its own rate limit, so a busy model falls through to the next.
+const CHAIN = () => chainFromEnv("DECK_DOCTOR_CHAIN",
+  ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b", "anthropic:claude-haiku-5-5"]);
+
+/** Run tasks with at most `limit` in flight, keeping order. */
+async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+  }));
+  return out;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -96,7 +110,7 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
     // 2. Slide by slide.
     const batches: typeof slides[] = [];
     for (let i = 0; i < slides.length; i += BATCH) batches.push(slides.slice(i, i + BATCH));
-    const results = await Promise.all(batches.map((batch) => slideBatch(stage, ctx.company, batch)));
+    const results = await pool(batches, PARALLEL, (batch) => slideBatch(stage, ctx.company, batch));
     const failed = results.filter((r) => !r).length;
     if (failed > batches.length / 2) {
       await refund("AI unavailable");
@@ -127,10 +141,10 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
     let deck: DeckLevel = { verdict: "", top_changes: [], consistency: [], drafts: [] };
     try {
       const outline = cards.map((c) => `${c.n}. ${c.jobs.map(jobLabel).join(" + ")}: ${slides[c.n - 1].text.slice(0, 220)}`).join("\n");
-      const { text } = await aiChat([
+      const { text } = await aiChain(CHAIN(), [
         { role: "system", content: SLIDE_SYSTEM },
         { role: "user", content: deckPrompt({ stage, company: ctx.company, outline, missing: missing.map(jobLabel), ask: askLine }) },
-      ], { maxTokens: 2500, temperature: 0.4, timeoutMs: 70_000 });
+      ], { maxTokens: 2500, temperature: 0.4, json: true, timeoutMs: 60_000, maxWaitS: 10 });
       deck = cleanDeck(parseJson(text), deckText + " " + ctx.company, missing as Job[], slides.length);
     } catch (e) {
       console.error("deck-doctor deck-level", e);
@@ -161,15 +175,16 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
 async function slideBatch(stage: Stage, company: string, batch: Array<{ n: number; text: string }>): Promise<unknown[] | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { text } = await aiChat([
+      const { text } = await aiChain(CHAIN(), [
         { role: "system", content: SLIDE_SYSTEM },
-        { role: "user", content: slidesPrompt({ stage, company, slides: batch }) },
-      ], { maxTokens: 3500, temperature: 0.4, timeoutMs: 70_000 });
+        { role: "user", content: slidesPrompt({ stage, company, slides: batch.map((s) => ({ n: s.n, text: s.text.slice(0, 1200) })) }) },
+      ], { maxTokens: 900 * batch.length, temperature: 0.4, json: true, timeoutMs: 60_000, maxWaitS: 10 });
       const r = parseJson(text) as { slides?: unknown } | unknown[] | null;
       const list = Array.isArray(r) ? r : Array.isArray((r as any)?.slides) ? (r as any).slides : null;
       if (list) return list;
     } catch (e) {
-      console.error("deck-doctor batch", e);
+      console.error("deck-doctor batch", e instanceof Error ? e.message : e);
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 4000)); // let the per-minute limit recover
     }
   }
   return null;
