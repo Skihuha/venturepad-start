@@ -110,7 +110,7 @@ export default function InvestorProfilePage() {
   if (!slug || (error as any)?.status_code === 404) {
     return (
       <RedirectWithError title="Investor not found" detail="This investor profile doesn't exist or has moved."
-        to="/market-intelligence?tab=finder" toLabel="Investor Finder" />
+        to="/investor-agent" toLabel="Investor Agent" />
     );
   }
   if (isLoading) return <div className="max-w-5xl mx-auto w-full p-8 text-center text-muted-foreground animate-pulse">Loading investor profile…</div>;
@@ -118,7 +118,7 @@ export default function InvestorProfilePage() {
     return (
       <div className="max-w-5xl mx-auto w-full py-20 text-center space-y-3">
         <p className="font-semibold">{(error as any)?.status_code === 404 ? "We couldn't find that investor." : "Couldn't load this profile."}</p>
-        <Button asChild variant="outline"><Link to="/market-intelligence?tab=finder">Back to Investor Finder</Link></Button>
+        <Button asChild variant="outline"><Link to="/investor-agent">Back to Investor Agent</Link></Button>
       </div>
     );
   }
@@ -152,8 +152,8 @@ export default function InvestorProfilePage() {
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
-      <Link to="/market-intelligence?tab=finder" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Investor Finder
+      <Link to="/investor-agent" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Investor Agent
       </Link>
 
       {/* Header */}

@@ -31,6 +31,7 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const FounderDnaPage = lazy(() => import("./pages/FounderDnaPage"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
 const DeckDoctorPage = lazy(() => import("./pages/DeckDoctorPage"));
+const InvestorAgentPage = lazy(() => import("./pages/InvestorAgentPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
@@ -138,6 +139,7 @@ function AppRoutes() {
         <Route path="/deck/review" element={<ProtectedRoute allowedRoles={["founder"]}><DeckDoctorPage /></ProtectedRoute>} />
         <Route path="/deck/review/classic" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
         <Route path="/deck/build" element={<MvpGate path="/deck/build"><ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/investor-agent" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorAgentPage /></ProtectedRoute>} />
         <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
         <Route path="/pitch" element={<MvpGate path="/pitch"><ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute></MvpGate>} />
         {/* Voice/video used to be separate pages — now tabs inside Pitch Master. Redirect old links/bookmarks instead of breaking them. */}

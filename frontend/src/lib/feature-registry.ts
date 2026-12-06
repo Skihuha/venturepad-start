@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Database, BarChart3, Award, UserCheck, Users, Briefcase, Wrench,
-  Brain, Layers2, Target, AudioWaveform, Crown, Scale,
+  Brain, Layers2, Target, AudioWaveform, Crown, Scale, UserSearch,
 } from "lucide-react";
 import { PARKED_FEATURE_KEYS } from "@/lib/mvp";
 
@@ -18,7 +18,7 @@ export interface FeatureDef {
   icon: React.ElementType;
   description?: string;
   group: FeatureGroup;
-  alwaysOn?: boolean;       // true only for Dashboard -- the only way back to the picker
+  alwaysOn?: boolean;       // Dashboard (the way back to the picker) and the Investor Agent (core paid offer)
   defaultEnabled: boolean;  // starter set for a founder who's never chosen
 }
 
@@ -38,6 +38,7 @@ export const ALL_FEATURES: FeatureDef[] = [
   { key: "agent3-pitch", label: "A3 · Pitch Master", href: "/pitch", icon: AudioWaveform, group: "agents", description: "Record your pitch delivery and get feedback on pacing, filler words, and confidence — for how you say it, not what's on the slide.", defaultEnabled: false },
   { key: "agent4-diy", label: "A4 · DIY King", href: "/diy", icon: Crown, group: "agents", description: "Curated prompts and skills to get more out of your own LLM subscription — for founders who'd rather self-serve than use the built-in agents.", defaultEnabled: false },
   { key: "agent5-terms", label: "A3 · Deal Room", href: "/term-sheet", icon: Scale, group: "agents", description: "Check a term sheet or SAFE before you sign, and model your raise: dilution, SAFE conversion, runway and cap table.", defaultEnabled: true },
+  { key: "agent-investors", label: "A4 · Investor Agent", href: "/investor-agent", icon: UserSearch, group: "agents", alwaysOn: true, description: "Confirm your sector, stage, country and raise — get the 5 (or 10) investors who fit best, why they fit, who to contact there, and founders they've backed who can introduce you.", defaultEnabled: true },
 ];
 
 /** What the app shows: everything that isn't parked for after the MVP. */

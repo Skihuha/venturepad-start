@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -10,7 +10,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuthStore } from "@/stores/auth-store";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "sonner";
 import { DealRow, type MarketIntelDeal } from "@/components/market-intel/DealRow";
@@ -19,7 +18,6 @@ import { MarketInsightsBreakdown } from "@/components/market-intel/MarketInsight
 import { CompanyCard, type MarketIntelCompany } from "@/components/market-intel/CompanyCard";
 import { MarketIntelFilters, useMarketIntelFilterParams } from "@/components/market-intel/MarketIntelFilters";
 import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
-import { InvestorDirectory } from "@/components/market-intel/InvestorDirectory";
 import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
 
 // ── Market Intelligence: pure market data (deals, signals, reports, investor
@@ -30,7 +28,6 @@ const VIEWS = [
   { value: "deals", label: "Recent Deals", icon: TrendingUp },
   { value: "signals", label: "Market Signals", icon: BarChart3 },
   { value: "reports", label: "Market Reports", icon: Newspaper },
-  { value: "finder", label: "Investor Finder", icon: Building2 },
   { value: "companies", label: "Similar Companies", icon: Users2 },
 ];
 
@@ -150,11 +147,7 @@ export default function MarketIntelligencePage() {
 
   const reports = Array.isArray(reportsData?.articles) ? reportsData.articles : [];
 
-  // ── Investor Finder / Similar Companies ────────────────────────────────────
-  const user = useAuthStore((s) => s.user);
-  // Founder's own country/sector pre-fill the Investor Finder's "My …" options.
-  const founderCountry: string = (user as any)?.country ?? "";
-  const founderSectorLabel: string = (user as any)?.sector ?? "";
+  // ── Similar Companies ──────────────────────────────────────────────────────
 
   const { data: companiesData, isLoading: companiesLoading, isError: companiesError } = useQuery({
     queryKey: ["market-intel-companies", filters.sector, filters.country, filters.stage],
@@ -174,6 +167,9 @@ export default function MarketIntelligencePage() {
     retry: 1,
     enabled: activeView === "companies",
   });
+
+  // The Investor Finder moved to its own agent.
+  if (activeView === "finder") return <Navigate to="/investor-agent" replace />;
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
@@ -252,10 +248,6 @@ export default function MarketIntelligencePage() {
           )}
         </TabsContent>
 
-        {/* ── Investor Finder ──────────────────────────────────────────── */}
-        <TabsContent value="finder" className="mt-6">
-          <InvestorDirectory defaultCountry={founderCountry || undefined} defaultSector={founderSectorLabel || undefined} />
-        </TabsContent>
 
         {/* ── Similar Companies ────────────────────────────────────────── */}
         <TabsContent value="companies" className="mt-8 space-y-4">
