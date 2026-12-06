@@ -62,9 +62,15 @@ async function listArticles({ url }: Ctx) {
   return { articles, items: articles, total: count ?? articles.length };
 }
 
+/** Upcoming events only: today (Nairobi) or later, or still running. The events-feed job
+ *  also switches past events off every morning; this keeps the list right in between. */
 async function listEvents() {
+  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10); // Nairobi is UTC+3
   const { data, error } = await supabase.from("networking_events").select("*")
-    .eq("is_active", true).order("event_date", { ascending: true, nullsFirst: false });
+    .eq("is_active", true)
+    .or(`event_date.gte.${today},event_end_date.gte.${today}`)
+    .order("event_date", { ascending: true })
+    .order("starts_at", { ascending: true, nullsFirst: false });
   fail(error);
   return data ?? [];
 }

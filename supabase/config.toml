@@ -22,6 +22,10 @@ verify_jwt = false
 [functions.opportunities-feeds]
 verify_jwt = false
 
+# Daily Nairobi founder/developer events (CRON_SECRET; checks it itself).
+[functions.events-feed]
+verify_jwt = false
+
 [functions.sim-eval]
 verify_jwt = false
 
