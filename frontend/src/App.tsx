@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
 import { dataroomTokenFrom } from "@/lib/auth-redirect";
 import { paymentReturnPath } from "@/lib/billing";
+import { countWaClick } from "@/lib/this-week";
 import { PARKED, mvpHref } from "@/lib/mvp";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -72,6 +73,9 @@ function HomeOrDataroom() {
   // full page load), so send the founder on to the page they paid from.
   const ref = new URLSearchParams(search).get("reference") ?? "";
   if (ref.startsWith("vp_")) return <Navigate to={`${paymentReturnPath()}${search}`} replace />;
+  // From the WhatsApp channel: "/?wa=<post>" (the host serves only "/" on a full page load).
+  const wa = new URLSearchParams(search).get("wa");
+  if (wa) { countWaClick(wa); return <Navigate to="/this-week" replace />; }
   return dataroomTokenFrom(search) ? <DataRoomViewPage /> : <Index />;
 }
 const DataRoomPrivacyPage = lazy(() => import("./pages/DataRoomPrivacyPage"));
@@ -83,6 +87,7 @@ const InvestorCRMPage = lazy(() => import("./pages/InvestorCRMPage"));
 const ToolboxPage = lazy(() => import("./pages/ToolboxPage"));
 const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
 const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
+const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
@@ -395,6 +400,13 @@ const App = () => {
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
                 <HomeOrDataroom />
               </Suspense>
+            } />
+            <Route path="/this-week" element={
+              <PublicLayout>
+                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                  <ThisWeekPage />
+                </Suspense>
+              </PublicLayout>
             } />
             <Route path="/events" element={
               <PublicLayout>

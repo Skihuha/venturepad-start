@@ -55,3 +55,6 @@ verify_jwt = false
 
 [functions.investor-agent]
 verify_jwt = false
+
+[functions.whatsapp-digest]
+verify_jwt = false

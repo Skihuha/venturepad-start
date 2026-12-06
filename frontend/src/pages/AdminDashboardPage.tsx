@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { AdminInvestorIntelligenceDirectory } from "@/components/admin/AdminInvestorIntelligenceDirectory";
 import { dataroomFunnel } from "@/lib/vault-api";
 import { AdminPayments } from "@/components/admin/AdminPayments";
+import { AdminWhatsApp } from "@/components/admin/AdminWhatsApp";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1054,6 +1055,7 @@ export default function AdminDashboardPage() {
             <Building2 className="h-4 w-4" /> Marketplace
           </TabsTrigger>
           <TabsTrigger value="payments" className="gap-2">Payments</TabsTrigger>
+          <TabsTrigger value="whatsapp" className="gap-2">WhatsApp</TabsTrigger>
         </TabsList>
         </div>
 
@@ -1845,6 +1847,10 @@ export default function AdminDashboardPage() {
         {/* ── Advisor Marketplace Tab ─────────────────────────────────────── */}
         <TabsContent value="payments" className="mt-6">
           <AdminPayments />
+        </TabsContent>
+
+        <TabsContent value="whatsapp" className="mt-6">
+          <AdminWhatsApp />
         </TabsContent>
 
         <TabsContent value="marketplace" className="mt-6 space-y-6">
