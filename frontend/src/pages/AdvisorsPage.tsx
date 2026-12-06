@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   UserCheck, Star, Briefcase, Search, ArrowRight, Send,
   Loader2, CheckCircle, Award, MessageSquare, Paperclip,
@@ -599,6 +599,7 @@ const kes = (usd: number | null | undefined) => `KES ${Math.round((usd || 0) * 1
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AdvisorsPage() {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -849,7 +850,7 @@ export default function AdvisorsPage() {
           </div>
           <p className="text-muted-foreground">Human experts who review your work, challenge your thinking, and open doors.</p>
         </div>
-        <Button variant="outline" onClick={() => (window.location.href = "/advisor/apply")} className="shrink-0 gap-2">
+        <Button variant="outline" onClick={() => navigate("/advisor/apply")} className="shrink-0 gap-2">
           Become an Advisor <ArrowRight className="h-4 w-4" />
         </Button>
       </div>

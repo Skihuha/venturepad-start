@@ -5,6 +5,7 @@ import { reloadIfStale } from "@/lib/app-version";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
 import { dataroomTokenFrom } from "@/lib/auth-redirect";
+import { paymentReturnPath } from "@/lib/billing";
 import { PARKED, mvpHref } from "@/lib/mvp";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -66,6 +67,10 @@ function MvpGate({ path, children }: { path: string; children: React.ReactNode }
 
 function HomeOrDataroom() {
   const { search } = useLocation();
+  // Back from Paystack checkout. Paystack returns to "/" (the host serves only "/" on a
+  // full page load), so send the founder on to the page they paid from.
+  const ref = new URLSearchParams(search).get("reference") ?? "";
+  if (ref.startsWith("vp_")) return <Navigate to={`${paymentReturnPath()}${search}`} replace />;
   return dataroomTokenFrom(search) ? <DataRoomViewPage /> : <Index />;
 }
 const DataRoomPrivacyPage = lazy(() => import("./pages/DataRoomPrivacyPage"));

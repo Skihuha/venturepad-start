@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Video, VideoOff, Loader2, Play, Square, CheckCircle, ArrowRight,
   ChevronRight, AlertTriangle, TrendingUp, MessageSquare, Lightbulb,
@@ -154,6 +155,7 @@ export default function VideoPage() {
 }
 
 function VideoPageInner() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const { toast } = useToast();
 
@@ -742,7 +744,7 @@ function VideoPageInner() {
 
         {/* Actions */}
         <div className="flex gap-3">
-          <Button size="lg" className="flex-1 gap-2" onClick={() => window.location.href = "/dashboard"}>
+          <Button size="lg" className="flex-1 gap-2" onClick={() => navigate("/dashboard")}>
             <ArrowRight className="h-4 w-4" />
             Dashboard
           </Button>

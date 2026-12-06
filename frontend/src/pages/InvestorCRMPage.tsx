@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Building2, Plus, MoreVertical, Calendar, Mail,
   ChevronRight, Filter, Download, Layout, List,
@@ -143,6 +144,7 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
 }
 
 export default function InvestorCRMPage() {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const { 
     stages, investors, moveInvestor, removeInvestor, updateInvestor, addStage, loaded, loadFromAPI,
@@ -340,7 +342,7 @@ export default function InvestorCRMPage() {
           <Button onClick={() => setShowUpdateWriter(true)} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold">
             <Newspaper className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Write Update
           </Button>
-          <Button onClick={() => window.location.href = "/investors"} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 text-xs font-bold">
+          <Button onClick={() => navigate("/investors")} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 text-xs font-bold">
             <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Discover
           </Button>
           <Button onClick={() => setShowAddInvestor(true)} className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3.5 sm:px-5 rounded-[8px] shadow-none shadow-primary/20 text-xs font-bold">

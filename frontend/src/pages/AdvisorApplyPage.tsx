@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { UserCheck, Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Zap, Clock, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,7 @@ function MultiSelect({
 }
 
 export default function AdvisorApplyPage() {
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -142,7 +143,7 @@ export default function AdvisorApplyPage() {
           We've got your application. Our team typically reviews within <strong>48 hours</strong>
           {userEmail ? <> — we'll email <strong>{userEmail}</strong> with the decision.</> : "."}
         </p>
-        <Button variant="outline" size="lg" onClick={() => (window.location.href = "/")}>
+        <Button variant="outline" size="lg" onClick={() => navigate("/")}>
           Back to Home
         </Button>
       </div>
@@ -159,7 +160,7 @@ export default function AdvisorApplyPage() {
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           Your application was approved. Head to your dashboard to manage requests.
         </p>
-        <Button size="lg" onClick={() => (window.location.href = "/advisor/dashboard")} className="gap-2">
+        <Button size="lg" onClick={() => navigate("/advisor/dashboard")} className="gap-2">
           <Zap className="h-4 w-4" /> Go to Advisor Dashboard
         </Button>
       </div>

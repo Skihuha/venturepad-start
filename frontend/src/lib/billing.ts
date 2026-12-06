@@ -84,8 +84,21 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export interface CheckoutResult { reference: string; amount_kes: number; method: "mpesa" | "checkout"; status: string; message?: string; authorization_url?: string }
 export interface PaymentStatus { reference: string; status: "pending" | "success" | "failed" | "abandoned"; kind: "package" | "advisor"; product_id: string | null; advisor_job_id: string | null; amount_kes: number; message: string }
 
+const RETURN_KEY = "vp_pay_return";
+
 export function startCheckout(target: { product_id: string } | { job_id: string }, method: "mpesa" | "checkout", phone?: string, returnTo?: string) {
-  return call<CheckoutResult>({ action: "checkout", ...target, method, phone, return_to: returnTo });
+  if (method === "checkout") try { sessionStorage.setItem(RETURN_KEY, returnTo && returnTo.startsWith("/") ? returnTo : "/credits"); } catch { /* private mode */ }
+  return call<CheckoutResult>({ action: "checkout", ...target, method, phone, return_to: "/" });
+}
+
+/** Where to send the founder after Paystack's hosted checkout returns to "/". */
+export function paymentReturnPath(): string {
+  try {
+    const p = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    if (p && p.startsWith("/") && !p.startsWith("//")) return p;
+  } catch { /* ignore */ }
+  return "/credits";
 }
 export function paymentStatus(reference: string) { return call<PaymentStatus>({ action: "status", reference }); }
 

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Mic, MicOff, Loader2, Play, Square, CheckCircle, ArrowRight,
   ChevronRight, AlertTriangle, TrendingUp, MessageSquare, Lightbulb,
@@ -109,6 +110,7 @@ const TONES   = [
 const DURATIONS = ["30 seconds","60 seconds","2 minutes","5 minutes","10 minutes"];
 
 export default function VoicePage({ embedded = false }: { embedded?: boolean } = {}) {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const { toast } = useToast();
 
@@ -772,7 +774,7 @@ export default function VoicePage({ embedded = false }: { embedded?: boolean } =
 
         {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <Button size="lg" className="flex-1 gap-2" onClick={() => window.location.href = "/dashboard"}>
+          <Button size="lg" className="flex-1 gap-2" onClick={() => navigate("/dashboard")}>
             <ArrowRight className="h-4 w-4" />
             Dashboard
           </Button>
