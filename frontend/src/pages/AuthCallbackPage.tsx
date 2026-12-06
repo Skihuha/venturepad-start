@@ -91,6 +91,11 @@ export default function AuthCallbackPage() {
         }
         navigate("/investor/dashboard", { replace: true });
       } else {
+        // A founder who took the Founder DNA quiz signed out: go straight back to reveal it.
+        if (localStorage.getItem("vp-dna-pending") === "1") {
+          navigate("/agent0", { replace: true });
+          return;
+        }
         if (applicationSubmitted) {
           navigate("/dashboard", { replace: true });
           return;

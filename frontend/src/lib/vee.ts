@@ -38,7 +38,7 @@ const FAQ: FaqEntry[] = [
   },
   {
     patterns: [/\b(decks?|slides?)\b/i],
-    answer: "Deck Doctor reviews your pitch deck slide by slide the way an investor would (upload a PDF) and suggests concrete rewrites for weak slides.",
+    answer: "Deck Doctor reviews your pitch deck slide by slide the way an investor would (upload a PDF): what investors will push back on, the exact words to replace, missing slides, and the 5 changes that matter most.",
     signIn: true,
   },
   {

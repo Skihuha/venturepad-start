@@ -43,3 +43,9 @@ verify_jwt = false
 
 [functions.deal-room]
 verify_jwt = false
+
+[functions.founder-dna]
+verify_jwt = false
+
+[functions.deck-doctor]
+verify_jwt = false

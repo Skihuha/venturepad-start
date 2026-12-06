@@ -2,7 +2,34 @@
 
 December 2026. Three features, each planned from what the code does today. The aim
 throughout: a founder who knows nothing should still finish, understand why, and
-know what to do next. Nothing here is built yet.
+know what to do next.
+
+## Built (December 2026)
+
+- **Founder DNA v2** (`/agent0`): 12 new questions (9 taps, 3 written), roast tone by
+  default, junk-answer checks, one AI follow-up per written answer, 8 Founder Types,
+  report with receipts quoting the founder's words. First report free, re-take 5
+  credits. Code: `supabase/functions/_shared/dna-core.ts`, `founder-dna` function,
+  `FounderDnaPage.tsx`. Old reports still open (legacy view).
+- **Deck Doctor on Supabase** (`/deck/review`; old one at `/deck/review/classic`): PDF
+  read in the browser, free format check, per-slide pushback with "replace this → with
+  this", structure map by stage, top 5 changes, numbers checked across slides, drafts
+  for missing slides, ask check against Vault and Deal Room, version comparison.
+  Invented numbers are replaced by "[your number]". 8 credits (4 per new version),
+  refunded on failure. Code: `_shared/deck-core.ts`, `deck-doctor` function,
+  `deck_reviews` table, `DeckDoctorPage.tsx`.
+- **Deal Room**: "?" explain card on every term with a worked example in the deal's
+  currency (`lib/deal-explain.ts`); "Price my round" on the plan path — 5 questions →
+  deal type, valuation range (raise ÷ typical share sold, shown as maths, not a market
+  price), ownership now / after / after next round, draft terms, a script
+  (`lib/deal-pricing.ts`); sample term sheet tour on the start screen.
+  Benchmarks shown with source, link and period (Carta seed dilution 19.5%, Aug 2025;
+  Briter median African deal ~US$1M, Jan–Aug 2025; Partech average African seed
+  ~US$1.7M, 2025). No reliable published median African seed valuation was found, so
+  none is shown. The sources were read from search excerpts; recheck them on the pages
+  before using them in marketing.
+
+The sections below are the original plan.
 
 ---
 

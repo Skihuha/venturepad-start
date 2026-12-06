@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { dealRoom, type DealFile, type DealPath } from "@/lib/deal-room";
 import { dealLine } from "@/lib/deal-summary";
 import { DealWorkspace } from "@/components/deal/DealWorkspace";
+import { SampleTermSheet } from "@/components/deal/SampleTermSheet";
 import ToolboxPage from "./ToolboxPage";
 
 const PATHS: Array<{ key: DealPath; title: string; sub: string; icon: typeof Target; note: string }> = [
@@ -93,6 +94,7 @@ export default function DealRoomPage() {
       ) : startScreen ? (
         <div className="space-y-4" data-testid="deal-start">
           <h2 className="text-xl font-black">Where are you in your raise?</h2>
+          <SampleTermSheet />
           <div className="grid sm:grid-cols-2 gap-3 max-w-xl">
             <Input aria-label="Deal name (optional)" placeholder="Deal name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
             <Input aria-label="Investor (optional)" placeholder="Investor (optional)" value={investor} onChange={(e) => setInvestor(e.target.value)} />

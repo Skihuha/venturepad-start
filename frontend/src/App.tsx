@@ -27,8 +27,9 @@ const Index = lazy(() => import("./pages/Index"));
 const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
-const Agent0Page = lazy(() => import("./pages/Agent0Page"));
+const FounderDnaPage = lazy(() => import("./pages/FounderDnaPage"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
+const DeckDoctorPage = lazy(() => import("./pages/DeckDoctorPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
@@ -109,7 +110,7 @@ function Agent0LayoutRoute() {
   const user = useAuthStore((s) => s.user);
   const content = (
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
-      <Agent0Page />
+      <FounderDnaPage />
     </Suspense>
   );
   if (user) {
@@ -128,8 +129,9 @@ function AppRoutes() {
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
       <Routes>
         <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["founder"]}><DashboardPage /></ProtectedRoute>} />
-        <Route path="/deck" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
-        <Route path="/deck/review" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
+        <Route path="/deck" element={<ProtectedRoute allowedRoles={["founder"]}><DeckDoctorPage /></ProtectedRoute>} />
+        <Route path="/deck/review" element={<ProtectedRoute allowedRoles={["founder"]}><DeckDoctorPage /></ProtectedRoute>} />
+        <Route path="/deck/review/classic" element={<ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute>} />
         <Route path="/deck/build" element={<MvpGate path="/deck/build"><ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute></MvpGate>} />
         <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
         <Route path="/pitch" element={<MvpGate path="/pitch"><ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute></MvpGate>} />

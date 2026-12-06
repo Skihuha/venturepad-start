@@ -16,6 +16,7 @@ export interface DealAssumptions {
   burn?: number | null;
   runway_months?: number | null;
   cash?: number | null;
+  pricing?: Partial<import("@/lib/deal-pricing").PriceInputs> | null;
 }
 export interface DealFile {
   id: string;

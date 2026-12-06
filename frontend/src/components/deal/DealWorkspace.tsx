@@ -18,6 +18,7 @@ import { ClauseReview } from "./ClauseReview";
 import { DocumentInput } from "./DocumentInput";
 import { PracticeCall } from "./PracticeCall";
 import { ComparePanel, PlanPanel } from "./PlanAndCompare";
+import { PricePanel } from "./PricePanel";
 
 type Props = { initial: DealFile; onBack: () => void; onDeleted: () => void };
 
@@ -146,6 +147,11 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
       {deal.path === "plan" && (
         <PlanPanel terms={terms} assumptions={deal.assumptions} onAssumptions={(a) => patch({ assumptions: a })}
           onUseAmount={(n) => patch({ terms: { ...deal.terms, amount: n } })} />
+      )}
+      {deal.path === "plan" && (
+        <PricePanel terms={terms} cap={cap} saved={deal.assumptions?.pricing}
+          onSave={(pr) => patch({ assumptions: { ...deal.assumptions, pricing: pr } })}
+          onApply={(t) => patch({ terms: { ...deal.terms, ...t } })} />
       )}
 
       {deal.path !== "plan" && (
