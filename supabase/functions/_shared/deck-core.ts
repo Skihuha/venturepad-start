@@ -41,6 +41,17 @@ export const REQUIRED: Record<Stage, Job[]> = {
 export interface PageFacts { n: number; text: string; words: number; portrait: boolean }
 export interface FormatCheck { is_deck: boolean; reasons: string[]; warnings: string[]; unreadable: number[]; walls: number[] }
 
+/** Designers letter-space headings ("T H E  P R O B L E M"); PDF text then has one
+ *  "word" per letter. Join runs of 3+ single characters so counts and AI input are sane. */
+export function unspace(text: string): string {
+  return text.replace(/(?<![^\s])(?:[^\s] ){2,}[^\s](?![^\s])/g, (m) => m.replace(/ /g, ""));
+}
+
+export function wordCount(text: string): number {
+  const t = unspace(text).trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+
 export function formatCheck(pages: PageFacts[]): FormatCheck {
   const reasons: string[] = [], warnings: string[] = [];
   const n = pages.length;
@@ -51,7 +62,11 @@ export function formatCheck(pages: PageFacts[]): FormatCheck {
   if (n === 0) reasons.push("The file has no pages.");
   if (n > 40) reasons.push(`It has ${n} pages. A pitch deck is usually 10–20 slides; this looks like a business plan or report.`);
   if (n && portrait / n > 0.6) reasons.push("Most pages are portrait (like a document). Decks are landscape slides.");
-  if (avgWords > 150) reasons.push(`Pages average ${Math.round(avgWords)} words. Slides are usually under 60 words — this reads like a document.`);
+  // Dense text alone doesn't make it a document: many real decks are wordy. Only treat it as
+  // one when the pages are also portrait; otherwise it's a deck that needs trimming.
+  const mostlyPortrait = n > 0 && portrait / n > 0.3;
+  if (avgWords > 150 && mostlyPortrait) reasons.push(`Pages average ${Math.round(avgWords)} words. Slides are usually under 60 words — this reads like a document.`);
+  else if (avgWords > 100) warnings.push(`Your slides average ${Math.round(avgWords)} words. Investors skim a deck in about 3 minutes — aim for under 60 words a slide.`);
   if (n && unreadable.length / n > 0.7) reasons.push("We can't read the text on most pages (they're images). Export the deck as a PDF from PowerPoint, Keynote, Canva or Google Slides so the words are real text.");
   if (n > 0 && n < 6) warnings.push(`Only ${n} slides — investors expect about 10–15 to cover the basics.`);
   if (n > 22 && n <= 40) warnings.push(`${n} slides is long. Keep the main deck to ~15 and move the rest to an appendix.`);

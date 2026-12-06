@@ -13,7 +13,7 @@ import { aiChat } from "../_shared/ai.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import {
   cleanCard, cleanDeck, compareVersions, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
-  structureMap, type DeckLevel, type Job, type PageFacts, type SlideCard, type Stage,
+  structureMap, unspace, wordCount, type DeckLevel, type Job, type PageFacts, type SlideCard, type Stage,
 } from "../_shared/deck-core.ts";
 
 const CORS = {
@@ -58,9 +58,9 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
   const title = String(b.title ?? "").trim().slice(0, 160) || "My deck";
   const rawSlides: any[] = Array.isArray(b.slides) ? b.slides.slice(0, 80) : [];
   const slides = rawSlides.map((s, i) => {
-    const text = String(s?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 4000);
+    const text = unspace(String(s?.text ?? "").replace(/\s+/g, " ")).trim().slice(0, 4000);
     const thumb = typeof s?.thumb === "string" && s.thumb.startsWith(`${uid}/deck-reviews/`) ? s.thumb.slice(0, 300) : null;
-    return { n: i + 1, text, words: text ? text.split(" ").length : 0, portrait: !!s?.portrait, thumb };
+    return { n: i + 1, text, words: wordCount(text), portrait: !!s?.portrait, thumb };
   });
   const base = { user_id: uid, title, file_name: String(b.file_name ?? "").slice(0, 200) || null, stage, page_count: slides.length, slides };
 

@@ -76,3 +76,18 @@ Deno.test("deckHealth + cleanDeck + compareVersions", () => {
   const diff = compareVersions(cards, after);
   assertEquals(diff.map((x) => [x.job, x.better]), [["problem", true], ["ask", true]]);
 });
+
+Deno.test("unspace: letter-spaced headings count as one word", async () => {
+  const { unspace, wordCount } = await import("./deck-core.ts");
+  assertEquals(unspace("T H E P R O B L E M Kenya's fastest cargo"), "THEPROBLEM Kenya's fastest cargo");
+  assertEquals(wordCount("B U S I N E S S M O D E L One price list, two engines."), 6);
+  assertEquals(unspace("a big deal at 3 a.m."), "a big deal at 3 a.m.");
+  assertEquals(wordCount(""), 0);
+});
+
+Deno.test("formatCheck: a wordy landscape deck is still a deck (warned)", () => {
+  const r = formatCheck(Array.from({ length: 16 }, (_, i) => page(i + 1, 220)));
+  assertEquals(r.is_deck, true);
+  assertEquals(r.warnings.some((w) => w.includes("average 220 words")), true);
+  assertEquals(r.walls.length, 16);
+});
