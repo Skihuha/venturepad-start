@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  ClipboardCopy, Download, Printer,
   AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { briefFileName, deckBrief, downloadText, printReport } from "@/lib/deck-export";
 import { supabase } from "@/lib/supabase";
 import {
   deckDoctor, DeckError, jobLabel, readDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
@@ -158,6 +160,7 @@ export default function DeckDoctorPage() {
 }
 
 function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckResult; slides: ReadSlide[]; title: string; onNewVersion: () => void }) {
+  const { toast } = useToast();
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   useEffect(() => { deckDoctor.thumbs(slides).then(setThumbs).catch(() => setThumbs({})); }, [slides]);
 
@@ -188,6 +191,19 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
           <p className="text-xs text-muted-foreground">{cards.filter((c) => c.verdict === "works").length} of {cards.length} slides work · {missing.length} standard slide{missing.length === 1 ? "" : "s"} missing</p>
         </div>
         <Button size="sm" variant="outline" onClick={onNewVersion}><RefreshCw className="h-4 w-4 mr-1" />Upload new version</Button>
+      </Card>
+
+      <Card className="p-4 flex flex-wrap items-center gap-2" data-testid="deck-export">
+        <div className="flex-1 min-w-[200px]">
+          <p className="font-black text-sm">Take this to your design</p>
+          <p className="text-xs text-muted-foreground">Saved under “Your reviews”. Paste the brief into Claude with your deck, or hand it to a designer — it lists every change, slide by slide.</p>
+        </div>
+        <Button size="sm" onClick={async () => {
+          try { await navigator.clipboard.writeText(deckBrief(r, slides, title)); toast({ title: "Brief copied", description: "Paste it into Claude together with your deck." }); }
+          catch { toast({ title: "Couldn't copy — use Download instead", variant: "destructive" }); }
+        }} data-testid="deck-copy-brief"><ClipboardCopy className="h-4 w-4 mr-1" />Copy brief for Claude</Button>
+        <Button size="sm" variant="outline" onClick={() => downloadText(briefFileName(title, r.version), deckBrief(r, slides, title))} data-testid="deck-download-brief"><Download className="h-4 w-4 mr-1" />Download brief</Button>
+        <Button size="sm" variant="outline" onClick={() => { if (!printReport(r, slides, title, thumbs)) toast({ title: "Allow pop-ups to print the report", variant: "destructive" }); }} data-testid="deck-print"><Printer className="h-4 w-4 mr-1" />Print / save PDF</Button>
       </Card>
 
       {r.format.warnings.length > 0 && (
