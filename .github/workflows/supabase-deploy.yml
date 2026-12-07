@@ -21,7 +21,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Nothing reaches the live project unless the Edge Functions' tests and type
+  # checks pass first (the same checks as the CI workflow's "functions" job).
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Unit tests
+        run: deno test --allow-all --no-check _shared/
+      - name: Type check every function
+        run: for f in */index.ts; do echo "check $f"; deno check "$f"; done
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

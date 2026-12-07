@@ -72,12 +72,8 @@ jobs:
           npm install --no-audit --no-fund
 
       - name: Type check
-        # Non-blocking for now: 17 pre-existing errors (framer-motion/recharts
-        # type incompatibilities, unrelated to app correctness) predate this
-        # workflow and aren't caused by any single change, so failing every
-        # build on them would just teach everyone to ignore red CI. Still
-        # runs and reports on every push so the count is visible.
-        run: npx tsc --noEmit -p tsconfig.app.json || true
+        # Blocking: the codebase type-checks cleanly, so any new error fails the build.
+        run: npx tsc --noEmit -p tsconfig.app.json
 
       - name: Unit tests
         # vitest isn't in package.json (kept out to leave Lovable's lockfile alone),
@@ -89,6 +85,23 @@ jobs:
 
       - name: Build (this is what actually has to succeed for deploys to work)
         run: npm run build
+
+  # Supabase Edge Functions: unit tests for the shared logic, then a type check of
+  # every function. The Supabase deploy workflow runs the same checks before deploying.
+  functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Unit tests
+        run: deno test --allow-all --no-check _shared/
+      - name: Type check every function
+        run: for f in */index.ts; do echo "check $f"; deno check "$f"; done
 
   # ── CD: deploy the backend, gated on CI passing ─────────────────────────────
   # Render's own autoDeploy is OFF (see repo notes) — it used to react to the
