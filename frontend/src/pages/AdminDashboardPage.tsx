@@ -24,6 +24,7 @@ import { AdminInvestorIntelligenceDirectory } from "@/components/admin/AdminInve
 import { dataroomFunnel } from "@/lib/vault-api";
 import { AdminPayments } from "@/components/admin/AdminPayments";
 import { AdminWhatsApp } from "@/components/admin/AdminWhatsApp";
+import { AdminHealth } from "@/components/admin/AdminHealth";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1058,6 +1059,7 @@ export default function AdminDashboardPage() {
           </TabsTrigger>
           <TabsTrigger value="payments" className="gap-2">Payments</TabsTrigger>
           <TabsTrigger value="whatsapp" className="gap-2">WhatsApp</TabsTrigger>
+          <TabsTrigger value="health" className="gap-2">Health</TabsTrigger>
         </TabsList>
         </div>
 
@@ -1849,6 +1851,10 @@ export default function AdminDashboardPage() {
         {/* ── Advisor Marketplace Tab ─────────────────────────────────────── */}
         <TabsContent value="payments" className="mt-6">
           <AdminPayments />
+        </TabsContent>
+
+        <TabsContent value="health" className="mt-6">
+          <AdminHealth />
         </TabsContent>
 
         <TabsContent value="whatsapp" className="mt-6">
