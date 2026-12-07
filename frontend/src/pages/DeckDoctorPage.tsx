@@ -142,7 +142,6 @@ export default function DeckDoctorPage() {
               ))}
             </Card>
           )}
-          <p className="text-[11px] text-muted-foreground text-center"><Link className="underline" to="/deck/review/classic">Use the classic Deck Doctor</Link></p>
         </>
       )}
 

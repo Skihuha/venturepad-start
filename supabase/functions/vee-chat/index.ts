@@ -11,16 +11,18 @@
 // - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { aiChat, AiError, pickProvider } from "../_shared/ai.ts";
+import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const MAX_MESSAGE_CHARS = 2000;
 const HOURLY_LIMIT = 30;
 const HISTORY_WINDOW = 20;
+// Tried in order: a busy (429), too-large or failing model moves on to the next.
+const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b", "groq:llama-3.3-70b-versatile"]);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -129,7 +131,6 @@ Deno.serve(async (req) => {
   ].join("\n");
 
   // ── LLM ───────────────────────────────────────────────────────────────────
-  if (!pickProvider()) return json({ error: "Vee is not configured yet (missing AI key)" }, 503);
   const messages = [
     { role: "system" as const, content: `${SYSTEM_PROMPT}\n\nCONTEXT\n${context}` },
     ...history,
@@ -137,12 +138,14 @@ Deno.serve(async (req) => {
   ];
   let reply = "";
   try {
-    const r = await aiChat(messages, { model: Deno.env.get("VEE_MODEL") || undefined, maxTokens: 700, temperature: 0.4 });
+    const r = await aiChain(VEE_CHAIN(), messages, { maxTokens: 700, temperature: 0.4, timeoutMs: 25_000, maxWaitS: 4 });
     reply = r.text ?? "";
   } catch (e) {
+    console.error("[vee] all models failed", e instanceof Error ? e.message : e);
     const status = e instanceof AiError ? e.status : 502;
-    const code = status === 429 ? "rate_limited" : undefined;
-    return json({ error: e instanceof Error ? e.message : "Vee couldn't answer right now.", code }, status);
+    if (status === 429) return json({ error: "Vee is busy right now — try again in a minute.", code: "rate_limited" }, 429);
+    if (status === 503 && /key/i.test(String((e as Error)?.message))) return json({ error: "Vee is not set up yet — the team has been told.", code: "unavailable" }, 503);
+    return json({ error: "Vee couldn't answer just now — please try again in a moment.", code: "unavailable" }, 503);
   }
   if (!reply) return json({ error: "Vee returned an empty answer — please try again." }, 502);
 

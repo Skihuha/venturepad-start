@@ -2,6 +2,7 @@
 // Endpoints served directly from the Lovable Cloud database instead of the
 // Python API. apiClient checks here first; unmatched paths fall through.
 import { supabase } from "@/lib/supabase";
+import { characterName, fundDescriptor } from "@/lib/persona-character";
 import { AGENT0_LEVELS_BY_STAGE } from "@/lib/agent0-data";
 import { askVee, veeGuestAnswer } from "@/lib/vee";
 import {
@@ -569,143 +570,6 @@ async function readAllNotifications() {
 }
 
 // ── Advisor Directory, Workspace & Payment System ──────────────────────────────
-const CURATED_ADVISORS: any[] = [
-  {
-    id: "ai-deck-architect",
-    name: "Deck Architect AI",
-    full_name: "Deck Architect AI",
-    bio: "Autonomous institutional pitch deck teardown. Trained on 1,400+ Series A/Seed winning decks across YC, Techstars, and global top-tier funds.",
-    avatar_url: null,
-    title: "Autonomous Pitch Deck Auditor",
-    expertise_areas: ["Pitch Deck Audit", "Narrative Structure", "Financial Model Sanity Check", "Objection Handling"],
-    expertise: ["Pitch Deck Audit", "Narrative Structure", "Financial Model Sanity Check", "Objection Handling"],
-    sector_focus: ["Fintech", "Enterprise SaaS", "Deeptech", "Healthtech", "Climate"],
-    avg_rating: 4.95,
-    rating: 4.95,
-    pricing: { standard_usd: 0 },
-    review_price_usd: 0,
-    turnaround_days: { standard: 0, fast: 0, express: 0 },
-    availability_status: "available",
-    verified: true,
-    jobs_completed: 480,
-    packages: [
-      {
-        id: "pkg-ai-free",
-        name: "Instant AI Pitch Teardown",
-        description: "Comprehensive slide-by-slide scorecard, hardest objection simulation, and investor narrative restructuring.",
-        price_usd: 0,
-        turnaround_days: 0,
-      },
-    ],
-    vetting_sweet_spot: "Pre-seed through Series A tech startups preparing for institutional venture pitches.",
-    vetting_experience: "Trained on tier-1 venture partner rubrics, IC deal memos, and investor redlines.",
-    vetting_milestone: "Processed over 480 pitch decks with a 91% founder satisfaction and clarity score.",
-    vetting_philosophy: "Uncompromising rigor. Pinpoint every ambiguity before a skeptical VC associate does.",
-  },
-  {
-    id: "adv-sarah-chen",
-    name: "Sarah Chen",
-    full_name: "Sarah Chen",
-    bio: "Ex-Partner at Lightspeed Venture Partners. Advised 40+ seed-to-Series A enterprise SaaS and B2B fintech startups raising over $180M combined.",
-    avatar_url: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400",
-    title: "Enterprise SaaS & B2B GTM Specialist",
-    expertise_areas: ["Fundraising Strategy", "Enterprise Sales", "B2B SaaS Metrics", "Pricing Models"],
-    expertise: ["Fundraising Strategy", "Enterprise Sales", "B2B SaaS Metrics", "Pricing Models"],
-    sector_focus: ["Enterprise SaaS", "B2B Fintech", "Developer Tools"],
-    avg_rating: 5.0,
-    rating: 5.0,
-    pricing: { standard_usd: 150 },
-    review_price_usd: 150,
-    turnaround_days: { standard: 5, fast: 2, express: 1 },
-    availability_status: "available",
-    verified: true,
-    jobs_completed: 34,
-    packages: [
-      {
-        id: "pkg-sc-1",
-        name: "Pitch Deck Line-by-Line Redline",
-        description: "In-depth slide review with markup, tone correction, and investor-ready punchlines.",
-        price_usd: 150,
-        turnaround_days: 5,
-      },
-      {
-        id: "pkg-sc-2",
-        name: "Full Fundraise Readiness Sprint",
-        description: "Deck redline + financial model stress test + 45-min live mock partner pitch.",
-        price_usd: 350,
-        turnaround_days: 7,
-      },
-    ],
-    vetting_sweet_spot: "Pre-seed and seed founders navigating institutional seed funds with enterprise customer contracts.",
-    vetting_experience: "12 years in Silicon Valley and Singapore enterprise SaaS, led Series A lead investments.",
-    vetting_milestone: "Helped 6 portfolio companies complete oversubscribed Series A rounds in 2024-2025.",
-    vetting_philosophy: "Direct, punchy feedback without fluff. We eliminate anything that gives an associate a reason to pass.",
-  },
-  {
-    id: "adv-david-ochieng",
-    name: "David Ochieng",
-    full_name: "David Ochieng",
-    bio: "Former Head of Growth at Wasoko and active Angel Investor. Specializes in African fintech, logistics, and emerging market unit economics.",
-    avatar_url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400",
-    title: "Emerging Markets & Fintech Scale Expert",
-    expertise_areas: ["Unit Economics", "African Tech Ecosystem", "Fintech Regulation", "Market Expansion"],
-    expertise: ["Unit Economics", "African Tech Ecosystem", "Fintech Regulation", "Market Expansion"],
-    sector_focus: ["Fintech", "Logistics", "B2B Commerce"],
-    avg_rating: 4.9,
-    rating: 4.9,
-    pricing: { standard_usd: 120 },
-    review_price_usd: 120,
-    turnaround_days: { standard: 4, fast: 2, express: 1 },
-    availability_status: "available",
-    verified: true,
-    jobs_completed: 28,
-    packages: [
-      {
-        id: "pkg-do-1",
-        name: "Unit Economics & CAC Stress Test",
-        description: "Granular audit of gross margins, cohort retention, and burn multiple for African markets.",
-        price_usd: 120,
-        turnaround_days: 4,
-      },
-    ],
-    vetting_sweet_spot: "Fintech, logistics, and retail-tech startups scaling operations across Kenya, Nigeria, and Egypt.",
-    vetting_experience: "Led scale from seed to Series B at pan-African B2B platform with $100M+ GMV.",
-    vetting_milestone: "Restructured cross-border payments business model saving 280 bps on transaction take-rate.",
-    vetting_philosophy: "Cash is reality. We stress test unit margins until your financial model is bulletproof.",
-  },
-  {
-    id: "adv-amara-diallo",
-    name: "Dr. Amara Diallo",
-    full_name: "Dr. Amara Diallo",
-    bio: "Deeptech & Climate investor. PhD in Applied Physics, venture partner backing frontier tech across Europe and West Africa.",
-    avatar_url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
-    title: "Deeptech, Climate & IP Commercialization",
-    expertise_areas: ["Deeptech", "Climate Tech", "IP Moats", "Grant-to-Equity Capital"],
-    expertise: ["Deeptech", "Climate Tech", "IP Moats", "Grant-to-Equity Capital"],
-    sector_focus: ["Clean Energy", "AgTech", "Deep Tech", "Biotech"],
-    avg_rating: 4.98,
-    rating: 4.98,
-    pricing: { standard_usd: 180 },
-    review_price_usd: 180,
-    turnaround_days: { standard: 6, fast: 3, express: 1 },
-    availability_status: "available",
-    verified: true,
-    jobs_completed: 19,
-    packages: [
-      {
-        id: "pkg-ad-1",
-        name: "Defensibility & Tech Moat Due Diligence",
-        description: "Audit of proprietary IP claims, scientific validation, and grant funding roadmap.",
-        price_usd: 180,
-        turnaround_days: 6,
-      },
-    ],
-    vetting_sweet_spot: "Founders with hard IP, academic spin-outs, or climate hardware needing blended finance.",
-    vetting_experience: "Venture partner at frontier tech accelerator and evaluator for Horizon Europe & USAID DIV.",
-    vetting_milestone: "Guided solar irrigation startup to secure $400K non-dilutive grant alongside $1.2M seed round.",
-    vetting_philosophy: "Scientific rigor matched with commercial common sense. Translate complex IP into VC language.",
-  },
-];
 
 // In-memory fallback stores
 const advisorRequestsMemory: any[] = [];
@@ -729,15 +593,16 @@ async function advisorDirectory() {
         expertise_areas: a.expertise ?? [],
         expertise: a.expertise ?? [],
         sector_focus: a.sector_focus ?? [],
-        avg_rating: a.avg_rating || 5.0,
-        rating: a.avg_rating || 5.0,
+        // Real numbers only: no reviews yet = no rating ("New" in the UI).
+        avg_rating: a.avg_rating > 0 ? a.avg_rating : null,
+        rating: a.avg_rating > 0 ? a.avg_rating : null,
         pricing: a.pricing ?? { standard_usd: 150 },
         review_price_usd: a.pricing?.standard_usd ?? 150,
         turnaround_days: a.id?.startsWith("ai-") ? { standard: 0, fast: 0, express: 0 } : { standard: 7, fast: 3, express: 1 },
         availability_status: a.availability_status || "available",
-        verified: a.verified ?? true,
+        verified: a.verified === true,
         packages: a.packages || [],
-        jobs_completed: a.jobs_completed || 12,
+        jobs_completed: a.jobs_completed ?? 0,
         vetting_sweet_spot: a.vetting_sweet_spot,
         vetting_experience: a.vetting_experience,
         vetting_milestone: a.vetting_milestone,
@@ -746,15 +611,7 @@ async function advisorDirectory() {
     }
   } catch {}
 
-  if (list.length === 0) {
-    list = [...CURATED_ADVISORS];
-  } else {
-    // Ensure AI Deck Architect is always at the top of directory
-    if (!list.some((a) => a.id === "ai-deck-architect")) {
-      list.unshift(CURATED_ADVISORS[0]);
-    }
-  }
-
+  // Only real advisors. No sample or AI "advisors" (the pitch-deck AI is Deck Doctor).
   return { advisors: list };
 }
 
@@ -1142,11 +999,12 @@ async function advisorDispute({ m, body }: Ctx) {
 
 async function advisorReviewsSubmit({ body }: Ctx) {
   const userId = await requireUserId();
+  if (!body.advisor_id) throw { detail: "Choose the advisor you're reviewing.", status_code: 400 };
   const review = {
     id: `rev-${Date.now()}`,
     request_id: body.request_id || "",
     founder_id: userId,
-    advisor_id: body.advisor_id || "adv-sarah-chen",
+    advisor_id: body.advisor_id,
     rating: Number(body.rating) || 5,
     review_text: body.review_text || "",
     created_at: new Date().toISOString(),
@@ -2173,105 +2031,42 @@ async function adminErrorLogs() {
 }
 
 async function adminEngines() {
-  const now = new Date().toISOString();
+  // Live counts only (admin RLS can read these tables). No targets or scores are invented:
+  // a count that can't be read shows "—".
+  const now = new Date();
+  const since = (days: number) => new Date(now.getTime() - days * 86400_000).toISOString();
+  const count = async (table: string, f?: (q: any) => any) => {
+    try {
+      let q: any = supabase.from(table as never).select("id", { count: "exact", head: true });
+      if (f) q = f(q);
+      const { count: c, error } = await q;
+      return error ? null : (c ?? 0);
+    } catch { return null; }
+  };
+  const [users, users30, sims7, simsDone, dna, decks, errors24, paid, openJobs] = await Promise.all([
+    count("profiles"),
+    count("profiles", (q) => q.gte("created_at", since(30))),
+    count("simulation_sessions", (q) => q.gte("created_at", since(7))),
+    count("simulation_sessions", (q) => q.eq("status", "completed")),
+    count("agent0_sessions"),
+    count("deck_reviews"),
+    count("error_logs", (q) => q.gte("created_at", since(1))),
+    count("billing_payments", (q) => q.eq("status", "paid")),
+    count("advisor_requests", (q) => q.in("status", ["pending", "accepted", "in_progress"])),
+  ]);
+  const n = (v: number | null) => (v == null ? "—" : v.toLocaleString());
+  const engine = (id: string, title: string, icon: string, metric: string, metric_label: string, detail: Record<string, unknown>, status = "healthy") =>
+    ({ id, title, icon, status, metric, metric_label, threshold: "", action: "", detail });
   const engines = [
-    {
-      id: "system_health",
-      title: "System Health",
-      icon: "activity",
-      status: "healthy",
-      metric: "99.8%",
-      metric_label: "Uptime",
-      threshold: "Alert if error rate > 2%",
-      action: "Throttle jobs · retry · page on-call",
-      detail: { api_error_rate: "0.2%", llm_failure_rate: "0.1%", avg_latency_ms: 450 },
-    },
-    {
-      id: "north_star",
-      title: "North Star Engine",
-      icon: "star",
-      status: "healthy",
-      metric: "74.5%",
-      metric_label: "Founders at 70+ Readiness",
-      threshold: "Critical if < 40% in 90 days",
-      action: "Identify weakest training module",
-      detail: { readiness_pct: 74.5 },
-    },
-    {
-      id: "funnel_break",
-      title: "Funnel Break Engine",
-      icon: "funnel",
-      status: "healthy",
-      metric: "18pp",
-      metric_label: "Biggest Drop-off (Deck Upload)",
-      threshold: "Flag if drop-off > 30pp",
-      action: "Investigate friction at flagged step",
-      detail: {
-        steps: [
-          {"step": "Signup", "users": 100, "pct": 100},
-          {"step": "Agent 0", "users": 88, "pct": 88},
-          {"step": "Deck Upload", "users": 70, "pct": 70},
-          {"step": "Simulation", "users": 55, "pct": 55},
-        ]
-      },
-    },
-    {
-      id: "time_to_value",
-      title: "Time-to-Value Engine",
-      icon: "clock",
-      status: "healthy",
-      metric: "24h",
-      metric_label: "Avg. Signup → First Value",
-      threshold: "Alert if > 48 hours",
-      action: "Push onboarding nudge sequence",
-      detail: { note: "Onboarding flow operating smoothly" },
-    },
-    {
-      id: "investor_quality",
-      title: "Investor Quality Engine",
-      icon: "trending-up",
-      status: "healthy",
-      metric: "78.2/100",
-      metric_label: "Avg Deck Score",
-      threshold: "Alert if avg deck score < 55",
-      action: "Improve Deck Doctor prompting",
-      detail: { avg_deck_score: 78.2 },
-    },
-    {
-      id: "advisor_marketplace",
-      title: "Advisor Marketplace Engine",
-      icon: "users",
-      status: "healthy",
-      metric: "94.0%",
-      metric_label: "Advisor Response Rate",
-      threshold: "Alert if response < 80%",
-      action: "Reassign · flag underperforming advisors",
-      detail: { response_rate: 94.0 },
-    },
-    {
-      id: "llm_cost",
-      title: "LLM Cost Engine",
-      icon: "dollar-sign",
-      status: "healthy",
-      metric: "$0.48",
-      metric_label: "LLM Cost per User",
-      threshold: "Alert if cost / user too high",
-      action: "Reduce token counts · optimize models",
-      detail: { cost_per_user: 0.48 },
-    },
-    {
-      id: "content_quality",
-      title: "Content Quality Engine",
-      icon: "file-text",
-      status: "healthy",
-      metric: "88.5%",
-      metric_label: "Prompt Utilisation Rate",
-      threshold: "Alert if prompt usage low",
-      action: "Improve verification & surfacing",
-      detail: { prompt_usage_rate: 88.5 },
-    },
+    engine("users", "Founders", "users", n(users), "Accounts", { new_last_30_days: n(users30) }),
+    engine("simulations", "Investor Simulator", "activity", n(sims7), "Sessions, last 7 days", { completed_all_time: n(simsDone) }),
+    engine("dna", "Founder DNA", "star", n(dna), "Assessments started", {}),
+    engine("decks", "Deck Doctor", "file-text", n(decks), "Decks reviewed", {}),
+    engine("payments", "Payments", "dollar-sign", n(paid), "Paid payments", {}),
+    engine("advisors", "Advisor marketplace", "trending-up", n(openJobs), "Open advisor jobs", {}),
+    engine("errors", "Errors", "clock", n(errors24), "Logged errors, last 24h", {}, (errors24 ?? 0) > 20 ? "warning" : "healthy"),
   ];
-  return { engines, generated_at: now };
+  return { engines, generated_at: now.toISOString() };
 }
 
 async function adminAudit() {
@@ -2306,7 +2101,8 @@ async function adminDeleteInvestor({ m }: Ctx) {
 }
 
 async function adminSeedInvestors() {
-  return { message: "Investor database currently holds 515 active listings." };
+  const { count: c } = await supabase.from("investor_listings").select("id", { count: "exact", head: true }).eq("status", "open");
+  return { message: `The investor database holds ${c ?? 0} open listings.` };
 }
 
 // ── Admin stats & queues (Scraper & Pipelines) ───────────────────────────────
@@ -2945,8 +2741,8 @@ const SIMULATION_PERSONAS = [
   },
   {
     id: "ben_horowitz",
-    name: "Ben Horowitz",
-    firm: "Hard Things Capital",
+    name: "Daniel Mercer",
+    firm: "Ironside Capital",
     role: "General Partner",
     geography: "Global",
     stage: "series_b",
@@ -3019,18 +2815,21 @@ async function simulationPersonas({ url }: Ctx) {
     const geographies = list(r.geography_focus).map(String);
     const stages = list(r.stage_focus).map(String);
     const label = [sectors.slice(0, 2).join(", "), stages.slice(0, 2).join(" / "), geographies[0]].filter(Boolean).join(" · ");
+    // An invented character (never a real person); the real fund only shapes the thesis.
+    const fund = r.organization || r.name;
     return {
       id: r.id,
-      name: r.contact_name || r.name,
-      firm: r.organization || r.name,
+      name: characterName(r.id),
+      firm: fundDescriptor({ stages, geography: geographies }).replace(/^an? /, "").replace(/^./, (c: string) => c.toUpperCase()),
+      modelled_on: fund,
       geography: geographies.slice(0, 2).join(", "),
       ticket_size: r.amount_display || "",
-      avatar_url: `https://i.pravatar.cc/150?u=${r.id}`,
-      description: r.description || "",
+      avatar_url: null,
+      description: `Fictional investor. Thesis modelled on the public focus of ${fund}.`,
       sector_focus: sectors,
       stage_focus: stages,
       focus_label: label,
-      last_investments: list(r.portfolio_companies).slice(-3).map((p: any) => p?.name).filter(Boolean),
+      last_investments: [],
       source: "db",
     };
   });

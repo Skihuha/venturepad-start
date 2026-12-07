@@ -1,7 +1,7 @@
 project_id = "bnqlbdlvxrhqebdmtrsp"
 
 [functions.vee-chat]
-verify_jwt = true
+verify_jwt = false
 
 [functions.opportunities-verify]
 verify_jwt = false

@@ -157,7 +157,6 @@ export default function InvestorCRMPage() {
   const [showICP, setShowICP] = useState(false);
   const [showAddInvestor, setShowAddInvestor] = useState(false);
   const [copiedTemplate, setCopiedTemplate] = useState<string | null>(null);
-  const [isGmailSynced, setIsGmailSynced] = useState(false);
   const [outreachModal, setOutreachModal] = useState<{ type: "mail" | "linkedin"; investor: CRMInvestor } | null>(null);
   const [draftBody, setDraftBody] = useState("");
   const [isEnriching, setIsEnriching] = useState<string | null>(null);
@@ -328,14 +327,6 @@ export default function InvestorCRMPage() {
             </div>
           </div>
 
-          <Button
-            onClick={() => setIsGmailSynced(!isGmailSynced)}
-            variant={isGmailSynced ? "secondary" : "outline"}
-            className={cn("gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold transition-all", isGmailSynced ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "")}
-          >
-            {isGmailSynced ? <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
-            {isGmailSynced ? "Gmail Synced" : "Sync Gmail"}
-          </Button>
           <Button onClick={() => setShowTemplates(true)} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold">
             <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Templates
           </Button>
@@ -1333,7 +1324,7 @@ export default function InvestorCRMPage() {
                         setOutreachModal(null);
                       }}
                     >
-                      {outreachModal.type === "mail" ? (isGmailSynced ? "Send via Gmail" : "Open in Client") : "Open LinkedIn"}
+                      {outreachModal.type === "mail" ? "Open in my email app" : "Open LinkedIn"}
                       <Send className="h-4 w-4" />
                     </Button>
                   </div>

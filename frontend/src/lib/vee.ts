@@ -28,7 +28,7 @@ interface FaqEntry { patterns: RegExp[]; answer: string; signIn?: boolean }
 const FAQ: FaqEntry[] = [
   {
     patterns: [/\b(prices?|pricing|costs?|credits?|pay|paid|free|plans?|subscriptions?|how much)\b/i],
-    answer: "VenturePrep runs on credits — new accounts start with free credits to try the agents. Packs are Starter 100 credits ($5), Builder 200 ($10), Pro 550 ($25) and Studio 1,200 ($50). You only spend credits on AI-heavy tools like the investor simulation and deck review.",
+    answer: "Every new account gets a free welcome gift to try the agents. After that you pay with M-Pesa or card, no subscription: Day Access KES 100, Pitch Pack KES 300, Deal Pack KES 500, Raise Week KES 700 or Raise Month KES 1,999. See the Packages page for what each one includes.",
     signIn: true,
   },
   {
@@ -48,7 +48,7 @@ const FAQ: FaqEntry[] = [
   },
   {
     patterns: [/\b(investor|vc|angel|fund|raise|fundrais|market intel)/i],
-    answer: "Market Intelligence has profiles for 1,600+ funds, angels, DFIs, banks and US CDFIs — with their deals, the sectors and countries they back, and how active they've been in the last 12 months. Sign in to filter by your sector and stage.",
+    answer: "Market Intelligence tracks over 5,000 funds, angels, DFIs and banks — with their deals, the sectors and countries they back, and how active they've been in the last 12 months. Sign in to filter by your sector and stage.",
     signIn: true,
   },
   {
@@ -96,7 +96,7 @@ export async function askVee(args: { message: string; conversationId?: string | 
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new VeeError("Your session has ended — sign in to keep chatting with Vee.", "auth_required");
 
-  const { data, error } = await supabase.functions.invoke("vee-chat", {
+  const call = () => supabase.functions.invoke("vee-chat", {
     headers: functionRegionHeaders(),
     body: {
       message: args.message,
@@ -105,6 +105,12 @@ export async function askVee(args: { message: string; conversationId?: string | 
       page_label: args.pageLabel,
     },
   });
+  let { data, error } = await call();
+  // No response at all (dropped mobile connection, server waking up): try once more.
+  if (error && !(error as any).context) {
+    await new Promise((r) => setTimeout(r, 1500));
+    ({ data, error } = await call());
+  }
   if (error) {
     const ctx = (error as any).context as Response | undefined;
     let detail = "";
@@ -120,7 +126,8 @@ export async function askVee(args: { message: string; conversationId?: string | 
     if (status === 401 || code === "auth_required") throw new VeeError(detail || "Your session has ended — sign in again.", "auth_required");
     if (status === 429 || code === "rate_limited") throw new VeeError(detail || "Vee is busy — try again shortly.", "rate_limited");
     if (status === 400) throw new VeeError(detail || "Vee couldn't read that message.", "bad_request");
-    throw new VeeError(detail || "Vee is having trouble connecting right now.", "unavailable");
+    if (!ctx) throw new VeeError("Vee couldn't reach the server — check your internet connection and try again.", "unavailable");
+    throw new VeeError(detail || `Vee couldn't answer just now (error ${status}) — please try again.`, "unavailable");
   }
   return data as VeeReply;
 }

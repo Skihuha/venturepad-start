@@ -915,7 +915,7 @@ export default function AdvisorsPage() {
           ) : filtered.length === 0 ? (
             <Card className="p-10 text-center">
               <UserCheck className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-40" />
-              <p className="text-muted-foreground">{search ? "No advisors match your search." : "No advisors available yet."}</p>
+              <p className="text-muted-foreground">{search ? "No advisors match your search." : "The advisor marketplace is opening soon. Experienced operators and investors can apply to advise below."}</p>
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -943,9 +943,9 @@ export default function AdvisorsPage() {
                       isLocked ? "bg-muted/10 border-rose-500/20 hover:border-rose-500/40 transition-colors" : ""
                     )}
                   >
-                    {idx === 0 && !search && (
+                    {idx === 0 && !search && rating > 0 && (
                       <div className="flex items-center gap-1.5 text-[10px] font-bold text-primary uppercase tracking-widest mb-3">
-                        <Award className="h-3 w-3" /> Top Ranked
+                        <Award className="h-3 w-3" /> Top rated
                       </div>
                     )}
 
@@ -963,17 +963,18 @@ export default function AdvisorsPage() {
                       <div className="flex-1 min-w-0">
                         <h3 className="font-sans font-bold text-base leading-tight">{adv.full_name}</h3>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
-                          {rating > 0 && (
+                          {rating > 0 ? (
                             <span className="flex items-center gap-1 text-brand-500 text-xs font-semibold">
                               <Star className="h-3 w-3 fill-brand-500" /> {rating.toFixed(1)}
                             </span>
+                          ) : (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300">New</span>
                           )}
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Briefcase className="h-3 w-3" /> {adv.jobs_completed || 0} jobs (100%)
-                          </span>
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Clock className="h-3 w-3" /> &lt; 2h SLA
-                          </span>
+                          {adv.jobs_completed > 0 && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Briefcase className="h-3 w-3" /> {adv.jobs_completed} job{adv.jobs_completed === 1 ? "" : "s"} done
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                           {adv.verified && (
@@ -1463,24 +1464,18 @@ export default function AdvisorsPage() {
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center py-3 bg-muted/40 rounded-lg border">
+            <div className="grid grid-cols-2 gap-3 text-center py-3 bg-muted/40 rounded-lg border">
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Jobs Done</p>
-                <p className="text-lg font-black text-foreground">{viewingAdvisor.jobs_completed || "0"}</p>
+                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Jobs done</p>
+                <p className="text-lg font-black text-foreground">{viewingAdvisor.jobs_completed || 0}</p>
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
-                <p className="text-lg font-black text-brand-500 flex items-center justify-center gap-1">
-                  <Star className="h-4 w-4 fill-brand-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating || 5.0).toFixed(1)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Completion</p>
-                <p className="text-lg font-black text-emerald-600">100%</p>
-              </div>
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">SLA</p>
-                <p className="text-lg font-black text-blue-600">&lt; 2 hrs</p>
+                {(viewingAdvisor.avg_rating || viewingAdvisor.rating) > 0 ? (
+                  <p className="text-lg font-black text-brand-500 flex items-center justify-center gap-1">
+                    <Star className="h-4 w-4 fill-brand-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating).toFixed(1)}
+                  </p>
+                ) : <p className="text-sm font-semibold text-muted-foreground pt-1">No reviews yet</p>}
               </div>
             </div>
 

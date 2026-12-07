@@ -19,6 +19,7 @@ import {
   type Brief, type Persona, type SimState, type Stage, type Difficulty, type TranscriptLine, type FounderTurnNote,
   newState, openingTurn, founderTurn, debrief, progress, STAGE_ARCS,
 } from "../_shared/sim-engine.ts";
+import { characterName, fundDescriptor, scrubNames } from "../_shared/persona-character.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -125,29 +126,21 @@ async function pastReports(admin: SupabaseClient, founderId: string, n: number):
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function loadPersona(admin: SupabaseClient, id: string): Promise<Persona> {
   if (!UUID.test(id)) {
-    const name = id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-    return { id, name, firm: "", bio: "An experienced early-stage investor focused on African startups." };
+    return { id, name: characterName(id), firm: "an early-stage Africa fund", title: "Partner", bio: "An experienced early-stage investor focused on African startups. You are a fictional character." };
   }
   const { data: r } = await admin.from("investor_listings").select("*").eq("id", id).maybeSingle();
   if (!r) throw new HttpError(404, "That investor isn't available any more — pick another.");
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  // Never role-play a real person or speak for a real fund: an invented character whose
+  // thesis (sectors, stages, geography) is modelled on this listing's public focus.
+  const stages = list(r.stage_focus), geography = list(r.geography_focus);
+  const firm = fundDescriptor({ stages, geography, is_impact: !!r.is_impact });
+  const about = r.description ? scrubNames(String(r.description), [r.organization, r.name, r.contact_name]).slice(0, 400) : "";
   const p: Persona = {
-    id, name: r.contact_name || r.name, firm: r.organization || r.name, title: r.contact_title || undefined,
-    bio: r.description || undefined, hot_button: r.hot_button || undefined, scar_tissue: r.scar_tissue || undefined,
-    sig_phrases: r.sig_phrases || undefined, sectors: list(r.sector_focus_json), stages: list(r.stage_focus),
-    geography: list(r.geography_focus).slice(0, 2).join(", ") || undefined, is_impact: !!r.is_impact,
-    portfolio: (Array.isArray(r.portfolio_companies) ? r.portfolio_companies : []).map((c: any) => c?.name ?? c).filter((x: unknown) => typeof x === "string").slice(0, 6),
+    id, name: characterName(id), firm, title: "Partner",
+    bio: `${about ? `${about} ` : ""}You are a fictional investor: never claim to work at, speak for, or have backed the companies of any real, named fund.`,
+    sectors: list(r.sector_focus_json), stages, geography: geography.slice(0, 2).join(", ") || undefined, is_impact: !!r.is_impact,
   };
-  // Knowledge graph: real portfolio companies for the firm, when we know it.
-  const firm = (r.organization || r.name || "").trim();
-  if (firm) {
-    const { data: inv } = await admin.from("investors").select("id").ilike("name", firm).limit(1).maybeSingle();
-    if (inv?.id) {
-      const { data: pf } = await admin.from("investor_portfolio").select("companies(name)").eq("investor_id", inv.id).order("confidence", { ascending: false }).limit(8);
-      const names = (pf ?? []).map((x: any) => x.companies?.name).filter(Boolean);
-      if (names.length) p.portfolio = [...new Set([...names, ...(p.portfolio ?? [])])].slice(0, 8);
-    }
-  }
   return p;
 }
 

@@ -585,26 +585,6 @@ export default function DashboardPage() {
               <p className={cn("text-sm font-bold mt-1", scoreColor)}>{scoreLabel}</p>
             </div>
 
-            <div className="bg-muted/30 rounded-lg p-3 mb-4 border">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
-                <Target className="h-3 w-3" /> Global Benchmark Comparison
-              </p>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground font-medium">Top 5% Funded (Seed)</span>
-                  <span className="font-bold">88+</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground font-medium">Average Term Sheet</span>
-                  <span className="font-bold">75</span>
-                </div>
-                <div className="flex items-center justify-between text-xs border-t border-border/50 pt-1.5 mt-1.5">
-                  <span className="font-bold">Your Readiness</span>
-                  <span className={cn("font-black", scoreColor)}>{score > 0 ? Math.round(score) : "—"}</span>
-                </div>
-              </div>
-            </div>
-
             {readiness?.breakdown && readiness.breakdown.length > 0 && (
               <div className="bg-secondary/15 rounded-lg p-3.5 mb-4 border border-border/40 space-y-2.5 animate-fade-in">
                 <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">

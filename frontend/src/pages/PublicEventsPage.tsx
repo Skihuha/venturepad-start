@@ -94,10 +94,10 @@ export default function PublicEventsPage() {
         </div>
         <div className="space-y-1 relative z-10">
           <h3 className="font-sans font-black text-base sm:text-lg text-foreground flex items-center gap-2">
-            <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Unlock Custom Warm Intros
+            <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Going to meet investors?
           </h3>
           <p className="text-xs text-muted-foreground max-w-xl">
-            Register to unlock our complete database of 400+ African investors, run personalized AI pitch simulations, and map out strategic warm introduction paths through our network.
+            Practise your pitch with an AI investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.
           </p>
         </div>
         <Button asChild className="w-full sm:w-auto rounded-[12px] font-black text-xs px-6 py-4 sm:py-5 gap-1.5 shrink-0 bg-brand-500 hover:bg-brand-600 text-black active:scale-95 transition-transform" style={{ boxShadow: "0 0 20px rgba(245, 158, 11, 0.2)" }}>
@@ -165,9 +165,6 @@ export default function PublicEventsPage() {
                     )}>
                       {ev.category}
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-secondary/80 px-2 py-0.5 rounded">
-                      {ev.source_platform ? `${ev.source_platform} Scraped` : "Scraped"}
-                    </span>
                   </div>
 
                   <div>

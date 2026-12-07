@@ -336,7 +336,7 @@ export default function SimulationLobby({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="flex md:grid md:grid-cols-3 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0" data-testid="persona-list">
             {(personas.length > 0
               ? personas
               : [
@@ -370,7 +370,7 @@ export default function SimulationLobby({
                 key={persona.id}
                 onClick={() => setSelectedPersona(persona.id)}
                 className={cn(
-                  "p-5 cursor-pointer border-2 transition-all duration-200 hover:shadow-none",
+                  "p-5 cursor-pointer border-2 transition-all duration-200 hover:shadow-none snap-start shrink-0 w-[80%] sm:w-[45%] md:w-auto",
                   selectedPersona === persona.id
                     ? "border-primary bg-primary/5 shadow-none"
                     : "hover:border-primary/40"
@@ -427,6 +427,11 @@ export default function SimulationLobby({
                       <TrendingUp className="h-3 w-3 shrink-0" />{" "}
                       {persona.stage_focus.slice(0, 2).join(" · ")}
                     </div>
+                  )}
+                  {persona.modelled_on && (
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Fictional investor · thesis modelled on the public focus of <span className="font-medium text-foreground/80">{persona.modelled_on}</span>
+                    </p>
                   )}
                   {persona.last_investments && persona.last_investments.length > 0 && (
                     <div className="pt-1 border-t border-border/50 mt-1">

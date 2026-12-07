@@ -166,7 +166,7 @@ export function VentureChat() {
       if (res.conversation_id) setConversationId(res.conversation_id);
       setMessages((prev) => [...prev, { id: `b-${Date.now()}`, role: "assistant", content: res.reply, showEscalate: !!res.escalate_whatsapp }]);
     } catch (err) {
-      const e = err instanceof VeeError ? err : new VeeError("Vee is having trouble connecting right now.", "unavailable");
+      const e = err instanceof VeeError ? err : new VeeError("Vee hit an unexpected problem — please try again.", "unavailable");
       if (e.code === "auth_required") setSessionEnded(true);
       setMessages((prev) => [...prev, {
         id: `e-${Date.now()}`,

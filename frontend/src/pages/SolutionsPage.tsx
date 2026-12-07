@@ -39,7 +39,7 @@ const DATA: Record<Demographic, SolutionData> = {
       { id: 1, title: "Know Where You Stand First", desc: "Agent 0 runs a 12-dimension founder readiness assessment in 12 minutes. You get a score, your gaps ranked by investor impact, and a clear starting point. No guessing about what to fix first.", icon: Brain },
       { id: 2, title: "Build Your First Deck", desc: "Deck Master walks you through each slide with structured agent prompts built on your specific context. The output speaks investor language — not just bullets inside a template.", icon: Wand2 },
       { id: 3, title: "Hear the Objections Before the Meeting", desc: "Pitch Simulator puts you in front of a simulated early-stage investor. You'll hear the exact questions they ask and rehearse your answers until they land naturally and without hesitation.", icon: Target },
-      { id: 4, title: "Know Who to Approach", desc: "Browse 400+ African investor profiles filtered by stage, sector, and geography. Know who fits your round before you send a single email or request a single warm intro.", icon: Users },
+      { id: 4, title: "Know Who to Approach", desc: "Browse 5,000+ investor profiles active in Africa, filtered by stage, sector, and geography. Know who fits your round before you send a single email or request a single warm intro.", icon: Users },
     ],
     steps: [
       { step: "01", title: "Complete Agent 0", desc: "12 minutes. Describe your startup, stage, team, and market. Receive your readiness score and top 3 gaps ranked by the likelihood they will get you rejected." },
@@ -75,7 +75,7 @@ const DATA: Record<Demographic, SolutionData> = {
       { id: 1, title: "Cohort Readiness Baseline", desc: "Mandate Agent 0 assessments at intake. Every founder gets scored across 8 dimensions. You see who is ready, who needs work, and where to direct your program resources from day one.", icon: Brain },
       { id: 2, title: "Self-Serve Pitch Review", desc: "Deck Doctor handles the first-pass review for every founder — freeing your mentors for strategic coaching instead of slide structure corrections and grammar edits.", icon: Wand2 },
       { id: 3, title: "Demo Day Rehearsal Infrastructure", desc: "Every founder runs structured simulation sessions before Demo Day. Delivery, confidence, and objection handling — all tracked and measurably improved before investors enter the room.", icon: AudioWaveform },
-      { id: 4, title: "Investor Network at Graduation", desc: "Give your graduating cohort immediate access to 400+ curated African investors matched by sector and stage — at the exact moment they need to activate their network.", icon: Target },
+      { id: 4, title: "Investor Network at Graduation", desc: "Give your graduating cohort immediate access to 5,000+ investors active in Africa, matched by sector and stage — at the exact moment they need to activate their network.", icon: Target },
     ],
     steps: [
       { step: "01", title: "Set Up Your Cohort", desc: "Share a cohort link. Founders complete Agent 0 in their first week. You receive a full readiness dashboard — every founder scored, every gap visible, from the start of your program." },

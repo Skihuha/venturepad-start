@@ -28,7 +28,7 @@ export default function ProductsPage() {
        role: "Readiness Coach", 
        icon: Brain, 
        desc: "Start here. 15 minutes to map your founder DNA and baseline readiness. No generic questions, only hard-to-fake scenarios.",
-       details: "Agent 0 uses high-dimensional vector analysis to compare your logic against 400+ successful African seed rounds, identifying your exact 'kill-rate' vulnerabilities."
+       details: "Twelve questions about how you build and sell. Your answers are quoted back to you as evidence, so you see the founder an investor will see — and where they'll push."
     },
     { 
        name: "Deck Architect", 

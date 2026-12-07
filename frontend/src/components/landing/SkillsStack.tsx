@@ -9,7 +9,7 @@ const CARDS: SkillCardData[] = [
     role: "Readiness Coach",
     icon: Brain,
     desc: "Map your founder DNA and baseline readiness in 15 minutes. No generic questions — only hard-to-fake scenarios.",
-    details: "Agent 0 uses high-dimensional vector analysis to compare your logic against 400+ successful African seed rounds.",
+    details: "Twelve questions about how you build and sell, with your own answers quoted back as evidence.",
     gradient: "rgba(18,18,18,0.95) 0%, rgba(30,28,20,0.98) 100%",
   },
   {
