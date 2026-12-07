@@ -61,3 +61,6 @@ verify_jwt = false
 
 [functions.account-delete]
 verify_jwt = false
+
+[functions.opportunity-reminders]
+verify_jwt = false

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock,
-  MapPin, Sparkles, Mail,
+  MapPin, Sparkles, Mail, Bookmark, BookmarkCheck,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import type { Opportunity } from "@/lib/opportunities-cloud";
 import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 import { OpportunityFilters, EMPTY_FILTERS, type OpportunityFilterState } from "@/components/market-intel/OpportunityFilters";
 import { cn } from "@/lib/utils";
+import { useSavedOpportunities } from "@/lib/saved-opportunities";
 
 // ── Opportunities: time-bound, actionable programmes ─────────────────────────
 // Served by the `opportunities_live` view (see supabase/migrations/
@@ -66,7 +67,9 @@ function hostOf(url: string) {
 }
 
 // ── Card ─────────────────────────────────────────────────────────────────────
-function OpportunityCard({ o, onReport }: { o: Opportunity; onReport: (o: Opportunity) => void }) {
+function OpportunityCard({ o, onReport, saved, onToggleSave }: {
+  o: Opportunity; onReport: (o: Opportunity) => void; saved: boolean; onToggleSave: (o: Opportunity) => void;
+}) {
   const checked = o.last_link_check_at || o.last_verified_at;
   return (
     <Card className={cn("p-5 flex flex-col gap-3 h-full", o.matches_profile && "ring-1 ring-emerald-500/40")}>
@@ -130,6 +133,12 @@ function OpportunityCard({ o, onReport }: { o: Opportunity; onReport: (o: Opport
               </a>
             </Button>
           ) : null}
+          <Button size="sm" variant={saved ? "secondary" : "outline"} className="h-10 sm:h-9 gap-1 shrink-0" onClick={() => onToggleSave(o)}
+            aria-pressed={saved} aria-label={saved ? `Remove ${o.title} from saved` : `Save ${o.title} and get deadline reminders`}
+            title={saved ? "Saved: we'll remind you before it closes" : "Save and get deadline reminders"}>
+            {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
+            <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
+          </Button>
           <Button size="sm" variant="ghost" className="gap-1 text-muted-foreground" onClick={() => onReport(o)} aria-label={`Report a problem with ${o.title}`}>
             <Flag className="h-3.5 w-3.5" />
           </Button>
@@ -200,7 +209,16 @@ function ReportDialog({ target, onClose }: { target: Opportunity | null; onClose
 export default function OpportunitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("tab") || "grants";
-  const setActiveView = (view: string) => setSearchParams(view === "grants" ? {} : { tab: view });
+  const savedOnly = searchParams.get("saved") === "1";
+  const setActiveView = (view: string) => setSearchParams({ ...(view === "grants" ? {} : { tab: view }), ...(savedOnly ? { saved: "1" } : {}) });
+  const setSavedOnly = (on: boolean) => setSearchParams({ ...(activeView === "grants" ? {} : { tab: activeView }), ...(on ? { saved: "1" } : {}) });
+  const { saved, toggle } = useSavedOpportunities();
+  const onToggleSave = (o: Opportunity) => toggle.mutate(o.id, {
+    onSuccess: (now) => toast.success(now
+      ? (o.deadline ? "Saved. We'll email you 7 days and 1 day before it closes." : "Saved.")
+      : "Removed from saved"),
+    onError: (e: any) => toast.error(e?.message || "Could not save"),
+  });
   const [filters, setFilters] = useState<OpportunityFilterState>(EMPTY_FILTERS);
   const [reporting, setReporting] = useState<Opportunity | null>(null);
 
@@ -222,10 +240,10 @@ export default function OpportunitiesPage() {
     retry: 1,
   });
 
-  const items = data?.items ?? [];
+  const items = (data?.items ?? []).filter((i) => !savedOnly || saved.has(i.id));
   // 20 cards at a time (phones were scrolling through 70,000px); counts stay the full totals.
   const [shown, setShown] = useState(PAGE);
-  const pageKey = `${activeView}|${JSON.stringify(filters)}`;
+  const pageKey = `${activeView}|${savedOnly}|${JSON.stringify(filters)}`;
   const [lastKey, setLastKey] = useState(pageKey);
   if (lastKey !== pageKey) { setLastKey(pageKey); setShown(PAGE); }
   let budget = shown;
@@ -262,8 +280,12 @@ export default function OpportunitiesPage() {
           ))}
         </TabsList>
 
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
           <OpportunityFilters filters={filters} onChange={setFilters} countries={countryOptions} sectors={data?.facets.sectors ?? []} />
+          <Button size="sm" variant={savedOnly ? "default" : "outline"} className="h-10 gap-1.5" onClick={() => setSavedOnly(!savedOnly)}
+            aria-pressed={savedOnly} data-testid="opps-saved">
+            <BookmarkCheck className="h-4 w-4" /> Saved only{saved.size ? ` (${saved.size})` : ""}
+          </Button>
         </div>
 
         {VIEWS.map((v) => (
@@ -281,9 +303,11 @@ export default function OpportunitiesPage() {
             ) : items.length === 0 ? (
               <div className="text-center py-20 bg-card border rounded-[8px] px-4">
                 <v.icon className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
-                <h3 className="font-semibold">Nothing open right now</h3>
+                <h3 className="font-semibold">{savedOnly ? "Nothing saved here yet" : "Nothing open right now"}</h3>
                 <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                  {emptyCopy[v.value]} We only list programmes we can link to on their official site with a live deadline, so this page never shows closed calls.
+                  {savedOnly
+                    ? "Tap Save on any call and we'll email you 7 days and 1 day before it closes."
+                    : `${emptyCopy[v.value]} We only list programmes we can link to on their official site with a live deadline, so this page never shows closed calls.`}
                 </p>
               </div>
             ) : (
@@ -299,7 +323,7 @@ export default function OpportunitiesPage() {
                       <g.icon className="h-3.5 w-3.5" /> {g.title} <span className="font-normal">({g.all.length})</span>
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {g.items.map((o) => <OpportunityCard key={o.id} o={o} onReport={setReporting} />)}
+                      {g.items.map((o) => <OpportunityCard key={o.id} o={o} onReport={setReporting} saved={saved.has(o.id)} onToggleSave={onToggleSave} />)}
                     </div>
                   </section>
                 ))}
