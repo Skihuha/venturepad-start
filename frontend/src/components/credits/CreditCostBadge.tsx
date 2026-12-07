@@ -23,7 +23,7 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
         <span className="text-muted-foreground/70">· {left > 0 ? `${plural(unit, left)} left` : data.credits > 0 ? `${data.credits} old credits left` : "none left"}</span>
       </span>
       {short && (
-        <Link to="/credits" className="flex items-center gap-1 font-semibold text-brand-500 hover:text-brand-400">
+        <Link to="/credits" className="flex items-center gap-1 min-h-[40px] sm:min-h-0 font-semibold text-brand-500 hover:text-brand-400">
           <AlertTriangle className="h-3.5 w-3.5" /> {GET_ACCESS}
         </Link>
       )}
