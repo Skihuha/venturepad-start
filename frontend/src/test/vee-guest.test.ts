@@ -13,7 +13,7 @@ describe("Vee guest mode (no LLM, no storage)", () => {
     }
   });
   it("routes specific topics to the right answer", () => {
-    expect(veeGuestAnswer("how much does it cost?").reply).toMatch(/credits/);
+    expect(veeGuestAnswer("how much does it cost?").reply).toMatch(/KES 100.*M-Pesa|M-Pesa.*KES 100/);
     expect(veeGuestAnswer("any grants open now?").reply).toMatch(/Opportunities/);
     expect(veeGuestAnswer("google login fails on my phone").reply).toMatch(/in-app browser/);
   });
