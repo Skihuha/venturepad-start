@@ -6,6 +6,52 @@ because it's stale is worse than no runbook.
 
 ---
 
+## Setting up the email sender (`EMAIL_FROM`)
+
+App emails (data-room access codes, welcome email, funding-call deadline reminders)
+go through Resend. Until `EMAIL_FROM` is an address on a domain **verified in
+Resend**, they go out from Resend's test sender (`onboarding@resend.dev`), which only
+delivers to the Resend account owner, and the deadline reminders send nothing.
+Already set: `RESEND_API_KEY`, `EMAIL_FROM_NAME`, `EMAIL_REPLY_TO`, `SITE_URL`.
+
+1. **Pick the address.** Use a domain you control, ideally a subdomain such as
+   `mail.yourdomain.com`, so the main domain's mail is untouched. Example sender:
+   `vee@mail.yourdomain.com`.
+2. **Add the domain in Resend.** resend.com → sign in with the account that owns
+   `RESEND_API_KEY` → **Domains → Add Domain** → enter the domain → region
+   (EU/Ireland is closest to East Africa) → **Add**.
+3. **Copy the DNS records Resend shows** to your domain's DNS (registrar or
+   Cloudflare → DNS): one **TXT** record for DKIM (`resend._domainkey…`), and an
+   **MX** plus a **TXT** (SPF, `v=spf1 include:amazonses.com ~all`) on the `send`
+   subdomain. Copy names and values exactly. On Cloudflare set them to
+   **DNS only** (grey cloud). A DMARC TXT (`_dmarc`, `v=DMARC1; p=none;`) is
+   optional but helps delivery.
+4. **Verify.** Back in Resend → the domain → **Verify DNS records**. It usually
+   turns **Verified** within minutes (DNS can take up to a few hours). Don't go on
+   until it says Verified: sending from an unverified domain is refused.
+5. **Set the secret.** Supabase dashboard → project `bujqxjqwhrisugtipdfn` →
+   **Edge Functions → Secrets** (Project Settings → Edge Functions) →
+   **Add new secret**: name `EMAIL_FROM`, value the address from step 1 (just the
+   address, no name or angle brackets) → **Save**. Functions read it on their next
+   start; no redeploy needed.
+6. **Check `SITE_URL`** is the address founders use (the live app URL), because
+   every email link uses it. Update the secret if the site moved.
+7. **Test.** Open a data room you own, share it with your own email, and open the
+   link in a private window: the access code should arrive from the new sender.
+   Or, signed in as a new account, the welcome email arrives. Ops can also call
+   `send-email` with the cron secret: `{"action":"domains"}` lists Resend domains
+   and their status; `{"action":"test","to":"delivered@resend.dev"}` sends a test.
+8. **Reminders start by themselves** at the next daily run of
+   `opportunity-reminders` (06:11 UTC): saved funding calls closing in 7 days or
+   1 day get an email. Admin › Health shows the job's last run.
+
+If an email doesn't arrive: Resend → **Emails** shows each attempt and why it
+failed (unverified domain, bounced address); Supabase → Edge Functions →
+`send-email` / `dataroom` / `opportunity-reminders` → **Logs** shows the
+function's side.
+
+---
+
 ## Rotating `SUPABASE_JWT_SECRET`
 
 When: the secret is suspected compromised, or as routine hygiene.

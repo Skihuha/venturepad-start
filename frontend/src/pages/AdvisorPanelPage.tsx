@@ -183,6 +183,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
     try {
       const fd = new FormData();
       fd.append("file", file);
+      fd.append("job_id", job.id);
       const res = await apiClient.upload<any>("/advisor/upload", fd);
       await apiClient.post(`/advisor/jobs/${job.id}/messages`, {
         content: `📎 Shared: ${file.name}`,

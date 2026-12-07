@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2, Globe, Linkedin, Mail, MapPin, DollarSign, Target,
-  Users, CheckCircle, Gem, ExternalLink, Plus, AlertTriangle, Sparkles, Loader2,
+  Users, CheckCircle, Gem, ExternalLink, Plus, AlertTriangle, Loader2,
   ArrowRight, Flag, Calendar, ShieldCheck, GitFork, ChevronDown, ChevronRight,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,15 +36,6 @@ interface InvestorDetail {
   coverage_tier?: string;
 }
 
-interface EnrichResponse {
-  success: boolean;
-  updates?: {
-    applicationUrl?: string | null;
-    eligibilityCriteria?: string | null;
-    richDescription?: string | null;
-  };
-  persisted?: boolean;
-}
 
 const CATEGORY_LABELS: Record<string, string> = {
   vcs: "VC", accelerators: "Accelerator", angels: "Angel", grants: "Grant / Impact",
@@ -69,7 +60,6 @@ export function InvestorDetailDialog({
   onAddToCRM: (inv: InvestorDetail) => void;
   onEnriched?: (id: string, updates: Partial<InvestorDetail>) => void;
 }) {
-  const [enriching, setEnriching] = useState(false);
   const [reported, setReported] = useState(false);
 
   if (!investor) return null;
@@ -93,7 +83,6 @@ export function InvestorDetailDialog({
   const hasPortfolio = portfolioCompanies.length > 0 || portfolioByYear.length > 0;
   const hasExactApplyUrl = Boolean(inv.application_url && inv.application_url.trim().length > 0);
   const applyUrl = hasExactApplyUrl ? inv.application_url : inv.website;
-  const missingSpecifics = !inv.application_url || !inv.eligibility_criteria;
 
   const handleReportBrokenLink = async () => {
     if (reported) return;
@@ -104,29 +93,6 @@ export function InvestorDetailDialog({
     } catch {
       setReported(true);
       toast.success("Feedback received. We will check this listing.");
-    }
-  };
-
-  const handleGetExactDetails = async () => {
-    setEnriching(true);
-    try {
-      const res = await apiClient.post<EnrichResponse>(`/investors/${inv.id}/enrich`);
-      const updates = res.updates || {};
-      const patch: Partial<InvestorDetail> = {};
-      if (updates.applicationUrl) patch.application_url = updates.applicationUrl;
-      if (updates.eligibilityCriteria) patch.eligibility_criteria = updates.eligibilityCriteria;
-      if (updates.richDescription) patch.description = updates.richDescription;
-
-      if (Object.keys(patch).length > 0) {
-        onEnriched?.(inv.id, patch);
-        toast.success("Found more specific details for this listing");
-      } else {
-        toast.info("No additional verified details found — the AI couldn't confirm specifics beyond what's shown.");
-      }
-    } catch (err: any) {
-      toast.error(err?.detail || "Enrichment failed");
-    } finally {
-      setEnriching(false);
     }
   };
 
@@ -476,19 +442,6 @@ export function InvestorDetailDialog({
 
         {/* ── Actions ──────────────────────────────────────────────────────── */}
         <div className="space-y-2.5 pt-3 border-t">
-          {missingSpecifics && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full gap-2 text-xs text-muted-foreground hover:text-foreground"
-              onClick={handleGetExactDetails}
-              disabled={enriching}
-            >
-              {enriching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {enriching ? "Looking up exact details…" : "Get Exact Application URL & Eligibility"}
-            </Button>
-          )}
-
           <div className="flex flex-col sm:flex-row gap-2">
             {applyUrl && (
               <Button

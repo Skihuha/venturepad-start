@@ -1,11 +1,7 @@
-import { useState } from "react";
-import { Lock, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Lock, Sparkles, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { apiClient } from "@/lib/api-client";
-import { useToast } from "@/hooks/use-toast";
-
-const PRICE_USD = 29;
 
 const PERKS = [
   "Full Recent Deals feed — every tracked funding round, not just the latest 10",
@@ -13,26 +9,9 @@ const PERKS = [
   "Unrestricted sector, country, and stage filtering",
 ];
 
-// No existing paywall pattern to clone (none exists anywhere in the app before this) —
-// reuses CreditsPage.tsx's visual language and its exact checkout redirect flow
-// (apiClient.post -> window.location.href = authorization_url).
+// Shown only if a list comes back cut short (gated). Full access is part of the
+// packages on /credits; there is no separate Market Intelligence subscription.
 export function MarketIntelPaywall({ totalAvailable }: { totalAvailable?: number }) {
-  const [loading, setLoading] = useState(false);
-  const { toast } = useToast();
-
-  const handleUpgrade = async () => {
-    setLoading(true);
-    try {
-      const res = await apiClient.post<{ authorization_url: string }>("/subscriptions/market-intel/initialize", {});
-      if (res.authorization_url) {
-        window.location.href = res.authorization_url;
-      }
-    } catch (e: any) {
-      toast({ title: "Couldn't start checkout", description: e.detail || e.message, variant: "destructive" });
-      setLoading(false);
-    }
-  };
-
   return (
     <Card className="p-8 text-center border-2 border-primary/20 bg-gradient-to-b from-primary/5 to-transparent">
       <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
@@ -54,9 +33,8 @@ export function MarketIntelPaywall({ totalAvailable }: { totalAvailable?: number
           </div>
         ))}
       </div>
-      <Button size="lg" className="gap-2 font-bold" onClick={handleUpgrade} disabled={loading}>
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-        Upgrade — ${PRICE_USD}/mo
+      <Button asChild size="lg" className="gap-2 font-bold min-h-[44px]">
+        <Link to="/credits"><Sparkles className="h-4 w-4" /> See packages</Link>
       </Button>
     </Card>
   );

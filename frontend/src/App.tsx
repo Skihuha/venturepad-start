@@ -1,5 +1,4 @@
 import { cloudMe } from "@/lib/cloud-me";
-import { pythonApiBase } from "@/lib/backend-config";
 import { lazy, Suspense, useRef } from "react";
 import { reloadIfStale } from "@/lib/app-version";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -93,7 +92,6 @@ const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
-const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
 const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
@@ -189,7 +187,7 @@ function AppRoutes() {
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />
         <Route path="/admin/simulator" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSimulatorPage /></ProtectedRoute>} />
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
-        <Route path="/admin/prompts/workflow" element={<ProtectedRoute allowedRoles={["admin"]}><AdminPromptsWorkflowPage /></ProtectedRoute>} />
+        <Route path="/admin/prompts/workflow" element={<MvpGate path="/admin/prompts/workflow"><ProtectedRoute allowedRoles={["admin"]}><AdminPromptsWorkflowPage /></ProtectedRoute></MvpGate>} />
         <Route path="/account/settings" element={<ProtectedRoute><AccountSettingsPage /></ProtectedRoute>} />
         <Route path="/credits" element={<ProtectedRoute allowedRoles={["founder"]}><CreditsPage /></ProtectedRoute>} />
         <Route path="/project" element={<ProtectedRoute allowedRoles={["founder"]}><ProjectKnowledgePage /></ProtectedRoute>} />
@@ -217,7 +215,6 @@ function GlobalTracking() {
 
 const App = () => {
   useEffect(() => {
-    const API_BASE = pythonApiBase;
 
     // Hydrates the auth store from a Supabase session.
     // Tries to get the authoritative role from our backend /auth/me endpoint.
@@ -439,11 +436,8 @@ const App = () => {
                 <AuthCallbackPage />
               </Suspense>
             } />
-            <Route path="/verify-email" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Verifying...</div>}>
-                <VerifyEmailPage />
-              </Suspense>
-            } />
+            {/* Supabase confirms email itself (sign-in code / link); the old token page is gone. */}
+            <Route path="/verify-email" element={<Navigate to="/auth" replace />} />
             <Route path="/agent0" element={<Agent0LayoutRoute />} />
             <Route path="/solutions/:audience" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading solutions...</div>}>

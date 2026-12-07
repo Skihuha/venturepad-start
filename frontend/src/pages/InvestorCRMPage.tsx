@@ -725,7 +725,7 @@ export default function InvestorCRMPage() {
                             setSelectedInvestor(p => p ? { ...p, relevanceScore: res.relevanceScore, matchRationale: res.matchRationale } : p);
                             toast({ title: "Analysis complete! 📊", description: `Relevance score calculated at ${res.relevanceScore}%.` });
                           } catch (e) {
-                            toast({ variant: "destructive", title: "Matching failed", description: "RAG matching engine is busy." });
+                            toast({ variant: "destructive", title: "Matching failed", description: (e as any)?.detail || "Try again in a minute." });
                           } finally {
                             setMatchingId(null);
                           }
@@ -1068,7 +1068,10 @@ export default function InvestorCRMPage() {
                                 try {
                                   const status = await triggerVerify(selectedInvestor.id);
                                   setSelectedInvestor(p => p ? { ...p, verificationStatus: status } : p);
-                                  toast({ title: "Email Verified! 📬", description: `Contact deliverability is marked as ${status}.` });
+                                  toast({
+                                    title: status === "verified" ? "Email domain accepts mail" : status === "bounced" ? "This email can't receive mail" : "Couldn't check this email",
+                                    description: status === "verified" ? "The domain has a mail server. That doesn't prove the inbox exists." : status === "bounced" ? "The address is malformed or its domain has no mail server." : "Try again later.",
+                                  });
                                 } catch (e) {
                                   toast({ variant: "destructive", title: "Verification failed" });
                                 } finally {

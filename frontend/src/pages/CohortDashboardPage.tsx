@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Users, Briefcase, Coins, Shield, Sparkles, Link, Plus, Calendar,
   TrendingUp, Scale, Lock, CheckCircle2, Loader2, Copy, AlertTriangle, ShieldAlert
@@ -17,8 +18,8 @@ interface Startup {
   startup_name: string;
   sector: string;
   stage: string;
-  readiness_score: number;
-  credits_consumed: number;
+  readiness_score: number | null;
+  credits_consumed: number | null;
   dna_archetype: string;
   target_raise_usd: number | null;
   sharing_settings: {
@@ -37,7 +38,7 @@ interface CohortDashboardData {
   stats: {
     total_startups: number;
     total_mentors: number;
-    average_readiness: number;
+    average_readiness: number | null;
   };
   startups: Startup[];
 }
@@ -52,7 +53,24 @@ export default function CohortDashboardPage() {
   const [dashboardData, setDashboardData] = useState<CohortDashboardData | null>(null);
   
   // Invite token redeem state
-  const [tokenInput, setTokenInput] = useState("");
+  const [searchParams] = useSearchParams();
+  const [tokenInput, setTokenInput] = useState(searchParams.get("token") ?? "");
+
+  // Admin: set up a new programme (organisation + cohort)
+  const [setup, setSetup] = useState({ org_name: "", cohort_name: "", start_date: "", end_date: "" });
+  const [creating, setCreating] = useState(false);
+  const handleCreateProgramme = async () => {
+    setCreating(true);
+    try {
+      await apiClient.post("/accelerator/create", setup);
+      toast({ title: "Programme created", description: "You're its admin. Invite founders and mentors from the portal." });
+      fetchMyCohort();
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Couldn't create the programme", description: err.detail || err.message });
+    } finally {
+      setCreating(false);
+    }
+  };
   const [redeeming, setRedeeming] = useState(false);
 
   // Invite link generation state
@@ -109,7 +127,7 @@ export default function CohortDashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Redeem Cryptographic invitation token
+  // Redeem an invite link
   const handleRedeemInvite = async () => {
     if (!tokenInput.trim()) return;
     setRedeeming(true);
@@ -156,8 +174,8 @@ export default function CohortDashboardPage() {
       setGeneratedUrl(res.invite_url);
       setInviteEmail("");
       toast({
-        title: "Token Signed! 🔐",
-        description: "Invitation link generated successfully."
+        title: "Invite link ready",
+        description: "Send it to the person you invited. It works once, for their email only."
       });
     } catch (err: any) {
       toast({
@@ -198,7 +216,7 @@ export default function CohortDashboardPage() {
       
       toast({
         title: "Session Scheduled! 🗓️",
-        description: `"${sessionTitle}" is active. Email invites sent to all cohort founders.`
+        description: `"${sessionTitle}" is active. Founders in the cohort will see it in their portal.`
       });
       setSessionTitle("");
       setSessionDesc("");
@@ -235,21 +253,21 @@ export default function CohortDashboardPage() {
             </div>
             <h2 className="text-xl font-bold text-foreground">Join Accelerator Portal</h2>
             <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
-              If your startup is currently part of an active incubator program, redeem your cryptographic onboarding token below.
+              If your startup is currently part of an active incubator program, paste the invite link your programme manager sent you.
             </p>
           </div>
 
           <div className="space-y-4">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="token" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Cryptographic Invite Token / URL
+                Invite link
               </label>
               <textarea
                 id="token"
                 rows={4}
                 value={tokenInput}
                 onChange={e => setTokenInput(e.target.value)}
-                placeholder="Paste the invitation token or URL here..."
+                placeholder="Paste the invite link here"
                 className="w-full bg-background border border-border/60 hover:border-muted-foreground/30 focus:border-primary text-xs rounded-[6px] px-3.5 py-2.5 outline-none resize-none transition-all leading-relaxed"
               />
             </div>
@@ -266,9 +284,39 @@ export default function CohortDashboardPage() {
           <div className="flex items-start gap-2.5 bg-brand-500/10 border border-brand-500/20 px-3.5 py-3 rounded-[6px]">
             <AlertTriangle className="h-4 w-4 text-brand-500 shrink-0 mt-0.5" />
             <p className="text-[10px] text-brand-600 dark:text-brand-400 leading-normal">
-              <strong>Secure Linking Notice:</strong> Your onboarding token is cryptographic and bounded to your specific email address. Linking will grant shared cohort credits.
+              An invite works once and only for the email address it was sent to. Sign in with that email before you paste it.
             </p>
           </div>
+        
+          {user?.role === "admin" && (
+            <div className="space-y-3 border-t border-border/40 pt-5">
+              <h3 className="text-sm font-bold">Set up a programme (admin)</h3>
+              {([
+                ["org_name", "Organisation (e.g. the incubator)", "text"],
+                ["cohort_name", "Cohort name", "text"],
+                ["start_date", "Starts", "date"],
+                ["end_date", "Ends", "date"],
+              ] as const).map(([k, label, type]) => (
+                <label key={k} className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">
+                  {label}
+                  <input
+                    type={type}
+                    value={setup[k]}
+                    onChange={(e) => setSetup((x) => ({ ...x, [k]: e.target.value }))}
+                    className="h-10 bg-background border border-border/60 focus:border-primary text-sm text-foreground rounded-[6px] px-3 outline-none"
+                  />
+                </label>
+              ))}
+              <Button
+                onClick={handleCreateProgramme}
+                disabled={creating || !setup.org_name.trim() || !setup.cohort_name.trim() || !setup.start_date || !setup.end_date}
+                variant="outline"
+                className="w-full h-11 text-xs font-bold"
+              >
+                {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create programme"}
+              </Button>
+            </div>
+          )}
         </Card>
       </div>
     );
@@ -333,7 +381,7 @@ export default function CohortDashboardPage() {
           <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Batch Average Readiness</p>
             <h3 className="text-2xl font-black text-foreground mt-0.5">
-              {((dashboardData?.stats.average_readiness || 0) * 100).toFixed(0)}%
+              {dashboardData?.stats.average_readiness == null ? "—" : `${dashboardData.stats.average_readiness}/100`}
             </h3>
           </div>
         </Card>
@@ -377,10 +425,10 @@ export default function CohortDashboardPage() {
                         <div className="h-2 w-full rounded-full bg-border overflow-hidden">
                           <div
                             className="h-full bg-primary rounded-full transition-all"
-                            style={{ width: `${s.readiness_score * 100}%` }}
+                            style={{ width: `${Math.min(s.readiness_score ?? 0, 100)}%` }}
                           />
                         </div>
-                        <span className="font-black text-[11px] shrink-0 text-foreground">{(s.readiness_score * 100).toFixed(0)}%</span>
+                        <span className="font-black text-[11px] shrink-0 text-foreground">{s.readiness_score == null ? "—" : Math.round(s.readiness_score)}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
@@ -404,7 +452,7 @@ export default function CohortDashboardPage() {
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-right text-foreground font-bold font-mono">
-                      {s.credits_consumed} <span className="text-[10px] font-normal text-muted-foreground">spent</span>
+                      {s.credits_consumed ?? "—"} <span className="text-[10px] font-normal text-muted-foreground">spent</span>
                     </td>
                   </tr>
                 ))}
@@ -433,7 +481,7 @@ export default function CohortDashboardPage() {
                 <Link className="h-4.5 w-4.5 text-primary" /> Invites & Onboarding Center
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                Generate single-use cryptographic invitation tokens bounded to cohort emails.
+                Create a single-use invite link for one email address.
               </p>
             </div>
 

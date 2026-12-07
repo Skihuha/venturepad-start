@@ -1,8 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 import {
   TrendingUp, BarChart3, Newspaper, ExternalLink, DollarSign,
   Building2, Search, Star, Target, Gem, Users2, CheckCircle2, Network, ArrowRight,
@@ -90,31 +89,7 @@ export default function MarketIntelligencePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("tab") || "deals";
   const setActiveView = (view: string) => setSearchParams(view === "deals" ? {} : { tab: view });
-  const { toast: toastUi } = useToast();
-  const queryClientRoot = useQueryClient();
 
-  // ── Market Intelligence Pro checkout return handler ───────────────────────
-  // Fallback path: cron_subscription_billing's webhook is the reliable path, this
-  // just gives immediate feedback when the user is still on the page after checkout.
-  useEffect(() => {
-    const subRef = searchParams.get("sub_ref");
-    if (!subRef) return;
-    apiClient.post(`/subscriptions/market-intel/verify?reference=${encodeURIComponent(subRef)}`, {})
-      .then(() => {
-        toastUi({ title: "Market Intelligence Pro activated 🎉", description: "You now have full access." });
-        queryClientRoot.invalidateQueries({ queryKey: ["market-intel-deals"] });
-        queryClientRoot.invalidateQueries({ queryKey: ["market-intel-companies"] });
-      })
-      .catch((e: any) => {
-        toastUi({ title: "Couldn't confirm payment", description: e.detail || e.message, variant: "destructive" });
-      })
-      .finally(() => {
-        const next = new URLSearchParams(searchParams);
-        next.delete("sub_ref");
-        setSearchParams(next, { replace: true });
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // ── Deals / Signals / Reports ─────────────────────────────────────────────
   const filters = useMarketIntelFilterParams();

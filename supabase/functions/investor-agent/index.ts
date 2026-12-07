@@ -9,11 +9,11 @@
 //                               names that are really on the page are kept; cached 30 days.
 //   list / get {id}           → past runs.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
-import { aiChain, chainFromEnv } from "../_shared/ai.ts";
-import { parseJson } from "../_shared/deal-core.ts";
+import { chainFromEnv } from "../_shared/ai.ts";
+import { peopleFrom } from "../_shared/site-people.ts";
 import {
-  AFRICA, AGNOSTIC, type AgentStage, type Candidate, COUNTRY_LABEL, type Criteria, htmlText, type InvestorKind,
-  pageLinks, type Person, rank, regionOf, sectorTerms, stageTerms, teamPages, typesFor, verifyPeople,
+  AFRICA, AGNOSTIC, type AgentStage, type Candidate, COUNTRY_LABEL, type Criteria, type InvestorKind,
+  type Person, rank, regionOf, sectorTerms, stageTerms, typesFor,
 } from "../_shared/investor-match.ts";
 
 const CORS = {
@@ -199,56 +199,6 @@ async function withEnrichment(admin: SupabaseClient, results: Result[]): Promise
   }));
 }
 
-const UA = "Mozilla/5.0 (compatible; VenturePrepBot/1.0; +https://ventureprep.app)";
-
-async function fetchPage(u: string, ms = 7000): Promise<{ html: string; url: string } | null> {
-  try {
-    const target = /^https?:\/\//i.test(u) ? u : `https://${u}`;
-    const res = await fetch(target, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
-    if (!res.ok || !/html/i.test(res.headers.get("content-type") ?? "html")) return null;
-    const html = (await res.text()).slice(0, 600_000);
-    return { html, url: res.url || target };
-  } catch { return null; }
-}
-
-const PEOPLE_SYSTEM = `You read text copied from an organisation's website and list the people named on it who work there.
-Answer with JSON only: {"people":[{"name":"Full Name","role":"their title","linkedin":"url or null"}]}.
-Copy names exactly as written. Only people the text says work at the organisation (partners, founders, directors, team).
-Never add anyone who is not in the text. If nobody is named, return {"people":[]}.`;
-
-/** People who work at an organisation, read from its website (home + team/about pages). */
-/** `ok` is false when the site couldn't be read or the AI never answered — such a result
- *  is not cached, so the next view tries again. */
-async function peopleFrom(website: string | null, org: string, focus: "team" | "founders"): Promise<{ people: Person[]; sources: string[]; ok: boolean }> {
-  if (!website) return { people: [], sources: [], ok: true };
-  const home = await fetchPage(website);
-  if (!home) return { people: [], sources: [], ok: false };
-  const pages = [home, ...(await Promise.all(teamPages(pageLinks(home.html, home.url), home.url, focus === "team" ? 2 : 1).map((u) => fetchPage(u, 6000))))]
-    .filter((p): p is { html: string; url: string } => !!p);
-  const people: Person[] = [];
-  const sources: string[] = [];
-  let answered = 0;
-  // Team pages first: that's where names are.
-  for (const p of pages.slice(1).concat(pages[0])) {
-    const text = htmlText(p.html);
-    if (text.length < 80) continue;
-    const links = pageLinks(p.html, p.url);
-    const want = focus === "team" ? "the investment team: partners, managing directors, principals, founders of the firm" : "the founders, co-founders and CEO of the company";
-    try {
-      const r = await aiChain(CHAIN(), [
-        { role: "system", content: PEOPLE_SYSTEM },
-        { role: "user", content: `Organisation: ${org}\nPage: ${p.url}\nList ${want}.\nLinkedIn links on the page:\n${links.filter((l) => /linkedin\.com\/in\//i.test(l)).slice(0, 40).join("\n") || "(none)"}\n\nPage text:\n"""\n${text.slice(0, 9000)}\n"""` },
-      ], { maxTokens: 700, temperature: 0, json: true, timeoutMs: 15_000, maxWaitS: 5 });
-      answered++;
-      const found = verifyPeople(parseJson(r.text), text, links, p.url, focus === "team" ? 6 : 3)
-        .filter((x) => !people.some((y) => y.name.toLowerCase() === x.name.toLowerCase()));
-      if (found.length) { people.push(...found); sources.push(p.url); }
-    } catch (e) { console.warn("investor-agent people", org, String(e)); }
-    if (people.length >= (focus === "team" ? 6 : 3)) break;
-  }
-  return { people, sources, ok: answered > 0 || people.length > 0 };
-}
-
 async function enrich(admin: SupabaseClient, uid: string, b: any) {
   const runId = String(b.run_id ?? "");
   const invId = String(b.investor_id ?? "");
@@ -269,12 +219,12 @@ async function enrich(admin: SupabaseClient, uid: string, b: any) {
   // One at a time: parallel page reads + AI calls trip the AI rate limit.
   let failed = 0;
   if (!cached) {
-    const x = await peopleFrom(r.website, r.name, "team");
+    const x = await peopleFrom(r.website, r.name, "team", CHAIN());
     if (x.ok) await admin.from("investor_enrichment").upsert({ investor_id: invId, people: x.people, sources: x.sources, fetched_at: new Date().toISOString() });
     else failed++;
   }
   for (const c of cos.filter((c) => !have.has(c.id))) {
-    const x = await peopleFrom(c.website, c.name, "founders");
+    const x = await peopleFrom(c.website, c.name, "founders", CHAIN());
     if (x.ok) await admin.from("company_enrichment").upsert({ company_id: c.id, founders: x.people, sources: x.sources, fetched_at: new Date().toISOString() });
     else failed++;
   }

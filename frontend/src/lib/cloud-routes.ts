@@ -48,20 +48,140 @@ async function requireUserId(): Promise<string> {
 // ── Articles & events ────────────────────────────────────────────────────────
 async function listArticles({ url }: Ctx) {
   const category = url.searchParams.get("category");
-  const limit = Number(url.searchParams.get("limit") || 50);
+  const limit = Math.min(Number(url.searchParams.get("limit") || 50), 100);
   const offset = Number(url.searchParams.get("offset") || 0);
-  let q = supabase.from("articles").select("*", { count: "exact" })
+  let q = supabase.from("articles").select("*", { count: "exact" }).eq("is_active", true)
     .order("is_featured", { ascending: false }).order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (category && category !== "all") {
-    q = q.eq("category", category);
-  } else {
-    q = q.eq("is_active", true);
-  }
+  if (category && category !== "all") q = q.eq("category", category);
   const { data, error, count } = await q;
   fail(error);
-  const articles = (data ?? []).map((a: any) => ({ ...a, tags: asTagList(a.tags), liked_by_me: false }));
+  const liked = await myLikedArticles((data ?? []).map((a: any) => a.id));
+  const articles = (data ?? []).map((a: any) => ({ ...a, tags: asTagList(a.tags), liked_by_me: liked.has(a.id) }));
   return { articles, items: articles, total: count ?? articles.length };
+}
+
+async function myLikedArticles(ids: string[]): Promise<Set<string>> {
+  const user = await sessionUser();
+  if (!user || !ids.length) return new Set();
+  const { data } = await supabase.from("article_likes").select("article_id").eq("user_id", user.id).in("article_id", ids);
+  return new Set((data ?? []).map((l: any) => l.article_id));
+}
+
+// ── Articles written by advisors (RLS: own rows; counters via RPCs) ──────────
+const ARTICLE_CATEGORIES = ["general", "fundraising", "operations", "growth", "legal", "mindset"];
+
+async function getArticle({ m }: Ctx) {
+  const { data, error } = await supabase.rpc("article_open", { _id: m[1] });
+  if (error || !data) throw { detail: "This article wasn't found.", status_code: 404 };
+  return { ...(data as any), tags: asTagList((data as any).tags) };
+}
+
+async function likeArticle({ m }: Ctx) {
+  await requireUserId();
+  const { data, error } = await supabase.rpc("article_like_toggle", { _id: m[1] });
+  if (error) throw { detail: error.message, status_code: 400 };
+  return data;
+}
+
+async function myArticles() {
+  const userId = await requireUserId();
+  const { data, error } = await supabase.from("articles").select("*").eq("posted_by_user_id", userId).eq("is_active", true)
+    .order("created_at", { ascending: false }).limit(100);
+  fail(error);
+  return (data ?? []).map((a: any) => ({ ...a, tags: asTagList(a.tags) }));
+}
+
+function articleFields(body: any, creating: boolean) {
+  const out: Record<string, unknown> = {};
+  const text = (k: string, max: number) => { if (body?.[k] !== undefined) out[k] = body[k] ? String(body[k]).slice(0, max) : null; };
+  text("title", 300); text("excerpt", 1000); text("body", 50000); text("source_name", 200); text("author_name", 200);
+  if (creating) text("url", 1000);
+  if (body?.tags !== undefined) out.tags = (Array.isArray(body.tags) ? body.tags : String(body.tags).split(",")).map((t: any) => String(t).trim()).filter(Boolean).slice(0, 10);
+  if (body?.category !== undefined) out.category = ARTICLE_CATEGORIES.includes(body.category) ? body.category : "general";
+  if (out.body) out.read_time_minutes = Math.max(1, Math.round(String(out.body).split(/\s+/).length / 200));
+  return out;
+}
+
+async function createArticle({ body }: Ctx) {
+  const user = await sessionUser();
+  if (!user) throw { detail: "Sign in first.", status_code: 401 };
+  const fields = articleFields(body, true);
+  const native = body?.is_native === true || !fields.url;
+  if (!String(fields.title ?? "").trim()) throw { detail: "Add a title.", status_code: 400 };
+  if (native && !String(fields.body ?? "").trim()) throw { detail: "Write the article, or paste a link to it.", status_code: 400 };
+  const { data: prof } = await supabase.from("advisor_profiles").select("full_name").eq("user_id", user.id).maybeSingle();
+  const { data, error } = await supabase.from("articles").insert({
+    ...fields,
+    is_native: native,
+    posted_by_user_id: user.id,
+    posted_by_name: prof?.full_name || user.user_metadata?.full_name || "Advisor",
+    posted_by_role: "advisor",
+  }).select("*").single();
+  if (error) throw { detail: /row-level security/i.test(error.message) ? "Only advisors can post articles." : error.message, status_code: 403 };
+  return data;
+}
+
+async function updateArticle({ m, body }: Ctx) {
+  await requireUserId();
+  const { data, error } = await supabase.from("articles").update(articleFields(body, false)).eq("id", m[1]).select("*");
+  if (error) throw { detail: error.message, status_code: 400 };
+  if (!data?.length) throw { detail: "You can only edit your own articles.", status_code: 403 };
+  return data[0];
+}
+
+async function deleteArticle({ m }: Ctx) {
+  await requireUserId();
+  const { data, error } = await supabase.from("articles").update({ is_active: false }).eq("id", m[1]).select("id");
+  if (error) throw { detail: error.message, status_code: 400 };
+  if (!data?.length) throw { detail: "You can only remove your own articles.", status_code: 403 };
+  return { ok: true };
+}
+
+// ── Admin: networking events (RLS: admins manage networking_events) ─────────
+const EVENT_FIELDS = [
+  "title", "date_time", "location", "key_investors", "link", "tips", "category", "confirmed_attendees", "is_active",
+  "event_date", "event_end_date", "registration_deadline", "description", "venue", "is_virtual", "organizer", "speakers",
+  "price_display", "audience", "country", "full_description", "starts_at", "ends_at", "image_url",
+];
+function eventPatch(body: any) {
+  const out: Record<string, unknown> = {};
+  for (const k of EVENT_FIELDS) if (body?.[k] !== undefined) out[k] = body[k] === "" ? null : body[k];
+  return out;
+}
+async function createEvent({ body }: Ctx) {
+  const patch = eventPatch(body);
+  if (!String(patch.title ?? "").trim()) throw { detail: "Add a title.", status_code: 400 };
+  const { data, error } = await supabase.from("networking_events").insert({ source_platform: "admin", ...patch }).select("*").single();
+  if (error) throw { detail: error.message, status_code: 403 };
+  return data;
+}
+async function updateEvent({ m, body }: Ctx) {
+  const { data, error } = await supabase.from("networking_events").update({ ...eventPatch(body), updated_at: new Date().toISOString() })
+    .eq("id", m[1]).select("*");
+  if (error) throw { detail: error.message, status_code: 403 };
+  if (!data?.length) throw { detail: "Event not found (or you're not an admin).", status_code: 404 };
+  return data[0];
+}
+async function deleteEvent({ m }: Ctx) {
+  // Switched off rather than deleted, so the daily events feed doesn't bring it back.
+  const { data, error } = await supabase.from("networking_events").update({ is_active: false }).eq("id", m[1]).select("id");
+  if (error) throw { detail: error.message, status_code: 403 };
+  if (!data?.length) throw { detail: "Event not found (or you're not an admin).", status_code: 404 };
+  return { ok: true };
+}
+
+// ── Page analytics (RPC track_page_visit; works signed in or not) ───────────
+async function trackPageVisit({ body }: Ctx) {
+  const { error } = await supabase.rpc("track_page_visit", {
+    _token: String(body?.session_token ?? ""),
+    _path: String(body?.path ?? "").slice(0, 500),
+    _title: body?.title ? String(body.title).slice(0, 300) : null,
+    _referrer: body?.referrer ? String(body.referrer).slice(0, 500) : null,
+    _user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
+  });
+  if (error) console.warn("[analytics]", error.message);
+  return { ok: !error };
 }
 
 /** Upcoming events only: today (Nairobi) or later, or still running. The events-feed job
@@ -137,6 +257,70 @@ async function getFounderId(): Promise<string> {
   } catch {}
 
   return userId;
+}
+
+// ── Accelerator portal (Edge Function accelerator) ──────────────────────────
+const accel = async (body: Record<string, unknown>) => {
+  const userId = await requireUserId();
+  // Most founders aren't in a cohort: answer that from the table (own row via RLS)
+  // instead of waking the function on every dashboard load.
+  if ((body.action === "my_cohort" || (body.action === "dashboard" && !body.cohort_id))) {
+    const { data } = await supabase.from("cohort_members").select("cohort_id").eq("user_id", userId).limit(1);
+    if (!data?.length) throw { detail: "You're not in an accelerator cohort yet.", status_code: 404 };
+  }
+  return callFunction("accelerator", body, "The accelerator portal couldn't load. Try again.");
+};
+
+// ── CRM writing help and research (Edge Function crm-ai) ────────────────────
+const crmAi = async (body: Record<string, unknown>, fallback = "The writing help is unavailable right now. Try again shortly.") => {
+  await requireUserId();
+  return callFunction("crm-ai", body, fallback);
+};
+
+async function crmInteractions({ m }: Ctx) {
+  const { data, error } = await supabase.from("crm_investor_interactions").select("*").eq("entry_id", m[1])
+    .order("interaction_date", { ascending: false }).limit(100);
+  fail(error);
+  return (data ?? []).map((i: any) => ({
+    id: i.id, interactionType: i.interaction_type, interactionDate: i.interaction_date?.slice(0, 10) ?? null,
+    notes: i.notes, nextFollowUp: i.next_follow_up?.slice(0, 10) ?? null, createdAt: i.created_at,
+  }));
+}
+
+async function crmTemplatesList() {
+  const { data, error } = await supabase.from("crm_outreach_templates").select("*").order("created_at", { ascending: false }).limit(100);
+  fail(error);
+  return (data ?? []).map((t: any) => ({ id: t.id, name: t.name, channel: t.channel, subject: t.subject, body: t.body, variables: t.variables, createdAt: t.created_at }));
+}
+
+async function crmTemplateCreate({ body }: Ctx) {
+  const founderId = await getFounderId();
+  if (!founderId) throw { detail: "Fill in your founder profile first.", status_code: 400 };
+  if (!String(body?.body ?? "").trim()) throw { detail: "The template is empty.", status_code: 400 };
+  const { data, error } = await supabase.from("crm_outreach_templates").insert({
+    founder_id: founderId, name: String(body?.name || "Outreach").slice(0, 200), channel: body?.channel === "linkedin" ? "linkedin" : "email",
+    subject: body?.subject ?? null, body: String(body.body).slice(0, 10000), variables: body?.variables ?? {},
+  }).select("*").single();
+  if (error) throw { detail: error.message, status_code: 400 };
+  return { id: data.id, name: data.name, channel: data.channel, subject: data.subject, body: data.body, variables: data.variables };
+}
+
+const csvCell = (v: unknown) => {
+  const t = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+async function crmExport() {
+  const rows = (await crmList()) as any[];
+  const head = ["Investor Name", "Organization/Fund", "Stage", "Last Contact", "Target Amount", "Email", "Website", "Notes", "Relevance Score", "Verification Status"];
+  const lines = rows.map((r) => [r.name, r.organization, r.stageId, r.lastContact, r.amount, r.email, r.website, r.notes, r.relevanceScore, r.verificationStatus].map(csvCell).join(","));
+  return [head.join(","), ...lines].join("\r\n");
+}
+
+async function crmDebrief({ m, body }: Ctx) {
+  const res: any = await crmAi({ action: "debrief", investor_id: m[1], notes: body?.notes, call_date: body?.call_date, suggested_stage_id: body?.suggested_stage_id });
+  const { investor_row, ...rest } = res;
+  return { ...rest, investor: serializeCRM(investor_row) };
 }
 
 async function crmList() {
@@ -305,7 +489,17 @@ async function veeChat({ body }: Ctx) {
 const ROUTES: Array<[string, RegExp, Handler]> = [
   ["POST", /^\/chat\/ventureprep\/?$/, veeChat],
   ["GET", /^\/articles\/?$/, listArticles],
+  ["GET", /^\/articles\/my\/?$/, myArticles],
+  ["POST", /^\/articles\/?$/, createArticle],
+  ["POST", /^\/articles\/([0-9a-f-]{36})\/like\/?$/, likeArticle],
+  ["GET", /^\/articles\/([0-9a-f-]{36})\/?$/, getArticle],
+  ["PATCH", /^\/articles\/([0-9a-f-]{36})\/?$/, updateArticle],
+  ["DELETE", /^\/articles\/([0-9a-f-]{36})\/?$/, deleteArticle],
   ["GET", /^\/networking-events\/?$/, listEvents],
+  ["POST", /^\/networking-events\/?$/, createEvent],
+  ["PUT", /^\/networking-events\/([0-9a-f-]{36})\/?$/, updateEvent],
+  ["DELETE", /^\/networking-events\/([0-9a-f-]{36})\/?$/, deleteEvent],
+  ["POST", /^\/analytics\/track\/?$/, trackPageVisit],
   ["GET", /^\/investors\/all\/?$/, allInvestorsLegacy],
   ["GET", /^\/investors\/opportunities\/?$/, listOpportunities],
   ["GET", /^\/opportunities\/?$/, listOpportunities],
@@ -322,7 +516,27 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/crm\/stages\/?$/, stagesList],
   ["POST", /^\/crm\/stages\/?$/, stageCreate],
   ["DELETE", /^\/crm\/stages\/([^/]+)\/?$/, stageDelete],
+  ["GET", /^\/accelerator\/my-cohort\/?$/, () => accel({ action: "my_cohort" })],
+  ["GET", /^\/accelerator\/my-cohort\/dashboard\/?$/, () => accel({ action: "dashboard" })],
+  ["GET", /^\/accelerator\/cohort\/([0-9a-f-]{36})\/dashboard\/?$/, ({ m }) => accel({ action: "dashboard", cohort_id: m[1] })],
+  ["POST", /^\/accelerator\/cohort\/([0-9a-f-]{36})\/session\/?$/, ({ m, body }) => accel({ ...(body ?? {}), action: "session", cohort_id: m[1] })],
+  ["POST", /^\/accelerator\/invite\/generate\/?$/, ({ body }) => accel({ ...(body ?? {}), action: "invite", origin: window.location.origin })],
+  ["POST", /^\/accelerator\/invite\/accept\/?$/, ({ body }) => accel({ action: "accept", token: body?.token })],
+  ["POST", /^\/accelerator\/create\/?$/, ({ body }) => accel({ ...(body ?? {}), action: "create" })],
   ["GET", /^\/crm\/icp\/?$/, icpGet],
+  ["GET", /^\/crm\/export\/?$/, crmExport],
+  ["GET", /^\/crm\/outreach-templates\/?$/, crmTemplatesList],
+  ["POST", /^\/crm\/outreach-templates\/?$/, crmTemplateCreate],
+  ["GET", /^\/crm\/investors\/([0-9a-f-]{36})\/interactions\/?$/, crmInteractions],
+  ["POST", /^\/crm\/investors\/([0-9a-f-]{36})\/outreach\/?$/, ({ m }) => crmAi({ action: "outreach", investor_id: m[1] })],
+  ["POST", /^\/crm\/investors\/([0-9a-f-]{36})\/generate-outreach\/?$/, ({ m, body }) => crmAi({ action: "custom_outreach", investor_id: m[1], channel: body?.channel, tone: body?.tone, focus: body?.focus })],
+  ["POST", /^\/crm\/investors\/([0-9a-f-]{36})\/debrief\/?$/, crmDebrief],
+  ["POST", /^\/crm\/generate-update\/?$/, ({ body }) => crmAi({ action: "update", progress_bullets: body?.progress_bullets, tone: body?.tone })],
+  ["GET", /^\/crm\/connections\/([0-9a-f-]{36})\/?$/, ({ m }) => crmAi({ action: "connections", listing_id: m[1] }, "Couldn't look for warm paths right now.")],
+  ["POST", /^\/investors\/([0-9a-f-]{36})\/enrich\/?$/, ({ m }) => crmAi({ action: "enrich", listing_id: m[1] }, "Couldn't read the investor's website right now.")],
+  ["POST", /^\/crm\/investors\/([0-9a-f-]{36})\/match\/?$/, ({ m }) => crmAi({ action: "match", investor_id: m[1] }, "The match check is unavailable right now.")],
+  ["POST", /^\/crm\/investors\/([0-9a-f-]{36})\/verify\/?$/, ({ m }) => crmAi({ action: "verify", investor_id: m[1] }, "Couldn't check this email right now.")],
+  ["POST", /^\/investors\/enrich-by-name\/?$/, ({ body }) => crmAi({ action: "enrich", name: body?.name, organization: body?.organization, website: body?.website }, "Couldn't read the investor's website right now.")],
   ["POST", /^\/crm\/icp\/?$/, icpSave],
   ["GET", /^\/auth\/me\/?$/, getMe],
   ["GET", /^\/credits\/balance\/?$/, creditsBalance],
@@ -331,6 +545,7 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["PUT", /^\/notifications\/read-all\/?$/, readAllNotifications],
   ["PUT", /^\/notifications\/([^/]+)\/read\/?$/, readNotification],
   ["GET", /^\/advisor\/directory\/?$/, advisorDirectory],
+  ["GET", /^\/advisor\/recommendations\/?$/, advisorRecommendations],
   ["GET", /^\/advisor\/application-status\/?$/, advisorAppStatus],
   ["GET", /^\/investor\/application-status\/?$/, investorAppStatus],
   ["GET", /^\/investor\/profile\/?$/, getInvestorProfile],
@@ -370,6 +585,7 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/agent0\/my-reports\/?$/, agent0MyReports],
   ["DELETE", /^\/account\/delete\/?$/, accountDelete],
   ["GET", /^\/admin\/engines\/?$/, adminEngines],
+  ["GET", /^\/admin\/advisor-marketplace\/?$/, adminAdvisorMarketplace],
   ["GET", /^\/admin\/audit\/?$/, adminAudit],
   ["GET", /^\/admin\/investors\/?$/, adminInvestorsList],
   ["POST", /^\/admin\/investors\/?$/, adminCreateInvestor],
@@ -449,24 +665,11 @@ async function saveSettings({ body }: Ctx) {
 // roll back if the Python API is down.
 const AGENTS_ON_PYTHON = true;
 const PYTHON_AGENT_PATHS = /^\/(simulation|voice|video|agent0)(\/|$)/;
-// The advisor's own panel: the browser-side handlers returned a made-up profile
-// ("Sarah Chen"), sample jobs and fixed earnings, and looked profiles up by the
-// wrong key. The Python API builds it from the advisor's real requests,
-// deliverables, payments and reviews.
-const PYTHON_ADVISOR_PANEL = [
-  ["GET", /^\/advisor\/panel\/?$/],
-  ["PATCH", /^\/advisor\/panel\/availability\/?$/],
-  ["POST", /^\/advisor\/panel\/photo\/?$/],
-  ["PATCH", /^\/advisor\/jobs\/[^/]+\/status\/?$/],
-  ["POST", /^\/advisor\/upload\/?$/],
-  ["PUT", /^\/advisor\/profile\/?$/],
-] as const;
 
 export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");
   // (the persona list is plain data, served from the database: see simulationPersonas)
   if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname) && !(method === "GET" && /^\/(simulation\/personas|agent0\/my-reports)\/?$/.test(url.pathname))) return null;
-  if (AGENTS_ON_PYTHON && PYTHON_ADVISOR_PANEL.some(([v, re]) => v === method && re.test(url.pathname))) return null;
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
   for (const [verb, re, handler] of ROUTES) {
     if (verb !== method) continue;
@@ -578,13 +781,6 @@ async function readAllNotifications() {
 
 // ── Advisor Directory, Workspace & Payment System ──────────────────────────────
 
-// In-memory fallback stores
-const advisorRequestsMemory: any[] = [];
-const advisorMessagesMemory: any[] = [];
-const advisorDeliverablesMemory: any[] = [];
-const advisorReviewsMemory: any[] = [];
-const advisorTransactionsMemory: any[] = [];
-
 async function advisorDirectory() {
   let list: any[] = [];
   try {
@@ -620,6 +816,24 @@ async function advisorDirectory() {
 
   // Only real advisors. No sample or AI "advisors" (the pitch-deck AI is Deck Doctor).
   return { advisors: list };
+}
+
+/** Up to three listed advisors for the strip under an AI report. No ratings are invented. */
+async function advisorRecommendations({ url }: Ctx) {
+  const context = url.searchParams.get("context") || "deck";
+  const { data, error } = await supabase.from("advisor_profiles")
+    .select("id, full_name, avatar_url, verified, avg_rating, expertise, pricing, jobs_completed, availability_status")
+    .or("availability_status.is.null,availability_status.in.(available,busy,accepting_express_only)")
+    .order("jobs_completed", { ascending: false, nullsFirst: false }).limit(3);
+  fail(error);
+  return {
+    context,
+    advisors: (data ?? []).map((a: any) => ({
+      id: a.id, full_name: a.full_name, avatar_url: a.avatar_url, verified: a.verified === true,
+      avg_rating: a.avg_rating > 0 ? a.avg_rating : undefined, expertise: a.expertise ?? [],
+      review_price_usd: a.pricing?.standard_usd ?? undefined,
+    })),
+  };
 }
 
 // ── Advisor / investor applications (public.role_applications) ──────────────
@@ -706,488 +920,290 @@ async function investorApply({ body }: Ctx) {
   return submitApplication("investor", body);
 }
 
+// ── Advisor jobs: founder ↔ advisor workspace (RLS: can_access_advisor_request) ──
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FILE_PREFIX = "advisor-files:";
+
+/** Calls an Edge Function and turns its {error} into the {detail} pages expect. */
+async function callFunction<T = any>(name: string, body: unknown, fallback: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { headers: functionRegionHeaders(), body });
+  if (error) {
+    let detail = fallback;
+    let status = 500;
+    try {
+      const ctx = (error as any).context;
+      status = ctx?.status ?? 500;
+      detail = (await ctx?.json())?.error || detail;
+    } catch { /* keep default */ }
+    throw { detail, status_code: status };
+  }
+  return data as T;
+}
+
+async function myFounderIds(userId: string): Promise<string[]> {
+  const { data } = await supabase.from("founder_profiles").select("id").eq("user_id", userId);
+  return (data ?? []).map((f: any) => f.id);
+}
+
+/** Files shared in a job are private: swap the stored path for a link that works for an hour. */
+async function signJobFiles<T extends { file_url?: string | null }>(rows: T[]): Promise<T[]> {
+  const paths = rows.map((r) => r.file_url).filter((u): u is string => !!u && u.startsWith(FILE_PREFIX)).map((u) => u.slice(FILE_PREFIX.length));
+  if (!paths.length) return rows;
+  const { data } = await supabase.storage.from("advisor-files").createSignedUrls(paths, 3600);
+  const signed = new Map((data ?? []).map((d: any) => [d.path, d.signedUrl]));
+  return rows.map((r) => r.file_url?.startsWith(FILE_PREFIX)
+    ? { ...r, file_url: signed.get(r.file_url.slice(FILE_PREFIX.length)) ?? null }
+    : r);
+}
+
 async function advisorJobsList() {
   const userId = await requireUserId();
-  let jobs: any[] = [];
-  try {
-    const { data } = await supabase
-      .from("advisor_requests")
-      .select("*, deliverables:advisor_deliverables(*), messages:advisor_messages(*)")
-      .or(`founder_id.eq.${userId},user_id.eq.${userId},advisor_id.eq.${userId}`)
-      .order("created_at", { ascending: false });
-    if (data && data.length > 0) {
-      jobs = data;
-    }
-  } catch {}
-
-  if (jobs.length === 0) {
-    jobs = advisorRequestsMemory.filter(
-      (r) => r.founder_id === userId || r.user_id === userId || r.advisor_id === userId || !r.founder_id
-    );
-  }
-
-  return jobs.map((j) => ({
+  // The founder's own requests (this list is the founder's side; advisors use /advisor/panel).
+  const fids = await myFounderIds(userId);
+  const filter = fids.length ? `user_id.eq.${userId},founder_id.in.(${fids.join(",")})` : `user_id.eq.${userId}`;
+  const { data, error } = await supabase.from("advisor_requests")
+    .select("*, deliverables:advisor_deliverables(*), messages:advisor_messages(*)")
+    .or(filter).order("created_at", { ascending: false }).limit(100);
+  fail(error);
+  const byTime = (a: any, b: any) => String(a.created_at).localeCompare(String(b.created_at));
+  return Promise.all((data ?? []).map(async (j: any) => ({
     ...j,
-    messages: advisorMessagesMemory.filter((m) => m.request_id === j.id) || j.messages || [],
-    deliverables: advisorDeliverablesMemory.filter((d) => d.request_id === j.id) || j.deliverables || [],
-  }));
+    messages: await signJobFiles([...(j.messages ?? [])].sort(byTime)),
+    deliverables: await signJobFiles([...(j.deliverables ?? [])].sort(byTime).reverse()),
+  })));
 }
 
 async function advisorJobCreate({ m, body }: Ctx) {
   const advisorId = m[1];
   const userId = await requireUserId();
-  const serviceType = body.service_type || "Pitch Deck Audit";
-  const description = body.description || "";
-  const priceUsd = Number(body.price_usd) || 0;
-  const tier = body.turnaround_tier || "standard";
-  const vaultFileIds = body.vault_file_ids || [];
-
-  const isAi = advisorId === "ai-deck-architect" || advisorId.startsWith("ai-");
-  const isFree = priceUsd === 0 || isAi;
-
-  const newJob: any = {
-    id: isAi ? `req-${Date.now()}-${Math.random().toString(36).substring(2, 7)}` : crypto.randomUUID(),
+  if (!UUID_RE.test(advisorId)) throw { detail: "Choose an advisor from the list.", status_code: 400 };
+  const { data: fp } = await supabase.from("founder_profiles").select("id").eq("user_id", userId).maybeSingle();
+  const tier = ["standard", "fast", "express"].includes(body?.turnaround_tier) ? body.turnaround_tier : "standard";
+  const { data, error } = await supabase.from("advisor_requests").insert({
+    id: crypto.randomUUID(),
     user_id: userId,
-    founder_id: userId,
+    founder_id: fp?.id ?? null,
     advisor_id: advisorId,
-    service_type: serviceType,
-    description: description,
-    price_usd: priceUsd,
+    service_type: String(body?.service_type || "Pitch deck review").slice(0, 200),
+    description: String(body?.description || "").slice(0, 5000),
+    price_usd: Number(body?.price_usd) || 0,
     turnaround_tier: tier,
-    vault_file_ids: vaultFileIds,
-    status: isFree ? "in_progress" : "review_accepted",
-    payment_status: isFree ? "held" : "unpaid",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    badges: [tier.toUpperCase()],
-    unread_messages: 1,
-    days_until_deadline: tier === "express" ? 1 : tier === "fast" ? 3 : 7,
-  };
-
-  if (!isAi) {
-    // founder_id references founder_profiles.id (not the auth user id)
-    const { data: fp } = await supabase.from("founder_profiles").select("id").eq("user_id", userId).maybeSingle();
-    const { error } = await supabase.from("advisor_requests").insert({
-      id: newJob.id,
-      user_id: userId,
-      founder_id: fp?.id ?? null,
-      advisor_id: advisorId,
-      service_type: serviceType,
-      description: description,
-      price_usd: priceUsd,
-      turnaround_tier: tier,
-      vault_file_ids: vaultFileIds,
-      status: newJob.status,
-      payment_status: newJob.payment_status,
-    });
-    if (error) throw new Error(`Couldn't create the request: ${error.message}`);
-  }
-
-  advisorRequestsMemory.unshift(newJob);
-
-  // If AI Advisor, instantly provision welcome briefing and comprehensive audit deliverable
-  if (isAi) {
-    const welcomeMsg: any = {
-      id: `msg-${Date.now()}-ai-welcome`,
-      request_id: newJob.id,
-      sender_id: advisorId,
-      sender_role: "advisor",
-      sender_name: "Deck Architect AI",
-      content: `👋 **Welcome to your Pitch Teardown Workspace!**\n\nI have received your review request: "${serviceType}".\n\n**Turnaround Speed:** Instant AI Engine (${tier.toUpperCase()}).\n\nI have conducted an immediate institutional teardown auditing your problem framing, unit economics, and competitive defensibility. Please review your deliverable in the **Deliverables tab** and let me know which slides you want to drill into!`,
-      created_at: new Date().toISOString(),
-      timestamp: "Just now",
-    };
-    advisorMessagesMemory.push(welcomeMsg);
-    try {
-      await supabase.from("advisor_messages").insert(welcomeMsg);
-    } catch {}
-
-    const aiDeliverable: any = {
-      id: `deliv-${Date.now()}-ai-report`,
-      request_id: newJob.id,
-      advisor_id: advisorId,
-      title: "Institutional Pitch Deck Audit & Slide-by-Slide Teardown",
-      file_url: null,
-      notes: `### 🎯 Deck Architect AI Executive Teardown\n\n` +
-        `**1. Executive Hook (Slide 1-2):**\n` +
-        `- Current Score: **8.6 / 10**.\n` +
-        `- Strength: Core operational pain is articulated cleanly.\n` +
-        `- Recommendation: Quantify the urgent cash burn immediately. E.g. "Emerging market retail merchants lose 14.2% in net margins to inventory stockouts and delayed settlements."\n\n` +
-        `**2. Unit Economics & Defensibility (Slide 4-5):**\n` +
-        `- Strong gross margin projection (70%+).\n` +
-        `- Critical Fix: Disclose organic vs paid CAC payback period. Institutional Series A leads will probe cohort retention curves.\n\n` +
-        `**3. Hardest Objection Simulated:**\n` +
-        `- Objection: *"Why won't established regional telcos or banks launch this as a native app feature?"*\n` +
-        `- Recommended Counter-punch: Highlight specialized distribution API integrations, proprietary credit scoring algorithms, and 98% negative net churn among enterprise anchors.`,
-      status: "submitted",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    advisorDeliverablesMemory.push(aiDeliverable);
-    try {
-      await supabase.from("advisor_deliverables").insert(aiDeliverable);
-    } catch {}
-  }
-
-  return newJob;
+    vault_file_ids: Array.isArray(body?.vault_file_ids) ? body.vault_file_ids : [],
+    status: "pending",
+  }).select("*").single();
+  if (error) throw { detail: `Couldn't create the request: ${error.message}`, status_code: 500 };
+  // The price is confirmed by the payments function at checkout (lib/billing.ts).
+  return { ...data, messages: [], deliverables: [] };
 }
-
-// Advisor payments run in the `payments` Edge Function (lib/billing.ts).
 
 async function advisorJobMessagesList({ m }: Ctx) {
   const jobId = m[1];
-  try {
-    const { data } = await supabase.from("advisor_messages").select("*").eq("request_id", jobId).order("created_at", { ascending: true });
-    if (data && data.length > 0) {
-      return data;
-    }
-  } catch {}
-  return advisorMessagesMemory.filter((msg) => msg.request_id === jobId);
+  if (!UUID_RE.test(jobId)) return [];
+  const { data, error } = await supabase.from("advisor_messages").select("*").eq("request_id", jobId).order("created_at", { ascending: true });
+  fail(error);
+  void supabase.rpc("advisor_messages_mark_read", { _request: jobId });
+  return signJobFiles(data ?? []);
 }
 
 async function advisorJobMessageSend({ m, body }: Ctx) {
   const jobId = m[1];
   const userId = await requireUserId();
-  const content = body.content || "";
-  const fileUrl = body.file_url || null;
-
-  const newMsg: any = {
-    id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+  const content = String(body?.content ?? "").trim();
+  if (!content) throw { detail: "Write a message first.", status_code: 400 };
+  const { data: job } = await supabase.from("advisor_requests").select("advisor_id").eq("id", jobId).maybeSingle();
+  if (!job) throw { detail: "This job wasn't found.", status_code: 404 };
+  const { data: mine } = await supabase.from("advisor_profiles").select("id").eq("user_id", userId).maybeSingle();
+  const role = mine && job.advisor_id === mine.id ? "advisor" : "founder";
+  const { data, error } = await supabase.from("advisor_messages").insert({
     request_id: jobId,
     sender_id: userId,
-    sender_role: "founder",
-    sender_name: "Founder",
-    content: content,
-    file_url: fileUrl,
-    created_at: new Date().toISOString(),
-    timestamp: "Just now",
-  };
+    sender_role: role,
+    content: content.slice(0, 5000),
+    file_url: typeof body?.file_url === "string" ? body.file_url : null,
+    message_type: body?.message_type === "file" ? "file" : "text",
+    is_read_by_advisor: role === "advisor",
+    is_read_by_founder: role === "founder",
+  }).select("*").single();
+  if (error) throw { detail: `Your message couldn't be sent: ${error.message}`, status_code: 500 };
+  const [signed] = await signJobFiles([data]);
+  return { ...signed, new_messages: [signed] };
+}
 
-  // Save the message. (This used to write a non-existent "sender_name" column and
-  // swallow the error, so founders' messages were silently never stored.)
-  const { error: msgErr } = await supabase.from("advisor_messages").insert({
-    id: newMsg.id,
-    request_id: jobId,
-    sender_id: userId,
-    sender_role: "founder",
-    content: content,
-    file_url: fileUrl,
-  });
-  if (msgErr) throw { detail: `Your message couldn't be sent: ${msgErr.message}`, status_code: 500 };
-
-  advisorMessagesMemory.push(newMsg);
-
-  // If this job is assigned to Deck Architect AI, trigger interactive AI response
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job?.advisor_id?.startsWith("ai-") || job?.advisor_id === "ai-deck-architect") {
-    setTimeout(() => {
-      const aiReplies = [
-        "Analyzing your input: Lead VCs at Series A heavily interrogate cohort retention curves and unit economics resilience. Slide 5 should clearly demonstrate that your blended CAC payback is under 12 months.",
-        "Understood. Your narrative flow is significantly improved. Make sure your competitive slide positions your IP moat against well-funded incumbents rather than dismissing them.",
-        "I have audited your slide revision. The traction metrics are much sharper. Check the Deliverables tab for your updated institutional scorecard!",
-      ];
-      const replyText = aiReplies[Math.floor(Math.random() * aiReplies.length)];
-      const aiMsg: any = {
-        id: `msg-${Date.now()}-ai-reply`,
-        request_id: jobId,
-        sender_id: job.advisor_id,
-        sender_role: "advisor",
-        sender_name: "Deck Architect AI",
-        content: replyText,
-        created_at: new Date().toISOString(),
-        timestamp: "Just now",
-      };
-      advisorMessagesMemory.push(aiMsg);
-      void Promise.resolve(supabase.from("advisor_messages").insert(aiMsg)).catch(() => {});
-    }, 800);
-  }
-
-  return newMsg;
+/** POST /advisor/upload (FormData: file, job_id) → a file only that job's two sides can open. */
+async function advisorUploadFile({ body }: Ctx) {
+  await requireUserId();
+  const fd = body as FormData;
+  const file = fd?.get?.("file") as File | null;
+  const jobId = String(fd?.get?.("job_id") ?? "");
+  if (!file) throw { detail: "Choose a file first.", status_code: 400 };
+  if (!UUID_RE.test(jobId)) throw { detail: "Open a job before sharing a file.", status_code: 400 };
+  if (file.size > 25 * 1024 * 1024) throw { detail: "Files must be under 25 MB.", status_code: 400 };
+  const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-100) || "file";
+  const path = `${jobId}/${Date.now()}-${safe}`;
+  const { error } = await supabase.storage.from("advisor-files").upload(path, file, { contentType: file.type || undefined });
+  if (error) throw { detail: `Upload failed: ${error.message}`, status_code: 500 };
+  return { file_url: `${FILE_PREFIX}${path}`, name: file.name };
 }
 
 async function advisorJobDeliverablesList({ m }: Ctx) {
   const jobId = m[1];
-  try {
-    const { data } = await supabase.from("advisor_deliverables").select("*").eq("request_id", jobId).order("created_at", { ascending: false });
-    if (data && data.length > 0) {
-      return data;
-    }
-  } catch {}
-  return advisorDeliverablesMemory.filter((d) => d.request_id === jobId);
+  if (!UUID_RE.test(jobId)) return [];
+  const { data, error } = await supabase.from("advisor_deliverables").select("*").eq("request_id", jobId).order("created_at", { ascending: false });
+  fail(error);
+  return signJobFiles(data ?? []);
 }
 
 async function advisorJobDeliverableSubmit({ m, body }: Ctx) {
   const jobId = m[1];
-  const newDeliv: any = {
-    id: `deliv-${Date.now()}`,
+  await requireUserId();
+  const url = (k: string) => (typeof body?.[k] === "string" && body[k].trim() ? body[k].trim() : null);
+  const { data, error } = await supabase.from("advisor_deliverables").insert({
     request_id: jobId,
-    advisor_id: body.advisor_id || "advisor",
-    title: body.title || "Pitch Deck Audit Report & Recommendations",
-    file_url: body.file_url || null,
-    notes: body.notes || "",
+    title: String(body?.title || "Deliverable").slice(0, 300),
+    description: body?.description || null,
+    deliverable_type: body?.deliverable_type || "document",
+    file_url: url("file_url"),
+    loom_url: url("loom_url"),
+    voice_url: url("voice_url"),
+    video_url: url("video_url"),
+    notes: body?.notes || null,
     status: "submitted",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-
-  try {
-    await supabase.from("advisor_deliverables").insert(newDeliv);
-  } catch {}
-
-  advisorDeliverablesMemory.push(newDeliv);
-  return newDeliv;
+    submitted_at: new Date().toISOString(),
+  }).select("*").single();
+  if (error) throw { detail: `Couldn't submit the deliverable: ${error.message}`, status_code: 500 };
+  // Marks the job delivered and tells the founder.
+  await callFunction("advisor-panel", { action: "status", job_id: jobId, status: "delivered" }, "Delivered, but the job status didn't update.")
+    .catch((e) => console.warn("[advisor] status after deliverable:", e?.detail));
+  return data;
 }
 
 async function advisorDeliverableAccept({ m }: Ctx) {
-  const jobId = m[1];
-  const delivId = m[2];
-
-  const deliv = advisorDeliverablesMemory.find((d) => d.id === delivId || d.request_id === jobId);
-  if (deliv) {
-    deliv.status = "accepted";
+  const [, jobId, delivId] = m;
+  const { error } = await supabase.from("advisor_deliverables").update({ status: "accepted" }).eq("id", delivId).eq("request_id", jobId);
+  fail(error);
+  await callFunction("advisor-panel", { action: "status", job_id: jobId, status: "completed" }, "Couldn't complete the job.");
+  // Money held by VenturePrep is now owed to the advisor; an admin pays it out (Admin › Payouts).
+  const { data: job } = await supabase.from("advisor_requests").select("payment_status").eq("id", jobId).maybeSingle();
+  if (job?.payment_status === "held") {
+    await supabase.from("advisor_requests").update({ payment_status: "released" }).eq("id", jobId);
+    return { ok: true, status: "accepted", message: "Accepted. VenturePrep will now pay the advisor." };
   }
-
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.status = "completed";
-    job.payment_status = "transferred";
-  }
-
-  try {
-    await supabase.from("advisor_deliverables").update({ status: "accepted" }).eq("id", delivId);
-    await supabase.from("advisor_requests").update({ status: "completed", payment_status: "transferred" }).eq("id", jobId);
-  } catch {}
-
-  return { ok: true, status: "accepted", message: "Deliverable accepted. Escrow released to advisor." };
+  return { ok: true, status: "accepted", message: "Accepted." };
 }
 
 async function advisorDeliverableRevision({ m, body }: Ctx) {
-  const jobId = m[1];
-  const delivId = m[2];
-  const notes = body.notes || "";
-
-  const deliv = advisorDeliverablesMemory.find((d) => d.id === delivId || d.request_id === jobId);
-  if (deliv) {
-    deliv.status = "revision_requested";
-    deliv.revision_notes = notes;
-  }
-
-  try {
-    await supabase.from("advisor_deliverables").update({ status: "revision_requested", revision_notes: notes }).eq("id", delivId);
-  } catch {}
-
+  const [, jobId, delivId] = m;
+  const notes = String(body?.notes ?? "").trim();
+  if (!notes) throw { detail: "Say what you'd like changed.", status_code: 400 };
+  const { error } = await supabase.from("advisor_deliverables").update({ status: "revision_requested", revision_notes: notes }).eq("id", delivId).eq("request_id", jobId);
+  fail(error);
+  await callFunction("advisor-panel", { action: "status", job_id: jobId, status: "revision_requested" }, "Couldn't send the request for changes.");
   return { ok: true, status: "revision_requested", notes };
 }
 
 async function advisorShareVault({ m, body }: Ctx) {
-  const jobId = m[1];
-  const vaultFileIds = body.vault_file_ids || [];
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.vault_file_ids = vaultFileIds;
-  }
-  try {
-    await supabase.from("advisor_requests").update({ vault_file_ids: vaultFileIds }).eq("id", jobId);
-  } catch {}
+  const ids = Array.isArray(body?.vault_file_ids) ? body.vault_file_ids : [];
+  const { error } = await supabase.from("advisor_requests").update({ vault_file_ids: ids }).eq("id", m[1]);
+  fail(error);
   return { ok: true };
 }
 
 async function advisorDispute({ m, body }: Ctx) {
+  const userId = await requireUserId();
   const jobId = m[1];
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.status = "disputed";
-  }
-  try {
-    await supabase.from("advisor_requests").update({ status: "disputed" }).eq("id", jobId);
-  } catch {}
-  return { ok: true, message: "Dispute submitted to admin oversight." };
+  const reason = String(body?.reason ?? "").trim().slice(0, 2000);
+  const { data: job } = await supabase.from("advisor_requests").select("extra_data").eq("id", jobId).maybeSingle();
+  if (!job) throw { detail: "This job wasn't found.", status_code: 404 };
+  const extra = { ...(job.extra_data ?? {}), dispute: { reason, raised_by: userId, raised_at: new Date().toISOString() } };
+  const { error } = await supabase.from("advisor_requests").update({ status: "disputed", extra_data: extra }).eq("id", jobId);
+  fail(error);
+  return { ok: true, message: "Sent to the VenturePrep team. We'll contact both sides." };
 }
 
 async function advisorReviewsSubmit({ body }: Ctx) {
   const userId = await requireUserId();
-  if (!body.advisor_id) throw { detail: "Choose the advisor you're reviewing.", status_code: 400 };
-  const review = {
-    id: `rev-${Date.now()}`,
-    request_id: body.request_id || "",
-    founder_id: userId,
-    advisor_id: body.advisor_id,
-    rating: Number(body.rating) || 5,
-    review_text: body.review_text || "",
-    created_at: new Date().toISOString(),
-  };
-
-  advisorReviewsMemory.push(review);
-  try {
-    await supabase.from("advisor_reviews").insert(review);
-  } catch {}
-
-  return { ok: true, review };
+  const requestId = String(body?.request_id ?? "");
+  const rating = Math.round(Number(body?.rating));
+  if (!UUID_RE.test(requestId)) throw { detail: "Reviews are left on a finished job.", status_code: 400 };
+  if (!(rating >= 1 && rating <= 5)) throw { detail: "Choose 1 to 5 stars.", status_code: 400 };
+  const { data: fp } = await supabase.from("founder_profiles").select("id").eq("user_id", userId).maybeSingle();
+  if (!fp) throw { detail: "Only the founder who asked for the work can review it.", status_code: 403 };
+  const { data, error } = await supabase.from("advisor_reviews").insert({
+    request_id: requestId, founder_id: fp.id, rating, review_text: String(body?.review_text ?? "").slice(0, 3000) || null,
+  }).select("*").single();
+  if (error) {
+    const dup = /duplicate|unique/i.test(error.message);
+    throw { detail: dup ? "You've already reviewed this job." : `Couldn't save the review: ${error.message}`, status_code: dup ? 409 : 500 };
+  }
+  return { ok: true, review: data };
 }
 
 async function advisorReviewsList({ m }: Ctx) {
-  const advisorId = m[1];
-  try {
-    const { data } = await supabase.from("advisor_reviews").select("*").eq("advisor_id", advisorId).order("created_at", { ascending: false });
-    if (data && data.length > 0) return data;
-  } catch {}
-  const list = advisorReviewsMemory.filter((r) => r.advisor_id === advisorId);
-  if (list.length > 0) return list;
-  return [
-    {
-      id: "rev-seed-1",
-      advisor_id: advisorId,
-      rating: 5,
-      review_text: "Unbelievably precise feedback. Rewrote our entire problem slide and our next VC conversation led directly to a term sheet discussion.",
-      created_at: "2026-02-10T14:30:00Z",
-    },
-    {
-      id: "rev-seed-2",
-      advisor_id: advisorId,
-      rating: 5,
-      review_text: "Found three critical flaws in our CAC calculation before any investor could use them against us. Worth 10x the review fee.",
-      created_at: "2026-01-22T09:15:00Z",
-    },
-  ];
+  if (!UUID_RE.test(m[1])) return [];
+  const { data, error } = await supabase.from("advisor_reviews").select("id, advisor_id, rating, review_text, created_at")
+    .eq("advisor_id", m[1]).eq("is_public", true).order("created_at", { ascending: false }).limit(50);
+  fail(error);
+  return data ?? [];
 }
 
+// ── The advisor's own panel (Edge Function advisor-panel) ─────────────────────
 async function advisorPanelDashboard() {
-  const userId = await requireUserId();
-  let advisorProfile: any = null;
-  try {
-    const { data } = await supabase.from("advisor_profiles").select("*").eq("id", userId).maybeSingle();
-    advisorProfile = data;
-  } catch {}
-
-  if (!advisorProfile) {
-    advisorProfile = {
-      id: userId,
-      full_name: "Sarah Chen",
-      bio: "Enterprise SaaS & B2B GTM Specialist. Backed 40+ early-stage companies.",
-      avatar_url: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400",
-      avg_rating: 4.95,
-      jobs_completed: 34,
-      availability_status: "available",
-    };
-  }
-
-  const jobsList = advisorRequestsMemory.length > 0 ? advisorRequestsMemory : [
-    {
-      id: "sample-job-1",
-      service_type: "Series A Pitch Redline",
-      description: "Enterprise supply chain automation platform raising $4M Series A. Need stress test on TAM and retention cohorts.",
-      price_usd: 150,
-      turnaround_tier: "express",
-      status: "in_progress",
-      days_until_deadline: 1,
-      badges: ["EXPRESS", "SERIES A"],
-      unread_messages: 2,
-    },
-  ];
-
-  const pending = jobsList.filter((j) => j.status === "pending" || j.status === "review_pending");
-  const active = jobsList.filter((j) => j.status === "in_progress" || j.status === "review_accepted");
-  const completed = jobsList.filter((j) => j.status === "completed");
-
-  return {
-    advisor: advisorProfile,
-    today_focus: {
-      pending_new: pending.length,
-      high_value_count: active.filter((j) => (j.price_usd || 0) >= 200).length,
-      urgent_count: active.filter((j) => (j.days_until_deadline || 0) <= 2).length,
-      overdue_count: active.filter((j) => (j.days_until_deadline || 0) < 0).length,
-    },
-    job_counts: {
-      pending: pending.length,
-      active: active.length,
-      completed: completed.length,
-    },
-    jobs: {
-      pending,
-      active,
-      completed,
-    },
-    performance: {
-      acceptance_rate: 94,
-      completion_rate: 100,
-      avg_turnaround_hours: 18,
-      sla_compliance: 98,
-    },
-    earnings: {
-      total_earned: 4850,
-      in_escrow: 300,
-      pending_payout: 450,
-      currency: "USD",
-    },
-    workload: {
-      current_active: active.length,
-      max_capacity: 8,
-      capacity_pct: Math.round((active.length / 8) * 100),
-    },
-    reputation: {
-      avg_rating: 4.95,
-      total_reviews: 28,
-      nps: 92,
-    },
-    suggestions: [
-      "Upload a 60-second video intro to increase founder request conversion by 40%.",
-      "Offer an Express 24h turnaround package for urgent pitch meetings.",
-    ],
-  };
+  await requireUserId();
+  return callFunction("advisor-panel", { action: "panel" }, "Your advisor panel couldn't load. Try again in a moment.");
 }
 
 async function advisorJobStatusUpdate({ m, url }: Ctx) {
-  const jobId = m[1];
-  const searchParams = new URL(url).searchParams;
-  const newStatus = searchParams.get("new_status") || "in_progress";
-
-  const job = advisorRequestsMemory.find((j) => j.id === jobId);
-  if (job) {
-    job.status = newStatus;
-  }
-
-  try {
-    await supabase.from("advisor_requests").update({ status: newStatus }).eq("id", jobId);
-  } catch {}
-
-  return { ok: true, status: newStatus };
+  const status = url.searchParams.get("new_status") || "";
+  return callFunction("advisor-panel", { action: "status", job_id: m[1], status }, "Couldn't update the job.");
 }
 
+const ADVISOR_AVAILABILITY = ["available", "busy", "on_leave", "accepting_express_only"];
+
 async function advisorPanelAvailability({ url }: Ctx) {
-  const searchParams = new URL(url).searchParams;
-  const status = searchParams.get("availability_status") || "available";
   const userId = await requireUserId();
-
-  try {
-    await supabase.from("advisor_profiles").update({ availability_status: status }).eq("id", userId);
-  } catch {}
-
+  const status = url.searchParams.get("availability_status") || "";
+  if (!ADVISOR_AVAILABILITY.includes(status)) throw { detail: "Choose available, busy, on leave or express only.", status_code: 400 };
+  const { data, error } = await supabase.from("advisor_profiles").update({ availability_status: status }).eq("user_id", userId).select("id");
+  if (error) throw { detail: error.message, status_code: 400 };
+  if (!data?.length) throw { detail: "You don't have an advisor profile yet.", status_code: 404 };
   return { ok: true, availability_status: status };
 }
 
-async function advisorUploadFile() {
-  return {
-    file_url: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800",
-    name: "pitch_audit_notes.pdf",
-  };
+/** POST /advisor/panel/photo: public profile photo under the advisor's own folder. */
+async function advisorPanelPhoto({ body }: Ctx) {
+  const userId = await requireUserId();
+  const file = (body as FormData)?.get?.("file") as File | null;
+  if (!file) throw { detail: "Choose a photo first.", status_code: 400 };
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw { detail: "Use a JPG, PNG or WEBP photo.", status_code: 400 };
+  if (file.size > 5 * 1024 * 1024) throw { detail: "Photos must be under 5 MB.", status_code: 400 };
+  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${userId}/photo-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from("advisor-photos").upload(path, file, { contentType: file.type, upsert: true });
+  if (error) throw { detail: `Upload failed: ${error.message}`, status_code: 500 };
+  const url = supabase.storage.from("advisor-photos").getPublicUrl(path).data.publicUrl;
+  await supabase.from("advisor_profiles").update({ avatar_url: url }).eq("user_id", userId);
+  return { url };
 }
 
-async function advisorPanelPhoto() {
-  return {
-    url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
-  };
-}
+const ADVISOR_PROFILE_FIELDS = [
+  "full_name", "bio", "expertise", "avatar_url", "linkedin_url", "portfolio_url", "calendar_link", "years_experience",
+  "sector_focus", "stage_focus", "geography", "key_win", "advising_style", "notable_alumni", "min_founder_score",
+  "packages", "vetting_sweet_spot", "vetting_experience", "vetting_milestone", "vetting_philosophy", "availability_status",
+];
 
 async function advisorUpdateProfile({ body }: Ctx) {
   const userId = await requireUserId();
-  try {
-    await supabase.from("advisor_profiles").upsert({
-      id: userId,
-      ...body,
-      updated_at: new Date().toISOString(),
-    });
-  } catch {}
-  return { ok: true, message: "Profile updated successfully." };
+  const { data: current } = await supabase.from("advisor_profiles").select("id, extra_data, availability_status").eq("user_id", userId).maybeSingle();
+  if (!current) throw { detail: "You don't have an advisor profile yet. Apply as an advisor first.", status_code: 404 };
+  const patch: Record<string, unknown> = {};
+  for (const k of ADVISOR_PROFILE_FIELDS) if (body?.[k] !== undefined) patch[k] = body[k];
+  if (patch.availability_status !== undefined && !ADVISOR_AVAILABILITY.includes(String(patch.availability_status))) delete patch.availability_status;
+  if (patch.availability_status === current.availability_status) delete patch.availability_status;
+  for (const k of ["years_experience", "min_founder_score"]) if (patch[k] !== undefined) patch[k] = Number(patch[k]) || 0;
+  if (body?.video_intro_url !== undefined) patch.extra_data = { ...(current.extra_data ?? {}), video_intro_url: body.video_intro_url || null };
+  const { error } = await supabase.from("advisor_profiles").update(patch).eq("id", current.id);
+  if (error) throw { detail: `Couldn't save your profile: ${error.message}`, status_code: 400 };
+  return { ok: true, message: "Profile saved." };
 }
 
 async function investorAppStatus() {
@@ -2179,6 +2195,48 @@ async function adminResolveErrorLog({ m }: Ctx) {
 async function adminErrorLogs() {
   const { data } = await supabase.from("error_logs").select("*").order("created_at", { ascending: false }).limit(50);
   return data ?? [];
+}
+
+// ── Admin: advisor marketplace overview (admin RLS reads every row) ─────────
+async function adminAdvisorMarketplace() {
+  const [advisors, requests, payments] = await Promise.all([
+    supabase.from("advisor_profiles").select("id, user_id, full_name, expertise, avg_rating, verified, availability_status").order("created_at", { ascending: false }),
+    supabase.from("advisor_requests").select("id, service_type, status, price_usd, payment_status, created_at, extra_data, messages:advisor_messages(count)")
+      .order("created_at", { ascending: false }).limit(500),
+    supabase.from("billing_payments").select("amount_kes, payout_status").eq("kind", "advisor").eq("status", "success"),
+  ]);
+  fail(advisors.error); fail(requests.error);
+  const ids = (advisors.data ?? []).map((a: any) => a.user_id).filter(Boolean);
+  const emails = new Map<string, string>();
+  if (ids.length) {
+    const { data } = await supabase.from("profiles").select("id, email").in("id", ids);
+    (data ?? []).forEach((p: any) => emails.set(p.id, p.email));
+  }
+  const reqs = requests.data ?? [];
+  const count = (st: string[]) => reqs.filter((r: any) => st.includes(r.status)).length;
+  // Money in US dollars at the app's fixed rate, from real Paystack payments only.
+  const paid = payments.data ?? [];
+  const usd = (kes: number) => Math.round(kes / 130);
+  const disputed = reqs.filter((r: any) => r.status === "disputed");
+  const shape = (r: any) => ({
+    id: r.id, service_type: r.service_type, status: r.status, price_usd: r.price_usd ?? 0, payment_status: r.payment_status,
+    created_at: r.created_at, message_count: r.messages?.[0]?.count ?? 0, dispute: r.extra_data?.dispute ?? null,
+  });
+  return {
+    summary: {
+      total_advisors: (advisors.data ?? []).length,
+      total_requests: reqs.length,
+      pending_requests: count(["pending", "review_pending", "review_accepted"]),
+      active_requests: count(["accepted", "in_progress", "revision_requested", "delivered"]),
+      completed_requests: count(["completed"]),
+      disputed_requests: disputed.length,
+      total_gmv: usd(paid.reduce((s2: number, p: any) => s2 + (p.amount_kes ?? 0), 0)),
+      active_escrow: usd(paid.filter((p: any) => p.payout_status === "owed").reduce((s2: number, p: any) => s2 + (p.amount_kes ?? 0), 0)),
+    },
+    advisors: (advisors.data ?? []).map((a: any) => ({ ...a, email: emails.get(a.user_id) ?? "", avg_rating: a.avg_rating > 0 ? a.avg_rating : null })),
+    recent_requests: reqs.slice(0, 20).map(shape),
+    disputed_requests: disputed.map(shape),
+  };
 }
 
 async function adminEngines() {
@@ -3281,12 +3339,8 @@ async function simulationReport({ m }: Ctx) {
 }
 
 async function crmObjectionHandler({ body }: Ctx) {
-  const objection = String(body?.objection || "Your market is too small and incumbents will clone you.");
-  return {
-    data_backed_reframe: `While incumbents have capital, our 60-day retention of 78% and zero-CAC organic referral loop proves our relationship wedge is something legacy corporate software cannot replicate.`,
-    visionary_reframe: `We are not building an app — we are deploying the transactional distribution rails for the next decade of informal commerce across emerging markets.`,
-    low_friction_reframe: `Let's test this risk directly: in our 3-week pilot with 50 merchants, switching costs were established within 7 days because their entire order history lives on our ledger.`,
-  };
+  await requireUserId();
+  return callFunction("crm-ai", { action: "objection", objection: body?.objection }, "Couldn't write answers right now. Try again.");
 }
 
 // ── Pitch Master (Voice & Video Pitch Analysis) ──────────────────────────────

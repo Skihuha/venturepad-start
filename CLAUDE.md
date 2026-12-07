@@ -15,7 +15,7 @@ Founder Vault / data rooms, advisors, and Vee (the AI co-founder chat).
 | Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Lovable: after a push to `main`, open the project in Lovable and click **Publish → Update** |
 | Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
-| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. Most features no longer use it |
+| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. No live screen uses it (Dec 2026); only parked screens (`lib/mvp.ts`) still call it |
 
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
 old REST paths. `frontend/src/lib/cloud-routes.ts` intercepts most of them in the browser
@@ -51,9 +51,11 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Packages & payments (KES, M-Pesa/card via Paystack) | `/credits` | `pages/CreditsPage.tsx`, `lib/billing.ts` | `payments` | `_shared/payments-core.ts` |
 | Vee chat | every page (button) | `components/layout/VentureChat.tsx`, `lib/vee.ts` | `vee-chat` (guests get the FAQ in `vee.ts`) | |
 | WhatsApp channel posts | admin | `lib/this-week.ts` | `whatsapp-digest` | `_shared/wa-digest.ts` |
-| Advisors | `/advisors`, `/advisor/*` | `AdvisorsPage.tsx`, `AdvisorPanelPage.tsx` | cloud-routes (`advisor_*` tables) | |
+| Advisors | `/advisors`, `/advisor/*` | `AdvisorsPage.tsx`, `AdvisorPanelPage.tsx` | `advisor-panel` (panel, job status); `advisor_*` tables; storage `advisor-photos`, `advisor-files` | `_shared/advisor-panel-core.ts` |
+| Investor tracker (CRM) | `/crm` | `InvestorCRMPage.tsx` | `crm-ai` (outreach, updates, debriefs, match, email check, warm paths, enrich) | `_shared/site-people.ts` |
+| Articles | `/insights` | `AdvisorInsightsPage.tsx` | `articles` (advisors write own rows), RPCs `article_open`, `article_like_toggle` | |
 | Admin | `/admin/*` | `AdminDashboardPage.tsx` | cloud-routes `adminEngines` | |
-| Accelerator portal | `/portal` | `CohortDashboardPage.tsx` | | |
+| Accelerator portal | `/portal` | `CohortDashboardPage.tsx` | `accelerator` (cohorts, single-use invites, sessions) | |
 
 **Parked screens.** `frontend/src/lib/mvp.ts` lists screens kept in the code but hidden
 (Pitch Master voice/video, DIY King, Deck Maker, standalone calculators). Their URLs

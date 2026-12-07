@@ -225,8 +225,9 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
       }));
       return { relevanceScore: res.relevanceScore, matchRationale: res.matchRationale };
     } catch (e: any) {
+      // No made-up score: the page shows the error and the entry keeps what it had.
       console.error("Matching failed:", e);
-      return { relevanceScore: 65, matchRationale: "Thesis overlap. Manual review recommended." };
+      throw e;
     }
   },
 
@@ -243,7 +244,7 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
       return res.verificationStatus;
     } catch (e) {
       console.error("Email verification failed:", e);
-      return "risky";
+      throw e;
     }
   }
 }));

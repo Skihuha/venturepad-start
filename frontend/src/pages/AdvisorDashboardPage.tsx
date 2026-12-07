@@ -54,6 +54,7 @@ export default function AdvisorDashboardPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
+      fd.append("job_id", activeJob.id);
       toast({ title: "Uploading attachment..." });
       const res = await apiClient.upload<any>("/advisor/upload", fd);
       

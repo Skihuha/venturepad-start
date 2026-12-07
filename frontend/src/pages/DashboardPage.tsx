@@ -784,7 +784,7 @@ export default function DashboardPage() {
                         <div className="flex flex-col text-[10px] text-muted-foreground leading-snug">
                           <span>Founder: <strong className="text-foreground font-normal">{s.founder_name}</strong></span>
                           <span className="truncate">{s.sector} · {s.stage}</span>
-                          {s.dna_archetype && s.dna_archetype !== "Gated" && s.dna_archetype !== "Not Assessed" && (
+                          {s.dna_archetype && s.dna_archetype !== "Gated" && s.dna_archetype !== "Private" && s.dna_archetype !== "Not assessed" && s.dna_archetype !== "Not Assessed" && (
                             <span className="text-[9px] text-primary/80 font-semibold mt-0.5">{s.dna_archetype}</span>
                           )}
                         </div>

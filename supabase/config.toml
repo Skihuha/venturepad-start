@@ -64,3 +64,12 @@ verify_jwt = false
 
 [functions.opportunity-reminders]
 verify_jwt = false
+
+[functions.advisor-panel]
+verify_jwt = false
+
+[functions.crm-ai]
+verify_jwt = false
+
+[functions.accelerator]
+verify_jwt = false
