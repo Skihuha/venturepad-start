@@ -64,9 +64,8 @@ jobs:
       # Linux resolve Vite 8 without its native binding (npm/cli#4828), so CI
       # resolves fresh from package.json instead. The repo's lockfile is untouched.
       - name: Install dependencies
-        # The repo also has a partial, Windows-built node_modules committed at the
-        # root (rollup/esbuild without Linux binaries); npm would treat it as
-        # installed and skip the native packages, so start from a clean tree.
+        # Start from a clean tree: a stale local node_modules (e.g. Windows-built,
+        # without Linux binaries) would make npm skip the native packages.
         run: |
           rm -rf ../node_modules node_modules ../package-lock.json
           npm install --no-audit --no-fund
