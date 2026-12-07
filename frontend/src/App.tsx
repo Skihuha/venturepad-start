@@ -11,7 +11,6 @@ import { PARKED, mvpHref } from "@/lib/mvp";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AppLayout } from "@/components/layout/AppLayout";
 import NotFound from "./pages/NotFound";
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabase";
@@ -26,6 +25,10 @@ import { investorHref, companyHref } from "@/lib/profile-links";
 
 // Lazy-loaded module pages
 const Index = lazy(() => import("./pages/Index"));
+// The signed-in shell (nav, Vee, tour) loads only when a signed-in page is opened, so
+// visitors to the homepage don't download it.
+const AppLayout = lazy(() => import("@/components/layout/AppLayout").then((m) => ({ default: m.AppLayout })));
+const SHELL_FALLBACK = <div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading…</div>;
 const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
@@ -125,7 +128,7 @@ function Agent0LayoutRoute() {
     </Suspense>
   );
   if (user) {
-    return <AppLayout>{content}</AppLayout>;
+    return <Suspense fallback={SHELL_FALLBACK}><AppLayout>{content}</AppLayout></Suspense>;
   }
   return <PublicLayout>{content}</PublicLayout>;
 }
@@ -505,9 +508,11 @@ const App = () => {
 
             {/* App routes — with sidebar layout */}
             <Route path="/*" element={
-              <AppLayout>
-                <AppRoutes />
-              </AppLayout>
+              <Suspense fallback={SHELL_FALLBACK}>
+                <AppLayout>
+                  <AppRoutes />
+                </AppLayout>
+              </Suspense>
             } />
           </Routes>
         </BrowserRouter>

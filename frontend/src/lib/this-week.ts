@@ -13,6 +13,22 @@ export interface WeekEvent {
   is_virtual: boolean | null; price_display: string | null; link: string | null; organizer: string | null;
 }
 
+/** Open funding calls (closing soonest first) and events in the next 14 days. Public: no sign-in. */
+export async function loadThisWeek(): Promise<{ opps: WeekOpp[]; events: WeekEvent[] }> {
+  const today = new Date().toISOString().slice(0, 10);
+  const in14 = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
+  const [o, e] = await Promise.all([
+    supabase.from("opportunities").select("id, title, organization, type, amount_display, countries, deadline, is_rolling, application_url, source_url")
+      .eq("status", "open").order("deadline", { ascending: true, nullsFirst: false }).limit(200),
+    supabase.from("networking_events").select("id, title, starts_at, event_date, venue, location, is_virtual, price_display, link, organizer")
+      .eq("is_active", true).limit(200),
+  ]);
+  const opps = ((o.data ?? []) as WeekOpp[]).filter((x) => (x.deadline ? x.deadline >= today : x.is_rolling));
+  const events = ((e.data ?? []) as WeekEvent[]).filter((x) => { const d = eventDay(x); return !!d && d >= today && d <= in14; })
+    .sort((a, b) => eventDay(a)!.localeCompare(eventDay(b)!));
+  return { opps, events };
+}
+
 /** Nairobi calendar day of an event (UTC+3). */
 export const eventDay = (e: Pick<WeekEvent, "starts_at" | "event_date">) =>
   e.starts_at ? new Date(new Date(e.starts_at).getTime() + 3 * 3600_000).toISOString().slice(0, 10) : e.event_date;

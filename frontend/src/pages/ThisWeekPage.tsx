@@ -7,28 +7,12 @@ import { ArrowRight, CalendarDays, ExternalLink, Loader2, MapPin, MessageCircle,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { supabase } from "@/lib/supabase";
-import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, type WeekEvent, type WeekOpp } from "@/lib/this-week";
+import { WHATSAPP_CHANNEL, loadThisWeek, daysLeft, eventDay, fmtDate, type WeekEvent, type WeekOpp } from "@/lib/this-week";
 
 const TYPE_LABEL: Record<string, string> = { grant: "Grant", competition: "Competition", accelerator: "Accelerator", investor_call: "Investor call", loan: "Loan", other: "Opportunity" };
 
-async function load() {
-  const today = new Date().toISOString().slice(0, 10);
-  const in14 = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
-  const [o, e] = await Promise.all([
-    supabase.from("opportunities").select("id, title, organization, type, amount_display, countries, deadline, is_rolling, application_url, source_url")
-      .eq("status", "open").order("deadline", { ascending: true, nullsFirst: false }).limit(60),
-    supabase.from("networking_events").select("id, title, starts_at, event_date, venue, location, is_virtual, price_display, link, organizer")
-      .eq("is_active", true).limit(200),
-  ]);
-  const opps = ((o.data ?? []) as WeekOpp[]).filter((x) => (x.deadline ? x.deadline >= today : x.is_rolling));
-  const events = ((e.data ?? []) as WeekEvent[]).filter((x) => { const d = eventDay(x); return !!d && d >= today && d <= in14; })
-    .sort((a, b) => eventDay(a)!.localeCompare(eventDay(b)!));
-  return { opps, events };
-}
-
 export default function ThisWeekPage() {
-  const { data, isLoading } = useQuery({ queryKey: ["this-week"], queryFn: load, staleTime: 5 * 60_000 });
+  const { data, isLoading } = useQuery({ queryKey: ["this-week"], queryFn: loadThisWeek, staleTime: 5 * 60_000 });
 
   return (
     <div className="max-w-4xl mx-auto w-full px-4 py-8 space-y-8" data-testid="this-week">

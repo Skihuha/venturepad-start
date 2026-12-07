@@ -83,10 +83,6 @@ export default defineConfig(({ mode }) => ({
           if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/react-router-dom/") || id.includes("/scheduler/")) {
             return "vendor-react";
           }
-          if (id.includes("@radix-ui")) return "vendor-radix";
-          if (id.includes("/recharts/") || id.includes("/d3-")) return "vendor-charts";
-          if (id.includes("/three/")) return "vendor-3d";
-          if (id.includes("/framer-motion/") || id.includes("/motion-dom/") || id.includes("/motion-utils/")) return "vendor-motion";
           if (id.includes("@supabase")) return "vendor-supabase";
           if (id.includes("@tanstack")) return "vendor-query";
           return undefined;
