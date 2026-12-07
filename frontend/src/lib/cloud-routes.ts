@@ -361,6 +361,7 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/admin\/advisor-applications\/?$/, adminAdvisorApplications],
   ["GET", /^\/admin\/investor-applications\/?$/, adminInvestorApplications],
   ["GET", /^\/admin\/deals\/?$/, adminDeals],
+  ["POST", /^\/admin\/deals\/([^/]+)\/review\/?$/, adminReviewDeal],
   ["GET", /^\/admin\/error-logs\/?$/, adminErrorLogs],
   ["GET", /^\/admin\/engines\/?$/, adminEngines],
   ["GET", /^\/admin\/audit\/?$/, adminAudit],
@@ -2011,18 +2012,43 @@ async function adminInvestorApplications() {
 }
 
 async function adminDeals({ url }: Ctx) {
+  // The review queue: every deal waiting for review, then the most recent
+  // decisions. `submission_status` carries the review state (deals.status) the
+  // admin screen filters on; `source_kind` keeps where the row came from.
   const limit = Number(url.searchParams.get("limit") || 200);
-  const { data, count } = await supabase
-    .from("deals")
-    .select("*, company:companies(name)", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  const items = (data ?? []).map((d: any) => ({
+  const sel = "*, company:companies(name)";
+  const [pending, recent] = await Promise.all([
+    supabase.from("deals").select(sel, { count: "exact" }).eq("status", "pending_review")
+      .order("created_at", { ascending: false }).limit(limit),
+    supabase.from("deals").select(sel).neq("status", "pending_review").not("reviewed_at", "is", null)
+      .order("reviewed_at", { ascending: false }).limit(40),
+  ]);
+  fail(pending.error);
+  const items = [...(pending.data ?? []), ...(recent.data ?? [])].map((d: any) => ({
     ...d,
-    company_name: d.company?.name || d.company_name || "Venture Startup",
-    submission_status: d.submission_status || "scraped",
+    company_name: d.company?.name || d.company_name || "Unknown company",
+    source_kind: d.submission_status || "scraped",
+    submission_status: d.status,
   }));
-  return { items, total: count ?? items.length };
+  return { items, total: pending.count ?? items.length };
+}
+
+async function adminReviewDeal({ m, body }: Ctx) {
+  const uid = await requireUserId();
+  const decision = body?.decision;
+  if (decision !== "approved" && decision !== "rejected") {
+    throw { detail: "decision must be approved or rejected", status_code: 400 };
+  }
+  const { data, error } = await supabase.from("deals").update({
+    status: decision === "approved" ? "published" : "rejected",
+    rejection_reason: decision === "rejected" ? (String(body?.rejection_reason || "").trim() || "Rejected by admin") : null,
+    needs_review: false,
+    reviewed_at: new Date().toISOString(),
+    reviewed_by: uid,
+  }).eq("id", m[1]).select("id, status").maybeSingle();
+  fail(error);
+  if (!data) throw { detail: "Deal not found, or you are not an admin.", status_code: 404 };
+  return data;
 }
 
 async function adminErrorLogs() {
