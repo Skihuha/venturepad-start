@@ -581,7 +581,7 @@ const advisorTransactionsMemory: any[] = [];
 async function advisorDirectory() {
   let list: any[] = [];
   try {
-    const { data } = await supabase.from("advisor_profiles").select("*").order("avg_rating", { ascending: false });
+    const { data } = await supabase.from("advisor_profiles").select("*").or("availability_status.is.null,availability_status.neq.hidden").order("avg_rating", { ascending: false });
     if (data && data.length > 0) {
       list = data.map((a: any) => ({
         id: a.id,

@@ -39,6 +39,7 @@ export function InvestorGate({ investorKey, name, children }: { investorKey: str
         toast.success(r.source === "free" ? "Opened — your free investor profile for today" : `${name} opened`);
         qc.invalidateQueries({ queryKey: ["investor-open", investorKey] });
         qc.invalidateQueries({ queryKey: ["billing"] });
+        qc.invalidateQueries({ queryKey: ["investor-profile"] }); // contacts open with the profile
       } else {
         toast.error("You've used today's free profile. Get Day Access (KES 100) to open 5 more.");
       }

@@ -217,14 +217,17 @@ Copy names exactly as written. Only people the text says work at the organisatio
 Never add anyone who is not in the text. If nobody is named, return {"people":[]}.`;
 
 /** People who work at an organisation, read from its website (home + team/about pages). */
-async function peopleFrom(website: string | null, org: string, focus: "team" | "founders"): Promise<{ people: Person[]; sources: string[] }> {
-  if (!website) return { people: [], sources: [] };
+/** `ok` is false when the site couldn't be read or the AI never answered — such a result
+ *  is not cached, so the next view tries again. */
+async function peopleFrom(website: string | null, org: string, focus: "team" | "founders"): Promise<{ people: Person[]; sources: string[]; ok: boolean }> {
+  if (!website) return { people: [], sources: [], ok: true };
   const home = await fetchPage(website);
-  if (!home) return { people: [], sources: [] };
+  if (!home) return { people: [], sources: [], ok: false };
   const pages = [home, ...(await Promise.all(teamPages(pageLinks(home.html, home.url), home.url, focus === "team" ? 2 : 1).map((u) => fetchPage(u, 6000))))]
     .filter((p): p is { html: string; url: string } => !!p);
   const people: Person[] = [];
   const sources: string[] = [];
+  let answered = 0;
   // Team pages first: that's where names are.
   for (const p of pages.slice(1).concat(pages[0])) {
     const text = htmlText(p.html);
@@ -236,13 +239,14 @@ async function peopleFrom(website: string | null, org: string, focus: "team" | "
         { role: "system", content: PEOPLE_SYSTEM },
         { role: "user", content: `Organisation: ${org}\nPage: ${p.url}\nList ${want}.\nLinkedIn links on the page:\n${links.filter((l) => /linkedin\.com\/in\//i.test(l)).slice(0, 40).join("\n") || "(none)"}\n\nPage text:\n"""\n${text.slice(0, 9000)}\n"""` },
       ], { maxTokens: 700, temperature: 0, json: true, timeoutMs: 15_000, maxWaitS: 5 });
+      answered++;
       const found = verifyPeople(parseJson(r.text), text, links, p.url, focus === "team" ? 6 : 3)
         .filter((x) => !people.some((y) => y.name.toLowerCase() === x.name.toLowerCase()));
       if (found.length) { people.push(...found); sources.push(p.url); }
     } catch (e) { console.warn("investor-agent people", org, String(e)); }
     if (people.length >= (focus === "team" ? 6 : 3)) break;
   }
-  return { people, sources };
+  return { people, sources, ok: answered > 0 || people.length > 0 };
 }
 
 async function enrich(admin: SupabaseClient, uid: string, b: any) {
@@ -262,14 +266,20 @@ async function enrich(admin: SupabaseClient, uid: string, b: any) {
     : { data: [] as { company_id: string }[] };
   const have = new Set((cosCached ?? []).map((c: { company_id: string }) => c.company_id));
 
-  await Promise.all([
-    cached ? null : peopleFrom(r.website, r.name, "team").then((x) =>
-      admin.from("investor_enrichment").upsert({ investor_id: invId, people: x.people, sources: x.sources, fetched_at: new Date().toISOString() })),
-    ...cos.filter((c) => !have.has(c.id)).map((c) => peopleFrom(c.website, c.name, "founders").then((x) =>
-      admin.from("company_enrichment").upsert({ company_id: c.id, founders: x.people, sources: x.sources, fetched_at: new Date().toISOString() }))),
-  ]);
+  // One at a time: parallel page reads + AI calls trip the AI rate limit.
+  let failed = 0;
+  if (!cached) {
+    const x = await peopleFrom(r.website, r.name, "team");
+    if (x.ok) await admin.from("investor_enrichment").upsert({ investor_id: invId, people: x.people, sources: x.sources, fetched_at: new Date().toISOString() });
+    else failed++;
+  }
+  for (const c of cos.filter((c) => !have.has(c.id))) {
+    const x = await peopleFrom(c.website, c.name, "founders");
+    if (x.ok) await admin.from("company_enrichment").upsert({ company_id: c.id, founders: x.people, sources: x.sources, fetched_at: new Date().toISOString() });
+    else failed++;
+  }
   const [out] = await withEnrichment(admin, [r]);
-  return { ...out, enriched: true };
+  return { ...out, enriched: failed === 0, retry: failed > 0 };
 }
 
 // ── list / get ─────────────────────────────────────────────────────────────

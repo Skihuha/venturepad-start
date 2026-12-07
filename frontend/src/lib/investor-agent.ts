@@ -17,6 +17,8 @@ export interface AgentResult {
   deals: { company: string; stage: string | null; amount: string | null; date: string | null; source: string | null }[];
   contacts: { name: string; title: string | null; email: string | null; source: string | null }[];
   people: Person[]; founders: { company: string; people: Person[] }[]; enriched: boolean;
+  /** the website or the AI couldn't be reached just now: nothing was saved, try again */
+  retry?: boolean;
 }
 export interface AgentRun { id: string; created_at: string; criteria: Criteria; results: AgentResult[]; delivered: number; asked?: number; short?: boolean }
 export interface RunSummary { id: string; criteria: Criteria; charged: number; created_at: string; names: string[] }

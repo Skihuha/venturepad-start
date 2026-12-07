@@ -277,7 +277,12 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const started = useRef(new Set<string>());
 
-  // Read key people + portfolio founders from websites, two investors at a time.
+  const enrichOne = async (id: string) => {
+    setBusy((b) => new Set(b).add(id));
+    try { onUpdate(await investorAgent.enrich(run.id, id)); } catch { /* keep what we have */ }
+    setBusy((b) => { const n = new Set(b); n.delete(id); return n; });
+  };
+  // Read key people + portfolio founders from websites, one investor at a time (the AI has a rate limit).
   useEffect(() => {
     const todo = run.results.filter((r) => !r.enriched && !started.current.has(r.id));
     if (!todo.length) return;
@@ -286,12 +291,10 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
     const next = async (): Promise<void> => {
       const r = todo[i++];
       if (!r) return;
-      setBusy((b) => new Set(b).add(r.id));
-      try { onUpdate(await investorAgent.enrich(run.id, r.id)); } catch { /* keep what we have */ }
-      setBusy((b) => { const n = new Set(b); n.delete(r.id); return n; });
+      await enrichOne(r.id);
       return next();
     };
-    next(); next();
+    next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.id]);
 
@@ -312,12 +315,12 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
         {cr.raise_usd ? <> · raising {fmtUsd(cr.raise_usd)}</> : null}
         <span className="text-muted-foreground"> — ranked by what they've actually funded.</span>
       </Card>
-      {run.results.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} loading={busy.has(r.id)} />)}
+      {run.results.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
     </div>
   );
 }
 
-function InvestorCard({ r, n, loading }: { r: AgentResult; n: number; loading: boolean }) {
+function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; loading: boolean; onRetry: () => void }) {
   const { addInvestor } = useInvestorCRMStore();
   const { toast } = useToast();
   const [added, setAdded] = useState(false);
@@ -376,6 +379,12 @@ function InvestorCard({ r, n, loading }: { r: AgentResult; n: number; loading: b
             <PersonRow key={`p-${p.name}`} p={p} org={r.name} />
           ))}
           {loading && <div className="text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin inline mr-1" />Reading their website for the team…</div>}
+          {!loading && r.retry && (
+            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2" data-testid="agent-retry">
+              <span>We couldn't read their website just now.</span>
+              <Button size="sm" variant="outline" className="h-8" onClick={onRetry}>Try again</Button>
+            </div>
+          )}
           {!loading && r.enriched && !r.contacts.length && !r.people.length && (
             <div className="text-xs text-muted-foreground space-y-1">
               <p>Their website doesn't list the team.</p>
