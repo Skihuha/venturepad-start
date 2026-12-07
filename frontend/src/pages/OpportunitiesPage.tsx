@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 // 20261201090300_opportunities.sql): every item has an official source page,
 // an application path, and a future deadline or a re-confirmed rolling intake.
 // Closed or broken items drop out automatically.
+const PAGE = 20;
+
 const VIEWS = [
   { value: "grants", label: "Grants & Funding", icon: Award },
   { value: "accelerators", label: "Accelerators", icon: GraduationCap },
@@ -221,11 +223,22 @@ export default function OpportunitiesPage() {
   });
 
   const items = data?.items ?? [];
+  // 20 cards at a time (phones were scrolling through 70,000px); counts stay the full totals.
+  const [shown, setShown] = useState(PAGE);
+  const pageKey = `${activeView}|${JSON.stringify(filters)}`;
+  const [lastKey, setLastKey] = useState(pageKey);
+  if (lastKey !== pageKey) { setLastKey(pageKey); setShown(PAGE); }
+  let budget = shown;
   const groups = [
-    { key: "deadline", title: "Closing soonest", icon: CalendarClock, items: items.filter((i) => i.feed_group === "deadline") },
-    { key: "rolling", title: "Always accepting applications", icon: RefreshCw, items: items.filter((i) => i.feed_group === "rolling") },
-    { key: "upcoming", title: "Opening soon", icon: Sparkles, items: items.filter((i) => i.feed_group === "upcoming") },
-  ].filter((g) => g.items.length > 0);
+    { key: "deadline", title: "Closing soonest", icon: CalendarClock, all: items.filter((i) => i.feed_group === "deadline") },
+    { key: "rolling", title: "Always accepting applications", icon: RefreshCw, all: items.filter((i) => i.feed_group === "rolling") },
+    { key: "upcoming", title: "Opening soon", icon: Sparkles, all: items.filter((i) => i.feed_group === "upcoming") },
+  ].filter((g) => g.all.length > 0).map((g) => {
+    const take = g.all.slice(0, Math.max(0, budget));
+    budget -= take.length;
+    return { ...g, items: take };
+  }).filter((g) => g.items.length > 0);
+  const remaining = Math.max(0, items.length - shown);
   const matched = items.filter((i) => i.matches_profile).length;
 
   return (
@@ -241,7 +254,7 @@ export default function OpportunitiesPage() {
       </div>
 
       <Tabs value={activeView} onValueChange={setActiveView}>
-        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start scrollbar-none flex">
+        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start scrollbar-none flex scroll-fade-x">
           {VIEWS.map((v) => (
             <TabsTrigger key={v.value} value={v.value} className="px-3 sm:px-4 gap-1.5 shrink-0 text-xs sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <v.icon className="h-3.5 w-3.5" /> {v.label}
@@ -283,13 +296,20 @@ export default function OpportunitiesPage() {
                 {groups.map((g) => (
                   <section key={g.key} aria-labelledby={`grp-${g.key}`}>
                     <h2 id={`grp-${g.key}`} className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
-                      <g.icon className="h-3.5 w-3.5" /> {g.title} <span className="font-normal">({g.items.length})</span>
+                      <g.icon className="h-3.5 w-3.5" /> {g.title} <span className="font-normal">({g.all.length})</span>
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {g.items.map((o) => <OpportunityCard key={o.id} o={o} onReport={setReporting} />)}
                     </div>
                   </section>
                 ))}
+                {remaining > 0 && (
+                  <div className="flex justify-center">
+                    <Button variant="outline" className="h-11 px-6" onClick={() => setShown((n) => n + PAGE)} data-testid="opps-more">
+                      Show {Math.min(PAGE, remaining)} more <span className="text-muted-foreground ml-1">({remaining} left)</span>
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </TabsContent>

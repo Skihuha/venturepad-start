@@ -412,7 +412,7 @@ export default function InvestorCRMPage() {
                       {filteredInvestors(stage.id).length}
                     </span>
                   </div>
-                  <button onClick={() => setShowAddInvestor(true)} className="text-muted-foreground hover:text-foreground">
+                  <button onClick={() => setShowAddInvestor(true)} aria-label="Add investor" className="flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary">
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -427,7 +427,7 @@ export default function InvestorCRMPage() {
                           <div className="absolute top-0 right-0 p-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                <Button variant="ghost" size="icon" className="h-7 w-7">
+                                <Button variant="ghost" size="icon" className="h-9 w-9">
                                   <MoreVertical className="h-3.5 w-3.5" />
                                 </Button>
                               </DropdownMenuTrigger>

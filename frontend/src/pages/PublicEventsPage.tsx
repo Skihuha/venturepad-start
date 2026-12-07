@@ -70,7 +70,9 @@ export default function PublicEventsPage() {
     });
   };
 
-  const displayedEvents = networkingEvents.filter((ev) => activeTab === "all" || rsvpEvents[ev.id]);
+  const allDisplayed = networkingEvents.filter((ev) => activeTab === "all" || rsvpEvents[ev.id]);
+  const [limit, setLimit] = useState(20);
+  const displayedEvents = allDisplayed.slice(0, limit);
 
   return (
     <div className="space-y-8 pb-16 animate-fade-in">
@@ -257,6 +259,13 @@ export default function PublicEventsPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+      {!eventsLoading && allDisplayed.length > limit && (
+        <div className="flex justify-center mt-6">
+          <Button variant="outline" className="h-11 px-6" onClick={() => setLimit((n) => n + 20)}>
+            Show more <span className="text-muted-foreground ml-1">({allDisplayed.length - limit} left)</span>
+          </Button>
         </div>
       )}
     </div>

@@ -528,12 +528,14 @@ export default function SimulationLobby({
 
       <CreditCostBadge feature="simulation" className="px-1" />
 
-      {/* CTA — opens the pre-meeting card */}
+      {/* CTA — opens the pre-meeting card. Phones: stays in reach above the tab bar. */}
+      <div className="sticky z-30 md:static bottom-[calc(64px+env(safe-area-inset-bottom,0px))] -mx-3 px-3 py-2 md:m-0 md:p-0 bg-background/95 backdrop-blur md:bg-transparent">
       <Button
         size="lg"
         onClick={onShowBrief}
         disabled={loading || !selectedPersona}
         className="w-full gap-2 h-14 text-base"
+        data-testid="sim-enter"
       >
         {loading ? (
           <>
@@ -545,9 +547,16 @@ export default function SimulationLobby({
           </>
         )}
       </Button>
+      </div>
 
-      {/* Objection Practice Desk */}
-      <ObjectionPracticeDesk />
+      {/* Objection Practice Desk — a separate quick drill, folded away */}
+      <details className="group rounded-[8px] border bg-card">
+        <summary className="cursor-pointer list-none flex items-center justify-between px-4 min-h-[52px] text-sm font-semibold">
+          Quick drill: answer one tough investor objection
+          <span className="text-muted-foreground group-open:rotate-180 transition-transform">⌄</span>
+        </summary>
+        <div className="p-2 sm:p-4 pt-0"><ObjectionPracticeDesk /></div>
+      </details>
     </div>
   );
 }

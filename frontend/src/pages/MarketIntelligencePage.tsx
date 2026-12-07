@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   TrendingUp, BarChart3, Newspaper, ExternalLink, DollarSign,
-  Building2, Search, Star, Target, Gem, Users2, CheckCircle2, Network,
+  Building2, Search, Star, Target, Gem, Users2, CheckCircle2, Network, ArrowRight,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,7 @@ function MarketReportCard({ article }: { article: FundingArticle }) {
       <div className="flex items-center justify-between mt-auto pt-3 border-t border-border/50">
         <span className="text-[10px] text-muted-foreground">{formatDate(article.created_at)}</span>
         {article.url && (
-          <a href={article.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+          <a href={article.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline min-h-[40px] px-2 -mr-2">
             Read more <ExternalLink className="h-3 w-3" />
           </a>
         )}
@@ -146,6 +147,7 @@ export default function MarketIntelligencePage() {
   });
 
   const reports = Array.isArray(reportsData?.articles) ? reportsData.articles : [];
+  const [reportLimit, setReportLimit] = useState(20);
 
   // ── Similar Companies ──────────────────────────────────────────────────────
 
@@ -182,14 +184,24 @@ export default function MarketIntelligencePage() {
           </p>
         </div>
         <Link to="/market-intelligence/graph"
-          className="inline-flex items-center justify-center gap-2 rounded-md border px-4 h-10 text-sm font-semibold hover:bg-muted shrink-0">
+          className="hidden md:inline-flex items-center justify-center gap-2 rounded-md border px-4 h-10 text-sm font-semibold hover:bg-muted shrink-0">
           <Network className="h-4 w-4" /> Investor graph
+        </Link>
+      </div>
+
+      {/* Phones: lead with "who fits me", the graph is a power-user tool */}
+      <div className="md:hidden grid grid-cols-[1fr_auto] gap-2">
+        <Link to="/investor-agent" className="flex items-center justify-between gap-2 rounded-[8px] border-2 border-primary/30 bg-primary/5 px-4 min-h-[52px] text-sm font-semibold">
+          Find the investors who fit you <ArrowRight className="h-4 w-4 text-primary shrink-0" />
+        </Link>
+        <Link to="/market-intelligence/graph" aria-label="Investor graph" className="flex items-center justify-center rounded-[8px] border px-4 min-h-[52px]">
+          <Network className="h-5 w-5" />
         </Link>
       </div>
 
       {/* ── View tabs ────────────────────────────────────────────────────── */}
       <Tabs value={activeView} onValueChange={setActiveView}>
-        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start mobile-scroll-x touch-pan-x scrollbar-none flex">
+        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start mobile-scroll-x touch-pan-x scrollbar-none flex scroll-fade-x">
           {VIEWS.map((v) => (
             <TabsTrigger key={v.value} value={v.value} className="px-3.5 sm:px-4 gap-1.5 shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs sm:text-sm">
               <v.icon className="h-3.5 w-3.5" /> {v.label}
@@ -241,9 +253,14 @@ export default function MarketIntelligencePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {reports.map((a) => (
+              {reports.slice(0, reportLimit).map((a) => (
                 <MarketReportCard key={a.id} article={a} />
               ))}
+              {reports.length > reportLimit && (
+                <Button variant="outline" className="h-11 md:col-span-2 lg:col-span-3" onClick={() => setReportLimit((n) => n + 20)} data-testid="reports-more">
+                  Show 20 more ({reports.length - reportLimit} left)
+                </Button>
+              )}
             </div>
           )}
         </TabsContent>

@@ -6,9 +6,7 @@
 
 import { useState } from "react";
 
-const WA_NUMBER = (import.meta.env.VITE_WHATSAPP_NUMBER as string) || "1234567890";
-const WA_CLEAN  = WA_NUMBER.replace(/\D/g, "");
-const WA_LINK   = `https://wa.me/${WA_CLEAN}?text=Hi%20VenturePrep!%20I%20need%20help%20getting%20investor-ready.`;
+import { HUMAN_LINK as WA_LINK, HUMAN_LABEL } from "@/lib/contact";
 
 export function WhatsAppButton() {
   const [hovered, setHovered] = useState(false);
@@ -18,10 +16,10 @@ export function WhatsAppButton() {
       href={WA_LINK}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Chat with VenturePrep on WhatsApp"
+      aria-label={HUMAN_LABEL}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="vp-floating fixed bottom-20 sm:bottom-6 right-16 sm:right-[5.5rem] w-11 h-11 sm:w-[3.25rem] sm:h-[3.25rem] z-[97] flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md"
+      className="vp-floating fixed bottom-6 right-[5.5rem] w-[3.25rem] h-[3.25rem] z-[97] hidden md:flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md"
       style={{
         background:   "#25D366",
         boxShadow:    "0 6px 24px rgba(37,211,102,0.4), 0 0 0 2px rgba(37,211,102,0.12)",

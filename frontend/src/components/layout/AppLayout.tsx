@@ -19,6 +19,7 @@ import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
 import { LayoutOnboarding } from "@/components/onboarding/LayoutOnboarding";
 import { FeatureGate } from "@/components/onboarding/FeatureGate";
+import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
@@ -595,7 +596,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <div className="flex items-center gap-2 sm:gap-4 min-w-0">
                 {layout === "sidebar" && user && <SidebarTrigger className="h-9 w-9 bg-secondary/50 rounded-lg hover:bg-accent/10 hover:text-accent shrink-0" />}
-                <Link to="/dashboard" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0", layout === "sidebar" ? "md:hidden" : "")}>
+                <Link to="/dashboard" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0 min-h-[40px]", layout === "sidebar" ? "md:hidden" : "")}>
                   <VenturePrepLogo size="md" />
                 </Link>
               </div>
@@ -606,7 +607,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {user && ["founder", "investor", "admin"].includes(user.role) && (
                   <button
                     onClick={() => useGraphFocus.getState().openExplore()}
-                    className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
+                    className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
                     title="Explore the VenturePrep network"
                     aria-label="Explore the VenturePrep network"
                   >
@@ -618,7 +619,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {/* Tutorials button — re-fires GlobalTour */}
                 <button
                   onClick={handleRestartTour}
-                  className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
+                  className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
                   title="Replay platform walkthrough"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
@@ -628,7 +629,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {/* Theme toggle — cycles all 5 themes */}
                 <button
                   onClick={toggleTheme}
-                  className="h-9 px-2 sm:px-3 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
+                  className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
                   title={`Theme: ${THEME_LABELS[theme]} — click to cycle`}
                 >
                   {theme === "light" ? <Sun className="h-3.5 w-3.5" />
@@ -651,29 +652,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 </button>
 
                 <button
-                  onClick={handleLogout}
-                  className="h-9 w-9 rounded-[8px] flex items-center justify-center text-xs font-bold border border-border bg-secondary/30 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all md:hidden shrink-0"
+                  onClick={() => navigate("/account/settings")}
+                  aria-label="Your account"
+                  className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold border border-border bg-secondary/30 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all md:hidden shrink-0"
                 >
                   {user?.full_name?.[0]?.toUpperCase() || "U"}
                 </button>
               </div>
             </header>
 
-            {/* ── Context Status Bar (Founder Only) ── */}
-            {user?.role === "founder" && location.pathname !== "/project" && (
-              <div className="px-3 sm:px-4 md:px-6 pt-3">
-                <div className="flex items-center gap-2 md:gap-3 px-3 py-2 rounded-[8px] bg-accent/5 border border-accent/10 group cursor-pointer hover:bg-accent/10 transition-all overflow-hidden" onClick={() => navigate("/project")}>
-                   <Database className="h-3.5 w-3.5 text-accent animate-pulse shrink-0" />
-                   <span className="text-[10px] font-black uppercase tracking-widest text-accent/80 shrink-0 hidden sm:block">Context Active</span>
-                   <div className="h-1 w-1 rounded-full bg-accent/40 hidden sm:block" />
-                   <span className="text-[10px] sm:text-xs font-medium text-muted-foreground truncate">Agents grounded in your Vault identity.</span>
-                   <ChevronRight className="h-3 w-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hidden sm:block" />
-                </div>
-              </div>
-            )}
-
             {/* ── SECTION: Page Content & Pill Nav Render ─────────────────────── */}
-            <main className={cn("flex-1 overflow-x-hidden relative z-10 w-full min-w-0", layout === "pill" ? "pb-28 sm:pb-32" : "pb-12")}>
+            <main className={cn("flex-1 overflow-x-hidden relative z-10 w-full min-w-0 pb-[calc(88px+env(safe-area-inset-bottom,0px))]", layout === "pill" ? "md:pb-32" : "md:pb-12")}>
               <div className="px-3 sm:px-4 md:px-8 py-3 sm:py-4 md:py-6 relative max-w-full">
                  {children}
               </div>
@@ -681,7 +670,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
             {/* ── Pill Layout ── */}
             {layout === "pill" && user && (
-              <div className="pill-nav-wrap fixed bottom-2 sm:bottom-4 left-0 right-0 z-50 flex justify-center px-2 sm:px-3 pointer-events-none" style={{ bottom: "max(12px, env(safe-area-inset-bottom, 12px))" }}>
+              <div className="pill-nav-wrap fixed bottom-2 sm:bottom-4 left-0 right-0 z-50 hidden md:flex justify-center px-2 sm:px-3 pointer-events-none" style={{ bottom: "max(12px, env(safe-area-inset-bottom, 12px))" }}>
                 {navCollapsed ? (
                   <button
                     onClick={() => setNavCollapsed(false)}
@@ -741,8 +730,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </SidebarProvider>
 
       {/* ── SECTION: Modal Renders (LayoutOnboarding, GlobalTour) */}
+      {user && (
+        <MobileTabBar
+          role={user.role}
+          nav={allNav}
+          agents={agents}
+          themeLabel={THEME_LABELS[theme]}
+          onToggleTheme={toggleTheme}
+          onTour={handleRestartTour}
+          onLogout={handleLogout}
+        />
+      )}
       <WhatsAppButton />
-      <VentureChat />
+      <VentureChat aboveTabBar={!!user} />
       <GlobalTour />
 
       

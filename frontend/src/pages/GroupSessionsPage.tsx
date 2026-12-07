@@ -124,10 +124,10 @@ function EventCard({ ev }: { ev: EventRow }) {
         )}
 
         <div className="mt-auto pt-3 border-t border-border/60 flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-8 text-xs gap-1" asChild>
+          <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs gap-1" asChild>
             <a href={calendarLink(ev)} target="_blank" rel="noreferrer"><CalendarPlus className="h-3.5 w-3.5" /> Add to calendar</a>
           </Button>
-          <Button size="sm" className="h-8 text-xs gap-1 ml-auto" asChild>
+          <Button size="sm" className="h-10 sm:h-8 text-xs gap-1 ml-auto" asChild>
             <a href={ev.link} target="_blank" rel="noreferrer">{ev.source_platform === "sme" ? "Event website" : `Register${ev.source_platform && SOURCE[ev.source_platform] ? ` on ${SOURCE[ev.source_platform]}` : ""}`} <ChevronRight className="h-3.5 w-3.5" /></a>
           </Button>
         </div>
@@ -161,17 +161,22 @@ export default function GroupSessionsPage() {
     });
   }, [events, who, when, where, search]);
 
+  // 20 at a time; reset when the filters change.
+  const [limit, setLimit] = useState(20);
+  const filterKey = `${who}|${when}|${where}|${search}`;
+  const [lastKey, setLastKey] = useState(filterKey);
+  if (lastKey !== filterKey) { setLastKey(filterKey); setLimit(20); }
   const byMonth = useMemo(() => {
     const groups = new Map<string, EventRow[]>();
-    for (const ev of shown) {
+    for (const ev of shown.slice(0, limit)) {
       const k = monthLabel(ev.event_date!);
       groups.set(k, [...(groups.get(k) ?? []), ev]);
     }
     return [...groups.entries()];
-  }, [shown]);
+  }, [shown, limit]);
 
   const Pill = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) => (
-    <button onClick={onClick} className={cn("px-3 py-1.5 rounded-full text-xs font-medium border transition-colors flex items-center gap-1",
+    <button onClick={onClick} className={cn("px-3.5 min-h-[40px] md:min-h-0 md:py-1.5 rounded-full text-xs font-medium border transition-colors flex items-center gap-1 shrink-0 whitespace-nowrap",
       active ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:text-foreground")}>{children}</button>
   );
 
@@ -186,7 +191,7 @@ export default function GroupSessionsPage() {
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center gap-3">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex md:flex-wrap gap-1.5 overflow-x-auto md:overflow-visible scrollbar-none scroll-fade-x -mx-3 px-3 md:mx-0 md:px-0 pb-1 md:pb-0">
           <Pill active={who === "all"} onClick={() => setWho("all")}>Everyone</Pill>
           <Pill active={who === "founders"} onClick={() => setWho("founders")}><Rocket className="h-3 w-3" /> Founders</Pill>
           <Pill active={who === "developers"} onClick={() => setWho("developers")}><Code2 className="h-3 w-3" /> Developers</Pill>
@@ -202,7 +207,7 @@ export default function GroupSessionsPage() {
         </div>
         <div className="relative md:ml-auto md:w-64">
           <Search className="h-4 w-4 absolute left-2.5 top-2.5 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search events" className="pl-8 h-9" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search events" className="pl-8 h-11 md:h-9" />
         </div>
       </div>
 
@@ -216,12 +221,21 @@ export default function GroupSessionsPage() {
           <p className="text-sm text-muted-foreground">{events.length ? "Try another filter or search." : "New events are added every morning."}</p>
         </Card>
       ) : (
-        byMonth.map(([month, list]) => (
-          <section key={month} className="space-y-3">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{month} <span className="font-normal">· {list.length}</span></h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">{list.map((ev) => <EventCard key={ev.id} ev={ev} />)}</div>
-          </section>
-        ))
+        <>
+          {byMonth.map(([month, list]) => (
+            <section key={month} className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{month}</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">{list.map((ev) => <EventCard key={ev.id} ev={ev} />)}</div>
+            </section>
+          ))}
+          {shown.length > limit && (
+            <div className="flex justify-center">
+              <Button variant="outline" className="h-11 px-6" onClick={() => setLimit((n) => n + 20)} data-testid="events-more">
+                Show more <span className="text-muted-foreground ml-1">({shown.length - limit} left)</span>
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

@@ -24,14 +24,12 @@ const HEIGHT_CLASSES = {
 };
 
 export function VenturePrepLogo({ size = "md", className = "" }: Props) {
-  const heightClass = HEIGHT_CLASSES[size];
-
+  const cls = cn("w-auto object-contain select-none shrink-0", HEIGHT_CLASSES[size], className);
+  // Cropped to the mark (no empty margin); the dark-theme copy has light lettering.
   return (
-    <img
-      src="/ventureprep-logo.png"
-      alt="VenturePrep"
-      aria-label="VenturePrep"
-      className={cn("w-auto object-contain select-none shrink-0", heightClass, className)}
-    />
+    <>
+      <img src="/ventureprep-logo.png" alt="VenturePrep" width={343} height={212} className={cn(cls, "dark:hidden")} />
+      <img src="/ventureprep-logo-dark.png" alt="VenturePrep" width={343} height={212} className={cn(cls, "hidden dark:block")} />
+    </>
   );
 }

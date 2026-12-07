@@ -321,3 +321,18 @@ table td {
 body:has([role="dialog"][data-state="open"]) .vp-floating {
   display: none;
 }
+
+/* ── Floating Vee: above the phone tab bar, bottom-right on larger screens ── */
+.vee-fab, .vee-panel { bottom: var(--vee-bottom); }
+@media (min-width: 640px) {
+  .vee-fab { bottom: 1.5rem; }
+  .vee-panel { bottom: 5.5rem; }
+}
+
+/* Horizontally scrolling tab rows: fade the right edge so it's clear there's more. */
+@media (max-width: 767px) {
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+}

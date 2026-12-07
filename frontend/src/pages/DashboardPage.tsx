@@ -17,7 +17,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { VeeGreeting } from "@/components/ui/VeeGreeting";
 import { FeaturePicker, countSelectedFeatures } from "@/components/onboarding/FeaturePicker";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
@@ -196,6 +195,12 @@ export default function DashboardPage() {
   const score      = readiness?.overall ?? 0;
   const dims       = readiness?.dimensions ?? {};
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
+  // One clear next step, in the order that gets a founder investor-ready fastest.
+  const nextStep = reports.length === 0
+    ? { title: "Start with Founder DNA", body: "12 questions, about 6 minutes, free. Every other agent uses it to tailor its feedback to you.", cta: "Start Founder DNA", href: "/agent0" }
+    : score > 0 && score < 60
+      ? { title: "Practise your pitch", body: "Meet an AI investor who pushes back like a real one, then read where you lost them.", cta: "Open the Investor Simulator", href: "/simulation" }
+      : { title: "Find the investors who fit you", body: "Confirm your sector, stage and raise — get the best-fit investors, who to contact and founders who can introduce you.", cta: "Open the Investor Agent", href: "/investor-agent" };
   const activeJobs: any[] = Array.isArray(jobs) ? jobs.filter((j: any) => ["accepted", "in_progress"].includes(j.status)) : [];
   const feedItems: any[]  = articles?.items ?? [];
   const ecosystemFeedItems: any[] = fundingArticles?.items ?? [];
@@ -221,21 +226,13 @@ export default function DashboardPage() {
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/10 pb-4 shrink-0">
         <div>
-          <Badge variant="outline" className="text-accent border-accent/30 bg-accent/5 px-3 py-1 text-[10px] font-bold tracking-widest uppercase mb-2">
-            Founder Intelligence
-          </Badge>
           <h1 className="font-sans text-2xl md:text-3xl lg:text-4xl font-black tracking-tight">
-            Command Centre, <span className="text-accent">{firstName}.</span>
+            Welcome back, <span className="text-accent">{firstName}.</span>
           </h1>
-          <p className="text-muted-foreground text-xs sm:text-sm mt-1">Your readiness diagnostics, agents, and advisor network — in one view.</p>
+          <p className="text-muted-foreground text-xs sm:text-sm mt-1">Your readiness, your next step, and what's happening in your market.</p>
         </div>
         
         <div className="flex flex-col sm:items-end gap-2 shrink-0">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LiveDot />
-            <span>Live sync enabled</span>
-          </div>
-
           <Button
             variant="outline"
             size="sm"
@@ -246,8 +243,8 @@ export default function DashboardPage() {
             <ListChecks className="h-3.5 w-3.5" /> Add Features
           </Button>
 
-          {/* Accelerator Portal Dropdown Selector */}
-          <div className="relative z-40 w-full sm:w-auto" ref={portalRef}>
+          {/* Accelerator Portal Dropdown Selector — only for founders in a cohort */}
+          {myCohortDashboard && <div className="relative z-40 w-full sm:w-auto" ref={portalRef}>
             <button
               onClick={() => setPortalOpen(!portalOpen)}
               className={cn(
@@ -312,9 +309,21 @@ export default function DashboardPage() {
                 )}
               </div>
             )}
-          </div>
+          </div>}
         </div>
       </div>
+
+      {/* ── Next step ─────────────────────────────────────────────────────── */}
+      <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Your next step</p>
+          <p className="text-base sm:text-lg font-bold mt-0.5">{nextStep.title}</p>
+          <p className="text-sm text-muted-foreground">{nextStep.body}</p>
+        </div>
+        <Button className="h-11 gap-1.5 shrink-0 w-full sm:w-auto" onClick={() => navigate(nextStep.href)}>
+          {nextStep.cta} <ArrowRight className="h-4 w-4" />
+        </Button>
+      </Card>
 
       {/* ── Top metric strip ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
@@ -355,43 +364,7 @@ export default function DashboardPage() {
         <div className="col-span-12 lg:col-span-5 space-y-5">
 
           {/* Accelerator Portal Onboarding or Benefits */}
-          {!myCohortDashboard ? (
-            <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full blur-xl -mr-5 -mt-5" />
-              <div className="flex items-center gap-3 mb-4">
-                <div className="h-9 w-9 rounded-[8px] bg-primary/10 flex items-center justify-center">
-                  <Shield className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold">Link Accelerator Program</p>
-                  <p className="text-[11px] text-muted-foreground">Unlock credits, directories, and classes</p>
-                </div>
-              </div>
-              
-              <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
-                If your startup is part of a partner incubator, VC, or accelerator, paste your cryptographic invite token below to link your account.
-              </p>
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Enter invite token..."
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  className="flex-1 bg-secondary/80 border border-border/80 rounded-[8px] px-3 py-1.5 text-xs focus:outline-none focus:border-primary placeholder:text-muted-foreground/50 text-foreground"
-                  disabled={redeeming}
-                />
-                <Button
-                  size="sm"
-                  className="bg-primary hover:bg-primary/90 text-white shrink-0 text-xs font-bold"
-                  onClick={handleRedeemInvite}
-                  disabled={redeeming}
-                >
-                  {redeeming ? <Loader2 className="h-3 w-3 animate-spin" /> : "Link"}
-                </Button>
-              </div>
-            </Card>
-          ) : (
+          {myCohortDashboard && (
             <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/[0.02] to-transparent space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -489,8 +462,8 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {/* Agent cards (like bureau cards in reference) */}
-          <Card className="p-5">
+          {/* Agent cards — on phones the Agents tab does this */}
+          <Card className="p-5 hidden md:block">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-bold">Agent Suite</p>
@@ -840,7 +813,7 @@ export default function DashboardPage() {
           )}
 
           {/* Signal Monitor (Thread Radar equivalent) */}
-          <Card className="p-5">
+          <Card className="p-5 hidden md:block">
             <div className="flex items-center justify-between mb-4">
               <p className="text-sm font-bold">Signal Monitor</p>
               <div className="flex items-center gap-1.5">
@@ -871,8 +844,8 @@ export default function DashboardPage() {
             <p className="text-[10px] text-muted-foreground mt-3 text-center">Monitoring 5 signal sources</p>
           </Card>
 
-          {/* Quick Tools */}
-          <Card className="p-5">
+          {/* Quick Tools — the bottom bar covers these on phones */}
+          <Card className="p-5 hidden md:block">
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Quick Access</p>
             <div className="grid grid-cols-3 gap-2">
               {QUICK_TOOLS.map(t => (
@@ -953,7 +926,7 @@ export default function DashboardPage() {
 
           {/* Insights feed snippet */}
           {feedItems.length > 0 && (
-            <Card className="p-5">
+            <Card className="p-5 hidden md:block">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-bold">Insights</p>
                 <button onClick={() => navigate("/insights")} className="text-[11px] text-accent hover:underline">See all →</button>
@@ -974,14 +947,6 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
-      {/* ── Personalization: Vee ─────────────────────────────────────────── */}
-      <VeeGreeting
-        message={score > 0
-          ? `Great to see you, ${firstName}. Your readiness score is ${score}/100 — let's push that higher today.`
-          : `Hi ${firstName}! I'm Vee. Start by running your Founder DNA diagnostic so we can build your roadmap.`
-        }
-      />
-
       {/* ── Add Features (reopens the onboarding feature picker) ──────────── */}
       <ResponsiveModal
         open={featuresOpen}

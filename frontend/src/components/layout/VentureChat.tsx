@@ -18,12 +18,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { askVee, loadLatestVeeConversation, veeGuestAnswer, VeeError, VEE_GUEST_CHIPS } from "@/lib/vee";
+import { HUMAN_LINK } from "@/lib/contact";
 
 // ── SECTION: Constants ───────────────────────────────────────────────────────
-const WA_NUMBER = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.replace(/\D/g, "") || "";
-const WA_LINK = WA_NUMBER
-  ? `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent("Hi VenturePrep! I need help getting investor-ready.")}`
-  : null;
+const WA_LINK: string | null = HUMAN_LINK;
 const LEGACY_MEMORY_KEYS = ["vp_cf_mem", "vp_chat_session_id"]; // old shared-browser history — removed on load
 const NUDGE_KEY = "vp_vee_nudged";
 
@@ -63,7 +61,8 @@ interface Message {
   signInPrompt?: boolean;
 }
 
-export function VentureChat() {
+/** `aboveTabBar`: inside the signed-in app, where phones have the bottom tab bar. */
+export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } = {}) {
   const { isAuthenticated, isLoading: authLoading, user } = useAuthStore();
   const userId = user?.id ?? null;
   const location = useLocation();
@@ -74,6 +73,28 @@ export function VentureChat() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [pulsing, setPulsing] = useState(false);
+  // Phones: tuck the button away while the founder types in a page field or scrolls down,
+  // so it never sits on top of what they're working on. Back as soon as they scroll up.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    const phone = () => window.matchMedia("(max-width: 767px)").matches;
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) < 8) return;
+      setTucked(phone() && y > lastY && y > 120);
+      lastY = y;
+    };
+    const isField = (t: EventTarget | null) => t instanceof HTMLElement && !t.closest("[data-vee-panel]")
+      && (t.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select") || t.isContentEditable);
+    const onFocusIn = (e: FocusEvent) => { if (phone() && isField(e.target)) setTucked(true); };
+    const onFocusOut = (e: FocusEvent) => { if (isField(e.target)) setTucked(false); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => { window.removeEventListener("scroll", onScroll); document.removeEventListener("focusin", onFocusIn); document.removeEventListener("focusout", onFocusOut); };
+  }, []);
+  const phoneBottom = aboveTabBar ? "calc(76px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))";
   const [sessionEnded, setSessionEnded] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -210,8 +231,9 @@ export function VentureChat() {
             transition={{ duration: 0.18, ease: "easeOut" }}
             role="dialog"
             aria-label="Chat with Vee"
-            className="vp-floating fixed bottom-[6rem] sm:bottom-[5.5rem] right-2 sm:right-6 z-[100] w-[calc(100vw-16px)] sm:w-[370px] max-w-[370px] flex flex-col rounded-[8px] overflow-hidden bg-card border border-border/40"
-            style={{ maxHeight: "min(540px, calc(100dvh - 120px))" }}
+            data-vee-panel
+            className="vp-floating vee-panel fixed right-2 sm:right-6 z-[100] w-[calc(100vw-16px)] sm:w-[370px] max-w-[370px] flex flex-col rounded-[8px] overflow-hidden bg-card border border-border/40"
+            style={{ ["--vee-bottom" as string]: `calc(${phoneBottom} + 56px)`, maxHeight: `min(540px, calc(100dvh - ${aboveTabBar ? 150 : 90}px))` }}
           >
             {/* Header */}
             <div className="px-4 py-3.5 border-b border-border/40 flex items-center gap-3 bg-card shrink-0">
@@ -358,10 +380,13 @@ export function VentureChat() {
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Close chat with Vee" : "Open chat with Vee"}
         className={cn(
-          "vp-floating fixed bottom-20 sm:bottom-6 right-3 sm:right-10 w-11 h-11 sm:w-[3.25rem] sm:h-[3.25rem] z-[98] flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95",
+          "vp-floating vee-fab fixed right-3 sm:right-10 w-12 h-12 sm:w-[3.25rem] sm:h-[3.25rem] z-[98] flex items-center justify-center rounded-full transition-all duration-200 hover:scale-105 active:scale-95",
           pulsing && !open ? "animate-pulse" : "",
+          tucked && !open ? "translate-y-24 opacity-0 pointer-events-none" : "",
         )}
+        data-testid="vee-fab"
         style={{
+          ["--vee-bottom" as string]: phoneBottom,
           background: "#0055FF",
           boxShadow: pulsing && !open ? "0 0 0 8px rgba(0,85,255,0.15), 0 6px 24px rgba(0,85,255,0.5)" : "0 6px 24px rgba(0,85,255,0.4)",
         }}

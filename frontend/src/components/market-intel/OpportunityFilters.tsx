@@ -34,7 +34,7 @@ export function OpportunityFilters({ filters, onChange, countries, sectors }: Op
       <select
         value={filters.country}
         onChange={(e) => onChange({ ...filters, country: e.target.value })}
-        className="text-sm px-3 py-1.5 rounded-md border bg-background"
+        className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background"
       >
         <option value="">All Countries</option>
         {countries.map((c) => (
@@ -45,7 +45,7 @@ export function OpportunityFilters({ filters, onChange, countries, sectors }: Op
       <select
         value={filters.sector}
         onChange={(e) => onChange({ ...filters, sector: e.target.value })}
-        className="text-sm px-3 py-1.5 rounded-md border bg-background"
+        className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background"
       >
         <option value="">All Sectors</option>
         {sectors.map((s) => (

@@ -40,7 +40,22 @@ const TOUR_DONE_KEY = "vp_platform_tour_done";
 // gets a step for it, using the registry's own label/description as copy.
 // enabledFeatures == null (not yet resolved) fails OPEN, same as nav filtering.
 
+/** Phones: the bottom tab bar instead of the desktop nav (hidden there). */
+function phoneTourSteps(): Step[] {
+  const step = (target: string, title: string, content: string): Step => ({ target, placement: "top", disableBeacon: true, title, content, spotlightClicks: false });
+  return [
+    { target: "body", placement: "center", disableBeacon: true, title: "Welcome to VenturePrep", content: "Everything you need is in the bar at the bottom of your screen. A quick look — under a minute." },
+    step("[data-tour='m-tab-home']", "Home", "Your readiness score and the one thing to do next."),
+    step("[data-tour='m-tab-agents']", "AI agents", "Deck Doctor, the Investor Simulator, the Deal Room, Founder DNA and the Investor Agent. Founder DNA is free — start there."),
+    step("[data-tour='m-tab-funding']", "Funding", "Grants, accelerators and investor calls with real deadlines, checked daily."),
+    step("[data-tour='m-tab-investors']", "Investors", "Who is actually investing in your sector and country."),
+    step("[data-tour='m-tab-more']", "More", "Your Vault, advisors, packages, theme and a human on WhatsApp."),
+    { target: "body", placement: "center", disableBeacon: true, title: "You're set", content: "Open Agents → Founder DNA to begin. It takes about six minutes." },
+  ];
+}
+
 function buildTourSteps(enabledFeatures: string[] | null | undefined): Step[] {
+  if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) return phoneTourSteps();
   const isEnabled = (key: string) => enabledFeatures == null || enabledFeatures.includes(key);
   const navFeatures = FEATURE_REGISTRY.filter((f) => f.group === "nav" && f.key !== "dashboard");
   const hasAgents = enabledFeatures == null || FEATURE_REGISTRY.some((f) => f.group === "agents" && enabledFeatures.includes(f.key));
