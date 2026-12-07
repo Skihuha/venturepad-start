@@ -82,8 +82,8 @@ redirect; delete a line there to bring one back.
 ```bash
 cd frontend && npx tsc --noEmit -p tsconfig.app.json     # must be clean (CI blocks on it)
 cd frontend && npx vite build
-cd supabase/functions && deno test --allow-all --no-check _shared/
-cd supabase/functions && for f in */index.ts; do deno check "$f"; done
+cd supabase/functions && deno test --allow-all --no-check --node-modules-dir=none _shared/
+cd supabase/functions && for f in */index.ts; do deno check --node-modules-dir=none "$f"; done
 ```
 
 Vitest (frontend unit tests) needs the pinned runner, as in CI:

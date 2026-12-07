@@ -35,9 +35,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Unit tests
-        run: deno test --allow-all --no-check _shared/
+        run: deno test --allow-all --no-check --node-modules-dir=none _shared/
       - name: Type check every function
-        run: for f in */index.ts; do echo "check $f"; deno check "$f"; done
+        run: for f in */index.ts; do echo "check $f"; deno check --node-modules-dir=none "$f"; done
 
   deploy:
     needs: test
