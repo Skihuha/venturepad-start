@@ -15,6 +15,7 @@ export const PARKED: Record<string, { feature?: string; redirect: string; why: s
   "/deck/architect":{ redirect: "/deck/review", why: "Deck Maker" },
   "/runway":        { redirect: "/term-sheet?mode=tools&tab=runway", why: "calculators live inside the Deal Room" },
   "/dilution":      { redirect: "/term-sheet?mode=tools&tab=dilution", why: "calculators live inside the Deal Room" },
+  "/referrals":    { redirect: "/dashboard", why: "referral credits were never used; needs a server-side rewrite before it returns" },
   "/toolbox":       { feature: "toolbox", redirect: "/term-sheet?mode=tools", why: "calculators live inside the Deal Room" },
 };
 

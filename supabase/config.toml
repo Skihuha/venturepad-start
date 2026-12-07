@@ -58,3 +58,6 @@ verify_jwt = false
 
 [functions.whatsapp-digest]
 verify_jwt = false
+
+[functions.account-delete]
+verify_jwt = false

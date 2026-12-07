@@ -2,6 +2,7 @@
 // Endpoints served directly from the Lovable Cloud database instead of the
 // Python API. apiClient checks here first; unmatched paths fall through.
 import { supabase } from "@/lib/supabase";
+import { functionRegionHeaders } from "@/lib/backend-config";
 import { characterName, fundDescriptor } from "@/lib/persona-character";
 import { AGENT0_LEVELS_BY_STAGE } from "@/lib/agent0-data";
 import { askVee, veeGuestAnswer } from "@/lib/vee";
@@ -363,6 +364,11 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/admin\/deals\/?$/, adminDeals],
   ["POST", /^\/admin\/deals\/([^/]+)\/review\/?$/, adminReviewDeal],
   ["GET", /^\/admin\/error-logs\/?$/, adminErrorLogs],
+  ["PATCH", /^\/admin\/error-logs\/([^/]+)\/resolve\/?$/, adminResolveErrorLog],
+  ["GET", /^\/dashboard\/readiness\/?$/, dashboardReadiness],
+  ["GET", /^\/dashboard\/progress\/?$/, dashboardProgress],
+  ["GET", /^\/agent0\/my-reports\/?$/, agent0MyReports],
+  ["DELETE", /^\/account\/delete\/?$/, accountDelete],
   ["GET", /^\/admin\/engines\/?$/, adminEngines],
   ["GET", /^\/admin\/audit\/?$/, adminAudit],
   ["GET", /^\/admin\/investors\/?$/, adminInvestorsList],
@@ -459,7 +465,7 @@ const PYTHON_ADVISOR_PANEL = [
 export function matchCloudRoute(method: string, path: string, params?: Params, body?: unknown): (() => Promise<unknown>) | null {
   const url = new URL(path, "http://x");
   // (the persona list is plain data, served from the database: see simulationPersonas)
-  if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname) && !(method === "GET" && /^\/simulation\/personas\/?$/.test(url.pathname))) return null;
+  if (AGENTS_ON_PYTHON && PYTHON_AGENT_PATHS.test(url.pathname) && !(method === "GET" && /^\/(simulation\/personas|agent0\/my-reports)\/?$/.test(url.pathname))) return null;
   if (AGENTS_ON_PYTHON && PYTHON_ADVISOR_PANEL.some(([v, re]) => v === method && re.test(url.pathname))) return null;
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, String(v)));
   for (const [verb, re, handler] of ROUTES) {
@@ -2049,6 +2055,125 @@ async function adminReviewDeal({ m, body }: Ctx) {
   fail(error);
   if (!data) throw { detail: "Deal not found, or you are not an admin.", status_code: 404 };
   return data;
+}
+
+// ── Dashboard: readiness, module progress, DNA history ─────────────────────
+// Built from what each agent stores in Supabase: the latest Founder DNA report
+// (agent0_reports.report_data.readiness_score), the latest finished Deck Doctor
+// review (deck_reviews.health) and the latest finished simulation
+// (simulation_sessions.overall_score). Weights: DNA 30, deck 35, simulator 35.
+// A part not done yet counts 0; there are no free base points.
+const READINESS_PARTS = [
+  { key: "dna", label: "Founder DNA", max: 30, todo: "Take the Founder DNA test" },
+  { key: "deck", label: "Deck Doctor", max: 35, todo: "Get your deck reviewed" },
+  { key: "simulator", label: "Investor Simulator", max: 35, todo: "Finish a practice pitch" },
+] as const;
+
+async function latestDna(uid: string) {
+  const { data } = await supabase.from("agent0_sessions")
+    .select("id, status, created_at, agent0_reports(archetype, report_data, created_at)")
+    .eq("user_id", uid).order("created_at", { ascending: false }).limit(10);
+  return (data ?? []).filter((s: any) => {
+    const r = Array.isArray(s.agent0_reports) ? s.agent0_reports[0] : s.agent0_reports;
+    return r?.archetype && !/^(Generating|Processing)/.test(r.archetype);
+  }).map((s: any) => {
+    const r = Array.isArray(s.agent0_reports) ? s.agent0_reports[0] : s.agent0_reports;
+    const d = r.report_data || {};
+    const rs = Number(d.readiness_score);
+    return {
+      session_id: s.id, archetype: r.archetype, archetype_tag: d.archetype_tag ?? null,
+      readiness_score: Number.isFinite(rs) ? rs : null, created_at: s.created_at,
+      dimension_scores: d.dimension_scores ?? null,
+    };
+  });
+}
+
+async function latestDeck(uid: string) {
+  const { data } = await supabase.from("deck_reviews").select("health, created_at")
+    .eq("user_id", uid).eq("status", "done").not("health", "is", null)
+    .order("created_at", { ascending: false }).limit(1);
+  return data?.[0] ?? null;
+}
+
+async function latestSims(uid: string) {
+  const { data: fp } = await supabase.from("founder_profiles").select("id").eq("user_id", uid).maybeSingle();
+  let q = supabase.from("simulation_sessions").select("status, overall_score, created_at");
+  q = fp?.id ? q.or(`user_id.eq.${uid},founder_id.eq.${fp.id}`) : q.eq("user_id", uid);
+  const { data } = await q.order("created_at", { ascending: false }).limit(20);
+  return data ?? [];
+}
+
+async function dashboardReadiness() {
+  const uid = await requireUserId();
+  const [dna, deck, sims] = await Promise.all([latestDna(uid), latestDeck(uid), latestSims(uid)]);
+  const sim = sims.find((s: any) => s.status === "completed" && s.overall_score != null);
+  const raw: Record<string, number | null> = {
+    dna: dna[0]?.readiness_score ?? null,
+    deck: deck?.health ?? null,
+    simulator: sim ? Number(sim.overall_score) : null,
+  };
+  let overall = 0;
+  const breakdown: string[] = [];
+  for (const p of READINESS_PARTS) {
+    const v = raw[p.key];
+    if (v == null) { breakdown.push(`${p.label}: Not started (${p.todo} to earn up to ${p.max} pts)`); continue; }
+    const pts = Math.round(p.max * Math.max(0, Math.min(100, v)) / 10) / 10;
+    overall += pts;
+    breakdown.push(`${p.label}: Completed (${pts} pts / ${p.max} max)`);
+  }
+  overall = Math.round(overall * 10) / 10;
+  const tier = overall > 90 ? "ready" : overall > 75 ? "high" : overall > 50 ? "mid" : "low";
+  const dimensions = Object.fromEntries(Object.entries(raw).filter(([, v]) => v != null)) as Record<string, number>;
+  // Keep the stored copy in step (the advisors list sorts on it).
+  supabase.from("founder_profiles").update({ readiness_score: overall }).eq("user_id", uid).then(() => {});
+  return {
+    overall, tier, breakdown, dimensions,
+    deck_score: raw.deck ?? 0, simulation_score: raw.simulator ?? 0, voice_score: 0, video_score: 0,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function dashboardProgress() {
+  const uid = await requireUserId();
+  const [dna, deck, sims] = await Promise.all([latestDna(uid), latestDeck(uid), latestSims(uid)]);
+  const sim = sims[0];
+  const simDone = sims.some((s: any) => s.status === "completed");
+  return [
+    { module: "agent0", label: "Founder DNA", icon: "bot", progress: dna.length ? 100 : 0,
+      status: dna.length ? "completed" : "not_started", last_activity: dna[0]?.created_at ?? null,
+      cta_label: dna.length ? "View Report" : "Start Assessment", cta_url: "/agent0" },
+    { module: "deck_studio", label: "Deck Doctor", icon: "presentation", progress: deck ? 100 : 0,
+      status: deck ? "completed" : "not_started", last_activity: deck?.created_at ?? null,
+      cta_label: deck ? "Review again" : "Upload Deck", cta_url: "/deck/review" },
+    { module: "simulation", label: "Investor Simulation", icon: "users", progress: simDone ? 100 : sim ? 30 : 0,
+      status: simDone ? "completed" : sim ? "in_progress" : "not_started", last_activity: sim?.created_at ?? null,
+      cta_label: "Start Simulation", cta_url: "/simulation" },
+  ];
+}
+
+async function agent0MyReports() {
+  const uid = await requireUserId();
+  return (await latestDna(uid)).slice(0, 3);
+}
+
+// ── Account deletion (Edge Function: needs the service role) ───────────────
+async function accountDelete() {
+  await requireUserId();
+  const { data, error } = await supabase.functions.invoke("account-delete", {
+    headers: functionRegionHeaders(), body: { confirm: "DELETE" },
+  });
+  if (error) {
+    let detail = "Could not delete your account. Please try again.";
+    try { detail = (await (error as any).context?.json())?.error || detail; } catch { /* keep default */ }
+    throw { detail, status_code: 500 };
+  }
+  return data;
+}
+
+async function adminResolveErrorLog({ m }: Ctx) {
+  const { error } = await supabase.from("error_logs").update({ resolved: true }).eq("id", m[1]);
+  fail(error);
+  return { ok: true };
 }
 
 async function adminErrorLogs() {

@@ -479,15 +479,6 @@ export default function AuthPage() {
         }
       } else {
         if (authData?.session?.access_token) {
-          const refCode = searchParams.get("ref");
-          if (refCode) {
-            fetch(`${pythonApiBase}/referrals/apply`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: `Bearer ${authData.session.access_token}` },
-              body: JSON.stringify({ code: refCode }),
-            }).catch(() => {});
-          }
-
           await completeLogin(authData);
         } else {
           toast({

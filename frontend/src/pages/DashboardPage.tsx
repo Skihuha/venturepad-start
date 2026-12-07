@@ -59,10 +59,9 @@ const AGENTS = [
 // with no real data behind any of them, silently filled with Math.random()
 // on every render. These 4 are what the assessment actually measures.
 const DIMENSIONS = [
-  { label: "Vision",     key: "vision",     color: "bg-primary" },
-  { label: "Execution",  key: "execution",  color: "bg-violet-500" },
-  { label: "Traction",   key: "traction",   color: "bg-emerald-500" },
-  { label: "Governance", key: "governance", color: "bg-brand-500" },
+  { label: "Founder DNA",        key: "dna",       color: "bg-primary" },
+  { label: "Deck Doctor",        key: "deck",      color: "bg-violet-500" },
+  { label: "Investor Simulator", key: "simulator", color: "bg-emerald-500" },
 ];
 
 const QUICK_TOOLS = [
@@ -495,7 +494,7 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-bold">Founder Signal Radar</p>
-                <p className="text-[11px] text-muted-foreground">4-dimension readiness breakdown</p>
+                <p className="text-[11px] text-muted-foreground">Score from each agent, out of 100</p>
               </div>
               <button onClick={() => navigate("/agent0")} className="text-[11px] text-accent hover:underline underline-offset-2">
                 {Object.keys(dims).length === 0 ? "Run Assessment →" : "Full Report →"}
@@ -509,7 +508,7 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <p className="text-sm font-bold">No assessment yet</p>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Complete Founder DNA to unlock your 4-dimension readiness breakdown</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Complete Founder DNA to unlock your Score from each agent, out of 100</p>
                 </div>
                 <Button size="sm" className="bg-accent text-black hover:bg-accent/90 mt-1" onClick={() => navigate("/agent0")}>
                   Start Assessment

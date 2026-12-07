@@ -194,7 +194,7 @@ function AppRoutes() {
         <Route path="/credits" element={<ProtectedRoute allowedRoles={["founder"]}><CreditsPage /></ProtectedRoute>} />
         <Route path="/project" element={<ProtectedRoute allowedRoles={["founder"]}><ProjectKnowledgePage /></ProtectedRoute>} />
         <Route path="/sessions" element={<ProtectedRoute><GroupSessionsPage /></ProtectedRoute>} />
-        <Route path="/referrals" element={<ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute>} />
+        <Route path="/referrals" element={<MvpGate path="/referrals"><ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute></MvpGate>} />
         <Route path="/insights" element={<ProtectedRoute><AdvisorInsightsPage /></ProtectedRoute>} />
         <Route path="/portal" element={<ProtectedRoute><CohortDashboardPage /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
