@@ -219,7 +219,7 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
       grad.addColorStop(0, hsl(pal.core, 0.95)); grad.addColorStop(0.35, hsl(pal.core, 0.45)); grad.addColorStop(1, hsl(pal.core, 0));
       ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(ox, oy, coreR * 3, 0, Math.PI * 2); ctx.fill();
       if (interactive) {
-        ctx.font = "600 12px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
+        ctx.font = "600 12px 'DM Sans', system-ui, sans-serif"; ctx.textAlign = "center";
         ctx.lineWidth = 3; ctx.strokeStyle = hsl(pal.halo, 0.9); ctx.strokeText("VenturePrep", ox, oy + coreR + 16);
         ctx.fillStyle = hsl(pal.text, 0.95); ctx.fillText("VenturePrep", ox, oy + coreR + 16);
       }
@@ -264,7 +264,7 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
       // explore: labels for big hubs (more as you zoom in) + hovered node
       if (interactive) {
         const minDeg = c.z < 1.5 ? 40 : c.z < 3 ? 15 : c.z < 6 ? 6 : 2;
-        ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.textAlign = "left";
+        ctx.font = "500 11px 'DM Sans', system-ui, sans-serif"; ctx.textAlign = "left";
         let drawn = 0;
         for (let i = 1; i < snapshot.n && drawn < 90; i++) {
           if (snapshot.dg[i] < minDeg && i !== f) continue;
