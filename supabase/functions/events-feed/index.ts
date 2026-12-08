@@ -21,7 +21,7 @@ import {
 } from "../_shared/events-core.ts";
 import { fetchTable, SME_EVENTS_PAGE, smeEvent } from "../_shared/sme-centre.ts";
 
-const UA = "Mozilla/5.0 (compatible; VenturePrepEvents/1.0; +https://venture-prep-start.lovable.app)";
+const UA = "Mozilla/5.0 (compatible; VenturePrepEvents/1.0; +https://ventureprepservices.com)";
 const EB_QUERIES = ["startup", "tech", "technology", "entrepreneurship", "investment", "business", "ai", "fintech", "networking",
   "expo", "exhibition", "trade-show", "sme", "business-networking"];
 const MEETUP_QUERIES = ["startup", "tech", "developer", "AI", "fintech", "founders", "python", "data science", "cloud"];

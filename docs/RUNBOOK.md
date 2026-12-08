@@ -52,6 +52,37 @@ function's side.
 
 ---
 
+## Moving the site to the custom domain (`ventureprepservices.com`)
+
+DNS is at Network Solutions. Only the website records change; leave the MX,
+`mail`/`imap`/`pop`/`smtp`/`autodiscover` records, the SPF TXT and the Resend
+records on `updates.` alone, or email stops.
+
+1. **Lovable → project → Settings → Domains → Connect domain**: add
+   `ventureprepservices.com`, then `www.ventureprepservices.com`. Lovable lists the
+   records it wants (A records for `@` and `www`, and a `_lovable` TXT to prove
+   ownership). Custom domains need a paid Lovable plan.
+2. **Network Solutions → Domains → Manage → DNS (Advanced DNS)**: change the
+   existing `@` and `www` A records (they point at 208.91.197.27, the parking page)
+   to the address Lovable shows; don't leave the old ones next to them. Add the
+   `_lovable` TXT exactly as shown.
+3. Back in Lovable, wait until both show **Active** (minutes to a few hours; the
+   HTTPS certificate is issued by itself). Make `ventureprepservices.com` the
+   **primary** domain so `www` and the `lovable.app` address forward to it.
+4. **Supabase → Authentication → URL Configuration**: Site URL
+   `https://ventureprepservices.com`; add Redirect URLs
+   `https://ventureprepservices.com/**` and `https://www.ventureprepservices.com/**`.
+   Keep the `lovable.app` entries so the Lovable preview still signs in.
+5. **Supabase → Edge Functions → Secrets**: set `SITE_URL` to
+   `https://ventureprepservices.com` (links in emails and data-room shares use it).
+6. **Paystack → Settings → API keys & webhooks**: the webhook points at the
+   Supabase function, so it doesn't change. If a callback URL was set there,
+   change it to the new domain.
+7. Test on a phone: open the site, sign in with an email code and with Google,
+   open a data-room link from an email.
+
+---
+
 ## Rotating `SUPABASE_JWT_SECRET`
 
 When: the secret is suspected compromised, or as routine hygiene.

@@ -243,12 +243,14 @@ import re as _re
 _VERCEL_ORIGIN_REGEX = _re.compile(r"^https://[a-zA-Z0-9-]+\.vercel\.app$")
 # Lovable: published site (venture-prep-start.lovable.app) and its preview URLs.
 _LOVABLE_ORIGIN_REGEX = _re.compile(r"^https://[a-zA-Z0-9-]+\.(lovable\.app|lovableproject\.com)$")
+# The custom domain (ventureprepservices.com, with or without www).
+_SITE_ORIGIN_REGEX = _re.compile(r"^https://(www\.)?ventureprepservices\.com$")
 
 
 def _origin_allowed(origin: str | None) -> bool:
     if not origin:
         return False
-    return origin in ALLOWED_ORIGINS or bool(_VERCEL_ORIGIN_REGEX.match(origin)) or bool(_LOVABLE_ORIGIN_REGEX.match(origin))
+    return origin in ALLOWED_ORIGINS or bool(_VERCEL_ORIGIN_REGEX.match(origin)) or bool(_LOVABLE_ORIGIN_REGEX.match(origin)) or bool(_SITE_ORIGIN_REGEX.match(origin))
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):

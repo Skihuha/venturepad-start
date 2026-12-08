@@ -12,7 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
 
-const UA = "VenturePrepGraphBot/0.1 (+https://venture-prep-start.lovable.app; startup-ecosystem research)";
+const UA = "VenturePrepGraphBot/0.1 (+https://ventureprepservices.com; startup-ecosystem research)";
 const MAX_BYTES = 1_500_000;
 const RUN_BUDGET_MS = 110_000;
 let DIAG: Record<string, unknown>[] = [];

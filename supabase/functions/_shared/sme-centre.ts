@@ -8,7 +8,7 @@ import type { RawEvent } from "./events-core.ts";
 
 export const SME_EVENTS_PAGE = "https://sme-supportcentre.com/trade-events/";
 export const SME_FUNDING_PAGE = "https://sme-supportcentre.com/funding-opportunities/";
-const UA = "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0; +https://venture-prep-start.lovable.app)";
+const UA = "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0; +https://ventureprepservices.com)";
 
 /** The table's JSON data URL, from the page's inline settings. */
 export function tableDataUrl(html: string): string | null {

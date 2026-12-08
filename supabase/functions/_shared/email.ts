@@ -16,7 +16,7 @@ const BRAND_BLACK = "#0A0A0A";
 export const SANDBOX_FROM = "onboarding@resend.dev";
 
 export function siteUrl(): string {
-  return (Deno.env.get("SITE_URL") || "https://venture-prep-start.lovable.app").replace(/\/$/, "");
+  return (Deno.env.get("SITE_URL") || "https://ventureprepservices.com").replace(/\/$/, "");
 }
 
 // The published host answers deep links on a fresh load with "Not Found", so links in
