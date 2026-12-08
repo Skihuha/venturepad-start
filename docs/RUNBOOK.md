@@ -54,6 +54,9 @@ function's side.
 
 ## Moving the site to the custom domain (`ventureprepservices.com`)
 
+*Lovable needs a paid plan for custom domains, so the site is hosted on Vercel
+instead (see "Hosting on Vercel" below). The Lovable steps here are kept for reference.*
+
 DNS is at Network Solutions. Only the website records change; leave the MX,
 `mail`/`imap`/`pop`/`smtp`/`autodiscover` records, the SPF TXT and the Resend
 records on `updates.` alone, or email stops.
@@ -80,6 +83,23 @@ records on `updates.` alone, or email stops.
    change it to the new domain.
 7. Test on a phone: open the site, sign in with an email code and with Google,
    open a data-room link from an email.
+
+---
+
+## Hosting on Vercel
+
+1. vercel.com → **Add New → Project → Import** the GitHub repo. Leave **Root
+   Directory** as the repository root; the root `vercel.json` sets the install,
+   build and output. No environment variables are needed (the Supabase URL and
+   publishable key are in `frontend/src/lib/backend-config.ts`).
+2. Every push to `main` deploys by itself; other branches get preview URLs.
+3. **Domains** (project → Settings → Domains): add `ventureprepservices.com` and
+   `www.ventureprepservices.com`. At Network Solutions, change the existing `@` A
+   record and `www` record to exactly what Vercel shows (replace, don't add
+   alongside 208.91.197.27). Leave the mail records and `updates.` alone.
+4. Once Vercel shows both as valid: Supabase → Authentication → URL Configuration
+   (Site URL `https://ventureprepservices.com`, Redirect URLs for the domain, `www`
+   and `https://*.vercel.app/**`), then set the `SITE_URL` secret.
 
 ---
 

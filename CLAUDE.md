@@ -12,7 +12,7 @@ Founder Vault / data rooms, advisors, and Vee (the AI co-founder chat).
 
 | Part | Where | Deploys how |
 |------|-------|-------------|
-| Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Lovable: after a push to `main`, open the project in Lovable and click **Publish → Update** |
+| Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` (root `vercel.json`: fresh `npm install`, because the root `package-lock.json` was made on Windows and lacks Linux binaries). Lovable's own Publish → Update still works for the `lovable.app` address |
 | Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
 | Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. No live screen uses it (Dec 2026); only parked screens (`lib/mvp.ts`) still call it |
