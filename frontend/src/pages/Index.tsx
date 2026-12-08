@@ -3,7 +3,7 @@
 // open funding calls and upcoming events come from the database, prices from the public
 // price list. No invented users, testimonials, logos or results. Built phone-first and
 // kept light: no 3D scene or chart libraries on this page.
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -16,6 +16,9 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { HUMAN_LINK } from "@/lib/contact";
 import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, loadThisWeek } from "@/lib/this-week";
+
+// three.js is heavy: the moving network loads after the page is up.
+const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas })));
 
 // ── Theme ────────────────────────────────────────────────────────────────────
 const THEMES = ["dark", "light", "solarized"] as const;
@@ -85,7 +88,7 @@ function SectionHead({ kicker, title, sub }: { kicker: string; title: string; su
   return (
     <div className="space-y-3 mb-8 md:mb-12">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{kicker}</p>
-      <h2 className="text-3xl md:text-5xl font-black tracking-tight leading-[1.1]">{title}</h2>
+      <h2 className="font-brand font-normal text-5xl md:text-7xl leading-[1.05]">{title}</h2>
       {sub && <p className="text-muted-foreground md:text-lg max-w-2xl">{sub}</p>}
     </div>
   );
@@ -168,12 +171,16 @@ export default function Index() {
       <section className="relative pt-28 pb-16 md:pt-40 md:pb-24 px-4 md:px-6 overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-0"
           style={{ background: "radial-gradient(60% 50% at 50% 0%, hsl(var(--accent) / 0.16), transparent 70%), radial-gradient(40% 40% at 85% 30%, hsl(var(--primary) / 0.12), transparent 70%)" }} />
+        {/* The moving network: drifts, and pushes away from the mouse or a finger. */}
+        <Suspense fallback={null}>
+          <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 z-0 opacity-45 md:opacity-70" />
+        </Suspense>
         <div className="relative max-w-4xl mx-auto text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5 text-accent" /> Built for founders raising in Africa
           </p>
           <h1 className="mt-6 text-[2.5rem] leading-[1.05] sm:text-6xl md:text-7xl font-black tracking-tight">
-            Walk into the investor meeting <span className="text-accent">already prepared.</span>
+            Walk into the investor meeting <span className="block font-brand font-normal text-accent text-[4rem] sm:text-8xl md:text-[8.5rem] leading-[1] mt-2 pr-3">already prepared.</span>
           </h1>
           <p className="mt-6 text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             Find out what investors will question, fix your deck, practise the hard questions, and pitch the funds that actually back startups like yours.
@@ -323,7 +330,7 @@ export default function Index() {
       <section className="px-4 md:px-6 pb-20">
         <div className="max-w-5xl mx-auto rounded-3xl border border-border/60 p-8 md:p-16 text-center"
           style={{ background: "radial-gradient(80% 80% at 50% 0%, hsl(var(--accent) / 0.14), transparent 70%)" }}>
-          <h2 className="text-3xl md:text-5xl font-black tracking-tight">Find out what an investor will ask you first.</h2>
+          <h2 className="font-brand font-normal text-5xl md:text-7xl leading-[1.05]">Find out what an investor will ask you first.</h2>
           <p className="mt-4 text-muted-foreground md:text-lg max-w-xl mx-auto">Take Founder DNA now — free, about six minutes, no account needed to start.</p>
           <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
             <Link to="/agent0" className={CTA_PRIMARY}>Start Founder DNA <ArrowRight className="h-5 w-5" /></Link>

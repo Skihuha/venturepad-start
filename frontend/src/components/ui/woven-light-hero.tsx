@@ -1,254 +1,160 @@
-"use client";
+// ── WovenCanvas: the moving particle network behind the homepage hero ─────────
+// A knot of points that drifts and pushes away from the pointer (mouse or finger),
+// then settles back. Used on the homepage hero and as the fallback background in
+// the signed-in app. Lazy-load it (it pulls in three.js).
+//
+// Kept light for phones: fewer points on small screens, the pixel ratio is capped,
+// it only animates while on screen and the tab is visible, and with "reduce
+// motion" it draws one still frame.
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
 
-import React, { useRef, useEffect } from 'react';
-import { motion, useAnimation } from 'framer-motion';
-import * as THREE from 'three';
-import { Link } from 'react-router-dom';
-import { Brain } from 'lucide-react';
+const BRAND_GREEN = 0x7ed957;
 
-// --- Main Hero Component ---
-export const WovenLightHero = () => {
-  const textControls = useAnimation();
-  const buttonControls = useAnimation();
-
-  useEffect(() => {
-    textControls.start(i => ({
-      opacity: 1,
-      y: 0,
-      transition: {
-        delay: i * 0.05 + 0.5,
-        duration: 0.8,
-        ease: [0.2, 0.65, 0.3, 0.9]
-      }
-    }));
-    buttonControls.start({
-        opacity: 1,
-        transition: { delay: 1.5, duration: 1 }
-    });
-  }, [textControls, buttonControls]);
-
-  const headline = "Some founders pitch for months. The rest use VenturePrep.";
-  
-  return (
-    <div className="relative flex min-h-[100svh] w-full flex-col items-center justify-center overflow-hidden bg-background pt-20 pb-10">
-      <WovenCanvas />
-      <div className="relative z-10 text-center px-5 max-w-4xl mx-auto">
-        <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-sans font-black tracking-tight leading-[1.1] text-foreground" style={{ textShadow: '0 0 40px rgba(245, 185, 66, 0.1)' }}>
-            {headline.split(" ").map((word, i) => {
-                const isHighlight = i >= 6; 
-                return (
-                  <span key={i} className="inline-block">
-                      {word.split("").map((char, j) => (
-                          <motion.span 
-                            key={j} 
-                            custom={i * 5 + j} 
-                            initial={{ opacity: 0, y: 30 }} 
-                            animate={textControls} 
-                            style={{ display: 'inline-block' }}
-                            className={isHighlight ? "text-accent drop-shadow-sm" : ""}
-                          >
-                              {char}
-                          </motion.span>
-                      ))}
-                      {i < headline.split(" ").length - 1 && <span>&nbsp;</span>}
-                  </span>
-                )
-            })}
-        </h1>
-        <motion.p
-          custom={headline.length}
-          initial={{ opacity: 0, y: 30 }}
-          animate={textControls}
-          className="mx-auto mt-5 max-w-xl text-sm sm:text-base md:text-lg text-muted-foreground leading-relaxed px-2"
-        >
-          Get clarity on your readiness, who to target, and how to close — powered by AI built for African capital markets and real investor intelligence.
-        </motion.p>
-        
-        <motion.div initial={{ opacity: 0 }} animate={buttonControls} className="mt-8 flex flex-col sm:flex-row flex-wrap justify-center gap-3 sm:gap-4 px-2">
-          <Link to="/login?signup=1"
-            className="w-full sm:w-auto px-8 py-4 rounded-[8px] text-black font-black text-base sm:text-lg transition-all hover:scale-105 active:scale-95 border-none text-center"
-            style={{ background: "hsl(var(--accent))", boxShadow: "0 8px 30px hsl(var(--accent)/0.3)" }}>
-            Start Raising
-          </Link>
-          <Link to="/agent0"
-            className="w-full sm:w-auto px-8 py-4 rounded-[8px] border-2 border-border/60 font-black text-base sm:text-lg bg-background/50 backdrop-blur-md hover:bg-secondary/50 transition-all flex items-center justify-center gap-3">
-            Try Founder DNA Free <Brain className="h-5 w-5 text-accent" />
-          </Link>
-        </motion.div>
-
-        {/* Social proof */}
-        <motion.div initial={{ opacity: 0 }} animate={buttonControls} className="flex items-center justify-center gap-4 pt-8">
-          <div className="flex -space-x-3">
-            {["🇳🇬","🇰🇪","🇬🇭","🇿🇦","🇪🇬"].map((flag, i) => (
-              <div key={i} className="h-8 w-8 sm:h-10 sm:w-10 rounded-full border-2 border-background bg-secondary flex items-center justify-center text-sm sm:text-base">{flag}</div>
-            ))}
-          </div>
-          <div className="text-left">
-            <p className="text-xs sm:text-sm font-black text-foreground">Trusted by 1,000+ founders</p>
-            <p className="text-[10px] sm:text-[11px] text-muted-foreground uppercase tracking-wider font-bold">from 15+ African countries</p>
-          </div>
-        </motion.div>
-      </div>
-    </div>
-  );
-};
-
-// --- Three.js Canvas Component ---
-export const WovenCanvas = () => {
+export const WovenCanvas = ({ className = "absolute inset-0 z-0 pointer-events-none", dark }: { className?: string; dark?: boolean }) => {
   const mountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!mountRef.current) return;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.z = 5;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    mountRef.current.appendChild(renderer.domElement);
-
-    const mouse = new THREE.Vector2(0, 0);
-    const clock = new THREE.Clock();
-
-    const isDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    // Reduce particle count on mobile for better performance
-    const isMobile = window.innerWidth < 768;
-    const particleCount = isMobile ? 15000 : 40000;
-    const positions = new Float32Array(particleCount * 3);
-    const originalPositions = new Float32Array(particleCount * 3);
-    const colors = new Float32Array(particleCount * 3);
-    const velocities = new Float32Array(particleCount * 3);
-
-    const geometry = new THREE.BufferGeometry();
-    const torusKnot = new THREE.TorusKnotGeometry(1.8, 0.6, 200, 32);
-
-    // Brand Green #7ED957 -> rgb(126, 217, 87)
-    // Dark mode accents: Navy / Gray
-    for (let i = 0; i < particleCount; i++) {
-        const vertexIndex = i % torusKnot.attributes.position.count;
-        const x = torusKnot.attributes.position.getX(vertexIndex);
-        const y = torusKnot.attributes.position.getY(vertexIndex);
-        const z = torusKnot.attributes.position.getZ(vertexIndex);
-        
-        positions[i * 3] = x;
-        positions[i * 3 + 1] = y;
-        positions[i * 3 + 2] = z;
-        originalPositions[i * 3] = x;
-        originalPositions[i * 3 + 1] = y;
-        originalPositions[i * 3 + 2] = z;
-
-        const color = new THREE.Color();
-        // Use mostly the brand green, occasionally white/navy
-        const rand = Math.random();
-        if (rand > 0.8) {
-           color.setHex(0x7ED957); // Brand Green
-        } else if (rand > 0.4) {
-           color.setHex(isDarkMode ? 0x6B7280 : 0x0F1419); // Grays / Navy
-        } else {
-           color.setHex(isDarkMode ? 0x1A1F26 : 0xE5E7EB); // Background tones
-        }
-
-        colors[i * 3] = color.r;
-        colors[i * 3 + 1] = color.g;
-        colors[i * 3 + 2] = color.b;
-        
-        velocities[i * 3] = 0;
-        velocities[i * 3 + 1] = 0;
-        velocities[i * 3 + 2] = 0;
+    const mount = mountRef.current;
+    if (!mount) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      return; // No WebGL: the page just shows its plain background.
     }
 
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const size = () => ({ w: mount.clientWidth || window.innerWidth, h: mount.clientHeight || window.innerHeight });
+    let { w, h } = size();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, w / h, 0.1, 1000);
+    camera.position.z = w < 640 ? 6.5 : 5; // pull back on phones so the knot fits
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.domElement.style.display = "block";
+    mount.appendChild(renderer.domElement);
 
+    const isDark = dark ?? document.documentElement.classList.contains("dark");
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+    const count = w < 768 ? 9000 : 30000;
+    const positions = new Float32Array(count * 3);
+    const origin = new Float32Array(count * 3);
+    const velocity = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+
+    const knot = new THREE.TorusKnotGeometry(1.8, 0.6, 200, 32);
+    const src = knot.attributes.position;
+    const color = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const v = i % src.count;
+      const ix = i * 3;
+      positions[ix] = origin[ix] = src.getX(v);
+      positions[ix + 1] = origin[ix + 1] = src.getY(v);
+      positions[ix + 2] = origin[ix + 2] = src.getZ(v);
+      const r = Math.random();
+      if (r > 0.8) color.setHex(BRAND_GREEN);
+      else if (r > 0.4) color.setHex(isDark ? 0x6b7280 : 0x0f1419);
+      else color.setHex(isDark ? 0x2a313b : 0xd1d5db);
+      colors[ix] = color.r; colors[ix + 1] = color.g; colors[ix + 2] = color.b;
+    }
+    knot.dispose();
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     const material = new THREE.PointsMaterial({
-        size: 0.02,
-        vertexColors: true,
-        blending: isDarkMode ? THREE.AdditiveBlending : THREE.NormalBlending,
-        transparent: true,
-        opacity: isDarkMode ? 0.6 : 0.8,
+      size: w < 640 ? 0.028 : 0.02,
+      vertexColors: true,
+      blending: isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
+      transparent: true,
+      opacity: isDark ? 0.7 : 0.8,
     });
-
     const points = new THREE.Points(geometry, material);
     scene.add(points);
 
-    const handleMouseMove = (event: MouseEvent) => {
-        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    // Pointer in world units, relative to this canvas. Far away until the user moves.
+    let mx = 99, my = 99;
+    const setPointer = (clientX: number, clientY: number) => {
+      const r = mount.getBoundingClientRect();
+      mx = (((clientX - r.left) / r.width) * 2 - 1) * 4;
+      my = (-((clientY - r.top) / r.height) * 2 + 1) * 4;
     };
-    
-    const handleTouchMove = (event: TouchEvent) => {
-        if (event.touches.length > 0) {
-            mouse.x = (event.touches[0].clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(event.touches[0].clientY / window.innerHeight) * 2 + 1;
+    const onMouse = (e: MouseEvent) => setPointer(e.clientX, e.clientY);
+    const onTouch = (e: TouchEvent) => { if (e.touches.length) setPointer(e.touches[0].clientX, e.touches[0].clientY); };
+
+    const clock = new THREE.Clock();
+    let frame = 0;
+    let running = false;
+
+    const step = () => {
+      const t = clock.getElapsedTime();
+      for (let i = 0; i < count; i++) {
+        const ix = i * 3, iy = ix + 1, iz = ix + 2;
+        const px = positions[ix], py = positions[iy], pz = positions[iz];
+        let vx = velocity[ix], vy = velocity[iy], vz = velocity[iz];
+        const dx = px - mx, dy = py - my, dz = pz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < 4) {
+          const d = Math.sqrt(d2) || 1e-6;
+          const f = ((2 - d) * 0.015) / d;
+          vx += dx * f; vy += dy * f; vz += dz * f;
         }
+        vx = (vx + (origin[ix] - px) * 0.001) * 0.92;
+        vy = (vy + (origin[iy] - py) * 0.001) * 0.92;
+        vz = (vz + (origin[iz] - pz) * 0.001) * 0.92;
+        positions[ix] = px + vx; positions[iy] = py + vy; positions[iz] = pz + vz;
+        velocity[ix] = vx; velocity[iy] = vy; velocity[iz] = vz;
+      }
+      geometry.attributes.position.needsUpdate = true;
+      points.rotation.y = t * 0.08;
+      points.rotation.x = t * 0.02;
+      renderer.render(scene, camera);
     };
+    const loop = () => { step(); frame = requestAnimationFrame(loop); };
+    const start = () => { if (!running && !reduceMotion) { running = true; clock.start(); frame = requestAnimationFrame(loop); } };
+    const stop = () => { running = false; cancelAnimationFrame(frame); };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('touchstart', handleTouchMove, { passive: true });
+    let onScreen = true;
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      if (onScreen && !document.hidden) start(); else stop();
+    });
+    io.observe(mount);
+    const onVisibility = () => { if (document.hidden) stop(); else if (onScreen) start(); };
+    document.addEventListener("visibilitychange", onVisibility);
 
-    const animate = () => {
-        requestAnimationFrame(animate);
-        const elapsedTime = clock.getElapsedTime();
-        
-        const mouseWorld = new THREE.Vector3(mouse.x * 4, mouse.y * 4, 0);
-
-        for (let i = 0; i < particleCount; i++) {
-            const ix = i * 3;
-            const iy = i * 3 + 1;
-            const iz = i * 3 + 2;
-
-            const currentPos = new THREE.Vector3(positions[ix], positions[iy], positions[iz]);
-            const originalPos = new THREE.Vector3(originalPositions[ix], originalPositions[iy], originalPositions[iz]);
-            const velocity = new THREE.Vector3(velocities[ix], velocities[iy], velocities[iz]);
-
-            const dist = currentPos.distanceTo(mouseWorld);
-            if (dist < 2.0) {
-                const force = (2.0 - dist) * 0.015;
-                const direction = new THREE.Vector3().subVectors(currentPos, mouseWorld).normalize();
-                velocity.add(direction.multiplyScalar(force));
-            }
-
-            // Return to original position
-            const returnForce = new THREE.Vector3().subVectors(originalPos, currentPos).multiplyScalar(0.001);
-            velocity.add(returnForce);
-            
-            // Damping
-            velocity.multiplyScalar(0.92);
-
-            positions[ix] += velocity.x;
-            positions[iy] += velocity.y;
-            positions[iz] += velocity.z;
-            
-            velocities[ix] = velocity.x;
-            velocities[iy] = velocity.y;
-            velocities[iz] = velocity.z;
-        }
-        geometry.attributes.position.needsUpdate = true;
-
-        points.rotation.y = elapsedTime * 0.08;
-        points.rotation.x = elapsedTime * 0.02;
-        renderer.render(scene, camera);
+    const onResize = () => {
+      ({ w, h } = size());
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      if (!running) renderer.render(scene, camera);
     };
-    animate();
+    window.addEventListener("resize", onResize);
 
-    const handleResize = () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    };
-    window.addEventListener('resize', handleResize);
+    if (reduceMotion) renderer.render(scene, camera);
+    else {
+      window.addEventListener("mousemove", onMouse, { passive: true });
+      window.addEventListener("touchstart", onTouch, { passive: true });
+      window.addEventListener("touchmove", onTouch, { passive: true });
+      start();
+    }
 
     return () => {
-        window.removeEventListener('resize', handleResize);
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('touchmove', handleTouchMove);
-        window.removeEventListener('touchstart', handleTouchMove);
-        mountRef.current?.removeChild(renderer.domElement);
+      stop();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("mousemove", onMouse);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      geometry.dispose();
+      material.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
     };
-  }, []);
+  }, [dark]);
 
-  return <div ref={mountRef} className="absolute inset-0 z-0 opacity-40 md:opacity-100 pointer-events-none" />;
+  return <div ref={mountRef} aria-hidden className={className} />;
 };

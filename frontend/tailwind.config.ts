@@ -19,6 +19,8 @@ export default {
       fontFamily: {
         // Inter — primary for body & UI (institutional clean)
         sans: ['"Inter"', '"Inter var"', "system-ui", "-apple-system", "sans-serif"],
+        // The script lettering of the VenturePrep logo: headings and accents, never body text
+        brand: ['"Herr Von Muellerhoff"', '"Mrs Saint Delafield"', "cursive"],
         // Monospace for data/numbers only
         mono: ['"Roboto Mono"', "monospace"],
       },
