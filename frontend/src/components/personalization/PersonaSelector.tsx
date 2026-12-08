@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
   TrendingUp, Users, Globe, Heart, Building2, CheckCircle2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useToast } from "@/hooks/use-toast";
 
 export interface PersonaOption {

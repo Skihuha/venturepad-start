@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ClipboardCopy, Download, Printer,
   AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

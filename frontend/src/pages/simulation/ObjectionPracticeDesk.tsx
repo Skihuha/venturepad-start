@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  ShieldAlert, Send, Copy, Check, Info, Sparkles, 
-  MessageSquare, Zap, Target
-} from "lucide-react";
+import { ShieldAlert, Send, Copy, Check, Info, MessageSquare, Target, Lightbulb, Loader2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -92,7 +89,7 @@ export default function ObjectionPracticeDesk() {
             >
               {loading ? (
                 <>
-                  <Sparkles className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Deconstructing...
                 </>
               ) : (
@@ -124,7 +121,7 @@ export default function ObjectionPracticeDesk() {
                   <div className="relative mb-4">
                     <div className="absolute inset-0 h-10 w-10 bg-accent/20 rounded-full animate-ping" />
                     <div className="relative h-10 w-10 bg-accent/10 border border-accent/40 rounded-full flex items-center justify-center text-accent">
-                      <Sparkles className="h-5 w-5 animate-pulse" />
+                      <MessageSquare className="h-5 w-5 animate-pulse" />
                     </div>
                   </div>
                   <h3 className="font-bold text-sm mb-0.5">Analyzing Objection Thesis</h3>
@@ -166,7 +163,7 @@ export default function ObjectionPracticeDesk() {
                     <div className="p-4 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <Zap className="h-4 w-4 text-indigo-500" />
+                          <Lightbulb className="h-4 w-4 text-indigo-500" />
                           <span className="text-xs font-black text-foreground">Visionary / Shift Reframe</span>
                         </div>
                         <Button

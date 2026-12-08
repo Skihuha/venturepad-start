@@ -2,7 +2,7 @@
 // Route C (now): copy today's draft into the channel, then "Mark posted".
 // Route A (once the gateway number is connected): "Send via gateway", then auto-send.
 import { useEffect, useState } from "react";
-import { CheckCircle2, Copy, ExternalLink, Loader2, MessageCircle, Pause, Play, RefreshCw, Send, SkipForward, Sparkles } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Loader2, MessageCircle, Pause, Play, RefreshCw, Send, SkipForward, FileEdit } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -59,7 +59,7 @@ export function AdminWhatsApp() {
           <div className="flex flex-wrap gap-2">
             {s?.channel_url && <Button asChild size="sm" variant="outline" className="gap-1"><a href={s.channel_url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open channel</a></Button>}
             <Button size="sm" className="gap-1" disabled={busy === "compose"} onClick={() => act("compose", { action: "compose_now" }, "Draft ready")} data-testid="wa-compose">
-              {busy === "compose" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Draft today's post
+              {busy === "compose" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileEdit className="h-4 w-4" />} Draft today's post
             </Button>
           </div>
         </div>

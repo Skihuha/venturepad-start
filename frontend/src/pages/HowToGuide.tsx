@@ -1,11 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import {
-  Brain, Layers2, Target, AudioWaveform, Crown, Sparkles,
-  ChevronRight, ChevronDown, ArrowLeft, BookOpen,
-  CheckCircle2, Play, Lightbulb, AlertTriangle, Clock,
-  Users, TrendingUp, Zap, HelpCircle, Copy, PieChart, Briefcase,
-} from "lucide-react";
+import { Layers2, Target, AudioWaveform, Crown, ChevronRight, ChevronDown, ArrowLeft, BookOpen, CheckCircle2, Play, Lightbulb, AlertTriangle, Clock, Users, TrendingUp, HelpCircle, Copy, PieChart, Briefcase, Dna } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -19,7 +14,7 @@ const ALL_GUIDES = [
     id: "agent0",
     number: 0,
     label: "Founder DNA",
-    icon: Brain,
+    icon: Dna,
     color: "text-primary",
     bg: "bg-primary/10",
     border: "border-primary/30",
@@ -501,7 +496,7 @@ function AgentSection({ agent }: { agent: (typeof AGENTS)[number] }) {
       {/* Pro tips */}
       <div>
         <h3 className="font-black text-lg mb-4 flex items-center gap-2">
-          <Zap className="h-5 w-5 text-brand-400" />
+          <Lightbulb className="h-5 w-5 text-brand-400" />
           Pro Tips & Investor Recs
         </h3>
         <div className="space-y-2">

@@ -1,6 +1,6 @@
 // ── One document, founder side: pages + voice notes, pre-flight, versions, shadow read ──
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Play, Square, Trash2, Rocket, GitCompare, Send, UserSearch, Upload } from "lucide-react";
+import { Loader2, Mic, Play, Square, Trash2, Rocket, GitCompare, Send, UserSearch, Upload } from "@/components/icons";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";

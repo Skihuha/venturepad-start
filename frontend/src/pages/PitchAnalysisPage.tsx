@@ -1,7 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import {
-  Mic, Video, AudioWaveform, Brain, MessageSquare, Activity, Flame,
-} from "lucide-react";
+import { Mic, Video, AudioWaveform, MessageSquare, Activity, Flame, Scale } from "@/components/icons";
 import pitchAnalysisVisual from "@/assets/pitch-analysis-visual.png";
 const visualImg = pitchAnalysisVisual;
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,7 +47,7 @@ export default function PitchAnalysisPage() {
             {[
               { icon: Activity, label: "Pacing Score", color: "text-brand-500" },
               { icon: MessageSquare, label: "Filler Words", color: "text-rose-500" },
-              { icon: Brain, label: "Argument Quality", color: "text-blue-500" },
+              { icon: Scale, label: "Argument Quality", color: "text-blue-500" },
               { icon: Flame, label: "Brutal Check", color: "text-rose-500" },
             ].map(item => (
               <div key={item.label} className="flex items-center gap-2 text-sm">

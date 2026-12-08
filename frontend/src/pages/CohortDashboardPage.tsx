@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Users, Briefcase, Coins, Shield, Sparkles, Link, Plus, Calendar,
+  Users, Briefcase, Coins, Shield, Link, Plus, Calendar,
   TrendingUp, Scale, Lock, CheckCircle2, Loader2, Copy, AlertTriangle, ShieldAlert
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";

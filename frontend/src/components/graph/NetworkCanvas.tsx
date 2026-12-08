@@ -7,7 +7,7 @@
 //                      click to open a profile, search.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Minus, Plus, Search, X, LocateFixed } from "lucide-react";
+import { Minus, Plus, Search, X, LocateFixed } from "@/components/icons";
 import { nodeHref, prepare, type PreparedGraph, type GraphSnapshot } from "@/lib/graph-snapshot";
 
 type Mode = "background" | "explore";

@@ -1,8 +1,5 @@
 // ── Shared bits for the founder's vault screens ──────────────────────────────
-import {
-  BarChart2, Building2, Cpu, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Image as ImageIcon,
-  Link2, Presentation, ShieldCheck, TrendingUp, Users, AlertCircle, Loader2, CheckCircle2,
-} from "lucide-react";
+import { BarChart2, Building2, FileSpreadsheet, FileText, Film, FolderOpen, Globe, Image as ImageIcon, Link2, Presentation, ShieldCheck, TrendingUp, Users, AlertCircle, Loader2, CheckCircle2, Package } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -14,7 +11,7 @@ export const SECTIONS = [
   { key: "financials", label: "Financials",       icon: BarChart2 },
   { key: "legal",      label: "Legal",            icon: ShieldCheck },
   { key: "team",       label: "Team",             icon: Users },
-  { key: "product",    label: "Product",          icon: Cpu },
+  { key: "product",    label: "Product",          icon: Package },
   { key: "market",     label: "Market",           icon: Globe },
   { key: "traction",   label: "Traction",         icon: TrendingUp },
   { key: "other",      label: "Other",            icon: FolderOpen },

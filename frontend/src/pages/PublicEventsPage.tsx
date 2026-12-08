@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, Globe, ChevronRight, Loader2, Zap, CheckCircle, MapPin, Users, Wifi } from "lucide-react";
+import { Calendar, Globe, ChevronRight, Loader2, CheckCircle, MapPin, Users, Wifi, Handshake } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -92,11 +92,11 @@ export default function PublicEventsPage() {
       {/* Conversion Banner */}
       <div className="p-4 sm:p-6 rounded-[20px] bg-gradient-to-r from-brand-500/10 via-brand-500/5 to-transparent border border-brand-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 relative overflow-hidden mb-8">
         <div className="absolute top-0 right-0 p-8 text-brand-500/5 pointer-events-none">
-          <Zap className="h-28 w-28 translate-x-8 -translate-y-8" />
+          <Handshake className="h-28 w-28 translate-x-8 -translate-y-8" />
         </div>
         <div className="space-y-1 relative z-10">
           <h3 className="font-sans font-black text-base sm:text-lg text-foreground flex items-center gap-2">
-            <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Going to meet investors?
+            <Handshake className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Going to meet investors?
           </h3>
           <p className="text-xs text-muted-foreground max-w-xl">
             Practise your pitch with an AI investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.

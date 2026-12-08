@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Save, Scale, FlaskConical, CheckCircle2, XCircle, ChevronDown } from "lucide-react";
+import { Loader2, Save, Scale, FlaskConical, CheckCircle2, XCircle, ChevronDown } from "@/components/icons";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

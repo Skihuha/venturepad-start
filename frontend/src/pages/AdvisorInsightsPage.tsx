@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   BookOpen, Heart, Eye, Clock, Search, ExternalLink,
   ArrowLeft, Loader2, Tag, User, Calendar,
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

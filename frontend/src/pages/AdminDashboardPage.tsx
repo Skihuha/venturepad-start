@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  Shield, Users, FileText, DollarSign, AlertTriangle, Loader2,
-  CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw,
-  Activity, Star, TrendingUp, Zap, BarChart3, Brain,
-  AlertCircle, CheckCircle2, ArrowRight,
-  TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff,
-  Building2, Calendar,
-} from "lucide-react";
+import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -87,7 +80,7 @@ const ENGINE_ICONS: Record<string, any> = {
 
 function EngineCard({ engine }: { engine: any }) {
   const [expanded, setExpanded] = useState(false);
-  const Icon = ENGINE_ICONS[engine.icon] || Brain;
+  const Icon = ENGINE_ICONS[engine.icon] || Settings;
   const borderColor = engine.status === "critical"
     ? "border-red-400/40 bg-red-50/30 dark:bg-red-950/10"
     : engine.status === "warning"
@@ -994,7 +987,7 @@ export default function AdminDashboardPage() {
         <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
         <TabsList className="h-11 w-max">
           <TabsTrigger value="engines" id="engines-tab" className="gap-2 relative">
-            <Brain className="h-4 w-4" />
+            <Settings className="h-4 w-4" />
             Decision Engines
             {(criticalEngines + warningEngines) > 0 && (
               <span className={cn(

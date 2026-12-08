@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Building2, Globe, MapPin, TrendingUp, ShieldCheck } from "lucide-react";
+import { Building2, Globe, MapPin, TrendingUp, ShieldCheck } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";

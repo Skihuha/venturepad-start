@@ -1,14 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams } from "react-router-dom";
-import {
-  Zap, Award, Clock, DollarSign, TrendingUp, BarChart3,
-  CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft,
-  PauseCircle, PlayCircle, Star, Shield, RefreshCw, Loader2,
-  Send, Paperclip, FileText, Upload, Video, Mic, Link2,
-  CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen,
-  PenLine, Trash2, ExternalLink, Heart,
-} from "lucide-react";
+import { Award, Clock, DollarSign, TrendingUp, BarChart3, CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft, PauseCircle, PlayCircle, Star, Shield, RefreshCw, Loader2, Send, Paperclip, FileText, Upload, Video, Mic, Link2, CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen, PenLine, Trash2, ExternalLink, Heart, Lightbulb, Target } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -845,7 +838,7 @@ export default function AdvisorPanelPage() {
           {/* TODAY'S FOCUS */}
           <div className="space-y-3">
             <h2 className="font-sans font-bold text-lg flex items-center gap-2">
-              <Zap className="h-4 w-4 text-primary" /> Today's Focus
+              <Target className="h-4 w-4 text-primary" /> Today's Focus
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <FocusStat icon={Briefcase} label="New Requests" value={tf.pending_new ?? 0} color="bg-primary/10 text-primary" />
@@ -960,7 +953,7 @@ export default function AdvisorPanelPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Card className="p-6">
               <div className="flex items-center gap-2 mb-4">
-                <Zap className="h-4 w-4 text-primary" />
+                <Lightbulb className="h-4 w-4 text-primary" />
                 <h2 className="font-sans font-bold">Smart Suggestions</h2>
               </div>
               <div className="space-y-3">

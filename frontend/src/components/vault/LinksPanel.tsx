@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Copy, Download, Eye, FileSignature, Link2, Loader2, MessageSquare, Pencil, Power, Share2, Trash2, Users,
   Clock, TrendingDown, Dumbbell, UsersRound,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

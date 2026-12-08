@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BrainCircuit, Database, FolderLock, Home, Loader2, MessageSquare, Save, Share2, Files } from "lucide-react";
+import { Database, FolderLock, Home, Loader2, MessageSquare, Save, Share2, Files, Fingerprint } from "@/components/icons";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,7 +30,7 @@ const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: "rooms", label: "Data rooms", icon: FolderLock },
   { id: "activity", label: "Links & activity", icon: Share2 },
   { id: "questions", label: "Questions", icon: MessageSquare },
-  { id: "identity", label: "Startup identity", icon: BrainCircuit },
+  { id: "identity", label: "Startup identity", icon: Fingerprint },
 ];
 
 export default function FounderVaultPage() {
@@ -185,7 +185,7 @@ function IdentityPanel() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <BrainCircuit className="h-5 w-5 text-primary" /> Startup Identity
+          <Fingerprint className="h-5 w-5 text-primary" /> Startup Identity
           <Badge variant="outline" className="text-[10px] ml-auto">Used by all agents</Badge>
         </CardTitle>
       </CardHeader>

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight, CalendarDays, ExternalLink, Loader2, MapPin, MessageCircle, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, ExternalLink, Loader2, MapPin, MessageCircle, Wallet } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

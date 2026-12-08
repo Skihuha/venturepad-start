@@ -10,7 +10,7 @@
  *   <HowToButton agentId="diy" />
  */
 import { useNavigate } from "react-router-dom";
-import { BookOpen } from "lucide-react";
+import { BookOpen } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 interface HowToButtonProps {

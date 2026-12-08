@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { X, Sparkles, MessageSquare } from "lucide-react";
+import { X, MessageSquare, MessageCircle } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -36,7 +36,7 @@ export function VeeGreeting({ message, onClose, className, delay = 1000 }: VeeGr
           </button>
           
           <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <MessageCircle className="h-3.5 w-3.5 text-primary" />
             <span className="text-[10px] font-bold uppercase tracking-widest text-primary">Message from Vee</span>
           </div>
           

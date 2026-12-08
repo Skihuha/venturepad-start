@@ -1,9 +1,6 @@
 // ── Data rooms: a checklist-driven builder instead of an empty folder ────────
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle, ArrowLeft, CheckCircle2, Circle, FolderOpen, Loader2, Palette, Plus, Share2, Trash2, Upload,
-  X, Newspaper, Sparkles, Send, ShieldAlert, Banknote,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, FolderOpen, Loader2, Palette, Plus, Share2, Trash2, Upload, X, Newspaper, Send, ShieldAlert, Banknote, Eye } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -299,7 +296,7 @@ function Checks({ room, docs, items }: { room: Room; docs: VaultDoc[]; items: Ro
         )}
       </div>
       <div className="space-y-2 border-t border-border/50 pt-5">
-        <p className="font-semibold text-sm flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-primary" /> How would this investor read it?</p>
+        <p className="font-semibold text-sm flex items-center gap-1.5"><Eye className="h-4 w-4 text-primary" /> How would this investor read it?</p>
         {readable < 1 ? <p className="text-xs text-amber-500">Add a PDF to this room first.</p> : <ShadowTab subject={{ room_id: room.id }} subjectId={room.id} names={names} />}
       </div>
     </div>

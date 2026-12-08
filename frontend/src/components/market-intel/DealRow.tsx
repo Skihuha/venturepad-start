@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Calendar, ExternalLink, ShieldCheck, BadgeCheck } from "lucide-react";
+import { Calendar, ExternalLink, ShieldCheck, BadgeCheck } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { investorHref, companyHref } from "@/lib/profile-links";

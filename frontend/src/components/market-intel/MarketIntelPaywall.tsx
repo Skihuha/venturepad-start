@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Lock, Sparkles, CheckCircle2 } from "lucide-react";
+import { Lock, CheckCircle2, Package } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -34,7 +34,7 @@ export function MarketIntelPaywall({ totalAvailable }: { totalAvailable?: number
         ))}
       </div>
       <Button asChild size="lg" className="gap-2 font-bold min-h-[44px]">
-        <Link to="/credits"><Sparkles className="h-4 w-4" /> See packages</Link>
+        <Link to="/credits"><Package className="h-4 w-4" /> See packages</Link>
       </Button>
     </Card>
   );

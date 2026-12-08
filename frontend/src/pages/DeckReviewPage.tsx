@@ -8,13 +8,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { pythonApiBase } from "@/lib/backend-config";
-import {
-  Upload, FileText, Loader2, CheckCircle, XCircle,
-  AlertTriangle, ChevronLeft, ChevronRight,
-  ArrowLeft, RotateCcw, Eye, TrendingUp, Target,
-  Flame, CheckCircle2, PenLine, MessageCircle,
-  Zap, Brain, ShieldAlert, Star, RefreshCw, FileDown,
-} from "lucide-react";
+import { Upload, FileText, Loader2, CheckCircle, XCircle, AlertTriangle, ChevronLeft, ChevronRight, ArrowLeft, RotateCcw, Eye, TrendingUp, Target, Flame, CheckCircle2, PenLine, MessageCircle, ShieldAlert, Star, RefreshCw, FileDown, MessageSquare } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -127,7 +121,7 @@ const VERDICT = {
 const BRUTAL_STEPS = [
   {
     key: "what_you_think_you_said" as keyof BrutalCheck,
-    icon: Brain,
+    icon: MessageSquare,
     color: "text-violet-500",
     bg: "bg-violet-500/10",
     border: "border-violet-500/20",
@@ -462,7 +456,7 @@ export default function DeckReviewPage() {
           {[
             { icon: Eye, color: "text-blue-500", bg: "bg-blue-500/10", title: "Visual Preview", desc: "Actual slide images with layout analysis" },
             { icon: Target, color: "text-primary", bg: "bg-primary/10", title: "Investor Reaction", desc: "Claude reacts as a VC — direct and brutal" },
-            { icon: Zap, color: "text-rose-500", bg: "bg-rose-500/10", title: "Brutal Check", desc: "4-step breakdown of what's broken and why" },
+            { icon: AlertTriangle, color: "text-rose-500", bg: "bg-rose-500/10", title: "Brutal Check", desc: "4-step breakdown of what's broken and why" },
             { icon: PenLine, color: "text-violet-500", bg: "bg-violet-500/10", title: "AI Rebuild", desc: "Full AI rewrite of every weak slide" },
           ].map(item => (
             <Card key={item.title} className="p-5 space-y-3 hover:shadow-none transition-shadow">
@@ -1011,7 +1005,7 @@ export default function DeckReviewPage() {
                   <Card className="overflow-hidden border-2 border-rose-500/30">
                     <div className="px-5 py-3.5 border-b bg-rose-500/5 flex items-center gap-2.5">
                       <div className="h-8 w-8 rounded-lg bg-rose-500/15 flex items-center justify-center">
-                        <Zap className="h-4 w-4 text-rose-500" />
+                        <AlertTriangle className="h-4 w-4 text-rose-500" />
                       </div>
                       <div>
                         <h3 className="font-bold text-sm text-rose-700 dark:text-rose-400 leading-tight">Brutal Check</h3>
@@ -1109,7 +1103,7 @@ export default function DeckReviewPage() {
                             {rewriteLoading ? (
                               <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Rebuilding slide…</>
                             ) : (
-                              <><Zap className="h-3.5 w-3.5" /> Rebuild This Slide with AI</>
+                              <><PenLine className="h-3.5 w-3.5" /> Rebuild This Slide with AI</>
                             )}
                           </Button>
                         </>

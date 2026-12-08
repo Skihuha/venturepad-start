@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { Search, Activity, MapPin, Building2, ChevronLeft, ChevronRight, Plus, ShieldCheck } from "lucide-react";
+import { Search, Activity, MapPin, Building2, ChevronLeft, ChevronRight, Plus, ShieldCheck } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

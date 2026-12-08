@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Map as MapIcon } from "lucide-react";
+import { Map as MapIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { apiClient } from "@/lib/api-client";
 import { AfricaTileMap } from "@/components/market-intel/AfricaTileMap";

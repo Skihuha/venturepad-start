@@ -1,13 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import {
-  UserCheck, Star, Briefcase, Search, ArrowRight, Send,
-  Loader2, CheckCircle, Award, MessageSquare, Paperclip,
-  FileText, ChevronLeft, Clock, Database, Globe, Upload,
-  Video, Mic, Link2, Eye, Package, ThumbsUp, Share2,
-  Zap, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, Sparkles, CreditCard, Smartphone,
-} from "lucide-react";
+import { UserCheck, Star, Briefcase, Search, ArrowRight, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Play } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,7 +52,7 @@ const TIERS = [
     label: "Fast",
     days: "3 days",
     multiplier: "1.5×",
-    icon: Zap,
+    icon: Timer,
     desc: "Priority queue",
     color: "border-border",
     activeColor: "border-orange-400 bg-orange-50 dark:bg-orange-950/20",
@@ -1647,7 +1641,7 @@ export default function AdvisorsPage() {
 
               <div className="space-y-2 text-left bg-primary/5 p-4 rounded-xl border border-primary/10">
                 <h4 className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5" /> What Unlocks at {lockedAdvisor.min_founder_score}+ Score?
+                  <Lock className="h-3.5 w-3.5" /> What Unlocks at {lockedAdvisor.min_founder_score}+ Score?
                 </h4>
                 <ul className="text-xs text-muted-foreground space-y-1.5 pl-1">
                   <li className="flex items-start gap-1.5">
@@ -1672,7 +1666,7 @@ export default function AdvisorsPage() {
                 </Button>
                 <a href="/simulation" className="flex-1">
                   <Button className="w-full font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-md">
-                    <Sparkles className="h-3.5 w-3.5" /> Enter Simulator
+                    <Play className="h-3.5 w-3.5" /> Enter Simulator
                   </Button>
                 </a>
               </div>

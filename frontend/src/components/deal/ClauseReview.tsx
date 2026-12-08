@@ -1,6 +1,6 @@
 // ── Clause by clause: rating (from the numbers), plain English, and the document's words ──
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, XCircle } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { RATING_LABEL, type ClauseCheck, type Rating } from "@/lib/deal-clauses";

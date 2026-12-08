@@ -4,9 +4,9 @@ import { apiClient } from "@/lib/api-client";
 import {
   Building2, Search, ExternalLink, Calendar, CheckCircle2,
   DollarSign, FileText, Layers, ShieldCheck, ChevronRight,
-  TrendingUp, Tag, Globe, MapPin, Sparkles, AlertCircle,
+  TrendingUp, Tag, Globe, MapPin, AlertCircle,
   HelpCircle, RefreshCw, X, ArrowUpRight, Info
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";

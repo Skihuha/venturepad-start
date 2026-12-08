@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DollarSign, TrendingDown, BarChart2, TrendingUp, Scale, Landmark, Layers, Info } from "lucide-react";
+import { DollarSign, TrendingDown, BarChart2, TrendingUp, Scale, Landmark, Layers, Info } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

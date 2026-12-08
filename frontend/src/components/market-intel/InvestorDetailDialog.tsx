@@ -4,7 +4,7 @@ import {
   Building2, Globe, Linkedin, Mail, MapPin, DollarSign, Target,
   Users, CheckCircle, Gem, ExternalLink, Plus, AlertTriangle, Loader2,
   ArrowRight, Flag, Calendar, ShieldCheck, GitFork, ChevronDown, ChevronRight,
-} from "lucide-react";
+} from "@/components/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";

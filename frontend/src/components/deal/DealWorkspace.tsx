@@ -1,7 +1,7 @@
 // ── One saved deal: the document, the terms, the numbers, the clauses, the asks ──
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Briefcase, Copy, FileText, Loader2, Mail, Printer, Scale, Trash2 } from "lucide-react";
+import { ArrowLeft, Briefcase, Copy, FileText, Loader2, Mail, Printer, Scale, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

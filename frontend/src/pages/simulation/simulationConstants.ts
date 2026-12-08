@@ -7,10 +7,10 @@
 //   • difficultyOptions — 4 difficulty level configs (with Lucide icon refs)
 //   • formatTime — mm:ss formatter for session timer
 //   • getTempLabel — maps temperature string → {label, color, emoji}
-// EXTERNAL DEPS: lucide-react (Smile, Meh, Flame)
+// EXTERNAL DEPS: @/components/icons (Smile, Meh, Flame)
 // ═══════════════════════════════════════════════════════════════════
 
-import { Smile, Meh, Flame } from "lucide-react";
+import { Smile, Meh, Flame } from "@/components/icons";
 
 // ── SECTION: Stage Options ────────────────────────────────────────────────────
 export const stageOptions = [

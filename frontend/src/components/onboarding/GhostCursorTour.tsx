@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { MousePointer2, Sparkles } from "lucide-react";
+import { MousePointer2, Compass } from "@/components/icons";
 import { useEffect, useState } from "react";
 
 interface GhostCursorTourProps {
@@ -61,7 +61,7 @@ export function GhostCursorTour({ active, targetLayout }: GhostCursorTourProps) 
                  animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }}
                  transition={{ repeat: Infinity, duration: 1.5 }}
                >
-                 <Sparkles className="h-4 w-4 text-accent" />
+                 <Compass className="h-4 w-4 text-accent" />
                </motion.div>
             </div>
             

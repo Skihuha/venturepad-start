@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Briefcase, Calendar, CalendarPlus, ChevronRight, Code2, Globe2, Lightbulb, MapPin, Rocket, Search, Ticket, Users, Wifi,
-} from "lucide-react";
+} from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

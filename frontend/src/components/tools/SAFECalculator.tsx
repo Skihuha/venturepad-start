@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DollarSign, Layers, TrendingDown, TrendingUp, PieChart as PieIcon, Info, ShieldCheck, AlertCircle } from "lucide-react";
+import { DollarSign, Layers, TrendingDown, TrendingUp, PieChart as PieIcon, Info, ShieldCheck, AlertCircle } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

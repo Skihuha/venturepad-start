@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, CreditCard, Loader2, Smartphone, Sparkles } from "lucide-react";
+import { Check, Clock, CreditCard, Loader2, Smartphone, Medal } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -145,7 +145,7 @@ export default function CreditsPage() {
           <Card key={p.id} className={cn("p-5 flex flex-col", p.id === POPULAR && "border-primary ring-1 ring-primary")}>
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-lg">{p.name}</h3>
-              {p.id === POPULAR && <Badge><Sparkles className="h-3 w-3 mr-1" /> Popular</Badge>}
+              {p.id === POPULAR && <Badge><Medal className="h-3 w-3 mr-1" /> Popular</Badge>}
             </div>
             {p.tagline && <p className="text-sm text-muted-foreground mt-1">{p.tagline}</p>}
             <p className="mt-3"><span className="text-3xl font-black">KES {p.price_kes.toLocaleString()}</span>

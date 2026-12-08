@@ -1,6 +1,6 @@
 // ── Get the term sheet's text: upload, paste, or pick from the Vault ────────
 import { useEffect, useRef, useState } from "react";
-import { FileUp, Loader2, Vault } from "lucide-react";
+import { FileUp, Loader2, Vault } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";

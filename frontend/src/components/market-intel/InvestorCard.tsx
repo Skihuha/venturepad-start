@@ -1,9 +1,5 @@
 import { useState } from "react";
-import {
-  Building2, ExternalLink, CheckCircle, Globe, Linkedin,
-  Star, MapPin, DollarSign, Target, Gem, ChevronDown, ChevronUp, Plus,
-  AlertTriangle, RefreshCw, FileText, HeartHandshake, ArrowRight, Sparkles,
-} from "lucide-react";
+import { Building2, ExternalLink, CheckCircle, Globe, Linkedin, Star, MapPin, DollarSign, Target, Gem, ChevronDown, ChevronUp, Plus, AlertTriangle, RefreshCw, FileText, HeartHandshake, ArrowRight, Seedling } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -97,7 +93,7 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
           )}
           {inv.is_equity_free && (
             <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/30">
-              <Sparkles className="h-3 w-3" /> Equity-Free
+              <Seedling className="h-3 w-3" /> Equity-Free
             </span>
           )}
           {inv.has_direct_apply && (

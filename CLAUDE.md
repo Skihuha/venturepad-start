@@ -78,6 +78,10 @@ redirect; delete a line there to bring one back.
 - **Secrets** never go in code, commits or logs. Supabase production access from tools
   is read-only; schema changes go through a migration.
 - **Never commit `node_modules`** (it is git-ignored).
+- **Icons** come from `@/components/icons` (Flaticon UIcons as inline SVG, credited in the
+  homepage footer). To add one, put its name in `scripts/icons/map.py` and rerun `gen.py`.
+  No sparkles, lightning bolts, brains, robots or magic wands: pick the icon for what the
+  thing actually does.
 
 ## Checks before pushing
 

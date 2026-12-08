@@ -1,13 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
-import {
-  LayoutDashboard, Brain, Layers2, Target, AudioWaveform,
-  Building2, UserCheck, BookOpen, Shield, Settings, Network,
-  Coins, BarChart3, Briefcase, Sparkles, Sun, Moon, Database,
-  ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Zap, Crown,
-  TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award
-} from "lucide-react";
+import { LayoutDashboard, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadBilling, timeLeft } from "@/lib/billing";
@@ -80,7 +74,7 @@ import { Button } from "@/components/ui/button";
 //   • Top bar render
 //   • Page content / pill nav render
 //   • Modal renders (LayoutOnboarding, GlobalTour)
-// EXTERNAL DEPS: useAuthStore, useTourStore, supabase auth, react-query creditsBalance, lucide-react
+// EXTERNAL DEPS: useAuthStore, useTourStore, supabase auth, react-query creditsBalance, @/components/icons
 // ═══════════════════════════════════════════════════════════════════
 
 // ── SECTION: Theme Hook & Layout Preference Hook ──────────────────────────────
@@ -153,7 +147,7 @@ const advisorNav: NavItem[] = [
 const adminNav: NavItem[] = [
   { label: "Console",   href: "/admin/dashboard",         icon: Shield    },
   { label: "Investors", href: "/admin/investors/scraper", icon: Building2 },
-  { label: "Prompts",   href: "/admin/prompts/workflow",  icon: Sparkles  },
+  { label: "Prompts",   href: "/admin/prompts/workflow",  icon: FileText  },
   { label: "Simulator", href: "/admin/simulator",         icon: Target    },
   { label: "Library",   href: "/prompts",                 icon: BookOpen  },
 ];
@@ -229,7 +223,7 @@ function AgentsDropdown({
             boxShadow:  "0 2px 12px hsl(46 91% 53% / 0.45)",
           } : {}}
         >
-          <Sparkles className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
+          <LayoutDashboard className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
           <span className={cn("font-semibold leading-none tracking-wide",
             isSidebar ? "text-sm flex-1" : "text-[8px] sm:text-[9px]"
           )}>
@@ -276,7 +270,7 @@ const toolboxItems = [
   { label: "Loan Calculator",   href: "/toolbox?tab=loan",     icon: Landmark,     description: "Amortisation schedule & interest cost",    color: "text-red-500" },
   { label: "Venture Fund",      href: "/toolbox?tab=venture",  icon: BarChart3,    description: "Fund economics, carry & LP returns",       color: "text-violet-500" },
   { label: "Cap Table",         href: "/toolbox?tab=captable", icon: Briefcase,    description: "Equity ownership & dilution waterfall",    color: "text-emerald-500" },
-  { label: "Compare All",       href: "/toolbox?tab=compare",  icon: Zap,          description: "SAFE vs Loan vs Equity side-by-side",      color: "text-cyan-500" },
+  { label: "Compare All",       href: "/toolbox?tab=compare",  icon: GitCompare,          description: "SAFE vs Loan vs Equity side-by-side",      color: "text-cyan-500" },
 ];
 
 function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boolean; theme: Theme; isSidebar?: boolean }) {

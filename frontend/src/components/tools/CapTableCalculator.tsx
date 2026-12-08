@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Plus, Trash2, Info, ShieldCheck, AlertCircle, Layers } from "lucide-react";
+import { Plus, Trash2, Info, ShieldCheck, AlertCircle, Layers } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

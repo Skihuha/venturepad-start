@@ -6,10 +6,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight, Brain, CalendarDays, ChevronDown, ChevronRight, Compass, FileSearch, Moon, PieChart,
-  ShieldCheck, Sun, Target, Wallet, Menu, X, MapPin, MessageCircle,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, Compass, FileSearch, Moon, PieChart, ShieldCheck, Sun, Target, Wallet, Menu, X, MapPin, MessageCircle, Dna } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { cn } from "@/lib/utils";
@@ -42,7 +39,7 @@ function useTheme() {
 const INVESTORS_TRACKED = "5,000+";
 
 const PROBLEMS = [
-  { icon: Brain, problem: "I'm not sure I'm ready to raise", fix: "Founder DNA", what: "12 questions, about 6 minutes, free. See your founder type, your blind spots and what an investor will probe first.", href: "/agent0", free: true },
+  { icon: Dna, problem: "I'm not sure I'm ready to raise", fix: "Founder DNA", what: "12 questions, about 6 minutes, free. See your founder type, your blind spots and what an investor will probe first.", href: "/agent0", free: true },
   { icon: FileSearch, problem: "My deck isn't getting replies", fix: "Deck Doctor", what: "Upload your PDF. Get a slide-by-slide read from an investor's point of view, with the rewrite for each weak slide.", href: "/deck/review" },
   { icon: Target, problem: "I freeze on the hard questions", fix: "Investor Simulator", what: "Pitch to a tough AI investor who pushes on your numbers, then read exactly where you lost the room.", href: "/simulation" },
   { icon: Compass, problem: "I don't know who to pitch", fix: "Investor Agent", what: `Describe your startup once. Get the funds from ${INVESTORS_TRACKED} tracked that back your sector, stage and country — and why.`, href: "/investor-agent" },
@@ -372,6 +369,8 @@ export default function Index() {
           <div className="flex gap-4">
             <Link to="/terms" className="min-h-[40px] flex items-center hover:text-foreground">Terms</Link>
             <Link to="/privacy" className="min-h-[40px] flex items-center hover:text-foreground">Privacy</Link>
+            {/* Required credit for the free Flaticon licence. */}
+            <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener noreferrer" className="min-h-[40px] flex items-center hover:text-foreground">Uicons by Flaticon</a>
           </div>
         </div>
       </footer>

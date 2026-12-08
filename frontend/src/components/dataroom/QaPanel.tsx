@@ -1,6 +1,6 @@
 // ── Investor questions: ask about the page you're on, get answers with sources ──
 import { useCallback, useEffect, useState } from "react";
-import { Bot, CheckCircle2, Clock, FileText, Loader2, Lock, PenLine, Send, User } from "lucide-react";
+import { CheckCircle2, Clock, FileText, Loader2, Lock, PenLine, Send, User } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { dataroom, RoomError, type Question } from "@/lib/dataroom";
@@ -10,7 +10,7 @@ export interface QaContext { file_id: string; page_no: number | null; title: str
 const sourceLabel = (q: Question) =>
   q.answer_source === "founder" ? { icon: User, text: "Answered by the founder" }
   : q.answer_source === "answer_bank" ? { icon: User, text: "From the founder's answers" }
-  : { icon: Bot, text: "Answered by AI from the founder's documents, so check the cited pages. The founder has been told about your question" };
+  : { icon: FileText, text: "Answered by AI from the founder's documents, so check the cited pages. The founder has been told about your question" };
 
 export function QaPanel({ who, aiEnabled, questions = true, comments = false, context, onJump }: {
   who: { token: string; vt: string };

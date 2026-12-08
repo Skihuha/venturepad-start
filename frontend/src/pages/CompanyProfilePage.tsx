@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Building2, Globe, MapPin, TrendingUp, Users2, LineChart, ArrowLeft, ExternalLink,
   ShieldCheck, BadgeCheck,
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

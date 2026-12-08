@@ -18,7 +18,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
 import { recordLoginHistoryOnce } from "@/lib/login-history";

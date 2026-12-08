@@ -5,7 +5,7 @@
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Award } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -232,7 +232,7 @@ export default function FounderDnaPage() {
         const last = draft.step >= QUESTIONS.length;
         return (
           <Card className="p-6 text-center space-y-3" data-testid="dna-teaser">
-            <Sparkles className="h-8 w-8 mx-auto text-primary" />
+            <Award className="h-8 w-8 mx-auto text-primary" />
             <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">Level {done.level} done · {done.title}</p>
             <p className="text-xl font-black">{line}</p>
             <p className="text-sm text-muted-foreground">{last ? "That's everything. Ready to meet yourself?" : `${3 - done.level} more level${done.level === 2 ? "" : "s"} to find out what that costs you.`}</p>

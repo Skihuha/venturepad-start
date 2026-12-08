@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { UserCheck, Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Zap, Clock, XCircle } from "lucide-react";
+import { UserCheck, Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Clock, XCircle, LogIn } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -161,7 +161,7 @@ export default function AdvisorApplyPage() {
           Your application was approved. Head to your dashboard to manage requests.
         </p>
         <Button size="lg" onClick={() => navigate("/advisor/dashboard")} className="gap-2">
-          <Zap className="h-4 w-4" /> Go to Advisor Dashboard
+          <ArrowRight className="h-4 w-4" /> Go to Advisor Dashboard
         </Button>
       </div>
     );
@@ -206,7 +206,7 @@ export default function AdvisorApplyPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
           <Button size="lg" onClick={() => window.location.href = '/login'} className="gap-2">
-            <Zap className="h-4 w-4" /> Log In Now
+            <LogIn className="h-4 w-4" /> Log In Now
           </Button>
           <Button variant="outline" size="lg" onClick={() => window.location.href = '/'}>
             Back to Home

@@ -1,6 +1,6 @@
 // ── Sample term sheet tour: a short, typical seed term sheet; tap any clause ──
 import { useState } from "react";
-import { BookOpen, X } from "lucide-react";
+import { BookOpen, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

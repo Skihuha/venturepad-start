@@ -6,7 +6,7 @@
 //   • SimulationLobbyProps interface
 //   • Pre-meeting card (what the investor knows, the arc, focus from past meetings)
 //   • Lobby render (agent header, stage picker, persona grid, difficulty picker, CTA)
-// EXTERNAL DEPS: lucide-react, Card, Button, Badge, cn, HowToButton,
+// EXTERNAL DEPS: @/components/icons, Card, Button, Badge, cn, HowToButton,
 //               stageOptions + difficultyOptions (./simulationConstants),
 //               vcSimulatorVisual image
 // ═══════════════════════════════════════════════════════════════════
@@ -14,7 +14,7 @@
 import {
   Target, Loader2, ArrowRight, MapPin, DollarSign,
   TrendingUp, CheckCircle2, Briefcase, GraduationCap, Swords, BookOpen, EyeOff, Users, History,
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

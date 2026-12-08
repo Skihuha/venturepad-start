@@ -1,6 +1,6 @@
 // ── "Price my round": five questions → instrument, valuation range, ownership, script ──
 import { useState } from "react";
-import { Calculator, ExternalLink } from "lucide-react";
+import { Calculator, ExternalLink } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

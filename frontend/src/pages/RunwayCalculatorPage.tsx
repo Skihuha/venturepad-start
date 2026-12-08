@@ -7,7 +7,7 @@ import {
   AlertCircle,
   ArrowRight,
   Info
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

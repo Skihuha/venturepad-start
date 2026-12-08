@@ -1,7 +1,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Clock, CheckCircle, Pencil, Loader2, Globe2, Users, Inbox, BarChart3, XCircle, Network } from "lucide-react";
+import { Landmark, Clock, CheckCircle, Pencil, Loader2, Globe2, Users, Inbox, BarChart3, XCircle, Network } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

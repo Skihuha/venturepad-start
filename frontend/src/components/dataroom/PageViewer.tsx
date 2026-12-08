@@ -3,7 +3,7 @@
 // reader, so a 60-page deck never loads 60 images up front. The page most in
 // view is the "active" one for reading-time analytics.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Mic } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Mic } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { dataroom, RoomError, type PageImage, type PageTracker, type RoomFile } from "@/lib/dataroom";
 

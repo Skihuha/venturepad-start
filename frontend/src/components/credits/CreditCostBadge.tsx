@@ -4,7 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Zap, AlertTriangle } from "lucide-react";
+import { AlertTriangle, Coins } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { FEATURE_UNIT, GET_ACCESS, loadBilling, plural, UNIT_LABEL } from "@/lib/billing";
 
@@ -18,7 +18,7 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
   return (
     <div className={cn("flex items-center justify-between text-xs", className)}>
       <span className="flex items-center gap-1.5 text-muted-foreground">
-        <Zap className="h-3.5 w-3.5 text-primary" />
+        <Coins className="h-3.5 w-3.5 text-primary" />
         Uses <span className="font-bold text-foreground">1 {UNIT_LABEL[unit].one}</span>
         <span className="text-muted-foreground/70">· {left > 0 ? `${plural(unit, left)} left` : data.credits > 0 ? `${data.credits} old credits left` : "none left"}</span>
       </span>

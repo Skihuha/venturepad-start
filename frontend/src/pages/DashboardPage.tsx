@@ -1,13 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Brain, Wand2, Target, AudioWaveform, Stethoscope,
-  TrendingDown, TrendingUp, Users, BookOpen, Briefcase, Clock,
-  Activity, PieChart, Shield, Zap, Crown, Trophy,
-  Database, Newspaper, CheckCircle2,
-  Coins, CreditCard, Loader2, Sparkles, ChevronDown, ChevronUp,
-  FileText, Lock, Scale, ArrowRight, AlertTriangle, ListChecks
-} from "lucide-react";
+import { Target, AudioWaveform, Stethoscope, TrendingDown, TrendingUp, Users, BookOpen, Briefcase, Clock, Activity, PieChart, Shield, Crown, Trophy, Database, Newspaper, CheckCircle2, Coins, CreditCard, Loader2, ChevronDown, ChevronUp, FileText, Lock, Scale, ArrowRight, AlertTriangle, ListChecks, BadgeCheck, Dna, Package } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { allowanceList, loadBilling, timeLeft } from "@/lib/billing";
@@ -48,7 +41,7 @@ function StatusChip({ status }: { status: string }) {
 
 /* ─── constants ─────────────────────────────────────────────────────────── */
 const AGENTS = [
-  { id: "a0",  label: "Founder DNA",   sub: "Readiness audit",    href: "/agent0",      icon: Brain,         col: "text-primary",    bg: "bg-primary/10" },
+  { id: "a0",  label: "Founder DNA",   sub: "Readiness audit",    href: "/agent0",      icon: Dna,         col: "text-primary",    bg: "bg-primary/10" },
   { id: "a1r", label: "Deck Doctor",   sub: "Slide critique",     href: "/deck/review", icon: Stethoscope,   col: "text-blue-500",   bg: "bg-blue-500/10" },
   { id: "a2",  label: "Investor Sim",  sub: "AI VC pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
   { id: "a5",  label: "Deal Room", sub: "Term sheets & raise maths",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
@@ -504,7 +497,7 @@ export default function DashboardPage() {
             {Object.keys(dims).length === 0 ? (
               <div className="flex flex-col items-center py-8 text-center gap-3">
                 <div className="h-12 w-12 rounded-[8px] bg-primary/10 flex items-center justify-center">
-                  <Brain className="h-6 w-6 text-primary" />
+                  <Dna className="h-6 w-6 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm font-bold">No assessment yet</p>
@@ -546,7 +539,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] text-muted-foreground">Calculated from all agent outputs</p>
               </div>
               <div className="h-8 w-8 rounded-[8px] bg-primary/10 flex items-center justify-center">
-                <Brain className="h-4 w-4 text-primary" />
+                <Dna className="h-4 w-4 text-primary" />
               </div>
             </div>
 
@@ -586,9 +579,9 @@ export default function DashboardPage() {
 
             <div className="space-y-2.5 pt-4 border-t border-border">
               {[
-                { label: "Assessments",      val: reports.length,    icon: Brain },
+                { label: "Assessments",      val: reports.length,    icon: Dna },
                 { label: "Active Workspaces",val: activeJobs.length, icon: Users },
-                { label: "Package",          val: activePass ? timeLeft(activePass.ends_at) : "None", icon: Zap   },
+                { label: "Package",          val: activePass ? timeLeft(activePass.ends_at) : "None", icon: Package   },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -624,7 +617,7 @@ export default function DashboardPage() {
                   done: score > 0,
                   href: "/agent0",
                   cta: score > 0 ? "Retake DNA" : "Run Diagnostic",
-                  icon: Brain,
+                  icon: Dna,
                   col: "text-primary bg-primary/10",
                 },
                 {
@@ -707,7 +700,7 @@ export default function DashboardPage() {
               <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
                 {score >= 80 && vaultFiles.length > 0 ? (
                   <>
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
+                    <BadgeCheck className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold">Dossier Verified 💎</span>
                   </>
                 ) : (

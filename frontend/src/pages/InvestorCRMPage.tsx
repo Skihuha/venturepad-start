@@ -1,13 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Building2, Plus, MoreVertical, Calendar, Mail,
-  ChevronRight, Filter, Download, Layout, List,
-  Trash2, MessageSquare, Copy, ChevronDown, CheckCircle,
-  ExternalLink, UserPlus, Zap, Clock, Info, Linkedin,
-  ShieldCheck, Share2, Send, Users, UserCheck, TrendingUp, User,
-  AlertCircle, ArrowRight, Shield, Brain, CheckCircle2, Loader2, Sparkles, Newspaper, Check, FileText
-} from "lucide-react";
+import { Building2, Plus, MoreVertical, Calendar, Mail, ChevronRight, Filter, Download, Layout, List, Trash2, MessageSquare, Copy, ChevronDown, CheckCircle, ExternalLink, UserPlus, Clock, Info, Linkedin, ShieldCheck, Share2, Send, Users, UserCheck, TrendingUp, User, AlertCircle, ArrowRight, Shield, CheckCircle2, Loader2, Newspaper, Check, FileText, FileEdit, Inbox, Phone, RefreshCw, Route, Target } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -505,7 +498,7 @@ export default function InvestorCRMPage() {
                   {filteredInvestors(stage.id).length === 0 && (
                     <div className="h-20 flex items-center justify-center border-2 border-dashed border-border/20 rounded-[8px] opacity-30 pointer-events-none">
                       <div className="text-center">
-                        <Zap className="h-4 w-4 mx-auto mb-1" />
+                        <Inbox className="h-4 w-4 mx-auto mb-1" />
                         <span className="text-[10px] uppercase font-black tracking-tighter">Empty</span>
                       </div>
                     </div>
@@ -647,7 +640,7 @@ export default function InvestorCRMPage() {
                         )}
                         onClick={() => handleEnrich(selectedInvestor)}
                       >
-                        <Zap className={cn("h-3 w-3", isEnriching === selectedInvestor.id && "animate-spin")} />
+                        <RefreshCw className={cn("h-3 w-3", isEnriching === selectedInvestor.id && "animate-spin")} />
                         {isEnriching === selectedInvestor.id ? "Enriching..." : "Enrich Profile"}
                       </Button>
                     </div>
@@ -732,7 +725,7 @@ export default function InvestorCRMPage() {
                         }}
                         className="h-7 px-3 text-[10px] font-black uppercase tracking-widest bg-primary text-white border-none hover:bg-primary/95 gap-1.5"
                       >
-                        {matchingId === selectedInvestor.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Brain className="h-3.5 w-3.5" />}
+                        {matchingId === selectedInvestor.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
                         {matchingId === selectedInvestor.id ? "Analyzing Vault..." : "Analyze Match"}
                       </Button>
                     )}
@@ -764,7 +757,7 @@ export default function InvestorCRMPage() {
                 <div className="space-y-4">
                   <div className="p-3.5 rounded-[12px] bg-accent/5 border border-accent/10">
                     <h4 className="text-xs font-bold text-accent mb-1 flex items-center gap-1.5">
-                      <Zap className="h-3.5 w-3.5 text-accent animate-pulse" /> Alternative Outreach Pathways
+                      <Route className="h-3.5 w-3.5 text-accent animate-pulse" /> Alternative Outreach Pathways
                     </h4>
                     <p className="text-[10px] text-muted-foreground leading-normal">
                       Venture funds ignore 85%+ of cold emails. Bypass the spam filter by reaching out to portfolio founders for a warm intro, targeting sub-directors, or finding them at local events.
@@ -1118,7 +1111,7 @@ export default function InvestorCRMPage() {
               <div className="bg-secondary/30 p-6 flex items-center justify-between border-t border-border rounded-b-[2rem]">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-full bg-accent/10 flex items-center justify-center">
-                    <Zap className="h-4 w-4 text-accent" />
+                    <FileEdit className="h-4 w-4 text-accent" />
                   </div>
                   <span className="text-xs font-bold text-muted-foreground">AI drafts tailored outreach using your Founder DNA</span>
                 </div>
@@ -1140,7 +1133,7 @@ export default function InvestorCRMPage() {
                     }
                   }}
                 >
-                  {isGeneratingOutreach ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                  {isGeneratingOutreach ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileEdit className="h-4 w-4" />}
                   {isGeneratingOutreach ? "Generating..." : "Generate AI Outreach"}
                 </Button>
               </div>
@@ -1472,7 +1465,7 @@ export default function InvestorCRMPage() {
         <DialogContent className="max-w-lg rounded-[2rem] p-8 border-2 border-primary/20 bg-card">
           <DialogHeader className="mb-4">
             <DialogTitle className="text-2xl font-black flex items-center gap-2">
-              <Sparkles className="h-6 w-6 text-accent animate-pulse" />
+              <Phone className="h-6 w-6 text-accent animate-pulse" />
               <span>Log Call & AI Debrief</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -1694,7 +1687,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
             className="w-full h-10 rounded-[8px] font-black text-black bg-accent hover:bg-accent/90"
           >
             {loading ? (
-              <><Sparkles className="mr-2 h-4 w-4 animate-spin" /> Structuring Draft...</>
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Structuring Draft...</>
             ) : (
               <><Send className="mr-2 h-4 w-4" /> Generate Update Email</>
             )}
@@ -1714,7 +1707,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
                 <div className="relative mb-4">
                   <div className="absolute inset-0 h-10 w-10 bg-accent/20 rounded-full animate-ping" />
                   <div className="relative h-10 w-10 bg-accent/10 border border-accent/40 rounded-full flex items-center justify-center text-accent">
-                    <Sparkles className="h-5 w-5 animate-pulse" />
+                    <FileEdit className="h-5 w-5 animate-pulse" />
                   </div>
                 </div>
                 <h3 className="font-bold text-sm mb-0.5">Synthesizing Updates</h3>

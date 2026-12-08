@@ -1,24 +1,5 @@
 import { useState, useMemo } from "react";
-import {
-  BookOpen,
-  Search,
-  Copy,
-  CheckCircle,
-  Clock,
-  Zap,
-  Target,
-  TrendingUp,
-  Users,
-  Lightbulb,
-  BarChart3,
-  Star,
-  ChevronDown,
-  ChevronUp,
-  X,
-  Presentation,
-  Calculator,
-  Scale,
-} from "lucide-react";
+import { BookOpen, Search, Copy, CheckCircle, Clock, Target, TrendingUp, Users, Lightbulb, BarChart3, Star, ChevronDown, ChevronUp, X, Presentation, Calculator, Scale, Calendar, Rocket } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,7 +46,7 @@ const CATEGORY_CONFIG: Record<
   "Daily Ops": {
     color: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
     dot: "bg-orange-500",
-    icon: Zap,
+    icon: Calendar,
   },
   Fundraising: {
     color: "bg-brand-500/10 text-brand-600 dark:text-brand-400",
@@ -780,7 +761,7 @@ function PinnedCard({
           {isCopied ? (
             <><CheckCircle className="h-3 w-3" /> Copied</>
           ) : (
-            <><Zap className="h-3 w-3" /> Quick use</>
+            <><Rocket className="h-3 w-3" /> Quick use</>
           )}
         </Button>
         <Button

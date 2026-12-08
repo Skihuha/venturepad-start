@@ -1,4 +1,4 @@
-import { Filter, X } from "lucide-react";
+import { Filter, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export interface OpportunityFilterState {

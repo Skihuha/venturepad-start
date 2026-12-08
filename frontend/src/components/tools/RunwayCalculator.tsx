@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DollarSign, TrendingDown, TrendingUp, Calendar, Info, AlertCircle, GitCompare } from "lucide-react";
+import { DollarSign, TrendingDown, TrendingUp, Calendar, Info, AlertCircle, GitCompare } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

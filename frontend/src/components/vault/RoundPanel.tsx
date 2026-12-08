@@ -1,6 +1,6 @@
 // ── The round card (what investors ask first) and verified revenue ───────────
 import { useEffect, useState } from "react";
-import { BadgeCheck, Banknote, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { BadgeCheck, Banknote, Loader2, ShieldCheck, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

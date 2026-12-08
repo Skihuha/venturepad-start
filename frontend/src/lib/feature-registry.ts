@@ -1,7 +1,4 @@
-import {
-  LayoutDashboard, Database, BarChart3, Award, UserCheck, Users, Briefcase, Wrench,
-  Brain, Layers2, Target, AudioWaveform, Crown, Scale, UserSearch,
-} from "lucide-react";
+import { LayoutDashboard, Database, BarChart3, Award, UserCheck, Users, Briefcase, Wrench, Layers2, Target, AudioWaveform, Crown, Scale, UserSearch, Dna } from "@/components/icons";
 import { PARKED_FEATURE_KEYS } from "@/lib/mvp";
 
 // Single source of truth for every toggleable feature -- what's shown in the
@@ -32,7 +29,7 @@ export const ALL_FEATURES: FeatureDef[] = [
   { key: "events", label: "Events", href: "/sessions", icon: Users, group: "nav", description: "Live group sessions and community events with other founders and mentors — join scheduled calls and workshops.", defaultEnabled: false },
   { key: "crm", label: "CRM", href: "/crm", icon: Briefcase, group: "nav", description: "A lightweight pipeline to track every investor you've contacted — stage, last touch, and notes, so nothing falls through the cracks during a raise.", defaultEnabled: false },
   { key: "toolbox", label: "Toolbox", href: "/toolbox", icon: Wrench, group: "toolbox", description: "Runway, dilution, SAFE, loan, and cap table calculators — quick financial math you'll reach for constantly while planning a raise.", defaultEnabled: false },
-  { key: "agent0", label: "A0 · Founder DNA", href: "/agent0", icon: Brain, group: "agents", description: "A structured assessment of your founder profile and readiness — helps every other agent tailor its feedback to how you actually think and work.", defaultEnabled: true },
+  { key: "agent0", label: "A0 · Founder DNA", href: "/agent0", icon: Dna, group: "agents", description: "A structured assessment of your founder profile and readiness — helps every other agent tailor its feedback to how you actually think and work.", defaultEnabled: true },
   { key: "agent1-deck", label: "A1 · Deck Doctor", href: "/deck/review", icon: Layers2, group: "agents", description: "Upload your pitch deck for slide-by-slide investor feedback and concrete rewrites.", defaultEnabled: false },
   { key: "agent2-sim", label: "A2 · Investor Sim", href: "/simulation", icon: Target, group: "agents", description: "Practice pitching to a simulated VC that pushes back like a real investor would — a rehearsal room before the real thing.", defaultEnabled: false },
   { key: "agent3-pitch", label: "A3 · Pitch Master", href: "/pitch", icon: AudioWaveform, group: "agents", description: "Record your pitch delivery and get feedback on pacing, filler words, and confidence — for how you say it, not what's on the slide.", defaultEnabled: false },

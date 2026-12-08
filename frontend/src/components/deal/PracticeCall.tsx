@@ -1,6 +1,6 @@
 // ── Negotiation practice: the investor defends their terms; you make your asks ──
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send } from "lucide-react";
+import { Loader2, Mic, Send } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";

@@ -6,9 +6,7 @@
 // 3. Past lists re-open for free.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ArrowLeft, Briefcase, Building2, CheckCircle2, Download, ExternalLink, History, Linkedin, Loader2, Mail, Plus, Search, Sparkles, UserSearch, Users,
-} from "lucide-react";
+import { ArrowLeft, Briefcase, Building2, CheckCircle2, Download, ExternalLink, History, Linkedin, Loader2, Mail, Plus, Search, UserSearch, Users } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -255,7 +253,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
             <span className="text-xs text-muted-foreground">Your package covers {affordable}.</span>
           )}
           <Button size="lg" onClick={find} disabled={finding || cr.sector.trim().length < 2 || preview?.total === 0} className="gap-2" data-testid="agent-find">
-            {finding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {finding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {finding ? "Finding your investors…" : `Find my ${willGet || cr.count} investors`}
           </Button>
         </div>

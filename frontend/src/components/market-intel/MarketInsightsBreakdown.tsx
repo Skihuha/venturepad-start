@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Landmark, Target, MapPin, Users2, Layers, TrendingUp, Filter, X } from "lucide-react";
+import { Landmark, Target, MapPin, Users2, Layers, TrendingUp, Filter, X } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

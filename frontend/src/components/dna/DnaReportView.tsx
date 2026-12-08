@@ -1,6 +1,6 @@
 // ── The Founder DNA report: the type, the receipts, the plan ────────────────
 import { Link } from "react-router-dom";
-import { AlertTriangle, Download, RefreshCw, Sparkles, ThumbsUp } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw, ThumbsUp, HelpCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -78,7 +78,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
         </Section>
       )}
       {r.contradictions.length > 0 && (
-        <Section title="Wait, which one is it? 🤔" icon={<Sparkles className="h-4 w-4 text-primary" />}>
+        <Section title="Wait, which one is it? 🤔" icon={<HelpCircle className="h-4 w-4 text-primary" />}>
           {r.contradictions.map((c, i) => (
             <div key={i} className="rounded-lg border p-3 text-sm space-y-1">
               <p>You said <b>“{c.a}”</b> … and also <b>“{c.b}”</b>.</p>

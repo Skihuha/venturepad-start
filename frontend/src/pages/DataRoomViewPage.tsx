@@ -1,12 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { appUrl, dataroomTokenFrom } from "@/lib/auth-redirect";
-import {
-  Building2, FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye,
-  Download, Shield, AlertCircle, BarChart2, Users, Globe, TrendingUp, Cpu, ShieldCheck,
-  Star, Film, Image as ImageIcon, X, KeyRound, Mail, Link2, ExternalLink, MessageSquare,
-  Search, Feather, Newspaper, ArrowLeft, UsersRound, Hourglass,
-} from "lucide-react";
+import { Building2, FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye, Download, Shield, AlertCircle, BarChart2, Users, Globe, TrendingUp, ShieldCheck, Star, Film, Image as ImageIcon, X, KeyRound, Mail, Link2, ExternalLink, MessageSquare, Search, Feather, Newspaper, ArrowLeft, UsersRound, Hourglass, Package } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +24,7 @@ const SECTIONS: Record<string, { label: string; icon: typeof Building2 }> = {
   financials: { label: "Financials",       icon: BarChart2 },
   legal:      { label: "Legal",            icon: ShieldCheck },
   team:       { label: "Team",             icon: Users },
-  product:    { label: "Product",          icon: Cpu },
+  product:    { label: "Product",          icon: Package },
   market:     { label: "Market",           icon: Globe },
   traction:   { label: "Traction",         icon: TrendingUp },
   other:      { label: "Other",            icon: FolderOpen },

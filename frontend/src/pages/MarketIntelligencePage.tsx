@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   TrendingUp, BarChart3, Newspaper, ExternalLink, DollarSign,
   Building2, Search, Star, Target, Gem, Users2, CheckCircle2, Network, ArrowRight,
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";

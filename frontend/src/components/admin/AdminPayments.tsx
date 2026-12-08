@@ -4,7 +4,7 @@
 // advisor the rest. This view shows what each advisor is owed and what we keep.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, Wallet } from "lucide-react";
+import { Loader2, Wallet } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

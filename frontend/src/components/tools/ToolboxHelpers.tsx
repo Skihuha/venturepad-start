@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BookOpen, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 // ── Persisted state hook ────────────────────────────────────────────────────

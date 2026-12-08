@@ -12,7 +12,7 @@
  * - Logout or account switch → the on-screen conversation is cleared at once.
  */
 import { useState, useRef, useEffect } from "react";
-import { X, Send, Phone, LogIn, RotateCcw } from "lucide-react";
+import { X, Send, Phone, LogIn, RotateCcw } from "@/components/icons";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";

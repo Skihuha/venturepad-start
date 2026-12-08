@@ -10,13 +10,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import {
-  ChevronRight, ChevronLeft, Check, X, PenTool,
-  Loader2, Download, RefreshCw, Sparkles,
-  TrendingUp, Users, BarChart3, Heart, Monitor,
-  ArrowRight, FileDown, CheckCircle2, XCircle, Circle,
-  Eye, EyeOff, Wand2, Layers, Star, Zap, Database,
-} from "lucide-react";
+import { ChevronRight, ChevronLeft, Check, X, PenTool, Loader2, Download, RefreshCw, TrendingUp, Users, BarChart3, Heart, Monitor, ArrowRight, FileDown, CheckCircle2, XCircle, Circle, Eye, EyeOff, Layers, Star, Database, PlusCircle, Presentation } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -779,7 +773,7 @@ export default function DeckBuildPage() {
           {/* Optional extras */}
           <details className="group">
             <summary className="text-sm font-semibold cursor-pointer flex items-center gap-2 select-none hover:text-primary transition-colors">
-              <Zap className="h-4 w-4 text-brand-500" />
+              <PlusCircle className="h-4 w-4 text-brand-500" />
               Add more context (optional — improves output quality)
               <ChevronRight className="h-4 w-4 ml-auto group-open:rotate-90 transition-transform" />
             </summary>
@@ -834,7 +828,7 @@ export default function DeckBuildPage() {
               {isSubmitting ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Building…</>
               ) : (
-                <><Wand2 className="h-4 w-4" /> Build My Deck</>
+                <><Presentation className="h-4 w-4" /> Build My Deck</>
               )}
             </Button>
           </div>
@@ -1148,7 +1142,7 @@ export default function DeckBuildPage() {
                       {actionLoading === slide.slide_number ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <RefreshCw className="h-3.5 w-3.5" />
                       )}
                       Rewrite slide
                     </Button>

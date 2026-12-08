@@ -1,12 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Sparkles, ChevronRight, Copy, CheckCircle, Clock,
-  Zap, Target, TrendingUp, Users, Lightbulb,
-  BarChart3, BookOpen, Layers, ArrowRight, Play,
-  Filter, Search, X, ChevronDown, ChevronUp, Star,
-  AlertTriangle, Lock, Brain,
-} from "lucide-react";
+import { ChevronRight, Copy, CheckCircle, Clock, Target, TrendingUp, Users, Lightbulb, BarChart3, BookOpen, Layers, ArrowRight, Play, Filter, Search, X, ChevronDown, ChevronUp, Star, AlertTriangle, Lock, HeadThinking, Settings } from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
@@ -59,9 +53,9 @@ const CAT_CONFIG: Record<string, { label: string; icon: React.ElementType; color
   fundraising:  { label: "Fundraising", icon: TrendingUp,  color: "text-brand-400",   dot: "bg-brand-400" },
   research:     { label: "Research",    icon: BarChart3,   color: "text-cyan-400",    dot: "bg-cyan-400" },
   marketing:    { label: "Marketing",   icon: Target,      color: "text-emerald-400", dot: "bg-emerald-400" },
-  operations:   { label: "Operations",  icon: Zap,         color: "text-orange-400",  dot: "bg-orange-400" },
+  operations:   { label: "Operations",  icon: Settings,         color: "text-orange-400",  dot: "bg-orange-400" },
   product:      { label: "Product",     icon: Lightbulb,   color: "text-indigo-400",  dot: "bg-indigo-400" },
-  thinking:     { label: "Thinking",    icon: Brain,       color: "text-violet-400",  dot: "bg-violet-400" },
+  thinking:     { label: "Thinking",    icon: HeadThinking,       color: "text-violet-400",  dot: "bg-violet-400" },
   legal:        { label: "Legal",       icon: BookOpen,    color: "text-rose-400",    dot: "bg-rose-400" },
 };
 
@@ -543,7 +537,7 @@ export default function SkillsPage() {
         <div className="relative z-10">
           <div className="flex items-center gap-2 mb-4">
             <div className="p-2 rounded-[8px] bg-primary/10">
-              <Sparkles className="h-5 w-5 text-primary" />
+              <BookOpen className="h-5 w-5 text-primary" />
             </div>
             <span className="text-xs font-black uppercase tracking-widest text-primary/70">
               Founder Skills Engine

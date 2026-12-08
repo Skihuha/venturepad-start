@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Brain, Target, Sparkles, MonitorCheck, Sun, Moon, Building2, UserCheck } from "lucide-react";
+import { ArrowRight, Target, MonitorCheck, Sun, Moon, Building2, UserCheck, Dna, Layers, Presentation } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
@@ -26,14 +26,14 @@ export default function ProductsPage() {
     { 
        name: "Agent 0", 
        role: "Readiness Coach", 
-       icon: Brain, 
+       icon: Dna, 
        desc: "Start here. 15 minutes to map your founder DNA and baseline readiness. No generic questions, only hard-to-fake scenarios.",
        details: "Twelve questions about how you build and sell. Your answers are quoted back to you as evidence, so you see the founder an investor will see — and where they'll push."
     },
     { 
        name: "Deck Architect", 
        role: "Narrative Hub", 
-       icon: Sparkles, 
+       icon: Presentation, 
        desc: "The source of truth. Transform your financials into investor-grade story blocks.",
        details: "Our architect doesn't just design; it restructures your models into master-class narrative arcs that defend every dollar."
     },
@@ -95,7 +95,7 @@ export default function ProductsPage() {
       {/* ── Hero ────────────────────────────────────────────────────────── */}
       <section className="relative pt-44 pb-16 px-6 md:px-12 flex flex-col items-center text-center">
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] border border-accent/40 text-accent bg-accent/5 mb-8">
-           <Sparkles className="h-3 w-3" /> Solutions Ecosystem
+           <Layers className="h-3 w-3" /> Solutions Ecosystem
         </div>
         <h1 className="font-sans font-black leading-tight tracking-tight mb-4 text-5xl md:text-8xl">
           Progressive <span className="gradient-gold">Intelligence.</span>

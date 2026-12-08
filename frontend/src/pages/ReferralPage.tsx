@@ -1,8 +1,5 @@
 import { useState } from "react";
-import {
-  Gift, Copy, CheckCircle, Users, Zap, TrendingUp,
-  Loader2, ExternalLink, Share2,
-} from "lucide-react";
+import { Gift, Copy, CheckCircle, Users, TrendingUp, Loader2, ExternalLink, Share2, Coins } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,7 +85,7 @@ export default function ReferralPage() {
         {[
           { icon: Share2,      label: "Share your link",        desc: "Send your unique referral link to founder friends." },
           { icon: Users,       label: "They sign up",           desc: "Your friend creates a VenturePrep account via your link." },
-          { icon: Zap,         label: "Both earn credits",      desc: `You earn ${stats?.credits_per_referral ?? 50} credits · they get 25 welcome credits.` },
+          { icon: Coins,         label: "Both earn credits",      desc: `You earn ${stats?.credits_per_referral ?? 50} credits · they get 25 welcome credits.` },
         ].map((step, i) => (
           <Card key={i} className="p-4 flex flex-col items-center text-center gap-3">
             <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -209,7 +206,7 @@ export default function ReferralPage() {
               maxLength={10}
             />
             <Button onClick={handleApply} disabled={applying || !applyCode.trim()} className="shrink-0 gap-2 h-10">
-              {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+              {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
               Apply
             </Button>
           </div>

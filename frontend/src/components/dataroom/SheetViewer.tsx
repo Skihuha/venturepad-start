@@ -3,7 +3,7 @@
 // needed). Clicking a number converts it between African and major currencies,
 // so an investor in London and one in Lagos read the same model.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Loader2 } from "lucide-react";
+import { ArrowRightLeft, Loader2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { dataroom, RoomError, type PageTracker, type RoomFile } from "@/lib/dataroom";
 import { Watermark } from "./PageViewer";

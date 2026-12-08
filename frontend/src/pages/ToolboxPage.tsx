@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   TrendingDown, PieChart as PieIcon, Scale, Layers, Landmark,
   BarChart2, Users, GitCompare, ChevronRight, Wrench, BookOpen,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HowToButton } from "@/components/ui/HowToButton";

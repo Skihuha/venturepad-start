@@ -15,7 +15,7 @@
 import React, { useState } from "react";
 import {
   Send, Loader2, Clock, Mic, MicOff, Volume2, VolumeX, RotateCcw, Lightbulb, ChevronDown, CheckCircle2, AlertTriangle, Circle,
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

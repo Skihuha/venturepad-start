@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Filter, X } from "lucide-react";
+import { Filter, X } from "@/components/icons";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 

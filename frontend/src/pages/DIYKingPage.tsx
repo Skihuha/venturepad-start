@@ -1,12 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Sparkles, Crown, BookOpen, Zap, Target, Copy,
-  CheckCircle, Search, X, ChevronRight, ArrowRight,
-  Clock, Layers, TrendingUp, Users, BarChart3,
-  Lightbulb, Brain, HelpCircle, Star, Play,
-  ChevronDown, ChevronUp, AlertTriangle, ExternalLink
-} from "lucide-react";
+import { Crown, BookOpen, Target, Copy, CheckCircle, Search, X, ChevronRight, ArrowRight, Clock, Layers, TrendingUp, Users, BarChart3, Lightbulb, HelpCircle, Star, Play, ChevronDown, ChevronUp, AlertTriangle, ExternalLink, ListChecks, Wrench } from "@/components/icons";
 import { HowToButton } from "@/components/ui/HowToButton";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
@@ -433,9 +427,9 @@ export default function DIYKingPage() {
           {/* Stats row */}
           <div className="flex flex-wrap gap-4 mb-6">
             {[
-              { label: "Curated Skills", value: skillsData?.skills?.length ?? "15+", icon: Zap, color: "text-brand-400" },
+              { label: "Curated Skills", value: skillsData?.skills?.length ?? "15+", icon: ListChecks, color: "text-brand-400" },
               { label: "Founder Prompts", value: promptsData?.items?.length ?? "50+", icon: BookOpen, color: "text-violet-400" },
-              { label: "AI Tools Supported", value: "3", icon: Brain, color: "text-emerald-400" },
+              { label: "AI Tools Supported", value: "3", icon: Wrench, color: "text-emerald-400" },
             ].map(stat => (
               <div key={stat.label} className="flex items-center gap-2 bg-secondary/40 rounded-[8px] px-4 py-2">
                 <stat.icon className={cn("h-4 w-4", stat.color)} />
@@ -522,7 +516,7 @@ export default function DIYKingPage() {
               </div>
             ) : skills.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
-                <Zap className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                <ListChecks className="h-12 w-12 mx-auto mb-4 opacity-20" />
                 <p className="text-lg font-semibold">No skills found</p>
                 <button onClick={() => setSearch("")} className="mt-3 text-sm text-primary hover:underline">Clear search</button>
               </div>

@@ -1,6 +1,6 @@
 // ── Vault home: start from what the founder wants to do, not from a file list ──
 import { useMemo, useRef, useState } from "react";
-import { ArrowRight, Flame, FolderLock, Loader2, MessageSquare, Presentation, Rocket, Send, Upload } from "lucide-react";
+import { ArrowRight, Flame, FolderLock, Loader2, MessageSquare, Presentation, Rocket, Send, Upload } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";

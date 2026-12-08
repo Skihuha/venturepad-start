@@ -1,16 +1,5 @@
 import { useParams, Link } from "react-router-dom";
-import {
-  Building2,
-  Users,
-  Brain,
-  Wand2,
-  Target,
-  AudioWaveform,
-  CheckCircle2,
-  ArrowRight,
-  TrendingUp,
-  Briefcase,
-} from "lucide-react";
+import { Building2, Users, Target, AudioWaveform, CheckCircle2, ArrowRight, TrendingUp, Briefcase, Dna, FileSearch, Presentation } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import FloatingNav from "@/components/landing/FloatingNav";
 import SectionWrapper from "@/components/landing/SectionWrapper";
@@ -36,8 +25,8 @@ const DATA: Record<Demographic, SolutionData> = {
     desc: "Most early rejections aren't about the idea — they're about the founder's ability to frame it for an investor audience. VenturePrep gives you a structured path from raw vision to investor-ready narrative.",
     pain: "You have conviction. What you don't yet have is the language investors expect — a defensible market, a clear thesis, a reason why you specifically win. That gap is what we close.",
     tools: [
-      { id: 1, title: "Know Where You Stand First", desc: "Agent 0 runs a 12-dimension founder readiness assessment in 12 minutes. You get a score, your gaps ranked by investor impact, and a clear starting point. No guessing about what to fix first.", icon: Brain },
-      { id: 2, title: "Build Your First Deck", desc: "Deck Master walks you through each slide with structured agent prompts built on your specific context. The output speaks investor language — not just bullets inside a template.", icon: Wand2 },
+      { id: 1, title: "Know Where You Stand First", desc: "Agent 0 runs a 12-dimension founder readiness assessment in 12 minutes. You get a score, your gaps ranked by investor impact, and a clear starting point. No guessing about what to fix first.", icon: Dna },
+      { id: 2, title: "Build Your First Deck", desc: "Deck Master walks you through each slide with structured agent prompts built on your specific context. The output speaks investor language — not just bullets inside a template.", icon: Presentation },
       { id: 3, title: "Hear the Objections Before the Meeting", desc: "Pitch Simulator puts you in front of a simulated early-stage investor. You'll hear the exact questions they ask and rehearse your answers until they land naturally and without hesitation.", icon: Target },
       { id: 4, title: "Know Who to Approach", desc: "Browse 5,000+ investor profiles active in Africa, filtered by stage, sector, and geography. Know who fits your round before you send a single email or request a single warm intro.", icon: Users },
     ],
@@ -54,7 +43,7 @@ const DATA: Record<Demographic, SolutionData> = {
     desc: "Series A is where narrative precision separates fundable companies from well-run ones. You need your pitch to hold up under institutional scrutiny — every number, every assumption, every slide.",
     pain: "Traction isn't enough. Series A investors are evaluating whether you understand your business well enough to deploy large capital. That requires a level of narrative precision most founders underestimate until they're already in the room.",
     tools: [
-      { id: 1, title: "Slide-by-Slide Forensics", desc: "Deck Doctor runs institutional-grade analysis on your existing deck. Every slide gets scored. Every weak assumption gets flagged. You see exactly what a Series A partner sees — before they do.", icon: Wand2 },
+      { id: 1, title: "Slide-by-Slide Forensics", desc: "Deck Doctor runs institutional-grade analysis on your existing deck. Every slide gets scored. Every weak assumption gets flagged. You see exactly what a Series A partner sees — before they do.", icon: FileSearch },
       { id: 2, title: "Hard Q&A Pressure Testing", desc: "Pitch Simulator generates the specific questions your target funds ask — unit economics challenges, market sizing pressure, team credibility questions. Run it until you stop hesitating.", icon: Target },
       { id: 3, title: "Financial Narrative Defence", desc: "Use the DIY King agent set to stress-test your TAM methodology, unit economics, and growth projections. Build a defensible second layer behind every number before a partner calls it out.", icon: TrendingUp },
       { id: 4, title: "Advisor Pressure Session", desc: "Book a live 1:1 with an advisor who has sat on the other side of the table. Let them challenge your thesis before a Series A partner does it in a room full of people.", icon: Users },
@@ -72,8 +61,8 @@ const DATA: Record<Demographic, SolutionData> = {
     desc: "Your job is to produce fundable companies. VenturePrep standardises readiness measurement across your cohort — so your mentors focus on high-value coaching, not repetitive first-pass pitch reviews.",
     pain: "Mentors spend the majority of their time correcting the same basic pitch mistakes across cohorts. Standardising the baseline review frees them to work on the things that genuinely differentiate one startup from another.",
     tools: [
-      { id: 1, title: "Cohort Readiness Baseline", desc: "Mandate Agent 0 assessments at intake. Every founder gets scored across 8 dimensions. You see who is ready, who needs work, and where to direct your program resources from day one.", icon: Brain },
-      { id: 2, title: "Self-Serve Pitch Review", desc: "Deck Doctor handles the first-pass review for every founder — freeing your mentors for strategic coaching instead of slide structure corrections and grammar edits.", icon: Wand2 },
+      { id: 1, title: "Cohort Readiness Baseline", desc: "Mandate Agent 0 assessments at intake. Every founder gets scored across 8 dimensions. You see who is ready, who needs work, and where to direct your program resources from day one.", icon: Dna },
+      { id: 2, title: "Self-Serve Pitch Review", desc: "Deck Doctor handles the first-pass review for every founder — freeing your mentors for strategic coaching instead of slide structure corrections and grammar edits.", icon: FileSearch },
       { id: 3, title: "Demo Day Rehearsal Infrastructure", desc: "Every founder runs structured simulation sessions before Demo Day. Delivery, confidence, and objection handling — all tracked and measurably improved before investors enter the room.", icon: AudioWaveform },
       { id: 4, title: "Investor Network at Graduation", desc: "Give your graduating cohort immediate access to 5,000+ investors active in Africa, matched by sector and stage — at the exact moment they need to activate their network.", icon: Target },
     ],
@@ -110,7 +99,7 @@ const DATA: Record<Demographic, SolutionData> = {
     tools: [
       { id: 1, title: "Standardised Founder Assessment", desc: "Have inbound founders complete Agent 0 before a first call. You receive their readiness report — 8 dimensions scored, top gaps identified — before the meeting even starts.", icon: CheckCircle2 },
       { id: 2, title: "Portfolio Preparation Support", desc: "Offer VenturePrep to your active portfolio as immediate operational support. Every founder gets structured preparation for their next round without consuming your team's bandwidth.", icon: Briefcase },
-      { id: 3, title: "Smarter Due Diligence Questions", desc: "Agent 0 surfaces the blind spots founders have not addressed. Use those findings to structure your partner meeting questions and reach the material issues faster.", icon: Brain },
+      { id: 3, title: "Smarter Due Diligence Questions", desc: "Agent 0 surfaces the blind spots founders have not addressed. Use those findings to structure your partner meeting questions and reach the material issues faster.", icon: Dna },
       { id: 4, title: "Ecosystem Sourcing Signal", desc: "Track which founders in your pipeline actively improve their readiness scores over time. The ones who do the work signal the operational discipline worth backing.", icon: TrendingUp },
     ],
     steps: [

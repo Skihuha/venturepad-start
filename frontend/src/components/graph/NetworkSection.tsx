@@ -1,7 +1,7 @@
 // ── Network sections for investor and startup profiles ───────────────────────
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Network, ExternalLink } from "lucide-react";
+import { Network, ExternalLink } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGraphFocus } from "@/stores/graph-focus-store";

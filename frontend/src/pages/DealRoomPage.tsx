@@ -5,7 +5,7 @@
 // starts one (the simulation debrief links here); ?mode=tools opens the calculators.
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Calculator, FileSearch, GitCompare, Loader2, Plus, ShieldAlert, Target } from "lucide-react";
+import { Calculator, FileSearch, GitCompare, Loader2, Plus, ShieldAlert, Target } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

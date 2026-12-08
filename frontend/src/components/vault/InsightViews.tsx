@@ -1,5 +1,5 @@
 // ── How the founder AI results are shown ─────────────────────────────────────
-import { AlertTriangle, CheckCircle2, Flag, HelpCircle, Lightbulb, StopCircle, ThumbsDown, ThumbsUp, Minus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Flag, HelpCircle, Lightbulb, StopCircle, ThumbsDown, ThumbsUp, Minus } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 

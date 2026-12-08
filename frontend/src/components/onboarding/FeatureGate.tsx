@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ListChecks, Sparkles, Loader2, ArrowRight } from "lucide-react";
+import { ListChecks, Loader2, ArrowRight, LayoutDashboard } from "@/components/icons";
 import {
   Dialog,
   DialogContent,
@@ -57,7 +57,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
         open
         onOpenChange={() => {}}
         dismissible={false}
-        title={<><Sparkles className="h-5 w-5 text-accent" /> Build your workspace</>}
+        title={<><LayoutDashboard className="h-5 w-5 text-accent" /> Build your workspace</>}
         description="Pick what you need now — you can change it any time from your Dashboard."
         footer={<>{continueButton}{saveError}</>}
       >
@@ -82,7 +82,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
 
             <div className="relative z-10">
               <div className="h-12 w-12 rounded-[8px] bg-accent/20 flex items-center justify-center mb-6 border border-accent/30">
-                <Sparkles className="h-6 w-6 text-accent" />
+                <LayoutDashboard className="h-6 w-6 text-accent" />
               </div>
               <h2 className="text-3xl font-sans font-black leading-tight">
                 Build Your Workspace

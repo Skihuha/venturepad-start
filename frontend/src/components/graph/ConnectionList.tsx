@@ -2,7 +2,7 @@
 // The data is never capped; this only decides how much is on screen at once.
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 
 export interface ConnectionItem {
   key: string;

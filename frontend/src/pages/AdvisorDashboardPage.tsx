@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { UserCheck, Briefcase, Star, Clock, ArrowRight, MessageSquare, Paperclip, Send, FileText, CheckCircle, BarChart3, Loader2 } from "lucide-react";
+import { UserCheck, Briefcase, Star, Clock, ArrowRight, MessageSquare, Paperclip, Send, FileText, CheckCircle, BarChart3, Loader2 } from "@/components/icons";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";

@@ -1,9 +1,6 @@
 // ── The founder's documents: upload, prepare for investors, manage ───────────
 import { useEffect, useRef, useState } from "react";
-import {
-  Upload, Link2, Loader2, MoreHorizontal, Share2, Rocket, Mic, Trash2, Pencil, RefreshCw, Star, GitCompare,
-  FolderOpen, Presentation, BrainCircuit, CheckCircle2, AlertCircle, ScanText,
-} from "lucide-react";
+import { Upload, Link2, Loader2, MoreHorizontal, Share2, Rocket, Mic, Trash2, Pencil, RefreshCw, Star, GitCompare, FolderOpen, Presentation, CheckCircle2, AlertCircle, ScanText, Fingerprint } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -208,7 +205,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
                     <DropdownMenuItem onClick={() => setEdit({ ...d })}><Pencil className="h-4 w-4 mr-2" /> Rename & describe</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => toggleStar(d)}><Star className="h-4 w-4 mr-2" /> {d.is_featured ? "Unfeature" : "Feature (show first)"}</DropdownMenuItem>
                     {(paged || d.kind === "sheet") && d.render_status === "ready" && (
-                      <DropdownMenuItem onClick={() => extract(d)}><BrainCircuit className="h-4 w-4 mr-2" /> Read into my Startup Identity</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => extract(d)}><Fingerprint className="h-4 w-4 mr-2" /> Read into my Startup Identity</DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem className="text-destructive" onClick={() => remove(d)}><Trash2 className="h-4 w-4 mr-2" /> Delete</DropdownMenuItem>

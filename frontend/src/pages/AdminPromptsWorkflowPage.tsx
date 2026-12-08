@@ -2,9 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
-import {
-  BookOpen, RefreshCw, Sparkles, Archive, TrendingUp, AlertCircle, BarChart3,
-} from "lucide-react";
+import { BookOpen, RefreshCw, Archive, TrendingUp, AlertCircle, BarChart3, FileEdit } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 interface PromptsStats {
@@ -63,7 +61,7 @@ export default function AdminPromptsWorkflowPage() {
               : "bg-primary hover:bg-primary/90 shadow-sm"
           )}
         >
-          <Sparkles className={cn("h-4 w-4", runWorkflow.isPending && "animate-spin")} />
+          <RefreshCw className={cn("h-4 w-4", runWorkflow.isPending && "animate-spin")} />
           {runWorkflow.isPending ? "Running..." : "Run Workflow Now"}
         </button>
       </div>
@@ -79,7 +77,7 @@ export default function AdminPromptsWorkflowPage() {
         <div className="grid grid-cols-3 gap-4">
           {[
             { label: "Active Prompts", value: stats?.total_active ?? 0, icon: BookOpen, color: "text-primary" },
-            { label: "AI Generated", value: stats?.ai_generated ?? 0, icon: Sparkles, color: "text-violet-600" },
+            { label: "AI Generated", value: stats?.ai_generated ?? 0, icon: FileEdit, color: "text-violet-600" },
             { label: "Archived", value: stats?.archived ?? 0, icon: Archive, color: "text-muted-foreground" },
           ].map((s) => (
             <div key={s.label} className="bg-card border rounded-[8px] p-5 shadow-sm">

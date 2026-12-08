@@ -1,10 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock,
-  MapPin, Sparkles, Mail, Bookmark, BookmarkCheck,
-} from "lucide-react";
+import { Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target } from "@/components/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -79,7 +76,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
           {o.is_equity_free && <Badge className="text-[10px] bg-teal-500/10 text-teal-700 dark:text-teal-300 border-none">Equity-free</Badge>}
           {o.matches_profile && (
             <Badge className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-none gap-1">
-              <Sparkles className="h-3 w-3" /> Fits your profile
+              <Target className="h-3 w-3" /> Fits your profile
             </Badge>
           )}
         </div>
@@ -250,7 +247,7 @@ export default function OpportunitiesPage() {
   const groups = [
     { key: "deadline", title: "Closing soonest", icon: CalendarClock, all: items.filter((i) => i.feed_group === "deadline") },
     { key: "rolling", title: "Always accepting applications", icon: RefreshCw, all: items.filter((i) => i.feed_group === "rolling") },
-    { key: "upcoming", title: "Opening soon", icon: Sparkles, all: items.filter((i) => i.feed_group === "upcoming") },
+    { key: "upcoming", title: "Opening soon", icon: CalendarClock, all: items.filter((i) => i.feed_group === "upcoming") },
   ].filter((g) => g.all.length > 0).map((g) => {
     const take = g.all.slice(0, Math.max(0, budget));
     budget -= take.length;
@@ -314,7 +311,7 @@ export default function OpportunitiesPage() {
               <div className="space-y-8">
                 {matched > 0 && (
                   <p className="text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4" /> {matched} of {items.length} fit your country and sector.
+                    <Target className="h-4 w-4" /> {matched} of {items.length} fit your country and sector.
                   </p>
                 )}
                 {groups.map((g) => (

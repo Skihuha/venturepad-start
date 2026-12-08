@@ -4,7 +4,7 @@ import {
   Video, VideoOff, Loader2, Play, Square, CheckCircle, ArrowRight,
   ChevronRight, AlertTriangle, TrendingUp, MessageSquare, Lightbulb,
   Target, RefreshCw, Eye, Activity,
-} from "lucide-react";
+} from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

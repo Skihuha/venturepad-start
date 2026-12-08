@@ -1,6 +1,6 @@
 // ── Investor viewer extras: round card, verified revenue, team sharing, tracking notice ──
 import { useState } from "react";
-import { BadgeCheck, Banknote, Check, Copy, Eye, Loader2, UsersRound, X } from "lucide-react";
+import { BadgeCheck, Banknote, Check, Copy, Eye, Loader2, UsersRound, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

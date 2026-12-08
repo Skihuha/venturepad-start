@@ -2,7 +2,7 @@
 // The drafted message never mentions tracking (no "I saw you read page 7"): the
 // page insight is a tip for the founder only.
 import { useState } from "react";
-import { ArrowRight, CalendarCheck, CheckCheck, Copy, Mail, MessageCircle, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarCheck, CheckCheck, Copy, Mail, MessageCircle, Route } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -115,7 +115,7 @@ export function FollowUpCard({ share, heat, docs, rooms, onChanged }: {
   return (
     <Card className={cn("p-4 space-y-3", f.urgent ? "border-primary/40 bg-primary/[0.03]" : "")}>
       <div>
-        <p className="text-sm font-semibold flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-primary" /> Next step: {f.headline}</p>
+        <p className="text-sm font-semibold flex items-center gap-1.5"><Route className="h-4 w-4 text-primary" /> Next step: {f.headline}</p>
         {f.why && <p className="text-xs text-muted-foreground mt-0.5">{f.why}</p>}
         {f.tip && <p className="text-xs mt-1"><b>For you:</b> {f.tip}</p>}
       </div>
@@ -149,7 +149,7 @@ export function NextStepsList({ shares, activity, docs, rooms, onOpenLink }: {
   if (!items.length) return null;
   return (
     <Card className="p-4 space-y-2">
-      <p className="text-sm font-semibold flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-primary" /> Your next steps</p>
+      <p className="text-sm font-semibold flex items-center gap-1.5"><Route className="h-4 w-4 text-primary" /> Your next steps</p>
       {items.map(({ s, f }) => (
         <button key={s.id} onClick={() => onOpenLink(s.id)} className="w-full flex items-center gap-3 rounded-md p-2 text-left hover:bg-muted/50">
           <span className={cn("h-2 w-2 rounded-full shrink-0", f.urgent ? "bg-primary" : "bg-muted-foreground/40")} />

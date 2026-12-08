@@ -12,10 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Loader2, ArrowRight, Zap, ChevronLeft, CheckCircle2,
-  TrendingUp, Heart, Handshake, Leaf, Users, Clock, CheckCircle, Landmark,
-} from "lucide-react";
+import { Loader2, ArrowRight, ChevronLeft, CheckCircle2, TrendingUp, Heart, Handshake, Leaf, Users, Clock, CheckCircle, Landmark, LogIn } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
@@ -527,7 +524,7 @@ export default function AuthPage() {
           </div>
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
             <Button size="lg" onClick={() => navigate("/login")} className="gap-2">
-              <Zap className="h-4 w-4" /> Back to Login
+              <LogIn className="h-4 w-4" /> Back to Login
             </Button>
             <Button variant="outline" size="lg" onClick={() => navigate("/")}>
               Back to Home
@@ -559,7 +556,7 @@ export default function AuthPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
             <Button size="lg" onClick={() => navigate(investorResult.autoVerified ? "/investor/dashboard" : "/login")} className="gap-2">
-              <Zap className="h-4 w-4" /> {investorResult.autoVerified ? "Go to Dashboard" : "Back to Login"}
+              <ArrowRight className="h-4 w-4" /> {investorResult.autoVerified ? "Go to Dashboard" : "Back to Login"}
             </Button>
             <Button variant="outline" size="lg" onClick={() => navigate("/")}>
               Back to Home

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Stethoscope, Wand2, CheckCircle2, ArrowRight, ChevronLeft } from "lucide-react";
+import { Stethoscope, CheckCircle2, ArrowRight, ChevronLeft, Presentation } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ type DeckTab = "architect" | "doctor" | null;
 
 const TAB_META = {
   architect: {
-    icon: Wand2,
+    icon: Presentation,
     color: "text-purple-500",
     bg: "bg-purple-500/10",
     label: "Deck Architect",
@@ -74,7 +74,7 @@ export default function DeckPage() {
       <div className="max-w-5xl mx-auto w-full flex flex-col items-center justify-center min-h-[75vh] space-y-10 animate-in fade-in zoom-in-95 duration-500 py-10 px-4">
         <div className="text-center space-y-4">
           <div className="inline-flex items-center justify-center p-2 bg-primary/10 rounded-2xl mb-2">
-            <Wand2 className="h-6 w-6 text-primary" />
+            <Presentation className="h-6 w-6 text-primary" />
           </div>
           <h1 className="text-4xl md:text-5xl font-black font-sans tracking-tight">Deck Studio Gateway</h1>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
@@ -89,7 +89,7 @@ export default function DeckPage() {
             onClick={() => setActiveTab("architect")}
           >
             <div className="h-16 w-16 rounded-2xl bg-purple-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-              <Wand2 className="h-8 w-8 text-purple-600 dark:text-purple-400" />
+              <Presentation className="h-8 w-8 text-purple-600 dark:text-purple-400" />
             </div>
             <h2 className="text-2xl font-black mb-2">Deck Architect</h2>
             <p className="font-semibold text-purple-600 dark:text-purple-400 mb-4 text-sm">I need to build a deck from scratch</p>

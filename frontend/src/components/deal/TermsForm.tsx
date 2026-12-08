@@ -1,6 +1,6 @@
 // ── The deal's terms, editable. What the AI read lands here for the founder to confirm. ──
 import { createContext, useContext, useState } from "react";
-import { ChevronDown, ChevronUp, HelpCircle } from "lucide-react";
+import { ChevronDown, ChevronUp, HelpCircle } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";

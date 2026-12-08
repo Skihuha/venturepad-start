@@ -2,11 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Building2, RefreshCw, CheckCircle2, Gem, BarChart3,
-  Zap, Globe, Users, TrendingUp, AlertCircle, Search, Sparkles,
-  Upload, Check, X, ListChecks,
-} from "lucide-react";
+import { Building2, RefreshCw, CheckCircle2, Gem, BarChart3, Globe, Users, TrendingUp, AlertCircle, Search, Upload, Check, X, ListChecks, BadgeCheck } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 interface InvestorStats {
@@ -239,7 +235,7 @@ export default function AdminInvestorScraperPage() {
             { label: "Total Listings", value: stats?.total ?? 0, icon: Building2, color: "text-primary" },
             { label: "Open / Active", value: stats?.open ?? 0, icon: CheckCircle2, color: "text-emerald-600" },
             { label: "Hidden Gems", value: stats?.hidden_gems ?? 0, icon: Gem, color: "text-violet-600" },
-            { label: "AI Verified", value: stats?.ai_verified ?? 0, icon: Zap, color: "text-brand-500" },
+            { label: "AI Verified", value: stats?.ai_verified ?? 0, icon: BadgeCheck, color: "text-brand-500" },
           ].map((stat) => (
             <div key={stat.label} className="bg-card border rounded-[8px] p-5 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
@@ -310,7 +306,7 @@ export default function AdminInvestorScraperPage() {
       <div className="bg-card border rounded-[8px] p-6 shadow-sm space-y-5">
         <div>
           <h2 className="font-sans font-bold text-lg flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
+            <Search className="h-5 w-5 text-primary" />
             Discover &amp; Enrich (scale-up)
           </h2>
           <p className="text-muted-foreground text-xs mt-1">
@@ -351,7 +347,7 @@ export default function AdminInvestorScraperPage() {
                 enrichment.isPending || hasRunningJob ? "bg-primary/60 cursor-not-allowed" : "bg-primary hover:bg-primary/90 shadow-sm"
               )}
             >
-              <Zap className={cn("h-4 w-4", (enrichment.isPending || hasRunningJob) && "animate-pulse")} />
+              <RefreshCw className={cn("h-4 w-4", (enrichment.isPending || hasRunningJob) && "animate-pulse")} />
               {hasRunningJob ? "Enrichment running..." : "Run Enrichment (Phase B)"}
             </button>
           </div>

@@ -1,12 +1,5 @@
 import { useState, useEffect } from "react";
-import {
-  Sun, Moon, Palette,
-  Layout, PanelLeft,
-  CheckCircle2, Sparkles,
-  ArrowRight,
-  Monitor,
-  Loader2
-} from "lucide-react";
+import { Sun, Moon, Palette, Layout, PanelLeft, CheckCircle2, ArrowRight, Monitor, Loader2, LayoutDashboard } from "@/components/icons";
 import {
   Dialog,
   DialogContent,
@@ -112,7 +105,7 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
 
             <div className="relative z-10">
               <div className="h-12 w-12 rounded-[8px] bg-accent/20 flex items-center justify-center mb-6 border border-accent/30">
-                <Sparkles className="h-6 w-6 text-accent" />
+                <LayoutDashboard className="h-6 w-6 text-accent" />
               </div>
               <h2 className="text-3xl font-sans font-black leading-tight">
                 Personalise Your Space

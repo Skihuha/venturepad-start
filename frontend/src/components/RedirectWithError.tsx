@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Compass } from "lucide-react";
+import { Compass } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 export function RedirectWithError({ title, detail, to, toLabel, seconds = 3 }: {

@@ -5,7 +5,7 @@
 // and desktops keep the pill or sidebar navigation.
 import { useState, type ElementType } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, LogOut, Menu, MessageCircle, Moon, Sparkles } from "lucide-react";
+import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, LogOut, Menu, MessageCircle, Moon } from "@/components/icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { HUMAN_LINK, HUMAN_LABEL } from "@/lib/contact";
@@ -88,7 +88,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
       >
         <div className="flex items-stretch px-1">
           <Tab label={primary[0]?.label ?? "Home"} icon={primary[0]?.icon ?? LayoutDashboard} href={primary[0]?.href ?? "/"} active={!!primary[0] && isActive(pathname, primary[0].href)} testId="tab-home" />
-          {founder && agents.length > 0 && <Tab label="Agents" icon={Sparkles} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
+          {founder && agents.length > 0 && <Tab label="Agents" icon={LayoutDashboard} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
           {primary.slice(1).map((p) => <Tab key={p.href} label={p.label} icon={p.icon} href={p.href} active={isActive(pathname, p.href)} testId={`tab-${p.label.toLowerCase()}`} />)}
           <Tab label="More" icon={Menu} active={sheet === "more" || moreActive} onClick={() => setSheet("more")} testId="tab-more" />
         </div>

@@ -2,7 +2,7 @@
 // Every gate is off by default: the founder decides what to ask investors for
 // (many investors won't type an email just to read a deck).
 import { useEffect, useState } from "react";
-import { Check, Copy, Loader2, MessageCircle, Mail, ChevronDown, Zap, Shield, ShieldCheck, GraduationCap } from "lucide-react";
+import { Check, Copy, Loader2, MessageCircle, Mail, ChevronDown, Shield, ShieldCheck, GraduationCap, Rocket } from "@/components/icons";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,8 +28,8 @@ type Form = typeof emptyForm;
 
 // Three ready-made levels so a first-time founder doesn't face ten switches; "Customise" shows them all.
 type Preset = "quick" | "standard" | "confidential" | "advisor";
-const PRESETS: Record<Preset, { label: string; hint: string; icon: typeof Zap; apply: (f: Form, emailReady: boolean) => Form }> = {
-  quick: { label: "Quick", hint: "No gates. Best for a first, cold send.", icon: Zap,
+const PRESETS: Record<Preset, { label: string; hint: string; icon: typeof Rocket; apply: (f: Form, emailReady: boolean) => Form }> = {
+  quick: { label: "Quick", hint: "No gates. Best for a first, cold send.", icon: Rocket,
     apply: (f) => ({ ...f, purpose: "investor", require_email: false, verify_email: false, requires_nda: false, allow_download: false,
       enable_qa: true, enable_ai_qa: false, ai_review: false, allow_comments: false }) },
   standard: { label: "Standard", hint: "Asks for their email. AI drafts answers you approve.", icon: Shield,
