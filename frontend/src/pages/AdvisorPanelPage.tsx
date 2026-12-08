@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams } from "react-router-dom";
-import { Award, Clock, DollarSign, TrendingUp, BarChart3, CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft, PauseCircle, PlayCircle, Star, Shield, RefreshCw, Loader2, Send, Paperclip, FileText, Upload, Video, Mic, Link2, CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen, PenLine, Trash2, ExternalLink, Heart, Lightbulb, Target } from "@/components/icons";
+import { Award, Clock, DollarSign, TrendingUp, BarChart3, CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft, PauseCircle, PlayCircle, Star, Shield, RefreshCw, Loader2, Send, Paperclip, FileText, Upload, Video, Mic, Link2, CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen, PenLine, Trash2, ExternalLink, Heart, Lightbulb, Target, Banknote, CreditCard, Flame, Rocket, Timer } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -73,10 +73,10 @@ function BadgeChip({ badge }: { badge: { name: string; icon: string; color: stri
 }
 
 function JobBadge({ label }: { label: string }) {
-  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/10 text-brand-700 dark:text-brand-400">💰 High Value</span>;
-  if (label === "Express") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-700 dark:text-red-400">⚡ Express</span>;
-  if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-400">🚀 Fast Track</span>;
-  if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-700 dark:text-red-400">🔥 Urgent</span>;
+  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/10 text-brand-700 dark:text-brand-400"><Banknote className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />High Value</span>;
+  if (label === "Express") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-700 dark:text-red-400"><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</span>;
+  if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-400"><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</span>;
+  if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-700 dark:text-red-400"><Flame className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Urgent</span>;
   return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-muted text-muted-foreground">{label}</span>;
 }
 
@@ -179,12 +179,12 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
       fd.append("job_id", job.id);
       const res = await apiClient.upload<any>("/advisor/upload", fd);
       await apiClient.post(`/advisor/jobs/${job.id}/messages`, {
-        content: `📎 Shared: ${file.name}`,
+        content: `Shared: ${file.name}`,
         file_url: res.file_url,
         message_type: "file",
       });
       refetchMessages();
-      toast({ title: "File shared ✅" });
+      toast({ title: "File shared" });
     } catch {
       toast({ title: "Upload failed", variant: "destructive" });
     } finally {
@@ -218,7 +218,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
       else payload.file_url = delivUrl;
 
       await apiClient.post(`/advisor/jobs/${job.id}/deliverables`, payload);
-      toast({ title: "Deliverable submitted! 🎉", description: "The founder will be notified." });
+      toast({ title: "Deliverable submitted!", description: "The founder will be notified." });
       setShowDeliverableForm(false);
       setDelivTitle(""); setDelivDesc(""); setDelivUrl(""); setDelivLoomUrl(""); setDelivVoiceUrl("");
       refetchDeliverables();
@@ -256,7 +256,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
             </span>
             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
               <span className="text-[10px] font-bold text-orange-600 bg-orange-100 dark:bg-orange-950/30 px-2 py-0.5 rounded-full">
-                {job.turnaround_tier === "express" ? "⚡ Express" : "🚀 Fast Track"}
+                {job.turnaround_tier === "express" ? <><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</> : <><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</>}
               </span>
             )}
             {job.deadline && (
@@ -564,7 +564,7 @@ function DisputePanel({ jobId }: { jobId: string }) {
     setLoading(true);
     try {
       await apiClient.post(`/advisor/jobs/${jobId}/dispute`, { reason });
-      toast({ title: "Dispute raised ✅", description: "Our team will review within 48 hours." });
+      toast({ title: "Dispute raised", description: "Our team will review within 48 hours." });
       setOpen(false);
       setReason("");
     } catch (err: any) {
@@ -635,7 +635,7 @@ export default function AdvisorPanelPage() {
       apiClient.patch(`/advisor/jobs/${jobId}/status?new_status=${status}`, {}),
     onSuccess: (_, vars) => {
       toast({
-        title: vars.status === "accepted" ? "Job accepted ✅" : vars.status === "declined" ? "Job declined" : "Status updated",
+        title: vars.status === "accepted" ? "Job accepted" : vars.status === "declined" ? "Job declined" : "Status updated",
       });
       queryClient.invalidateQueries({ queryKey: ["advisorPanel"] });
       // If we're in workspace view, update the active job status
@@ -787,7 +787,7 @@ export default function AdvisorPanelPage() {
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="font-sans text-2xl lg:text-3xl font-bold">
-            Welcome back, {advisor?.full_name?.split(" ")[0] || "Advisor"} 👋
+            Welcome back, {advisor?.full_name?.split(" ")[0] || "Advisor"}
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">Your advisor command centre · Live data</p>
         </div>
@@ -913,7 +913,7 @@ export default function AdvisorPanelPage() {
                   </div>
                 </div>
                 <div className="p-3 rounded-[8px] bg-muted/40 border text-xs text-muted-foreground space-y-1">
-                  <p className="font-semibold text-foreground">💳 How payouts work</p>
+                  <p className="font-semibold text-foreground"><CreditCard className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />How payouts work</p>
                   <p>Founder pays upfront — funds held in escrow. When you deliver and the founder accepts, payout is released within <span className="font-semibold text-foreground">3–5 business days</span>.</p>
                   <p>Dispute? Contact support — escrow protects both sides.</p>
                 </div>
@@ -964,7 +964,7 @@ export default function AdvisorPanelPage() {
                       ? "bg-brand-500/10 border border-brand-500/20 text-brand-800 dark:text-brand-300"
                       : "bg-primary/5 border border-primary/10 text-foreground"
                   )}>
-                    <span className="shrink-0 mt-0.5">{s.type === "warning" ? "⚠️" : "💡"}</span>
+                    <span className="shrink-0 mt-0.5">{s.type === "warning" ? <AlertTriangle className="h-4 w-4 text-amber-500" /> : <Lightbulb className="h-4 w-4 text-primary" />}</span>
                     <p className="leading-relaxed">{s.text}</p>
                   </div>
                 ))}
@@ -984,7 +984,7 @@ export default function AdvisorPanelPage() {
                   </div>
                   <Progress value={work.capacity_pct ?? 0} className="h-3" />
                   <p className="text-xs text-muted-foreground mt-1.5">
-                    {work.can_take_more ? "✅ You can take more work" : "⚠️ Near capacity — update availability status"}
+                    {work.can_take_more ? <><CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" />You can take more work</> : <><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-500" />Near capacity — update availability status</>}
                   </p>
                 </div>
               </div>
@@ -1108,10 +1108,10 @@ function InsightsEditor() {
     try {
       if (editArticle) {
         await apiClient.patch(`/articles/${editArticle.id}`, payload);
-        toast({ title: "Article updated ✅" });
+        toast({ title: "Article updated" });
       } else {
         await apiClient.post("/articles", payload);
-        toast({ title: "Article published ✅", description: "Founders can now read it in Insights." });
+        toast({ title: "Article published", description: "Founders can now read it in Insights." });
       }
       refetch();
       queryClient.invalidateQueries({ queryKey: ["articles"] });
@@ -1341,7 +1341,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
       fd.append("file", file);
       const res = await apiClient.upload<{ url: string }>("/advisor/panel/photo", fd);
       setForm(f => ({ ...f, avatar_url: res.url }));
-      toast({ title: "Photo uploaded ✅" });
+      toast({ title: "Photo uploaded" });
     } catch (err: any) {
       toast({ title: "Upload failed", description: err.detail || err.message, variant: "destructive" });
     } finally {
@@ -1363,7 +1363,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
       };
 
       await apiClient.put("/advisor/profile", payload);
-      toast({ title: "Profile Optimized! 🚀", description: "Your details have been successfully saved and synced live." });
+      toast({ title: "Profile Optimized!", description: "Your details have been successfully saved and synced live." });
       refetchPanel();
     } catch (err: any) {
       toast({ title: "Failed to save profile", description: err.detail || err.message, variant: "destructive" });

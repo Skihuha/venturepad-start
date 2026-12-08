@@ -32,13 +32,13 @@ export default function AdminPromptsWorkflowPage() {
       const r = data?.result || {};
       setRunLog((l) => [
         ...l,
-        `[${new Date().toLocaleTimeString()}] ✅ Complete — seeded: ${r.seeded ?? 0}, generated: ${r.generated ?? 0}, archived: ${r.archived ?? 0}`,
+        `[${new Date().toLocaleTimeString()}] ✓ Complete — seeded: ${r.seeded ?? 0}, generated: ${r.generated ?? 0}, archived: ${r.archived ?? 0}`,
       ]);
       queryClient.invalidateQueries({ queryKey: ["adminPromptsStats"] });
-      toast({ title: "Prompts workflow complete ✅" });
+      toast({ title: "Prompts workflow complete" });
     },
     onError: (err: any) => {
-      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Error: ${err.detail || err.message}`]);
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ✗ Error: ${err.detail || err.message}`]);
       toast({ title: "Workflow failed", variant: "destructive" });
     },
   });
@@ -151,8 +151,8 @@ export default function AdminPromptsWorkflowPage() {
           <div className="bg-muted/60 rounded-[8px] p-4 font-mono text-xs space-y-1.5">
             {runLog.map((line, i) => (
               <p key={i} className={cn(
-                line.includes("✅") ? "text-emerald-600" :
-                line.includes("❌") ? "text-destructive" :
+                line.includes("✓") ? "text-emerald-600" :
+                line.includes("✗") ? "text-destructive" :
                 "text-muted-foreground"
               )}>
                 {line}

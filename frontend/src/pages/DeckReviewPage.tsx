@@ -539,7 +539,7 @@ export default function DeckReviewPage() {
         {/* ── Credits exhausted banner ───────────────────────────────────── */}
         {creditsExhausted && (
           <div className="flex items-start gap-3 px-5 py-3 rounded-[8px] bg-brand-500/10 border border-brand-500/30">
-            <span className="text-brand-500 text-base mt-0.5 shrink-0">⚠</span>
+            <span className="text-brand-500 text-base mt-0.5 shrink-0"><AlertTriangle className="h-4 w-4" /></span>
             <div className="text-sm">
               <span className="font-semibold text-brand-700 dark:text-brand-300">Anthropic API credits exhausted</span>
               <span className="text-brand-600 dark:text-brand-400">

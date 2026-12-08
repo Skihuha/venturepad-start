@@ -64,13 +64,13 @@ export default function AdminInvestorScraperPage() {
       const r = data?.result || {};
       setRunLog((l) => [
         ...l,
-        `[${new Date().toLocaleTimeString()}] ✅ Complete — seeded: ${r.seeded ?? 0}, added: ${r.added ?? 0}, expired: ${r.expired ?? 0}`,
+        `[${new Date().toLocaleTimeString()}] ✓ Complete — seeded: ${r.seeded ?? 0}, added: ${r.added ?? 0}, expired: ${r.expired ?? 0}`,
       ]);
       queryClient.invalidateQueries({ queryKey: ["adminInvestorStats"] });
-      toast({ title: "Investor database refreshed ✅" });
+      toast({ title: "Investor database refreshed" });
     },
     onError: (err: any) => {
-      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Error: ${err.detail || err.message}`]);
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ✗ Error: ${err.detail || err.message}`]);
       toast({ title: "Refresh failed", variant: "destructive" });
     },
   });
@@ -85,13 +85,13 @@ export default function AdminInvestorScraperPage() {
       const fieldsUpdated = results.reduce((sum: number, r: any) => sum + (r.fields_updated || 0), 0);
       setRunLog((l) => [
         ...l,
-        `[${new Date().toLocaleTimeString()}] ✅ Complete — ${results.length} sources scraped, ${fieldsUpdated} fields backfilled`,
+        `[${new Date().toLocaleTimeString()}] ✓ Complete — ${results.length} sources scraped, ${fieldsUpdated} fields backfilled`,
       ]);
       queryClient.invalidateQueries({ queryKey: ["adminInvestorStats"] });
-      toast({ title: "Firecrawl scrape complete ✅" });
+      toast({ title: "Firecrawl scrape complete" });
     },
     onError: (err: any) => {
-      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Error: ${err.detail || err.message}`]);
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ✗ Error: ${err.detail || err.message}`]);
       toast({ title: "Firecrawl scrape failed", variant: "destructive" });
     },
   });
@@ -123,14 +123,14 @@ export default function AdminInvestorScraperPage() {
       const queued = results.reduce((sum: number, r: any) => sum + (r.queued || 0), 0);
       setRunLog((l) => [
         ...l,
-        `[${new Date().toLocaleTimeString()}] ✅ Discovery complete — ${queued} new candidates queued (${results.map((r: any) => `${r.source}: ${r.queued}`).join(", ")})`,
+        `[${new Date().toLocaleTimeString()}] ✓ Discovery complete — ${queued} new candidates queued (${results.map((r: any) => `${r.source}: ${r.queued}`).join(", ")})`,
       ]);
       queryClient.invalidateQueries({ queryKey: ["adminScrapeJobs"] });
       refetchQueue();
-      toast({ title: "Discovery complete ✅" });
+      toast({ title: "Discovery complete" });
     },
     onError: (err: any) => {
-      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Discovery error: ${err.detail || err.message}`]);
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ✗ Discovery error: ${err.detail || err.message}`]);
       toast({ title: "Discovery failed", variant: "destructive" });
     },
   });
@@ -145,7 +145,7 @@ export default function AdminInvestorScraperPage() {
       queryClient.invalidateQueries({ queryKey: ["adminScrapeJobs"] });
     },
     onError: (err: any) => {
-      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ Enrichment error: ${err.detail || err.message}`]);
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ✗ Enrichment error: ${err.detail || err.message}`]);
       toast({ title: "Enrichment failed to start", variant: "destructive" });
     },
   });
@@ -172,14 +172,14 @@ export default function AdminInvestorScraperPage() {
       const r = data?.result || {};
       setRunLog((l) => [
         ...l,
-        `[${new Date().toLocaleTimeString()}] ✅ CSV import complete — ${r.created ?? 0} created, ${r.updated ?? 0} updated, ${r.skipped ?? 0} skipped (${r.rows_processed ?? 0} rows)`,
+        `[${new Date().toLocaleTimeString()}] ✓ CSV import complete — ${r.created ?? 0} created, ${r.updated ?? 0} updated, ${r.skipped ?? 0} skipped (${r.rows_processed ?? 0} rows)`,
       ]);
       queryClient.invalidateQueries({ queryKey: ["adminInvestorStats"] });
-      toast({ title: "CSV import complete ✅" });
+      toast({ title: "CSV import complete" });
       if (fileInputRef.current) fileInputRef.current.value = "";
     },
     onError: (err: any) => {
-      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ❌ CSV import error: ${err.detail || err.message}`]);
+      setRunLog((l) => [...l, `[${new Date().toLocaleTimeString()}] ✗ CSV import error: ${err.detail || err.message}`]);
       toast({ title: "CSV import failed", variant: "destructive" });
     },
   });
@@ -445,8 +445,8 @@ export default function AdminInvestorScraperPage() {
           <div className="bg-muted/60 rounded-[8px] p-4 font-mono text-xs space-y-1.5">
             {runLog.map((line, i) => (
               <p key={i} className={cn(
-                line.includes("✅") ? "text-emerald-600" :
-                line.includes("❌") ? "text-destructive" :
+                line.includes("✓") ? "text-emerald-600" :
+                line.includes("✗") ? "text-destructive" :
                 "text-muted-foreground"
               )}>
                 {line}

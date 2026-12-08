@@ -458,8 +458,8 @@ export default function DIYKingPage() {
       {/* ── TABS ─────────────────────────────────────────────────────────── */}
       <div className="flex gap-3 items-center">
         {([
-          { id: "skills",   label: "⚡ Skills",   desc: "Multi-step AI workflows" },
-          { id: "prompts",  label: "📋 Prompts",  desc: "Single precision instructions" },
+          { id: "skills",   label: " Skills",   desc: "Multi-step AI workflows" },
+          { id: "prompts",  label: " Prompts",  desc: "Single precision instructions" },
         ] as { id: ActiveTab; label: string; desc: string }[]).map(tab => (
           <button
             key={tab.id}

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { UserCheck, Star, Briefcase, Search, ArrowRight, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Play } from "@/components/icons";
+import { UserCheck, Star, Briefcase, Search, ArrowRight, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Play, Handshake, Lightbulb, Rocket, Trophy } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +90,7 @@ function DeliverableViewer({ d, jobId, onAccepted }: { d: any; jobId: string; on
     setLoading(true);
     try {
       await apiClient.patch(`/advisor/jobs/${jobId}/deliverables/${d.id}/accept`, {});
-      toast({ title: "Deliverable accepted ✅", description: "Payment will be processed." });
+      toast({ title: "Deliverable accepted", description: "Payment will be processed." });
       onAccepted();
     } catch (err: any) {
       toast({ title: "Failed", description: err.detail || err.message, variant: "destructive" });
@@ -187,7 +187,7 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
     setLoading(true);
     try {
       await apiClient.post("/advisor/reviews", { request_id: jobId, rating, review_text: text || null });
-      toast({ title: "Review submitted ✅", description: "Thank you for your feedback!" });
+      toast({ title: "Review submitted", description: "Thank you for your feedback!" });
       onSubmitted();
     } catch (err: any) {
       toast({ title: "Failed", description: err.detail || err.message, variant: "destructive" });
@@ -395,12 +395,12 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
       fd.append("job_id", job.id);
       const res = await apiClient.upload<any>("/advisor/upload", fd);
       await apiClient.post(`/advisor/jobs/${job.id}/messages`, {
-        content: `📎 Shared: ${file.name}`,
+        content: `Shared: ${file.name}`,
         file_url: res.file_url,
         message_type: "file",
       });
       refetchMessages();
-      toast({ title: "File shared ✅" });
+      toast({ title: "File shared" });
     } catch {
       toast({ title: "Upload failed", variant: "destructive" });
     } finally {
@@ -433,7 +433,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
                 "text-[10px] font-bold px-2 py-0.5 rounded-full",
                 job.turnaround_tier === "express" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
               )}>
-                {job.turnaround_tier === "express" ? "⚡ Express" : "🚀 Fast Track"}
+                {job.turnaround_tier === "express" ? <><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</> : <><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</>}
               </span>
             )}
             {job.deadline && (
@@ -610,7 +610,7 @@ export default function AdvisorsPage() {
         let s = await paymentStatus(ref);
         if (s.status === "pending") s = await waitForPayment(ref, { timeoutMs: 30_000, everyMs: 3000 });
         toast(s.status === "success"
-          ? { title: "Payment confirmed ✅", description: `KES ${s.amount_kes.toLocaleString()} received and held until you accept the work. Your advisor has been notified.` }
+          ? { title: "Payment confirmed", description: `KES ${s.amount_kes.toLocaleString()} received and held until you accept the work. Your advisor has been notified.` }
           : { title: s.status === "pending" ? "Payment pending" : "Payment not completed", description: s.message });
       } catch (e: any) {
         toast({ title: "Could not check the payment", description: e.message });
@@ -686,7 +686,7 @@ export default function AdvisorsPage() {
       const prev = prevJobStatuses.current[job.id];
       if (prev === "review_pending" && job.status === "review_accepted") {
         toast({
-          title: "🎉 Advisor Accepted Your Request!",
+          title: "Advisor Accepted Your Request!",
           description: `${job.service_type || "Your request"} has been approved. Pay to activate your workspace.`,
         });
       }
@@ -736,7 +736,7 @@ export default function AdvisorsPage() {
       setMpesaWaiting(r.message ?? "Check your phone and enter your M-Pesa PIN.");
       const s = await waitForPayment(r.reference);
       if (s.status === "success") {
-        toast({ title: "Payment confirmed ✅", description: `KES ${s.amount_kes.toLocaleString()} held until you accept the work.` });
+        toast({ title: "Payment confirmed", description: `KES ${s.amount_kes.toLocaleString()} held until you accept the work.` });
         const updatedJob = { ...paymentJob, status: "in_progress", payment_status: "held" };
         setPaymentJob(null);
         setActiveJob(updatedJob);
@@ -791,7 +791,7 @@ export default function AdvisorsPage() {
       if ((newJob.price_usd || 0) > 0) {
         setPaymentJob(newJob);
       } else {
-        toast({ title: "Request submitted ✅", description: "Your workspace has been created." });
+        toast({ title: "Request submitted", description: "Your workspace has been created." });
         setActiveJob(newJob);
       }
       refetchJobs();
@@ -1112,7 +1112,7 @@ export default function AdvisorsPage() {
                             </span>
                             {hasPendingDeliverable && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
-                                📦 Deliverable Ready
+                                <Package className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Deliverable Ready
                               </span>
                             )}
                             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
@@ -1120,7 +1120,7 @@ export default function AdvisorsPage() {
                                 "text-[10px] font-bold px-2 py-0.5 rounded-full",
                                 job.turnaround_tier === "express" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
                               )}>
-                                {job.turnaround_tier === "express" ? "⚡" : "🚀"} {job.turnaround_tier}
+                                {job.turnaround_tier === "express" ? <Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" /> : <Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />}{job.turnaround_tier}
                               </span>
                             )}
                           </div>
@@ -1505,7 +1505,7 @@ export default function AdvisorsPage() {
               <div className="space-y-3.5">
                 {viewingAdvisor.vetting_sweet_spot && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground">💡 What is your sweet spot when advising early-stage founders?</p>
+                    <p className="text-xs font-bold text-foreground"><Lightbulb className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />What is your sweet spot when advising early-stage founders?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_sweet_spot}"
                     </p>
@@ -1514,7 +1514,7 @@ export default function AdvisorsPage() {
 
                 {viewingAdvisor.vetting_experience && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground">💼 Which sectors/industries do you have the deepest direct operational experience in?</p>
+                    <p className="text-xs font-bold text-foreground"><Briefcase className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />Which sectors/industries do you have the deepest direct operational experience in?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_experience}"
                     </p>
@@ -1523,7 +1523,7 @@ export default function AdvisorsPage() {
 
                 {viewingAdvisor.vetting_milestone && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground">🏆 Can you describe a key milestone you recently helped an early-stage startup achieve?</p>
+                    <p className="text-xs font-bold text-foreground"><Trophy className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />Can you describe a key milestone you recently helped an early-stage startup achieve?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_milestone}"
                     </p>
@@ -1532,7 +1532,7 @@ export default function AdvisorsPage() {
 
                 {viewingAdvisor.vetting_philosophy && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground">🤝 What is your typical turnaround time and advisory philosophy?</p>
+                    <p className="text-xs font-bold text-foreground"><Handshake className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />What is your typical turnaround time and advisory philosophy?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_philosophy}"
                     </p>

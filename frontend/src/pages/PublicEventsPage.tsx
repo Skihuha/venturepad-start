@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Calendar, Globe, ChevronRight, Loader2, CheckCircle, MapPin, Users, Wifi, Handshake } from "@/components/icons";
+import { Calendar, Globe, ChevronRight, Loader2, CheckCircle, MapPin, Users, Wifi, Handshake, Database, Lightbulb, Star } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -79,7 +79,7 @@ export default function PublicEventsPage() {
       {/* Visual Header */}
       <div className="space-y-4 text-center py-6">
         <Badge variant="outline" className="px-3 py-1 bg-brand-500/10 text-brand-500 border-brand-500/20 text-xs font-black uppercase tracking-widest">
-          💡 Public Access Database
+          <Database className="h-3.5 w-3.5" /> Public Access Database
         </Badge>
         <h1 className="font-sans font-black text-4xl md:text-5xl tracking-tight leading-none text-foreground">
           Silicon Savannah <span className="text-brand-500">VC Events</span> & Networking
@@ -212,14 +212,14 @@ export default function PublicEventsPage() {
 
                     {ev.confirmed_attendees && (
                       <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/10 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-emerald-600 dark:text-emerald-400 block mb-0.5">⭐ Confirmed High-Value Attendees</span>
+                        <span className="font-black uppercase text-[9px] tracking-wider text-emerald-600 dark:text-emerald-400 block mb-0.5"><Star className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Confirmed High-Value Attendees</span>
                         <span className="font-bold text-foreground/80 leading-normal">{ev.confirmed_attendees}</span>
                       </div>
                     )}
 
                     {ev.tips && (
                       <div className="p-3 rounded-lg bg-brand-500/5 border border-brand-500/10 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-brand-500 block mb-0.5">💡 Strategy Tip</span>
+                        <span className="font-black uppercase text-[9px] tracking-wider text-brand-500 block mb-0.5"><Lightbulb className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Strategy Tip</span>
                         <p className="text-muted-foreground leading-relaxed italic">"{ev.tips}"</p>
                       </div>
                     )}

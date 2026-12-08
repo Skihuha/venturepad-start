@@ -1,6 +1,6 @@
 // ── Sample term sheet tour: a short, typical seed term sheet; tap any clause ──
 import { useState } from "react";
-import { BookOpen, X } from "@/components/icons";
+import { BookOpen, X, AlertTriangle, CheckCircle2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -44,14 +44,14 @@ export function SampleTermSheet() {
         <h3 className="flex-1 font-black">A typical seed term sheet</h3>
         <Button size="icon" variant="ghost" aria-label="Close tour" onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>
       </div>
-      <p className="text-xs text-muted-foreground">An illustration, not a template to sign. ✅ founder-friendly · ⚠️ worth a closer look.</p>
+      <p className="text-xs text-muted-foreground">An illustration, not a template to sign. <CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" />founder-friendly · <AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />worth a closer look.</p>
       <div className="grid md:grid-cols-[1fr_280px] gap-4">
         <ol className="rounded-lg border bg-secondary/20 divide-y font-serif text-sm">
           {CLAUSES.map((c) => (
             <li key={c.k}>
               <button type="button" onClick={() => setSel(c.k)} data-testid={`tour-${c.k}`}
                 className={cn("w-full text-left px-3 py-2 hover:bg-primary/5", sel === c.k && "bg-primary/10")}>
-                <b>{c.heading}{c.flag === "good" ? " ✅" : c.flag === "watch" ? " ⚠️" : ""}.</b> {c.text}
+                <b>{c.heading}{c.flag === "good" ? <CheckCircle2 aria-label="founder-friendly" className="inline-block h-3.5 w-3.5 ml-1 -mt-0.5 align-middle text-emerald-600" /> : c.flag === "watch" ? <AlertTriangle aria-label="worth a closer look" className="inline-block h-3.5 w-3.5 ml-1 -mt-0.5 align-middle text-amber-600" /> : null}.</b> {c.text}
               </button>
             </li>
           ))}

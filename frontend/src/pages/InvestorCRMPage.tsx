@@ -86,7 +86,7 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
     e.preventDefault();
     if (!form.name) return;
     await addInvestor(form);
-    toast({ title: "Investor Added! 🚀", description: `${form.name} is now in your pipeline.` });
+    toast({ title: "Investor Added!", description: `${form.name} is now in your pipeline.` });
     setForm({ name: "", organization: "", email: "", website: "", amount: "", stageId: "lead" });
     onClose();
   };
@@ -378,7 +378,7 @@ export default function InvestorCRMPage() {
                 document.body.appendChild(link);
                 link.click();
                 link.parentNode?.removeChild(link);
-                toast({ title: "Pipeline Exported! 📥", description: "Your CSV CRM backup has been downloaded successfully." });
+                toast({ title: "Pipeline Exported!", description: "Your CSV CRM backup has been downloaded successfully." });
               } catch (e) {
                 toast({ variant: "destructive", title: "Export failed", description: "Could not fetch CRM streaming backup." });
               }
@@ -716,7 +716,7 @@ export default function InvestorCRMPage() {
                           try {
                             const res = await triggerMatch(selectedInvestor.id);
                             setSelectedInvestor(p => p ? { ...p, relevanceScore: res.relevanceScore, matchRationale: res.matchRationale } : p);
-                            toast({ title: "Analysis complete! 📊", description: `Relevance score calculated at ${res.relevanceScore}%.` });
+                            toast({ title: "Analysis complete!", description: `Relevance score calculated at ${res.relevanceScore}%.` });
                           } catch (e) {
                             toast({ variant: "destructive", title: "Matching failed", description: (e as any)?.detail || "Try again in a minute." });
                           } finally {
@@ -1298,7 +1298,7 @@ export default function InvestorCRMPage() {
                             channel: outreachModal.type === "mail" ? "email" : "linkedin",
                             body: draftBody
                           });
-                          toast({ title: "Template Saved! 📁", description: "You can view this under templates." });
+                          toast({ title: "Template Saved!", description: "You can view this under templates." });
                         } catch {
                           toast({ title: "Could not save template", variant: "destructive" });
                         }
@@ -1518,7 +1518,7 @@ export default function InvestorCRMPage() {
                   setDebriefResult(res);
                   setSelectedInvestor(res.investor);
                   loadFromAPI();
-                  toast({ title: "Debrief complete! 🤖", description: "Meeting notes summarized and saved." });
+                  toast({ title: "Debrief complete!", description: "Meeting notes summarized and saved." });
                   setDebriefNotes("");
                   setShowDebriefDialog(false);
                 } catch (err: any) {
@@ -1594,7 +1594,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
       });
       setResults(data);
       toast({
-        title: "Update generated! 🚀",
+        title: "Update generated!",
         description: "Your investor update email is ready.",
       });
     } catch (err: any) {

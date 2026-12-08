@@ -5,7 +5,7 @@
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Loader2, Award } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Loader2, Award, Dna, EmojiIcon, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -114,7 +114,7 @@ export default function FounderDnaPage() {
       if (r.charged) toast({ title: "1 Founder DNA retake used from your package" });
     } catch (e) {
       const err = e instanceof DnaError ? e : new DnaError((e as Error).message, "unavailable");
-      toast({ title: err.code === "junk" ? "Not so fast 😏" : "Couldn't build your report", description: err.message, variant: "destructive" });
+      toast({ title: err.code === "junk" ? "Not so fast" : "Couldn't build your report", description: err.message, variant: "destructive" });
       if (err.code === "junk") { update({ step: QUESTIONS.findIndex((x) => x.kind === "text") }); setScreen("quiz"); }
       else setScreen("gate");
     }
@@ -141,13 +141,13 @@ export default function FounderDnaPage() {
       {screen === "intro" && (
         <div className="space-y-6">
           <div className="text-center space-y-2">
-            <div className="text-5xl">🧬</div>
+            <Dna className="h-12 w-12 mx-auto text-primary" />
             <h1 className="text-3xl font-black tracking-tight">What kind of founder are you, really?</h1>
             <p className="text-muted-foreground">12 questions, about 6 minutes. Vee reads every word you write — and quotes it back to you. Investors will do the same.</p>
           </div>
           {latest && (
             <Card className="p-4 flex items-center gap-3">
-              <span className="text-2xl">{String((latest.type as { emoji?: string } | undefined)?.emoji ?? "🧬")}</span>
+              <EmojiIcon emoji={(latest.type as { emoji?: string } | undefined)?.emoji} fallback={Dna} className="h-7 w-7 text-primary shrink-0" />
               <div className="flex-1 text-sm"><b>Last time you were {String(latest.archetype ?? "")}</b></div>
               <Button size="sm" variant="outline" onClick={() => { setReport(latest); setScreen("report"); }}>See report</Button>
             </Card>
@@ -158,7 +158,7 @@ export default function FounderDnaPage() {
               {STAGES.map((s) => (
                 <button key={s.id} type="button" onClick={() => update({ stage: s.id })}
                   className={cn("rounded-xl border-2 p-3 text-left text-sm font-bold transition-all", draft.stage === s.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
-                  <span className="mr-2">{s.emoji}</span>{s.label}
+                  <EmojiIcon emoji={s.emoji} className="inline-block h-5 w-5 mr-2 -mt-0.5 align-middle text-primary" />{s.label}
                 </button>
               ))}
             </div>
@@ -169,7 +169,7 @@ export default function FounderDnaPage() {
               {TONES.map((t) => (
                 <button key={t.id} type="button" onClick={() => update({ tone: t.id })}
                   className={cn("rounded-xl border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
-                  <div className="font-black text-sm">{t.emoji} {t.label}</div>
+                  <div className="font-black text-sm"><EmojiIcon emoji={t.emoji} className="inline-block h-4 w-4 mr-1.5 -mt-0.5 align-middle text-primary" />{t.label}</div>
                   <div className="text-[11px] text-muted-foreground">{t.sub}</div>
                 </button>
               ))}
@@ -200,7 +200,7 @@ export default function FounderDnaPage() {
               {q.choices!.map((c) => (
                 <button key={c.id} type="button" onClick={() => tap(c.id)}
                   className={cn("rounded-xl border-2 p-3 text-left text-sm font-semibold flex items-center gap-3 transition-all hover:border-primary/50 hover:bg-primary/[0.03]", draft.taps[q.id] === c.id && "border-primary bg-primary/5")}>
-                  <span className="text-2xl">{c.emoji}</span>{c.label}
+                  <EmojiIcon emoji={c.emoji} className="h-6 w-6 shrink-0 text-primary" />{c.label}
                 </button>
               ))}
             </div>
@@ -243,7 +243,7 @@ export default function FounderDnaPage() {
 
       {screen === "gate" && (
         <Card className="p-6 text-center space-y-3" data-testid="dna-gate">
-          <div className="text-5xl">🔒</div>
+          <Lock className="h-12 w-12 mx-auto text-muted-foreground" />
           <h2 className="text-xl font-black">Your Founder Type is ready.</h2>
           <p className="text-sm text-muted-foreground">{user ? "Something went wrong building it. Your answers are safe — try again." : "Sign in to reveal it. Your answers are saved on this device, so nothing is lost."}</p>
           {user

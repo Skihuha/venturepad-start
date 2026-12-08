@@ -31,7 +31,7 @@ export default function ObjectionPracticeDesk() {
       });
       setResults(data);
       toast({
-        title: "Analysis complete! 🎯",
+        title: "Analysis complete!",
         description: "Three reframing strategies generated successfully.",
       });
     } catch (err: any) {

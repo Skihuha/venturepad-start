@@ -13,9 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import React, { useState } from "react";
-import {
-  Send, Loader2, Clock, Mic, MicOff, Volume2, VolumeX, RotateCcw, Lightbulb, ChevronDown, CheckCircle2, AlertTriangle, Circle,
-} from "@/components/icons";
+import { Send, Loader2, Clock, Mic, MicOff, Volume2, VolumeX, RotateCcw, Lightbulb, ChevronDown, CheckCircle2, AlertTriangle, Circle, EmojiIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -170,7 +168,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         {/* Mobile arc strip */}
         {progress && (
           <div className="lg:hidden flex items-center gap-2 px-3 py-1.5 border-b text-[10px] text-muted-foreground overflow-x-auto">
-            <span className={cn("font-bold shrink-0", temp.color)}>{temp.emoji} {temp.label}</span>
+            <span className={cn("font-bold shrink-0", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</span>
             <span className="shrink-0">·</span>
             {progress.dims.filter((d) => d.weight > 0).map((d) => (
               <span key={d.key} className={cn("shrink-0 px-1.5 py-0.5 rounded-full border",
@@ -284,7 +282,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         )}
         <Card className="p-4">
           <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Room temperature</h4>
-          <p className={cn("text-sm font-bold", temp.color)}>{temp.emoji} {temp.label}</p>
+          <p className={cn("text-sm font-bold", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</p>
           <div className="flex justify-between text-xs text-muted-foreground mt-3">
             <span>Elapsed</span><span className="font-mono font-bold text-foreground">{formatTime(p.elapsedSeconds)}</span>
           </div>

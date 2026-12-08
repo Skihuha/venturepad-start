@@ -95,7 +95,7 @@ export default function CompleteInvestorApplicationPage() {
             result.autoVerified ? "bg-green-500/10" : "bg-brand-500/10")}>
             <CheckCircle className={cn("h-10 w-10", result.autoVerified ? "text-green-500" : "text-brand-500")} />
           </div>
-          <h1 className="font-sans text-3xl font-bold">{result.autoVerified ? "You're verified! ✅" : "Application Submitted! ✅"}</h1>
+          <h1 className="font-sans text-3xl font-bold">{result.autoVerified ? "You're verified!" : "Application Submitted!"}</h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
             {result.autoVerified
               ? "We recognised your firm's work email domain, so your account is verified — you're in."

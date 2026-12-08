@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { X, MessageSquare, MessageCircle } from "@/components/icons";
+import { X, MessageSquare, MessageCircle, HandWave } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -52,7 +52,7 @@ export function VeeGreeting({ message, onClose, className, delay = 1000 }: VeeGr
         <div className="flex justify-end pr-4">
           <div className="h-14 w-14 rounded-full bg-primary p-0.5 shadow-none ring-4 ring-primary/10 group-hover:scale-110 transition-transform duration-300 cursor-pointer overflow-hidden">
             <div className="h-full w-full rounded-full bg-background flex items-center justify-center text-2xl">
-              👋
+              <HandWave className="h-7 w-7 text-primary" />
             </div>
           </div>
         </div>

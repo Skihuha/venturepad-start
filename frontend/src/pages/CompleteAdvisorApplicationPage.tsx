@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, ArrowRight, UserCheck } from "@/components/icons";
+import { Loader2, ArrowRight, UserCheck, Hourglass } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -154,7 +154,7 @@ export default function CompleteAdvisorApplicationPage() {
             </div>
 
             <div className="p-3 rounded-[8px] bg-brand-500/5 border border-brand-200 text-xs space-y-1">
-              <p className="font-semibold text-brand-700">⏳ Approval required</p>
+              <p className="font-semibold text-brand-700"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Approval required</p>
               <p className="text-muted-foreground">An admin reviews your application within 48 hours. You'll be notified by email.</p>
             </div>
 

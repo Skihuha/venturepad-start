@@ -3,10 +3,7 @@
 // "replace this → with this" → the structure map → the 5 changes that matter most.
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ClipboardCopy, Download, Printer,
-  AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle,
-} from "@/components/icons";
+import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -206,14 +203,14 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       </Card>
 
       {r.format.warnings.length > 0 && (
-        <Card className="p-4 text-sm border-amber-500/40 bg-amber-500/5 space-y-1">{r.format.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}</Card>
+        <Card className="p-4 text-sm border-amber-500/40 bg-amber-500/5 space-y-1">{r.format.warnings.map((w) => <p key={w}><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />{w}</p>)}</Card>
       )}
 
       {r.compare && r.compare.length > 0 && (
         <Card className="p-5 space-y-2">
           <h2 className="font-black">What changed since last version</h2>
           {r.compare.map((c) => (
-            <p key={c.job} className="text-sm">{c.better ? "✅" : c.better === false ? "⬇️" : "↔️"} <b>{c.label}</b>: {c.before} → {c.after}</p>
+            <p key={c.job} className="text-sm">{c.better ? <CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" /> : c.better === false ? <TrendingDown className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-rose-500" /> : <ArrowRightLeft className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-muted-foreground" />}<b>{c.label}</b>: {c.before} → {c.after}</p>
           ))}
         </Card>
       )}
@@ -246,7 +243,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
               </div>
             ))}
           </div>
-          {r.map.crammed.length > 0 && <p className="text-xs">⚠️ Slide {r.map.crammed.join(", ")} tries to do 3+ jobs at once — split it so each slide has one message.</p>}
+          {r.map.crammed.length > 0 && <p className="text-xs"><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />Slide {r.map.crammed.join(", ")} tries to do 3+ jobs at once — split it so each slide has one message.</p>}
         </Card>
       )}
 
@@ -263,7 +260,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       {(r.deck?.consistency.length ?? 0) > 0 && (
         <Card className="p-5 space-y-2">
           <h2 className="font-black">Numbers that don't match</h2>
-          {r.deck!.consistency.map((c, i) => <p key={i} className="text-sm">⚠️ {c.what} {c.slides.length ? <span className="text-muted-foreground">(slides {c.slides.join(", ")})</span> : null} → <b>{c.fix}</b></p>)}
+          {r.deck!.consistency.map((c, i) => <p key={i} className="text-sm"><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />{c.what} {c.slides.length ? <span className="text-muted-foreground">(slides {c.slides.join(", ")})</span> : null} → <b>{c.fix}</b></p>)}
         </Card>
       )}
 

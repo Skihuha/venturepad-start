@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronRight, Copy, CheckCircle, Clock, Target, TrendingUp, Users, Lightbulb, BarChart3, BookOpen, Layers, ArrowRight, Play, Filter, Search, X, ChevronDown, ChevronUp, Star, AlertTriangle, Lock, HeadThinking, Settings } from "@/components/icons";
+import { ChevronRight, Copy, CheckCircle, Clock, Target, TrendingUp, Users, Lightbulb, BarChart3, BookOpen, Layers, ArrowRight, Play, Filter, Search, X, ChevronDown, ChevronUp, Star, AlertTriangle, Lock, HeadThinking, Settings, ListChecks, PartyHorn } from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
@@ -195,7 +195,7 @@ function SkillStepCard({
               <div className="h-px bg-border/50 mb-4" />
               <div className="bg-brand-500/5 border border-brand-500/20 rounded-[8px] p-4">
                 <p className="text-xs text-brand-400/80 leading-relaxed">
-                  📋 <strong>Manual step:</strong> This step doesn't use AI — it's about gathering or preparing information. Complete it before moving to the next step.
+                  <ListChecks className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" /><strong>Manual step:</strong> This step doesn't use AI — it's about gathering or preparing information. Complete it before moving to the next step.
                 </p>
               </div>
             </div>
@@ -439,7 +439,7 @@ function SkillDetail({
               animate={{ opacity: 1, scale: 1 }}
               className="bg-emerald-500/10 border-2 border-emerald-500/30 rounded-[8px] p-6 text-center"
             >
-              <p className="text-2xl mb-2">🎉</p>
+              <PartyHorn className="h-8 w-8 mx-auto mb-2 text-primary" />
               <p className="font-black text-emerald-400 text-lg">Skill Complete!</p>
               <p className="text-sm text-muted-foreground mt-1">
                 You've executed the full {skill.title} workflow.
@@ -590,7 +590,7 @@ export default function SkillsPage() {
                 : "bg-card border-2 border-border text-muted-foreground hover:text-foreground hover:border-primary/30"
             )}
           >
-            {section === "recommended" ? "⚡ For You" : "🔍 Browse All"}
+            {section === "recommended" ? " For You" : " Browse All"}
           </button>
         ))}
       </div>

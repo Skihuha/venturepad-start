@@ -166,7 +166,7 @@ export default function DashboardPage() {
       
       if (res.ok) {
         toast({
-          title: "Welcome Aboard! 🎉",
+          title: "Welcome Aboard!",
           description: `Successfully linked your accelerator cohort as a ${res.role}.`,
         });
         setTokenInput("");
@@ -701,7 +701,7 @@ export default function DashboardPage() {
                 {score >= 80 && vaultFiles.length > 0 ? (
                   <>
                     <BadgeCheck className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">Dossier Verified 💎</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">Dossier Verified</span>
                   </>
                 ) : (
                   <>

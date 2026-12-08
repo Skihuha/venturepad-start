@@ -142,7 +142,7 @@ export default function CohortDashboardPage() {
       
       if (res.ok) {
         toast({
-          title: "Welcome Aboard! 🎉",
+          title: "Welcome Aboard!",
           description: `You have successfully joined the cohort as a ${res.role}.`
         });
         setTokenInput("");
@@ -193,7 +193,7 @@ export default function CohortDashboardPage() {
     if (!generatedUrl) return;
     navigator.clipboard.writeText(generatedUrl);
     toast({
-      title: "Copied! 📋",
+      title: "Copied!",
       description: "Invitation link copied to clipboard."
     });
   };
@@ -215,7 +215,7 @@ export default function CohortDashboardPage() {
       });
       
       toast({
-        title: "Session Scheduled! 🗓️",
+        title: "Session Scheduled!",
         description: `"${sessionTitle}" is active. Founders in the cohort will see it in their portal.`
       });
       setSessionTitle("");

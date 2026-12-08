@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings } from "@/components/icons";
+import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings, Hourglass } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -179,7 +179,7 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
       apiClient.post(`/admin/advisor-applications/${app.id}/review`, body),
     onSuccess: (_, vars) => {
       toast({
-        title: vars.decision === "approved" ? "Advisor Approved ✅" : "Application Rejected",
+        title: vars.decision === "approved" ? "Advisor Approved" : "Application Rejected",
         description: vars.decision === "approved"
           ? `${app.full_name} can now log in as an advisor.`
           : "The applicant has been notified.",
@@ -303,7 +303,7 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
             <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={reviewMutation.isPending}
               onClick={() => reviewMutation.mutate({ decision: "approved" })}>
               {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-              ✅ Confirm Approval
+              <CheckCircle2 className="h-4 w-4 mr-1" /> Confirm Approval
             </Button>
           </div>
         </div>
@@ -325,7 +325,7 @@ function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void })
       apiClient.post(`/admin/deals/${deal.id}/review`, body),
     onSuccess: (_, vars) => {
       toast({
-        title: vars.decision === "approved" ? "Deal Verified ✅" : "Deal Rejected",
+        title: vars.decision === "approved" ? "Deal Verified" : "Deal Rejected",
         description: vars.decision === "approved"
           ? `${deal.company_name} is now live on Market Intelligence.`
           : "This deal is excluded from every public view.",
@@ -432,7 +432,7 @@ function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void })
             <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={reviewMutation.isPending}
               onClick={() => reviewMutation.mutate({ decision: "approved" })}>
               {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-              ✅ Confirm Verification
+              <CheckCircle2 className="h-4 w-4 mr-1" /> Confirm Verification
             </Button>
           </div>
         </div>
@@ -456,7 +456,7 @@ function InvestorAppCard({ app, onAction }: { app: any; onAction: () => void }) 
       apiClient.post(`/admin/investor-applications/${app.id}/review`, body),
     onSuccess: (_, vars) => {
       toast({
-        title: vars.decision === "approved" ? "Investor Verified ✅" : "Application Rejected",
+        title: vars.decision === "approved" ? "Investor Verified" : "Application Rejected",
         description: vars.decision === "approved"
           ? `${app.full_name} is now a verified investor.`
           : "The applicant has been notified.",
@@ -550,7 +550,7 @@ function InvestorAppCard({ app, onAction }: { app: any; onAction: () => void }) 
             <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={reviewMutation.isPending}
               onClick={() => reviewMutation.mutate({ decision: "approved" })}>
               {reviewMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-              ✅ Confirm Approval
+              <CheckCircle2 className="h-4 w-4 mr-1" /> Confirm Approval
             </Button>
           </div>
         </div>
@@ -860,10 +860,10 @@ export default function AdminDashboardPage() {
     try {
       if (eventModal?.id) {
         await apiClient.put(`/networking-events/${eventModal.id}`, eventForm);
-        toast({ title: "Event updated ✅" });
+        toast({ title: "Event updated" });
       } else {
         await apiClient.post("/networking-events", eventForm);
-        toast({ title: "Event created ✅" });
+        toast({ title: "Event created" });
       }
       setEventModal(null);
       refetchEvents();
@@ -876,7 +876,7 @@ export default function AdminDashboardPage() {
     if (!confirm("Remove this networking event?")) return;
     try {
       await apiClient.delete(`/networking-events/${id}`);
-      toast({ title: "Event removed ✅" });
+      toast({ title: "Event removed" });
       refetchEvents();
     } catch (e: any) {
       toast({ title: "Delete failed", description: e.message, variant: "destructive" });
@@ -1110,7 +1110,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingApps.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600">⏳ Pending Review ({pendingApps.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingApps.length})</p>
                   {pendingApps.map((app) => (
                     <AdvisorAppCard key={app.id} app={app} onAction={refetchApps} />
                   ))}
@@ -1146,7 +1146,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingInvestorApps.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600">⏳ Pending Review ({pendingInvestorApps.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingInvestorApps.length})</p>
                   {pendingInvestorApps.map((app) => (
                     <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
                   ))}
@@ -1183,7 +1183,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingDeals.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600">⏳ Pending Review ({pendingDeals.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingDeals.length})</p>
                   {pendingDeals.map((deal) => (
                     <DealReviewCard key={deal.id} deal={deal} onAction={refetchDealsQueue} />
                   ))}
@@ -1220,7 +1220,7 @@ export default function AdminDashboardPage() {
             <>
               {unresolvedErrorLogs.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-red-600">🔴 Unresolved ({unresolvedErrorLogs.length})</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-red-600"><AlertCircle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Unresolved ({unresolvedErrorLogs.length})</p>
                   {unresolvedErrorLogs.map((log) => (
                     <ErrorLogCard key={log.id} log={log} onAction={refetchErrorLogs} />
                   ))}
@@ -1960,7 +1960,7 @@ function AdvisorMarketplacePanel() {
               </div>
               <div className="flex items-center gap-3 text-right">
                 {a.verified && <CheckCircle className="h-4 w-4 text-green-500" />}
-                {a.avg_rating > 0 && <span className="text-xs font-bold text-brand-600">★ {a.avg_rating.toFixed(1)}</span>}
+                {a.avg_rating > 0 && <span className="text-xs font-bold text-brand-600 inline-flex items-center gap-0.5"><Star className="h-3 w-3" /> {a.avg_rating.toFixed(1)}</span>}
                 <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full",
                   a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-700"
                 )}>{a.availability_status}</span>

@@ -41,7 +41,7 @@ export default function CreditsPage() {
         let s = await paymentStatus(returned);
         if (s.status === "pending") s = await waitForPayment(returned, { timeoutMs: 30_000, everyMs: 3000 });
         if (stop) return;
-        toast(s.status === "success" ? { title: "Payment received ✅", description: "Your package is active." }
+        toast(s.status === "success" ? { title: "Payment received", description: "Your package is active." }
           : { title: s.status === "pending" ? "Still confirming…" : "Payment not completed", description: s.message, variant: s.status === "pending" ? undefined : "destructive" });
         refresh();
       } catch (e: any) {
@@ -67,7 +67,7 @@ export default function CreditsPage() {
       abort.current = new AbortController();
       const s = await waitForPayment(r.reference, { signal: abort.current.signal });
       if (s.status === "success") {
-        toast({ title: `${buying.name} is active ✅`, description: `Paid KES ${s.amount_kes}.` });
+        toast({ title: `${buying.name} is active`, description: `Paid KES ${s.amount_kes}.` });
         setBuying(null);
       } else if (s.status === "pending") {
         toast({ title: "Still waiting for M-Pesa", description: "If you paid, your package will appear here within a minute." });

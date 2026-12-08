@@ -10,7 +10,9 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
   strokeWidth?: number | string;
   absoluteStrokeWidth?: boolean;
 }
-export type Icon = ComponentType<IconProps>;
+/** The raw glyph, for drawing on a canvas (share images). */
+export interface Glyph { d: string; w: number; h: number }
+export type Icon = ComponentType<IconProps> & { glyph?: Glyph };
 
 /** Space around the glyph, as a share of its size (the glyphs fill their box edge to edge). */
 const PAD = 0.1;
@@ -40,5 +42,5 @@ export function makeIcon(name: string, glyph: string, w: number, h: number, d: s
     );
   });
   C.displayName = name;
-  return C;
+  return Object.assign(C, { glyph: { d, w, h } as Glyph });
 }

@@ -1015,9 +1015,9 @@ export default function PromptsPage() {
                 />
               )}
               {cat === "New" ? (
-                <span className="flex items-center gap-1">✨ New</span>
+                <span className="flex items-center gap-1"> New</span>
               ) : cat === "Featured" ? (
-                <span className="flex items-center gap-1">⭐ Featured</span>
+                <span className="flex items-center gap-1"><Star className="h-3 w-3" /> Featured</span>
               ) : cat}
               {!isSpecial && (
                 <span

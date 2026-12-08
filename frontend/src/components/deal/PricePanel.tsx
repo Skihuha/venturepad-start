@@ -1,6 +1,6 @@
 // ── "Price my round": five questions → instrument, valuation range, ownership, script ──
 import { useState } from "react";
-import { Calculator, ExternalLink } from "@/components/icons";
+import { Calculator, ExternalLink, AlertTriangle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -86,7 +86,7 @@ export function PricePanel({ terms, cap, saved, onSave, onApply }: {
               <p>After a typical next round (~20%): <b>{pct(r.foundersAfterNext[0], 0)}–{pct(r.foundersAfterNext[1], 0)}</b></p>
             </div>
           </div>
-          {r.warnings.map((w) => <p key={w} className="text-xs text-amber-700 dark:text-amber-400">⚠️ {w}</p>)}
+          {r.warnings.map((w) => <p key={w} className="text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />{w}</p>)}
           <p className="text-[11px] text-muted-foreground">How we got this: valuation = what you raise ÷ the share founders usually sell at your stage. It is a starting point for the conversation, not a market price — your traction, team and the investor decide the final number.</p>
           <Button size="sm" onClick={() => onApply(r.terms)} data-testid="price-apply">Use these terms in my plan</Button>
           <div className="space-y-1">

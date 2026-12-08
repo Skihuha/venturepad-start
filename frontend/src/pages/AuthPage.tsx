@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ArrowRight, ChevronLeft, CheckCircle2, TrendingUp, Heart, Handshake, Leaf, Users, Clock, CheckCircle, Landmark, LogIn } from "@/components/icons";
+import { Loader2, ArrowRight, ChevronLeft, CheckCircle2, TrendingUp, Heart, Handshake, Leaf, Users, Clock, CheckCircle, Landmark, LogIn, Hourglass, Lock } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/application-submit";
@@ -479,7 +479,7 @@ export default function AuthPage() {
           await completeLogin(authData);
         } else {
           toast({
-            title: "Verification Email Sent! ✉️",
+            title: "Verification Email Sent!",
             description: "Account created! Please check your inbox and confirm your email to sign in.",
             duration: 9000,
           });
@@ -503,7 +503,7 @@ export default function AuthPage() {
           <div className="h-20 w-20 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto">
             <Clock className="h-10 w-10 text-brand-500" />
           </div>
-          <h1 className="font-sans text-3xl font-bold">Application Submitted! ✅</h1>
+          <h1 className="font-sans text-3xl font-bold">Application Submitted!</h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
             Thanks, <strong className="text-foreground">{data.full_name.split(" ")[0]}</strong>! Your advisor application is now with our team for review.
           </p>
@@ -547,7 +547,7 @@ export default function AuthPage() {
               : <Clock className="h-10 w-10 text-brand-500" />}
           </div>
           <h1 className="font-sans text-3xl font-bold">
-            {investorResult.autoVerified ? "You're verified! ✅" : "Application Submitted! ✅"}
+            {investorResult.autoVerified ? "You're verified!" : "Application Submitted!"}
           </h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
             {investorResult.autoVerified
@@ -1035,7 +1035,7 @@ export default function AuthPage() {
                   </p>
                 </div>
                 <div className="p-3 rounded-[8px] bg-brand-500/5 border border-brand-200 text-xs space-y-1">
-                  <p className="font-semibold text-brand-700">⏳ Approval required</p>
+                  <p className="font-semibold text-brand-700"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Approval required</p>
                   <p className="text-muted-foreground">After signing up, an admin reviews your application within 48 hours. You'll be notified by email.</p>
                 </div>
                 <div className="space-y-1.5">
@@ -1190,7 +1190,7 @@ export default function AuthPage() {
                   </p>
                 </div>
                 <div className="p-3 rounded-[8px] bg-primary/5 border border-primary/20 text-xs space-y-1">
-                  <p className="font-semibold text-foreground">🔒 Work email required</p>
+                  <p className="font-semibold text-foreground"><Lock className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Work email required</p>
                   <p className="text-muted-foreground">
                     We verify investor accounts by matching your work email domain against our investor directory —
                     instant if we recognise your firm, otherwise a quick admin review. Personal email domains (Gmail, Yahoo, etc.) aren't accepted.

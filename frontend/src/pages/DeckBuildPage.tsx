@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ChevronRight, ChevronLeft, Check, X, PenTool, Loader2, Download, RefreshCw, TrendingUp, Users, BarChart3, Heart, Monitor, ArrowRight, FileDown, CheckCircle2, XCircle, Circle, Eye, EyeOff, Layers, Star, Database, PlusCircle, Presentation } from "@/components/icons";
+import { ChevronRight, ChevronLeft, Check, X, PenTool, Loader2, Download, RefreshCw, TrendingUp, Users, BarChart3, Heart, Monitor, ArrowRight, FileDown, CheckCircle2, XCircle, Circle, Eye, EyeOff, Layers, Star, Database, PlusCircle, Presentation, AlertTriangle } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -814,9 +814,9 @@ export default function DeckBuildPage() {
               value={provider} 
               onChange={setProvider} 
               options={[
-                { id: "claude", label: "⚡ Claude" },
-                { id: "gemini", label: "♊ Gemini" },
-                { id: "deepseek", label: "🚀 DeepSeek" },
+                { id: "claude", label: " Claude" },
+                { id: "gemini", label: " Gemini" },
+                { id: "deepseek", label: " DeepSeek" },
               ]} 
             />
             <Button
@@ -905,7 +905,7 @@ export default function DeckBuildPage() {
     <div className="flex flex-col h-full animate-fade-in">
       {isCreditsTemplate && (
         <div className="bg-brand-500/10 border-b border-brand-500/30 px-6 py-2.5 flex items-center gap-3">
-          <span className="text-brand-600 dark:text-brand-400 text-sm">⚠</span>
+          <span className="text-brand-600 dark:text-brand-400 text-sm"><AlertTriangle className="h-4 w-4" /></span>
           <p className="text-sm text-brand-700 dark:text-brand-300 flex-1">
             <span className="font-semibold">API credits exhausted</span> — This deck was filled from your form as a starting point.
             {" "}<a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:text-brand-900 dark:hover:text-brand-100">Add Anthropic credits</a>{" "}
