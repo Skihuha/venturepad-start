@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { briefFileName, deckBrief, downloadText, printReport } from "@/lib/deck-export";
 import { supabase } from "@/lib/supabase";
 import { BuySheet } from "@/components/billing/BuySheet";
+import { uploadDoc } from "@/lib/vault-api";
 import {
   deckDoctor, DeckError, jobLabel, readDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
 } from "@/lib/deck-doctor";
@@ -44,6 +45,21 @@ export default function DeckDoctorPage() {
   const [history, setHistory] = useState<DeckReviewRow[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [lastFile, setLastFile] = useState<File | null>(null);
+  const [vaultState, setVaultState] = useState<"idle" | "saving" | "saved">("idle");
+  const saveToVault = async () => {
+    if (!lastFile) return;
+    setVaultState("saving");
+    try {
+      await uploadDoc(lastFile, { section: "overview", display_name: title.trim() || lastFile.name.replace(/\.pdf$/i, "") });
+      setVaultState("saved");
+      toast({ title: "Saved to your Founder Vault", description: "Add it to a data room to share it with investors." });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Couldn't save it.";
+      if (/already uploaded/i.test(msg)) { setVaultState("saved"); toast({ title: "It's already in your Founder Vault" }); }
+      else { setVaultState("idle"); toast({ title: "Couldn't save to the Vault", description: msg, variant: "destructive" }); }
+    }
+  };
   const [buyOpen, setBuyOpen] = useState(false);
 
   const refresh = () => deckDoctor.list().then(setHistory).catch(() => setHistory([]));
@@ -69,6 +85,7 @@ export default function DeckDoctorPage() {
       const result = await deckDoctor.review({ title: name, file_name: file.name, stage, slides, parent_id: parent?.id ?? null });
       if (result.charged) toast({ title: "1 deck review used from your package" });
       setView({ kind: "result", result, slides, title: name });
+      setLastFile(file); setVaultState("idle");
       if (result.id) setParams({ id: result.id }, { replace: true });
       refresh();
     } catch (e) {
@@ -100,12 +117,18 @@ export default function DeckDoctorPage() {
           <Button size="sm" variant="ghost" onClick={() => setPendingFile(null)}>Clear</Button>
         </Card>
       )}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center"><Stethoscope className="h-5 w-5 text-blue-500" /></div>
         <div className="flex-1">
           <h1 className="text-2xl font-black tracking-tight">Deck Doctor</h1>
           <p className="text-sm text-muted-foreground">Every slide read the way an investor reads it — what they'll push back on, and exactly what to write instead.</p>
         </div>
+        {view.kind === "result" && lastFile && (
+          <Button variant="outline" size="sm" className="h-10" onClick={saveToVault} disabled={vaultState !== "idle"} data-testid="deck-save-vault">
+            {vaultState === "saving" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : vaultState === "saved" ? <CheckCircle2 className="h-4 w-4 mr-1" /> : null}
+            {vaultState === "saved" ? "In your Vault" : "Save to Vault"}
+          </Button>
+        )}
         {view.kind === "result" && <Button variant="outline" size="sm" onClick={() => { setParams({}, { replace: true }); setParent(null); setView({ kind: "start" }); }}>New deck</Button>}
       </div>
 

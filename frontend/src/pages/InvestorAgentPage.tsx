@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { loadBilling } from "@/lib/billing";
+import { BuySheet } from "@/components/billing/BuySheet";
 import { downloadText } from "@/lib/deck-export";
 import { investorHref } from "@/lib/profile-links";
 import { RaisingLikeYouTeaser } from "@/components/market-intel/RaisingLikeYou";
@@ -110,6 +111,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [left, setLeft] = useState<{ investor: number; credits: number } | null>(null);
+  const [buyOpen, setBuyOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState<AgentError | null>(null);
 
@@ -256,6 +258,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
           <Button size="lg" onClick={find} disabled={finding || cr.sector.trim().length < 2 || preview?.total === 0} className="gap-2" data-testid="agent-find">
             {finding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {finding ? "Finding your investors…" : `Find my ${willGet || cr.count} investors`}
+            {!finding && <span className="text-xs font-normal opacity-80">· uses {willGet || cr.count} profile{(willGet || cr.count) === 1 ? "" : "s"}</span>}
           </Button>
         </div>
       </div>
@@ -264,9 +267,11 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2" data-testid="agent-error">
           <p>{error.message}</p>
-          {error.code === "insufficient_credits" && <Button size="sm" onClick={() => navigate("/credits")}>See packages</Button>}
+          {error.code === "insufficient_credits" && <Button size="sm" onClick={() => setBuyOpen(true)}>Get more investor profiles</Button>}
         </div>
       )}
+      <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} preferProduct="week"
+        onPaid={() => { setBuyOpen(false); setError(null); loadBilling().then((b) => setLeft({ investor: b.left.investor ?? 0, credits: b.credits })).catch(() => {}); }} />
     </Card>
   );
 }
@@ -297,6 +302,27 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.id]);
 
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const { addInvestor, loadFromAPI } = useInvestorCRMStore();
+  const [addingAll, setAddingAll] = useState(false);
+  const addAll = async () => {
+    setAddingAll(true);
+    await loadFromAPI().catch(() => {});
+    const have = new Set(useInvestorCRMStore.getState().investors.map((i) => i.investor_listing_id).filter(Boolean));
+    let added = 0;
+    for (const r of run.results) {
+      if (have.has(r.id)) continue;
+      const email = r.contacts.find((c) => c.email)?.email ?? undefined;
+      try {
+        await addInvestor({ name: r.people[0]?.name || r.contacts[0]?.name || r.name, organization: r.name, stageId: "lead", website: r.website ?? undefined, email, investor_listing_id: r.id } as Parameters<typeof addInvestor>[0]);
+        added++;
+      } catch { /* keep going */ }
+    }
+    setAddingAll(false);
+    toast({ title: added ? `Added ${added} to your investor tracker` : "They're all in your tracker already", description: "Open one there to draft your first email." });
+    navigate("/crm");
+  };
   const cr = run.criteria;
   const exportCsv = () => downloadText(`investors-${cr.sector.replace(/\W+/g, "-").toLowerCase()}-${run.created_at.slice(0, 10)}.csv`, resultsCsv(run.results), "text/csv");
 
@@ -306,7 +332,9 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
         <Button variant="ghost" size="sm" className="gap-1 -ml-2" onClick={onBack}><ArrowLeft className="h-4 w-4" /> New search</Button>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="gap-1" onClick={exportCsv} data-testid="agent-export"><Download className="h-4 w-4" /> Download CSV</Button>
-          <Button asChild variant="outline" size="sm" className="gap-1"><Link to="/crm"><Briefcase className="h-4 w-4" /> Open CRM</Link></Button>
+          <Button size="sm" className="gap-1" onClick={addAll} disabled={addingAll} data-testid="agent-add-all">
+            {addingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add all to tracker
+          </Button>
         </div>
       </div>
       <Card className="p-4 text-sm">
@@ -334,8 +362,8 @@ function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; l
     try {
       await addInvestor({ name: r.people[0]?.name || r.contacts[0]?.name || r.name, organization: r.name, stageId: "lead", website: r.website ?? undefined, email, investor_listing_id: r.id } as Parameters<typeof addInvestor>[0]);
       setAdded(true);
-      toast({ title: `${r.name} added to your CRM` });
-    } catch { toast({ title: "Couldn't add to CRM", variant: "destructive" }); }
+      toast({ title: `${r.name} added to your investor tracker` });
+    } catch { toast({ title: "Couldn't add to your tracker", variant: "destructive" }); }
   };
 
   return (
@@ -354,7 +382,7 @@ function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; l
         <div className="flex flex-wrap gap-2">
           {r.website && <Button asChild size="sm" variant="outline" className="gap-1"><a href={ensureUrl(r.website)} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" /> Website</a></Button>}
           {r.application_url && <Button asChild size="sm" className="gap-1"><a href={ensureUrl(r.application_url)} target="_blank" rel="noreferrer">Apply / pitch</a></Button>}
-          <Button size="sm" variant="outline" className="gap-1" onClick={addToCrm} disabled={added}>{added ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} {added ? "In CRM" : "Add to CRM"}</Button>
+          <Button size="sm" variant="outline" className="gap-1" onClick={addToCrm} disabled={added}>{added ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} {added ? "In tracker" : "Add to tracker"}</Button>
         </div>
       </div>
 

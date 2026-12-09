@@ -12,7 +12,8 @@
 //   • Answer-by-answer review (collapsible)
 // ═══════════════════════════════════════════════════════════════════
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { Link, useNavigate } from "react-router-dom";
 import { RefreshCw, ArrowRight, FileText, Quote, ListChecks, Target, ChevronDown, AlertTriangle, ThumbsUp, ThumbsDown, HelpCircle } from "@/components/icons";
 import { Card } from "@/components/ui/card";
@@ -40,12 +41,32 @@ function Section({ icon: Icon, title, children, className }: { icon: typeof File
   );
 }
 
+/** The meeting before this one, to show what changed. */
+function usePreviousRun() {
+  const [prev, setPrev] = useState<{ score: number; dimensions: SimReport["dimensions"] } | null>(null);
+  useEffect(() => {
+    let off = false;
+    supabase.auth.getUser().then(({ data: { user } }) => user && supabase.from("simulation_sessions").select("overall_score, reasoning_state, updated_at")
+      .eq("user_id", user.id).eq("status", "completed").not("overall_score", "is", null)
+      .order("updated_at", { ascending: false }).limit(2)
+      .then(({ data }) => {
+        const p = (data ?? [])[1] as any;
+        if (!off && p) setPrev({ score: Number(p.overall_score), dimensions: p.reasoning_state?._report?.dimensions ?? [] });
+      }));
+    return () => { off = true; };
+  }, []);
+  return prev;
+}
+
 export default function SimulationDebrief({ report, onReset }: { report: SimReport; onReset: () => void }) {
   const navigate = useNavigate();
   const [showAnswers, setShowAnswers] = useState(false);
   const outcome = OUTCOME[report.outcome] ?? OUTCOME.pass;
   const memo = report.ic_memo ?? {};
   const dims = report.dimensions.filter((d) => d.weight > 0);
+  const prev = usePreviousRun();
+  const prevDim = new Map((prev?.dimensions ?? []).map((d) => [d.key, d.score]));
+  const delta = prev ? Math.round(report.score - prev.score) : null;
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
@@ -55,6 +76,11 @@ export default function SimulationDebrief({ report, onReset }: { report: SimRepo
           <div className="text-center sm:text-left shrink-0">
             <div className={cn("text-6xl font-black tabular-nums", scoreTone(report.score))}>{Math.round(report.score)}</div>
             <div className="text-sm text-muted-foreground font-semibold">out of 100</div>
+            {delta !== null && (
+              <div className={cn("text-xs font-bold mt-1", delta > 0 ? "text-emerald-600 dark:text-emerald-400" : delta < 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground")} data-testid="sim-delta">
+                {delta === 0 ? "Same as last time" : `${delta > 0 ? "+" : ""}${delta} since last time (${Math.round(prev!.score)})`}
+              </div>
+            )}
           </div>
           <div className="flex-1 space-y-2 sm:border-l sm:pl-5">
             <div className="flex flex-wrap items-center gap-2">
@@ -89,6 +115,9 @@ export default function SimulationDebrief({ report, onReset }: { report: SimRepo
                 </span>
                 <span className={cn("text-sm font-bold tabular-nums shrink-0", scoreTone(d.score))}>
                   {d.score === null ? "Not reached" : `${d.score}/100`}
+                  {d.score !== null && prevDim.get(d.key) != null && d.score !== prevDim.get(d.key) && (
+                    <span className="ml-1 text-xs font-semibold text-muted-foreground">({d.score - (prevDim.get(d.key) as number) > 0 ? "+" : ""}{d.score - (prevDim.get(d.key) as number)})</span>
+                  )}
                 </span>
               </div>
               <div className="h-2 bg-muted rounded-full overflow-hidden">

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target } from "@/components/icons";
+import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target, CalendarPlus } from "@/components/icons";
+import { deadlineIcs, downloadIcs } from "@/lib/ics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -139,6 +140,13 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
             <span className="hidden sm:inline">{saved ? "Saved" : "Save"}</span>
           </Button>
+          {o.deadline && (
+            <Button size="sm" variant="outline" className="h-10 sm:h-9 gap-1 shrink-0" aria-label={`Add the ${o.title} deadline to your calendar`} title="Add the deadline to your calendar"
+              onClick={() => downloadIcs(`deadline-${o.title.replace(/\W+/g, "-").toLowerCase().slice(0, 40)}`,
+                deadlineIcs({ uid: o.id, title: o.title, date: o.deadline!, url: o.application_url || o.source_url, details: "Saved on VenturePrep." }))}>
+              <CalendarPlus className="h-4 w-4" />
+            </Button>
+          )}
           <Button size="sm" variant="ghost" className="gap-1 text-muted-foreground" onClick={() => onReport(o)} aria-label={`Report a problem with ${o.title}`}>
             <Flag className="h-3.5 w-3.5" />
           </Button>

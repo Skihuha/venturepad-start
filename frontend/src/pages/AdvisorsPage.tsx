@@ -1024,6 +1024,16 @@ export default function AdvisorsPage() {
                       </div>
                     )}
 
+                    {(() => {
+                      const from = adv.review_price_usd || adv.pricing?.standard_usd;
+                      return (
+                        <div className="mb-3 rounded-lg border border-border px-3 py-2 text-xs" data-testid="advisor-price">
+                          <p className="font-bold">{from ? <>From {kes(from)}</> : "Price on request"} <span className="font-normal text-muted-foreground">· standard delivery in 7 days</span></p>
+                          <p className="text-muted-foreground mt-0.5">You pay by M-Pesa or card. We hold the money until you accept the work.</p>
+                        </div>
+                      );
+                    })()}
+
                     {geoList && (
                       <p className="text-[11px] text-muted-foreground mb-3 flex items-center gap-1">
                         <Globe className="h-3 w-3" /> {geoList}

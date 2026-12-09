@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { askVee, loadLatestVeeConversation, veeGuestAnswer, VeeError, VEE_GUEST_CHIPS } from "@/lib/vee";
 import { HUMAN_LINK } from "@/lib/contact";
+import { useQuery } from "@tanstack/react-query";
+import { loadFounderPath } from "@/lib/founder-path";
 
 // ── SECTION: Constants ───────────────────────────────────────────────────────
 const WA_LINK: string | null = HUMAN_LINK;
@@ -31,15 +33,15 @@ const HIDDEN_ON = [/^\/auth\/callback/, /^\/login/, /^\/auth$/];
 // ── SECTION: Page context & prompt chips ─────────────────────────────────────
 function pageLabel(pathname: string): string {
   if (pathname.includes("/agent0")) return "Founder DNA";
-  if (pathname.includes("/deck")) return "Deck Master";
-  if (pathname.includes("/simulation")) return "Investor Simulation";
+  if (pathname.includes("/deck")) return "Deck Doctor";
+  if (pathname.includes("/simulation")) return "Investor Simulator";
   if (pathname.includes("/market-intelligence")) return "Market";
   if (pathname.includes("/opportunities")) return "Funding calls";
   if (pathname.includes("/project")) return "Founder Vault";
-  if (pathname.includes("/dashboard")) return "Dashboard";
+  if (pathname.includes("/dashboard")) return "Home";
   if (pathname.includes("/toolbox")) return "Toolbox";
   if (pathname.includes("/pitch")) return "Pitch Master";
-  if (pathname.includes("/crm")) return "Investor CRM";
+  if (pathname.includes("/crm")) return "Investor tracker";
   return "VenturePrep";
 }
 
@@ -47,7 +49,7 @@ function memberChips(pathname: string): string[] {
   if (pathname.includes("/dashboard")) return ["What should I tackle first?", "How do I raise my readiness?", "Which investors match me?"];
   if (pathname.includes("/opportunities")) return ["Which of these fit my startup?", "Grant or accelerator — which first?", "What's closing soonest?"];
   if (pathname.includes("/market-intelligence")) return ["Who's active in my country?", "Which sectors are getting funded?", "How do I approach a lead investor?"];
-  if (pathname.includes("/deck")) return ["What makes a great opening slide?", "Classic VC vs story-first deck?", "How do I get AI review?"];
+  if (pathname.includes("/deck")) return ["What makes a great opening slide?", "Classic VC vs story-first deck?", "How does Deck Doctor review my deck?"];
   if (pathname.includes("/simulation")) return ["What do VCs always ask?", "How hard is the simulation?", "How do I handle tough questions?"];
   if (pathname.includes("/toolbox")) return ["What is a SAFE note?", "How do I model my runway?", "SAFE vs loan — which is better?"];
   return ["What should I do first?", "Which investors match me?", "How do I get investor-ready?"];
@@ -104,6 +106,10 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
   const loadedForRef = useRef<string | null>(null);
 
   const member = isAuthenticated && !!userId;
+  const { data: founderPath } = useQuery({
+    queryKey: ["founder-path"], queryFn: loadFounderPath, staleTime: 60_000,
+    enabled: member && open && user?.role === "founder",
+  });
 
   // ── Remove the old browser-wide history (privacy cleanup) ──────────────────
   useEffect(() => {
@@ -214,6 +220,8 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
   if (HIDDEN_ON.some((re) => re.test(location.pathname))) return null;
 
   const chips = member ? memberChips(location.pathname) : VEE_GUEST_CHIPS;
+  // Page-aware next step: the first unfinished step of the founder's path, unless they're on it.
+  const nextStep = founderPath?.next && !location.pathname.startsWith(founderPath.next.href) ? founderPath.next : null;
   const showEmpty = messages.length === 0 && (!member || historyLoaded);
   const firstName = (user?.full_name || "").split(" ")[0];
   const greeting = member
@@ -283,6 +291,13 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   <div className="bg-muted border border-border/30 px-4 py-3 rounded-[8px] rounded-bl-sm max-w-[90%]">
                     <p className="text-[13px] text-foreground leading-relaxed">{greeting}</p>
                   </div>
+                  {nextStep && (
+                    <button type="button" onClick={() => { setOpen(false); navigate(nextStep.href); }}
+                      className="w-full text-left rounded-[8px] border border-accent/40 bg-accent/5 px-3 py-2.5 min-h-11" data-testid="vee-next-step">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-accent">Your next step</span>
+                      <span className="block text-[13px] font-semibold">{nextStep.label} →</span>
+                    </button>
+                  )}
                   <div className="flex flex-wrap gap-1.5">
                     {chips.map((chip) => (
                       <button

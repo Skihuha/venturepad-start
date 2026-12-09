@@ -155,10 +155,22 @@ function downloadCard(r: DnaReport) {
   x.fillStyle = "#a3a3a3"; x.font = "italic 34px system-ui, sans-serif";
   wrap(x, r.type.roast, 540, 900, 900, 48);
   x.fillStyle = "#7ED957"; x.font = "bold 34px system-ui, sans-serif"; x.fillText("Find yours on VenturePrep", 540, 1240);
-  const a = document.createElement("a");
-  a.download = `founder-type-${r.type.id}.png`;
-  a.href = c.toDataURL("image/png");
-  a.click();
+  const name = `founder-type-${r.type.id}.png`;
+  const fallback = () => {
+    const a = document.createElement("a");
+    a.download = name;
+    a.href = c.toDataURL("image/png");
+    a.click();
+  };
+  // Phones: open the share sheet (WhatsApp status, LinkedIn…) with the image.
+  c.toBlob((blob) => {
+    if (!blob) return fallback();
+    const file = new File([blob], name, { type: "image/png" });
+    const text = `I'm "${r.type.name}". What kind of founder are you? ${window.location.origin}/agent0`;
+    if (navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file], text }).catch(() => { /* closed the sheet */ });
+    } else fallback();
+  }, "image/png");
 }
 function wrap(x: CanvasRenderingContext2D, text: string, cx: number, y: number, max: number, lh: number) {
   let line = "";

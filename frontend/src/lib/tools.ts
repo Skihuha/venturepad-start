@@ -54,7 +54,7 @@ export const TOOLS: ToolInfo[] = [
     oneLine: "Upload your deck (PDF). A slide-by-slide read from an investor's point of view, with rewrites for weak slides.",
     costText: "Uses 1 deck review",
     whatYouGet: ["A score for each slide and the deck overall", "What an investor thinks on each slide", "A rewrite for every weak slide", "The missing slides investors expect"],
-    hints: ["Upload a PDF; export from Google Slides or PowerPoint first.", "Your deck is saved to your Founder Vault so other tools can use it.", "Upload a new version later to see what changed."],
+    hints: ["Upload a PDF; export from Google Slides or PowerPoint first.", "Save your deck to the Founder Vault in one tap, ready for a data room.", "Upload a new version later to see what changed."],
     sample: {
       title: "Sample deck review (made-up startup)",
       blocks: [
@@ -108,7 +108,7 @@ export const TOOLS: ToolInfo[] = [
     oneLine: "Grants, competitions and accelerators open now across Africa, closing soonest first.",
     costText: "Free",
     whatYouGet: ["Open calls with deadlines and links to the official page", "Filters by sector, country and type", "Companies raising like you"],
-    hints: ["Save a call to get its deadline in your calendar.", "Check \"Raising like you\" to see who is funding companies like yours."],
+    hints: ["Save a call for email reminders, or add its deadline to your calendar.", "Check \"Raising like you\" to see who is funding companies like yours."],
     next: [{ label: "See who invests in your space", href: "/market-intelligence" }],
   },
   {
