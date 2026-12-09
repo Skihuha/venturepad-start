@@ -35,8 +35,8 @@
       (function() {
         var stored = localStorage.getItem('vp-theme');
         var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var dark = stored ? stored === 'dark' : prefersDark;
-        if (dark) document.documentElement.classList.add('dark');
+        var dark = stored === 'light' ? false : stored === 'system' ? prefersDark : true;
+        document.documentElement.classList.add(dark ? 'dark' : 'light');
       })();
     </script>
     <div id="root"></div>

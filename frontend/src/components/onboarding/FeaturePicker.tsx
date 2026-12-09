@@ -24,7 +24,7 @@ export function countSelectedFeatures(value: string[]) {
 }
 
 // Pure controlled component — no data fetching — used by the first-login
-// FeatureGate and the Dashboard's "Add features" sheet.
+// the Dashboard's "Add features" sheet.
 //   Phone:   group tabs + compact rows with a switch (≥ 56px tap targets),
 //            descriptions one line with tap-to-expand.
 //   Desktop: grouped card grid.

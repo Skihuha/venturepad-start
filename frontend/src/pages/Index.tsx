@@ -12,27 +12,13 @@ import { VentureChat } from "@/components/layout/VentureChat";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { HUMAN_LINK } from "@/lib/contact";
+import { useTheme, THEME_LABELS } from "@/lib/theme";
 import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, loadThisWeek } from "@/lib/this-week";
 
 // three.js is heavy: the moving network loads after the page is up.
 const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas })));
 
-// ── Theme ────────────────────────────────────────────────────────────────────
-const THEMES = ["dark", "light", "solarized"] as const;
-type Theme = typeof THEMES[number];
-function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem("vp-theme") as Theme;
-    return stored && (THEMES as readonly string[]).includes(stored) ? stored : "dark";
-  });
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove("light", "dark", "solarized", "pistachio", "midnight-espresso");
-    root.classList.add(theme);
-    localStorage.setItem("vp-theme", theme);
-  }, [theme]);
-  return { theme, toggle: () => setTheme((t) => THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]) };
-}
+// ── Theme: lib/theme (dark, light, match phone) ──────────────────────────────
 
 // ── Content ──────────────────────────────────────────────────────────────────
 /** Investors and funds in the Market Intelligence graph (5,306 when this was written). */
@@ -110,7 +96,7 @@ const CTA_SECONDARY = "inline-flex items-center justify-center gap-2 min-h-[52px
 
 // ══════════════════════════════════════════════════════════════════════════════
 export default function Index() {
-  const { theme, toggle } = useTheme();
+  const { theme: themePref, resolved: theme, toggle } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
   const week = useQuery({ queryKey: ["this-week"], queryFn: loadThisWeek, staleTime: 5 * 60_000 });
@@ -143,7 +129,7 @@ export default function Index() {
             {nav.map((n) => <a key={n.href} href={n.href} className="inline-flex items-center min-h-[40px] px-2 hover:text-foreground transition-colors">{n.label}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={toggle} aria-label={`Theme: ${theme}`} className="hidden sm:flex h-10 w-10 items-center justify-center rounded-lg border border-border/60 text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={toggle} aria-label={`Theme: ${THEME_LABELS[themePref]}`} className="hidden sm:flex h-10 w-10 items-center justify-center rounded-lg border border-border/60 text-muted-foreground hover:text-foreground">
               {theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <Link to="/login" className="hidden sm:inline-flex items-center min-h-[40px] px-4 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
@@ -158,7 +144,7 @@ export default function Index() {
             {nav.map((n) => <a key={n.href} href={n.href} onClick={() => setMenu(false)} className="flex items-center min-h-[48px] px-2 font-semibold">{n.label}</a>)}
             <Link to="/login" className="flex items-center min-h-[48px] px-2 font-semibold">Log in</Link>
             <button type="button" onClick={toggle} className="flex items-center gap-2 min-h-[48px] px-2 font-semibold text-muted-foreground">
-              {theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} Theme: {theme}
+              {theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} Theme: {THEME_LABELS[themePref]}
             </button>
           </div>
         )}

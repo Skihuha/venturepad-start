@@ -89,7 +89,7 @@ export default function DashboardPage() {
   const portalRef = React.useRef<HTMLDivElement>(null);
 
   // Feature picker -- first-login selection is now a mandatory gate in
-  // AppLayout (FeatureGate), so by the time this page can render, enabled_features
+  // AppLayout (first-run defaults), so by the time this page can render, enabled_features
   // is already set. This dialog is purely the ongoing add/remove entry point,
   // opened from the header's "Add Features" button.
   const queryClient = useQueryClient();

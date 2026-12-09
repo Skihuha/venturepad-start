@@ -59,6 +59,24 @@ export function remaining(passes: Pass[]): Partial<Record<Unit, number>> {
   return left;
 }
 
+/**
+ * One line for "what do I have": the unit with the most left plus time left
+ * on the pass that ends last, e.g. "2 deck reviews left · 3 days left".
+ */
+export function packageSummary(b: Pick<BillingState, "passes" | "left" | "credits">, now = Date.now()): { active: boolean; short: string; long: string } {
+  const pass = b.passes[b.passes.length - 1];
+  if (pass) {
+    const items = UNIT_ORDER.filter((u) => (b.left[u] ?? 0) > 0);
+    const time = timeLeft(pass.ends_at, now);
+    if (!items.length) return { active: true, short: time, long: `All used · ${time}` };
+    const first = plural(items[0], b.left[items[0]]!);
+    const more = items.length > 1 ? ` +${items.length - 1} more` : "";
+    return { active: true, short: time, long: `${first} left${more} · ${time}` };
+  }
+  if (b.credits > 0) return { active: true, short: `${b.credits} credits`, long: `${b.credits} credits` };
+  return { active: false, short: "Get access", long: "Get access from KES 100" };
+}
+
 export async function loadBilling(): Promise<BillingState> {
   const { data: { user } } = await supabase.auth.getUser();
   const nowIso = new Date().toISOString();

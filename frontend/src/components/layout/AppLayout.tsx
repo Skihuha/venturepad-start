@@ -1,18 +1,20 @@
 import { useState, useEffect } from "react";
+import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
-import { LayoutDashboard, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare } from "@/components/icons";
+import { LayoutDashboard, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { loadBilling, timeLeft } from "@/lib/billing";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadBilling, packageSummary } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
-import { LayoutOnboarding } from "@/components/onboarding/LayoutOnboarding";
-import { FeatureGate } from "@/components/onboarding/FeatureGate";
+import { ToolIntro, WhatsNext } from "@/components/tools/ToolIntro";
+import { toolForPath } from "@/lib/tools";
+import { WelcomeSheet, welcomeDone } from "@/components/onboarding/WelcomeSheet";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
@@ -22,7 +24,7 @@ import { NetworkBackground } from "@/components/graph/NetworkBackground";
 import { wakePythonApi } from "@/lib/backend-config";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
-import { FEATURE_REGISTRY, filterByEnabled } from "@/lib/feature-registry";
+import { FEATURE_REGISTRY, DEFAULT_ENABLED_KEYS, filterByEnabled } from "@/lib/feature-registry";
 import { isParked } from "@/lib/mvp";
 
 import { 
@@ -73,42 +75,12 @@ import { Button } from "@/components/ui/button";
 //   • Sidebar layout render
 //   • Top bar render
 //   • Page content / pill nav render
-//   • Modal renders (LayoutOnboarding, GlobalTour)
+//   • Modal renders (WelcomeSheet, GlobalTour)
 // EXTERNAL DEPS: useAuthStore, useTourStore, supabase auth, react-query creditsBalance, @/components/icons
 // ═══════════════════════════════════════════════════════════════════
 
 // ── SECTION: Theme Hook & Layout Preference Hook ──────────────────────────────
-const THEMES = ["dark", "light", "solarized"] as const;
-type Theme = typeof THEMES[number];
-
-const THEME_LABELS: Record<Theme, string> = {
-  dark: "Dark",
-  light: "Light",
-  solarized: "Solarized",
-};
-
-function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    return (localStorage.getItem("vp-theme") as Theme) || "dark";
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    // Clear out old themes that might still be in localStorage
-    root.classList.remove("light", "dark", "solarized", "pistachio", "midnight-espresso");
-    root.classList.add(theme);
-    localStorage.setItem("vp-theme", theme);
-  }, [theme]);
-
-  const toggle = () => {
-    setTheme(prev => {
-      const idx = THEMES.indexOf(prev);
-      return THEMES[(idx + 1) % THEMES.length];
-    });
-  };
-
-  return { theme, setTheme, toggle };
-}
+// Themes live in lib/theme (light, dark, match phone).
 
 // ── Layout Preference ──────────────────────────────────────────────────────
 type LayoutPref = "sidebar" | "pill";
@@ -174,9 +146,23 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
 function CreditsBalance() {
   const { data } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false });
   if (!data) return <span className="tabular-nums">—</span>;
-  const pass = data.passes[data.passes.length - 1];
-  if (pass) return <span className="tabular-nums">{timeLeft(pass.ends_at)}</span>;
-  return <span className="tabular-nums">{data.credits > 0 ? `${data.credits} credits` : "Get access"}</span>;
+  return <span className="tabular-nums">{packageSummary(data).long}</span>;
+}
+
+/** Header chip: what's left and for how long, always visible (P3). */
+function PackageChip() {
+  const { data } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false });
+  if (!data) return null;
+  const sum = packageSummary(data);
+  return (
+    <Link to="/credits" data-testid="package-chip" title={sum.long}
+      className={cn("h-9 px-2.5 rounded-[8px] flex items-center gap-1.5 border text-[11px] font-bold max-w-[150px] sm:max-w-[240px] shrink-0 transition-colors",
+        sum.active ? "border-accent/30 bg-accent/10 text-accent hover:bg-accent/15" : "border-border bg-secondary/30 text-muted-foreground hover:text-foreground")}>
+      <Coins className="h-3.5 w-3.5 shrink-0" />
+      <span className="truncate sm:hidden">{sum.short}</span>
+      <span className="truncate hidden sm:inline">{sum.long}</span>
+    </Link>
+  );
 }
 
 // ── Agents Dropdown ────────────────────────────────────────────────────────
@@ -207,8 +193,6 @@ function AgentsDropdown({
                         "border-transparent",
                         theme === "dark"
                           ? "text-white/50 hover:text-white/85 hover:bg-white/5"
-                          : theme === "solarized"
-                            ? "text-[#657b83]/70 hover:text-[#073642] hover:bg-[#eee8d5]"
                             : "text-black/45 hover:text-black/75 hover:bg-black/5"
                       )
                 )
@@ -216,8 +200,6 @@ function AgentsDropdown({
                 ? "text-black"
                 : theme === "dark"
                   ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                  : theme === "solarized"
-                    ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
                     : "text-black/35 hover:text-black/70 hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
@@ -291,8 +273,6 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
                         "border-transparent",
                         theme === "dark"
                           ? "text-white/50 hover:text-white/85 hover:bg-white/5"
-                          : theme === "solarized"
-                            ? "text-[#657b83]/70 hover:text-[#073642] hover:bg-[#eee8d5]"
                             : "text-black/45 hover:text-black/75 hover:bg-black/5"
                       )
                 )
@@ -300,8 +280,6 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
                 ? "text-black"
                 : theme === "dark"
                   ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                  : theme === "solarized"
-                    ? "text-[#657b83]/60 hover:text-[#657b83] hover:bg-[#eee8d5]"
                     : "text-black/35 hover:text-black/70 hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
@@ -368,19 +346,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     const t = setInterval(wakePythonApi, 10 * 60_000);
     return () => clearInterval(t);
   }, [user]);
-  const { theme, setTheme, toggle: toggleTheme } = useTheme();
+  const { theme: themePref, resolved: theme, setTheme, toggle: toggleTheme } = useTheme();
   const { startTour } = useTourStore();
   const { layout, setLayout } = useLayoutPref();
   const queryClient = useQueryClient();
-  const [showPrefModal, setShowPrefModal] = useState(false);
-  const [showFeatureGate, setShowFeatureGate] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
 
   // Feature-picker gating (frontend/src/lib/feature-registry.ts) -- nav filtering
   // (filterByEnabled) still fails OPEN on null/undefined/error, since a founder
   // must never get an empty nav from a fetch glitch. But reaching the app at all
   // is now gated separately below: a founder whose enabled_features is genuinely
-  // null (never chosen) is blocked by FeatureGate before this query's state can
+  // null (never chosen) gets every feature switched on (first-run defaults) before this query's state can
   // even matter for rendering.
   const { data: accountSettings } = useQuery({
     queryKey: ["accountSettings"],
@@ -390,31 +367,33 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   });
   const enabledFeatures = accountSettings?.enabled_features;
 
+  // First run: no layout wizard, no cursor animation, no feature picker.
+  // Defaults are dark + pill menu (changeable in Settings) and every feature on.
+  // Founders get one welcome screen (gift + "what do you need most?"); other
+  // roles get the short role tour once.
+  const saveDefaultFeatures = useMutation({
+    mutationFn: () => apiClient.put("/account/settings", { enabled_features: DEFAULT_ENABLED_KEYS }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["accountSettings"] }),
+  });
   useEffect(() => {
     if (!user) return;
-    const layoutDone = localStorage.getItem("vp-onboarding-done");
-    if (!layoutDone) {
-      // First ever session on this browser — theme/layout wizard first; it decides
-      // what happens next (feature gate or tour) in its own onComplete below.
-      setShowPrefModal(true);
+    if (!localStorage.getItem("vp-onboarding-done")) localStorage.setItem("vp-onboarding-done", "true");
+    if (user.role === "founder") {
+      if (accountSettings === undefined) return; // wait for the account fetch
+      if (accountSettings?.enabled_features == null && !saveDefaultFeatures.isPending && !saveDefaultFeatures.isSuccess) {
+        saveDefaultFeatures.mutate();
+      }
+      if (!welcomeDone(user.id) && !localStorage.getItem(TOUR_DONE_KEY)) {
+        const t = setTimeout(() => setShowWelcome(true), 400);
+        return () => clearTimeout(t);
+      }
       return;
     }
-    if (user.role === "founder" && accountSettings === undefined) {
-      // Still waiting on the account fetch -- don't decide anything yet.
-      return;
+    if (!localStorage.getItem(TOUR_DONE_KEY)) {
+      const t = setTimeout(() => startTour("welcome", accountSettings?.enabled_features), 800);
+      return () => clearTimeout(t);
     }
-    const featuresPending = user.role === "founder" && accountSettings?.enabled_features == null;
-    if (featuresPending) {
-      // Covers the case a browser already completed the layout wizard once but
-      // this particular account has never chosen its features (e.g. a second
-      // account signed into an already-onboarded browser).
-      setShowFeatureGate(true);
-      return;
-    }
-    const tourDone = localStorage.getItem(TOUR_DONE_KEY);
-    if (!tourDone) {
-      setTimeout(() => startTour("welcome", accountSettings?.enabled_features), 800);
-    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, accountSettings, startTour]);
 
   const handleRestartTour = () => {
@@ -436,6 +415,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const { allNav, agents } = useNavItems(user, enabledFeatures);
+  // Founder tool pages share one intro strip, first-visit tips and "What's next".
+  const activeTool = user?.role === "founder" ? toolForPath(location.pathname) : undefined;
 
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
@@ -476,8 +457,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         "border-transparent",
                         theme === "dark"
                           ? "text-white/50 hover:text-white/85 hover:bg-white/5"
-                          : theme === "solarized"
-                            ? "text-[#657b83]/70 hover:text-[#073642] hover:bg-[#eee8d5]"
                             : "text-black/45 hover:text-black/75 hover:bg-black/5"
                       )
                 )
@@ -485,8 +464,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 ? "text-black"
                 : theme === "dark"
                   ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                  : theme === "solarized"
-                    ? "text-[#657b83]/60 hover:text-[#073642] hover:bg-[#eee8d5]"
                     : "text-black/35 hover:text-black/70 hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
@@ -622,18 +599,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
                 </button>
 
-                {/* Theme toggle — cycles all 5 themes */}
+                {/* Theme toggle: dark, light, match phone */}
                 <button
                   onClick={toggleTheme}
                   className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
-                  title={`Theme: ${THEME_LABELS[theme]} — click to cycle`}
+                  title={`Theme: ${THEME_LABELS[themePref]}. Click to change`}
                 >
-                  {theme === "light" ? <Sun className="h-3.5 w-3.5" />
-                    : theme === "dark" ? <Moon className="h-3.5 w-3.5" />
-                    : <Palette className="h-3.5 w-3.5" />
+                  {themePref === "light" ? <Sun className="h-3.5 w-3.5" />
+                    : themePref === "dark" ? <Moon className="h-3.5 w-3.5" />
+                    : <Smartphone className="h-3.5 w-3.5" />
                   }
-                  <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">{THEME_LABELS[theme]}</span>
+                  <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">{THEME_LABELS[themePref]}</span>
                 </button>
+
+                {user?.role === "founder" && <PackageChip />}
 
                 {/* Notifications */}
                 <NotificationDropdown />
@@ -660,7 +639,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {/* ── SECTION: Page Content & Pill Nav Render ─────────────────────── */}
             <main className={cn("flex-1 overflow-x-hidden relative z-10 w-full min-w-0 pb-[calc(88px+env(safe-area-inset-bottom,0px))]", layout === "pill" ? "md:pb-32" : "md:pb-12")}>
               <div className="px-3 sm:px-4 md:px-8 py-3 sm:py-4 md:py-6 relative max-w-full">
+                 {activeTool && <ToolIntro tool={activeTool} />}
                  {children}
+                 {activeTool && <WhatsNext tool={activeTool} />}
               </div>
             </main>
 
@@ -674,8 +655,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     style={{
                       background: theme === "dark"
                         ? "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)"
-                        : theme === "solarized"
-                          ? "linear-gradient(180deg, #fdf6e3 0%, #eee8d5 100%)"
                           : "linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%)",
                       border: "1px solid hsl(var(--border) / 0.5)",
                     }}
@@ -689,8 +668,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     style={{
                       background:   theme === "dark"
                         ? "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)"
-                        : theme === "solarized"
-                          ? "linear-gradient(180deg, #fdf6e3 0%, #eee8d5 100%)"
                           : "linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%)",
                       borderRadius: "100px",
                       border:       "1px solid hsl(var(--border) / 0.5)",
@@ -725,13 +702,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </SidebarProvider>
 
-      {/* ── SECTION: Modal Renders (LayoutOnboarding, GlobalTour) */}
+      {/* ── SECTION: Modal Renders (WelcomeSheet, GlobalTour) */}
       {user && (
         <MobileTabBar
           role={user.role}
           nav={allNav}
           agents={agents}
-          themeLabel={THEME_LABELS[theme]}
+          themeLabel={THEME_LABELS[themePref]}
           onToggleTheme={toggleTheme}
           onTour={handleRestartTour}
           onLogout={handleLogout}
@@ -742,30 +719,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <GlobalTour />
 
       
-      {showPrefModal && (
-        <LayoutOnboarding onComplete={(t, l) => {
-          setTheme(t as Theme);
-          setLayout(l as LayoutPref);
-          localStorage.setItem("vp-onboarding-done", "true");
-          setShowPrefModal(false);
-          // Founders who haven't chosen features yet go to the mandatory gate
-          // next; everyone else goes straight to the tour (if unseen).
-          if (user?.role === "founder" && accountSettings?.enabled_features == null) {
-            setShowFeatureGate(true);
-          } else if (!localStorage.getItem(TOUR_DONE_KEY)) {
-            setTimeout(() => startTour("welcome", accountSettings?.enabled_features), 600);
-          }
-        }} />
-      )}
-
-      {showFeatureGate && (
-        <FeatureGate onComplete={(features) => {
-          setShowFeatureGate(false);
-          queryClient.invalidateQueries({ queryKey: ["accountSettings"] });
-          if (!localStorage.getItem(TOUR_DONE_KEY)) {
-            setTimeout(() => startTour("welcome", features), 600);
-          }
-        }} />
+      {showWelcome && user && (
+        <WelcomeSheet
+          userId={user.id}
+          firstName={(user.full_name || "").split(" ")[0]}
+          onTour={() => setTimeout(() => startTour("welcome", enabledFeatures), 300)}
+          onClose={() => setShowWelcome(false)}
+        />
       )}
     </>
   );

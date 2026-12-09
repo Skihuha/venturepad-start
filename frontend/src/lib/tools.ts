@@ -1,0 +1,163 @@
+// ── Tool catalog ─────────────────────────────────────────────────────────────
+// One description per founder tool, used by: the intro line at the top of
+// each tool (what it does, what it uses), first-visit hints, the public
+// preview pages (/tools/:slug) with clearly labelled samples, "What's next"
+// after each tool, the search box and the Home path checklist.
+//
+// Truth rule: samples are made up and always shown under a "Sample" label.
+// Names here are the plain names used everywhere (no A0–A4 codes).
+
+export type ToolSlug =
+  | "founder-dna" | "deck-doctor" | "simulator" | "investor-agent" | "deal-room"
+  | "funding" | "market" | "vault" | "crm" | "advisors" | "events";
+
+export interface SampleBlock { heading: string; lines: string[] }
+
+export interface ToolInfo {
+  slug: ToolSlug;
+  name: string;
+  href: string;
+  /** One line: what it does. */
+  oneLine: string;
+  /** Feature key for the cost badge (lib/billing FEATURE_UNIT); absent = free. */
+  feature?: string;
+  /** Plain-words cost for signed-out visitors. */
+  costText: string;
+  whatYouGet: string[];
+  /** 2–3 first-visit tips shown inside the tool. */
+  hints: string[];
+  /** Labelled sample output for the preview page. */
+  sample?: { title: string; blocks: SampleBlock[] };
+  /** "What's next" after using this tool. */
+  next: { label: string; href: string }[];
+}
+
+export const TOOLS: ToolInfo[] = [
+  {
+    slug: "founder-dna", name: "Founder DNA", href: "/agent0",
+    oneLine: "12 questions, about 6 minutes. Your founder type, blind spots and what investors will probe first.",
+    costText: "Free",
+    whatYouGet: ["Your founder type and how investors read it", "Your three biggest blind spots", "The first questions an investor will ask you", "A readiness score every other tool builds on"],
+    hints: ["Answer for how you work today, not how you'd like to.", "There are no right answers: the report is only useful if it's honest.", "Your result shapes the feedback in every other tool."],
+    sample: {
+      title: "Sample Founder DNA report (made-up founder)",
+      blocks: [
+        { heading: "Founder type: The Operator", lines: ["Strong on execution and unit economics.", "Investors will trust your numbers but may doubt the size of the vision."] },
+        { heading: "Blind spots", lines: ["Market size is told bottom-up only.", "No clear answer on who the second hire is.", "Competition slide lists features, not why customers switch."] },
+        { heading: "What an investor will probe first", lines: ["\"How big can this get outside Nairobi?\"", "\"What happens to margins when M-Pesa fees change?\""] },
+      ],
+    },
+    next: [{ label: "Fix your deck with Deck Doctor", href: "/deck/review" }, { label: "See your path on Home", href: "/dashboard" }],
+  },
+  {
+    slug: "deck-doctor", name: "Deck Doctor", href: "/deck/review", feature: "deck_doctor",
+    oneLine: "Upload your deck (PDF). A slide-by-slide read from an investor's point of view, with rewrites for weak slides.",
+    costText: "Uses 1 deck review",
+    whatYouGet: ["A score for each slide and the deck overall", "What an investor thinks on each slide", "A rewrite for every weak slide", "The missing slides investors expect"],
+    hints: ["Upload a PDF; export from Google Slides or PowerPoint first.", "Your deck is saved to your Founder Vault so other tools can use it.", "Upload a new version later to see what changed."],
+    sample: {
+      title: "Sample deck review (made-up startup)",
+      blocks: [
+        { heading: "Overall: 62 / 100", lines: ["Clear problem and traction; the ask and use of funds are vague."] },
+        { heading: "Slide 4: Market", lines: ["Investor read: \"TAM of $50B for all of Africa isn't your market.\"", "Rewrite: start from the 120,000 pharmacies in Kenya you can reach, then show the next two countries."] },
+        { heading: "Missing", lines: ["A slide on how you get customers and what each one costs."] },
+      ],
+    },
+    next: [{ label: "Practise with this deck in the Simulator", href: "/simulation" }, { label: "Find investors who fit", href: "/investor-agent" }],
+  },
+  {
+    slug: "simulator", name: "Investor Simulator", href: "/simulation", feature: "simulation",
+    oneLine: "Pitch to a tough AI investor (a fictional character) and see exactly where you lost the room.",
+    costText: "Uses 1 investor meeting",
+    whatYouGet: ["A live meeting with a fictional investor modelled on a real fund's public thesis", "Hard follow-up questions on your numbers", "A scorecard: where you were strong and where you lost them", "What to change before the real meeting"],
+    hints: ["Pick the kind of investor you're about to meet.", "Answer as you would in the real meeting; short answers are fine.", "Run it again after changes to see your score move."],
+    sample: {
+      title: "Sample Simulator moment (made-up pitch)",
+      blocks: [
+        { heading: "Investor (fictional)", lines: ["\"You say 40% month-on-month growth. From what base, and for how many months?\""] },
+        { heading: "Founder", lines: ["\"From 30 pharmacies to 140 over five months.\""] },
+        { heading: "Scorecard note", lines: ["Good: specific numbers. Lost them: no churn figure when asked twice."] },
+      ],
+    },
+    next: [{ label: "Find investors who fit", href: "/investor-agent" }, { label: "Tighten the deck in Deck Doctor", href: "/deck/review" }],
+  },
+  {
+    slug: "investor-agent", name: "Investor Agent", href: "/investor-agent", feature: "investor",
+    oneLine: "Describe your startup once. Get the funds that back your sector, stage and country, and why each one fits.",
+    costText: "Uses your investor profiles",
+    whatYouGet: ["A shortlist of real funds from our investor directory", "Why each one fits your sector, stage and country", "Their recent deals in your space", "Add them to your tracker in one tap"],
+    hints: ["Your profile fills the form for you; check it before running.", "Open a fund to see its recent deals and who it co-invests with.", "Add the ones you like to your tracker to plan outreach."],
+    next: [{ label: "Add them to your investor tracker", href: "/crm" }, { label: "Prepare your data room", href: "/project" }],
+  },
+  {
+    slug: "deal-room", name: "Deal Room", href: "/term-sheet", feature: "deal_review",
+    oneLine: "Upload a term sheet. Every clause in plain English, what's standard, what to push back on, and your dilution.",
+    costText: "Uses 1 term sheet read",
+    whatYouGet: ["Each clause explained in plain English", "What's standard and what's not, for your stage", "What to push back on", "Your dilution, round by round"],
+    hints: ["No term sheet yet? Try the sample to see how it reads.", "The calculators work without uploading anything.", "Share a data room with investors from your Founder Vault."],
+    sample: {
+      title: "Sample clause read (made-up term sheet)",
+      blocks: [
+        { heading: "Liquidation preference: 2x participating", lines: ["Not standard at seed. The usual ask is 1x non-participating.", "Push back: ask for 1x non-participating; offer a shorter pro-rata window instead."] },
+      ],
+    },
+    next: [{ label: "Share a data room", href: "/project" }, { label: "Talk to an advisor", href: "/advisors" }],
+  },
+  {
+    slug: "funding", name: "Funding", href: "/opportunities",
+    oneLine: "Grants, competitions and accelerators open now across Africa, closing soonest first.",
+    costText: "Free",
+    whatYouGet: ["Open calls with deadlines and links to the official page", "Filters by sector, country and type", "Companies raising like you"],
+    hints: ["Save a call to get its deadline in your calendar.", "Check \"Raising like you\" to see who is funding companies like yours."],
+    next: [{ label: "See who invests in your space", href: "/market-intelligence" }],
+  },
+  {
+    slug: "market", name: "Market", href: "/market-intelligence",
+    oneLine: "Deals, active investors and what's heating up in your sector and country.",
+    costText: "Free",
+    whatYouGet: ["Signals for your sector and country", "Market reports", "Recent deals"],
+    hints: ["Signals change weekly as new deals come in.", "Tap a fund to see its deals and co-investors."],
+    next: [{ label: "Find investors who fit", href: "/investor-agent" }],
+  },
+  {
+    slug: "vault", name: "Founder Vault", href: "/project",
+    oneLine: "Your documents in one place, and data rooms you can share with investors.",
+    costText: "Free",
+    whatYouGet: ["One place for your deck, financials and company documents", "A checklist of what investors ask for", "Shareable data rooms with view tracking"],
+    hints: ["Start with the checklist: deck, financials, cap table, incorporation.", "Other tools read your documents from here."],
+    next: [{ label: "Track investors in your tracker", href: "/crm" }],
+  },
+  {
+    slug: "crm", name: "Investor tracker", href: "/crm",
+    oneLine: "Track every investor conversation, with outreach drafts and follow-up reminders.",
+    costText: "Free",
+    whatYouGet: ["A pipeline from first contact to term sheet", "Outreach drafts and follow-ups", "Import from the Investor Agent or a CSV"],
+    hints: ["Import your existing spreadsheet as a CSV.", "Set a follow-up date and we'll remind you."],
+    next: [{ label: "Find more investors", href: "/investor-agent" }],
+  },
+  {
+    slug: "advisors", name: "Advisors", href: "/advisors",
+    oneLine: "Book an experienced advisor to review your deck, model or strategy.",
+    costText: "Priced per session",
+    whatYouGet: ["Vetted advisors with their expertise and reviews", "A shared workspace for files and messages"],
+    hints: ["Check each advisor's price and response time before booking."],
+    next: [{ label: "Back to your path", href: "/dashboard" }],
+  },
+  {
+    slug: "events", name: "Events", href: "/sessions",
+    oneLine: "Pitch nights, demo days and founder sessions near you and online.",
+    costText: "Free",
+    whatYouGet: ["Upcoming events with dates and links"],
+    hints: ["Add an event to your calendar from its card."],
+    next: [{ label: "Back to your path", href: "/dashboard" }],
+  },
+];
+
+export function toolBySlug(slug: string | undefined): ToolInfo | undefined {
+  return TOOLS.find((t) => t.slug === slug);
+}
+
+/** Tool for an in-app path ("/deck/review?x" → Deck Doctor). */
+export function toolForPath(pathname: string): ToolInfo | undefined {
+  return TOOLS.find((t) => pathname === t.href || pathname.startsWith(t.href + "/"));
+}
