@@ -90,6 +90,7 @@ const ToolboxPage = lazy(() => import("./pages/ToolboxPage"));
 const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
 const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
+const ToolPreviewPage = lazy(() => import("./pages/ToolPreviewPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
 const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
@@ -404,6 +405,11 @@ const App = () => {
             <Route path="/" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
                 <HomeOrDataroom />
+              </Suspense>
+            } />
+            <Route path="/tools/:slug" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <ToolPreviewPage />
               </Suspense>
             } />
             <Route path="/this-week" element={

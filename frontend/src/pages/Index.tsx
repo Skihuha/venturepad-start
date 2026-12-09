@@ -6,12 +6,13 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, Compass, FileSearch, Moon, PieChart, ShieldCheck, Sun, Target, Wallet, Menu, X, MapPin, MessageCircle, Dna } from "@/components/icons";
+import { ArrowRight, Gift, Users, CalendarDays, ChevronDown, ChevronRight, Compass, FileSearch, Moon, PieChart, ShieldCheck, Sun, Target, Wallet, Menu, X, MapPin, MessageCircle, Dna } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { HUMAN_LINK } from "@/lib/contact";
+import { allowanceList, type Unit } from "@/lib/billing";
 import { useTheme, THEME_LABELS } from "@/lib/theme";
 import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, loadThisWeek } from "@/lib/this-week";
 
@@ -26,10 +27,10 @@ const INVESTORS_TRACKED = "5,000+";
 
 const PROBLEMS = [
   { icon: Dna, problem: "I'm not sure I'm ready to raise", fix: "Founder DNA", what: "12 questions, about 6 minutes, free. See your founder type, your blind spots and what an investor will probe first.", href: "/agent0", free: true },
-  { icon: FileSearch, problem: "My deck isn't getting replies", fix: "Deck Doctor", what: "Upload your PDF. Get a slide-by-slide read from an investor's point of view, with the rewrite for each weak slide.", href: "/deck/review" },
-  { icon: Target, problem: "I freeze on the hard questions", fix: "Investor Simulator", what: "Pitch to a tough AI investor who pushes on your numbers, then read exactly where you lost the room.", href: "/simulation" },
-  { icon: Compass, problem: "I don't know who to pitch", fix: "Investor Agent", what: `Describe your startup once. Get the funds from ${INVESTORS_TRACKED} tracked that back your sector, stage and country — and why.`, href: "/investor-agent" },
-  { icon: PieChart, problem: "I got a term sheet. Now what?", fix: "Deal Room", what: "Upload it. Every clause explained in plain English, what's standard, what to push back on, and your dilution.", href: "/term-sheet" },
+  { icon: FileSearch, problem: "My deck isn't getting replies", fix: "Deck Doctor", what: "Upload your PDF. Get a slide-by-slide read from an investor's point of view, with the rewrite for each weak slide.", href: "/tools/deck-doctor" },
+  { icon: Target, problem: "I freeze on the hard questions", fix: "Investor Simulator", what: "Pitch to a tough AI investor who pushes on your numbers, then read exactly where you lost the room.", href: "/tools/simulator" },
+  { icon: Compass, problem: "I don't know who to pitch", fix: "Investor Agent", what: `Describe your startup once. Get the funds from ${INVESTORS_TRACKED} tracked that back your sector, stage and country — and why.`, href: "/tools/investor-agent" },
+  { icon: PieChart, problem: "I got a term sheet. Now what?", fix: "Deal Room", what: "Upload it. Every clause explained in plain English, what's standard, what to push back on, and your dilution.", href: "/tools/deal-room" },
   { icon: Wallet, problem: "I need money without giving up equity", fix: "Funding calls", what: "Grants, competitions and accelerators open now across Africa, closing soonest first, linked to the official page.", href: "/this-week" },
 ];
 
@@ -46,17 +47,23 @@ const FAQ = [
   { q: "Are the investors in the Simulator real people?", a: "No. Simulator investors are fictional characters. Their investing focus is modelled on the public thesis of real funds, so the questions feel like the real thing, but they never speak for any real person or firm." },
   { q: "Where does the investor data come from?", a: `Public sources: fund websites, deal announcements and news. Market Intelligence tracks ${INVESTORS_TRACKED} investors, funds, DFIs and banks with their sectors, countries and recent deals. Always confirm details on the fund's own site before you reach out.` },
   { q: "Is my data private?", a: "Yes. Your decks, notes and answers are yours. They're never shared with investors or anyone else unless you choose to share them, for example through a data room link." },
-  { q: "Do you work with accelerators and programmes?", a: "Yes — if you run a founder programme and want your cohort to use VenturePrep, message us on WhatsApp from the link at the bottom of this page." },
+  { q: "Do you work with accelerators and programmes?", a: "Yes. Programmes get a cohort portal: invite founders with single-use links and see their progress. See the accelerators section above, or message us on WhatsApp." },
 ];
 
 // ── Live data ────────────────────────────────────────────────────────────────
-interface PriceRow { id: string; name: string; tagline: string | null; price_kes: number; hours: number }
+interface PriceRow { id: string; name: string; tagline: string | null; price_kes: number; hours: number; allowances: Partial<Record<Unit, number>> }
 async function loadPrices(): Promise<PriceRow[]> {
-  const { data } = await supabase.from("billing_products").select("id, name, tagline, price_kes, hours")
+  const { data } = await supabase.from("billing_products").select("id, name, tagline, price_kes, hours, allowances")
     .eq("active", true).eq("public", true).order("sort");
   return (data ?? []) as PriceRow[];
 }
 /** Open funding calls still accepting applications. */
+/** Live counts from public_stats() (investors, Founder DNA reports, open calls). */
+interface PublicStats { investors: number; dna_reports: number; open_calls: number }
+async function loadStats(): Promise<PublicStats | null> {
+  const { data, error } = await supabase.rpc("public_stats" as any);
+  return error || !data ? null : (data as PublicStats);
+}
 async function countOpenCalls(): Promise<number | null> {
   const today = new Date().toISOString().slice(0, 10);
   const { count, error } = await supabase.from("opportunities").select("id", { count: "exact", head: true })
@@ -98,13 +105,22 @@ const CTA_SECONDARY = "inline-flex items-center justify-center gap-2 min-h-[52px
 export default function Index() {
   const { theme: themePref, resolved: theme, toggle } = useTheme();
   const [scrolled, setScrolled] = useState(false);
+  const [pastHero, setPastHero] = useState(false);
   const [menu, setMenu] = useState(false);
   const week = useQuery({ queryKey: ["this-week"], queryFn: loadThisWeek, staleTime: 5 * 60_000 });
   const openCalls = useQuery({ queryKey: ["open-calls-count"], queryFn: countOpenCalls, staleTime: 5 * 60_000 });
   const prices = useQuery({ queryKey: ["public-prices"], queryFn: loadPrices, staleTime: 30 * 60_000 });
+  const stats = useQuery({ queryKey: ["public-stats"], queryFn: loadStats, staleTime: 10 * 60_000 });
+  const [allTools, setAllTools] = useState(false);
+  const [allFaq, setAllFaq] = useState(false);
+  // The 3D network only on larger screens with data to spare (saves ~127 KB on phones).
+  const [richHero] = useState(() => typeof window !== "undefined"
+    && window.matchMedia?.("(min-width: 768px)").matches
+    && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    && !(navigator as any).connection?.saveData);
 
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 12);
+    const on = () => { setScrolled(window.scrollY > 12); setPastHero(window.scrollY > 640); };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
@@ -155,9 +171,11 @@ export default function Index() {
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-0"
           style={{ background: "radial-gradient(60% 50% at 50% 0%, hsl(var(--accent) / 0.16), transparent 70%), radial-gradient(40% 40% at 85% 30%, hsl(var(--primary) / 0.12), transparent 70%)" }} />
         {/* The moving network: drifts, and pushes away from the mouse or a finger. */}
-        <Suspense fallback={null}>
-          <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 z-0 opacity-45 md:opacity-70" />
-        </Suspense>
+        {richHero && (
+          <Suspense fallback={null}>
+            <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 z-0 opacity-45 md:opacity-70" />
+          </Suspense>
+        )}
         <div className="relative max-w-4xl mx-auto text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5 text-accent" /> Built for founders raising in Africa
@@ -173,11 +191,15 @@ export default function Index() {
             <a href="#tools" className={CTA_SECONDARY}>See what it does</a>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">About 6 minutes. No account needed to start.</p>
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm font-semibold" data-testid="hero-gift">
+            <Gift className="h-4 w-4 text-accent shrink-0" /> Your first deck review and investor meeting are free too.
+          </p>
 
-          <dl className="mt-12 grid grid-cols-3 gap-2 sm:gap-4 max-w-2xl mx-auto" data-testid="live-counts">
+          <dl className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 max-w-3xl mx-auto" data-testid="live-counts">
             {[
-              { v: INVESTORS_TRACKED, l: "investors tracked" },
-              { v: openCalls.data != null ? openCalls.data.toLocaleString("en-KE") : week.isSuccess ? String(opps.length) : "—", l: "funding calls open" },
+              { v: stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED, l: "investors tracked" },
+              { v: stats.data ? stats.data.open_calls.toLocaleString("en-KE") : openCalls.data != null ? openCalls.data.toLocaleString("en-KE") : week.isSuccess ? String(opps.length) : "—", l: "funding calls open" },
+              { v: stats.data ? stats.data.dna_reports.toLocaleString("en-KE") : "—", l: "Founder DNA reports taken" },
               { v: week.isSuccess ? String(events.length) : "—", l: "events in the next 2 weeks" },
             ].map((s) => (
               <div key={s.l} className="rounded-xl border border-border/60 bg-card/50 px-2 py-4">
@@ -195,9 +217,9 @@ export default function Index() {
         <div className="max-w-6xl mx-auto">
           <SectionHead kicker="Pick your problem" title="Start where it hurts." sub="Each tool fixes one thing investors notice. Use one, or go through them in order." />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {PROBLEMS.map((p) => (
+            {PROBLEMS.map((p, i) => (
               <Link key={p.fix} to={p.href} data-testid="problem-card"
-                className="group flex flex-col rounded-2xl border border-border/60 bg-card/50 p-5 md:p-6 hover:border-accent/50 transition-colors">
+                className={cn("group flex flex-col rounded-2xl border border-border/60 bg-card/50 p-5 md:p-6 hover:border-accent/50 transition-colors", !allTools && i >= 3 && "hidden sm:flex")}>
                 <div className="flex items-center justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10 text-accent"><p.icon className="h-5 w-5" /></span>
                   {p.free && <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-500">Free</span>}
@@ -208,6 +230,12 @@ export default function Index() {
               </Link>
             ))}
           </div>
+          {!allTools && (
+            <button type="button" onClick={() => setAllTools(true)} data-testid="see-all-tools"
+              className="sm:hidden mt-3 w-full min-h-[48px] rounded-xl border border-border/60 font-bold text-sm">
+              See all {PROBLEMS.length} tools
+            </button>
+          )}
         </div>
       </section>
 
@@ -284,7 +312,7 @@ export default function Index() {
       {/* ── Pricing ─────────────────────────────────────────────────────────── */}
       <section id="pricing" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24 bg-secondary/10 border-y border-border/40">
         <div className="max-w-6xl mx-auto">
-          <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free. Everything else comes in short packages — M-Pesa or card, one payment, nothing renews by itself." />
+          <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and every new account gets its first deck review and investor meeting free for 7 days. After that, short packages: M-Pesa or card, one payment, nothing renews." />
           <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:overflow-visible" data-testid="home-prices">
             {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-2xl bg-card/60 animate-pulse" />)}
             {(prices.data ?? []).map((p) => (
@@ -292,7 +320,10 @@ export default function Index() {
                 <p className="font-bold">{p.name}</p>
                 <p className="mt-2 text-2xl font-black tabular-nums">{kes(p.price_kes)}</p>
                 <p className="text-xs font-semibold text-muted-foreground">{duration(p.hours)}</p>
-                {p.tagline && <p className="mt-3 text-sm text-muted-foreground leading-snug flex-1">{p.tagline}</p>}
+                {p.tagline && <p className="mt-3 text-sm text-muted-foreground leading-snug">{p.tagline}</p>}
+                <ul className="mt-3 space-y-1 text-xs flex-1" data-testid="price-includes">
+                  {allowanceList(p.allowances ?? {}).map((a) => <li key={a} className="flex gap-1.5"><span className="text-accent">✓</span>{a}</li>)}
+                </ul>
               </div>
             ))}
           </div>
@@ -301,11 +332,36 @@ export default function Index() {
         </div>
       </section>
 
+      {/* ── Accelerators ──────────────────────────────────────────────────────── */}
+      <section id="accelerators" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-20 border-b border-border/40" data-testid="home-accelerators">
+        <div className="max-w-6xl mx-auto grid gap-8 md:grid-cols-2 items-center">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">For accelerators and programmes</p>
+            <h2 className="mt-3 text-3xl md:text-4xl font-extrabold tracking-tight leading-[1.1]">Get your whole cohort investor-ready.</h2>
+            <p className="mt-4 text-muted-foreground md:text-lg">Invite founders with single-use links, run sessions, and see each founder's readiness in one portal.</p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <Link to="/solutions/accelerators" className={CTA_PRIMARY}>See how it works <ArrowRight className="h-5 w-5" /></Link>
+              <a href={HUMAN_LINK} target="_blank" rel="noreferrer" className={CTA_SECONDARY}><MessageCircle className="h-5 w-5 text-[#25D366]" /> Talk to us</a>
+            </div>
+          </div>
+          <ul className="grid gap-3">
+            {["Single-use invites for each founder", "Cohort sessions with a seat limit", "Every founder's readiness score in one view"].map((t) => (
+              <li key={t} className="flex items-center gap-3 rounded-xl border border-border/60 bg-card/50 p-4"><Users className="h-5 w-5 text-accent shrink-0" /> {t}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* ── FAQ ─────────────────────────────────────────────────────────────── */}
       <section id="faq" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24">
         <div className="max-w-3xl mx-auto">
           <SectionHead kicker="Questions" title="Before you start." />
-          <div className="grid gap-3">{FAQ.map((f) => <FaqItem key={f.q} {...f} />)}</div>
+          <div className="grid gap-3">{(allFaq ? FAQ : FAQ.slice(0, 4)).map((f) => <FaqItem key={f.q} {...f} />)}</div>
+          {!allFaq && FAQ.length > 4 && (
+            <button type="button" onClick={() => setAllFaq(true)} className="mt-3 w-full min-h-[48px] rounded-xl border border-border/60 font-bold text-sm">
+              {FAQ.length - 4} more questions
+            </button>
+          )}
         </div>
       </section>
 
@@ -361,6 +417,15 @@ export default function Index() {
         </div>
       </footer>
 
+      {/* Phones: keep "Start free" in reach once the hero has scrolled away. */}
+      {pastHero && (
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur px-3 pt-2.5 flex gap-2"
+          style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))" }} data-testid="sticky-start">
+          <Link to="/agent0" className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl font-black text-black bg-accent text-sm">Start free <ArrowRight className="h-4 w-4" /></Link>
+          <Link to="/login?signup=1" className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-xl border border-border/70 font-bold text-sm">Sign up</Link>
+          <span aria-hidden className="w-12 shrink-0" />
+        </div>
+      )}
       <VentureChat />
     </div>
   );

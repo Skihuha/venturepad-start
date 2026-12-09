@@ -1,0 +1,105 @@
+// ── Tool preview (public) ────────────────────────────────────────────────────
+// What a signed-out visitor sees when they tap a tool on the homepage, instead
+// of the sign-in wall: what you get, a clearly labelled sample, what it costs,
+// and one button to start. Signed-in founders go straight to the tool.
+import { useEffect } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, Gift, Eye } from "@/components/icons";
+import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
+import { useAuthStore } from "@/stores/auth-store";
+import { toolBySlug, TOOLS } from "@/lib/tools";
+import { trackEvent } from "@/lib/funnel";
+
+export default function ToolPreviewPage() {
+  const { slug } = useParams();
+  const tool = toolBySlug(slug);
+  const user = useAuthStore((s) => s.user);
+
+  useEffect(() => {
+    if (tool) document.title = `${tool.name} | VenturePrep`;
+    if (tool?.sample) trackEvent("sample_viewed", { tool: tool.slug });
+  }, [tool]);
+
+  if (!tool) return <Navigate to="/#tools" replace />;
+  if (user?.role === "founder") return <Navigate to={tool.href} replace />;
+
+  const start = tool.slug === "founder-dna" ? "/agent0" : `/login?signup=1&next=${encodeURIComponent(tool.href)}`;
+  const others = TOOLS.filter((t) => t.slug !== tool.slug && t.sample).slice(0, 3);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-border/40 max-w-4xl mx-auto">
+        <Link to="/" aria-label="VenturePrep home" className="flex items-center min-h-[44px]"><VenturePrepLogo size="sm" /></Link>
+        <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-8" data-testid="tool-preview">
+        <Link to="/#tools" className="inline-flex items-center gap-1 min-h-[40px] text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> All tools
+        </Link>
+        <div className="space-y-3">
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{tool.name}</h1>
+          <p className="text-lg text-muted-foreground">{tool.oneLine}</p>
+          <p className="inline-flex items-center gap-2 rounded-full border border-border/60 px-3 py-1 text-sm font-semibold">
+            {tool.costText === "Free" ? <span className="text-emerald-500">Free</span> : <>{tool.costText}</>}
+          </p>
+        </div>
+
+        <section>
+          <h2 className="font-bold mb-3">What you get</h2>
+          <ul className="space-y-2">
+            {tool.whatYouGet.map((w) => (
+              <li key={w} className="flex items-start gap-2"><Check className="h-5 w-5 text-accent shrink-0 mt-0.5" /> {w}</li>
+            ))}
+          </ul>
+        </section>
+
+        {tool.sample && (
+          <section id="sample" className="scroll-mt-20 rounded-2xl border-2 border-dashed border-accent/40 p-5 space-y-4" data-testid="tool-sample">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-black uppercase tracking-wide text-accent">
+              <Eye className="h-3.5 w-3.5" /> Sample
+            </p>
+            <h2 className="font-bold">{tool.sample.title}</h2>
+            {tool.sample.blocks.map((b) => (
+              <div key={b.heading} className="space-y-1">
+                <p className="font-semibold text-sm">{b.heading}</p>
+                {b.lines.map((l) => <p key={l} className="text-sm text-muted-foreground leading-relaxed">{l}</p>)}
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">This is a made-up example to show the format. Your result is built from your own answers and documents.</p>
+          </section>
+        )}
+
+        {tool.costText !== "Free" && (
+          <p className="flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm">
+            <Gift className="h-5 w-5 text-accent shrink-0" />
+            New accounts get a welcome gift for 7 days: 1 deck review, 1 investor meeting and 2 investor profiles, free.
+          </p>
+        )}
+
+        {others.length > 0 && (
+          <section>
+            <h2 className="font-bold mb-3">Other tools</h2>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {others.map((o) => (
+                <Link key={o.slug} to={`/tools/${o.slug}`} className="rounded-xl border border-border/60 p-3 min-h-[44px] hover:border-accent/50">
+                  <span className="font-semibold text-sm">{o.name}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur px-4 py-3" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+        <div className="max-w-3xl mx-auto flex items-center gap-3">
+          <p className="hidden sm:block flex-1 text-sm text-muted-foreground">{tool.slug === "founder-dna" ? "No account needed to start." : "Free account. Your first deck review and investor meeting are free."}</p>
+          <Link to={start} data-testid="tool-preview-start"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl font-black text-black bg-accent hover:bg-accent/90">
+            {tool.slug === "founder-dna" ? "Start Founder DNA" : `Start ${tool.name}`} <ArrowRight className="h-5 w-5" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
