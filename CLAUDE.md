@@ -71,7 +71,7 @@ redirect; delete a line there to bring one back.
 `MobileTabBar.tsx` (phones: Home · Agents · Funding · Investors · More),
 `GlobalTour.tsx` (role tour), `onboarding/WelcomeSheet.tsx` (founders' first screen: the gift and "what do you need?"),
 `tools/ToolIntro.tsx` (intro, hints, "What's next", "Was this useful?" around every founder tool), `AppSearch.tsx` ("/" search),
-`OfflineBanner.tsx`, `InstallPrompt.tsx` (PWA, `public/manifest.webmanifest`). Menus use plain names (no agent codes) grouped by job. New founders start with every feature switched on (`DEFAULT_ENABLED_KEYS`). `PublicLayout.tsx` wraps public pages.
+`OfflineBanner.tsx`, `InstallPrompt.tsx` (PWA, `public/manifest.webmanifest`). Menus use plain names (no agent codes) grouped by job. The desktop bar starts with Agents and keeps only daily things; features marked `onHome` in `lib/feature-registry.ts` (Investor tracker, Advisors, Events) sit in Home's "Your workspace" card instead (phones still list them under More). New founders start with every feature switched on (`DEFAULT_ENABLED_KEYS`). `PublicLayout.tsx` wraps public pages.
 `AppLayout` is lazy-loaded so the homepage stays light.
 
 ---

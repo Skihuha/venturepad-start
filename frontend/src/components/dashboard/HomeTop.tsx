@@ -4,11 +4,12 @@
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
+//   5. Your workspace: the places that left the nav bar (tracker, advisors, events, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package } from "@/components/icons";
+import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package, Briefcase, UserCheck, Users, Newspaper } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -193,6 +194,29 @@ export function HomeTop({ readiness }: { readiness: any }) {
           </Link>
         </div>
       </div>
+
+      {/* 5 ── Your workspace: kept off the nav bar so it shows only the daily things */}
+      <Card className="p-4" data-testid="home-workspace">
+        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your workspace</p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
+          {[
+            { to: "/crm", icon: Briefcase, title: "Investor tracker",
+              note: path?.followUps.length ? `${path.followUps.length} to follow up` : "Every investor you've contacted" },
+            { to: "/advisors", icon: UserCheck, title: "Advisors", note: "Book 1:1 help" },
+            { to: "/sessions", icon: Users, title: "Events", note: "Sessions and meetups" },
+            { to: "/insights", icon: Newspaper, title: "Articles", note: "From advisors" },
+          ].map(({ to, icon: Icon, title, note }) => (
+            <Link key={to} to={to} data-testid={`workspace-${to.slice(1)}`}
+              className="flex items-center gap-3 min-h-14 rounded-[8px] border border-border p-3 hover:border-accent/40 hover:bg-secondary/40 transition-colors">
+              <span className="h-9 w-9 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center"><Icon className="h-[18px] w-[18px] text-primary" /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold truncate">{title}</span>
+                <span className="block text-xs text-muted-foreground truncate">{note}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </Card>
 
       <InstallPrompt />
 

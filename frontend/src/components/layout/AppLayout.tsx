@@ -140,8 +140,10 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
     filterByEnabled(founderNav, enabledFeatures);
   // Parked (post-MVP) screens never show in any role's nav: see lib/mvp.ts.
   const visibleNav = allNav.filter((i) => !isParked(i.href));
+  // The bar keeps only the daily things; the rest (tracker, advisors, events) sit on Home.
+  const barNav = visibleNav.filter((i) => !(i as { onHome?: boolean }).onHome);
   const agents = user?.role === "founder" ? filterByEnabled(agentTools, enabledFeatures) : agentTools;
-  return { allNav: visibleNav, agents };
+  return { allNav: visibleNav, barNav, agents };
 }
 
 // ── SECTION: Helper Components (CreditsBalance, AgentsDropdown, ToolboxDropdown)
@@ -408,13 +410,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }, 100);
   };
 
-  const { allNav, agents } = useNavItems(user, enabledFeatures);
+  const { allNav, barNav, agents } = useNavItems(user, enabledFeatures);
   // Founder tool pages share one intro strip, first-visit tips and "What's next".
   const activeTool = user?.role === "founder" ? toolForPath(location.pathname) : undefined;
 
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
-    const items = allNav.map((item) => {
+    const items = barNav.map((item) => {
       // Support hrefs with ?tab= params (e.g. /advisor/panel?tab=profile)
       const [hrefPath, hrefQuery] = item.href.split("?");
       const hrefParams = hrefQuery ? new URLSearchParams(hrefQuery) : null;
@@ -473,12 +475,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       );
     });
 
+    // Agents come first: they are what founders come here for.
     // Agents dropdown is independent of any single nav item's toggle state --
     // it shows whenever the founder has enabled at least one agent, regardless
     // of whether Vault (or anything else) is also on.
     if (user?.role === "founder" && agents.length > 0) {
       const agentsActive = agents.some((a) => location.pathname.startsWith(a.href));
-      items.push(
+      items.unshift(
         <AgentsDropdown key="agents-group" agents={agents} isActive={agentsActive} theme={theme} isSidebar={isSidebar} />
       );
     }
