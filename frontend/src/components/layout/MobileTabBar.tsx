@@ -72,7 +72,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
         <span className={cn("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active ? "bg-primary/15 text-primary" : "text-muted-foreground")}>
           <Icon className="h-[22px] w-[22px]" />
         </span>
-        <span className={cn("text-[11px] leading-none font-semibold", active ? "text-foreground" : "text-muted-foreground")}>{label}</span>
+        <span className={cn("text-xs leading-none font-semibold", active ? "text-foreground" : "text-muted-foreground")}>{label}</span>
       </>
     );
     const cls = "flex flex-1 min-w-0 flex-col items-center justify-center gap-1 py-1.5 min-h-[56px] active:opacity-70";

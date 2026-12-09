@@ -76,17 +76,17 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
     <Card className={cn("p-5 flex flex-col gap-3 h-full", o.matches_profile && "ring-1 ring-emerald-500/40")}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          <Badge variant="secondary" className="text-[10px]">{TYPE_LABEL[o.type]}</Badge>
-          {o.is_equity_free && <Badge className="text-[10px] bg-teal-500/10 text-teal-700 dark:text-teal-300 border-none">Equity-free</Badge>}
+          <Badge variant="secondary" className="text-xs">{TYPE_LABEL[o.type]}</Badge>
+          {o.is_equity_free && <Badge className="text-xs bg-teal-500/10 text-teal-700 dark:text-teal-300 border-none">Equity-free</Badge>}
           {o.matches_profile && (
-            <Badge className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-none gap-1">
+            <Badge className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-none gap-1">
               <Target className="h-3 w-3" /> Fits your profile
             </Badge>
           )}
         </div>
         {o.feed_group === "deadline" && o.deadline && <CountdownBadge deadline={o.deadline} />}
-        {o.feed_group === "rolling" && <Badge variant="outline" className="text-[10px] gap-1 shrink-0"><RefreshCw className="h-3 w-3" /> Rolling</Badge>}
-        {o.feed_group === "upcoming" && <Badge variant="outline" className="text-[10px] gap-1 shrink-0"><CalendarClock className="h-3 w-3" /> Opens soon</Badge>}
+        {o.feed_group === "rolling" && <Badge variant="outline" className="text-xs gap-1 shrink-0"><RefreshCw className="h-3 w-3" /> Rolling</Badge>}
+        {o.feed_group === "upcoming" && <Badge variant="outline" className="text-xs gap-1 shrink-0"><CalendarClock className="h-3 w-3" /> Opens soon</Badge>}
       </div>
 
       <div>
@@ -118,7 +118,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             <dd className="line-clamp-3">{o.eligibility}</dd>
           </div>
         )}
-        {o.deadline_note && <p className="text-[11px] text-muted-foreground italic">{o.deadline_note}</p>}
+        {o.deadline_note && <p className="text-xs text-muted-foreground italic">{o.deadline_note}</p>}
       </dl>
 
       <div className="mt-auto pt-2 space-y-2">
@@ -151,7 +151,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             <Flag className="h-3.5 w-3.5" />
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+        <p className="text-xs text-muted-foreground flex items-center gap-1">
           <ShieldCheck className="h-3 w-3 shrink-0" />
           Official page: <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(o.source_url)}</a>
           {checked && <span className="shrink-0">· checked {daysAgo(checked)}</span>}

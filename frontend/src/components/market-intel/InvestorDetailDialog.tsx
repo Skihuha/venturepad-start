@@ -101,31 +101,31 @@ export function InvestorDetailDialog({
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-[10px] font-semibold">
+            <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-xs font-semibold">
               {CATEGORY_LABELS[inv.category] ?? inv.category}
             </Badge>
             {isCanonical && (
-              <Badge variant="outline" className="border-none bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-bold gap-1">
+              <Badge variant="outline" className="border-none bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold gap-1">
                 <ShieldCheck className="h-3 w-3" /> Intel Verified
               </Badge>
             )}
             {inv.kenya_active_basis && (
-              <Badge variant="outline" className="border-none bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold gap-1">
+              <Badge variant="outline" className="border-none bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold gap-1">
                 <GitFork className="h-3 w-3" /> {inv.kenya_active_basis.replace(/_/g, " ")}
               </Badge>
             )}
             {typeof inv.overlap_pct === "number" && inv.overlap_pct > 0 && (
-              <Badge variant="outline" className={cn("border-none font-bold text-[10px]", overlapBadgeClass(inv.overlap_pct))}>
+              <Badge variant="outline" className={cn("border-none font-bold text-xs", overlapBadgeClass(inv.overlap_pct))}>
                 {inv.overlap_pct}% Overlap
               </Badge>
             )}
             {inv.hidden_gem && (
-              <Badge variant="outline" className="border-none bg-purple-500/10 text-purple-600 text-[10px] font-bold gap-1">
+              <Badge variant="outline" className="border-none bg-purple-500/10 text-purple-600 text-xs font-bold gap-1">
                 <Gem className="h-3 w-3" /> Hidden Gem
               </Badge>
             )}
             {inv.ai_verified && (
-              <Badge variant="outline" className="border-none bg-green-500/10 text-green-600 text-[10px] font-bold gap-1">
+              <Badge variant="outline" className="border-none bg-green-500/10 text-green-600 text-xs font-bold gap-1">
                 <CheckCircle className="h-3 w-3" /> Verified
               </Badge>
             )}
@@ -175,7 +175,7 @@ export function InvestorDetailDialog({
             <TabsContent value="tree" className="mt-4 space-y-4">
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40 border text-xs">
                 <div>
-                  <p className="font-semibold text-muted-foreground uppercase text-[10px]">Historical Deployment</p>
+                  <p className="font-semibold text-muted-foreground uppercase text-xs">Historical Deployment</p>
                   <p className="text-sm font-bold text-foreground">
                     {portfolioByYear.reduce((acc, y) => acc + (y.portfolio_count || 0), 0)} portfolio companies across {portfolioByYear.length} cohort years
                   </p>
@@ -214,12 +214,12 @@ export function InvestorDetailDialog({
                             <span className="font-semibold truncate">{c.company_name}</span>
                             <div className="flex items-center gap-1 shrink-0">
                               {c.latest_round_label && (
-                                <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-[10px]">
+                                <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-xs">
                                   {c.latest_round_label}
                                 </span>
                               )}
                               {c.role && (
-                                <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] capitalize">
+                                <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-xs capitalize">
                                   {c.role}
                                 </span>
                               )}
@@ -235,7 +235,7 @@ export function InvestorDetailDialog({
                   {portfolioCompanies.map((co, i) => (
                     <div key={i} className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs">
                       <span className="font-semibold truncate">{co.name}</span>
-                      <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector || "Tech"}</span>
+                      <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector || "Tech"}</span>
                     </div>
                   ))}
                 </div>
@@ -263,27 +263,27 @@ export function InvestorDetailDialog({
 
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {d.instrument_type && (
-                        <Badge variant="outline" className="text-[10px] uppercase font-mono bg-muted">
+                        <Badge variant="outline" className="text-xs uppercase font-mono bg-muted">
                           {d.instrument_type.replace(/_/g, " ")}
                         </Badge>
                       )}
                       {d.safe_cap && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-500/10 text-blue-600 rounded">
+                        <span className="text-xs font-mono px-2 py-0.5 bg-blue-500/10 text-blue-600 rounded">
                           Valuation Cap: ${(Number(d.safe_cap) / 1_000_000).toFixed(1)}M
                         </span>
                       )}
                       {d.safe_discount_pct && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 bg-purple-500/10 text-purple-600 rounded">
+                        <span className="text-xs font-mono px-2 py-0.5 bg-purple-500/10 text-purple-600 rounded">
                           Discount: {d.safe_discount_pct}%
                         </span>
                       )}
                       {d.note_interest_rate_pct && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 bg-amber-500/10 text-amber-600 rounded">
+                        <span className="text-xs font-mono px-2 py-0.5 bg-amber-500/10 text-amber-600 rounded">
                           Note Interest: {d.note_interest_rate_pct}%
                         </span>
                       )}
                       {d.grant_repayment_condition && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/10 text-emerald-600 rounded">
+                        <span className="text-xs font-mono px-2 py-0.5 bg-emerald-500/10 text-emerald-600 rounded">
                           {d.grant_repayment_condition}
                         </span>
                       )}
@@ -302,7 +302,7 @@ export function InvestorDetailDialog({
               <div className="grid grid-cols-2 gap-3">
                 {statedFacts.map((f: any, i: number) => (
                   <div key={i} className="border rounded-lg p-3 bg-card">
-                    <p className="text-[10px] font-bold uppercase text-muted-foreground">{f.fact_key.replace(/_/g, " ")}</p>
+                    <p className="text-xs font-bold uppercase text-muted-foreground">{f.fact_key.replace(/_/g, " ")}</p>
                     <p className="text-sm font-semibold mt-1">
                       {f.amount_original ? `$${Number(f.amount_original).toLocaleString()} ${f.currency_original || ""}` : Array.isArray(f.value_json) ? f.value_json.join(", ") : f.value_text || "Verified"}
                     </p>
@@ -317,7 +317,7 @@ export function InvestorDetailDialog({
                     {sources.slice(0, 5).map((s: any, idx: number) => (
                       <a key={idx} href={s.source_url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-2 rounded border bg-muted/30 text-xs hover:border-primary transition-all">
                         <span className="font-medium truncate max-w-xs">{s.extracted_text_snippet || s.domain || s.source_url}</span>
-                        <span className="text-[10px] text-primary flex items-center gap-1 shrink-0">Source Link <ExternalLink className="h-3 w-3" /></span>
+                        <span className="text-xs text-primary flex items-center gap-1 shrink-0">Source Link <ExternalLink className="h-3 w-3" /></span>
                       </a>
                     ))}
                   </div>
@@ -351,7 +351,7 @@ export function InvestorDetailDialog({
             </div>
             {(inv.contact_name || inv.contact_email || inv.website || inv.linkedin_url) && (
               <div className="rounded-[8px] border p-4 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Contact & Web</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Contact & Web</p>
                 {inv.contact_name && <p className="text-sm font-semibold">{inv.contact_name}</p>}
                 {inv.contact_title && <p className="text-xs text-muted-foreground">{inv.contact_title}</p>}
                 <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -410,8 +410,8 @@ export function InvestorDetailDialog({
                     <div key={i} className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2">
                       <span className="text-sm font-semibold truncate">{co.name}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {co.sector && <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector}</span>}
-                        {co.exit && <span className="text-[10px] bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-semibold">Exit</span>}
+                        {co.sector && <span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">{co.sector}</span>}
+                        {co.exit && <span className="text-xs bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-semibold">Exit</span>}
                       </div>
                     </div>
                   ))}
@@ -427,7 +427,7 @@ export function InvestorDetailDialog({
             <TabsContent value="eligibility" className="mt-4 space-y-4">
               {inv.eligibility_criteria ? (
                 <div className="rounded-[8px] border p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">As stated by this program</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">As stated by this program</p>
                   <p className="text-sm leading-relaxed whitespace-pre-line">{inv.eligibility_criteria}</p>
                 </div>
               ) : (
@@ -484,11 +484,11 @@ export function InvestorDetailDialog({
           </div>
 
           {applyUrl && !hasExactApplyUrl ? (
-            <p className="text-[11px] text-muted-foreground text-center">
+            <p className="text-xs text-muted-foreground text-center">
               No confirmed direct application link yet — this opens the program's general website.
             </p>
           ) : (
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle className="h-3 w-3" /> Verified Direct Application Link
               </span>

@@ -86,11 +86,11 @@ function EventCard({ ev }: { ev: EventRow }) {
       )}
       <div className="p-5 flex flex-col gap-3 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className={cn("text-[10px] font-bold uppercase tracking-wider", CATEGORY_STYLE[ev.category])}>{ev.category.replace("-", " ")}</Badge>
-          {(ev.audience === "founders" || ev.audience === "both") && <Badge variant="secondary" className="text-[10px] gap-1"><Rocket className="h-3 w-3" /> Founders</Badge>}
-          {(ev.audience === "developers" || ev.audience === "both") && <Badge variant="secondary" className="text-[10px] gap-1"><Code2 className="h-3 w-3" /> Developers</Badge>}
-          {ev.audience === "business" && <Badge variant="secondary" className="text-[10px] gap-1"><Briefcase className="h-3 w-3" /> Business</Badge>}
-          {soon && <Badge className="text-[10px]">{soon}</Badge>}
+          <Badge variant="outline" className={cn("text-xs font-bold uppercase tracking-wider", CATEGORY_STYLE[ev.category])}>{ev.category.replace("-", " ")}</Badge>
+          {(ev.audience === "founders" || ev.audience === "both") && <Badge variant="secondary" className="text-xs gap-1"><Rocket className="h-3 w-3" /> Founders</Badge>}
+          {(ev.audience === "developers" || ev.audience === "both") && <Badge variant="secondary" className="text-xs gap-1"><Code2 className="h-3 w-3" /> Developers</Badge>}
+          {ev.audience === "business" && <Badge variant="secondary" className="text-xs gap-1"><Briefcase className="h-3 w-3" /> Business</Badge>}
+          {soon && <Badge className="text-xs">{soon}</Badge>}
         </div>
 
         <div>
@@ -115,7 +115,7 @@ function EventCard({ ev }: { ev: EventRow }) {
           <p className="text-xs"><span className="font-semibold">Speakers & names mentioned: </span><span className="text-muted-foreground">{who}</span></p>
         )}
         {ev.source_platform === "sme" && (
-          <p className="text-[11px] text-muted-foreground">Listed by <a href="https://sme-supportcentre.com/trade-events/" target="_blank" rel="noreferrer" className="underline">SME Support Centre</a></p>
+          <p className="text-xs text-muted-foreground">Listed by <a href="https://sme-supportcentre.com/trade-events/" target="_blank" rel="noreferrer" className="underline">SME Support Centre</a></p>
         )}
         {ev.tips && (
           <p className="text-xs rounded-md bg-primary/5 border border-primary/10 p-2.5 flex gap-1.5">

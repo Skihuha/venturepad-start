@@ -257,7 +257,7 @@ export default function AdminLatencyPage() {
           <Input placeholder="sb_publishable_… (public key only)" value={inputs.otherKey || ""}
             onChange={(e) => setInputs((x) => ({ ...x, otherKey: e.target.value.trim() }))} />
         </label>
-        <p className="text-[11px] text-muted-foreground sm:col-span-2 flex gap-1">
+        <p className="text-xs text-muted-foreground sm:col-span-2 flex gap-1">
           <Info className="h-3 w-3 mt-0.5 shrink-0" /> Only public keys go here (the same kind every website ships). They're saved in this browser only.
         </p>
       </Card>

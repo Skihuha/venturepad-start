@@ -62,7 +62,7 @@ function MarketReportCard({ article }: { article: FundingArticle }) {
       <div className="flex items-center justify-between mb-2 gap-2">
         <span className="text-xs text-muted-foreground font-medium">{article.source_name || "Market Report"}</span>
         {article.amount_usd && (
-          <Badge variant="outline" className="border-none bg-emerald-500/10 text-emerald-600 text-[10px] font-bold gap-1">
+          <Badge variant="outline" className="border-none bg-emerald-500/10 text-emerald-600 text-xs font-bold gap-1">
             <DollarSign className="h-3 w-3" /> {formatAmount(article.amount_usd)}
           </Badge>
         )}
@@ -71,11 +71,11 @@ function MarketReportCard({ article }: { article: FundingArticle }) {
       {article.excerpt && <p className="text-xs text-muted-foreground line-clamp-3 mb-3 flex-1">{article.excerpt}</p>}
       <div className="flex flex-wrap gap-1 mb-3">
         {(article.tags || []).slice(0, 3).map((t) => (
-          <span key={t} className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-[10px]">{t}</span>
+          <span key={t} className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-xs">{t}</span>
         ))}
       </div>
       <div className="flex items-center justify-between mt-auto pt-3 border-t border-border/50">
-        <span className="text-[10px] text-muted-foreground">{formatDate(article.created_at)}</span>
+        <span className="text-xs text-muted-foreground">{formatDate(article.created_at)}</span>
         {article.url && (
           <a href={article.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline min-h-[40px] px-2 -mr-2">
             Read more <ExternalLink className="h-3 w-3" />

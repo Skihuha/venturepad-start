@@ -101,31 +101,31 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Investor Name</label>
+            <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Investor Name</label>
             <Input required value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} placeholder="e.g. Sarah Jenkins" className="h-10 rounded-[8px]" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Organization / VC</label>
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Organization / VC</label>
               <Input value={form.organization} onChange={e => setForm(p => ({...p, organization: e.target.value}))} placeholder="e.g. Accel" className="h-10 rounded-[8px]" />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Target Amount ($)</label>
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Amount ($)</label>
               <Input value={form.amount} onChange={e => setForm(p => ({...p, amount: e.target.value}))} placeholder="e.g. 250000" className="h-10 rounded-[8px]" />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Email</label>
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Email</label>
               <Input type="email" value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))} placeholder="sarah@vc.com" className="h-10 rounded-[8px]" />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Website</label>
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Website</label>
               <Input value={form.website} onChange={e => setForm(p => ({...p, website: e.target.value}))} placeholder="http://vc.com" className="h-10 rounded-[8px]" />
             </div>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</label>
+            <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</label>
             <select value={form.stageId} onChange={e => setForm(p => ({...p, stageId: e.target.value}))} className="w-full h-10 px-3 rounded-[8px] border border-border bg-background text-sm font-bold">
               {stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
@@ -321,17 +321,17 @@ export default function InvestorCRMPage() {
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-center">
                 <span className="text-xl font-black">{stats.total}</span>
-                <span className="text-[10px] text-muted-foreground uppercase font-bold">Total</span>
+                <span className="text-xs text-muted-foreground uppercase font-bold">Total</span>
               </div>
               <div className="h-8 w-px bg-border/50 mx-1" />
               <div className="flex flex-col items-center">
                 <span className="text-xl font-black text-primary">{stats.active}</span>
-                <span className="text-[10px] text-muted-foreground uppercase font-bold text-primary/70">Active</span>
+                <span className="text-xs text-muted-foreground uppercase font-bold text-primary/70">Active</span>
               </div>
               <div className="h-8 w-px bg-border/50 mx-1" />
               <div className="flex flex-col items-center">
                 <span className="text-xl font-black text-emerald-500">{stats.closed}</span>
-                <span className="text-[10px] text-muted-foreground uppercase font-bold text-emerald-500/70">Won</span>
+                <span className="text-xs text-muted-foreground uppercase font-bold text-emerald-500/70">Won</span>
               </div>
             </div>
           </div>
@@ -421,7 +421,7 @@ export default function InvestorCRMPage() {
                     <span className="font-sans text-xs font-black uppercase tracking-widest text-muted-foreground">
                       {stage.name}
                     </span>
-                    <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full font-bold">
+                    <span className="text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded-full font-bold">
                       {filteredInvestors(stage.id).length}
                     </span>
                   </div>
@@ -459,7 +459,7 @@ export default function InvestorCRMPage() {
 
                           <div className="space-y-2.5">
                             <div>
-                              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5 mb-0.5">
+                              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5 mb-0.5">
                                 <Building2 className="h-3 w-3" /> {investor.organization || "Independent"}
                               </p>
                               <h4 className="font-bold text-sm leading-tight text-foreground truncate">{investor.name}</h4>
@@ -467,14 +467,14 @@ export default function InvestorCRMPage() {
 
                             <div className="flex flex-wrap gap-1">
                               {investor.amount && (
-                                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 border-none font-bold text-[9px] py-0">
+                                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 border-none font-bold text-xs py-0">
                                   {investor.amount}
                                 </Badge>
                               )}
 
                               {/* Rank 1 Match Scorecard badge */}
                               {investor.relevanceScore != null && (
-                                <Badge variant="outline" className={cn("border-none font-bold text-[9px] py-0",
+                                <Badge variant="outline" className={cn("border-none font-bold text-xs py-0",
                                   investor.relevanceScore >= 80 ? "bg-green-500/10 text-green-500" :
                                   investor.relevanceScore >= 50 ? "bg-brand-500/10 text-brand-500" :
                                   "bg-red-500/10 text-red-500"
@@ -485,7 +485,7 @@ export default function InvestorCRMPage() {
 
                               {/* Rank 4 verification status badge */}
                               {investor.verificationStatus && investor.verificationStatus !== "unverified" && (
-                                <Badge variant="outline" className={cn("border-none font-bold text-[9px] py-0 shrink-0",
+                                <Badge variant="outline" className={cn("border-none font-bold text-xs py-0 shrink-0",
                                   investor.verificationStatus === "verified" ? "bg-green-500/10 text-green-500" :
                                   investor.verificationStatus === "risky" ? "bg-brand-500/10 text-brand-500" :
                                   "bg-red-500/10 text-red-500"
@@ -497,7 +497,7 @@ export default function InvestorCRMPage() {
                             </div>
 
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <Calendar className="h-3 w-3" />
                                 <span>{days !== null ? `${days}d ago` : investor.lastContact || "No contact yet"}</span>
                               </div>
@@ -506,7 +506,7 @@ export default function InvestorCRMPage() {
                             {nextAction && (
                               <div className="flex items-start gap-2 p-2 rounded-lg bg-brand-400/10 border border-brand-400/20">
                                 <AlertCircle className="h-3 w-3 text-brand-400 shrink-0 mt-0.5" />
-                                <span className="text-[10px] font-bold text-brand-600 dark:text-brand-400 leading-snug">{nextAction}</span>
+                                <span className="text-xs font-bold text-brand-600 dark:text-brand-400 leading-snug">{nextAction}</span>
                               </div>
                             )}
                           </div>
@@ -519,7 +519,7 @@ export default function InvestorCRMPage() {
                     <div className="h-20 flex items-center justify-center border-2 border-dashed border-border/20 rounded-[8px] opacity-30 pointer-events-none">
                       <div className="text-center">
                         <Inbox className="h-4 w-4 mx-auto mb-1" />
-                        <span className="text-[10px] uppercase font-black tracking-tighter">Empty</span>
+                        <span className="text-xs uppercase font-black tracking-tighter">Empty</span>
                       </div>
                     </div>
                   )}
@@ -588,16 +588,16 @@ export default function InvestorCRMPage() {
                           {nextAction && (
                             <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-400/10 border border-brand-400/20">
                               <AlertCircle className="h-3 w-3 text-brand-400 shrink-0" />
-                              <span className="text-[11px] font-bold text-brand-600 dark:text-brand-400">{nextAction}</span>
+                              <span className="text-xs font-bold text-brand-600 dark:text-brand-400">{nextAction}</span>
                             </div>
                           )}
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          {investor.amount && <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 border-none font-bold text-[10px]">{investor.amount}</Badge>}
+                          {investor.amount && <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 border-none font-bold text-xs">{investor.amount}</Badge>}
 
                           {/* Relevance matching list badge */}
                           {investor.relevanceScore != null && (
-                            <Badge variant="outline" className={cn("border-none font-bold text-[10px]",
+                            <Badge variant="outline" className={cn("border-none font-bold text-xs",
                               investor.relevanceScore >= 80 ? "bg-green-500/10 text-green-500" :
                               investor.relevanceScore >= 50 ? "bg-brand-500/10 text-brand-500" :
                               "bg-red-500/10 text-red-500"
@@ -608,7 +608,7 @@ export default function InvestorCRMPage() {
 
                           {/* Deliverability list badge */}
                           {investor.verificationStatus && investor.verificationStatus !== "unverified" && (
-                            <Badge variant="outline" className={cn("border-none font-bold text-[10px] shrink-0",
+                            <Badge variant="outline" className={cn("border-none font-bold text-xs shrink-0",
                               investor.verificationStatus === "verified" ? "bg-green-500/10 text-green-500" :
                               investor.verificationStatus === "risky" ? "bg-brand-500/10 text-brand-500" :
                               "bg-red-500/10 text-red-500"
@@ -645,7 +645,7 @@ export default function InvestorCRMPage() {
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <div className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-black uppercase tracking-widest">
+                      <div className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-black uppercase tracking-widest">
                         {stages.find(s => s.id === selectedInvestor.stageId)?.name}
                       </div>
                       {selectedInvestor.website && (
@@ -660,7 +660,7 @@ export default function InvestorCRMPage() {
                         variant="outline"
                         size="sm"
                         disabled={isEnriching === selectedInvestor.id}
-                        className={cn("h-7 px-3 rounded-[8px] border-2 gap-2 text-[10px] font-black uppercase tracking-widest",
+                        className={cn("h-7 px-3 rounded-[8px] border-2 gap-2 text-xs font-black uppercase tracking-widest",
                           isEnriching === selectedInvestor.id ? "animate-pulse bg-primary/20" : "bg-primary/5 text-primary border-primary/20 hover:bg-primary/10"
                         )}
                         onClick={() => handleEnrich(selectedInvestor)}
@@ -735,8 +735,8 @@ export default function InvestorCRMPage() {
                 <div className="p-4 rounded-[12px] bg-secondary/40 border border-border/80 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">VenturePrep Relevance Match</p>
-                      <p className="text-[10px] text-muted-foreground">Thesis similarity grounded in your Vault files</p>
+                      <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">VenturePrep Relevance Match</p>
+                      <p className="text-xs text-muted-foreground">Thesis similarity grounded in your Vault files</p>
                     </div>
                     {selectedInvestor.relevanceScore != null ? (
                       <Badge variant="outline" className={cn("text-xs font-black px-2.5 py-0.5 border-none",
@@ -763,7 +763,7 @@ export default function InvestorCRMPage() {
                             setMatchingId(null);
                           }
                         }}
-                        className="h-7 px-3 text-[10px] font-black uppercase tracking-widest bg-primary text-white border-none hover:bg-primary/95 gap-1.5"
+                        className="h-7 px-3 text-xs font-black uppercase tracking-widest bg-primary text-white border-none hover:bg-primary/95 gap-1.5"
                       >
                         {matchingId === selectedInvestor.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
                         {matchingId === selectedInvestor.id ? "Analyzing Vault..." : "Analyze Match"}
@@ -773,7 +773,7 @@ export default function InvestorCRMPage() {
 
                   {selectedInvestor.matchRationale && (
                     <div className="bg-background/50 rounded-lg p-3 border border-border/40 max-h-[140px] overflow-y-auto">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1.5 flex items-center gap-1.5">
+                      <p className="text-xs font-black uppercase tracking-widest text-primary mb-1.5 flex items-center gap-1.5">
                         <Shield className="h-3.5 w-3.5 text-primary" /> RAG Thesis Alignment Rationale
                       </p>
                       <div className="text-xs leading-relaxed whitespace-pre-line text-muted-foreground/90 font-medium">
@@ -788,7 +788,7 @@ export default function InvestorCRMPage() {
                   <div className="flex items-start gap-3 p-4 rounded-[8px] bg-brand-400/10 border border-brand-400/20">
                     <AlertCircle className="h-5 w-5 text-brand-400 shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-[10px] font-black text-brand-500 uppercase tracking-wider mb-0.5">Recommended Next Action</p>
+                      <p className="text-xs font-black text-brand-500 uppercase tracking-wider mb-0.5">Recommended Next Action</p>
                       <p className="text-sm font-semibold text-foreground">{getNextAction(selectedInvestor)}</p>
                     </div>
                   </div>
@@ -799,7 +799,7 @@ export default function InvestorCRMPage() {
                     <h4 className="text-xs font-bold text-accent mb-1 flex items-center gap-1.5">
                       <Route className="h-3.5 w-3.5 text-accent animate-pulse" /> Alternative Outreach Pathways
                     </h4>
-                    <p className="text-[10px] text-muted-foreground leading-normal">
+                    <p className="text-xs text-muted-foreground leading-normal">
                       Venture funds ignore 85%+ of cold emails. Bypass the spam filter by reaching out to portfolio founders for a warm intro, targeting sub-directors, or finding them at local events.
                     </p>
                   </div>
@@ -809,35 +809,35 @@ export default function InvestorCRMPage() {
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("portco")}
-                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "portco" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-xs font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "portco" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Portfolio Intro
                     </button>
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("direct")}
-                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "direct" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-xs font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "direct" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Directors & Scouts
                     </button>
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("events")}
-                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "events" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-xs font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "events" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Event Meets
                     </button>
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("warm")}
-                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "warm" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-xs font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "warm" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Warm Path Mapper
                     </button>
                     <button
                       type="button"
                       onClick={() => setActivePathwayTab("history")}
-                      className={cn("flex-1 py-1 px-2 text-[10px] font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "history" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                      className={cn("flex-1 py-1 px-2 text-xs font-bold rounded-md transition-all whitespace-nowrap", activePathwayTab === "history" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                     >
                       Call Logs & Debrief
                     </button>
@@ -846,7 +846,7 @@ export default function InvestorCRMPage() {
                   {/* Tab Contents */}
                   {activePathwayTab === "portco" && (
                     <div className="space-y-2">
-                      <p className="text-[10px] text-muted-foreground font-semibold px-1">
+                      <p className="text-xs text-muted-foreground font-semibold px-1">
                         A warm introduction from a founder they've already backed is 10× more likely to get you a meeting than a cold pitch.
                       </p>
                       {(() => {
@@ -864,12 +864,12 @@ export default function InvestorCRMPage() {
                               <div className="flex items-center justify-between">
                                 <div>
                                   <span className="text-xs font-black text-foreground">{p.company}</span>
-                                  <p className="text-[10px] text-muted-foreground">{p.contact} · {p.details || "Portfolio"}</p>
+                                  <p className="text-xs text-muted-foreground">{p.contact} · {p.details || "Portfolio"}</p>
                                 </div>
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-7 px-2.5 text-[9px] font-black uppercase tracking-widest hover:bg-accent/10 hover:text-accent border border-transparent hover:border-accent/10"
+                                  className="h-7 px-2.5 text-xs font-black uppercase tracking-widest hover:bg-accent/10 hover:text-accent border border-transparent hover:border-accent/10"
                                   onClick={() => {
                                     navigator.clipboard.writeText(hookText);
                                     toast({ title: "Warm intro copied!", description: "Paste this into a LinkedIn DM or email to the founder to ask for a warm intro." });
@@ -887,7 +887,7 @@ export default function InvestorCRMPage() {
 
                   {activePathwayTab === "direct" && (
                     <div className="space-y-2">
-                      <p className="text-[10px] text-muted-foreground font-semibold px-1">
+                      <p className="text-xs text-muted-foreground font-semibold px-1">
                         If the general partner doesn't reply, reach out to Associate Directors, Investment Analysts, or regional Scouts who are incentivized to find and validate new deals.
                       </p>
                       {(() => {
@@ -905,7 +905,7 @@ export default function InvestorCRMPage() {
                               <div className="flex items-center justify-between">
                                 <div>
                                   <span className="text-xs font-black text-foreground">{d.name}</span>
-                                  <p className="text-[10px] text-muted-foreground">{d.role}</p>
+                                  <p className="text-xs text-muted-foreground">{d.role}</p>
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   {d.linkedin && (
@@ -921,7 +921,7 @@ export default function InvestorCRMPage() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-7 px-2.5 text-[9px] font-black uppercase tracking-widest hover:bg-accent/10 hover:text-accent border border-transparent hover:border-accent/10"
+                                    className="h-7 px-2.5 text-xs font-black uppercase tracking-widest hover:bg-accent/10 hover:text-accent border border-transparent hover:border-accent/10"
                                     onClick={() => {
                                       navigator.clipboard.writeText(directHookText);
                                       toast({ title: "Cold pitch copied!", description: "Paste this into a LinkedIn message or email." });
@@ -940,7 +940,7 @@ export default function InvestorCRMPage() {
 
                   {activePathwayTab === "events" && (
                     <div className="space-y-2">
-                      <p className="text-[10px] text-muted-foreground font-semibold px-1">
+                      <p className="text-xs text-muted-foreground font-semibold px-1">
                         Meet VCs face-to-face where they feel relaxed and open. Here are curated upcoming networking events we found where partners from {selectedInvestor.organization || "this fund"} are attending.
                       </p>
                       {(() => {
@@ -952,12 +952,12 @@ export default function InvestorCRMPage() {
                           <div key={idx} className="flex items-center justify-between p-3 rounded-lg border bg-secondary/15 hover:border-accent/20 transition-all duration-200">
                             <div>
                                 <span className="text-xs font-black text-foreground">{ev.title}</span>
-                                <p className="text-[10px] text-muted-foreground">{ev.date} · <span className="text-accent font-bold">{ev.details}</span></p>
+                                <p className="text-xs text-muted-foreground">{ev.date} · <span className="text-accent font-bold">{ev.details}</span></p>
                             </div>
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 px-2.5 text-[9px] font-black uppercase tracking-widest hover:bg-primary/10 hover:text-primary border border-transparent hover:border-primary/10 gap-1"
+                              className="h-7 px-2.5 text-xs font-black uppercase tracking-widest hover:bg-primary/10 hover:text-primary border border-transparent hover:border-primary/10 gap-1"
                               onClick={() => window.open(ev.link, "_blank")}
                             >
                               Get Tickets <ExternalLink className="h-2.5 w-2.5" />
@@ -970,7 +970,7 @@ export default function InvestorCRMPage() {
 
                   {activePathwayTab === "warm" && (
                     <div className="space-y-2">
-                      <p className="text-[10px] text-muted-foreground font-semibold px-1">
+                      <p className="text-xs text-muted-foreground font-semibold px-1">
                         Dynamic shortest-path mapper: finding routes to this investor listing through cohort peers, direct advisors, and marketplace experts.
                       </p>
                       {!selectedInvestor.investor_listing_id ? (
@@ -990,14 +990,14 @@ export default function InvestorCRMPage() {
                           {connectionPaths.map((p, idx) => (
                             <div key={idx} className="p-3 rounded-lg border bg-card/60 space-y-2.5 text-xs">
                               <div className="flex items-center justify-between">
-                                <Badge variant="outline" className={cn("text-[9px] font-black uppercase tracking-wider",
+                                <Badge variant="outline" className={cn("text-xs font-black uppercase tracking-wider",
                                   p.type === "advisor_direct" || p.type === "peer_founder" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/25" : "bg-blue-500/10 text-blue-500 border-blue-500/25"
                                 )}>
                                   {p.type.replace("_", " ")}
                                 </Badge>
-                                <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">Strength: {p.strength}</span>
+                                <span className="text-xs text-muted-foreground uppercase font-black tracking-widest">Strength: {p.strength}</span>
                               </div>
-                              <div className="flex items-center gap-2 py-1 select-none font-medium text-[11px] overflow-x-auto whitespace-nowrap">
+                              <div className="flex items-center gap-2 py-1 select-none font-medium text-xs overflow-x-auto whitespace-nowrap">
                                 <span className="bg-secondary px-2 py-1 rounded text-foreground">{p.path[0].name}</span>
                                 <span className="text-muted-foreground">→</span>
                                 {p.path[1].role === "advisor" ? (
@@ -1010,7 +1010,7 @@ export default function InvestorCRMPage() {
                                 <span className="text-muted-foreground">→</span>
                                 <span className="bg-secondary/50 px-2 py-1 rounded text-muted-foreground">{p.path[2].organization}</span>
                               </div>
-                              <p className="text-[10px] text-muted-foreground leading-normal font-semibold">
+                              <p className="text-xs text-muted-foreground leading-normal font-semibold">
                                 {p.path[1].context}
                               </p>
                             </div>
@@ -1023,11 +1023,11 @@ export default function InvestorCRMPage() {
                   {activePathwayTab === "history" && (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between px-1">
-                        <span className="text-[10px] text-muted-foreground font-semibold">Logs of past calls and AI debrief updates.</span>
+                        <span className="text-xs text-muted-foreground font-semibold">Logs of past calls and AI debrief updates.</span>
                         <Button
                           size="sm"
                           onClick={() => setShowDebriefDialog(true)}
-                          className="h-7 px-3 text-[10px] font-black uppercase tracking-widest bg-accent text-black hover:bg-accent/95 rounded-[8px]"
+                          className="h-7 px-3 text-xs font-black uppercase tracking-widest bg-accent text-black hover:bg-accent/95 rounded-[8px]"
                         >
                           Log Call & AI Debrief
                         </Button>
@@ -1045,7 +1045,7 @@ export default function InvestorCRMPage() {
                         <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
                           {interactions.map((i: any) => (
                             <div key={i.id} className="p-3 rounded-lg border bg-card/60 space-y-1.5 text-xs">
-                              <div className="flex justify-between items-center text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                              <div className="flex justify-between items-center text-xs text-muted-foreground uppercase font-black tracking-widest">
                                 <span>{i.interactionType}</span>
                                 <span>{i.interactionDate}</span>
                               </div>
@@ -1074,7 +1074,7 @@ export default function InvestorCRMPage() {
                 {/* Email Verification Status Row & Last Contact */}
                 <div className="grid grid-cols-2 gap-4 pt-2 border-t border-border">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Email Contact</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Email Contact</span>
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <input
                         type="text"
@@ -1086,7 +1086,7 @@ export default function InvestorCRMPage() {
                       {selectedInvestor.email && (
                         <>
                           {selectedInvestor.verificationStatus && selectedInvestor.verificationStatus !== "unverified" ? (
-                            <Badge variant="outline" className={cn("text-[9px] font-bold py-0.5 px-2 border-none shrink-0",
+                            <Badge variant="outline" className={cn("text-xs font-bold py-0.5 px-2 border-none shrink-0",
                               selectedInvestor.verificationStatus === "verified" ? "bg-green-500/10 text-green-500" :
                               selectedInvestor.verificationStatus === "risky" ? "bg-brand-500/10 text-brand-500" :
                               "bg-red-500/10 text-red-500"
@@ -1111,7 +1111,7 @@ export default function InvestorCRMPage() {
                                   setVerifyingId(null);
                                 }
                               }}
-                              className="text-[9px] font-black uppercase tracking-wider text-primary hover:underline underline-offset-2 shrink-0"
+                              className="text-xs font-black uppercase tracking-wider text-primary hover:underline underline-offset-2 shrink-0"
                             >
                               {verifyingId === selectedInvestor.id ? "Checking..." : "Verify"}
                             </button>
@@ -1121,7 +1121,7 @@ export default function InvestorCRMPage() {
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Last Contact</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Last Contact</span>
                     <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                       <Clock className="h-4 w-4 text-primary shrink-0" />
                       <input
@@ -1136,7 +1136,7 @@ export default function InvestorCRMPage() {
 
                 <div className="grid grid-cols-1 gap-2 pt-2 border-t border-border">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</span>
                     <select
                       value={selectedInvestor.stageId}
                       onChange={e => { moveInvestor(selectedInvestor.id, e.target.value); setSelectedInvestor(p => p ? {...p, stageId: e.target.value} : p); }}
@@ -1222,13 +1222,13 @@ export default function InvestorCRMPage() {
 
               <div className="space-y-3 flex-1">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Subject</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Subject</label>
                   <div className="p-3 bg-muted rounded-lg font-bold text-sm border border-border/50 text-foreground">
                     {fillTemplate(OUTREACH_TEMPLATES[activeTemplateIdx].subject, vaultData, selectedInvestor || { id: "", name: "Investor", organization: "Fund", stageId: "lead" })}
                   </div>
                 </div>
                 <div className="flex-1 flex flex-col space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Body</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Body</label>
                   <pre className="flex-1 p-4 bg-muted/30 rounded-[8px] border-2 border-border/40 text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap font-sans overflow-y-auto" style={{ maxHeight: "260px" }}>
                     {fillTemplate(OUTREACH_TEMPLATES[activeTemplateIdx].body, vaultData, selectedInvestor || { id: "", name: "Investor", organization: "Fund", stageId: "lead" })}
                   </pre>
@@ -1237,7 +1237,7 @@ export default function InvestorCRMPage() {
 
               <div className="mt-4 flex items-start gap-3 p-3 bg-primary/5 border border-primary/20 rounded-[8px]">
                 <Info className="h-4 w-4 text-primary shrink-0" />
-                <p className="text-[10px] text-muted-foreground leading-normal">Warm intros convert 5× better than cold emails. Use portfolio benchmarks in the investor's profile to find mutual connections.</p>
+                <p className="text-xs text-muted-foreground leading-normal">Warm intros convert 5× better than cold emails. Use portfolio benchmarks in the investor's profile to find mutual connections.</p>
               </div>
             </div>
           </div>
@@ -1264,7 +1264,7 @@ export default function InvestorCRMPage() {
               <div className="p-8 space-y-5">
                 <div className="flex flex-wrap gap-4 items-center bg-secondary/20 p-4 rounded-lg border border-border/40">
                   <div className="flex flex-col gap-1.5 flex-1 min-w-[120px]">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Tone</span>
+                    <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Tone</span>
                     <select 
                       value={outreachTone} 
                       onChange={(e) => setOutreachTone(e.target.value)}
@@ -1276,7 +1276,7 @@ export default function InvestorCRMPage() {
                     </select>
                   </div>
                   <div className="flex flex-col gap-1.5 flex-1 min-w-[120px]">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Key Focus</span>
+                    <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Key Focus</span>
                     <select 
                       value={outreachFocus} 
                       onChange={(e) => setOutreachFocus(e.target.value)}
@@ -1387,7 +1387,7 @@ export default function InvestorCRMPage() {
           {icp ? (
             <div className="space-y-5">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Target Stages</label>
+                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Stages</label>
                 <div className="flex flex-wrap gap-1.5">
                   {["Pre-seed", "Seed", "Series A", "Series B", "Grants"].map(stage => {
                     const active = icp.targetStages?.includes(stage);
@@ -1401,7 +1401,7 @@ export default function InvestorCRMPage() {
                             : [...(icp.targetStages || []), stage];
                           saveICP({ targetStages: next });
                         }}
-                        className={cn("px-3 py-1.5 rounded-full border text-[10px] font-bold transition-all",
+                        className={cn("px-3 py-1.5 rounded-full border text-xs font-bold transition-all",
                           active ? "bg-primary border-primary text-white" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
                         )}
                       >
@@ -1413,7 +1413,7 @@ export default function InvestorCRMPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Target Sectors</label>
+                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Sectors</label>
                 <div className="flex flex-wrap gap-1.5">
                   {["Fintech", "SaaS", "Healthtech", "Agtech", "Climate", "B2B", "Consumer"].map(sec => {
                     const active = icp.targetSectors?.includes(sec);
@@ -1427,7 +1427,7 @@ export default function InvestorCRMPage() {
                             : [...(icp.targetSectors || []), sec];
                           saveICP({ targetSectors: next });
                         }}
-                        className={cn("px-3 py-1.5 rounded-full border text-[10px] font-bold transition-all",
+                        className={cn("px-3 py-1.5 rounded-full border text-xs font-bold transition-all",
                           active ? "bg-primary border-primary text-white" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
                         )}
                       >
@@ -1439,7 +1439,7 @@ export default function InvestorCRMPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Target Geographies</label>
+                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Geographies</label>
                 <div className="flex flex-wrap gap-1.5">
                   {["North America", "Europe", "Africa", "Asia", "Latin America", "Global"].map(geo => {
                     const active = icp.targetGeographies?.includes(geo);
@@ -1453,7 +1453,7 @@ export default function InvestorCRMPage() {
                             : [...(icp.targetGeographies || []), geo];
                           saveICP({ targetGeographies: next });
                         }}
-                        className={cn("px-3 py-1.5 rounded-full border text-[10px] font-bold transition-all",
+                        className={cn("px-3 py-1.5 rounded-full border text-xs font-bold transition-all",
                           active ? "bg-primary border-primary text-white" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
                         )}
                       >
@@ -1466,7 +1466,7 @@ export default function InvestorCRMPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Min Check ($)</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Min Check ($)</label>
                   <input
                     type="number"
                     value={icp.minCheckSize || ""}
@@ -1476,7 +1476,7 @@ export default function InvestorCRMPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Max Check ($)</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Max Check ($)</label>
                   <input
                     type="number"
                     value={icp.maxCheckSize || ""}
@@ -1516,7 +1516,7 @@ export default function InvestorCRMPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Call Date</label>
+                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Call Date</label>
                 <input
                   type="date"
                   value={debriefDate}
@@ -1525,7 +1525,7 @@ export default function InvestorCRMPage() {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Duration (Minutes)</label>
+                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Duration (Minutes)</label>
                 <input
                   type="number"
                   value={debriefDuration}
@@ -1536,7 +1536,7 @@ export default function InvestorCRMPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Meeting Notes / Transcript</label>
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Meeting Notes / Transcript</label>
               <textarea
                 value={debriefNotes}
                 onChange={(e) => setDebriefNotes(e.target.value)}
@@ -1677,7 +1677,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
         {/* Left Input */}
         <div className="space-y-4 flex flex-col justify-between">
           <div className="space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Progress Milestones</p>
+            <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">Progress Milestones</p>
             <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
               {bullets.map((bullet, idx) => (
                 <div key={idx} className="flex gap-2 items-center">
@@ -1708,7 +1708,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
             </Button>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tone Preferences</label>
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Tone Preferences</label>
               <select
                 value={tone}
                 onChange={e => setTone(e.target.value)}
@@ -1751,7 +1751,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
                   </div>
                 </div>
                 <h3 className="font-bold text-sm mb-0.5">Synthesizing Updates</h3>
-                <p className="text-[11px] text-muted-foreground max-w-[200px] leading-normal">
+                <p className="text-xs text-muted-foreground max-w-[200px] leading-normal">
                   Applying VC update frameworks, and optimizing structural clarity...
                 </p>
               </motion.div>
@@ -1764,7 +1764,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
                 {/* Subject */}
                 <div className="p-3 bg-secondary/15 rounded-lg border border-border/60">
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Subject</span>
+                    <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Subject</span>
                     <Button
                       size="icon"
                       variant="ghost"
@@ -1780,7 +1780,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
                 {/* Body */}
                 <div className="flex-1 p-3 bg-secondary/15 rounded-lg border border-border/60 flex flex-col overflow-hidden">
                   <div className="flex justify-between items-center mb-1 shrink-0">
-                    <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">Body</span>
+                    <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Body</span>
                     <Button
                       size="icon"
                       variant="ghost"
@@ -1790,7 +1790,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
                       {copiedKey === "body" ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
                     </Button>
                   </div>
-                  <pre className="flex-1 p-3 bg-background rounded border border-border/40 text-[11px] text-muted-foreground leading-relaxed overflow-y-auto whitespace-pre-wrap select-all font-sans">
+                  <pre className="flex-1 p-3 bg-background rounded border border-border/40 text-xs text-muted-foreground leading-relaxed overflow-y-auto whitespace-pre-wrap select-all font-sans">
                     {results.body}
                   </pre>
                 </div>
@@ -1799,7 +1799,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
               <div className="flex-1 border border-dashed rounded-[8px] flex flex-col items-center justify-center text-center p-6 bg-secondary/5 border-border/60 h-full">
                 <FileText className="h-6 w-6 text-muted-foreground/30 mb-2" />
                 <h3 className="font-bold text-xs mb-0.5">Update Preview</h3>
-                <p className="text-[11px] text-muted-foreground max-w-[200px] leading-normal">
+                <p className="text-xs text-muted-foreground max-w-[200px] leading-normal">
                   Fill in your milestones on the left and click generate to view your professional investor update.
                 </p>
               </div>

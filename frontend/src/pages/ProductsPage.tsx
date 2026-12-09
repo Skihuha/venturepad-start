@@ -94,7 +94,7 @@ export default function ProductsPage() {
 
       {/* ── Hero ────────────────────────────────────────────────────────── */}
       <section className="relative pt-44 pb-16 px-6 md:px-12 flex flex-col items-center text-center">
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] border border-accent/40 text-accent bg-accent/5 mb-8">
+        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-black uppercase tracking-[0.2em] border border-accent/40 text-accent bg-accent/5 mb-8">
            <Layers className="h-3 w-3" /> Solutions Ecosystem
         </div>
         <h1 className="font-sans font-black leading-tight tracking-tight mb-4 text-5xl md:text-8xl">
@@ -144,7 +144,7 @@ export default function ProductsPage() {
                             side === "left" ? "md:text-right" : "md:text-left"
                         )}>
                            <h3 className="text-3xl md:text-5xl font-black mb-2 text-white">{step.name}</h3>
-                           <p className="text-[10px] font-black text-accent uppercase tracking-[0.3em] mb-8">{step.role}</p>
+                           <p className="text-xs font-black text-accent uppercase tracking-[0.3em] mb-8">{step.role}</p>
                            
                            <div className="relative h-24 sm:h-20 flex items-center">
                               {/* Summary Logic */}
@@ -176,7 +176,7 @@ export default function ProductsPage() {
       {/* ── Footer ───────────────────────────────────────────────────────────── */}
       <footer className="px-6 md:px-12 py-32 text-center bg-background border-t border-border/40">
          <VenturePrepLogo size="md" className="mx-auto mb-12" />
-         <p className="text-[10px] font-bold text-muted-foreground/40 uppercase tracking-widest">© {new Date().getFullYear()} VenturePrep Africa. High-conviction intelligence only.</p>
+         <p className="text-xs font-bold text-muted-foreground/40 uppercase tracking-widest">© {new Date().getFullYear()} VenturePrep Africa. High-conviction intelligence only.</p>
       </footer>
     </div>
   );

@@ -93,7 +93,7 @@ function SkillStepMini({ step, index }: { step: any; index: number }) {
             <div className="px-4 pb-4 space-y-3">
               <div className="h-px bg-border/40" />
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-primary uppercase tracking-wider flex items-center gap-1">
+                <span className="text-xs font-black text-primary uppercase tracking-wider flex items-center gap-1">
                   <Play className="h-3 w-3" /> Paste into Claude / ChatGPT / Gemini
                 </span>
                 <button
@@ -141,7 +141,7 @@ function SkillCard({ skill, onOpen }: { skill: any; onOpen: () => void }) {
       {skill.featured && (
         <div className="flex items-center gap-1 mb-3">
           <Star className="h-3 w-3 fill-brand-400 text-brand-400" />
-          <span className="text-[10px] font-black text-brand-400 uppercase tracking-wide">Top Pick</span>
+          <span className="text-xs font-black text-brand-400 uppercase tracking-wide">Top Pick</span>
         </div>
       )}
       <h3 className="font-black text-sm leading-snug mb-1 group-hover:text-primary transition-colors">{skill.title}</h3>
@@ -204,7 +204,7 @@ function SkillModal({ skill, onClose }: { skill: any; onClose: () => void }) {
           ))}
         </div>
         <div className="px-7 py-3 border-t border-border/50 bg-secondary/20">
-          <p className="text-[11px] text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground/60">
             Source: {skill.source === "ventureprep" ? "VenturePrep originals" : skill.source === "awesome-llm-skills" ? "github.com/Prat011/awesome-llm-skills" : "github.com/CodingCossack/agent-skills-library"}
           </p>
         </div>
@@ -245,7 +245,7 @@ function PromptCard({ prompt }: { prompt: any }) {
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1.5">
-            <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide", catStyle)}>
+            <span className={cn("text-xs font-black px-2 py-0.5 rounded-full uppercase tracking-wide", catStyle)}>
               {prompt.category}
             </span>
             {prompt.pinned && <Star className="h-3 w-3 fill-brand-400 text-brand-400" />}

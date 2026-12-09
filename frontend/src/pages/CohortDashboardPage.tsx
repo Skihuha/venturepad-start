@@ -259,7 +259,7 @@ export default function CohortDashboardPage() {
 
           <div className="space-y-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="token" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="token" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Invite link
               </label>
               <textarea
@@ -283,7 +283,7 @@ export default function CohortDashboardPage() {
 
           <div className="flex items-start gap-2.5 bg-brand-500/10 border border-brand-500/20 px-3.5 py-3 rounded-[6px]">
             <AlertTriangle className="h-4 w-4 text-brand-500 shrink-0 mt-0.5" />
-            <p className="text-[10px] text-brand-600 dark:text-brand-400 leading-normal">
+            <p className="text-xs text-brand-600 dark:text-brand-400 leading-normal">
               An invite works once and only for the email address it was sent to. Sign in with that email before you paste it.
             </p>
           </div>
@@ -297,7 +297,7 @@ export default function CohortDashboardPage() {
                 ["start_date", "Starts", "date"],
                 ["end_date", "Ends", "date"],
               ] as const).map(([k, label, type]) => (
-                <label key={k} className="flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground">
+                <label key={k} className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
                   {label}
                   <input
                     type={type}
@@ -332,10 +332,10 @@ export default function CohortDashboardPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-6 shrink-0">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-primary bg-primary/10 px-2 py-0.5 rounded">
+            <span className="text-xs font-bold uppercase tracking-widest text-primary bg-primary/10 px-2 py-0.5 rounded">
               {dashboardData?.org_name || "Enterprise Tier"}
             </span>
-            <Badge variant="outline" className="text-[10px] uppercase font-bold text-muted-foreground">
+            <Badge variant="outline" className="text-xs uppercase font-bold text-muted-foreground">
               {myCohort.role} Mode
             </Badge>
           </div>
@@ -352,7 +352,7 @@ export default function CohortDashboardPage() {
             <Users className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Cohort Startups</p>
+            <p className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Cohort Startups</p>
             <h3 className="text-2xl font-black text-foreground mt-0.5">
               {dashboardData?.stats.total_startups || 0}
             </h3>
@@ -365,8 +365,8 @@ export default function CohortDashboardPage() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between">
-              <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Corporate Credit Pool</p>
-              {isCohortAdmin && <span className="text-[9px] text-primary hover:underline cursor-pointer">Top up</span>}
+              <p className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Corporate Credit Pool</p>
+              {isCohortAdmin && <span className="text-xs text-primary hover:underline cursor-pointer">Top up</span>}
             </div>
             <h3 className="text-2xl font-black text-foreground mt-0.5">
               {dashboardData?.credit_pool || 0} <span className="text-xs font-semibold text-muted-foreground">credits</span>
@@ -379,7 +379,7 @@ export default function CohortDashboardPage() {
             <TrendingUp className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Batch Average Readiness</p>
+            <p className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Batch Average Readiness</p>
             <h3 className="text-2xl font-black text-foreground mt-0.5">
               {dashboardData?.stats.average_readiness == null ? "—" : `${dashboardData.stats.average_readiness}/100`}
             </h3>
@@ -393,14 +393,14 @@ export default function CohortDashboardPage() {
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-primary" /> Startups Readiness Matrix
           </h2>
-          <span className="text-[10px] text-muted-foreground">Consent status enforces privacy barriers</span>
+          <span className="text-xs text-muted-foreground">Consent status enforces privacy barriers</span>
         </div>
 
         <Card className="border-border/40 rounded-[8px] shadow-none bg-card/20 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-border/40 bg-muted/40 uppercase font-black text-muted-foreground tracking-wider text-[10px]">
+                <tr className="border-b border-border/40 bg-muted/40 uppercase font-black text-muted-foreground tracking-wider text-xs">
                   <th className="px-4 py-3.5">Startup & Founder</th>
                   <th className="px-4 py-3.5">Industry & Stage</th>
                   <th className="px-4 py-3.5 text-center">Readiness Progress</th>
@@ -414,11 +414,11 @@ export default function CohortDashboardPage() {
                   <tr key={idx} className="hover:bg-muted/15 transition-colors">
                     <td className="px-4 py-3.5">
                       <div className="font-bold text-foreground">{s.startup_name}</div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">{s.founder_name}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{s.founder_name}</div>
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="capitalize text-foreground font-semibold">{s.sector}</div>
-                      <div className="text-[10px] uppercase font-bold text-muted-foreground mt-0.5">{s.stage}</div>
+                      <div className="text-xs uppercase font-bold text-muted-foreground mt-0.5">{s.stage}</div>
                     </td>
                     <td className="px-4 py-3.5 align-middle">
                       <div className="flex items-center gap-3 max-w-[160px] mx-auto">
@@ -428,16 +428,16 @@ export default function CohortDashboardPage() {
                             style={{ width: `${Math.min(s.readiness_score ?? 0, 100)}%` }}
                           />
                         </div>
-                        <span className="font-black text-[11px] shrink-0 text-foreground">{s.readiness_score == null ? "—" : Math.round(s.readiness_score)}</span>
+                        <span className="font-black text-xs shrink-0 text-foreground">{s.readiness_score == null ? "—" : Math.round(s.readiness_score)}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
                       {s.dna_archetype === "Private" ? (
-                        <span className="inline-flex items-center gap-1 text-muted-foreground/60 text-[10px]">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground/60 text-xs">
                           <Lock className="h-2.5 w-2.5" /> Gated Private
                         </span>
                       ) : (
-                        <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
+                        <Badge className="bg-primary/10 text-primary border-primary/20 text-xs font-bold">
                           {s.dna_archetype}
                         </Badge>
                       )}
@@ -446,13 +446,13 @@ export default function CohortDashboardPage() {
                       {s.target_raise_usd ? (
                         `$${s.target_raise_usd.toLocaleString()}`
                       ) : (
-                        <span className="text-muted-foreground/60 text-[10px] font-normal flex items-center justify-end gap-1">
+                        <span className="text-muted-foreground/60 text-xs font-normal flex items-center justify-end gap-1">
                           <Lock className="h-2.5 w-2.5" /> Gated Private
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-right text-foreground font-bold font-mono">
-                      {s.credits_consumed ?? "—"} <span className="text-[10px] font-normal text-muted-foreground">spent</span>
+                      {s.credits_consumed ?? "—"} <span className="text-xs font-normal text-muted-foreground">spent</span>
                     </td>
                   </tr>
                 ))}
@@ -480,7 +480,7 @@ export default function CohortDashboardPage() {
               <h3 className="font-bold text-base text-foreground flex items-center gap-2">
                 <Link className="h-4.5 w-4.5 text-primary" /> Invites & Onboarding Center
               </h3>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Create a single-use invite link for one email address.
               </p>
             </div>
@@ -488,7 +488,7 @@ export default function CohortDashboardPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2 flex flex-col gap-1.5">
-                  <label htmlFor="inv_email" className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <label htmlFor="inv_email" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Target Founder Email
                   </label>
                   <input
@@ -502,7 +502,7 @@ export default function CohortDashboardPage() {
                 </div>
                 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="inv_role" className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <label htmlFor="inv_role" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Cohort Role
                   </label>
                   <select
@@ -529,7 +529,7 @@ export default function CohortDashboardPage() {
               {/* Generated link widget */}
               {generatedUrl && (
                 <div className="flex items-center gap-2 bg-background border border-border/60 rounded-[6px] h-10 px-3.5 overflow-hidden w-full transition-all">
-                  <span className="text-[11px] text-muted-foreground truncate flex-1 leading-none">{generatedUrl}</span>
+                  <span className="text-xs text-muted-foreground truncate flex-1 leading-none">{generatedUrl}</span>
                   <button
                     onClick={handleCopyUrl}
                     className="h-7 w-7 rounded flex items-center justify-center hover:bg-muted text-muted-foreground shrink-0 transition-colors"
@@ -547,14 +547,14 @@ export default function CohortDashboardPage() {
               <h3 className="font-bold text-base text-foreground flex items-center gap-2">
                 <Calendar className="h-4.5 w-4.5 text-primary" /> Masterclass & AI Scheduler
               </h3>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Schedule group office hours and bind AI VC mock sandbox contexts.
               </p>
             </div>
 
             <div className="space-y-4">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="sess_title" className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="sess_title" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Session Title
                 </label>
                 <input
@@ -569,7 +569,7 @@ export default function CohortDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="sess_type" className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <label htmlFor="sess_type" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Class Format
                   </label>
                   <select
@@ -586,7 +586,7 @@ export default function CohortDashboardPage() {
                 </div>
                 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="sess_date" className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <label htmlFor="sess_date" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Scheduled Time
                   </label>
                   <input
@@ -600,7 +600,7 @@ export default function CohortDashboardPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="sess_link" className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="sess_link" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Meeting Zoom / Meet Link
                 </label>
                 <input
@@ -630,7 +630,7 @@ export default function CohortDashboardPage() {
         <ShieldAlert className="h-5 w-5 text-primary shrink-0 mt-0.5" />
         <div className="space-y-1">
           <h4 className="text-xs font-bold text-foreground">Cohort Vetting & Privacy Framework</h4>
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             Startups in the program retain complete data privacy controls. Mentors and Managers can only inspect slide scorecard analytics or DNA profiles if founders enable sharing. Aggregate progress ratings are always synced to cohort grids automatically.
           </p>
         </div>

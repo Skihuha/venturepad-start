@@ -81,20 +81,20 @@ export function RunwayCalculator() {
             <Card className={cn("p-5 border-b-4", status.border)}>
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Runway</p>
               <p className="text-3xl font-black">{runwayMonths === Infinity ? "∞" : runwayMonths}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-bold uppercase">Months</p>
+              <p className="text-xs text-muted-foreground mt-1 font-bold uppercase">Months</p>
               <Badge className={cn("mt-2 text-xs border-none", status.bg, status.color)}>{status.label}</Badge>
             </Card>
             <Card className="p-5 border-b-4 border-b-red-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Net Monthly Burn</p>
               <p className="text-3xl font-black">{fmt(netBurn)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-bold uppercase">Capital Outflow</p>
+              <p className="text-xs text-muted-foreground mt-1 font-bold uppercase">Capital Outflow</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-emerald-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Default Alive?</p>
               <p className={cn("text-3xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
                 {monthlyRevenue >= monthlyBurn ? "YES" : "NO"}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-bold uppercase">Profitability Check</p>
+              <p className="text-xs text-muted-foreground mt-1 font-bold uppercase">Profitability Check</p>
             </Card>
           </div>
 

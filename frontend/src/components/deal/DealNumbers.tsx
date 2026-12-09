@@ -32,12 +32,12 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
         <div className="grid grid-cols-3 gap-3">
           {(["founders", "investors", "pool"] as const).map((k) => (
             <div key={k} className="space-y-1">
-              <Label htmlFor={`cap-${k}`} className="text-[11px] font-bold text-muted-foreground">{k === "founders" ? "Founders %" : k === "investors" ? "Earlier investors %" : "Option pool %"}</Label>
+              <Label htmlFor={`cap-${k}`} className="text-xs font-bold text-muted-foreground">{k === "founders" ? "Founders %" : k === "investors" ? "Earlier investors %" : "Option pool %"}</Label>
               <Input id={`cap-${k}`} type="number" min={0} max={100} value={cap[k]} onChange={(e) => onCap({ ...cap, [k]: Number(e.target.value) || 0 })} />
             </div>
           ))}
         </div>
-        {Math.abs(sum - 100) > 0.5 && <p className="text-[11px] text-amber-600">These add up to {sum}%; we scale them to 100%.</p>}
+        {Math.abs(sum - 100) > 0.5 && <p className="text-xs text-amber-600">These add up to {sum}%; we scale them to 100%.</p>}
       </Card>
 
       {terms.instrument === "loan" ? (
@@ -58,10 +58,10 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
           {conv && (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="next-pre" className="text-[11px] font-bold text-muted-foreground">Next round's expected pre-money (optional)</Label>
+                <Label htmlFor="next-pre" className="text-xs font-bold text-muted-foreground">Next round's expected pre-money (optional)</Label>
                 <Input id="next-pre" type="number" min={0} value={assumptions.next_pre_money ?? ""} onChange={(e) => onAssumptions({ ...assumptions, next_pre_money: e.target.value ? Number(e.target.value) : null })} />
               </div>
-              <p className="text-[11px] text-muted-foreground self-end">A {terms.instrument === "safe" ? "SAFE" : "note"} turns into shares at your next priced round, at the cap or the discount — whichever gives the investor more shares.</p>
+              <p className="text-xs text-muted-foreground self-end">A {terms.instrument === "safe" ? "SAFE" : "note"} turns into shares at your next priced round, at the cap or the discount — whichever gives the investor more shares.</p>
             </div>
           )}
           {!r.ok ? <p className="text-xs text-muted-foreground">{r.reason}</p> : (
@@ -78,7 +78,7 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
                   </tbody>
                 </table>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>* if the next round sells</span>
                 <Input aria-label="Next round dilution %" type="number" min={0} max={60} className="h-7 w-16 text-xs" value={nextDil}
                   onChange={(e) => onAssumptions({ ...assumptions, next_dilution_pct: Math.min(60, Math.max(0, Number(e.target.value) || 0)) })} />
@@ -96,7 +96,7 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
 
       {(r.ok || terms.instrument === "loan") && <Card className="p-4 space-y-3">
         <h3 className="text-sm font-black">If the company is sold</h3>
-        <p className="text-[11px] text-muted-foreground">Change the sale prices to ones that feel realistic for you. Assumes a sale right after this deal.</p>
+        <p className="text-xs text-muted-foreground">Change the sale prices to ones that feel realistic for you. Assumes a sale right after this deal.</p>
         <div className="grid grid-cols-3 gap-2">
           {exits.map((x, n) => (
             <Input key={n} aria-label={`Sale price ${n + 1}`} type="number" min={0} value={x || ""}
@@ -113,7 +113,7 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
                   <tr key={x} className="border-t border-border/40">
                     <td className="py-1.5 font-bold">{money(x, c)}</td>
                     <td className="font-black">{money(p.founders, c)}</td>
-                    <td>{money(p.newInvestor + p.debtRepaid, c)}{p.investorTakesPreference && <span className="ml-1 text-[10px] text-amber-600">(takes preference)</span>}</td>
+                    <td>{money(p.newInvestor + p.debtRepaid, c)}{p.investorTakesPreference && <span className="ml-1 text-xs text-amber-600">(takes preference)</span>}</td>
                     <td>{money(p.others, c)}</td>
                   </tr>
                 );
@@ -122,7 +122,7 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
           </table>
         </div>
         {terms.instrument === "equity" && terms.participating && (
-          <p className="text-[11px] text-amber-700 dark:text-amber-400">Participating preference: the investor gets their money back <b>and</b> a share of what's left, so founders get less at every sale price.</p>
+          <p className="text-xs text-amber-700 dark:text-amber-400">Participating preference: the investor gets their money back <b>and</b> a share of what's left, so founders get less at every sale price.</p>
         )}
       </Card>}
     </div>
@@ -130,5 +130,5 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg bg-secondary/40 p-2"><div className="text-[10px] text-muted-foreground font-bold uppercase">{label}</div><div className="text-sm font-black">{value}</div></div>;
+  return <div className="rounded-lg bg-secondary/40 p-2"><div className="text-xs text-muted-foreground font-bold uppercase">{label}</div><div className="text-sm font-black">{value}</div></div>;
 }

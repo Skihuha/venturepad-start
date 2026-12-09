@@ -194,7 +194,7 @@ export function CapTableCalculator() {
                   {label}
                   <div className="relative cursor-help">
                      <Info className="h-3.5 w-3.5 text-muted-foreground opacity-50 group-hover:opacity-100 transition-opacity" />
-                     <div className="absolute left-0 top-full mt-2 w-56 p-2 bg-foreground text-background text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 font-medium leading-relaxed">
+                     <div className="absolute left-0 top-full mt-2 w-56 p-2 bg-foreground text-background text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 font-medium leading-relaxed">
                        {tooltip}
                      </div>
                   </div>
@@ -224,12 +224,12 @@ export function CapTableCalculator() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label className="text-[10px] text-muted-foreground font-bold uppercase">Pre-Money ($)</Label>
+                    <Label className="text-xs text-muted-foreground font-bold uppercase">Pre-Money ($)</Label>
                     <Input type="number" className="h-9 text-sm font-bold" value={round.preMoneyVal}
                       onChange={e => updateRound(round.id, "preMoneyVal", Number(e.target.value))} />
                   </div>
                   <div>
-                    <Label className="text-[10px] text-muted-foreground font-bold uppercase">Investment ($)</Label>
+                    <Label className="text-xs text-muted-foreground font-bold uppercase">Investment ($)</Label>
                     <Input type="number" className="h-9 text-sm font-bold" value={round.investment}
                       onChange={e => updateRound(round.id, "investment", Number(e.target.value))} />
                   </div>
@@ -245,12 +245,12 @@ export function CapTableCalculator() {
             <Card className="p-5 border-b-4 border-b-primary">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Founder Ownership</p>
               <p className="text-3xl font-black">{pct(capTable.find(h => h.name === "Founders")?.ownership || 0)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-semibold">Current diluted ownership</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Current diluted ownership</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-blue-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Latest Post-Money</p>
               <p className="text-3xl font-black">{latestPostMoney > 0 ? fmt(latestPostMoney) : "—"}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-semibold">Current valuation</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Current valuation</p>
             </Card>
           </div>
           

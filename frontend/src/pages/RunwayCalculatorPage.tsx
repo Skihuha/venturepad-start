@@ -174,7 +174,7 @@ export default function RunwayCalculatorPage() {
               <div className="flex items-baseline gap-1">
                 <span className="text-4xl font-black">${netBurn.toLocaleString()}</span>
               </div>
-              <p className="text-[10px] text-muted-foreground uppercase font-bold">Capital Outflow</p>
+              <p className="text-xs text-muted-foreground uppercase font-bold">Capital Outflow</p>
             </Card>
 
             <Card className="p-6 space-y-2">
@@ -184,7 +184,7 @@ export default function RunwayCalculatorPage() {
                   {monthlyRevenue >= monthlyBurn ? "YES" : "NO"}
                 </span>
               </div>
-              <p className="text-[10px] text-muted-foreground uppercase font-bold">Profitability Check</p>
+              <p className="text-xs text-muted-foreground uppercase font-bold">Profitability Check</p>
             </Card>
           </div>
 

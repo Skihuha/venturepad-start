@@ -76,7 +76,7 @@ export function DilutionSimulator() {
               {stakeholders.map(s => (
                 <div key={s.id} className="flex items-end gap-3 p-3 rounded-[8px] bg-secondary/20 border border-border/20 group">
                   <div className="flex-1 space-y-1">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">{s.name}</Label>
+                    <Label className="text-xs uppercase font-bold text-muted-foreground">{s.name}</Label>
                     <Input type="number" className="h-10 font-bold bg-background" value={s.shares}
                       onChange={e => updateShares(s.id, Number(e.target.value))} />
                   </div>

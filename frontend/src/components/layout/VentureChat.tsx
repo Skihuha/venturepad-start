@@ -252,13 +252,13 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-foreground text-[15px] leading-none">Vee</h3>
                   <span className={cn(
-                    "text-[9px] px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide",
+                    "text-xs px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide",
                     member ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground",
                   )}>
                     {member ? "Signed in" : "Guest"}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                <p className="text-xs text-muted-foreground mt-0.5 truncate">
                   {member ? "AI co-founder · history saved to your account" : "General questions · sign in for personal advice"}
                 </p>
               </div>
@@ -294,7 +294,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   {nextStep && (
                     <button type="button" onClick={() => { setOpen(false); navigate(nextStep.href); }}
                       className="w-full text-left rounded-[8px] border border-accent/40 bg-accent/5 px-3 py-2.5 min-h-11" data-testid="vee-next-step">
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-accent">Your next step</span>
+                      <span className="block text-xs font-bold uppercase tracking-wider text-accent">Your next step</span>
                       <span className="block text-[13px] font-semibold">{nextStep.label} →</span>
                     </button>
                   )}
@@ -303,7 +303,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                       <button
                         key={chip}
                         onClick={() => sendMessage(chip)}
-                        className="text-[11px] px-2.5 py-1.5 rounded-full border border-border/50 bg-card hover:bg-primary/5 hover:border-primary/30 text-foreground/70 hover:text-foreground transition-all leading-none"
+                        className="text-xs px-2.5 py-1.5 rounded-full border border-border/50 bg-card hover:bg-primary/5 hover:border-primary/30 text-foreground/70 hover:text-foreground transition-all leading-none"
                       >
                         {chip}
                       </button>
@@ -323,13 +323,13 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     {m.content}
                   </div>
                   {m.signInPrompt && (
-                    <button onClick={goToSignIn} className="flex items-center gap-1.5 text-[11px] font-semibold text-accent hover:underline ml-1 mt-0.5">
+                    <button onClick={goToSignIn} className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline ml-1 mt-0.5">
                       <LogIn className="h-3.5 w-3.5" /> {sessionEnded ? "Sign in again" : "Sign in for personal advice"}
                     </button>
                   )}
                   {m.showEscalate && WA_LINK && (
                     <a href={WA_LINK} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline ml-1 mt-0.5">
+                      className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline ml-1 mt-0.5">
                       <Phone className="h-3.5 w-3.5" /> Continue on WhatsApp
                     </a>
                   )}
@@ -377,10 +377,10 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                 </div>
               )}
               <div className="flex items-center justify-between px-0.5">
-                <p className="text-[10px] text-muted-foreground/60">{member ? "Private to your account" : "Guest mode · nothing is saved"}</p>
+                <p className="text-xs text-muted-foreground/60">{member ? "Private to your account" : "Guest mode · nothing is saved"}</p>
                 {WA_LINK && (
                   <a href={WA_LINK} target="_blank" rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+                    className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
                     <Phone className="h-3 w-3" /> Talk to a human
                   </a>
                 )}

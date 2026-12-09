@@ -153,7 +153,7 @@ export function CompanyNetworkSection({ companyId }: { companyId?: string }) {
 }
 
 function EvidenceChip({ label, url }: { label: string; url: string | null }) {
-  const chip = <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">{label}{url && <ExternalLink className="h-3 w-3" />}</span>;
+  const chip = <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{label}{url && <ExternalLink className="h-3 w-3" />}</span>;
   // The row itself is a link to the profile; the source opens on its own.
   return url ? (
     <span role="link" tabIndex={0} title="Open source" className="cursor-pointer"

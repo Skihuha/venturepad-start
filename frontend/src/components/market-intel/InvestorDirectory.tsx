@@ -65,9 +65,9 @@ function DirectoryCard({ inv, onAdd }: { inv: DirectoryInvestor; onAdd: (i: Dire
   return (
     <Card className="p-5 flex flex-col gap-3 h-full">
       <div className="flex items-start justify-between gap-2">
-        <Badge variant="secondary" className="text-[10px]">{INVESTOR_TYPE_LABEL[inv.investor_type] ?? inv.investor_type}</Badge>
-        {inv.tags?.includes("us-only") && <Badge variant="outline" className="text-[10px]">US entity needed</Badge>}
-        {inv.tags?.includes("green-finance") && <Badge variant="outline" className="text-[10px]">Green finance</Badge>}
+        <Badge variant="secondary" className="text-xs">{INVESTOR_TYPE_LABEL[inv.investor_type] ?? inv.investor_type}</Badge>
+        {inv.tags?.includes("us-only") && <Badge variant="outline" className="text-xs">US entity needed</Badge>}
+        {inv.tags?.includes("green-finance") && <Badge variant="outline" className="text-xs">Green finance</Badge>}
       </div>
       <div>
         <Link to={investorHref(inv.slug)} className="font-bold leading-snug hover:underline">{inv.name}</Link>

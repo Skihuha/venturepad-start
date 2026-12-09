@@ -23,7 +23,7 @@ export function RoundCardView({ round, accent }: { round: NonNullable<Room["roun
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
         {rows.map(([k, label]) => (
           <div key={k}>
-            <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
             <dd className="text-sm font-semibold">{round[k]}</dd>
           </div>
         ))}
@@ -39,7 +39,7 @@ export function VerifiedRevenueView({ v }: { v: NonNullable<Room["verified"]> })
     <Card className="p-4 space-y-3 border-emerald-500/30">
       <div>
         <p className="text-sm font-semibold flex items-center gap-1.5"><BadgeCheck className="h-4 w-4 text-emerald-500" /> Revenue verified via {v.provider === "paystack" ? "Paystack" : v.provider}</p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Monthly totals of successful payments, read directly from the payment provider on {new Date(v.verified_at).toLocaleDateString()} ({fmt(v.period_start)} – {fmt(v.period_end)}). Not typed in by the founder.
         </p>
       </div>

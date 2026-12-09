@@ -108,7 +108,7 @@ export default function AdvisorDashboardPage() {
                <div className={`max-w-[75%] rounded-[8px] p-4 ${m.role === "founder" ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-card border shadow-sm rounded-bl-sm"}`}>
                  <div className="flex justify-between items-end mb-1">
                    <span className="text-xs opacity-70 font-semibold uppercase">{m.role}</span>
-                   <span className="text-[10px] opacity-70 ml-4">{m.timestamp}</span>
+                   <span className="text-xs opacity-70 ml-4">{m.timestamp}</span>
                  </div>
                  <p className="whitespace-pre-wrap">{m.content}</p>
                  {m.file_url && (
@@ -203,7 +203,7 @@ export default function AdvisorDashboardPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1 mb-4">
-                      {(adv.expertise_areas ?? []).map((ex: string) => <span key={ex} className="px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider bg-primary/10 text-primary">{ex}</span>)}
+                      {(adv.expertise_areas ?? []).map((ex: string) => <span key={ex} className="px-2 py-0.5 rounded text-xs uppercase font-bold tracking-wider bg-primary/10 text-primary">{ex}</span>)}
                     </div>
                     <p className="text-sm text-muted-foreground flex-1 mb-6 leading-relaxed bg-muted/30 p-3 rounded-lg border">"{adv.bio}"</p>
                     <div className="flex items-center justify-between border-t pt-4 mt-auto">
@@ -237,7 +237,7 @@ export default function AdvisorDashboardPage() {
                        <div>
                          <div className="flex items-center gap-2 mb-1">
                            <h3 className="font-sans font-bold text-lg">{job.service_type}</h3>
-                           <span className="bg-primary text-primary-foreground px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider">{job.status}</span>
+                           <span className="bg-primary text-primary-foreground px-2 py-0.5 rounded text-xs uppercase font-bold tracking-wider">{job.status}</span>
                          </div>
                          <p className="text-sm text-muted-foreground line-clamp-1">{job.description}</p>
                          <p className="text-xs text-muted-foreground mt-2 font-semibold">Expert: {advisors?.find((a:any) => a.id === job.advisor_id)?.full_name || job.advisor_id}</p>

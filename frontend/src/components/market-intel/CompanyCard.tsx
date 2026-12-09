@@ -51,13 +51,13 @@ export function CompanyCard({ company }: { company: MarketIntelCompany }) {
             <Badge
               variant="outline"
               title={company.regulator_country ? `Confirmed on ${company.regulator_country}'s regulator registry` : "Confirmed on a regulator registry"}
-              className="border-none bg-emerald-500/10 text-emerald-600 text-[10px] font-bold py-1 gap-1"
+              className="border-none bg-emerald-500/10 text-emerald-600 text-xs font-bold py-1 gap-1"
             >
               <ShieldCheck className="h-3 w-3" /> Regulator-licensed
             </Badge>
           )}
           {company.overlap_pct > 0 && (
-            <Badge variant="outline" className={cn("border-none font-bold text-[10px] py-1", overlapBadgeClass(company.overlap_pct))}>
+            <Badge variant="outline" className={cn("border-none font-bold text-xs py-1", overlapBadgeClass(company.overlap_pct))}>
               {company.overlap_pct}% Overlap
             </Badge>
           )}

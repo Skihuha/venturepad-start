@@ -86,7 +86,7 @@ export default function AdvisorCrossSell({ context }: { context: CrossSellContex
                   <span className="text-xs font-semibold truncate">{a.full_name}</span>
                   {a.verified && <BadgeCheck className="h-3 w-3 text-primary shrink-0" />}
                 </div>
-                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
                   {rating > 0 && (
                     <span className="flex items-center gap-0.5">
                       <Star className="h-2.5 w-2.5 fill-brand-400 text-brand-400" /> {rating.toFixed(1)}

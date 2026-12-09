@@ -165,7 +165,7 @@ function StatusCard({ icon: Icon, title, text, badge, action }: {
     <Card className="p-5 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold text-sm flex items-center gap-2"><Icon className="h-4 w-4 text-primary" /> {title}</h3>
-        {badge && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{badge}</span>}
+        {badge && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{badge}</span>}
       </div>
       <p className="text-sm text-muted-foreground">{text}</p>
       {action}

@@ -94,7 +94,7 @@ export function VerifiedRevenue({ showInRoom, onToggle }: { showInRoom: boolean;
             <ToggleRow label="Show in this room" checked={showInRoom} onChange={onToggle} />
             <Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={remove}><Trash2 className="h-3.5 w-3.5 mr-1" /> Remove</Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">Investors see it for 120 days, then it's hidden until you verify again: old proof is worse than none.</p>
+          <p className="text-xs text-muted-foreground">Investors see it for 120 days, then it's hidden until you verify again: old proof is worse than none.</p>
         </Card>
       ) : null}
       <Card className="p-3 space-y-2">
@@ -106,7 +106,7 @@ export function VerifiedRevenue({ showInRoom, onToggle }: { showInRoom: boolean;
           </select>
           <Button onClick={run} disabled={busy || !key.trim().startsWith("sk_")}>{busy && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Verify</Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">Bank-statement verification (Mono, Okra) and Flutterwave are next.</p>
+        <p className="text-xs text-muted-foreground">Bank-statement verification (Mono, Okra) and Flutterwave are next.</p>
       </Card>
     </div>
   );

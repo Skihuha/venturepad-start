@@ -134,7 +134,7 @@ export function PageViewer({ who, file, tracker, jumpTo, lite, mark, onPageChang
                 </div>
               )}
               <Watermark mark={mark} />
-              <div className="absolute top-2 left-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{n}</div>
+              <div className="absolute top-2 left-2 rounded bg-background/80 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{n}</div>
               {pg?.voice && (
                 <div className="border-t border-border/50 bg-muted/40 px-3 py-2 flex items-center gap-2">
                   <Mic className="h-3.5 w-3.5 text-primary shrink-0" />

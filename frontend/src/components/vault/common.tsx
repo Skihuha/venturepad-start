@@ -67,25 +67,25 @@ export function docMeta(d: VaultDoc) {
 export function RenderBadge({ doc }: { doc: VaultDoc }) {
   if (doc.kind === "link") return null;
   if (doc.render_status === "processing" && isStale(doc)) {
-    return <Badge variant="outline" className="text-[10px] gap-1 border-red-500/40 text-red-400" title="Preparing stopped before it finished (the page was closed or the phone locked). Use Prepare again.">
+    return <Badge variant="outline" className="text-xs gap-1 border-red-500/40 text-red-400" title="Preparing stopped before it finished (the page was closed or the phone locked). Use Prepare again.">
       <AlertCircle className="h-2.5 w-2.5" /> Preparing stopped
     </Badge>;
   }
-  if (doc.render_status === "processing") return <Badge variant="outline" className="text-[10px] gap-1"><Loader2 className="h-2.5 w-2.5 animate-spin" /> Preparing</Badge>;
-  if (doc.render_status === "failed") return <Badge variant="outline" className="text-[10px] gap-1 border-red-500/40 text-red-400"><AlertCircle className="h-2.5 w-2.5" /> Couldn't prepare</Badge>;
+  if (doc.render_status === "processing") return <Badge variant="outline" className="text-xs gap-1"><Loader2 className="h-2.5 w-2.5 animate-spin" /> Preparing</Badge>;
+  if (doc.render_status === "failed") return <Badge variant="outline" className="text-xs gap-1 border-red-500/40 text-red-400"><AlertCircle className="h-2.5 w-2.5" /> Couldn't prepare</Badge>;
   if (doc.render_status === "unsupported" && (doc.kind === "slides" || doc.kind === "doc")) {
-    return <Badge variant="outline" className="text-[10px] gap-1 border-amber-500/40 text-amber-500" title="Export to PDF so investors can read it in the browser and you get page analytics.">
+    return <Badge variant="outline" className="text-xs gap-1 border-amber-500/40 text-amber-500" title="Export to PDF so investors can read it in the browser and you get page analytics.">
       <AlertCircle className="h-2.5 w-2.5" /> Download only: upload as PDF
     </Badge>;
   }
   if (doc.render_status === "ready" && (doc.low_text_pages ?? 0) > 0 && doc.ocr_status !== "done") {
-    return <Badge variant="outline" className="text-[10px] gap-1 border-amber-500/40 text-amber-500"
+    return <Badge variant="outline" className="text-xs gap-1 border-amber-500/40 text-amber-500"
       title="These pages are images (scanned). Investors can't search them and AI can't read them until the text is read.">
       <AlertCircle className="h-2.5 w-2.5" /> {doc.low_text_pages} page{doc.low_text_pages === 1 ? "" : "s"} without text
     </Badge>;
   }
   if (doc.render_status === "ready" && (doc.kind === "pdf" || doc.kind === "sheet" || ((doc.kind === "slides" || doc.kind === "doc") && doc.page_count > 0))) {
-    return <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-2.5 w-2.5" /> Ready to share</Badge>;
+    return <Badge variant="outline" className="text-xs gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-2.5 w-2.5" /> Ready to share</Badge>;
   }
   return null;
 }
@@ -100,7 +100,7 @@ export const HEAT_STYLES: Record<Heat["label"], string> = {
 
 export function HeatBadge({ heat }: { heat: Heat }) {
   return (
-    <Badge variant="outline" className={cn("text-[10px] font-semibold", HEAT_STYLES[heat.label])} title={heat.reasons.join(" · ") || undefined}>
+    <Badge variant="outline" className={cn("text-xs font-semibold", HEAT_STYLES[heat.label])} title={heat.reasons.join(" · ") || undefined}>
       {heat.label}{heat.score ? ` · ${heat.score}` : ""}
     </Badge>
   );
@@ -113,7 +113,7 @@ export function ToggleRow({ label, hint, checked, onChange, disabled }: {
     <label className={cn("flex items-start justify-between gap-3 py-2 cursor-pointer", disabled && "opacity-50 cursor-not-allowed")}>
       <span className="min-w-0">
         <span className="block text-sm font-medium">{label}</span>
-        {hint && <span className="block text-[11px] text-muted-foreground leading-snug">{hint}</span>}
+        {hint && <span className="block text-xs text-muted-foreground leading-snug">{hint}</span>}
       </span>
       <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} className="mt-0.5 shrink-0" />
     </label>

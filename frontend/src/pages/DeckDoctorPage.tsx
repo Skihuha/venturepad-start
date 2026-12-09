@@ -148,7 +148,7 @@ export default function DeckDoctorPage() {
                 {STAGES.map((s) => (
                   <button key={s.id} type="button" onClick={() => setStage(s.id)} data-testid={`deck-stage-${s.id}`}
                     className={cn("rounded-lg border p-3 text-left transition", stage === s.id ? "border-primary bg-primary/5" : "hover:bg-secondary/50")}>
-                    <div className="font-bold text-sm">{s.label}</div><div className="text-[11px] text-muted-foreground">{s.hint}</div>
+                    <div className="font-bold text-sm">{s.label}</div><div className="text-xs text-muted-foreground">{s.hint}</div>
                   </button>
                 ))}
               </div>
@@ -157,7 +157,7 @@ export default function DeckDoctorPage() {
             <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" data-testid="deck-file"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
             <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()} data-testid="deck-upload"><FileUp className="h-4 w-4 mr-2" />Upload your deck (PDF)</Button>
-            <p className="text-[11px] text-muted-foreground text-center">
+            <p className="text-xs text-muted-foreground text-center">
               Checking the format is free. A full review uses 1 deck review from your package (Day Access, KES 100, includes 2) — given back if the review fails. PowerPoint / Keynote / Canva: export as PDF first.
             </p>
           </Card>
@@ -215,7 +215,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       <Card className="p-5 flex flex-wrap items-center gap-5">
         <div className="text-center">
           <div className="text-4xl font-black" data-testid="deck-health">{r.health ?? "—"}</div>
-          <div className="text-[10px] font-bold uppercase text-muted-foreground">Deck health</div>
+          <div className="text-xs font-bold uppercase text-muted-foreground">Deck health</div>
           {delta !== null && <div className={cn("text-xs font-bold", delta >= 0 ? "text-emerald-600" : "text-red-600")}>{delta >= 0 ? "+" : ""}{delta} since last version</div>}
         </div>
         <div className="flex-1 min-w-[220px] space-y-1">
@@ -276,7 +276,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
                 x.status === "present" ? "bg-emerald-500/10" : x.status === "missing" ? "bg-red-500/10" : "bg-amber-500/10")}>
                 {x.status === "present" ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : x.status === "missing" ? <XCircle className="h-4 w-4 text-red-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
                 <span className="flex-1">{r.required?.includes(x.job) ? "● " : ""}{x.label}</span>
-                <span className="text-[11px] text-muted-foreground">{x.slides.length ? `slide ${x.slides.join(", ")}` : "missing"}{x.status === "out_of_order" ? " · move earlier/later" : ""}</span>
+                <span className="text-xs text-muted-foreground">{x.slides.length ? `slide ${x.slides.join(", ")}` : "missing"}{x.status === "out_of_order" ? " · move earlier/later" : ""}</span>
               </div>
             ))}
           </div>
@@ -310,13 +310,13 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
           <h2 className="font-black">Drafts for your missing slides</h2>
           {r.deck!.drafts.map((d) => (
             <div key={d.job} className="rounded-lg border p-3 text-sm space-y-1">
-              <p className="text-[10px] font-black uppercase text-muted-foreground">{d.label}</p>
+              <p className="text-xs font-black uppercase text-muted-foreground">{d.label}</p>
               <p className="font-bold">{d.headline}</p>
               <ul className="list-disc pl-5">{d.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
               <CopyButton text={[d.headline, ...d.bullets.map((b) => `• ${b}`)].join("\n")} />
             </div>
           ))}
-          <p className="text-[11px] text-muted-foreground">Anything in [your number] is for you to fill in — we never make up numbers.</p>
+          <p className="text-xs text-muted-foreground">Anything in [your number] is for you to fill in — we never make up numbers.</p>
         </Card>
       )}
 
@@ -341,8 +341,8 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
         <div className="flex-1 space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-black">Slide {c.n}</span>
-            <span className={cn("text-[11px] font-bold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span>
-            {c.jobs.map((j) => <span key={j} className="text-[11px] rounded-full bg-secondary px-2 py-0.5">{jobLabel(j)}</span>)}
+            <span className={cn("text-xs font-bold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span>
+            {c.jobs.map((j) => <span key={j} className="text-xs rounded-full bg-secondary px-2 py-0.5">{jobLabel(j)}</span>)}
           </div>
           {c.doing && <p className="text-xs text-muted-foreground">Trying to: {c.doing}</p>}
           {c.headline && c.verdict !== "works" && <p className="text-sm">Better headline: <b>{c.headline}</b> <CopyButton text={c.headline} inline /></p>}
@@ -352,15 +352,15 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
 
       {c.pushbacks.map((p, i) => (
         <div key={i} className="rounded-lg border-l-4 border-l-amber-500 bg-secondary/30 p-3 text-sm space-y-1.5" data-testid="deck-pushback">
-          <p><span className="text-[10px] font-black uppercase text-muted-foreground">Investor asks </span><b>“{p.question}”</b></p>
+          <p><span className="text-xs font-black uppercase text-muted-foreground">Investor asks </span><b>“{p.question}”</b></p>
           {p.why && <p className="text-xs text-muted-foreground">{p.why}</p>}
           {p.from && p.to && <ReplaceWith from={p.from} to={p.to} />}
-          {p.prepare && <p><span className="text-[10px] font-black uppercase text-muted-foreground">Prepare to say </span>{p.prepare}</p>}
+          {p.prepare && <p><span className="text-xs font-black uppercase text-muted-foreground">Prepare to say </span>{p.prepare}</p>}
         </div>
       ))}
       {c.edits.map((e, i) => (
         <div key={i} className="text-sm space-y-1">
-          <span className="text-[10px] font-black uppercase rounded bg-secondary px-1.5 py-0.5">{ISSUE[e.issue] ?? e.issue}</span>
+          <span className="text-xs font-black uppercase rounded bg-secondary px-1.5 py-0.5">{ISSUE[e.issue] ?? e.issue}</span>
           <ReplaceWith from={e.from} to={e.to} />
         </div>
       ))}
@@ -372,8 +372,8 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
 function ReplaceWith({ from, to }: { from: string; to: string }) {
   return (
     <div className="grid sm:grid-cols-2 gap-2" data-testid="deck-replace">
-      <div className="rounded-md bg-red-500/10 p-2"><p className="text-[10px] font-black uppercase text-red-700 dark:text-red-400">Replace this</p><p className="line-through decoration-red-400/60">{from}</p></div>
-      <div className="rounded-md bg-emerald-500/10 p-2"><p className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400 flex items-center justify-between">With this <CopyButton text={to} inline /></p><p className="font-semibold">{to}</p></div>
+      <div className="rounded-md bg-red-500/10 p-2"><p className="text-xs font-black uppercase text-red-700 dark:text-red-400">Replace this</p><p className="line-through decoration-red-400/60">{from}</p></div>
+      <div className="rounded-md bg-emerald-500/10 p-2"><p className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-400 flex items-center justify-between">With this <CopyButton text={to} inline /></p><p className="font-semibold">{to}</p></div>
     </div>
   );
 }

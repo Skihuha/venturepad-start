@@ -490,7 +490,7 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
       )}
 
       {/* legend */}
-      <div className="absolute bottom-3 left-3 flex flex-wrap gap-x-3 gap-y-1 rounded-md border bg-card/95 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+      <div className="absolute bottom-3 left-3 flex flex-wrap gap-x-3 gap-y-1 rounded-md border bg-card/95 px-2.5 py-1.5 text-xs text-muted-foreground">
         {[["Investor", "--info"], ["Angel", "--warning"], ["Startup", "--success"], ["VenturePrep", "--accent"]].map(([l, v]) => (
           <span key={l} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: `hsl(var(${v}))` }} />{l}</span>
         ))}

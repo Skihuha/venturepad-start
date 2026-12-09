@@ -112,11 +112,11 @@ export function LinksPanel({ shares, setShares, docs, rooms, selectedId, setSele
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-sm font-medium truncate">{whoFor(s)}</p>
                 {heat && <HeatBadge heat={heat} />}
-                {team > 0 && <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-500"><UsersRound className="h-2.5 w-2.5" /> +{team} colleague{team > 1 ? "s" : ""}</Badge>}
-                {s.purpose === "advisor" && <Badge variant="outline" className="text-[10px]">Advisor review</Badge>}
-                {!s.is_active && <Badge variant="outline" className="text-[10px]">Off</Badge>}
+                {team > 0 && <Badge variant="outline" className="text-xs gap-1 border-emerald-500/40 text-emerald-500"><UsersRound className="h-2.5 w-2.5" /> +{team} colleague{team > 1 ? "s" : ""}</Badge>}
+                {s.purpose === "advisor" && <Badge variant="outline" className="text-xs">Advisor review</Badge>}
+                {!s.is_active && <Badge variant="outline" className="text-xs">Off</Badge>}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {targetName(s, docs, rooms)} · {heat ? `${heat.visits} visit${heat.visits === 1 ? "" : "s"}` : "…"} · last opened {timeAgo(s.last_viewed_at)}
                 {s.followed_up_at ? ` · followed up ${timeAgo(s.followed_up_at)}` : ""}
               </p>
@@ -234,13 +234,13 @@ function LinkDetail({ share, shares, docs, rooms, activity, onBack, onSelect, on
                       <p className="text-muted-foreground">{new Date(v.started_at).toLocaleString()}{v.user_agent && /Mobile|Android|iPhone/i.test(v.user_agent) ? " · on a phone" : ""}</p>
                     </div>
                     <span className="tabular-nums text-muted-foreground shrink-0">{fmtDuration(v.seconds * 1000)}</span>
-                    {v.downloads > 0 && <Badge variant="outline" className="text-[9px]">downloaded</Badge>}
-                    {v.voice && <Badge variant="outline" className="text-[9px]">heard voice notes</Badge>}
+                    {v.downloads > 0 && <Badge variant="outline" className="text-xs">downloaded</Badge>}
+                    {v.voice && <Badge variant="outline" className="text-xs">heard voice notes</Badge>}
                   </div>
                 ))}
               </div>
             )}
-            <button className="text-[11px] text-muted-foreground hover:text-foreground" onClick={refresh}>Refresh</button>
+            <button className="text-xs text-muted-foreground hover:text-foreground" onClick={refresh}>Refresh</button>
           </Card>
 
           {share.purpose === "investor" && (
@@ -272,7 +272,7 @@ function LinkDetail({ share, shares, docs, rooms, activity, onBack, onSelect, on
 function Stat({ icon: Icon, label, value }: { icon: typeof Eye; label: string; value: string }) {
   return (
     <Card className="p-3">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Icon className="h-3 w-3" /> {label}</p>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Icon className="h-3 w-3" /> {label}</p>
       <p className="text-lg font-bold tabular-nums">{value}</p>
     </Card>
   );
@@ -289,20 +289,20 @@ export function PageChart({ doc, rows }: { doc: VaultDoc; rows: PageAgg[] }) {
     <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold truncate">{docTitle(doc)}</p>
-        <span className="text-[10px] text-muted-foreground shrink-0">v{doc.version} · average time per page</span>
+        <span className="text-xs text-muted-foreground shrink-0">v{doc.version} · average time per page</span>
       </div>
       <div className="flex items-end gap-[3px] h-28" role="img" aria-label={`Reading time per page for ${docTitle(doc)}`}>
         {stats.map((s, i) => (
           <div key={s.page_no} className="flex-1 min-w-[3px] h-full flex flex-col justify-end group relative">
             <div className={cn("rounded-t transition-colors", s.viewers ? "bg-primary/70 group-hover:bg-primary" : "bg-muted")}
               style={{ height: `${s.viewers ? Math.max(4, (s.avgMs / max) * 100) : 3}%` }} />
-            <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded bg-popover border border-border px-2 py-1 text-[10px] shadow z-10">
+            <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded bg-popover border border-border px-2 py-1 text-xs shadow z-10">
               Page {s.page_no}: {fmtDuration(s.avgMs)} avg · {reach[i]}% reached
             </div>
           </div>
         ))}
       </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground -mt-1"><span>1</span><span>{doc.page_count}</span></div>
+      <div className="flex justify-between text-xs text-muted-foreground -mt-1"><span>1</span><span>{doc.page_count}</span></div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {top && top.avgMs > 0 && <span>Most time: <b>page {top.page_no}</b> ({fmtDuration(top.avgMs)})</span>}
         <span>Reached the last page: <b>{reach[reach.length - 1] ?? 0}%</b></span>

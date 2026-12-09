@@ -28,7 +28,7 @@ export function PlanPanel({ terms, assumptions, onAssumptions, onUseAmount }: {
   const need = raiseForRunway(assumptions.burn ?? 0, assumptions.runway_months ?? 18, assumptions.cash ?? 0);
   const num = (k: "burn" | "runway_months" | "cash", label: string) => (
     <div className="space-y-1">
-      <Label htmlFor={`plan-${k}`} className="text-[11px] font-bold text-muted-foreground">{label}</Label>
+      <Label htmlFor={`plan-${k}`} className="text-xs font-bold text-muted-foreground">{label}</Label>
       <Input id={`plan-${k}`} type="number" min={0} value={assumptions[k] ?? (k === "runway_months" ? 18 : "")}
         onChange={(e) => onAssumptions({ ...assumptions, [k]: e.target.value === "" ? null : Number(e.target.value) })} />
     </div>
@@ -38,7 +38,7 @@ export function PlanPanel({ terms, assumptions, onAssumptions, onUseAmount }: {
   return (
     <Card className="p-4 space-y-3">
       <h3 className="text-sm font-black">How much should you raise?</h3>
-      <p className="text-[11px] text-muted-foreground">Investors expect a round to last 18–24 months. We add a 20% buffer because things take longer than planned.</p>
+      <p className="text-xs text-muted-foreground">Investors expect a round to last 18–24 months. We add a 20% buffer because things take longer than planned.</p>
       <div className="grid grid-cols-3 gap-3">
         {num("burn", `Monthly spend after the raise (${c})`)}
         {num("runway_months", "Months it should last")}
@@ -95,7 +95,7 @@ export function ComparePanel({ a, b, cap, exits, nextPreMoney, onB }: {
             <Row label="Clause check" cells={offers.map((o) => o.v.text)} />
           </tbody>
         </table>
-        {a.currency !== b.currency && <p className="mt-2 text-[11px] text-amber-600">The offers are in different currencies; sale prices are read in each offer's own currency.</p>}
+        {a.currency !== b.currency && <p className="mt-2 text-xs text-amber-600">The offers are in different currencies; sale prices are read in each offer's own currency.</p>}
       </Card>
     </div>
   );

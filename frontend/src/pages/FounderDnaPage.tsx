@@ -173,7 +173,7 @@ export default function FounderDnaPage() {
                 <button key={t.id} type="button" onClick={() => update({ tone: t.id })}
                   className={cn("rounded-xl border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
                   <div className="font-black text-sm"><EmojiIcon emoji={t.emoji} className="inline-block h-4 w-4 mr-1.5 -mt-0.5 align-middle text-primary" />{t.label}</div>
-                  <div className="text-[11px] text-muted-foreground">{t.sub}</div>
+                  <div className="text-xs text-muted-foreground">{t.sub}</div>
                 </button>
               ))}
             </div>
@@ -181,13 +181,13 @@ export default function FounderDnaPage() {
           <Button size="lg" className="w-full" disabled={!draft.stage} onClick={() => { update({ step: 0 }); setScreen("quiz"); }}>
             Let's go <ArrowRight className="h-4 w-4 ml-1" />
           </Button>
-          {!user && <p className="text-center text-[11px] text-muted-foreground">No sign-up needed to start. You'll sign in at the end to reveal your type.</p>}
+          {!user && <p className="text-center text-xs text-muted-foreground">No sign-up needed to start. You'll sign in at the end to reveal your type.</p>}
         </div>
       )}
 
       {(screen === "quiz" || screen === "teaser") && (
         <div className="space-y-1">
-          <div className="flex justify-between text-[11px] font-bold text-muted-foreground">
+          <div className="flex justify-between text-xs font-bold text-muted-foreground">
             <span>Level {level.level} of 3 · {level.title}</span><span>{progress}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} /></div>

@@ -29,13 +29,13 @@ export function PricePanel({ terms, cap, saved, onSave, onApply }: {
   const up = (q: Partial<PriceInputs>) => { const n = { ...p, ...q }; setP(n); onSave(n); };
   const num = (k: "monthly_revenue" | "growth_pct" | "raise", label: string) => (
     <div className="space-y-1">
-      <Label htmlFor={`price-${k}`} className="text-[11px] font-bold text-muted-foreground">{label}</Label>
+      <Label htmlFor={`price-${k}`} className="text-xs font-bold text-muted-foreground">{label}</Label>
       <Input id={`price-${k}`} type="number" min={0} value={input[k] ?? ""} onChange={(e) => up({ [k]: e.target.value === "" ? null : Number(e.target.value) })} />
     </div>
   );
   const pick = <T extends string>(k: keyof PriceInputs, opts: Array<[T, string]>, label: string, value: T) => (
     <div className="space-y-1">
-      <p className="text-[11px] font-bold text-muted-foreground">{label}</p>
+      <p className="text-xs font-bold text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-1.5">
         {opts.map(([id, l]) => (
           <button key={id} type="button" onClick={() => up({ [k]: id })} data-testid={`price-${String(k)}-${id}`}
@@ -75,19 +75,19 @@ export function PricePanel({ terms, cap, saved, onSave, onApply }: {
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="rounded-lg border p-3">
-              <p className="text-[11px] font-bold text-muted-foreground uppercase">Valuation range (post-money)</p>
+              <p className="text-xs font-bold text-muted-foreground uppercase">Valuation range (post-money)</p>
               <p className="text-lg font-black" data-testid="price-range">{money(r.postLow, currency)} – {money(r.postHigh, currency)}</p>
-              <p className="text-[11px] text-muted-foreground">Selling {pct(r.band.low, 0)}–{pct(r.band.high, 0)} for {money(input.raise, currency)}. {r.band.why}</p>
+              <p className="text-xs text-muted-foreground">Selling {pct(r.band.low, 0)}–{pct(r.band.high, 0)} for {money(input.raise, currency)}. {r.band.why}</p>
             </div>
             <div className="rounded-lg border p-3 text-sm space-y-0.5">
-              <p className="text-[11px] font-bold text-muted-foreground uppercase">Founders own</p>
+              <p className="text-xs font-bold text-muted-foreground uppercase">Founders own</p>
               <p>Today: <b>{pct(r.foundersNow, 0)}</b></p>
               <p>After this round: <b>{pct(r.foundersAfter[0], 0)}–{pct(r.foundersAfter[1], 0)}</b></p>
               <p>After a typical next round (~20%): <b>{pct(r.foundersAfterNext[0], 0)}–{pct(r.foundersAfterNext[1], 0)}</b></p>
             </div>
           </div>
           {r.warnings.map((w) => <p key={w} className="text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />{w}</p>)}
-          <p className="text-[11px] text-muted-foreground">How we got this: valuation = what you raise ÷ the share founders usually sell at your stage. It is a starting point for the conversation, not a market price — your traction, team and the investor decide the final number.</p>
+          <p className="text-xs text-muted-foreground">How we got this: valuation = what you raise ÷ the share founders usually sell at your stage. It is a starting point for the conversation, not a market price — your traction, team and the investor decide the final number.</p>
           <Button size="sm" onClick={() => onApply(r.terms)} data-testid="price-apply">Use these terms in my plan</Button>
           <div className="space-y-1">
             <p className="text-xs font-black">What to say</p>

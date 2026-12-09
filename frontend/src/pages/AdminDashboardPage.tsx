@@ -35,7 +35,7 @@ const STATUS_COLORS: Record<string, string> = {
 function StatusBadge({ label }: { label: string }) {
   return (
     <span className={cn(
-      "px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border",
+      "px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border",
       STATUS_COLORS[label] || "bg-muted text-muted-foreground border-border"
     )}>
       {label}
@@ -136,7 +136,7 @@ function EngineCard({ engine }: { engine: any }) {
             if (key === "steps" && Array.isArray(val)) {
               return (
                 <div key={key} className="space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Funnel Steps</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Funnel Steps</p>
                   {(val as any[]).map((step: any) => (
                     <div key={step.step}>
                       <div className="flex justify-between text-xs mb-1">
@@ -213,7 +213,7 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
             </p>
             <div className="flex flex-wrap gap-1 mt-2">
               {app.expertise_areas?.slice(0, 4).map((e: string) => (
-                <span key={e} className="px-2 py-0.5 rounded text-[10px] font-semibold bg-primary/10 text-primary">{e}</span>
+                <span key={e} className="px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary">{e}</span>
               ))}
             </div>
           </div>
@@ -353,13 +353,13 @@ function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void })
               <p className="font-bold text-base">{deal.company_name}</p>
               <StatusBadge label={deal.submission_status} />
               {deal.is_self_reported && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-600">Self-reported</span>
+                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-blue-500/10 text-blue-600">Self-reported</span>
               )}
               {deal.needs_review && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-orange-500/10 text-orange-600">Auto-flagged</span>
+                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-orange-500/10 text-orange-600">Auto-flagged</span>
               )}
               {deal.regulator_licensed && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600">Regulator-licensed</span>
+                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-600">Regulator-licensed</span>
               )}
             </div>
             <p className="text-sm text-muted-foreground">
@@ -608,7 +608,7 @@ function ErrorLogCard({ log, onAction }: { log: any; onAction: () => void }) {
               </button>
             )}
             {showDetail && log.detail && (
-              <pre className="mt-2 p-2 rounded-lg bg-muted/60 text-[11px] leading-relaxed overflow-x-auto max-h-48 whitespace-pre-wrap break-words">
+              <pre className="mt-2 p-2 rounded-lg bg-muted/60 text-xs leading-relaxed overflow-x-auto max-h-48 whitespace-pre-wrap break-words">
                 {log.detail}
               </pre>
             )}
@@ -656,7 +656,7 @@ function DataroomFunnelCard() {
             <div key={s.label}>
               <p className="text-xl font-bold">{s.value}</p>
               <p className="text-xs">{s.label}</p>
-              <p className="text-[11px] text-muted-foreground">{s.sub}</p>
+              <p className="text-xs text-muted-foreground">{s.sub}</p>
             </div>
           ))}
         </div>
@@ -991,7 +991,7 @@ export default function AdminDashboardPage() {
             Decision Engines
             {(criticalEngines + warningEngines) > 0 && (
               <span className={cn(
-                "h-5 w-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center",
+                "h-5 w-5 rounded-full text-white text-xs font-bold flex items-center justify-center",
                 criticalEngines > 0 ? "bg-red-500" : "bg-brand-500"
               )}>
                 {criticalEngines + warningEngines}
@@ -1001,7 +1001,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="advisors" id="advisors-tab" className="gap-2 relative">
             Advisor Applications
             {pendingApps.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">
                 {pendingApps.length}
               </span>
             )}
@@ -1009,7 +1009,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="investor-apps" id="investor-apps-tab" className="gap-2 relative">
             Investor Applications
             {pendingInvestorApps.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">
                 {pendingInvestorApps.length}
               </span>
             )}
@@ -1017,7 +1017,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="deal-verification" id="deal-verification-tab" className="gap-2 relative">
             Deal Verification
             {pendingDeals.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">
                 {pendingDeals.length}
               </span>
             )}
@@ -1026,7 +1026,7 @@ export default function AdminDashboardPage() {
             <AlertOctagon className="h-4 w-4" />
             Errors
             {unresolvedErrorLogs.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center">
                 {unresolvedErrorLogs.length}
               </span>
             )}
@@ -1746,7 +1746,7 @@ export default function AdminDashboardPage() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between">
                       <div>
-                        <span className="text-[10px] font-black uppercase tracking-wider bg-secondary/80 px-2 py-0.5 rounded mr-2">
+                        <span className="text-xs font-black uppercase tracking-wider bg-secondary/80 px-2 py-0.5 rounded mr-2">
                           {ev.category}
                         </span>
                         <h3 className="font-sans font-bold text-base mt-1 leading-tight">{ev.title}</h3>
@@ -1982,7 +1982,7 @@ function AdvisorMarketplacePanel() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-bold">${r.price_usd}</span>
-                <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full border",
                   r.status === "completed" ? "bg-green-100 text-green-700 border-green-200" :
                   r.status === "in_progress" ? "bg-purple-100 text-purple-700 border-purple-200" :
                   r.status === "declined" ? "bg-red-100 text-red-700 border-red-200" :

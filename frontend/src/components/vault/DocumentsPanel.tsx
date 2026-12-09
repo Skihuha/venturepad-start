@@ -149,7 +149,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
         <Button size="sm" variant="outline" onClick={() => setLinkOpen(true)}><Link2 className="h-4 w-4 mr-1.5" /> Add a link</Button>
         <Button size="sm" variant="outline" onClick={() => setGoogleOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> From Google</Button>
         <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> From Deck Master</Button>
-        <p className="text-[11px] text-muted-foreground basis-full sm:basis-auto sm:ml-auto">PDF works best: investors read it page by page and you see which pages they read.</p>
+        <p className="text-xs text-muted-foreground basis-full sm:basis-auto sm:ml-auto">PDF works best: investors read it page by page and you see which pages they read.</p>
       </div>
       <UploadJobs jobs={uploader.jobs} onClear={uploader.clear} />
 
@@ -187,9 +187,9 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
                     <p className="font-medium text-sm truncate max-w-full">{docTitle(d)}</p>
                     {d.is_featured && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />}
                     <RenderBadge doc={d} />
-                    {d.source === "deck_master" && <Badge variant="outline" className="text-[10px]">Deck Master</Badge>}
+                    {d.source === "deck_master" && <Badge variant="outline" className="text-xs">Deck Master</Badge>}
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{docMeta(d)}{d.render_error ? ` · ${d.render_error}` : ""}{d.ocr_status === "running" ? " · reading scanned pages…" : ""}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{docMeta(d)}{d.render_error ? ` · ${d.render_error}` : ""}{d.ocr_status === "running" ? " · reading scanned pages…" : ""}</p>
                 </div>
                 {working === d.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                 <Button size="sm" variant="outline" className="h-8 hidden sm:inline-flex" onClick={() => onShare(d)}><Share2 className="h-3.5 w-3.5 mr-1" /> Share</Button>
@@ -363,7 +363,7 @@ export function ImportDialog({ open, onClose, onImported }: { open: boolean; onC
                   <Presentation className="h-5 w-5 text-orange-400 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{d.original_filename || "Pitch deck"}</p>
-                    <p className="text-[11px] text-muted-foreground">{new Date(d.created_at).toLocaleDateString()}{d.slide_count ? ` · ${d.slide_count} slides` : ""}{d.score !== null ? ` · score ${Math.round(d.score)}` : ""}{d.imported ? " · already in vault" : ""}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(d.created_at).toLocaleDateString()}{d.slide_count ? ` · ${d.slide_count} slides` : ""}{d.score !== null ? ` · score ${Math.round(d.score)}` : ""}{d.imported ? " · already in vault" : ""}</p>
                   </div>
                   {busy === d.id && <Loader2 className="h-4 w-4 animate-spin" />}
                 </button>

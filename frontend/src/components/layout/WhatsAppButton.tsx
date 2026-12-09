@@ -37,7 +37,7 @@ export function WhatsAppButton() {
       {/* Tooltip */}
       {hovered && (
         <span
-          className="absolute pointer-events-none whitespace-nowrap text-[11px] font-semibold text-white px-2.5 py-1.5 rounded-lg"
+          className="absolute pointer-events-none whitespace-nowrap text-xs font-semibold text-white px-2.5 py-1.5 rounded-lg"
           style={{
             bottom:   "110%",
             left:     "50%",

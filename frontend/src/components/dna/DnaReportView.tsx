@@ -28,7 +28,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
     <div className="space-y-5" data-testid="dna-report">
       {/* The type */}
       <Card className="p-6 sm:p-8 text-center space-y-3 bg-gradient-to-br from-primary/10 via-card to-card border-primary/30">
-        <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Your Founder Type</p>
+        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Your Founder Type</p>
         <EmojiIcon emoji={t.emoji} fallback={Dna} className="h-16 w-16 mx-auto text-primary" />
         <h1 className="text-3xl sm:text-4xl font-black tracking-tight" data-testid="dna-type">{t.name}</h1>
         <p className="text-base font-semibold">{t.hype}</p>
@@ -44,7 +44,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-black">Your three dials</h2>
-          <div className="text-right"><div className="text-2xl font-black">{Math.round(r.readiness_score)}</div><div className="text-[10px] text-muted-foreground font-bold uppercase">Investor-ready</div></div>
+          <div className="text-right"><div className="text-2xl font-black">{Math.round(r.readiness_score)}</div><div className="text-xs text-muted-foreground font-bold uppercase">Investor-ready</div></div>
         </div>
         {DIALS.map((d) => {
           const v = dialPct(r.dials[d.key]);
@@ -57,7 +57,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
             </div>
           );
         })}
-        <p className="text-[11px] text-muted-foreground">Investor-ready reads how specific your answers were — names, numbers, dates — and whether they hang together.</p>
+        <p className="text-xs text-muted-foreground">Investor-ready reads how specific your answers were — names, numbers, dates — and whether they hang together.</p>
       </Card>
 
       {!r.ai && (
@@ -123,9 +123,9 @@ function Section({ title, icon, children }: { title: string; icon: React.ReactNo
 function ReceiptCard({ quote, means, fix, question, good }: { quote: string; means: string; fix?: string; question?: string; good?: boolean }) {
   return (
     <div className={cn("rounded-lg border-l-4 bg-secondary/30 p-3 text-sm space-y-1", good ? "border-l-emerald-500" : "border-l-amber-500")} data-testid="dna-receipt">
-      <p><span className="text-[10px] font-black uppercase text-muted-foreground">You said</span>{question && <span className="text-[10px] text-muted-foreground"> · {question}</span>}</p>
+      <p><span className="text-xs font-black uppercase text-muted-foreground">You said</span>{question && <span className="text-xs text-muted-foreground"> · {question}</span>}</p>
       <p className="font-semibold">“{quote}”</p>
-      <p><span className="text-[10px] font-black uppercase text-muted-foreground">What that means </span>{means}</p>
+      <p><span className="text-xs font-black uppercase text-muted-foreground">What that means </span>{means}</p>
       {fix && <p className="text-primary font-semibold">→ {fix}</p>}
     </div>
   );
@@ -187,7 +187,7 @@ export function LegacyReportView({ report: r, onRetake }: { report: Record<strin
   return (
     <div className="space-y-4" data-testid="dna-legacy">
       <Card className="p-6 text-center space-y-2">
-        <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Your earlier Founder DNA</p>
+        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Your earlier Founder DNA</p>
         <h1 className="text-3xl font-black">{String(r.archetype ?? "Founder")}</h1>
         {r.archetype_tag ? <p className="text-muted-foreground">{String(r.archetype_tag)}</p> : null}
       </Card>

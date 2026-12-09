@@ -134,12 +134,12 @@ function VelocityCard({ velocity }: { velocity: VelocityRow[] }) {
         <div className="flex items-end gap-2 h-32">
           {velocity.map((v) => (
             <div key={v.month} className="flex-1 flex flex-col items-center gap-1.5 group">
-              <span className="text-[10px] font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">{v.count}</span>
+              <span className="text-xs font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">{v.count}</span>
               <div
                 className="w-full rounded-t bg-primary/70 group-hover:bg-primary transition-all min-h-[4px]"
                 style={{ height: `${Math.max(4, (v.count / maxCount) * 100)}px` }}
               />
-              <span className="text-[9px] text-muted-foreground">{v.month.slice(5)}</span>
+              <span className="text-xs text-muted-foreground">{v.month.slice(5)}</span>
             </div>
           ))}
         </div>

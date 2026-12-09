@@ -28,7 +28,7 @@ export function PreflightView({ data }: { data: PreflightData }) {
         <div>
           <p className="font-semibold">{data.verdict || "Review complete"}</p>
           {data.recommendation && <p className="text-muted-foreground text-xs mt-0.5">{data.recommendation}</p>}
-          <p className="text-[10px] text-muted-foreground mt-1">{data.source === "deck_master" ? "From your Deck Master review of this deck" : "Quick AI read of the page text"}</p>
+          <p className="text-xs text-muted-foreground mt-1">{data.source === "deck_master" ? "From your Deck Master review of this deck" : "Quick AI read of the page text"}</p>
         </div>
       </div>
       {data.weakest.length > 0 && (
@@ -82,7 +82,7 @@ export function AuditView({ data }: { data: AuditData }) {
               <div className="flex items-center gap-2">
                 <AlertTriangle className={cn("h-4 w-4", c.severity === "high" ? "text-red-500" : "text-amber-500")} />
                 <p className="font-semibold capitalize">{c.metric}</p>
-                <Badge variant="outline" className="text-[9px] ml-auto">{c.severity}</Badge>
+                <Badge variant="outline" className="text-xs ml-auto">{c.severity}</Badge>
               </div>
               <ul className="mt-2 space-y-0.5 text-xs">
                 {c.statements.map((s, j) => (
@@ -162,7 +162,7 @@ export function ShadowView({ data, names = {} }: { data: ShadowData; names?: Doc
             style={{ height: `${Math.max(8, p.interest * 10)}%` }} />
         ))}
       </div>
-      <p className="text-[10px] text-muted-foreground -mt-2">Interest page by page (hover for the reaction)</p>
+      <p className="text-xs text-muted-foreground -mt-2">Interest page by page (hover for the reaction)</p>
       <List title="Questions they'll ask" items={data.overall.top_questions} icon={HelpCircle} tone="text-primary" />
       {data.overall.what_would_change_my_mind && (
         <p className="text-xs"><span className="font-semibold">What would change their mind: </span>{data.overall.what_would_change_my_mind}</p>
@@ -211,7 +211,7 @@ export function ChangesView({ data }: { data: ChangesData }) {
     <div className="space-y-2 text-sm">
       <p className="font-semibold">v{data.from_version} → v{data.to_version}: {data.headline}</p>
       <ul className="list-disc pl-5 text-xs space-y-0.5">{data.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>
-      {data.pushed_at && <p className="text-[11px] text-emerald-500">Sent to {data.pushed_count ?? 0} investor{data.pushed_count === 1 ? "" : "s"} on {new Date(data.pushed_at).toLocaleDateString()}</p>}
+      {data.pushed_at && <p className="text-xs text-emerald-500">Sent to {data.pushed_count ?? 0} investor{data.pushed_count === 1 ? "" : "s"} on {new Date(data.pushed_at).toLocaleDateString()}</p>}
     </div>
   );
 }

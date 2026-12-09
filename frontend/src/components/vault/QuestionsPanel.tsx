@@ -67,7 +67,7 @@ function QuestionCard({ q, share, docName, highlight, onDone }: { q: Question; s
   if (q.kind === "comment") {
     return (
       <Card className={cn("p-4 space-y-1", highlight && "border-primary/40")}>
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+        <p className="text-xs text-muted-foreground flex items-center gap-1">
           <MessageSquare className="h-3 w-3" /> Comment from {q.viewer_name || q.viewer_email || (share ? whoFor(share) : "your reviewer")} · {timeAgo(q.created_at)}
           {docName ? ` · ${docName}${q.page_no ? `, page ${q.page_no}` : ""}` : ""}
         </p>
@@ -93,28 +93,28 @@ function QuestionCard({ q, share, docName, highlight, onDone }: { q: Question; s
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium">{q.body}</p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {q.viewer_name || q.viewer_email || (share ? whoFor(share) : "Investor")} · {timeAgo(q.created_at)}
             {docName ? ` · ${docName}${q.page_no ? `, page ${q.page_no}` : ""}` : ""}
           </p>
         </div>
-        {q.status === "open" && <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-500">Needs answer</Badge>}
-        {q.status === "ai_answered" && <Badge variant="outline" className="text-[10px] gap-1"><CommentCheck className="h-3 w-3" /> AI answered</Badge>}
-        {q.status === "ai_draft" && <Badge variant="outline" className="text-[10px] gap-1 border-amber-500/40 text-amber-500"><CommentEdit className="h-3 w-3" /> AI draft: approve?</Badge>}
-        {q.revised_at && <Badge variant="outline" className="text-[10px]">Corrected</Badge>}
-        {q.status === "answered" && <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-3 w-3" /> Answered</Badge>}
+        {q.status === "open" && <Badge variant="outline" className="text-xs border-amber-500/40 text-amber-500">Needs answer</Badge>}
+        {q.status === "ai_answered" && <Badge variant="outline" className="text-xs gap-1"><CommentCheck className="h-3 w-3" /> AI answered</Badge>}
+        {q.status === "ai_draft" && <Badge variant="outline" className="text-xs gap-1 border-amber-500/40 text-amber-500"><CommentEdit className="h-3 w-3" /> AI draft: approve?</Badge>}
+        {q.revised_at && <Badge variant="outline" className="text-xs">Corrected</Badge>}
+        {q.status === "answered" && <Badge variant="outline" className="text-xs gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-3 w-3" /> Answered</Badge>}
       </div>
       {q.answer && !editing && (
         <div className="rounded-md bg-muted/50 p-2.5 text-sm space-y-1">
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1">{q.answer_source === "founder" ? <><User className="h-3 w-3" /> Your answer</> : <><CommentCheck className="h-3 w-3" /> Answer they saw</>}</p>
+          <p className="text-xs text-muted-foreground flex items-center gap-1">{q.answer_source === "founder" ? <><User className="h-3 w-3" /> Your answer</> : <><CommentCheck className="h-3 w-3" /> Answer they saw</>}</p>
           <p className="whitespace-pre-line">{q.answer}</p>
         </div>
       )}
       {q.status === "ai_draft" && !editing && (
         <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5 text-sm space-y-2">
-          <p className="text-[10px] text-muted-foreground flex items-center gap-1"><FileText className="h-3 w-3" /> Drafted from your documents. The investor sees nothing until you approve.</p>
+          <p className="text-xs text-muted-foreground flex items-center gap-1"><FileText className="h-3 w-3" /> Drafted from your documents. The investor sees nothing until you approve.</p>
           <p className="whitespace-pre-line">{q.draft_answer}</p>
-          {q.citations?.length > 0 && <p className="text-[10px] text-muted-foreground">Sources: {q.citations.map((c) => `${c.title ?? "document"} p.${c.page_no}`).join(", ")}</p>}
+          {q.citations?.length > 0 && <p className="text-xs text-muted-foreground">Sources: {q.citations.map((c) => `${c.title ?? "document"} p.${c.page_no}`).join(", ")}</p>}
           <div className="flex gap-2">
             <Button size="sm" onClick={approve} disabled={busy}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}Approve</Button>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil className="h-3 w-3 mr-1" /> Edit first</Button>

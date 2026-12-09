@@ -61,17 +61,17 @@ function ArticleCard({
 
       <div className="flex items-center gap-2 mb-2 flex-wrap">
         {article.category && article.category !== "general" && (
-          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">
             {article.category}
           </span>
         )}
         {article.is_native && (
-          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
             Advisor Post
           </span>
         )}
         {article.is_featured && (
-          <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-100 text-brand-700">
+          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-100 text-brand-700">
             Featured
           </span>
         )}
@@ -90,7 +90,7 @@ function ArticleCard({
       {article.tags?.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-3">
           {article.tags.slice(0, 3).map((tag: string) => (
-            <span key={tag} className="px-2 py-0.5 rounded text-[10px] bg-muted text-muted-foreground font-medium">
+            <span key={tag} className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground font-medium">
               #{tag}
             </span>
           ))}
@@ -98,7 +98,7 @@ function ArticleCard({
       )}
 
       <div className="pt-3 border-t flex items-center justify-between mt-auto">
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           {article.posted_by_name && (
             <span className="flex items-center gap-1">
               <User className="h-3 w-3" />
@@ -108,17 +108,17 @@ function ArticleCard({
         </div>
         <div className="flex items-center gap-3">
           {article.read_time_minutes && (
-            <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="h-3 w-3" /> {article.read_time_minutes}m
             </span>
           )}
-          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Eye className="h-3 w-3" /> {article.views_count ?? 0}
           </span>
           <button
             onClick={handleLike}
             className={cn(
-              "flex items-center gap-1 text-[11px] transition-colors",
+              "flex items-center gap-1 text-xs transition-colors",
               article.liked_by_me ? "text-red-500" : "text-muted-foreground hover:text-red-400"
             )}
           >
@@ -184,12 +184,12 @@ function ArticleReader({ article, onClose, onLike }: {
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {article.category && (
-                <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                   {article.category}
                 </span>
               )}
               {article.is_native && (
-                <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
                   Advisor Post
                 </span>
               )}

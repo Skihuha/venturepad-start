@@ -120,7 +120,7 @@ export function LayoutOnboarding({ onComplete }: LayoutOnboardingProps) {
                   <div className={cn("h-1 w-8 rounded-full transition-all", step === 1 ? "bg-accent" : "bg-white/20")} />
                   <div className={cn("h-1 w-8 rounded-full transition-all", step === 2 ? "bg-accent" : "bg-white/20")} />
                </div>
-               <p className="text-[10px] uppercase tracking-[0.2em] font-black text-accent">Step {step} of 2</p>
+               <p className="text-xs uppercase tracking-[0.2em] font-black text-accent">Step {step} of 2</p>
             </div>
           </div>
 

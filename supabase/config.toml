@@ -65,6 +65,9 @@ verify_jwt = false
 [functions.opportunity-reminders]
 verify_jwt = false
 
+[functions.founder-nudges]
+verify_jwt = false
+
 [functions.advisor-panel]
 verify_jwt = false
 

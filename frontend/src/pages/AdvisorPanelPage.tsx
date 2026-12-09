@@ -75,11 +75,11 @@ function BadgeChip({ badge }: { badge: { name: string; icon: string; color: stri
 }
 
 function JobBadge({ label }: { label: string }) {
-  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/10 text-brand-700 dark:text-brand-400"><Banknote className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />High Value</span>;
-  if (label === "Express") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-700 dark:text-red-400"><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</span>;
-  if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/10 text-orange-700 dark:text-orange-400"><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</span>;
-  if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-700 dark:text-red-400"><Flame className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Urgent</span>;
-  return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-muted text-muted-foreground">{label}</span>;
+  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-brand-500/10 text-brand-700 dark:text-brand-400"><Banknote className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />High Value</span>;
+  if (label === "Express") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/10 text-red-700 dark:text-red-400"><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</span>;
+  if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-orange-500/10 text-orange-700 dark:text-orange-400"><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</span>;
+  if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-700 dark:text-red-400"><Flame className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Urgent</span>;
+  return <span className="px-2 py-0.5 rounded text-xs font-bold bg-muted text-muted-foreground">{label}</span>;
 }
 
 function DeliverableCard({ d }: { d: any }) {
@@ -98,7 +98,7 @@ function DeliverableCard({ d }: { d: any }) {
       <div className="flex items-center gap-2">
         <IconComp className="h-4 w-4 text-primary shrink-0" />
         <p className="font-semibold text-sm flex-1 truncate">{d.title || "Deliverable"}</p>
-        <span className={cn("text-[10px] font-bold uppercase", statusColor)}>{d.status}</span>
+        <span className={cn("text-xs font-bold uppercase", statusColor)}>{d.status}</span>
       </div>
       {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
       {d.revision_notes && (
@@ -251,13 +251,13 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
           <h2 className="font-sans font-bold text-xl">{job.service_type || "Review Request"}</h2>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <span className={cn(
-              "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border",
+              "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border",
               STATUS_COLORS[job.status] || "bg-muted text-muted-foreground border-border"
             )}>
               {job.status?.replace(/_/g, " ")}
             </span>
             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
-              <span className="text-[10px] font-bold text-orange-600 bg-orange-100 dark:bg-orange-950/30 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-bold text-orange-600 bg-orange-100 dark:bg-orange-950/30 px-2 py-0.5 rounded-full">
                 {job.turnaround_tier === "express" ? <><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</> : <><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</>}
               </span>
             )}
@@ -341,7 +341,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
               <p className="font-semibold text-sm">Workspace Chat</p>
             </div>
             {job.unread_messages > 0 && (
-              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                 {job.unread_messages}
               </span>
             )}
@@ -365,7 +365,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
                     : "bg-muted border rounded-bl-sm"
                 )}>
                   {m.role !== "advisor" && (
-                    <p className="text-[10px] font-bold text-primary mb-1 uppercase tracking-wide">Founder</p>
+                    <p className="text-xs font-bold text-primary mb-1 uppercase tracking-wide">Founder</p>
                   )}
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.file_url && (
@@ -377,7 +377,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
                       <span className="text-xs font-medium truncate">View attachment</span>
                     </div>
                   )}
-                  <p className={cn("text-[10px] mt-1.5 opacity-60", m.role === "advisor" ? "text-right" : "text-left")}>
+                  <p className={cn("text-xs mt-1.5 opacity-60", m.role === "advisor" ? "text-right" : "text-left")}>
                     {m.timestamp || ""}
                   </p>
                 </div>
@@ -744,9 +744,9 @@ export default function AdvisorPanelPage() {
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <p className="font-semibold text-sm">{job.service_type}</p>
                     {job.badges?.map((b: string) => <JobBadge key={b} label={b} />)}
-                    {isOverdue && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-700">OVERDUE</span>}
+                    {isOverdue && <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-700">OVERDUE</span>}
                     {job.unread_messages > 0 && (
-                      <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                      <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                         {job.unread_messages}
                       </span>
                     )}
@@ -756,7 +756,7 @@ export default function AdvisorPanelPage() {
                 <div className="text-right shrink-0">
                   <p className="font-black text-base text-primary">${job.price_usd?.toFixed(0)}</p>
                   {job.deadline && (
-                    <p className={cn("text-[10px] font-semibold", isOverdue ? "text-red-600" : isUrgent ? "text-brand-600" : "text-muted-foreground")}>
+                    <p className={cn("text-xs font-semibold", isOverdue ? "text-red-600" : isUrgent ? "text-brand-600" : "text-muted-foreground")}>
                       {isOverdue ? `${Math.abs(job.days_until_deadline)}d overdue` : job.days_until_deadline === 0 ? "Due today" : `${job.days_until_deadline}d left`}
                     </p>
                   )}
@@ -773,7 +773,7 @@ export default function AdvisorPanelPage() {
                 </div>
               )}
               <div className="flex items-center justify-end mt-2">
-                <span className="text-[10px] text-primary font-semibold">Open Workspace →</span>
+                <span className="text-xs text-primary font-semibold">Open Workspace →</span>
               </div>
             </div>
           );
@@ -938,7 +938,7 @@ export default function AdvisorPanelPage() {
                 <TabsTrigger value="new" className="gap-1.5">
                   New
                   {(job_counts?.new ?? 0) > 0 && (
-                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                       {job_counts.new}
                     </span>
                   )}
@@ -1211,7 +1211,7 @@ function InsightsEditor() {
                 className="text-sm font-mono"
               />
               {form.body && (
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   ~{Math.max(1, Math.round(form.body.split(" ").length / 200))} min read · {form.body.split(" ").length} words
                 </p>
               )}
@@ -1259,7 +1259,7 @@ function InsightsEditor() {
             <div key={a.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-muted/20 hover:bg-muted/40 transition-colors">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold truncate">{a.title}</p>
-                <div className="flex items-center gap-3 text-[10px] text-muted-foreground mt-0.5">
+                <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
                   <span className="capitalize">{a.category}</span>
                   <span>{a.is_native ? "Native Post" : "Link"}</span>
                   <span className="flex items-center gap-0.5"><Eye className="h-3 w-3" />{a.views_count ?? 0}</span>
@@ -1454,7 +1454,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
               <span className="font-normal text-muted-foreground">(Loom, YouTube, Vimeo)</span>
             </Label>
             <Input value={form.video_intro_url} onChange={e => setForm({...form, video_intro_url: e.target.value})} placeholder="https://loom.com/share/..." className="h-9" />
-            <p className="text-[10px] text-muted-foreground">A 60–90s intro video is the #1 trust signal for founders browsing advisors.</p>
+            <p className="text-xs text-muted-foreground">A 60–90s intro video is the #1 trust signal for founders browsing advisors.</p>
           </div>
 
           <div className="space-y-1.5">

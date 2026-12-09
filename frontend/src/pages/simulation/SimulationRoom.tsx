@@ -101,7 +101,7 @@ function MeetingArc({ progress }: { progress: SimProgress }) {
               <Icon className={cn("h-3.5 w-3.5 shrink-0",
                 d.status === "covered" ? "text-emerald-500" : d.status === "gap" ? "text-orange-500" : active ? "text-primary" : "text-muted-foreground/40")} />
               <span className={cn("flex-1 truncate", active ? "font-bold text-foreground" : "text-muted-foreground")}>{d.label}</span>
-              <span className="text-[10px] text-muted-foreground tabular-nums" title="How much this weighs at your stage">{d.weight}%</span>
+              <span className="text-xs text-muted-foreground tabular-nums" title="How much this weighs at your stage">{d.weight}%</span>
             </div>
             <div className="h-1 bg-muted rounded-full overflow-hidden ml-5" title={d.score === null ? "Not assessed yet" : `Conviction ${d.score}/100`}>
               <div
@@ -113,7 +113,7 @@ function MeetingArc({ progress }: { progress: SimProgress }) {
           </div>
         );
       })}
-      <p className="text-[10px] text-muted-foreground pt-1">
+      <p className="text-xs text-muted-foreground pt-1">
         Question {Math.min(progress.questions_asked, progress.budget)} of about {progress.budget} · bars show how convinced the investor is
       </p>
     </div>
@@ -146,10 +146,10 @@ export default function SimulationRoom(p: SimulationRoomProps) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2">
               <h2 className="font-semibold text-xs sm:text-sm truncate">{panel.map((x) => x.name).join(" & ")}</h2>
-              {difficulty && <Badge variant="outline" className={cn("text-[9px] sm:text-xs px-1.5 py-0 shrink-0", difficulty.color)}>{difficulty.label}</Badge>}
-              <Badge variant="outline" className="text-[9px] sm:text-xs px-1.5 py-0 shrink-0 hidden sm:inline-flex">{coachMode ? "Coach mode" : "Real meeting"}</Badge>
+              {difficulty && <Badge variant="outline" className={cn("text-xs px-1.5 py-0 shrink-0", difficulty.color)}>{difficulty.label}</Badge>}
+              <Badge variant="outline" className="text-xs px-1.5 py-0 shrink-0 hidden sm:inline-flex">{coachMode ? "Coach mode" : "Real meeting"}</Badge>
             </div>
-            <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{[...new Set(panel.map((x) => x.firm).filter(Boolean))].join(" · ")}</p>
+            <p className="text-xs text-muted-foreground truncate">{[...new Set(panel.map((x) => x.firm).filter(Boolean))].join(" · ")}</p>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div className="hidden sm:flex items-center gap-1 text-xs font-mono font-semibold bg-muted px-2.5 py-1 rounded-full text-muted-foreground">
@@ -159,7 +159,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
               title={p.hearInvestor ? "Stop reading the investor aloud" : "Hear the investor"} aria-label={p.hearInvestor ? "Mute investor voice" : "Hear the investor"}>
               {p.hearInvestor ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
             </Button>
-            <Button variant="destructive" size="sm" className="h-7 sm:h-8 px-2 sm:px-3 text-[11px] sm:text-xs" onClick={p.onEnd} disabled={p.sending}>
+            <Button variant="destructive" size="sm" className="h-7 sm:h-8 px-2 sm:px-3 text-xs" onClick={p.onEnd} disabled={p.sending}>
               <span className="hidden sm:inline">End &amp; get&nbsp;</span>debrief
             </Button>
           </div>
@@ -167,7 +167,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
 
         {/* Mobile arc strip */}
         {progress && (
-          <div className="lg:hidden flex items-center gap-2 px-3 py-1.5 border-b text-[10px] text-muted-foreground overflow-x-auto">
+          <div className="lg:hidden flex items-center gap-2 px-3 py-1.5 border-b text-xs text-muted-foreground overflow-x-auto">
             <span className={cn("font-bold shrink-0", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</span>
             <span className="shrink-0">·</span>
             {progress.dims.filter((d) => d.weight > 0).map((d) => (
@@ -193,7 +193,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
             const name = isFounder ? "You" : m.speaker_name || panel[m.speaker ?? 0]?.name || lead.name;
             return (
               <div key={i} className={cn("flex gap-2.5 sm:gap-3", isFounder ? "flex-row-reverse" : "flex-row")}>
-                <div className={cn("h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-[11px] font-bold",
+                <div className={cn("h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold",
                   isFounder ? "bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200" : (m.speaker ?? 0) === 1 ? "bg-violet-600 text-white" : "bg-primary text-primary-foreground")}>
                   {isFounder ? "You" : initials(name)}
                 </div>
@@ -216,7 +216,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
           })}
           {p.sending && (
             <div className="flex gap-3">
-              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shrink-0 text-primary-foreground text-[11px] font-bold">{initials(lead.name)}</div>
+              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shrink-0 text-primary-foreground text-xs font-bold">{initials(lead.name)}</div>
               <div className="bg-card border shadow-sm rounded-[8px] rounded-tl-sm px-4 py-3 flex gap-1 items-center h-10" aria-label={`${waitingName} is thinking`}>
                 <span className="h-2 w-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:0ms]" />
                 <span className="h-2 w-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:150ms]" />
@@ -264,7 +264,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
               {p.sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2">
+          <p className="text-xs text-muted-foreground mt-2">
             {p.isRecording ? <span className="text-red-600 font-bold">Recording — tap the mic again when you're done</span>
               : coachMode ? "Coach mode: no clock, and a tip after each answer. Enter to send · Shift+Enter for a new line."
               : "Real meeting: answer before the clock runs out. Enter to send · Shift+Enter for a new line."}
@@ -298,7 +298,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
             </div>
           ))}
           {session.briefing?.read && (
-            <p className="text-[11px] text-muted-foreground mt-3 pt-3 border-t">
+            <p className="text-xs text-muted-foreground mt-3 pt-3 border-t">
               Read before the meeting: {session.briefing.used.length ? session.briefing.used.join(", ") : "your founder profile"}.
             </p>
           )}

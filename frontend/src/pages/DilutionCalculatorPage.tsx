@@ -142,7 +142,7 @@ export default function DilutionCalculatorPage() {
                 {stakeholders.map((s) => (
                   <div key={s.id} className="flex items-end gap-3 p-3 rounded-[8px] bg-secondary/20 border border-border/20 group">
                     <div className="flex-1 space-y-1.5">
-                      <Label className="text-[10px] uppercase font-bold text-muted-foreground">{s.name}</Label>
+                      <Label className="text-xs uppercase font-bold text-muted-foreground">{s.name}</Label>
                       <Input 
                         type="number"
                         className="h-10 font-bold bg-background"
@@ -174,7 +174,7 @@ export default function DilutionCalculatorPage() {
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Pre-Money Valuation</Label>
+                  <Label className="text-xs uppercase font-bold text-muted-foreground">Pre-Money Valuation</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
@@ -186,7 +186,7 @@ export default function DilutionCalculatorPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Investment Amount</Label>
+                  <Label className="text-xs uppercase font-bold text-muted-foreground">Investment Amount</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
@@ -213,11 +213,11 @@ export default function DilutionCalculatorPage() {
         <div className="lg:col-span-7 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="p-6 space-y-1 border-b-4 border-b-blue-500">
-               <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Post-Money Valuation</p>
+               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Post-Money Valuation</p>
                <h2 className="text-3xl font-black">${postMoneyValuation.toLocaleString()}</h2>
             </Card>
             <Card className="p-6 space-y-1 border-b-4 border-b-primary">
-               <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">New Investor Ownership</p>
+               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">New Investor Ownership</p>
                <h2 className="text-3xl font-black">{investmentDilution.toFixed(2)}%</h2>
             </Card>
           </div>

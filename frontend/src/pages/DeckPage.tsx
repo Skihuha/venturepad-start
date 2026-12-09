@@ -163,7 +163,7 @@ export default function DeckPage() {
             <div className="flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <h1 className="font-sans text-2xl font-black">{meta.label}</h1>
-                <span className={cn("text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border", meta.bg, meta.color, `border-${meta.color.split('-')[1]}-200`)}>AI Agent</span>
+                <span className={cn("text-xs font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border", meta.bg, meta.color, `border-${meta.color.split('-')[1]}-200`)}>AI Agent</span>
                 <HowToButton agentId="deck" size="sm" />
               </div>
               <p className={cn("text-sm font-bold", meta.color)}>{meta.tagline}</p>

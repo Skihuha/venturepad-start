@@ -131,7 +131,7 @@ function PagesTab({ doc }: { doc: VaultDoc }) {
           <div key={p.page_no} className="rounded-lg border border-border/60 overflow-hidden bg-card">
             <div className="relative bg-muted aspect-[16/10]">
               {thumbs[p.page_no] && <img src={thumbs[p.page_no]} alt={`Page ${p.page_no}`} className="w-full h-full object-contain" />}
-              <span className="absolute top-1 left-1 rounded bg-background/80 px-1 text-[10px]">{p.page_no}</span>
+              <span className="absolute top-1 left-1 rounded bg-background/80 px-1 text-xs">{p.page_no}</span>
             </div>
             <div className="p-1.5 flex items-center gap-1">
               {recording === p.page_no ? (
@@ -189,8 +189,8 @@ export function InsightShell({ loading, running, error, has, cta, onRun, when, c
     <div className="space-y-3 pt-2">
       <div className="flex items-center gap-2">
         <Button size="sm" onClick={onRun} disabled={running}>{running && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}{has ? "Run again" : cta}</Button>
-        {when && <span className="text-[11px] text-muted-foreground">Last run {new Date(when).toLocaleString()}</span>}
-        {running && <span className="text-[11px] text-muted-foreground">This takes 10–30 seconds…</span>}
+        {when && <span className="text-xs text-muted-foreground">Last run {new Date(when).toLocaleString()}</span>}
+        {running && <span className="text-xs text-muted-foreground">This takes 10–30 seconds…</span>}
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {children}
@@ -296,7 +296,7 @@ function VersionsTab({ doc, onChanged }: { doc: VaultDoc; onChanged: (d: VaultDo
             <Button size="sm" variant="secondary" onClick={push} disabled={pushing || (!pushNote.trim() && !(s.insight && s.insight.data.to_version === doc.version))}>
               {pushing ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Send className="h-3.5 w-3.5 mr-1.5" />} Email them
             </Button>
-            <p className="text-[10px] text-muted-foreground">Only goes to investors who left an email when opening. At most once every 12 hours.</p>
+            <p className="text-xs text-muted-foreground">Only goes to investors who left an email when opening. At most once every 12 hours.</p>
           </div>
         </InsightShell>
       )}

@@ -44,7 +44,7 @@ export function AppSearch({ founder }: { founder: boolean }) {
         data-testid="app-search"
       >
         <Search className="h-4 w-4" />
-        <kbd className="hidden lg:inline text-[10px] font-bold border border-border rounded px-1">/</kbd>
+        <kbd className="hidden lg:inline text-xs font-bold border border-border rounded px-1">/</kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput placeholder="Search tools and pages…" />

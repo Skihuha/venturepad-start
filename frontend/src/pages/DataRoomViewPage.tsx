@@ -253,7 +253,7 @@ function GateForm({ token, gates, onEnter, onFatal }: {
               <div>
                 <Label htmlFor="dr-email" className="flex items-center gap-1"><Mail className="h-3 w-3" /> Email address</Label>
                 <Input id="dr-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@fund.com" />
-                {gates.restricted && <p className="text-[11px] text-muted-foreground mt-1">Use the email address this link was sent to.</p>}
+                {gates.restricted && <p className="text-xs text-muted-foreground mt-1">Use the email address this link was sent to.</p>}
               </div>
             )}
             {gates.verify_email && !awaitingCode && (
@@ -261,7 +261,7 @@ function GateForm({ token, gates, onEnter, onFatal }: {
                 <Label htmlFor="dr-code">6-digit code</Label>
                 <Input id="dr-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
                   onChange={e => setCode(e.target.value.replace(/\D/g, ""))} placeholder="Check your inbox" />
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   We emailed a code to {codeSentTo}.{" "}
                   <button type="button" className="underline" onClick={() => setCodeSentTo(null)}>Send a new one</button>
                 </p>
@@ -294,7 +294,7 @@ function GateForm({ token, gates, onEnter, onFatal }: {
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : awaitingCode ? <Mail className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
             {awaitingCode ? "Email me a code" : gates.requires_nda ? "Agree & open" : "Open"}
           </Button>
-          <p className="text-[10px] text-center text-muted-foreground leading-relaxed">
+          <p className="text-xs text-center text-muted-foreground leading-relaxed">
             The founder can see which pages you view and for how long{needsEmail ? ", and your email" : ""}. Nobody else can.{" "}
             <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a>
           </p>
@@ -390,7 +390,7 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
           </Button>
         )}
         {room.nda_accepted && (
-          <Badge variant="outline" className="text-[10px] border-purple-500/40 text-purple-400 gap-1 hidden md:inline-flex">
+          <Badge variant="outline" className="text-xs border-purple-500/40 text-purple-400 gap-1 hidden md:inline-flex">
             <CheckCircle2 className="h-2.5 w-2.5" /> NDA Signed
           </Badge>
         )}
@@ -529,13 +529,13 @@ function FileCard({ file, onOpen }: { file: RoomFile; onOpen: () => void }) {
         <div className="flex items-center gap-2">
           <p className="font-medium text-sm truncate">{file.display_name || file.filename}</p>
           {file.is_featured && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500 flex-shrink-0" />}
-          {file.version > 1 && <Badge variant="outline" className="text-[9px] px-1 py-0">v{file.version}</Badge>}
+          {file.version > 1 && <Badge variant="outline" className="text-xs px-1 py-0">v{file.version}</Badge>}
         </div>
         {file.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{file.description}</p>}
-        <p className="text-[10px] text-muted-foreground/60 mt-1">
+        <p className="text-xs text-muted-foreground/60 mt-1">
           {fileMeta(file)}{file.updated_at ? ` · updated ${new Date(file.updated_at).toLocaleDateString()}` : ""}
         </p>
-        {file.preparing && <p className="text-[11px] text-amber-600 mt-1 flex items-center gap-1"><Hourglass className="h-3 w-3" /> The founder is still preparing this one. Check back shortly.</p>}
+        {file.preparing && <p className="text-xs text-amber-600 mt-1 flex items-center gap-1"><Hourglass className="h-3 w-3" /> The founder is still preparing this one. Check back shortly.</p>}
       </div>
       <Eye className="h-4 w-4 text-muted-foreground/40 group-hover:text-primary/60 transition-colors flex-shrink-0 mt-0.5" />
     </button>
@@ -548,16 +548,16 @@ function Updates({ updates }: { updates: RoomUpdate[] }) {
       {updates.map((u) => (
         <Card key={u.id} className="p-5 space-y-3">
           <div>
-            <p className="text-[11px] text-muted-foreground">{new Date(u.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</p>
+            <p className="text-xs text-muted-foreground">{new Date(u.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</p>
             <h3 className="text-lg font-bold">{u.title}</h3>
           </div>
           {u.kpis && u.kpis.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {u.kpis.map((k, i) => (
                 <div key={i} className="rounded-lg bg-muted/50 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{k.label}</p>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground truncate">{k.label}</p>
                   <p className="text-base font-bold tabular-nums">{k.value}</p>
-                  {k.change && <p className="text-[11px] text-emerald-500">{k.change}</p>}
+                  {k.change && <p className="text-xs text-emerald-500">{k.change}</p>}
                 </div>
               ))}
             </div>
@@ -605,7 +605,7 @@ function SearchBox({ who, onJump }: { who: { token: string; vt: string }; onJump
             <button key={i} onMouseDown={(e) => e.preventDefault()} onClick={() => { onJump(h.file_id, h.page_no); setOpen(false); }}
               className="w-full text-left px-3 py-2 hover:bg-muted/60 border-b border-border/40 last:border-0">
               <p className="text-xs font-medium truncate">{h.title} <span className="text-muted-foreground font-normal">· p.{h.page_no}</span></p>
-              <p className="text-[11px] text-muted-foreground line-clamp-2">{h.snippet}</p>
+              <p className="text-xs text-muted-foreground line-clamp-2">{h.snippet}</p>
             </button>
           ))}
         </div>

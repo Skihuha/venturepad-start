@@ -80,7 +80,7 @@ export function RoomsPanel({ rooms, setRooms, docs, setDocs, onShare, openRoomId
               <div className="flex items-center gap-2">
                 <div className="h-3 w-3 rounded-full shrink-0" style={{ background: r.branding?.accent || "hsl(var(--primary))" }} />
                 <p className="font-semibold truncate">{r.name}</p>
-                <Badge variant="outline" className="text-[10px] ml-auto">{ROOM_STAGES.find((s) => s.id === r.stage)?.label}</Badge>
+                <Badge variant="outline" className="text-xs ml-auto">{ROOM_STAGES.find((s) => s.id === r.stage)?.label}</Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-1">Created {fmtDate(r.created_at)}</p>
             </button>
@@ -215,9 +215,9 @@ function Contents({ room, items, docs, setDocs, reload }: {
                 <div key={c.key} className={cn("flex items-center gap-3 rounded-lg border p-2.5", d ? "border-border/60" : "border-dashed border-border")}>
                   {d ? <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> : <Circle className={cn("h-4 w-4 shrink-0", c.critical ? "text-amber-500" : "text-muted-foreground/50")} />}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm">{c.label}{c.critical && !d && <span className="text-[10px] text-amber-500 ml-1.5">expected</span>}</p>
-                    {d ? <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1"><DocIcon doc={d} className="h-3 w-3" /> {docTitle(d)}</p>
-                      : <p className="text-[11px] text-muted-foreground">{c.why}</p>}
+                    <p className="text-sm">{c.label}{c.critical && !d && <span className="text-xs text-amber-500 ml-1.5">expected</span>}</p>
+                    {d ? <p className="text-xs text-muted-foreground truncate flex items-center gap-1"><DocIcon doc={d} className="h-3 w-3" /> {docTitle(d)}</p>
+                      : <p className="text-xs text-muted-foreground">{c.why}</p>}
                   </div>
                   {d ? (
                     <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => detach(d.id)} aria-label="Remove from room"><X className="h-3.5 w-3.5" /></Button>
@@ -358,7 +358,7 @@ function Updates({ room }: { room: Room }) {
           <Button size="sm" variant="ghost" onClick={() => save(false)} disabled={!!busy || !draft.title.trim()}>Save draft</Button>
           <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
         </div>
-        <p className="text-[10px] text-muted-foreground">Emails go only to investors who left an email when opening this room.</p>
+        <p className="text-xs text-muted-foreground">Emails go only to investors who left an email when opening this room.</p>
       </Card>
     );
   }
@@ -375,7 +375,7 @@ function Updates({ room }: { room: Room }) {
           <div key={u.id} className="flex items-center gap-3 rounded-lg border border-border/60 p-3">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{u.title}</p>
-              <p className="text-[11px] text-muted-foreground">{u.published_at ? `Published ${fmtDate(u.published_at)}` : "Draft"}{u.emailed_at ? " · emailed" : ""}</p>
+              <p className="text-xs text-muted-foreground">{u.published_at ? `Published ${fmtDate(u.published_at)}` : "Draft"}{u.emailed_at ? " · emailed" : ""}</p>
             </div>
             {!u.published_at && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDraft({ id: u.id, title: u.title, body: u.body, kpis: u.kpis?.length ? u.kpis : blankKpis() })}>Edit</Button>}
             <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => del(u)}><Trash2 className="h-3.5 w-3.5" /></Button>

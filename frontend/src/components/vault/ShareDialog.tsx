@@ -191,7 +191,7 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
                     <button key={k} type="button" onClick={() => choose(k)}
                       className={cn("rounded-lg border p-2.5 text-left transition-colors", preset === k ? "border-primary bg-primary/5" : "border-border/60 hover:border-primary/30")}>
                       <p className="text-sm font-semibold flex items-center gap-1.5"><P.icon className="h-3.5 w-3.5 text-primary" /> {P.label}</p>
-                      <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">{P.hint}</p>
+                      <p className="text-xs text-muted-foreground leading-snug mt-0.5">{P.hint}</p>
                     </button>
                   );
                 })}

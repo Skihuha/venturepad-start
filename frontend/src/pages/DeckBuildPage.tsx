@@ -218,7 +218,7 @@ function ProviderSelector({ value, onChange, options }: {
 }) {
   return (
     <div className="flex items-center gap-2 flex-wrap bg-background border rounded-full px-1.5 py-1.5 shadow-sm">
-      <span className="text-[10px] uppercase font-bold tracking-widest text-muted-foreground ml-2 mr-1">Engine</span>
+      <span className="text-xs uppercase font-bold tracking-widest text-muted-foreground ml-2 mr-1">Engine</span>
       {options.map((opt) => (
         <button
           key={opt.id}
@@ -569,7 +569,7 @@ export default function DeckBuildPage() {
                 }`}
               >
                 {t.badge && (
-                  <span className="absolute top-3 right-3 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                  <span className="absolute top-3 right-3 text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                     {t.badge}
                   </span>
                 )}
@@ -587,12 +587,12 @@ export default function DeckBuildPage() {
                 {/* Slide structure preview */}
                 <div className="flex flex-wrap gap-1 mb-3">
                   {t.structure.slice(0, 5).map((s) => (
-                    <span key={s} className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    <span key={s} className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
                       {s}
                     </span>
                   ))}
                   {t.structure.length > 5 && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
                       +{t.structure.length - 5} more
                     </span>
                   )}
@@ -601,7 +601,7 @@ export default function DeckBuildPage() {
                 {/* Best for */}
                 <div className="flex flex-wrap gap-1">
                   {t.bestFor.map((b) => (
-                    <span key={b} className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${t.accent}`}>
+                    <span key={b} className={`text-xs px-2 py-0.5 rounded-full border font-medium ${t.accent}`}>
                       {b}
                     </span>
                   ))}
@@ -663,7 +663,7 @@ export default function DeckBuildPage() {
             </div>
             <div className="flex-1">
               <h3 className="text-sm font-bold leading-tight">Extracting from Founder Vault</h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5">The Architect will automatically incorporate your latest metrics and Founder Persona from the Vault.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">The Architect will automatically incorporate your latest metrics and Founder Persona from the Vault.</p>
             </div>
             <Button 
               variant="outline" 
@@ -983,13 +983,13 @@ export default function DeckBuildPage() {
                 href="https://github.com/presenton/presenton"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[10px] text-muted-foreground hover:text-primary underline whitespace-nowrap"
+                className="text-xs text-muted-foreground hover:text-primary underline whitespace-nowrap"
               >
                 Presenton docs
               </a>
             ) : (
               <span
-                className="text-[10px] text-muted-foreground max-w-[140px] leading-tight"
+                className="text-xs text-muted-foreground max-w-[140px] leading-tight"
                 title="Set PRESENTON_BASE_URL in backend .env and run Presenton (Docker) to enable designed exports."
               >
                 Presenton off
@@ -1030,9 +1030,9 @@ export default function DeckBuildPage() {
                 <p className={`text-xs font-medium truncate ${i === currentSlideIdx ? "text-foreground" : "text-muted-foreground"}`}>
                   {s.title || `Slide ${s.slide_number}`}
                 </p>
-                <p className="text-[10px] text-muted-foreground/60 mt-0.5 capitalize">{s.slide_type || ""}</p>
+                <p className="text-xs text-muted-foreground/60 mt-0.5 capitalize">{s.slide_type || ""}</p>
               </div>
-              <span className="text-[10px] text-muted-foreground/40 shrink-0">{s.slide_number}</span>
+              <span className="text-xs text-muted-foreground/40 shrink-0">{s.slide_number}</span>
             </button>
           ))}
         </div>
@@ -1054,7 +1054,7 @@ export default function DeckBuildPage() {
                         Slide {slide.slide_number} / {slides.length}
                       </span>
                       {slide.slide_type && (
-                        <Badge variant="secondary" className="text-[10px] capitalize">{slide.slide_type}</Badge>
+                        <Badge variant="secondary" className="text-xs capitalize">{slide.slide_type}</Badge>
                       )}
                     </div>
                     <StatusIcon status={slide.status} />

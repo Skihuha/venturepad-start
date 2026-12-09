@@ -29,7 +29,7 @@ export function HowToButton({ agentId, className, size = "md" }: HowToButtonProp
         "inline-flex items-center gap-2 font-bold border border-dashed rounded-[8px] transition-all",
         "border-primary/30 text-primary/70 hover:text-primary hover:border-primary hover:bg-primary/5",
         size === "sm"
-          ? "text-[11px] px-3 py-1.5"
+          ? "text-xs px-3 py-1.5"
           : "text-xs px-4 py-2",
         className
       )}

@@ -78,7 +78,7 @@ export function AfricaTileMap({ data, names, metricLabel, formatValue = (v) => S
                   backgroundColor: b >= 0 ? `hsl(var(--primary) / ${STEPS[b]})` : undefined,
                 }}
                 className={cn(
-                  "aspect-square rounded-[4px] text-[9px] sm:text-[10px] font-semibold flex items-center justify-center transition-shadow outline-none",
+                  "aspect-square rounded-[4px] text-xs font-semibold flex items-center justify-center transition-shadow outline-none",
                   b < 0 && "bg-muted text-muted-foreground",
                   b >= 0 && (b >= 3 ? "text-primary-foreground" : "text-foreground"),
                   (selected === iso || hover === iso) && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
@@ -113,7 +113,7 @@ export function AfricaTileMap({ data, names, metricLabel, formatValue = (v) => S
       </div>
 
       {/* Legend */}
-      <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-[3px] bg-muted inline-block" /> none</span>
         <span>fewer</span>
         {STEPS.map((o) => (
@@ -147,7 +147,7 @@ export function AfricaTileMap({ data, names, metricLabel, formatValue = (v) => S
         </table>
       )}
       {outside.length > 0 && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Outside Africa: {outside.map(([iso, d]) => `${names[iso] ?? iso} (${formatValue(d.value)})`).join(", ")}
         </p>
       )}

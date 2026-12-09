@@ -71,7 +71,7 @@ export default function ObjectionPracticeDesk() {
           {/* Input Panel */}
           <div className="lg:col-span-5 space-y-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">
                 Investor Objection / Pushback
               </label>
               <Textarea
@@ -125,7 +125,7 @@ export default function ObjectionPracticeDesk() {
                     </div>
                   </div>
                   <h3 className="font-bold text-sm mb-0.5">Analyzing Objection Thesis</h3>
-                  <p className="text-[11px] text-muted-foreground max-w-xs leading-normal">
+                  <p className="text-xs text-muted-foreground max-w-xs leading-normal">
                     Consulting Founder DNA, financial vault state, and historical benchmark objection reframes...
                   </p>
                 </motion.div>
@@ -208,7 +208,7 @@ export default function ObjectionPracticeDesk() {
                 <div className="h-[270px] border border-dashed rounded-[8px] flex flex-col items-center justify-center text-center p-6 bg-secondary/5 border-border/40">
                   <Target className="h-6 w-6 text-muted-foreground/30 mb-2" />
                   <h3 className="font-bold text-xs mb-0.5">Waiting for Objection Input</h3>
-                  <p className="text-[11px] text-muted-foreground max-w-[200px] leading-normal">
+                  <p className="text-xs text-muted-foreground max-w-[200px] leading-normal">
                     Enter any pushback or query on the left to see real-time reframing strategies.
                   </p>
                 </div>

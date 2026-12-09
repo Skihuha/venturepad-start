@@ -85,7 +85,7 @@ export function SheetViewer({ who, file, tracker, mark }: {
           <tbody>
             {rows.slice(0, limit).map((r, ri) => (
               <tr key={ri} className={ri === 0 ? "bg-muted/60 font-semibold sticky top-0" : "hover:bg-muted/30"}>
-                <td className="sticky left-0 bg-muted/60 border border-border/40 px-2 py-1 text-[10px] text-muted-foreground tabular-nums">{ri + 1}</td>
+                <td className="sticky left-0 bg-muted/60 border border-border/40 px-2 py-1 text-xs text-muted-foreground tabular-nums">{ri + 1}</td>
                 {Array.from({ length: cols }, (_, ci) => {
                   const v = r[ci];
                   const num = typeof v === "number";
@@ -107,7 +107,7 @@ export function SheetViewer({ who, file, tracker, mark }: {
             Show {Math.min(SHOW_ROWS, rows.length - limit)} more rows
           </button>
         )}
-        {sheet?.truncated && <p className="m-3 text-[11px] text-muted-foreground">Only the first {rows.length} rows are shown here.</p>}
+        {sheet?.truncated && <p className="m-3 text-xs text-muted-foreground">Only the first {rows.length} rows are shown here.</p>}
         <Watermark mark={mark} dense />
       </div>
       <div className="shrink-0 border-t border-border/50 bg-muted/30 px-3 py-2 text-xs">
@@ -129,7 +129,7 @@ export function SheetViewer({ who, file, tracker, mark }: {
                 {conversions.map((c) => <span key={c.cur} className="tabular-nums">{fmt(c.value, c.cur)}</span>)}
               </div>
             )}
-            {fxNote && <p className="text-[10px] text-muted-foreground">{fxNote}. Indicative only.</p>}
+            {fxNote && <p className="text-xs text-muted-foreground">{fxNote}. Indicative only.</p>}
           </div>
         )}
       </div>

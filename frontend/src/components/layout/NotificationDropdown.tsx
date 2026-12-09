@@ -8,10 +8,15 @@ import {
 import { useNotificationStore } from "@/stores/notification-store";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { safeReturnPath } from "@/lib/return-to";
 
 export function NotificationDropdown() {
   const { notifications, unreadCount, markAsRead, markAllRead } =
     useNotificationStore();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
 
   const handleMarkAsRead = (id: string) => {
     markAsRead(id);
@@ -27,12 +32,12 @@ export function NotificationDropdown() {
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative h-10 w-10" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}>
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-destructive text-destructive-foreground text-[10px] flex items-center justify-center font-medium">
+            <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center font-medium">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
@@ -57,11 +62,16 @@ export function NotificationDropdown() {
             </div>
           ) : (
             notifications.map((n) => (
-              <div
+              <button
+                type="button"
                 key={n.id}
-                onClick={() => !n.read && handleMarkAsRead(n.id)}
+                onClick={() => {
+                  if (!n.read) handleMarkAsRead(n.id);
+                  const to = safeReturnPath(n.action_url);
+                  if (to) { setOpen(false); navigate(to); }
+                }}
                 className={cn(
-                  "p-3 border-b border-border cursor-pointer transition-colors hover:bg-muted/50",
+                  "block w-full text-left p-3 border-b border-border cursor-pointer transition-colors hover:bg-muted/50",
                   !n.read && "bg-primary/5"
                 )}
               >
@@ -69,7 +79,8 @@ export function NotificationDropdown() {
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {n.message}
                 </p>
-              </div>
+                {safeReturnPath(n.action_url) && <p className="text-xs text-accent font-semibold mt-1">Open →</p>}
+              </button>
             ))
           )}
         </div>

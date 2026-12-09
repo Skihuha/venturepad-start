@@ -158,7 +158,7 @@ function PackageChip() {
   const sum = packageSummary(data);
   return (
     <Link to="/credits" data-testid="package-chip" title={sum.long}
-      className={cn("h-9 px-2.5 rounded-[8px] flex items-center gap-1.5 border text-[11px] font-bold max-w-[150px] sm:max-w-[240px] shrink-0 transition-colors",
+      className={cn("h-9 px-2.5 rounded-[8px] flex items-center gap-1.5 border text-xs font-bold max-w-[150px] sm:max-w-[240px] shrink-0 transition-colors",
         sum.active ? "border-accent/30 bg-accent/10 text-accent hover:bg-accent/15" : "border-border bg-secondary/30 text-muted-foreground hover:text-foreground")}>
       <Coins className="h-3.5 w-3.5 shrink-0" />
       <span className="truncate sm:hidden">{sum.short}</span>
@@ -211,7 +211,7 @@ function AgentsDropdown({
         >
           <LayoutDashboard className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
           <span className={cn("font-semibold leading-none tracking-wide",
-            isSidebar ? "text-sm flex-1" : "text-[8px] sm:text-[9px]"
+            isSidebar ? "text-sm flex-1" : "text-xs"
           )}>
             Agents
           </span>
@@ -223,7 +223,7 @@ function AgentsDropdown({
         align={isSidebar ? "start" : "center"} 
         className="w-56 p-2 rounded-[8px] bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
       >
-        <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2 py-1">
+        <DropdownMenuLabel className="text-xs font-black uppercase tracking-widest text-muted-foreground px-2 py-1">
           Specialized Agents
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border/10" />
@@ -238,7 +238,7 @@ function AgentsDropdown({
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-bold text-foreground">{agent.label}</span>
-                <span className="text-[10px] text-muted-foreground leading-none">{agent.description}</span>
+                <span className="text-xs text-muted-foreground leading-none">{agent.description}</span>
               </div>
             </Link>
           </DropdownMenuItem>
@@ -291,7 +291,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
         >
           <Wrench className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
           <span className={cn("font-semibold leading-none tracking-wide",
-            isSidebar ? "text-sm flex-1" : "text-[8px] sm:text-[9px]"
+            isSidebar ? "text-sm flex-1" : "text-xs"
           )}>
             Toolbox
           </span>
@@ -303,7 +303,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
         align={isSidebar ? "start" : "center"}
         className="w-60 p-2 rounded-[8px] bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
       >
-        <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2 py-1">
+        <DropdownMenuLabel className="text-xs font-black uppercase tracking-widest text-muted-foreground px-2 py-1">
           Founder Toolbox
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border/10" />
@@ -318,7 +318,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-bold text-foreground">{item.label}</span>
-                <span className="text-[10px] text-muted-foreground leading-none">{item.description}</span>
+                <span className="text-xs text-muted-foreground leading-none">{item.description}</span>
               </div>
             </Link>
           </DropdownMenuItem>
@@ -474,7 +474,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           } : {}}
         >
           <Icon className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none tracking-wide", isSidebar ? "text-sm" : "text-[8px] sm:text-[9px]")}>
+          <span className={cn("font-semibold leading-none tracking-wide", isSidebar ? "text-sm" : "text-xs")}>
             {item.label}
           </span>
         </Link>
@@ -518,7 +518,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <SidebarSeparator className="mx-4 opacity-10" />
               <SidebarContent className="px-3 py-4">
                 <SidebarGroup>
-                  <SidebarGroupLabel className="px-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-2">
+                  <SidebarGroupLabel className="px-4 text-xs font-black uppercase tracking-widest text-muted-foreground/60 mb-2">
                     Venture Console
                   </SidebarGroupLabel>
                   <SidebarGroupContent className="space-y-0.5">
@@ -549,7 +549,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       </div>
                       <div className="flex flex-col text-left min-w-0">
                         <span className="text-sm font-bold truncate max-w-[120px]">{user?.full_name}</span>
-                        <span className="text-[10px] text-muted-foreground">Sign Out</span>
+                        <span className="text-xs text-muted-foreground">Sign Out</span>
                       </div>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -587,7 +587,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     aria-label="Explore the VenturePrep network"
                   >
                     <Network className="h-3.5 w-3.5 shrink-0" />
-                    <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">Network</span>
+                    <span className="text-xs font-black uppercase tracking-wider hidden sm:block">Network</span>
                   </button>
                 )}
 
@@ -598,7 +598,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   title="Replay platform walkthrough"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
+                  <span className="text-xs font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
                 </button>
 
                 {/* Theme toggle: dark, light, match phone */}
@@ -611,7 +611,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     : themePref === "dark" ? <Moon className="h-3.5 w-3.5" />
                     : <Smartphone className="h-3.5 w-3.5" />
                   }
-                  <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">{THEME_LABELS[themePref]}</span>
+                  <span className="text-xs font-black uppercase tracking-wider hidden sm:block">{THEME_LABELS[themePref]}</span>
                 </button>
 
                 <AppSearch founder={user?.role === "founder"} />
@@ -663,7 +663,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     }}
                   >
                     <ChevronUp className="h-4 w-4 text-primary mr-1.5 animate-pulse" />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Show Navigation</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Show Navigation</span>
                   </button>
                 ) : (
                   <nav
@@ -692,7 +692,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       title="Collapse Navigation"
                     >
                       <ChevronDown className="h-[18px] w-[18px] text-red-500/70 group-hover:text-red-500 transition-colors" />
-                      <span className="text-[8px] sm:text-[9px] font-semibold leading-none tracking-wide text-red-500/70 group-hover:text-red-500 transition-colors">
+                      <span className="text-xs font-semibold leading-none tracking-wide text-red-500/70 group-hover:text-red-500 transition-colors">
                         Hide
                       </span>
                     </button>

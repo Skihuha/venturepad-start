@@ -112,7 +112,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-sans text-xl sm:text-2xl font-black">Financial Workbench</h1>
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-500">8 Calculators</span>
+                <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-500">8 Calculators</span>
                 <HowToButton agentId="toolbox" size="sm" />
               </div>
               <p className="text-xs sm:text-sm font-semibold mt-0.5 text-brand-600 dark:text-brand-400">

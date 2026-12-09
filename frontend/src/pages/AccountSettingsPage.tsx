@@ -15,6 +15,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { PillNavPreview, SidebarNavPreview } from "@/components/onboarding/LayoutOnboarding";
 import { cn } from "@/lib/utils";
 import { InvestorVisibilityCard } from "@/components/settings/InvestorVisibilityCard";
+import { NudgesSwitch } from "@/components/settings/NudgesSwitch";
 
 interface NotificationPrefs {
   email_deck_analysis: boolean;
@@ -229,6 +230,8 @@ export default function AccountSettingsPage() {
 
         <TabsContent value="notifications" className="mt-6">
           <Card className="p-6 space-y-4">
+            <NudgesSwitch />
+            <Separator />
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-medium text-sm">Deck analysis complete</p>

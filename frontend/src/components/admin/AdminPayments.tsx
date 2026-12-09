@@ -74,7 +74,7 @@ export function AdminPayments() {
           <Card key={t} className="p-4">
             <p className="text-xs text-muted-foreground">{t}</p>
             <p className="text-xl font-bold mt-1">{v}</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">{s}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{s}</p>
           </Card>
         ))}
       </div>
@@ -93,7 +93,7 @@ export function AdminPayments() {
                 {advisor.map((r) => (
                   <tr key={r.id} className="border-t align-middle">
                     <td className="py-2 pr-3 whitespace-nowrap">{new Date(r.paid_at ?? r.created_at).toLocaleDateString()}</td>
-                    <td className="pr-3">{(r.advisor_id && data?.names[r.advisor_id]) || "—"}<div className="text-[10px] text-muted-foreground">{r.reference}</div></td>
+                    <td className="pr-3">{(r.advisor_id && data?.names[r.advisor_id]) || "—"}<div className="text-xs text-muted-foreground">{r.reference}</div></td>
                     <td className="pr-3 text-right">{KES(r.amount_kes)}</td>
                     <td className="pr-3">
                       <select className="bg-transparent border rounded px-1 py-0.5 text-xs" value={r.source ?? "marketplace"} disabled={busy === r.id || r.payout_status === "paid"}

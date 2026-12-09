@@ -79,14 +79,14 @@ export function QaPanel({ who, aiEnabled, questions = true, comments = false, co
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(e); }}
         />
         {context && (
-          <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
             <input type="checkbox" checked={useCtx} onChange={(e) => setUseCtx(e.target.checked)} />
             About <span className="font-medium text-foreground truncate">{context.title}{context.page_no ? `, page ${context.page_no}` : ""}</span>
           </label>
         )}
         {error && <p className="text-xs text-destructive">{error}</p>}
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[10px] text-muted-foreground leading-tight">
+          <p className="text-xs text-muted-foreground leading-tight">
             {mode === "comment" ? "Comments go privately to the founder." : aiEnabled ? "You may get an instant answer drawn from these documents; the founder sees every question." : "The founder will answer here."}
           </p>
           <Button type="submit" size="sm" disabled={busy || text.trim().length < 3}>
@@ -105,7 +105,7 @@ export function QaPanel({ who, aiEnabled, questions = true, comments = false, co
             return (
               <div key={q.id} className="rounded-lg border border-border/60 p-3 space-y-1 text-sm">
                 <p className="whitespace-pre-line">{q.body}</p>
-                <p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Lock className="h-3 w-3" /> Comment, sent privately to the founder</p>
+                <p className="flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" /> Comment, sent privately to the founder</p>
               </div>
             );
           }
@@ -119,20 +119,20 @@ export function QaPanel({ who, aiEnabled, questions = true, comments = false, co
                     <div className="flex flex-wrap gap-1">
                       {q.citations.map((c, i) => (
                         <button key={i} onClick={() => onJump(c.file_id, c.page_no)}
-                          className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] hover:bg-primary/10 hover:text-primary">
+                          className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs hover:bg-primary/10 hover:text-primary">
                           <FileText className="h-2.5 w-2.5" /> {c.title}, p.{c.page_no}
                         </button>
                       ))}
                     </div>
                   )}
-                  {src && <p className="flex items-center gap-1 text-[10px] text-muted-foreground"><src.icon className="h-3 w-3" /> {src.text}</p>}
-                  {q.revised_at && <p className="flex items-center gap-1 text-[10px] text-amber-600"><PenLine className="h-3 w-3" /> Updated by the founder {new Date(q.revised_at).toLocaleDateString()}</p>}
+                  {src && <p className="flex items-center gap-1 text-xs text-muted-foreground"><src.icon className="h-3 w-3" /> {src.text}</p>}
+                  {q.revised_at && <p className="flex items-center gap-1 text-xs text-amber-600"><PenLine className="h-3 w-3" /> Updated by the founder {new Date(q.revised_at).toLocaleDateString()}</p>}
                 </>
               ) : (
                 <p className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3 w-3" /> Waiting for the founder</p>
               )}
               {q.status === "answered" && q.answered_at && (
-                <p className="flex items-center gap-1 text-[10px] text-emerald-500"><CheckCircle2 className="h-3 w-3" /> {new Date(q.answered_at).toLocaleDateString()}</p>
+                <p className="flex items-center gap-1 text-xs text-emerald-500"><CheckCircle2 className="h-3 w-3" /> {new Date(q.answered_at).toLocaleDateString()}</p>
               )}
             </div>
           );

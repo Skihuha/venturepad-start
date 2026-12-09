@@ -244,13 +244,13 @@ function SkillCard({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {skill.featured && (
-            <span className="flex items-center gap-1 text-[10px] font-black text-brand-400 bg-brand-400/10 border border-brand-400/20 rounded-full px-2 py-0.5 uppercase tracking-wide">
+            <span className="flex items-center gap-1 text-xs font-black text-brand-400 bg-brand-400/10 border border-brand-400/20 rounded-full px-2 py-0.5 uppercase tracking-wide">
               <Star className="h-2.5 w-2.5 fill-brand-400" />
               Top Pick
             </span>
           )}
           {relevanceBadge && skill.relevance_score !== undefined && skill.relevance_score >= 0.7 && (
-            <span className="text-[10px] font-black text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2 py-0.5">
+            <span className="text-xs font-black text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2 py-0.5">
               Best Match
             </span>
           )}
@@ -355,14 +355,14 @@ function SkillDetail({
                 {cat.label} Skill
               </p>
               <div className="flex items-center gap-2 mt-0.5">
-                <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", diff.bg, diff.color)}>
+                <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full border", diff.bg, diff.color)}>
                   {diff.label}
                 </span>
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" /> {skill.time_min} min
                 </span>
                 {skill.ai_tools.map(t => (
-                  <span key={t} className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded-md border", AI_TOOL_CONFIG[t]?.color)}>
+                  <span key={t} className={cn("text-xs font-bold px-1.5 py-0.5 rounded-md border", AI_TOOL_CONFIG[t]?.color)}>
                     {AI_TOOL_CONFIG[t]?.label ?? t}
                   </span>
                 ))}
@@ -450,7 +450,7 @@ function SkillDetail({
 
         {/* Source attribution */}
         <div className="px-8 py-4 border-t border-border/50 bg-secondary/20">
-          <p className="text-[11px] text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground/60">
             Adapted from{" "}
             {skill.source === "ventureprep"
               ? "VenturePrep originals"

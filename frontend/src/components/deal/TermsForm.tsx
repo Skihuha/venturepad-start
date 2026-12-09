@@ -133,16 +133,16 @@ function Field({ k, hint, children, highlight, id }: { k: keyof DealTerms; hint?
   return (
     <div className={cn("space-y-1 rounded-md", hi && "ring-2 ring-amber-400/60 ring-offset-2 ring-offset-background")}>
       <div className="flex items-center gap-1">
-        <Label htmlFor={id} className="text-[11px] font-bold text-muted-foreground">{TERM_LABEL[k] ?? k}{hi && <span className="ml-1 text-amber-600">· read from document</span>}</Label>
+        <Label htmlFor={id} className="text-xs font-bold text-muted-foreground">{TERM_LABEL[k] ?? k}{hi && <span className="ml-1 text-amber-600">· read from document</span>}</Label>
         {ex && (
           <button type="button" onClick={() => setOpen((o) => !o)} aria-label={`Explain ${TERM_LABEL[k] ?? k}`} aria-expanded={open}
             className="text-muted-foreground hover:text-primary" data-testid={`explain-${k}`}><HelpCircle className="h-3.5 w-3.5" /></button>
         )}
       </div>
       {children}
-      {hint && <p className="text-[10px] text-muted-foreground leading-snug">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground leading-snug">{hint}</p>}
       {open && ex && (
-        <div className="rounded-md border border-primary/20 bg-primary/5 p-2 text-[11px] leading-snug space-y-1" data-testid="explain-card">
+        <div className="rounded-md border border-primary/20 bg-primary/5 p-2 text-xs leading-snug space-y-1" data-testid="explain-card">
           <p>{ex.plain}</p>
           <p><b>Example:</b> {ex.example((usd) => exampleMoney(usd, currency))}</p>
           {ex.watch && <p className="text-amber-700 dark:text-amber-400"><b>Watch out:</b> {ex.watch}</p>}

@@ -125,7 +125,7 @@ export default function PublicEventsPage() {
             >
               My RSVP'd
               {Object.values(rsvpEvents).filter(Boolean).length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-brand-500/20 text-brand-600 text-[10px]">
+                <span className="px-1.5 py-0.5 rounded-full bg-brand-500/20 text-brand-600 text-xs">
                   {Object.values(rsvpEvents).filter(Boolean).length}
                 </span>
               )}
@@ -159,7 +159,7 @@ export default function PublicEventsPage() {
               <Card key={ev.id} className="p-6 flex flex-col justify-between hover:border-brand-500/40 transition-all duration-300 border border-border/80 relative overflow-hidden group">
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-2">
-                    <Badge variant="outline" className={cn("text-[10px] font-bold uppercase tracking-wider",
+                    <Badge variant="outline" className={cn("text-xs font-bold uppercase tracking-wider",
                       isPitch && "bg-rose-500/10 text-rose-600 border-rose-500/20",
                       isMixer && "bg-sky-500/10 text-sky-600 border-sky-500/20",
                       isDemo && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
@@ -196,7 +196,7 @@ export default function PublicEventsPage() {
 
                     {ev.speakers && ev.speakers.length > 0 && (
                       <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-muted-foreground block mb-0.5">Speakers</span>
+                        <span className="font-black uppercase text-xs tracking-wider text-muted-foreground block mb-0.5">Speakers</span>
                         <span className="font-bold text-foreground/80 leading-normal">
                           {ev.speakers.map((s) => s.title ? `${s.name} (${s.title})` : s.name).join(", ")}
                         </span>
@@ -205,21 +205,21 @@ export default function PublicEventsPage() {
 
                     {ev.key_investors && (
                       <div className="p-2.5 rounded-lg bg-secondary/30 border border-border/50 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-muted-foreground block mb-0.5">Key VCs Attending</span>
+                        <span className="font-black uppercase text-xs tracking-wider text-muted-foreground block mb-0.5">Key VCs Attending</span>
                         <span className="font-bold text-foreground/80 leading-normal">{ev.key_investors}</span>
                       </div>
                     )}
 
                     {ev.confirmed_attendees && (
                       <div className="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/10 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-emerald-600 dark:text-emerald-400 block mb-0.5"><Star className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Confirmed High-Value Attendees</span>
+                        <span className="font-black uppercase text-xs tracking-wider text-emerald-600 dark:text-emerald-400 block mb-0.5"><Star className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Confirmed High-Value Attendees</span>
                         <span className="font-bold text-foreground/80 leading-normal">{ev.confirmed_attendees}</span>
                       </div>
                     )}
 
                     {ev.tips && (
                       <div className="p-3 rounded-lg bg-brand-500/5 border border-brand-500/10 text-xs">
-                        <span className="font-black uppercase text-[9px] tracking-wider text-brand-500 block mb-0.5"><Lightbulb className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Strategy Tip</span>
+                        <span className="font-black uppercase text-xs tracking-wider text-brand-500 block mb-0.5"><Lightbulb className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Strategy Tip</span>
                         <p className="text-muted-foreground leading-relaxed italic">"{ev.tips}"</p>
                       </div>
                     )}

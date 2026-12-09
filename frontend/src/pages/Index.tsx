@@ -208,7 +208,7 @@ export default function Index() {
               <div key={s.l} className="rounded-xl border border-border/60 bg-card/50 px-2 py-4">
                 <dt className="sr-only">{s.l}</dt>
                 <dd className="text-2xl sm:text-3xl font-black tabular-nums">{s.v}</dd>
-                <dd className="mt-1 text-[11px] sm:text-xs leading-tight text-muted-foreground">{s.l}</dd>
+                <dd className="mt-1 text-xs leading-tight text-muted-foreground">{s.l}</dd>
               </div>
             ))}
           </dl>

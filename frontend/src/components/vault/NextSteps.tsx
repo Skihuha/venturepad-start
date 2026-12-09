@@ -155,7 +155,7 @@ export function NextStepsList({ shares, activity, docs, rooms, onOpenLink }: {
           <span className={cn("h-2 w-2 rounded-full shrink-0", f.urgent ? "bg-primary" : "bg-muted-foreground/40")} />
           <span className="flex-1 min-w-0">
             <span className="block text-sm truncate"><b>{whoFor(s)}</b>: {f.headline}</span>
-            {f.why && <span className="block text-[11px] text-muted-foreground truncate">{f.why}</span>}
+            {f.why && <span className="block text-xs text-muted-foreground truncate">{f.why}</span>}
           </span>
           <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </button>

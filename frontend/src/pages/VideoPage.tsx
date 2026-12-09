@@ -126,7 +126,7 @@ function VideoComingSoon() {
         <Video className="h-8 w-8 text-primary" />
       </div>
       <div className="space-y-2">
-        <div className="inline-block text-[11px] font-bold uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full">
+        <div className="inline-block text-xs font-bold uppercase tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full">
           Coming Soon
         </div>
         <h1 className="text-2xl font-bold">Video Pitch Review</h1>
@@ -351,7 +351,7 @@ function VideoPageInner() {
           </div>
           <div className="grid sm:grid-cols-2 gap-4 pt-2">
             <div className="bg-background rounded-lg p-3 border">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><MessageSquare className="h-3 w-3" /> Content Integrity</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><MessageSquare className="h-3 w-3" /> Content Integrity</p>
               <ul className="text-xs text-foreground/80 space-y-1.5 pl-1">
                 <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Problem & Solution Clarity</li>
                 <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Market Size Credibility</li>
@@ -360,7 +360,7 @@ function VideoPageInner() {
               </ul>
             </div>
             <div className="bg-background rounded-lg p-3 border">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><Eye className="h-3 w-3" /> Presence & Delivery</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1.5"><Eye className="h-3 w-3" /> Presence & Delivery</p>
               <ul className="text-xs text-foreground/80 space-y-1.5 pl-1">
                 <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Eye Contact & Body Language</li>
                 <li className="flex items-start gap-1.5"><span className="text-primary font-bold">→</span> Pacing & Confidence Signals</li>

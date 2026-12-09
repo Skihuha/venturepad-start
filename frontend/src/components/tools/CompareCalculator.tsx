@@ -119,7 +119,7 @@ export function CompareCalculator() {
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-widest text-primary">SAFE Terms</p>
+            <p className="text-xs font-black uppercase tracking-widest text-primary">SAFE Terms</p>
             {[
               { label: "Valuation Cap ($)", val: valuationCap, set: setValuationCap },
               { label: "Discount Rate (%)", val: discountRate, set: setDiscountRate },
@@ -133,7 +133,7 @@ export function CompareCalculator() {
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-widest text-red-500">Loan Terms</p>
+            <p className="text-xs font-black uppercase tracking-widest text-red-500">Loan Terms</p>
             {[
               { label: "Annual Rate (%)", val: loanRate, set: setLoanRate },
               { label: "Term (Months)", val: loanTerm, set: setLoanTerm },
@@ -146,7 +146,7 @@ export function CompareCalculator() {
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
-            <p className="text-[10px] font-black uppercase tracking-widest text-blue-500">Equity Terms</p>
+            <p className="text-xs font-black uppercase tracking-widest text-blue-500">Equity Terms</p>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground font-bold">Pre-Money Valuation ($)</Label>
               <Input type="number" className="h-9 font-bold" value={equityPreMoney} onChange={e => setEquityPreMoney(Number(e.target.value))} />

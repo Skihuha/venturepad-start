@@ -132,7 +132,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
         if (!items.length) return null;
         return (
           <div key={g}>
-            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-2">{GROUP_LABELS[g]}</p>
+            <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{GROUP_LABELS[g]}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {items.map((item) => {
                 const checked = !!item.alwaysOn || value.includes(item.key);

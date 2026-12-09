@@ -68,7 +68,7 @@ export default function DealRoomPage() {
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-[10px] font-bold tracking-widest uppercase mb-1">A3 · Deal Room</Badge>
+          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-xs font-bold tracking-widest uppercase mb-1">A3 · Deal Room</Badge>
           <h1 className="font-sans text-2xl md:text-3xl font-black tracking-tight">Deal Room</h1>
           <p className="text-sm text-muted-foreground">Know what you're signing — and what you'd take home — before you sign it.</p>
         </div>
@@ -78,7 +78,7 @@ export default function DealRoomPage() {
         </div>
       </div>
 
-      <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-muted-foreground" role="note">
+      <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground" role="note">
         <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-px" />
         <span>Not legal or financial advice. The clause guide hasn't yet been reviewed by a lawyer — use it to prepare, then have a lawyer check the documents before you sign.</span>
       </div>
@@ -106,7 +106,7 @@ export default function DealRoomPage() {
                 <p.icon className="h-6 w-6 text-primary" />
                 <h3 className="font-black">{p.title}</h3>
                 <p className="text-xs text-muted-foreground">{p.sub}</p>
-                <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{starting === p.key ? "Opening…" : p.note}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{starting === p.key ? "Opening…" : p.note}</p>
               </button>
             ))}
           </div>
@@ -123,7 +123,7 @@ export default function DealRoomPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-black">{d.title}</span>
                 {d.investor_name && <span className="text-xs text-muted-foreground">· {d.investor_name}</span>}
-                <span className="ml-auto text-[10px] font-bold uppercase text-muted-foreground">
+                <span className="ml-auto text-xs font-bold uppercase text-muted-foreground">
                   {d.status === "signed" ? "Signed" : d.status === "declined" ? "Declined" : d.path === "plan" ? "Planning" : d.path === "compare" ? "Comparing" : "Negotiating"}
                   {d.latest_version > 0 && ` · v${d.latest_version}`}
                 </span>

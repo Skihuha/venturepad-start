@@ -95,14 +95,14 @@ export default function CompanyProfilePage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <h1 className="font-sans text-2xl font-bold">{company.name}</h1>
-              <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-[10px] font-semibold">
+              <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-xs font-semibold">
                 {company.status === "operating" ? "Active" : company.status}
               </Badge>
               {company.regulator_licensed && (
                 <Badge
                   variant="outline"
                   title={company.regulator_country ? `Confirmed on ${company.regulator_country}'s regulator registry` : "Confirmed on a regulator registry"}
-                  className="border-none bg-emerald-500/10 text-emerald-600 text-[10px] font-bold gap-1"
+                  className="border-none bg-emerald-500/10 text-emerald-600 text-xs font-bold gap-1"
                 >
                   <ShieldCheck className="h-3 w-3" /> Regulator-licensed
                 </Badge>
@@ -122,7 +122,7 @@ export default function CompanyProfilePage() {
         <TabsList className="h-12 w-full md:w-auto px-1 bg-muted/60">
           <TabsTrigger value="profile" className="text-xs px-5 font-bold">Profile</TabsTrigger>
           <TabsTrigger value="funding" className="text-xs px-5 font-bold gap-1.5">
-            Funding <Badge variant="outline" className="border-none bg-background text-[10px] px-1.5">{deals.length}</Badge>
+            Funding <Badge variant="outline" className="border-none bg-background text-xs px-1.5">{deals.length}</Badge>
           </TabsTrigger>
           <TabsTrigger value="team" className="text-xs px-5 font-bold">Team</TabsTrigger>
           <TabsTrigger value="market" className="text-xs px-5 font-bold">Market</TabsTrigger>
@@ -202,14 +202,14 @@ export default function CompanyProfilePage() {
                 {deals.map((d) => (
                   <div key={d.id} className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b border-border/50 last:border-0 last:pb-0">
                     <div className="flex items-center gap-2">
-                      {d.stage && <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-[10px] font-semibold">{d.stage}</Badge>}
-                      <Badge variant="outline" className={`border-none text-[10px] font-semibold ${INSTRUMENT_COLORS[d.instrument] || INSTRUMENT_COLORS.Undisclosed}`}>
+                      {d.stage && <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-xs font-semibold">{d.stage}</Badge>}
+                      <Badge variant="outline" className={`border-none text-xs font-semibold ${INSTRUMENT_COLORS[d.instrument] || INSTRUMENT_COLORS.Undisclosed}`}>
                         {d.instrument}
                       </Badge>
                       <span className="font-bold text-sm">{d.amount_display}</span>
                       <span className="text-xs text-muted-foreground">{formatDate(d.date_announced)}</span>
                       {d.submission_status === "approved" && (
-                        <Badge variant="outline" title="An admin independently verified this round" className="border-none bg-violet-500/10 text-violet-600 text-[10px] font-semibold gap-1">
+                        <Badge variant="outline" title="An admin independently verified this round" className="border-none bg-violet-500/10 text-violet-600 text-xs font-semibold gap-1">
                           <BadgeCheck className="h-3 w-3" /> Admin-verified
                         </Badge>
                       )}

@@ -46,7 +46,7 @@ function ChangePill({ pct, prev }: { pct: number | null; prev: number }) {
   const up = pct != null && pct > 0, down = pct != null && pct < 0;
   return (
     <span className={cn(
-      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
       up ? "bg-accent/15 text-accent-foreground dark:text-accent" : down ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
     )}>
       {up ? <TrendingUp className="h-3 w-3" /> : down ? <TrendingDown className="h-3 w-3" /> : null}{text}
@@ -133,18 +133,18 @@ function FounderSignals({ d }: { d: Response }) {
         share={`${where}: ${m.deals} deals and ${usd(m.amount_usd)} raised in the last 12 months (${describeChange(m.deals_change_pct, m.prev_deals)} on deals).`}>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-[8px] bg-muted/50 p-3">
-            <p className="text-[11px] text-muted-foreground">Deals · 12 months</p>
+            <p className="text-xs text-muted-foreground">Deals · 12 months</p>
             <p className="text-2xl font-bold tabular-nums">{m.deals}</p>
             <ChangePill pct={m.deals_change_pct} prev={m.prev_deals} />
           </div>
           <div className="rounded-[8px] bg-muted/50 p-3">
-            <p className="text-[11px] text-muted-foreground">Raised · 12 months</p>
+            <p className="text-xs text-muted-foreground">Raised · 12 months</p>
             <p className="text-2xl font-bold tabular-nums">{usd(m.amount_usd)}</p>
             <ChangePill pct={m.amount_change_pct} prev={m.prev_amount_usd} />
           </div>
         </div>
         {d.scope.widened && (
-          <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1"><Info className="h-3 w-3" /> We had no deals for your exact sector and country, so this is the wider picture.</p>
+          <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1"><Info className="h-3 w-3" /> We had no deals for your exact sector and country, so this is the wider picture.</p>
         )}
       </SignalCard>
 
@@ -246,7 +246,7 @@ function AdvisorSignals({ d }: { d: Response }) {
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-xs text-muted-foreground">
               {stageNames.map((st) => <span key={st} className="flex items-center gap-1"><span className={cn("h-2 w-2 rounded-full", color(st))} />{st}</span>)}
             </div>
           </>

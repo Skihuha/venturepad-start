@@ -15,13 +15,13 @@ export function RevenueBars({ monthly }: { monthly: Monthly[] }) {
               {rows.map((r) => (
                 <div key={r.month} className="flex-1 flex flex-col justify-end h-full group relative">
                   <div className="rounded-t bg-emerald-500/70" style={{ height: `${Math.max(3, (r.amount / max) * 100)}%` }} />
-                  <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded bg-popover border border-border px-2 py-1 text-[10px] shadow z-10">
+                  <div className="pointer-events-none absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap rounded bg-popover border border-border px-2 py-1 text-xs shadow z-10">
                     {r.month}: {cur} {r.amount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                   </div>
                 </div>
               ))}
             </div>
-            <div className="flex justify-between text-[10px] text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>{rows[0]?.month}</span>
               <span>{cur} {rows[rows.length - 1]?.amount.toLocaleString(undefined, { maximumFractionDigits: 0 })} last month</span>
             </div>

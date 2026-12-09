@@ -129,7 +129,7 @@ function makeTooltip(onTry: (href: string) => void) {
               <Icon className="h-5 w-5" />
             </div>
             <div className="flex items-center gap-1 -mr-2 -mt-2">
-              <span className="text-[11px] font-semibold text-white/50 tabular-nums">{index + 1} of {size}</span>
+              <span className="text-xs font-semibold text-white/50 tabular-nums">{index + 1} of {size}</span>
               <button {...skipProps} className="h-10 w-10 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10" aria-label="Skip tour" title="Skip tour">
                 <X className="h-4 w-4" />
               </button>

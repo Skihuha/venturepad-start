@@ -115,12 +115,12 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="h-4 w-4 mr-1" />My deals</Button>
-        <span className="ml-auto text-[11px] text-muted-foreground">{saved === "saving" ? "Saving…" : saved === "error" ? "Not saved — check your connection" : "Saved"}</span>
+        <span className="ml-auto text-xs text-muted-foreground">{saved === "saving" ? "Saving…" : saved === "error" ? "Not saved — check your connection" : "Saved"}</span>
       </div>
       <Card className="p-4 space-y-3">
         <div className="grid sm:grid-cols-[2fr_1fr_auto] gap-3 items-end">
           <div className="space-y-1">
-            <label htmlFor="deal-title" className="text-[11px] font-bold text-muted-foreground">Deal name</label>
+            <label htmlFor="deal-title" className="text-xs font-bold text-muted-foreground">Deal name</label>
             <Input id="deal-title" value={deal.title} onChange={(e) => patch({ title: e.target.value.slice(0, 160) })} />
           </div>
           <InvestorPicker name={deal.investor_name} crmId={deal.crm_entry_id} onPick={(name, id) => patch({ investor_name: name, crm_entry_id: id })} />
@@ -207,7 +207,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
                   <Button type="button" size="sm" variant="outline" disabled={emailBusy} onClick={writeEmail}>
                     {emailBusy ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Mail className="h-4 w-4 mr-1" />}Draft the email
                   </Button>
-                  <span className="text-[11px] text-muted-foreground">free</span>
+                  <span className="text-xs text-muted-foreground">free</span>
                 </div>
                 {email && (
                   <Card className="p-3 space-y-2 text-xs" data-testid="counter-email">
@@ -246,7 +246,7 @@ function Section({ icon: Icon, title, sub, children }: { icon: typeof FileText; 
     <Card className="p-4 space-y-3">
       <div>
         <h3 className="text-sm font-black flex items-center gap-2"><Icon className="h-4 w-4 text-primary" />{title}</h3>
-        {sub && <p className="text-[11px] text-muted-foreground mt-0.5">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
       </div>
       {children}
     </Card>
@@ -295,7 +295,7 @@ function InvestorPicker({ name, crmId, onPick }: { name: string | null; crmId: s
   }, []);
   return (
     <div className="space-y-1">
-      <label htmlFor="deal-investor" className="text-[11px] font-bold text-muted-foreground">Investor</label>
+      <label htmlFor="deal-investor" className="text-xs font-bold text-muted-foreground">Investor</label>
       <Input id="deal-investor" list="deal-crm-investors" value={name ?? ""} placeholder={rows?.length ? "Type or pick from your CRM" : "Who sent it?"}
         onChange={(e) => {
           const val = e.target.value;
@@ -305,7 +305,7 @@ function InvestorPicker({ name, crmId, onPick }: { name: string | null; crmId: s
       <datalist id="deal-crm-investors">
         {(rows ?? []).map((x) => <option key={x.id} value={x.name}>{x.organization}</option>)}
       </datalist>
-      {crmId && <p className="text-[10px] text-emerald-600">Linked to your CRM</p>}
+      {crmId && <p className="text-xs text-emerald-600">Linked to your CRM</p>}
     </div>
   );
 }

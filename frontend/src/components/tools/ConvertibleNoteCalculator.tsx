@@ -97,7 +97,7 @@ export function ConvertibleNoteCalculator() {
                 {label}
                 <div className="relative cursor-help">
                    <Info className="h-3.5 w-3.5 text-muted-foreground opacity-50 group-hover:opacity-100 transition-opacity" />
-                   <div className="absolute left-0 bottom-full mb-2 w-48 p-2 bg-foreground text-background text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 font-medium leading-relaxed">
+                   <div className="absolute left-0 bottom-full mb-2 w-48 p-2 bg-foreground text-background text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 font-medium leading-relaxed">
                      {tooltip}
                    </div>
                 </div>
@@ -116,22 +116,22 @@ export function ConvertibleNoteCalculator() {
             <Card className="p-5 border-b-4 border-b-primary">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Accrued Interest</p>
               <p className="text-2xl font-black">{fmt(accruedInterest)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-semibold">Over {monthsToConversion} months</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Over {monthsToConversion} months</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-rose-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Total Conversion</p>
               <p className="text-2xl font-black">{fmt(totalConversionAmount)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-semibold">Principal + Interest</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Principal + Interest</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-emerald-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Ownership Loss</p>
               <p className="text-2xl font-black">{pct(noteOwnership)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-semibold">At conversion</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">At conversion</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-blue-500">
               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Effective Cap</p>
               <p className="text-2xl font-black">{fmt(effectiveValuation)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1 font-semibold">Conversion valuation</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Conversion valuation</p>
             </Card>
           </div>
 

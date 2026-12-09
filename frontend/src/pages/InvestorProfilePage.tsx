@@ -68,9 +68,9 @@ function fmtUsd(n: number) {
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
     <div className="p-4 rounded-[8px] border bg-card">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
+      <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
       <p className="text-2xl font-bold mt-1 tabular-nums">{value}</p>
-      {hint && <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
     </div>
   );
 }
@@ -195,7 +195,7 @@ export default function InvestorProfilePage() {
           <Stat label="Last deal" value={act?.last_deal_date ? fmtDate(act.last_deal_date, "month") : "—"}
             hint={act?.round_volume_12m_usd ? `${fmtUsd(act.round_volume_12m_usd)} in rounds joined (12 mo)` : undefined} />
         </div>
-        <p className="text-[11px] text-muted-foreground flex items-start gap-1">
+        <p className="text-xs text-muted-foreground flex items-start gap-1">
           <Info className="h-3 w-3 mt-0.5 shrink-0" />
           Counts come from published deals with a cited source. Round volume is the full size of rounds this investor joined, not their own cheque.
         </p>
@@ -214,12 +214,12 @@ export default function InvestorProfilePage() {
             <button key={year} type="button" onClick={() => setYearFilter(yearFilter === year ? null : year)}
               aria-pressed={yearFilter === year} disabled={deals === 0}
               className={`rounded-lg border p-2 text-left transition-colors disabled:opacity-50 ${yearFilter === year ? "border-primary bg-primary/10" : "hover:bg-muted"}`}>
-              <span className="block text-[11px] text-muted-foreground">{year}</span>
+              <span className="block text-xs text-muted-foreground">{year}</span>
               <span className="block text-lg font-bold tabular-nums">{deals}</span>
               <span className="block h-1.5 mt-1 rounded bg-muted overflow-hidden">
                 <span className="block h-full bg-primary" style={{ width: `${maxYear ? (deals / maxYear) * 100 : 0}%` }} />
               </span>
-              <span className="block text-[10px] text-muted-foreground mt-1">{leads ? `${leads} as lead` : deals ? "participant" : "no deals"}</span>
+              <span className="block text-xs text-muted-foreground mt-1">{leads ? `${leads} as lead` : deals ? "participant" : "no deals"}</span>
             </button>
           ))}
         </div>
@@ -270,7 +270,7 @@ export default function InvestorProfilePage() {
                   <div className="min-w-0">
                     <Link to={companyHref(d.company_slug)} className="font-semibold hover:underline">{d.company_name}</Link>
                     <span className="text-sm text-muted-foreground"> · {d.stage || "Round"} · {d.amount_display}</span>
-                    {d.role === "lead" && <Badge className="ml-2 text-[10px]">Lead</Badge>}
+                    {d.role === "lead" && <Badge className="ml-2 text-xs">Lead</Badge>}
                   </div>
                   <span className="text-xs text-muted-foreground shrink-0">{fmtDate(d.date_announced, d.date_precision)}</span>
                 </div>
@@ -286,7 +286,7 @@ export default function InvestorProfilePage() {
                   </p>
                 )}
                 {d.source_url && (
-                  <a href={d.source_url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted-foreground underline inline-flex items-center gap-1 mt-1">
+                  <a href={d.source_url} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground underline inline-flex items-center gap-1 mt-1">
                     <ShieldCheck className="h-3 w-3" /> Source: {d.source_name || "link"}
                   </a>
                 )}
@@ -318,7 +318,7 @@ export default function InvestorProfilePage() {
 
       </InvestorGate>
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Source: {SOURCE_LABELS[inv.source] ?? inv.source}{inv.source_url ? <> · <a href={inv.source_url} target="_blank" rel="noopener noreferrer" className="underline">reference</a></> : null}
         {inv.last_verified_at ? ` · verified ${fmtDate(String(inv.last_verified_at).slice(0, 10))}` : ""}
       </p>

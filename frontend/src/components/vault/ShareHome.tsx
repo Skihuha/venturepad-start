@@ -127,7 +127,7 @@ function DeckWizard({ open, onClose, docs, setDocs, onShare }: {
             {decks.map((d) => (
               <button key={d.id} onClick={() => setPicked(d.id)} className="w-full flex items-center gap-3 rounded-lg border border-border/60 p-3 text-left hover:border-primary/30">
                 <DocIcon doc={d} />
-                <div className="min-w-0 flex-1"><p className="text-sm font-medium truncate">{docTitle(d)}</p><p className="text-[11px] text-muted-foreground">{docMeta(d)}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-sm font-medium truncate">{docTitle(d)}</p><p className="text-xs text-muted-foreground">{docMeta(d)}</p></div>
               </button>
             ))}
             <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={(d) => { upsert(d); setPicked(d.id); }} />
@@ -157,7 +157,7 @@ function Preflight({ doc }: { doc: VaultDoc }) {
   const s = useInsight<PreflightData>("preflight", doc.id);
   return (
     <div className="rounded-lg border border-border/60 p-3">
-      <p className="text-sm font-semibold flex items-center gap-1.5"><Rocket className="h-4 w-4 text-primary" /> Pre-flight check <span className="text-[11px] text-muted-foreground font-normal">(optional)</span></p>
+      <p className="text-sm font-semibold flex items-center gap-1.5"><Rocket className="h-4 w-4 text-primary" /> Pre-flight check <span className="text-xs text-muted-foreground font-normal">(optional)</span></p>
       <InsightShell {...s} has={!!s.insight} cta="Check my deck" when={s.insight?.created_at} onRun={() => s.run("preflight", { file_id: doc.id })}>
         {s.insight ? <PreflightView data={s.insight.data} /> : !s.running && <p className="text-xs text-muted-foreground">30 seconds: your weakest slides and what an investor will miss, before they see it.</p>}
       </InsightShell>

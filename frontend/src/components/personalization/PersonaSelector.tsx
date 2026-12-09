@@ -129,7 +129,7 @@ export function PersonaSelector({ currentPersona, onSelect, compact = false }: P
                   {p.lookingFor.map((tag) => (
                     <span
                       key={tag}
-                      className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground"
+                      className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground"
                     >
                       {tag}
                     </span>

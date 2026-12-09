@@ -177,7 +177,7 @@ export default function ReferralPage() {
                     <p className="text-sm font-medium">{r.referred_name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                       {new Date(r.joined_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                      <span className="text-[9px] bg-secondary border border-border/60 px-1.5 py-0.5 rounded uppercase font-black tracking-widest">{r.status || (r.credits_awarded ? "Active" : "Signed Up")}</span>
+                      <span className="text-xs bg-secondary border border-border/60 px-1.5 py-0.5 rounded uppercase font-black tracking-widest">{r.status || (r.credits_awarded ? "Active" : "Signed Up")}</span>
                     </p>
                   </div>
                   {r.credits_awarded ? (
@@ -185,7 +185,7 @@ export default function ReferralPage() {
                       <CheckCircle className="h-3.5 w-3.5" /> +{r.credits_amount || 50} credits
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold text-brand-600 bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full uppercase tracking-widest w-fit">Pending Action</span>
+                    <span className="text-xs font-bold text-brand-600 bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full uppercase tracking-widest w-fit">Pending Action</span>
                   )}
                 </div>
               ));

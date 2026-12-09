@@ -87,22 +87,22 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
         </span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
           {inv.is_canonical && (
-            <span className="flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full dark:bg-amber-500/15 dark:text-amber-300 border border-amber-500/30">
+            <span className="flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full dark:bg-amber-500/15 dark:text-amber-300 border border-amber-500/30">
               <CheckCircle className="h-3 w-3" /> Intel Verified
             </span>
           )}
           {inv.is_equity_free && (
-            <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/30">
+            <span className="flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/30">
               <Seedling className="h-3 w-3" /> Equity-Free
             </span>
           )}
           {inv.has_direct_apply && (
-            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full dark:bg-blue-500/15 dark:text-blue-300 border border-blue-500/30">
+            <span className="flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full dark:bg-blue-500/15 dark:text-blue-300 border border-blue-500/30">
               <CheckCircle className="h-3 w-3" /> Direct Form
             </span>
           )}
           {typeof inv.overlap_pct === "number" && inv.overlap_pct > 0 && (
-            <Badge variant="outline" className={cn("border-none font-bold text-[10px] py-1", overlapBadgeClass(inv.overlap_pct))}>
+            <Badge variant="outline" className={cn("border-none font-bold text-xs py-1", overlapBadgeClass(inv.overlap_pct))}>
               {inv.overlap_pct}% Overlap
             </Badge>
           )}
@@ -197,7 +197,7 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
       {/* Eligibility criteria highlight */}
       {inv.eligibility_criteria && (
         <div className="mb-4 p-2.5 rounded-[8px] bg-muted/40 border border-border/50 text-xs space-y-0.5">
-          <span className="font-bold text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+          <span className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
             <CheckCircle className="h-3 w-3 text-emerald-500" /> Eligibility
           </span>
           <p className="text-foreground/90 line-clamp-2 leading-relaxed">{inv.eligibility_criteria}</p>
@@ -227,7 +227,7 @@ export function InvestorCard({ inv, founderSector, addInvestorToCRM, onViewDetai
         </div>
       ) : inv.is_rolling ? (
         <div className="mb-4">
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold py-1 px-2.5 rounded-full bg-blue-500/10 text-blue-600">
+          <span className="inline-flex items-center gap-1 text-xs font-bold py-1 px-2.5 rounded-full bg-blue-500/10 text-blue-600">
             <RefreshCw className="h-3 w-3" /> Rolling Basis — Always Open
           </span>
         </div>

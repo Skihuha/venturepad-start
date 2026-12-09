@@ -69,7 +69,7 @@ export function GhostCursorTour({ active, targetLayout }: GhostCursorTourProps) 
             <motion.div 
                initial={{ opacity: 0, y: 10 }}
                animate={{ opacity: 1, y: 0 }}
-               className="mt-4 px-4 py-2 bg-black/90 backdrop-blur-md rounded-full border border-accent/40 shadow-none text-white text-[10px] font-black uppercase tracking-widest whitespace-nowrap"
+               className="mt-4 px-4 py-2 bg-black/90 backdrop-blur-md rounded-full border border-accent/40 shadow-none text-white text-xs font-black uppercase tracking-widest whitespace-nowrap"
             >
                {step === 1 ? "Checking Sidebar System..." : step === 2 ? "Syncing Focus Bar..." : "Ready to Launch"}
             </motion.div>

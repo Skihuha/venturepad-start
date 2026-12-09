@@ -96,7 +96,7 @@ export function MarketSignalsHeatmap() {
                   <TableCell key={month} className="text-center p-2">
                     {cell ? (
                       <div
-                        className="rounded-md py-2 px-1 text-[11px] font-semibold text-brand-950 dark:text-brand-50"
+                        className="rounded-md py-2 px-1 text-xs font-semibold text-brand-950 dark:text-brand-50"
                         style={{ backgroundColor: `rgba(245, 158, 11, ${opacity})` }}
                         title={`${cell.count} deal${cell.count === 1 ? "" : "s"}`}
                       >

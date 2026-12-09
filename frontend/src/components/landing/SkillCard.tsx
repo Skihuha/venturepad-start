@@ -69,12 +69,12 @@ export default function SkillCard({ card, index, total, state }: SkillCardProps)
               <Icon className="h-6 w-6 text-accent" />
             </div>
             <div>
-              <p className="text-[9px] font-black text-accent/80 uppercase tracking-[0.25em]">{card.role}</p>
+              <p className="text-xs font-black text-accent/80 uppercase tracking-[0.25em]">{card.role}</p>
               <h3 className="text-xl font-black text-white leading-tight">{card.name}</h3>
             </div>
           </div>
           {/* Step counter */}
-          <span className="text-[10px] font-black text-white/20 tabular-nums">
+          <span className="text-xs font-black text-white/20 tabular-nums">
             {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
           </span>
         </div>
@@ -104,7 +104,7 @@ export default function SkillCard({ card, index, total, state }: SkillCardProps)
                 />
               ))}
             </div>
-            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-white/25">
+            <span className="text-xs font-black uppercase tracking-[0.2em] text-white/25">
               ↓ scroll
             </span>
           </div>

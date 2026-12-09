@@ -91,7 +91,7 @@ export default function FounderVaultPage() {
             className={cn("flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="h-4 w-4" /> {t.label}
-            {(t.id === "questions" || (isMobile && t.id === "activity")) && openQuestions > 0 && <Badge className="h-4 px-1 text-[10px] ml-0.5">{openQuestions}</Badge>}
+            {(t.id === "questions" || (isMobile && t.id === "activity")) && openQuestions > 0 && <Badge className="h-4 px-1 text-xs ml-0.5">{openQuestions}</Badge>}
           </button>
         ))}
       </div>
@@ -117,7 +117,7 @@ export default function FounderVaultPage() {
               {([["activity", "Links"], ["questions", "Questions"]] as const).map(([id, label]) => (
                 <button key={id} onClick={() => go(id)}
                   className={cn("flex-1 rounded-md py-1.5 flex items-center justify-center gap-1", tab === id ? "bg-primary/10 text-primary" : "text-muted-foreground")}>
-                  {label}{id === "questions" && openQuestions > 0 && <Badge className="h-4 px-1 text-[10px]">{openQuestions}</Badge>}
+                  {label}{id === "questions" && openQuestions > 0 && <Badge className="h-4 px-1 text-xs">{openQuestions}</Badge>}
                 </button>
               ))}
             </div>
@@ -186,7 +186,7 @@ function IdentityPanel() {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Fingerprint className="h-5 w-5 text-primary" /> Startup Identity
-          <Badge variant="outline" className="text-[10px] ml-auto">Used by all agents</Badge>
+          <Badge variant="outline" className="text-xs ml-auto">Used by all agents</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

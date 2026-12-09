@@ -429,7 +429,7 @@ function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; l
             <div key={p.id} className="text-sm">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium">{p.name}</span>
-                {p.relevant && <Badge variant="secondary" className="text-[10px] px-1.5 py-0">your sector</Badge>}
+                {p.relevant && <Badge variant="secondary" className="text-xs px-1.5 py-0">your sector</Badge>}
                 {p.country && <span className="text-xs text-muted-foreground">{countryName(p.country)}</span>}
                 {p.website && <a href={ensureUrl(p.website)} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">{host(ensureUrl(p.website))}</a>}
               </div>

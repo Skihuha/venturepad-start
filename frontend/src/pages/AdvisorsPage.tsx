@@ -125,7 +125,7 @@ function DeliverableViewer({ d, jobId, onAccepted }: { d: any; jobId: string; on
       <div className="flex items-center gap-2">
         <Package className="h-4 w-4 text-emerald-600" />
         <p className="font-semibold text-sm flex-1">Deliverable Ready</p>
-        <span className={cn("text-[10px] font-bold uppercase px-2 py-0.5 rounded-full",
+        <span className={cn("text-xs font-bold uppercase px-2 py-0.5 rounded-full",
           d.status === "accepted" ? "bg-green-100 text-green-700" : "bg-emerald-100 text-emerald-700"
         )}>{d.status}</span>
       </div>
@@ -301,7 +301,7 @@ function DataRoomJobPanel({ job, onUpdated }: { job: any; onUpdated: () => void 
           <p className="text-xs text-muted-foreground">Select files to add to this advisor's data room:</p>
           <div className="max-h-36 overflow-y-auto space-y-1 p-2 bg-muted/30 rounded-lg border border-dashed">
             {(vaultFiles as any[]).length === 0 ? (
-              <p className="text-[10px] text-muted-foreground text-center py-3">
+              <p className="text-xs text-muted-foreground text-center py-3">
                 No files in vault. <a href="/project" className="underline">Upload documents →</a>
               </p>
             ) : (
@@ -315,7 +315,7 @@ function DataRoomJobPanel({ job, onUpdated }: { job: any; onUpdated: () => void 
                   />
                   <span className="truncate font-medium">{f.display_name || f.filename}</span>
                   {f.section && f.section !== "other" && (
-                    <span className="text-[9px] text-muted-foreground/60 flex-shrink-0">· {f.section}</span>
+                    <span className="text-xs text-muted-foreground/60 flex-shrink-0">· {f.section}</span>
                   )}
                 </label>
               ))
@@ -430,7 +430,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
             </p>
             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
               <span className={cn(
-                "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                "text-xs font-bold px-2 py-0.5 rounded-full",
                 job.turnaround_tier === "express" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
               )}>
                 {job.turnaround_tier === "express" ? <><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</> : <><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</>}
@@ -514,7 +514,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
                   : "bg-muted border rounded-bl-sm"
               )}>
                 {m.role !== "founder" && (
-                  <p className="text-[10px] font-bold text-primary mb-1 uppercase tracking-wide">{advisorName}</p>
+                  <p className="text-xs font-bold text-primary mb-1 uppercase tracking-wide">{advisorName}</p>
                 )}
                 <p className="whitespace-pre-wrap">{m.content}</p>
                 {m.file_url && (
@@ -526,7 +526,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
                     <span className="text-xs font-medium truncate">View attachment</span>
                   </div>
                 )}
-                <p className={cn("text-[10px] mt-1.5 opacity-60", m.role === "founder" ? "text-right" : "text-left")}>
+                <p className={cn("text-xs mt-1.5 opacity-60", m.role === "founder" ? "text-right" : "text-left")}>
                   {m.timestamp || ""}
                 </p>
               </div>
@@ -856,7 +856,7 @@ export default function AdvisorsPage() {
           <TabsTrigger value="requests" className="gap-2 px-5">
             My Requests
             {jobs.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                 {jobs.length}
               </span>
             )}
@@ -939,7 +939,7 @@ export default function AdvisorsPage() {
                     )}
                   >
                     {idx === 0 && !search && rating > 0 && (
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-primary uppercase tracking-widest mb-3">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-widest mb-3">
                         <Award className="h-3 w-3" /> Top rated
                       </div>
                     )}
@@ -963,7 +963,7 @@ export default function AdvisorsPage() {
                               <Star className="h-3 w-3 fill-brand-500" /> {rating.toFixed(1)}
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300">New</span>
+                            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300">New</span>
                           )}
                           {adv.jobs_completed > 0 && (
                             <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -973,15 +973,15 @@ export default function AdvisorsPage() {
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                           {adv.verified && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-green-600 dark:text-green-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400">
                               <CheckCircle className="h-3 w-3" /> Verified
                             </span>
                           )}
-                          <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full", avail.color)}>
+                          <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full", avail.color)}>
                             {avail.label}
                           </span>
                           {(adv.extra_data?.video_intro_url || adv.video_intro_url) && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-600 dark:text-purple-400">
                               <Video className="h-3 w-3" /> Video Intro
                             </span>
                           )}
@@ -992,12 +992,12 @@ export default function AdvisorsPage() {
                     {(adv.expertise || adv.expertise_areas)?.length > 0 && (
                       <div className="flex flex-wrap gap-1 mb-3">
                         {adv.advising_style && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-rose-500/10 text-rose-600 dark:text-rose-400 mr-1">
+                          <span className="px-2 py-0.5 rounded text-xs font-black uppercase tracking-wide bg-rose-500/10 text-rose-600 dark:text-rose-400 mr-1">
                             {adv.advising_style}
                           </span>
                         )}
                         {(adv.expertise || adv.expertise_areas).slice(0, 3).map((ex: string) => (
-                          <span key={ex} className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-primary/10 text-primary">
+                          <span key={ex} className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wide bg-primary/10 text-primary">
                             {ex}
                           </span>
                         ))}
@@ -1017,9 +1017,9 @@ export default function AdvisorsPage() {
 
                     {adv.notable_alumni?.length > 0 && (
                       <div className="mb-3 flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Notable Clients:</span>
+                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Notable Clients:</span>
                         <div className="flex gap-1.5 flex-wrap">
-                          {adv.notable_alumni.map((a: string) => <span key={a} className="text-[10px] font-bold text-foreground px-1.5 py-0.5 bg-muted rounded">{a}</span>)}
+                          {adv.notable_alumni.map((a: string) => <span key={a} className="text-xs font-bold text-foreground px-1.5 py-0.5 bg-muted rounded">{a}</span>)}
                         </div>
                       </div>
                     )}
@@ -1035,14 +1035,14 @@ export default function AdvisorsPage() {
                     })()}
 
                     {geoList && (
-                      <p className="text-[11px] text-muted-foreground mb-3 flex items-center gap-1">
+                      <p className="text-xs text-muted-foreground mb-3 flex items-center gap-1">
                         <Globe className="h-3 w-3" /> {geoList}
                       </p>
                     )}
 
                     <div className="flex items-center justify-between pt-3 border-t mt-auto" onClick={e => e.stopPropagation()}>
                       <div>
-                        <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide">Average Price</p>
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Average Price</p>
                         <p className="font-bold text-base">{kes(adv.review_price_usd || 150)}</p>
                       </div>
                       
@@ -1115,19 +1115,19 @@ export default function AdvisorsPage() {
                           <div className="flex items-center gap-2 flex-wrap mb-1">
                             <h3 className="font-semibold text-base">{job.service_type || "Review Request"}</h3>
                             <span className={cn(
-                              "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border",
+                              "px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide border",
                               STATUS_COLORS[job.status] || "bg-muted text-muted-foreground"
                             )}>
                               {job.status?.replace(/_/g, " ") || "Pending"}
                             </span>
                             {hasPendingDeliverable && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
                                 <Package className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Deliverable Ready
                               </span>
                             )}
                             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
                               <span className={cn(
-                                "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                                "text-xs font-bold px-2 py-0.5 rounded-full",
                                 job.turnaround_tier === "express" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
                               )}>
                                 {job.turnaround_tier === "express" ? <Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" /> : <Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />}{job.turnaround_tier}
@@ -1194,7 +1194,7 @@ export default function AdvisorsPage() {
                 <span className="font-semibold text-foreground">Total</span>
                 <span className="font-bold text-primary text-base" data-testid="advisor-kes">KES {Math.round((paymentJob.price_usd || 0) * 130).toLocaleString()}</span>
               </div>
-              <p className="text-[11px] text-muted-foreground">Includes VAT. The final amount is confirmed by our server from the advisor's listed price.</p>
+              <p className="text-xs text-muted-foreground">Includes VAT. The final amount is confirmed by our server from the advisor's listed price.</p>
             </div>
 
             {mpesaWaiting ? (
@@ -1285,7 +1285,7 @@ export default function AdvisorsPage() {
                         >
                           <TIcon className={cn("h-4 w-4 mb-1.5", isActive ? "text-primary" : "text-muted-foreground")} />
                           <p className="font-bold text-sm">{t.label}</p>
-                          <p className="text-[10px] text-muted-foreground">{t.days}</p>
+                          <p className="text-xs text-muted-foreground">{t.days}</p>
                           {price !== null && <p className="text-xs font-bold text-primary mt-1">{kes(price)}</p>}
                         </button>
                       );
@@ -1370,7 +1370,7 @@ export default function AdvisorsPage() {
                 <>
                   <div className="mt-2 space-y-1 max-h-40 overflow-y-auto p-2 bg-muted/30 rounded-lg border border-dashed">
                     {(vaultFiles as any[]).length === 0 ? (
-                      <p className="text-[10px] text-muted-foreground text-center py-4">Your vault is empty. <a href="/project" className="underline">Upload documents →</a></p>
+                      <p className="text-xs text-muted-foreground text-center py-4">Your vault is empty. <a href="/project" className="underline">Upload documents →</a></p>
                     ) : (
                       (vaultFiles as any[]).map((file: any) => (
                         <div key={file.id} className="flex items-center gap-2 p-1.5 hover:bg-white/50 rounded transition-colors">
@@ -1384,7 +1384,7 @@ export default function AdvisorsPage() {
                             }}
                             className="h-3.5 w-3.5 rounded border-gray-300"
                           />
-                          <Label htmlFor={`vault-${file.id}`} className="text-[11px] truncate cursor-pointer font-medium">
+                          <Label htmlFor={`vault-${file.id}`} className="text-xs truncate cursor-pointer font-medium">
                             {file.display_name || file.filename}
                           </Label>
                         </div>
@@ -1394,7 +1394,7 @@ export default function AdvisorsPage() {
                   {selectedVaultIds.length > 0 && (
                     <div className="flex items-start gap-2 p-2.5 bg-primary/5 border border-primary/20 rounded-lg">
                       <svg className="h-3.5 w-3.5 text-primary mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z" /></svg>
-                      <p className="text-[10px] text-primary/80 leading-relaxed">
+                      <p className="text-xs text-primary/80 leading-relaxed">
                         A <strong>private data room link</strong> will be auto-generated scoped to these {selectedVaultIds.length} file(s). The advisor accesses it via a secure link — you can track when they open it.
                       </p>
                     </div>
@@ -1471,11 +1471,11 @@ export default function AdvisorsPage() {
             {/* Quick Metrics */}
             <div className="grid grid-cols-2 gap-3 text-center py-3 bg-muted/40 rounded-lg border">
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Jobs done</p>
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Jobs done</p>
                 <p className="text-lg font-black text-foreground">{viewingAdvisor.jobs_completed || 0}</p>
               </div>
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
+                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
                 {(viewingAdvisor.avg_rating || viewingAdvisor.rating) > 0 ? (
                   <p className="text-lg font-black text-brand-500 flex items-center justify-center gap-1">
                     <Star className="h-4 w-4 fill-brand-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating).toFixed(1)}
@@ -1570,7 +1570,7 @@ export default function AdvisorsPage() {
                             <Star key={i} className={cn("h-3 w-3", i <= r.rating ? "fill-brand-500 text-brand-500" : "text-muted-foreground/30")} />
                           ))}
                         </div>
-                        <span className="text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
+                        <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
                       </div>
                       {r.review_text && <p className="text-xs text-muted-foreground italic">"{r.review_text}"</p>}
                     </div>
@@ -1628,7 +1628,7 @@ export default function AdvisorsPage() {
                     )}
                     <span className="text-xs font-bold">{lockedAdvisor.full_name}</span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-full">Elite Advisor</span>
+                  <span className="text-xs font-bold px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-full">Elite Advisor</span>
                 </div>
 
                 <div className="border-t pt-2.5 flex items-center justify-between text-xs">

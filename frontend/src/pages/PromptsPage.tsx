@@ -1096,7 +1096,7 @@ export default function PromptsPage() {
           {displayed.map((p) => (
             <div key={p.id} className="relative">
               {newPromptIds.has(p.id) && (
-                <span className="absolute -top-2 -right-2 z-10 bg-emerald-500 text-white text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full shadow-sm">
+                <span className="absolute -top-2 -right-2 z-10 bg-emerald-500 text-white text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full shadow-sm">
                   New
                 </span>
               )}

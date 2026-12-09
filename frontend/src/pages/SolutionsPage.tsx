@@ -187,7 +187,7 @@ export default function SolutionsPage() {
             <div className="flex-1 w-full relative">
               <div className="absolute inset-0 bg-accent/5 blur-[120px] rounded-full pointer-events-none" />
               <div className="bg-card/40 backdrop-blur-2xl border border-border/40 p-8 rounded-[2.5rem] shadow-none space-y-2 relative">
-                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-6">What's inside</p>
+                <p className="text-xs font-black uppercase tracking-[0.3em] text-muted-foreground mb-6">What's inside</p>
                 {data.tools.map((t, idx) => (
                   <div
                     key={idx}
@@ -213,7 +213,7 @@ export default function SolutionsPage() {
         <section className="px-6 md:px-12 py-24 bg-secondary/20 border-y border-border/30">
           <div className="max-w-5xl mx-auto space-y-16">
             <div className="space-y-4">
-              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent">Your first week</p>
+              <p className="text-xs font-black uppercase tracking-[0.3em] text-accent">Your first week</p>
               <h2 className="font-sans font-black text-4xl md:text-5xl leading-tight">What happens when you sign up</h2>
             </div>
             <div className="grid md:grid-cols-3 gap-10">

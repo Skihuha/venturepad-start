@@ -96,7 +96,7 @@ export function VentureCalculator() {
               <Card key={label} className={cn("p-5 border-b-4", color)}>
                 <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{label}</p>
                 <p className="text-2xl font-black">{val}</p>
-                <p className="text-[10px] text-muted-foreground mt-1 font-semibold">{sub}</p>
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">{sub}</p>
               </Card>
             ))}
           </div>

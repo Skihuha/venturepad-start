@@ -57,7 +57,7 @@ export function PracticeCall({ dealId, asks, investor, onError }: Props) {
         <Button type="button" variant="outline" disabled={!asks.length || busy === "start"} onClick={start}>
           {busy === "start" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Mic className="h-4 w-4 mr-1" />}Start the practice call
         </Button>
-        <span className="ml-2 text-[11px] text-muted-foreground">1 practice from your package</span>
+        <span className="ml-2 text-xs text-muted-foreground">1 practice from your package</span>
       </div>
     );
   }
@@ -68,13 +68,13 @@ export function PracticeCall({ dealId, asks, investor, onError }: Props) {
         {messages.map((m, n) => (
           <div key={n} className={cn("flex", m.role === "founder" ? "justify-end" : "justify-start")}>
             <div className={cn("max-w-[85%] rounded-xl px-3 py-2 text-xs", m.role === "founder" ? "bg-primary text-primary-foreground" : "bg-card border")}>
-              {m.role === "investor" && <div className="text-[10px] font-black text-muted-foreground mb-0.5">{p.investor}</div>}
+              {m.role === "investor" && <div className="text-xs font-black text-muted-foreground mb-0.5">{p.investor}</div>}
               {m.content}
-              {m.conceded && <div className="mt-1 text-[10px] font-black text-emerald-600">✓ Gave ground on: {m.conceded}</div>}
+              {m.conceded && <div className="mt-1 text-xs font-black text-emerald-600">✓ Gave ground on: {m.conceded}</div>}
             </div>
           </div>
         ))}
-        {busy === "turn" && <div className="text-[11px] text-muted-foreground"><Loader2 className="h-3 w-3 inline animate-spin mr-1" />{p.investor} is thinking…</div>}
+        {busy === "turn" && <div className="text-xs text-muted-foreground"><Loader2 className="h-3 w-3 inline animate-spin mr-1" />{p.investor} is thinking…</div>}
         <div ref={endRef} />
       </div>
 

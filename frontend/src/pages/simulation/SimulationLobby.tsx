@@ -98,7 +98,7 @@ export default function SimulationLobby({
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
         <div className="bg-card border border-border rounded-[8px] max-w-md w-full p-5 sm:p-7 space-y-5 shadow-none animate-fade-in max-h-[90vh] overflow-y-auto">
           <div className="space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500">Before you go in</p>
+            <p className="text-xs font-black uppercase tracking-widest text-emerald-500">Before you go in</p>
             <h2 className="font-sans text-xl sm:text-2xl font-black">
               Meeting {persona?.name || "the investor"}{partner ? ` & ${partner.name}` : ""}
             </h2>
@@ -405,7 +405,7 @@ export default function SimulationLobby({
                       {persona.sector_focus.slice(0, 3).map((s: string) => (
                         <span
                           key={s}
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20"
+                          className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20"
                         >
                           {s}
                         </span>
@@ -429,20 +429,20 @@ export default function SimulationLobby({
                     </div>
                   )}
                   {persona.modelled_on && (
-                    <p className="text-[11px] text-muted-foreground leading-snug">
+                    <p className="text-xs text-muted-foreground leading-snug">
                       Fictional investor · thesis modelled on the public focus of <span className="font-medium text-foreground/80">{persona.modelled_on}</span>
                     </p>
                   )}
                   {persona.last_investments && persona.last_investments.length > 0 && (
                     <div className="pt-1 border-t border-border/50 mt-1">
-                      <div className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                      <div className="flex items-center gap-1 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
                         <Briefcase className="h-2.5 w-2.5 shrink-0" /> Last backed
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {persona.last_investments.map((inv: string) => (
                           <span
                             key={inv}
-                            className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/60"
+                            className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/60"
                           >
                             {inv}
                           </span>

@@ -151,7 +151,7 @@ export function SAFECalculator() {
                 {label}
                 <div className="relative cursor-help">
                    <Info className="h-3.5 w-3.5 text-muted-foreground opacity-50 group-hover:opacity-100 transition-opacity" />
-                   <div className="absolute right-0 bottom-full mb-2 w-48 p-2 bg-foreground text-background text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 font-medium leading-relaxed">
+                   <div className="absolute right-0 bottom-full mb-2 w-48 p-2 bg-foreground text-background text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 font-medium leading-relaxed">
                      {tooltip}
                    </div>
                 </div>
@@ -184,7 +184,7 @@ export function SAFECalculator() {
               <Card key={label} className={cn("p-5 border-b-4", color)}>
                 <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{label}</p>
                 <p className="text-2xl font-black">{val}</p>
-                <p className="text-[10px] text-muted-foreground mt-1 font-semibold">{sub}</p>
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">{sub}</p>
               </Card>
             ))}
           </div>

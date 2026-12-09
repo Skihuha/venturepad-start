@@ -92,7 +92,7 @@ export function AdminInvestorIntelligenceDirectory() {
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-2xl font-bold tracking-tight">Investor Intelligence Directory</h2>
-            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-300 gap-1 text-[11px] font-bold">
+            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-300 gap-1 text-xs font-bold">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live Supabase Spine
             </Badge>
           </div>
@@ -120,7 +120,7 @@ export function AdminInvestorIntelligenceDirectory() {
             <Building2 className="h-3.5 w-3.5 text-primary" /> Canonical Orgs
           </div>
           <div className="text-2xl font-bold">{summary?.total_investor_orgs ?? "..."}</div>
-          <div className="text-[10px] text-muted-foreground mt-0.5">in public.investor_orgs</div>
+          <div className="text-xs text-muted-foreground mt-0.5">in public.investor_orgs</div>
         </Card>
 
         <Card className="p-3.5 bg-card/60 backdrop-blur border">
@@ -130,7 +130,7 @@ export function AdminInvestorIntelligenceDirectory() {
           <div className="text-2xl font-bold text-brand-600 dark:text-brand-400">
             {summary?.total_intel_profiles ?? "..."}
           </div>
-          <div className="text-[10px] text-muted-foreground mt-0.5">full mandate records</div>
+          <div className="text-xs text-muted-foreground mt-0.5">full mandate records</div>
         </Card>
 
         <Card className="p-3.5 bg-card/60 backdrop-blur border">
@@ -140,7 +140,7 @@ export function AdminInvestorIntelligenceDirectory() {
           <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
             {summary?.total_rounds ?? "..."}
           </div>
-          <div className="text-[10px] text-muted-foreground mt-0.5">funding_rounds rows</div>
+          <div className="text-xs text-muted-foreground mt-0.5">funding_rounds rows</div>
         </Card>
 
         <Card className="p-3.5 bg-card/60 backdrop-blur border">
@@ -150,7 +150,7 @@ export function AdminInvestorIntelligenceDirectory() {
           <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {summary?.total_tickets ?? "..."}
           </div>
-          <div className="text-[10px] text-muted-foreground mt-0.5">SAFEs, notes, equity</div>
+          <div className="text-xs text-muted-foreground mt-0.5">SAFEs, notes, equity</div>
         </Card>
 
         <Card className="p-3.5 bg-card/60 backdrop-blur border">
@@ -160,7 +160,7 @@ export function AdminInvestorIntelligenceDirectory() {
           <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">
             {summary?.total_company_links ?? "..."}
           </div>
-          <div className="text-[10px] text-muted-foreground mt-0.5">deals + listed-only</div>
+          <div className="text-xs text-muted-foreground mt-0.5">deals + listed-only</div>
         </Card>
 
         <Card className="p-3.5 bg-card/60 backdrop-blur border border-emerald-500/20 bg-emerald-500/5">
@@ -170,7 +170,7 @@ export function AdminInvestorIntelligenceDirectory() {
           <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
             {summary?.total_sources ?? "..."}
           </div>
-          <div className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">100% URL grounded</div>
+          <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">100% URL grounded</div>
         </Card>
       </div>
 
@@ -255,14 +255,14 @@ export function AdminInvestorIntelligenceDirectory() {
                       </div>
                     </div>
 
-                    <Badge variant="outline" className={cn("text-[11px] font-semibold uppercase shrink-0", typeClass)}>
+                    <Badge variant="outline" className={cn("text-xs font-semibold uppercase shrink-0", typeClass)}>
                       {inv.investor_type}
                     </Badge>
                   </div>
 
                   {mandate ? (
                     <div className="mb-3">
-                      <Badge variant="secondary" className="text-[10px] font-medium bg-muted/60 text-muted-foreground">
+                      <Badge variant="secondary" className="text-xs font-medium bg-muted/60 text-muted-foreground">
                         {mandate.label}
                       </Badge>
                     </div>
@@ -415,14 +415,14 @@ export function AdminInvestorIntelligenceDirectory() {
                             {fact.value_json && Array.isArray(fact.value_json) && (
                               <div className="flex flex-wrap gap-1 mb-2">
                                 {fact.value_json.map((val: string, idx: number) => (
-                                  <Badge key={idx} variant="outline" className="text-[10px] uppercase">
+                                  <Badge key={idx} variant="outline" className="text-xs uppercase">
                                     {val.replace(/_/g, " ")}
                                   </Badge>
                                 ))}
                               </div>
                             )}
 
-                            <div className="text-[10px] text-muted-foreground pt-2 border-t flex items-center justify-between">
+                            <div className="text-xs text-muted-foreground pt-2 border-t flex items-center justify-between">
                               <span>Grounded claim ID: {fact.claim_id?.slice(0, 8)}...</span>
                               <span className="text-emerald-600 font-medium">✓ Provenance verified</span>
                             </div>
@@ -451,7 +451,7 @@ export function AdminInvestorIntelligenceDirectory() {
                               >
                                 {s.source_url} <ArrowUpRight className="h-3 w-3 shrink-0" />
                               </a>
-                              <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                              <Badge variant="outline" className="text-xs font-mono shrink-0">
                                 {s.domain}
                               </Badge>
                             </div>
@@ -462,7 +462,7 @@ export function AdminInvestorIntelligenceDirectory() {
                               </blockquote>
                             )}
 
-                            <div className="text-[10px] text-muted-foreground flex items-center justify-between pt-1">
+                            <div className="text-xs text-muted-foreground flex items-center justify-between pt-1">
                               <span>Capture ID: {s.id}</span>
                               {s.captured_at && <span>Captured: {new Date(s.captured_at).toLocaleDateString()}</span>}
                             </div>
@@ -523,11 +523,11 @@ function YearGroupedPortfolioView({
               <span className="font-mono text-sm font-bold text-foreground">
                 {isUnknown ? "Listed / Claimed (Year Undisclosed)" : year}
               </span>
-              <Badge variant="secondary" className="text-[10px]">
+              <Badge variant="secondary" className="text-xs">
                 {rows.length} {rows.length === 1 ? "company" : "companies"}
               </Badge>
               {isUnknown && (
-                <span className="text-[11px] text-muted-foreground ml-auto flex items-center gap-1">
+                <span className="text-xs text-muted-foreground ml-auto flex items-center gap-1">
                   <Info className="h-3 w-3" /> Found on website portfolio; deal terms undisclosed
                 </span>
               )}
@@ -545,11 +545,11 @@ function YearGroupedPortfolioView({
                         <span className="font-bold text-sm text-foreground">{row.company_name}</span>
 
                         {isListedOnly ? (
-                          <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-300">
+                          <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-600 border-amber-300">
                             Website Claim
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-300">
+                          <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-600 border-emerald-300">
                             Confirmed Deal
                           </Badge>
                         )}
@@ -560,12 +560,12 @@ function YearGroupedPortfolioView({
                           <div className="flex items-center gap-2 text-xs">
                             <span className="font-semibold text-primary">{row.round_label || "Round"}</span>
                             {row.stage && (
-                              <Badge variant="secondary" className="text-[10px] uppercase font-mono">
+                              <Badge variant="secondary" className="text-xs uppercase font-mono">
                                 {row.stage}
                               </Badge>
                             )}
                             {row.instrument_type && (
-                              <Badge variant="outline" className="text-[10px] uppercase font-mono">
+                              <Badge variant="outline" className="text-xs uppercase font-mono">
                                 {row.instrument_type}
                               </Badge>
                             )}
@@ -573,7 +573,7 @@ function YearGroupedPortfolioView({
 
                           {/* Instrument-specific terms */}
                           {dealDetail && (
-                            <div className="text-[11px] text-muted-foreground font-mono space-y-0.5 pt-1">
+                            <div className="text-xs text-muted-foreground font-mono space-y-0.5 pt-1">
                               {dealDetail.safe_cap && (
                                 <div>SAFE Cap: {formatCurrency(dealDetail.safe_cap)}</div>
                               )}
@@ -590,7 +590,7 @@ function YearGroupedPortfolioView({
                                 <div>Post-Money: {formatCurrency(dealDetail.equity_post_money)}</div>
                               )}
                               {dealDetail.estimate_reasoning && (
-                                <div className="text-[10px] text-amber-600 dark:text-amber-400 italic">
+                                <div className="text-xs text-amber-600 dark:text-amber-400 italic">
                                   Estimate: {dealDetail.estimate_reasoning}
                                 </div>
                               )}
@@ -601,7 +601,7 @@ function YearGroupedPortfolioView({
                     </div>
 
                     <div className="pt-2 border-t border-border/40 flex items-center justify-between text-xs mt-auto">
-                      <span className="text-muted-foreground text-[11px]">
+                      <span className="text-muted-foreground text-xs">
                         {row.role ? `Role: ${row.role}` : "Portfolio Entry"}
                       </span>
                       <span className="font-mono font-semibold text-foreground">

@@ -472,7 +472,7 @@ export default function DeckReviewPage() {
         </div>
 
         <div className="rounded-[8px] border border-dashed border-border/60 bg-muted/20 p-6 space-y-4">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">
             Example outcomes (illustrative — not real founders)
           </p>
           <div className="grid sm:grid-cols-3 gap-4 text-xs">
@@ -591,7 +591,7 @@ export default function DeckReviewPage() {
                 }`}>{Math.round(analysis.overall_score)}</div>
                 <div className="text-xs text-muted-foreground">/ 100</div>
                 {analysis.score_history?.delta_vs_last_deck != null && (
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                     analysis.score_history.delta_vs_last_deck >= 0
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                       : "bg-rose-500/15 text-rose-700 dark:text-rose-400"
@@ -643,7 +643,7 @@ export default function DeckReviewPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-sm">Final Investor Verdict</span>
-                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full ${
                       analysis.deck_summary.fundability === "pass" ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400" :
                       analysis.deck_summary.fundability === "fail" ? "bg-rose-500/20 text-rose-700 dark:text-rose-400" :
                       "bg-brand-500/20 text-brand-700 dark:text-brand-400"
@@ -672,7 +672,7 @@ export default function DeckReviewPage() {
               </div>
               {(analysis.deck_summary.key_strengths?.length ?? 0) > 0 && (
                 <div className="px-4 py-3 rounded-[8px] border bg-emerald-500/5 border-emerald-500/20">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">✓ Key Strengths</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">✓ Key Strengths</p>
                   <ul className="space-y-1.5">
                     {analysis.deck_summary.key_strengths.map((s, i) => (
                       <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
@@ -684,7 +684,7 @@ export default function DeckReviewPage() {
               )}
               {(analysis.deck_summary.critical_gaps?.length ?? 0) > 0 && (
                 <div className="px-4 py-3 rounded-[8px] border bg-rose-500/5 border-rose-500/20">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-2">✗ Critical Gaps</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-2">✗ Critical Gaps</p>
                   <ul className="space-y-1.5">
                     {analysis.deck_summary.critical_gaps.map((g, i) => (
                       <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
@@ -695,7 +695,7 @@ export default function DeckReviewPage() {
                 </div>
               )}
               <div className="px-4 py-3 rounded-[8px] border bg-muted/30">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Slide breakdown</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Slide breakdown</p>
                 <div className="space-y-1.5">
                   {[
                     { label: "Pass", count: passCount, color: "text-emerald-500" },
@@ -722,7 +722,7 @@ export default function DeckReviewPage() {
             (analysis.deck_spine.story_order_issues?.length ?? 0) > 0) &&
           !isAnalyzing && (
           <Card className="p-5 border-violet-500/25 bg-violet-500/5">
-            <p className="text-[10px] font-black uppercase tracking-widest text-violet-600 dark:text-violet-300 mb-2">
+            <p className="text-xs font-black uppercase tracking-widest text-violet-600 dark:text-violet-300 mb-2">
               Narrative spine (full deck)
             </p>
             <div className="flex flex-wrap items-baseline gap-2 mb-2">
@@ -802,7 +802,7 @@ export default function DeckReviewPage() {
             }
             return (
               <div key={i} className="h-8 w-8 rounded-full border-2 border-dashed border-muted-foreground/20 bg-muted/20 flex items-center justify-center">
-                <span className="text-[10px] text-muted-foreground/40">{i + 1}</span>
+                <span className="text-xs text-muted-foreground/40">{i + 1}</span>
               </div>
             );
           })}
@@ -904,8 +904,8 @@ export default function DeckReviewPage() {
                           <summary className="flex items-center gap-2 cursor-pointer select-none list-none hover:opacity-80">
                             <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                             <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground flex-1">Slide content</span>
-                            <span className="text-[10px] text-muted-foreground/50 group-open:hidden">▼ show</span>
-                            <span className="text-[10px] text-muted-foreground/50 hidden group-open:inline">▲ hide</span>
+                            <span className="text-xs text-muted-foreground/50 group-open:hidden">▼ show</span>
+                            <span className="text-xs text-muted-foreground/50 hidden group-open:inline">▲ hide</span>
                           </summary>
                           <div className="mt-3 bg-muted/20 rounded-[8px] border p-4">
                             {hasLayout ? (
@@ -960,7 +960,7 @@ export default function DeckReviewPage() {
                                   : "hover:bg-muted/40 hover:border-muted-foreground/30"
                               }`}
                             >
-                              <div className={`h-5 w-5 rounded-full border-2 shrink-0 mt-0.5 flex items-center justify-center text-[10px] font-bold transition-colors ${
+                              <div className={`h-5 w-5 rounded-full border-2 shrink-0 mt-0.5 flex items-center justify-center text-xs font-bold transition-colors ${
                                 fix.resolved
                                   ? "bg-emerald-500 border-emerald-500 text-white"
                                   : "border-muted-foreground/40 text-muted-foreground group-hover:border-primary/60"
@@ -1009,7 +1009,7 @@ export default function DeckReviewPage() {
                       </div>
                       <div>
                         <h3 className="font-bold text-sm text-rose-700 dark:text-rose-400 leading-tight">Brutal Check</h3>
-                        <p className="text-[10px] text-muted-foreground">What your VC really thinks</p>
+                        <p className="text-xs text-muted-foreground">What your VC really thinks</p>
                       </div>
                     </div>
                     <div className="divide-y">
@@ -1025,7 +1025,7 @@ export default function DeckReviewPage() {
                               </div>
                               <div>
                                 <p className={`text-xs font-bold ${step.color}`}>Step {idx + 1}: {step.label}</p>
-                                <p className="text-[10px] text-muted-foreground">{step.subtitle}</p>
+                                <p className="text-xs text-muted-foreground">{step.subtitle}</p>
                               </div>
                             </div>
                             <p className="text-sm leading-relaxed text-foreground/85 pl-9">{content}</p>
@@ -1055,7 +1055,7 @@ export default function DeckReviewPage() {
                     </div>
                     <div className="flex-1">
                       <h3 className="font-bold text-sm text-brand-700 dark:text-brand-400 leading-tight">AI Rebuilt Slide</h3>
-                      <p className="text-[10px] text-muted-foreground">What this slide should look like</p>
+                      <p className="text-xs text-muted-foreground">What this slide should look like</p>
                     </div>
                     <Button
                       size="sm"

@@ -35,9 +35,9 @@ function LiveDot({ active = true }: { active?: boolean }) {
 }
 
 function StatusChip({ status }: { status: string }) {
-  if (status === "completed") return <Badge className="gap-1 bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20 text-[10px]"><CheckCircle2 className="h-2.5 w-2.5" />Done</Badge>;
-  if (status === "accepted" || status === "in_progress") return <Badge className="gap-1 bg-primary/10 text-primary border-primary/20 text-[10px]"><Clock className="h-2.5 w-2.5" />Active</Badge>;
-  return <Badge variant="outline" className="text-[10px] text-muted-foreground">Pending</Badge>;
+  if (status === "completed") return <Badge className="gap-1 bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20 text-xs"><CheckCircle2 className="h-2.5 w-2.5" />Done</Badge>;
+  if (status === "accepted" || status === "in_progress") return <Badge className="gap-1 bg-primary/10 text-primary border-primary/20 text-xs"><Clock className="h-2.5 w-2.5" />Active</Badge>;
+  return <Badge variant="outline" className="text-xs text-muted-foreground">Pending</Badge>;
 }
 
 /* ─── constants ─────────────────────────────────────────────────────────── */
@@ -258,13 +258,13 @@ export default function DashboardPage() {
                 {cohortData ? (
                   <>
                     <div className="space-y-1">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-primary leading-none">
+                      <p className="text-xs font-black uppercase tracking-widest text-primary leading-none">
                         {cohortData.org_name}
                       </p>
                       <p className="text-sm font-black text-foreground leading-tight">
                         {cohortData.cohort_name}
                       </p>
-                      <span className="inline-flex items-center text-[9px] font-bold tracking-wider uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded">
+                      <span className="inline-flex items-center text-xs font-bold tracking-wider uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded">
                         Role: {cohortData.role}
                       </span>
                     </div>
@@ -285,7 +285,7 @@ export default function DashboardPage() {
                   <>
                     <div className="space-y-1.5">
                       <p className="text-xs font-black text-foreground">Accelerator Portal</p>
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         Got an invite code from your accelerator? Join with it to see your cohort and its sessions.
                       </p>
                     </div>
@@ -338,10 +338,10 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <p className="text-sm font-bold">{myCohortDashboard.cohort_name}</p>
-                    <p className="text-[11px] text-muted-foreground">{myCohortDashboard.org_name} · Founder Tier</p>
+                    <p className="text-xs text-muted-foreground">{myCohortDashboard.org_name} · Founder Tier</p>
                   </div>
                 </div>
-                <Badge variant="outline" className="text-[9px] font-bold text-primary border-primary/20 bg-primary/5 capitalize">
+                <Badge variant="outline" className="text-xs font-bold text-primary border-primary/20 bg-primary/5 capitalize">
                   {myCohortDashboard.role}
                 </Badge>
               </div>
@@ -356,7 +356,7 @@ export default function DashboardPage() {
                 </div>
                 <ScoreBar value={myCohortDashboard.my_credits_consumed} max={myCohortDashboard.credit_limit_per_founder} color="bg-primary" />
                 
-                <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1">
+                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
                   <span>Batch central pool: <strong className="text-foreground font-bold tabular-nums">{myCohortDashboard.credit_pool}</strong> credits</span>
                   <button 
                     onClick={() => navigate("/credits")}
@@ -371,7 +371,7 @@ export default function DashboardPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Upcoming Cohort Sessions</p>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {myCohortDashboard.sessions?.length || 0} scheduled
                   </span>
                 </div>
@@ -394,24 +394,24 @@ export default function DashboardPage() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-xs font-bold truncate text-foreground leading-tight">{s.title}</p>
-                              <p className="text-[10px] text-muted-foreground mt-0.5">{formattedDate}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5">{formattedDate}</p>
                             </div>
                             {s.session_type && (
-                              <Badge variant="outline" className="text-[9px] font-semibold text-muted-foreground uppercase border-border/80 shrink-0 px-1.5 py-0.5 leading-none">
+                              <Badge variant="outline" className="text-xs font-semibold text-muted-foreground uppercase border-border/80 shrink-0 px-1.5 py-0.5 leading-none">
                                 {s.session_type}
                               </Badge>
                             )}
                           </div>
                           
                           {s.description && (
-                            <p className="text-[10px] text-muted-foreground line-clamp-2 leading-relaxed">{s.description}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{s.description}</p>
                           )}
 
                           {s.meeting_link && (
                             <Button
                               size="sm"
                               variant="outline"
-                              className="w-full mt-1 h-7 text-[10px] font-bold border-primary/20 text-primary hover:bg-primary/5 hover:text-primary gap-1"
+                              className="w-full mt-1 h-7 text-xs font-bold border-primary/20 text-primary hover:bg-primary/5 hover:text-primary gap-1"
                               onClick={() => window.open(s.meeting_link, "_blank")}
                             >
                               <Users className="h-3 w-3 shrink-0" />
@@ -432,9 +432,9 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-bold">Agent Suite</p>
-                <p className="text-[11px] text-muted-foreground">Tap any agent to launch</p>
+                <p className="text-xs text-muted-foreground">Tap any agent to launch</p>
               </div>
-              <Badge variant="outline" className="text-[10px]">6 Agents</Badge>
+              <Badge variant="outline" className="text-xs">6 Agents</Badge>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {AGENTS.map(a => (
@@ -448,7 +448,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold leading-tight group-hover:text-accent transition-colors truncate">{a.label}</p>
-                    <p className="text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">{a.sub}</p>
+                    <p className="text-xs text-muted-foreground leading-tight mt-0.5 truncate">{a.sub}</p>
                   </div>
                 </button>
               ))}
@@ -460,9 +460,9 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-bold">Founder Signal Radar</p>
-                <p className="text-[11px] text-muted-foreground">Score from each agent, out of 100</p>
+                <p className="text-xs text-muted-foreground">Score from each agent, out of 100</p>
               </div>
-              <button onClick={() => navigate("/agent0")} className="text-[11px] text-accent hover:underline underline-offset-2">
+              <button onClick={() => navigate("/agent0")} className="text-xs text-accent hover:underline underline-offset-2">
                 {Object.keys(dims).length === 0 ? "Run Assessment →" : "Full Report →"}
               </button>
             </div>
@@ -487,9 +487,9 @@ export default function DashboardPage() {
                   const val = typeof raw === "number" ? Math.round(raw) : null;
                   return (
                     <div key={d.key} className="flex items-center gap-2 sm:gap-3">
-                      <span className="text-[11px] text-muted-foreground w-24 sm:w-36 shrink-0 truncate">{d.label}</span>
+                      <span className="text-xs text-muted-foreground w-24 sm:w-36 shrink-0 truncate">{d.label}</span>
                       <div className="flex-1"><ScoreBar value={val ?? 0} color={d.color} /></div>
-                      <span className={cn("text-[11px] font-bold w-7 text-right shrink-0",
+                      <span className={cn("text-xs font-bold w-7 text-right shrink-0",
                         val === null ? "text-muted-foreground" : val >= 70 ? "text-green-500" : val >= 50 ? "text-accent" : "text-red-500")}>
                         {val ?? "—"}
                       </span>
@@ -508,8 +508,8 @@ export default function DashboardPage() {
           <Card className={cn("p-6 border-2 transition-all", scoreRing)}>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Score details</p>
-                <p className="text-[10px] text-muted-foreground">From Founder DNA, Deck Doctor and the Simulator</p>
+                <p className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Score details</p>
+                <p className="text-xs text-muted-foreground">From Founder DNA, Deck Doctor and the Simulator</p>
               </div>
               <div className="h-8 w-8 rounded-[8px] bg-primary/10 flex items-center justify-center">
                 <Dna className="h-4 w-4 text-primary" />
@@ -525,7 +525,7 @@ export default function DashboardPage() {
 
             {readiness?.breakdown && readiness.breakdown.length > 0 && (
               <div className="bg-secondary/15 rounded-lg p-3.5 mb-4 border border-border/40 space-y-2.5 animate-fade-in">
-                <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <p className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Activity className="h-3.5 w-3.5 text-accent" /> Score Breakdown & Actions
                 </p>
                 <div className="space-y-1.5">
@@ -533,7 +533,7 @@ export default function DashboardPage() {
                     const isCompleted = item.includes("Completed") || item.includes("practiced") || item.includes("completed");
                     const hasPoints = item.includes("(");
                     return (
-                      <div key={i} className="flex items-start justify-between gap-3 text-[10px] leading-normal">
+                      <div key={i} className="flex items-start justify-between gap-3 text-xs leading-normal">
                         <span className={cn("flex-1", isCompleted ? "text-foreground/90 font-medium" : "text-muted-foreground")}>
                           {isCompleted ? "✓ " : "○ "}
                           {hasPoints ? item.substring(0, item.indexOf("(")).trim() : item}
@@ -574,9 +574,9 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-4 relative">
               <div>
                 <p className="text-sm font-bold text-foreground">Verified Startup Dossier</p>
-                <p className="text-[10px] text-muted-foreground">Core milestones to attract premium investors</p>
+                <p className="text-xs text-muted-foreground">Core milestones to attract premium investors</p>
               </div>
-              <Badge variant="outline" className="text-[10px] font-bold px-2 py-0.5 border-primary/20 bg-primary/5 text-primary">
+              <Badge variant="outline" className="text-xs font-bold px-2 py-0.5 border-primary/20 bg-primary/5 text-primary">
                 {Math.round((( (score > 0 ? 1 : 0) + (vaultFiles.length > 0 ? 1 : 0) + (progress?.some?.((m: any) => m.status === "completed") || vaultFiles.some?.((f: any) => f.filename.toLowerCase().includes("model") || f.filename.toLowerCase().includes("financial") || f.filename.toLowerCase().includes("cap")) ? 1 : 0) + (score >= 80 ? 1 : 0) ) / 4) * 100)}% Done
               </Badge>
             </div>
@@ -641,7 +641,7 @@ export default function DashboardPage() {
                           <CheckCircle2 className="h-3 w-3 fill-emerald-500/10" />
                         </div>
                       ) : (
-                        <div className="h-5 w-5 rounded-full bg-muted border border-border flex items-center justify-center text-[10px] font-bold text-muted-foreground">
+                        <div className="h-5 w-5 rounded-full bg-muted border border-border flex items-center justify-center text-xs font-bold text-muted-foreground">
                           {idx + 1}
                         </div>
                       )}
@@ -655,14 +655,14 @@ export default function DashboardPage() {
                         <button 
                           onClick={() => navigate(item.href)}
                           className={cn(
-                            "text-[10px] font-black uppercase tracking-wider underline underline-offset-2 hover:text-accent transition-colors shrink-0",
+                            "text-xs font-black uppercase tracking-wider underline underline-offset-2 hover:text-accent transition-colors shrink-0",
                             item.done ? "text-emerald-600 dark:text-emerald-400" : "text-primary"
                           )}
                         >
                           {item.cta}
                         </button>
                       </div>
-                      <p className="text-[10px] text-muted-foreground leading-normal">{item.desc}</p>
+                      <p className="text-xs text-muted-foreground leading-normal">{item.desc}</p>
                     </div>
                   </div>
                 );
@@ -683,7 +683,7 @@ export default function DashboardPage() {
                   </>
                 )}
               </span>
-              <span className="text-[10px] text-muted-foreground">Complete all for elite advisor unlocks</span>
+              <span className="text-xs text-muted-foreground">Complete all for elite advisor unlocks</span>
             </div>
           </Card>
 
@@ -692,7 +692,7 @@ export default function DashboardPage() {
             <Card className="p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-bold">Active Workspaces</p>
-                <button onClick={() => navigate("/advisors")} className="text-[11px] text-accent hover:underline">View all →</button>
+                <button onClick={() => navigate("/advisors")} className="text-xs text-accent hover:underline">View all →</button>
               </div>
               <div className="space-y-2">
                 {activeJobs.slice(0, 3).map((j: any) => (
@@ -726,9 +726,9 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-bold">Cohort Startups</p>
-                  <p className="text-[11px] text-muted-foreground">{myCohortDashboard.startups.length} founders in batch</p>
+                  <p className="text-xs text-muted-foreground">{myCohortDashboard.startups.length} founders in batch</p>
                 </div>
-                <Badge variant="outline" className="text-[9px] font-bold text-accent border-accent/20 bg-accent/5">
+                <Badge variant="outline" className="text-xs font-bold text-accent border-accent/20 bg-accent/5">
                   Batch Directory
                 </Badge>
               </div>
@@ -743,15 +743,15 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-1.5 min-w-0">
                           <p className="text-xs font-bold truncate text-foreground leading-tight">{s.startup_name}</p>
                           {s.user_id === user?.id && (
-                            <span className="text-[8px] font-black uppercase text-accent bg-accent/10 px-1 rounded">You</span>
+                            <span className="text-xs font-black uppercase text-accent bg-accent/10 px-1 rounded">You</span>
                           )}
                         </div>
                         
-                        <div className="flex flex-col text-[10px] text-muted-foreground leading-snug">
+                        <div className="flex flex-col text-xs text-muted-foreground leading-snug">
                           <span>Founder: <strong className="text-foreground font-normal">{s.founder_name}</strong></span>
                           <span className="truncate">{s.sector} · {s.stage}</span>
                           {s.dna_archetype && s.dna_archetype !== "Gated" && s.dna_archetype !== "Private" && s.dna_archetype !== "Not assessed" && s.dna_archetype !== "Not Assessed" && (
-                            <span className="text-[9px] text-primary/80 font-semibold mt-0.5">{s.dna_archetype}</span>
+                            <span className="text-xs text-primary/80 font-semibold mt-0.5">{s.dna_archetype}</span>
                           )}
                         </div>
                       </div>
@@ -761,11 +761,11 @@ export default function DashboardPage() {
                           <span className="text-xs font-black text-green-500 bg-green-500/10 px-2 py-0.5 rounded-lg leading-none">
                             {Math.round(s.readiness_score)}
                           </span>
-                          <span className="text-[8px] text-muted-foreground">Ready</span>
+                          <span className="text-xs text-muted-foreground">Ready</span>
                         </div>
                       ) : (
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-[9px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-lg leading-none">
+                          <span className="text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-lg leading-none">
                             {s.dna_archetype === "Gated" ? "Private" : "—"}
                           </span>
                         </div>
@@ -783,7 +783,7 @@ export default function DashboardPage() {
               <p className="text-sm font-bold">Signal Monitor</p>
               <div className="flex items-center gap-1.5">
                 <LiveDot />
-                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Live</span>
+                <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Live</span>
               </div>
             </div>
             <div className="space-y-2">
@@ -800,13 +800,13 @@ export default function DashboardPage() {
                     <span className="text-xs">{s.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] text-muted-foreground">{s.note}</span>
+                    <span className="text-xs text-muted-foreground">{s.note}</span>
                     <LiveDot active={s.active} />
                   </div>
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-3 text-center">Monitoring 5 signal sources</p>
+            <p className="text-xs text-muted-foreground mt-3 text-center">Monitoring 5 signal sources</p>
           </Card>
 
           {/* Quick Tools — the bottom bar covers these on phones */}
@@ -820,7 +820,7 @@ export default function DashboardPage() {
                   className="flex flex-col items-center gap-1.5 p-2.5 rounded-[8px] bg-secondary/50 hover:bg-secondary hover:border-border border border-transparent transition-all"
                 >
                   <t.icon className={cn("h-4 w-4", t.col)} />
-                  <span className="text-[9px] text-muted-foreground text-center leading-tight">{t.label}</span>
+                  <span className="text-xs text-muted-foreground text-center leading-tight">{t.label}</span>
                 </button>
               ))}
             </div>
@@ -830,8 +830,8 @@ export default function DashboardPage() {
           {reports.length > 0 && reports[0]?.archetype && (
             <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/[0.04] to-transparent">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-[10px] font-black uppercase tracking-widest text-primary/70">Founder DNA</p>
-                <button onClick={() => navigate("/agent0")} className="text-[11px] text-accent hover:underline">Retake →</button>
+                <p className="text-xs font-black uppercase tracking-widest text-primary/70">Founder DNA</p>
+                <button onClick={() => navigate("/agent0")} className="text-xs text-accent hover:underline">Retake →</button>
               </div>
               <button
                 onClick={() => navigate(`/agent0?report=${reports[0].session_id}`)}
@@ -850,7 +850,7 @@ export default function DashboardPage() {
                       <span className="text-sm font-black text-accent">{Math.round(reports[0].readiness_score)}</span>
                     </div>
                   )}
-                  <span className="text-[11px] text-primary font-bold group-hover:underline">View full report →</span>
+                  <span className="text-xs text-primary font-bold group-hover:underline">View full report →</span>
                 </div>
               </button>
               {reports.length > 1 && (
@@ -859,7 +859,7 @@ export default function DashboardPage() {
                     <button key={r.session_id} onClick={() => navigate(`/agent0?report=${r.session_id}`)}
                       className="w-full flex items-center justify-between text-xs text-muted-foreground hover:text-foreground transition-colors py-0.5">
                       <span className="truncate">{r.archetype}</span>
-                      <span className="text-[10px] shrink-0 ml-2">{r.created_at ? new Date(r.created_at).toLocaleDateString() : ""}</span>
+                      <span className="text-xs shrink-0 ml-2">{r.created_at ? new Date(r.created_at).toLocaleDateString() : ""}</span>
                     </button>
                   ))}
                 </div>
@@ -872,7 +872,7 @@ export default function DashboardPage() {
             <Card className="p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-bold">Ecosystem Feed</p>
-                <button onClick={() => navigate("/market-intelligence?tab=reports")} className="text-[11px] text-accent hover:underline">See all →</button>
+                <button onClick={() => navigate("/market-intelligence?tab=reports")} className="text-xs text-accent hover:underline">See all →</button>
               </div>
               <div className="space-y-2">
                 {ecosystemFeedItems.slice(0, 5).map((a: any) => (
@@ -894,7 +894,7 @@ export default function DashboardPage() {
             <Card className="p-5 hidden md:block">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-bold">Insights</p>
-                <button onClick={() => navigate("/insights")} className="text-[11px] text-accent hover:underline">See all →</button>
+                <button onClick={() => navigate("/insights")} className="text-xs text-accent hover:underline">See all →</button>
               </div>
               <div className="space-y-2">
                 {feedItems.slice(0, 3).map((a: any) => (

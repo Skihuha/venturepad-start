@@ -47,29 +47,29 @@ export function DealRow({ deal }: { deal: MarketIntelDeal }) {
         <p className="font-bold text-sm truncate">{deal.company_name || "Unknown Company"}</p>
         <div className="flex flex-wrap gap-1 mt-1">
           {(deal.company_sectors || []).slice(0, 3).map((s) => (
-            <span key={s} className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-[10px]">{s}</span>
+            <span key={s} className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-xs">{s}</span>
           ))}
         </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
         <span className="font-bold text-sm">{deal.amount_display}</span>
-        {deal.stage && <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-[10px] font-semibold">{deal.stage}</Badge>}
-        <Badge variant="outline" className={`border-none text-[10px] font-semibold ${INSTRUMENT_COLORS[deal.instrument] || INSTRUMENT_COLORS.Undisclosed}`}>
+        {deal.stage && <Badge variant="outline" className="border-none bg-secondary text-secondary-foreground text-xs font-semibold">{deal.stage}</Badge>}
+        <Badge variant="outline" className={`border-none text-xs font-semibold ${INSTRUMENT_COLORS[deal.instrument] || INSTRUMENT_COLORS.Undisclosed}`}>
           {deal.instrument}
         </Badge>
         {(deal.source_count || 1) > 1 && (
-          <Badge variant="outline" title={`Reported by ${deal.source_count} independent sources`} className="border-none bg-emerald-500/10 text-emerald-600 text-[10px] font-semibold gap-1">
+          <Badge variant="outline" title={`Reported by ${deal.source_count} independent sources`} className="border-none bg-emerald-500/10 text-emerald-600 text-xs font-semibold gap-1">
             <ShieldCheck className="h-3 w-3" /> {deal.source_count} sources
           </Badge>
         )}
         {deal.is_self_reported && (
-          <Badge variant="outline" className="border-none bg-blue-500/10 text-blue-600 text-[10px] font-semibold">
+          <Badge variant="outline" className="border-none bg-blue-500/10 text-blue-600 text-xs font-semibold">
             Self-reported
           </Badge>
         )}
         {deal.submission_status === "approved" && (
-          <Badge variant="outline" title="An admin independently verified this round" className="border-none bg-violet-500/10 text-violet-600 text-[10px] font-semibold gap-1">
+          <Badge variant="outline" title="An admin independently verified this round" className="border-none bg-violet-500/10 text-violet-600 text-xs font-semibold gap-1">
             <BadgeCheck className="h-3 w-3" /> Admin-verified
           </Badge>
         )}

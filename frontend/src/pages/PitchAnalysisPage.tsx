@@ -31,8 +31,8 @@ export default function PitchAnalysisPage() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-sans text-xl sm:text-2xl font-black">Pitch Master</h1>
-                <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-400">Agent 3</span>
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-500">Coach</span>
+                <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-400">Agent 3</span>
+                <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-500">Coach</span>
                 <HowToButton agentId="pitch" size="sm" />
               </div>
               <p className="text-xs sm:text-sm font-semibold mt-0.5 text-brand-600 dark:text-brand-400">
