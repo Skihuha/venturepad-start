@@ -583,7 +583,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <SidebarInset className="flex flex-col flex-1 min-w-0 bg-transparent">
             {/* ── SECTION: Top Bar Render ─────────────────────────────────────── */}
             <header
-              className="sticky top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-3 sm:px-4 border-b border-border/40"
+              className="sticky top-0 left-0 right-0 z-50 h-16 flex items-center justify-between px-3 sm:px-4 border-b border-border/40"
               style={{
                 background:   "hsl(var(--background) / 0.8)",
                 backdropFilter: "blur(12px)",

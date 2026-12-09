@@ -17,10 +17,12 @@ interface Props {
   className?: string;
 }
 
+// Bigger than before (was 32-44px in the bars): the giraffe makes the image tall,
+// so the wordmark itself is only about half the height shown here.
 const HEIGHT_CLASSES = {
-  sm: "h-7 sm:h-8",
-  md: "h-8 sm:h-10 md:h-11",
-  lg: "h-10 sm:h-12 md:h-14",
+  sm: "h-10",
+  md: "h-14",
+  lg: "h-20 sm:h-24",
 };
 
 export function VenturePrepLogo({ size = "md", className = "" }: Props) {
@@ -28,8 +30,8 @@ export function VenturePrepLogo({ size = "md", className = "" }: Props) {
   // Cropped to the mark (no empty margin); the dark-theme copy has light lettering.
   return (
     <>
-      <img src="/ventureprep-logo.png" alt="VenturePrep" width={343} height={212} className={cn(cls, "dark:hidden")} />
-      <img src="/ventureprep-logo-dark.png" alt="VenturePrep" width={343} height={212} className={cn(cls, "hidden dark:block")} />
+      <img src="/ventureprep-logo.png" alt="VenturePrep" width={331} height={200} className={cn(cls, "dark:hidden")} />
+      <img src="/ventureprep-logo-dark.png" alt="VenturePrep" width={331} height={200} className={cn(cls, "hidden dark:block")} />
     </>
   );
 }

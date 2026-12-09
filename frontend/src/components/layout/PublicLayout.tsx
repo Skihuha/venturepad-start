@@ -7,7 +7,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-background flex flex-col">
       {/* Minimal public nav — matches AppLayout top bar style */}
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur border-b border-border">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" aria-label="VenturePrep home" className="flex items-center min-h-[44px] hover:opacity-80 transition-opacity">
             <VenturePrepLogo size="md" />
           </Link>
