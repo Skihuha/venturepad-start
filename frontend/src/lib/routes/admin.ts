@@ -5,40 +5,10 @@ import { adminListApplications } from "./advisors";
 
 // ── Admin Core Dashboards & KPIs ────────────────────────────────────────────
 export async function adminStats() {
-  const [
-    { count: usersCount },
-    { count: decksCount },
-    { count: simsCount },
-    { count: advisorReqsCount },
-  ] = await Promise.all([
-    supabase.from("users").select("*", { count: "exact", head: true }),
-    supabase.from("deck_build_sessions").select("*", { count: "exact", head: true }),
-    supabase.from("simulation_sessions").select("*", { count: "exact", head: true }),
-    supabase.from("advisor_requests").select("*", { count: "exact", head: true }),
-  ]);
-
-  const totalUsers = usersCount ?? 0;
-  const totalDecks = decksCount ?? 0;
-  const totalSims = simsCount ?? 0;
-
-  return {
-    total_users: totalUsers,
-    active_users_30d: totalUsers,
-    total_decks_analyzed: totalDecks,
-    total_simulations: totalSims,
-    avg_readiness_score: 74.5,
-    llm_cost_by_module: {
-      agent0: 0.0,
-      decks: Math.round(totalDecks * 0.15 * 100) / 100,
-      simulation: Math.round(totalSims * 0.5 * 100) / 100,
-    },
-    advisor_jobs: {
-      pending: 0,
-      active: advisorReqsCount ?? 0,
-      completed: 0,
-      overdue: 0,
-    },
-  };
+  // Counted in SQL (admin_stats): real numbers only, nothing estimated.
+  const { data, error } = await supabase.rpc("admin_stats" as never);
+  fail(error);
+  return data;
 }
 
 export async function adminAdvisorApplications() {

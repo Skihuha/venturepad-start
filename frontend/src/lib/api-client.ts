@@ -38,6 +38,19 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+/**
+ * The app's one error shape. Edge Functions answer { error, code }; the browser
+ * routes throw { detail, status_code }. Both become this, so pages can read
+ * err.detail (the human message) and err.code (stable, for logic) everywhere.
+ */
+export function toApiError(err: unknown): ApiError & { code?: string; error: string } {
+  const e = (err && typeof err === "object" ? err : {}) as Record<string, unknown>;
+  const status = Number(e.status_code ?? e.status ?? 500) || 0;
+  const detail = String(e.detail ?? e.error ?? e.message ?? "Something went wrong. Please try again.");
+  const code = typeof e.code === "string" ? e.code : undefined;
+  return { ...e, detail, error: detail, status_code: status, ...(code ? { code } : {}) };
+}
+
 class ApiClient {
   private baseUrl: string;
   private getToken: (() => string | null) | null = null;
@@ -50,7 +63,20 @@ class ApiClient {
     this.getToken = provider;
   }
 
+  /** Every failure reaches pages in one shape: { detail, status_code, code?, error }. */
   private async request<T>(
+    method: string,
+    path: string,
+    options?: { body?: unknown; params?: Record<string, string | number | undefined>; signal?: AbortSignal; timeoutMs?: number },
+  ): Promise<T> {
+    try {
+      return await this.requestRaw<T>(method, path, options);
+    } catch (err) {
+      throw toApiError(err);
+    }
+  }
+
+  private async requestRaw<T>(
     method: string,
     path: string,
     options?: {

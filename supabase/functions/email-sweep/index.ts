@@ -10,7 +10,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { decisionEmail } from "../_shared/email.ts";
-import { type Category, emailOfUser, sendLogged, type SendResult } from "../_shared/mailer.ts";
+import { type Category, emailOfUser, emailsOf, sendLogged, type SendResult } from "../_shared/mailer.ts";
 import { buildReport, type ReportKind } from "../_shared/report-emails.ts";
 import { allowanceItems, sendWelcome } from "../_shared/welcome.ts";
 import { type Call, callsEmail, type Deal, type EventRow, nextStepFor, noticeEmail, packageEmail, rankCalls, weeklyEmail, type WeeklyData } from "../_shared/digest-core.ts";
@@ -31,6 +31,7 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { job } = await req.json().catch(() => ({ job: "quick" }));
   const t: Tally = {};
+  emailCache.clear(); // a warm instance must not reuse last run's emails
   try {
     if (job === "quick") { await welcomes(admin, t); await notices(admin, t); await autoReports(admin, t); }
     else if (job === "daily") { await packages(admin, t); await newCalls(admin, t); }
@@ -43,8 +44,22 @@ Deno.serve(async (req) => {
   }
 });
 
+// Emails for this run, fetched in batches (one query per list instead of one per person).
+const emailCache = new Map<string, string | null>();
+async function prefetchEmails(admin: SupabaseClient, ids: string[]) {
+  const missing = [...new Set(ids)].filter((id) => !emailCache.has(id));
+  if (!missing.length) return;
+  const found = await emailsOf(admin, missing);
+  for (const id of missing) emailCache.set(id, found.get(id) ?? null);
+}
+async function emailFor(admin: SupabaseClient, id: string): Promise<string | null> {
+  if (!emailCache.has(id)) emailCache.set(id, await emailOfUser(admin, id));
+  return emailCache.get(id) ?? null;
+}
+
 const firstNames = async (admin: SupabaseClient, ids: string[]) => {
   if (!ids.length) return new Map<string, string>();
+  await prefetchEmails(admin, ids);
   const { data } = await admin.from("profiles").select("id, full_name, email").in("id", ids);
   return new Map((data ?? []).map((p) => [p.id as string, String(p.full_name ?? "").trim().split(" ")[0] || "there"]));
 };
@@ -68,7 +83,7 @@ async function notices(admin: SupabaseClient, t: Tally) {
     // Mark first, so a slow send can't be picked up twice by the next run.
     const { data: claimed } = await admin.from("notifications").update({ email_sent: true }).eq("id", n.id).eq("email_sent", false).select("id");
     if (!claimed?.length) continue;
-    const to = await emailOfUser(admin, n.user_id);
+    const to = await emailFor(admin, n.user_id);
     if (!to) continue;
     let email = noticeEmail(names.get(n.user_id) ?? "there", n, n.type === "advisor" ? "Open the request" : n.type === "score" ? "See what moved it" : "Open VenturePrep");
     if (n.type === "application" && n.entity_type === "role_application" && n.entity_id) {
@@ -100,8 +115,9 @@ async function autoReports(admin: SupabaseClient, t: Tally) {
   for (const r of deck.data ?? []) found.push({ uid: r.user_id, kind: "deck", id: r.id });
   for (const r of agent.data ?? []) found.push({ uid: r.user_id, kind: "agent", id: r.id });
   for (const r of deal.data ?? []) found.push({ uid: r.user_id, kind: "deal", id: r.deal_id });
+  await prefetchEmails(admin, found.slice(0, MAX_PER_RUN).map((f) => f.uid));
   for (const f of found.slice(0, MAX_PER_RUN)) {
-    const to = await emailOfUser(admin, f.uid);
+    const to = await emailFor(admin, f.uid);
     const email = to ? await buildReport(admin, f.uid, f.kind, f.id) : null;
     if (!to || !email) continue;
     // Deal Room: one email per version, not per deal.
@@ -129,7 +145,7 @@ async function packages(admin: SupabaseClient, t: Tally) {
     const usedUp = hasAny && !Object.keys(left).length;
     const ending = Date.parse(p.ends_at) - Date.now() < 36 * 3_600_000;
     if (!usedUp && !ending) continue;
-    const to = await emailOfUser(admin, p.user_id);
+    const to = await emailFor(admin, p.user_id);
     if (!to) continue;
     const kind = usedUp ? "used" : "ending";
     const r = await sendLogged(admin, {
@@ -161,7 +177,7 @@ async function newCalls(admin: SupabaseClient, t: Tally) {
     if (sent >= MAX_PER_RUN) break;
     const fits = rankCalls(fresh, f);
     if (!fits.length) continue;
-    const to = await emailOfUser(admin, f.user_id);
+    const to = await emailFor(admin, f.user_id);
     if (!to) continue;
     const r = await sendLogged(admin, { to, userId: f.user_id, template: "new_calls", category: "reminders", dedupeKey: `calls:${f.user_id}:${day}`, email: callsEmail(names.get(f.user_id) ?? "there", fits) });
     if (r.status === "sent") sent++;
@@ -234,7 +250,7 @@ async function weekly(admin: SupabaseClient, t: Tally) {
     };
     const email = weeklyEmail(data);
     if (!email) { t.weekly_empty = (t.weekly_empty ?? 0) + 1; continue; }
-    const to = await emailOfUser(admin, uid);
+    const to = await emailFor(admin, uid);
     if (!to) continue;
     const r = await sendLogged(admin, { to, userId: uid, template: `weekly_${role}`, category: "weekly", email, dedupeKey: `weekly:${uid}:${week}` });
     if (r.status === "sent") sent++;

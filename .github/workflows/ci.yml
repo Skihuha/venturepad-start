@@ -84,6 +84,17 @@ jobs:
       - name: Build (this is what actually has to succeed for deploys to work)
         run: npm run build
 
+      # Phone-sized smoke test of the built app: public pages open without script
+      # errors or sideways scroll, sign-up won't skip a step, private pages ask
+      # for sign-in. Reads public data only.
+      - name: Smoke test (Playwright)
+        run: |
+          # playwright comes from the lockfile (@playwright/test); only the browser is downloaded.
+          npx playwright install --with-deps chromium
+          npx vite preview --host 127.0.0.1 --port 4173 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node e2e/smoke.mjs http://127.0.0.1:4173
+
   # Supabase Edge Functions: unit tests for the shared logic, then a type check of
   # every function. The Supabase deploy workflow runs the same checks before deploying.
   functions:

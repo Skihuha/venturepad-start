@@ -75,6 +75,16 @@ RESET ROLE;
 SELECT pg_temp.check(public.is_admin_session('00000000-0000-0000-0000-0000000000d4', 'aal2') AND NOT public.is_admin_session('00000000-0000-0000-0000-0000000000d4', 'aal1'),
   'Edge Functions apply the same rule');
 
+-- Admin stats are real counts and admin-only; emails are service-role only.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000d4', 'aal2');
+SELECT pg_temp.check((public.admin_stats()->>'total_users')::int >= 3, 'admin stats count real users');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.refused($$SELECT public.admin_stats()$$, 'members cannot read admin stats');
+SELECT pg_temp.refused($$SELECT * FROM public.user_emails(ARRAY['00000000-0000-0000-0000-0000000000d4']::uuid[])$$, 'members cannot look up emails');
+RESET ROLE;
+SELECT pg_temp.check((SELECT email = 'admin@test.local' FROM public.user_emails(ARRAY['00000000-0000-0000-0000-0000000000d4']::uuid[])), 'service lookup returns the email');
+
 -- Health snapshot: service role only, counts today's errors.
 INSERT INTO public.error_logs (feature, message) VALUES ('ai', 'All AI models failed');
 SELECT pg_temp.check((public.health_snapshot()->>'errors_24h')::int = 1 AND (public.health_snapshot()->'errors_by_feature'->0->>'feature') = 'ai',

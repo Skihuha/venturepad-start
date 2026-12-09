@@ -117,6 +117,18 @@ export async function sendLogged(admin: SupabaseClient, a: SendArgs): Promise<Se
   }
 }
 
+/** Account emails for many users in one query (service role; RPC user_emails). */
+export async function emailsOf(admin: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 500) {
+    const { data, error } = await admin.rpc("user_emails", { _ids: unique.slice(i, i + 500) });
+    if (error) { console.error("mailer: user_emails", error.message); continue; }
+    for (const r of (data ?? []) as Array<{ id: string; email: string | null }>) if (r.email) out.set(r.id, r.email);
+  }
+  return out;
+}
+
 /** The account email for a user id (service role). */
 export async function emailOfUser(admin: SupabaseClient, userId: string): Promise<string | null> {
   const { data } = await admin.auth.admin.getUserById(userId);

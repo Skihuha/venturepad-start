@@ -43,12 +43,15 @@ export async function callFunction<T = any>(name: string, body: unknown, fallbac
   if (error) {
     let detail = fallback;
     let status = 500;
+    let code: string | undefined;
     try {
       const ctx = (error as any).context;
       status = ctx?.status ?? 500;
-      detail = (await ctx?.json())?.error || detail;
+      const j = await ctx?.json();
+      detail = j?.error || detail;
+      code = typeof j?.code === "string" ? j.code : undefined;
     } catch { /* keep default */ }
-    throw { detail, status_code: status };
+    throw { detail, status_code: status, ...(code ? { code } : {}) };
   }
   return data as T;
 }

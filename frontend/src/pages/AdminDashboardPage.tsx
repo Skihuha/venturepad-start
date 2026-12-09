@@ -905,12 +905,8 @@ export default function AdminDashboardPage() {
     { label: "Total Users", value: stats?.total_users ?? "—", icon: Users, color: "text-blue-500" },
     { label: "Decks Analyzed", value: stats?.total_decks_analyzed ?? "—", icon: FileText, color: "text-purple-500" },
     { label: "Simulations Run", value: stats?.total_simulations ?? "—", icon: Shield, color: "text-green-500" },
-    {
-      label: "Est. LLM Cost",
-      value: stats ? `$${((stats.llm_cost_by_module?.decks ?? 0) + (stats.llm_cost_by_module?.simulation ?? 0)).toFixed(2)}` : "—",
-      icon: DollarSign,
-      color: "text-brand-500",
-    },
+    { label: "Active (30 days)", value: stats?.active_users_30d ?? "—", icon: Activity, color: "text-brand-500" },
+    { label: "AI calls (24 h)", value: stats?.ai_calls_24h ?? "—", icon: BarChart3, color: "text-orange-500" },
   ];
 
   return (
@@ -956,7 +952,7 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Stats grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {statCards.map((stat) => (
           <Card key={stat.label} className="p-5">
             <div className="flex items-center gap-2 mb-3">
