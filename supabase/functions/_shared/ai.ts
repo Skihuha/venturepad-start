@@ -7,6 +7,7 @@
 // Both speak the OpenAI chat-completions format.
 
 import { aiBudgetOk } from "./rate-limit.ts";
+import { logError } from "./error-log.ts";
 
 export type AiProvider = "groq" | "lovable";
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
@@ -184,6 +185,7 @@ export async function aiChain(chain: string[], messages: ChatMessage[],
       }
     }
   }
+  if (last) await logError("ai", `All AI models failed: ${last.message}`, { tried });
   throw new AiError(last ? `All AI models failed (last: ${last.message})` : "No AI key configured", last?.status === 429 ? 429 : 503);
 }
 

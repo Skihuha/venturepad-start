@@ -7,6 +7,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChat, AiError } from "../_shared/ai.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
+import { isAdminSession } from "../_shared/admin-check.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -44,9 +45,7 @@ Deno.serve(async (req) => {
     const userClient = createClient(supaUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: "Sign in as an admin" }, 401);
-    const { data: adminRow } = await admin.from("user_roles").select("role")
-      .eq("user_id", user.id).eq("role", "admin").maybeSingle();
-    if (!adminRow) return json({ error: "Admins only" }, 403);
+    if (!(await isAdminSession(admin, user.id, auth))) return json({ error: "Admins only" }, 403);
   }
 
   try {

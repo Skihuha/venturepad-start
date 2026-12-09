@@ -85,3 +85,9 @@ verify_jwt = false
 
 [functions.accelerator]
 verify_jwt = false
+
+[functions.admin-users]
+verify_jwt = false
+
+[functions.health]
+verify_jwt = false

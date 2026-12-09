@@ -387,7 +387,9 @@ const App = () => {
         useAuthStore.getState().logout();
       } else if (session?.access_token) {
         if (event === "SIGNED_IN") { recordLoginHistoryOnce(session); sendWelcomeEmailOnce(session.user?.id); }
-        // Covers: INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED
+        // The session's two-step level can change on any of these.
+        if (event !== "INITIAL_SESSION") queryClient.invalidateQueries({ queryKey: ["aal"] });
+        // Covers: INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED, MFA_CHALLENGE_VERIFIED
         hydrateUser(session);
       } else if (event !== "INITIAL_SESSION") {
         // Only logout if it's not just an initial empty session check

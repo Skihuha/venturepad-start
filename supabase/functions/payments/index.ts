@@ -11,6 +11,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, reversalFrom, validSignature } from "../_shared/payments-core.ts";
 import { receiptEmail } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
+import { logError } from "../_shared/error-log.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -30,13 +31,15 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const secret = Deno.env.get("PAYSTACK_SECRET_KEY") ?? "";
 
-  // Paystack webhook: signed with our secret key. Always answer 200 once verified.
+  // Paystack webhook: signed with our secret key. 200 once handled; 500 on failure so Paystack retries.
   const signature = req.headers.get("x-paystack-signature");
   if (signature) {
     const raw = await req.text();
     if (!secret || !(await validSignature(raw, signature, secret))) return json({ error: "bad signature" }, 401);
+    // deno-lint-ignore no-explicit-any
+    let evt: any = null;
     try {
-      const evt = JSON.parse(raw);
+      evt = JSON.parse(raw);
       if (evt?.event === "charge.success" && evt.data?.reference) {
         const r = await fulfil(admin, evt.data);
         console.log("payments webhook", evt.data.reference, JSON.stringify(r));
@@ -47,7 +50,12 @@ Deno.serve(async (req) => {
         if (error) throw new Error(`billing_reverse: ${error.message}`);
         console.log("payments webhook", evt.event, rev.reference, JSON.stringify(data));
       }
-    } catch (e) { console.error("payments webhook", e); }
+    } catch (e) {
+      // Tell Paystack it failed so it retries later (fulfil and reverse are idempotent).
+      console.error("payments webhook", e);
+      await logError("payments-webhook", (e as Error)?.message ?? String(e), { event: evt?.event, reference: evt?.data?.reference });
+      return json({ error: "webhook failed" }, 500);
+    }
     return json({ ok: true });
   }
 
@@ -65,6 +73,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
     console.error("payments", e);
+    await logError("payments", (e as Error)?.message ?? String(e), null, user.id);
     return json({ error: "Payment could not start. You have not been charged." }, 500);
   }
 });

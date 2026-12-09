@@ -14,6 +14,7 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { EmailError, listDomains, SANDBOX_FROM, siteUrl, welcomeEmail } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { sendWelcome } from "../_shared/welcome.ts";
+import { isAdminSession } from "../_shared/admin-check.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
     let adminUser: { id: string; email: string } | null = null;
     if (authenticateScheduledRequest(req)) {
       const { data: { user } } = await userClient.auth.getUser();
-      const { data: isAdmin } = user ? await admin.rpc("has_role", { _user_id: user.id, _role: "admin" }) : { data: false };
+      const isAdmin = user ? await isAdminSession(admin, user.id, req.headers.get("Authorization")) : false;
       if (!user?.email || !isAdmin) return json({ error: "Admins only" }, 403);
       adminUser = { id: user.id, email: user.email };
     }

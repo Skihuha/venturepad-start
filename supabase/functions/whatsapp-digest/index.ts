@@ -13,6 +13,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
+import { isAdminSession } from "../_shared/admin-check.ts";
 import {
   daysBetween, type Ev, eventDay, eligibleEvents, eligibleOpps, nairobiDay, type Opp, pick, postText, rankOpps, slotFor, weekLink,
 } from "../_shared/wa-digest.ts";
@@ -48,8 +49,7 @@ Deno.serve(async (req) => {
     const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: "Sign in first" }, 401);
-    const { data: isAdmin } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
-    if (!isAdmin) return json({ error: "Admins only" }, 403);
+    if (!(await isAdminSession(admin, user.id, req.headers.get("Authorization")))) return json({ error: "Admins only" }, 403);
     switch (body.action) {
       case "state": return json(await state(admin));
       case "compose_now": return json(await composeNow(admin));

@@ -14,6 +14,7 @@ import { PillNavPreview, SidebarNavPreview } from "@/components/onboarding/Layou
 import { cn } from "@/lib/utils";
 import { InvestorVisibilityCard } from "@/components/settings/InvestorVisibilityCard";
 import { EmailPrefs } from "@/components/settings/EmailPrefs";
+import { TwoStepCard } from "@/components/settings/TwoStepCard";
 
 interface AccountSettings {
   full_name: string;
@@ -123,6 +124,8 @@ export default function AccountSettingsPage() {
           </Card>
 
           {(user?.role ?? "founder") === "founder" && <InvestorVisibilityCard />}
+
+          <TwoStepCard />
 
           <Card className="p-6 space-y-4">
             <div>

@@ -5,6 +5,7 @@
 // claimed yet, which row-level security hides from them.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { buildPanel, canChangeStatus, statusNotice, type PanelJob } from "../_shared/advisor-panel-core.ts";
+import { isAdminSession } from "../_shared/admin-check.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -51,20 +52,20 @@ async function panel(admin: SupabaseClient, uid: string) {
   return buildPanel(advisor, jobs);
 }
 
-async function changeStatus(admin: SupabaseClient, uid: string, jobId: string, newStatus: string) {
+async function changeStatus(admin: SupabaseClient, uid: string, jobId: string, newStatus: string, authHeader: string) {
   if (!/^[0-9a-f-]{36}$/i.test(jobId)) return json({ error: "Unknown job" }, 400);
   const { data: job } = await admin.from("advisor_requests").select(JOB_COLS).eq("id", jobId).maybeSingle();
   if (!job) return json({ error: "Job not found" }, 404);
-  const [{ data: founders }, { data: advisor }, { data: roles }] = await Promise.all([
+  const [{ data: founders }, { data: advisor }, isAdmin] = await Promise.all([
     admin.from("founder_profiles").select("id").eq("user_id", uid),
     admin.from("advisor_profiles").select("id, full_name").eq("user_id", uid).maybeSingle(),
-    admin.from("user_roles").select("role").eq("user_id", uid),
+    isAdminSession(admin, uid, authHeader),
   ]);
   const decision = canChangeStatus(job, newStatus, {
     userId: uid,
     founderIds: (founders ?? []).map((f) => f.id),
     advisorId: advisor?.id ?? null,
-    isAdmin: (roles ?? []).some((r) => r.role === "admin"),
+    isAdmin,
   });
   if (!decision.ok) return json({ error: decision.error }, decision.status);
 
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   try {
     if (body?.action === "panel") return json(await panel(admin, user.id));
-    if (body?.action === "status") return await changeStatus(admin, user.id, String(body.job_id ?? ""), String(body.status ?? ""));
+    if (body?.action === "status") return await changeStatus(admin, user.id, String(body.job_id ?? ""), String(body.status ?? ""), authHeader);
     if (body?.action === "dispute") return await dispute(admin, user.id, String(body.job_id ?? ""), String(body.reason ?? ""));
     return json({ error: "Unknown action" }, 400);
   } catch (e) {

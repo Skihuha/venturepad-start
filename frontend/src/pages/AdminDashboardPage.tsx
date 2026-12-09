@@ -18,6 +18,8 @@ import { dataroomFunnel } from "@/lib/vault-api";
 import { AdminPayments } from "@/components/admin/AdminPayments";
 import { AdminWhatsApp } from "@/components/admin/AdminWhatsApp";
 import { AdminHealth } from "@/components/admin/AdminHealth";
+import { AdminUsers } from "@/components/admin/AdminUsers";
+import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -697,10 +699,6 @@ export default function AdminDashboardPage() {
     queryFn: () => apiClient.get<any>("/admin/stats"),
   });
 
-  const { data: allUsers, isLoading: usersLoading } = useQuery({
-    queryKey: ["adminUsers"],
-    queryFn: () => apiClient.get<any[]>("/admin/users"),
-  });
 
   const {
     data: loginHistory,
@@ -764,13 +762,6 @@ export default function AdminDashboardPage() {
     queryKey: ["adminEngines"],
     queryFn: () => apiClient.get<any>("/admin/engines"),
     staleTime: 60_000,
-  });
-
-  const { data: auditData, isLoading: auditLoading, isError: auditError } = useQuery({
-    queryKey: ["adminAudit"],
-    queryFn: () => apiClient.get<any>("/admin/audit"),
-    staleTime: 60_000,
-    retry: false,
   });
 
   const { data: investorsList, isError: investorsListError, refetch: refetchInvestors } = useQuery({
@@ -1240,47 +1231,7 @@ export default function AdminDashboardPage() {
 
         {/* ── ALL USERS ── */}
         <TabsContent value="users" className="mt-6">
-          {usersLoading ? (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : !allUsers?.length ? (
-            <Card className="p-8 text-center">
-              <p className="text-muted-foreground">No users found.</p>
-            </Card>
-          ) : (
-            <Card className="overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/30">
-                      <th className="text-left p-4 text-xs font-bold uppercase tracking-wide text-muted-foreground">User</th>
-                      <th className="text-left p-4 text-xs font-bold uppercase tracking-wide text-muted-foreground">Role</th>
-                      <th className="text-left p-4 text-xs font-bold uppercase tracking-wide text-muted-foreground">Joined</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {allUsers.map((user) => (
-                      <tr key={user.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="p-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-xs">
-                              {user.email?.[0]?.toUpperCase()}
-                            </div>
-                            <span className="text-muted-foreground">{user.email}</span>
-                          </div>
-                        </td>
-                        <td className="p-4"><StatusBadge label={user.role} /></td>
-                        <td className="p-4 text-muted-foreground">
-                          {user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+          <AdminUsers />
         </TabsContent>
 
         {/* ── Login history ─────────────────────────────────────────────── */}
@@ -1339,114 +1290,7 @@ export default function AdminDashboardPage() {
 
         {/* ── Audit Tab ─────────────────────────────────────────────────── */}
         <TabsContent value="audit" className="mt-6 space-y-6">
-          {auditError ? (
-            <div className="text-center py-12 text-destructive">Couldn't load audit data — try refreshing the page.</div>
-          ) : auditLoading || !auditData ? (
-            <div className="text-center py-12 text-muted-foreground">Loading audit data...</div>
-          ) : (
-            <>
-              {/* Bounce Rate Banner */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="p-5 text-center border-red-200 bg-red-50 dark:bg-red-500/10">
-                  <p className="text-3xl font-bold text-red-600">{auditData.bounce_rate}%</p>
-                  <p className="text-xs font-semibold text-red-600 uppercase tracking-wider mt-1">Bounce Rate</p>
-                  <p className="text-xs text-muted-foreground mt-1">{auditData.bounced_users} founders did nothing after signup</p>
-                </Card>
-                <Card className="p-5 text-center">
-                  <p className="text-3xl font-bold">{auditData.total_founders}</p>
-                  <p className="text-xs font-semibold uppercase tracking-wider mt-1 text-muted-foreground">Total Founders</p>
-                </Card>
-                <Card className="p-5 text-center">
-                  <p className="text-3xl font-bold text-emerald-600">{auditData.total_active_users}</p>
-                  <p className="text-xs font-semibold uppercase tracking-wider mt-1 text-muted-foreground">Active Users</p>
-                  <p className="text-xs text-muted-foreground mt-1">Founders with &gt;30s activity</p>
-                </Card>
-                <Card className="p-5 text-center">
-                  <p className="text-3xl font-bold text-primary">${auditData.earnings?.estimated_revenue_usd?.toFixed(2) || "0.00"}</p>
-                  <p className="text-xs font-semibold uppercase tracking-wider mt-1 text-muted-foreground">Est. Revenue</p>
-                  <p className="text-xs text-muted-foreground mt-1">{auditData.earnings?.total_credits_sold || 0} credits sold</p>
-                </Card>
-              </div>
-
-              {/* User Flow */}
-              <Card className="p-6">
-                <h3 className="font-sans font-bold text-lg mb-4">User Flow Funnel</h3>
-                <div className="space-y-3">
-                  {(auditData.user_flow || []).map((step: any, i: number) => (
-                    <div key={i} className="flex items-center gap-4">
-                      <div className="w-32 text-sm font-medium shrink-0">{step.step}</div>
-                      <div className="flex-1 bg-muted rounded-full h-6 relative overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-primary transition-all duration-500"
-                          style={{ width: `${step.pct}%` }}
-                        />
-                      </div>
-                      <div className="w-24 text-right text-sm">
-                        <span className="font-bold">{step.users}</span>
-                        <span className="text-muted-foreground ml-1">({step.pct}%)</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Module Success + Credits Used */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="p-6">
-                  <h3 className="font-sans font-bold text-lg mb-4">Module Success Rates</h3>
-                  <div className="space-y-4">
-                    {(auditData.module_success || []).map((mod: any) => (
-                      <div key={mod.module}>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span className="font-medium">{mod.module}</span>
-                          <span className={`font-bold ${mod.success_rate >= 80 ? "text-emerald-600" : mod.success_rate >= 50 ? "text-brand-600" : "text-red-600"}`}>
-                            {mod.success_rate}%
-                          </span>
-                        </div>
-                        <div className="w-full bg-muted rounded-full h-2">
-                          <div
-                            className={`h-full rounded-full ${mod.success_rate >= 80 ? "bg-emerald-500" : mod.success_rate >= 50 ? "bg-brand-500" : "bg-red-500"}`}
-                            style={{ width: `${mod.success_rate}%` }}
-                          />
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">{mod.successful} / {mod.total_attempts} completed</p>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-
-                <Card className="p-6">
-                  <h3 className="font-sans font-bold text-lg mb-4">Credits Burned by Feature</h3>
-                  <div className="space-y-2">
-                    {Object.entries(auditData.earnings?.credits_by_feature || {}).map(([feature, amount]) => (
-                      <div key={feature} className="flex justify-between items-center py-1.5 border-b border-border/50 last:border-0">
-                        <span className="text-sm capitalize">{feature.replace("_", " ")}</span>
-                        <span className="font-bold text-sm">{amount as number} credits</span>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              </div>
-
-              {/* Recent Errors */}
-              {(auditData.recent_errors || []).length > 0 && (
-                <Card className="p-6 border-red-200 dark:border-red-500/30">
-                  <h3 className="font-sans font-bold text-lg mb-4 flex items-center gap-2 text-red-600">
-                    <AlertOctagon className="h-5 w-5" /> Recent Error Codes
-                  </h3>
-                  <div className="space-y-2">
-                    {auditData.recent_errors.map((err: any, i: number) => (
-                      <div key={i} className="flex items-start gap-3 p-3 bg-red-50 dark:bg-red-500/10 rounded-lg text-sm">
-                        <span className="font-mono font-bold text-red-600 shrink-0">{err.code}</span>
-                        <span className="text-muted-foreground">{err.module} · {err.detail}</span>
-                        <span className="ml-auto text-xs text-muted-foreground shrink-0">{new Date(err.timestamp).toLocaleDateString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-            </>
-          )}
+          <AdminChangeLog />
         </TabsContent>
 
         {/* ── Investor Intelligence Directory (Canonical) ────────────────── */}

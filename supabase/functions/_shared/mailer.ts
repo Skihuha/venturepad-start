@@ -4,6 +4,7 @@
 // 3. Adds the footer: why they got it, one-click unsubscribe for this kind, settings link.
 // 4. Sends through Resend and records sent / failed (with the error) in email_log.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { logError } from "./error-log.ts";
 import { appLink, escapeHtml, FOOTER_SLOT, type RenderedEmail, sendEmail } from "./email.ts";
 
 /** Kinds of email. "essential" (receipts, sign-in, things you asked for) can't be turned off. */
@@ -111,6 +112,7 @@ export async function sendLogged(admin: SupabaseClient, a: SendArgs): Promise<Se
     // A failed send frees the dedupe slot (status 'failed' isn't in the unique index), so a later run can retry.
     await admin.from("email_log").update({ status: "failed", error: msg.slice(0, 500) }).eq("id", row.id);
     console.error("mailer:", a.template, msg);
+    await logError("email", `${a.template} not sent: ${msg}`.slice(0, 500), null, a.userId ?? null);
     return { status: "failed", reason: msg };
   }
 }

@@ -11,6 +11,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { cohortInviteEmail } from "../_shared/digest-core.ts";
 import { sendLogged } from "../_shared/mailer.ts";
+import { isAdminSession } from "../_shared/admin-check.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -205,8 +206,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", user.id);
-  const who: Who = { id: user.id, email: user.email ?? "", isAdmin: (roles ?? []).some((r) => r.role === "admin") };
+  const who: Who = { id: user.id, email: user.email ?? "", isAdmin: await isAdminSession(admin, user.id, authHeader) };
   const b = await req.json().catch(() => ({}));
   const actions: Record<string, (a: SupabaseClient, w: Who, b: Row) => Promise<unknown>> = {
     my_cohort: (a, w) => myCohort(a, w), dashboard, invite, accept, session, create,

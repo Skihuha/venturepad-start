@@ -571,7 +571,6 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/market-intel\/investors\/([^/]+)\/?$/, investorProfile],
   // Admin Core Dashboards & KPIs
   ["GET", /^\/admin\/stats\/?$/, adminStats],
-  ["GET", /^\/admin\/users\/?$/, adminUsers],
   ["GET", /^\/admin\/advisor-applications\/?$/, adminAdvisorApplications],
   ["GET", /^\/admin\/investor-applications\/?$/, adminInvestorApplications],
   ["GET", /^\/admin\/deals\/?$/, adminDeals],
@@ -584,7 +583,6 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["DELETE", /^\/account\/delete\/?$/, accountDelete],
   ["GET", /^\/admin\/engines\/?$/, adminEngines],
   ["GET", /^\/admin\/advisor-marketplace\/?$/, adminAdvisorMarketplace],
-  ["GET", /^\/admin\/audit\/?$/, adminAudit],
   ["GET", /^\/admin\/investors\/?$/, adminInvestorsList],
   ["POST", /^\/admin\/investors\/?$/, adminCreateInvestor],
   ["PATCH", /^\/admin\/investors\/([^/]+)\/?$/, adminUpdateInvestor],
@@ -885,24 +883,11 @@ async function adminListApplications(kind: "advisor" | "investor") {
 async function adminReviewApplication(kind: "advisor" | "investor", id: string, body: any) {
   const decision = body?.decision === "approved" ? "approved" : body?.decision === "rejected" ? "rejected" : null;
   if (!decision) throw { detail: "decision must be 'approved' or 'rejected'", status_code: 400 };
-  const user = await sessionUser();
-  const { data: app, error } = await supabase.from("role_applications")
-    .update({ status: decision, review_note: body?.rejection_reason || null, reviewed_by: user?.id ?? null, reviewed_at: new Date().toISOString() })
-    .eq("id", id).eq("kind", kind).select("*").single();
-  if (error) throw { detail: error.message, status_code: 403 };
-  if (decision === "approved") {
-    const { error: roleErr } = await supabase.rpc("admin_set_user_role", { p_user_id: app.user_id, p_role: kind });
-    if (roleErr) throw { detail: `Approved, but the role could not be set: ${roleErr.message}`, status_code: 500 };
-    if (kind === "advisor") {
-      const p = app.payload || {};
-      const { error: advErr } = await supabase.from("advisors").upsert({
-        id: app.user_id, user_id: app.user_id, full_name: p.full_name || "Advisor", bio: p.bio || "",
-        expertise: p.expertise_areas || [], linkedin_url: p.linkedin_url || null, geography: p.geography || null,
-        verified: true, is_active: true,
-      });
-      if (advErr) console.warn("[admin] advisor directory entry not created:", advErr.message);
-    }
-  }
+  // One database step: status, role and advisor listing change together or not at all.
+  const { error } = await (supabase.rpc as any)("admin_review_application", {
+    _id: id, _kind: kind, _decision: decision, _note: body?.rejection_reason || null,
+  });
+  if (error) throw { detail: error.message, status_code: /Admins only/.test(error.message) ? 403 : 400 };
   return { ok: true, status: decision };
 }
 
@@ -1357,28 +1342,6 @@ async function adminStats() {
   };
 }
 
-async function adminUsers({ url }: Ctx) {
-  const role = url.searchParams.get("role");
-  let q = supabase.from("users").select("*").order("created_at", { ascending: false }).limit(50);
-  if (role) q = q.eq("role", role);
-  const { data, error } = await q;
-  if (error || !data || data.length === 0) {
-    const { data: profs } = await supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(50);
-    return (profs || []).map((p: any) => ({
-      id: p.id,
-      email: p.email || "user@ventureprep.ai",
-      role: p.role || "founder",
-      created_at: p.created_at || new Date().toISOString(),
-    }));
-  }
-  return (data || []).map((u: any) => ({
-    id: u.id,
-    email: u.email,
-    role: u.role,
-    created_at: u.created_at,
-  }));
-}
-
 async function adminAdvisorApplications() {
   return adminListApplications("advisor");
 }
@@ -1627,11 +1590,6 @@ async function adminEngines() {
     engine("errors", "Errors", "clock", n(errors24), "Logged errors, last 24h", {}, (errors24 ?? 0) > 20 ? "warning" : "healthy"),
   ];
   return { engines, generated_at: now.toISOString() };
-}
-
-async function adminAudit() {
-  const { data } = await supabase.from("admin_audit_log").select("*").order("created_at", { ascending: false }).limit(50);
-  return data ?? [];
 }
 
 async function adminInvestorsList() {
