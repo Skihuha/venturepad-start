@@ -39,8 +39,17 @@ jobs:
       - name: Type check every function
         run: for f in */index.ts; do echo "check $f"; deno check --node-modules-dir=none "$f"; done
 
+  # The same migrations, applied to a fresh database first, with the rule tests.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrations and database rule tests
+        run: supabase/tests/run.sh
+
   deploy:
-    needs: test
+    needs: [test, database]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

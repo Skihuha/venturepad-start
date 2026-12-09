@@ -100,7 +100,7 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
       mine = !!fp;
     }
     if (!job || !mine) throw new HttpError(404, "We couldn't find that request.");
-    if (job.payment_status && job.payment_status !== "unpaid") throw new HttpError(409, "This request is already paid.", "already_paid");
+    if (["held", "released", "transferred"].includes(job.payment_status ?? "")) throw new HttpError(409, "This request is already paid.", "already_paid");
     const { data: profile } = await admin.from("advisor_profiles").select("id, pricing, packages").eq("id", job.advisor_id).maybeSingle();
     if (!profile) throw new HttpError(404, "That advisor is no longer taking requests.");
     const tier = TIER[job.turnaround_tier] ? job.turnaround_tier : "standard";

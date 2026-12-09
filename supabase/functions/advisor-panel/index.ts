@@ -71,6 +71,8 @@ async function changeStatus(admin: SupabaseClient, uid: string, jobId: string, n
   const patch: Record<string, unknown> = { status: newStatus, updated_at: new Date().toISOString() };
   if (decision.assign) patch.advisor_id = advisor!.id;
   if (newStatus === "revision_requested") patch.revision_count = (job.revision_count ?? 0) + 1;
+  // Founder accepts the work: money we hold is now owed to the advisor (Admin › Payouts).
+  if (newStatus === "completed" && job.payment_status === "held") patch.payment_status = "released";
   let q = admin.from("advisor_requests").update(patch).eq("id", jobId);
   // Two advisors claiming the same request: only the first one wins.
   if (decision.assign) q = q.is("advisor_id", null);
@@ -113,6 +115,25 @@ async function changeStatus(admin: SupabaseClient, uid: string, jobId: string, n
   return json({ ok: true, status: newStatus, assigned: decision.assign });
 }
 
+/** Founder or advisor on the job flags a problem; the team sorts it out. */
+async function dispute(admin: SupabaseClient, uid: string, jobId: string, reasonIn: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) return json({ error: "Unknown job" }, 400);
+  const reason = reasonIn.trim().slice(0, 2000);
+  if (!reason) return json({ error: "Say what went wrong." }, 400);
+  const { data: job } = await admin.from("advisor_requests").select("id, user_id, founder_id, advisor_id, extra_data").eq("id", jobId).maybeSingle();
+  if (!job) return json({ error: "Job not found" }, 404);
+  const [{ data: founders }, { data: advisor }] = await Promise.all([
+    admin.from("founder_profiles").select("id").eq("user_id", uid),
+    admin.from("advisor_profiles").select("id").eq("user_id", uid).maybeSingle(),
+  ]);
+  const onJob = job.user_id === uid || (founders ?? []).some((f) => f.id === job.founder_id) || (!!advisor && advisor.id === job.advisor_id);
+  if (!onJob) return json({ error: "Job not found" }, 404);
+  const extra = { ...(job.extra_data ?? {}), dispute: { reason, raised_by: uid, raised_at: new Date().toISOString() } };
+  const { error } = await admin.from("advisor_requests").update({ status: "disputed", extra_data: extra, updated_at: new Date().toISOString() }).eq("id", jobId);
+  if (error) return json({ error: error.message }, 500);
+  return json({ ok: true, message: "Sent to the VenturePrep team. We'll contact both sides." });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -127,6 +148,7 @@ Deno.serve(async (req) => {
   try {
     if (body?.action === "panel") return json(await panel(admin, user.id));
     if (body?.action === "status") return await changeStatus(admin, user.id, String(body.job_id ?? ""), String(body.status ?? ""));
+    if (body?.action === "dispute") return await dispute(admin, user.id, String(body.job_id ?? ""), String(body.reason ?? ""));
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
     console.error("[advisor-panel]", e);

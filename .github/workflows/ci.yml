@@ -102,6 +102,16 @@ jobs:
       - name: Type check every function
         run: for f in */index.ts; do echo "check $f"; deno check --node-modules-dir=none "$f"; done
 
+  # Database rules (RLS, guards, grants): every migration applied to a fresh
+  # Supabase Postgres, then supabase/tests/*_test.sql try to break the rules.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrations and database rule tests
+        run: supabase/tests/run.sh
+
   # ── CD: deploy the backend, gated on CI passing ─────────────────────────────
   # Render's own autoDeploy is OFF (see repo notes) — it used to react to the
   # git push directly, completely independent of this workflow. That meant a
