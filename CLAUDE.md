@@ -40,7 +40,7 @@ environment variable. Only `GROQ_API_KEY` is set today.
 |---------|-------|------|----------------------|-----------------------|
 | Homepage (public) | `/` | `pages/Index.tsx` | `opportunities`, `networking_events`, `billing_products` (anon read) | |
 | This week (public) | `/this-week` | `pages/ThisWeekPage.tsx` | `lib/this-week.ts` | |
-| Founder DNA (no sign-in needed) | `/agent0` | `pages/FounderDnaPage.tsx` | `founder-dna` | `_shared/dna-core.ts` |
+| Founder DNA (no sign-in needed) | `/agent0` | `pages/FounderDnaPage.tsx` | `founder-dna` | `_shared/dna-core.ts` (`questionsFor(stage)`: wording per stage, same ids and dials; `STAGE_PROOF` steers follow-ups and scoring) |
 | Home (dashboard) | `/dashboard` | `pages/DashboardPage.tsx`, `components/dashboard/HomeTop.tsx` (next step, readiness score + history, path checklist, package, deadlines, follow-ups; old panels under "More on Home") | cloud-routes, `readiness_history` | `lib/founder-path.ts` |
 | Tool previews (public) | `/tools`, `/tools/:slug` (`/guide` redirects) | `pages/ToolPreviewPage.tsx` | | `lib/tools.ts` (catalog used by previews, tool intros, search) |
 | Deck Doctor | `/deck/review` | `pages/DeckDoctorPage.tsx` | `deck-doctor` | `_shared/deck-core.ts` |

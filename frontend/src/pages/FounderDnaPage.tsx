@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import {
-  clearDraft, dialsFrom, DnaError, founderDna, junkReason, LEVELS, loadDraft, QUESTIONS, saveDraft, STAGES,
+  clearDraft, dialsFrom, DnaError, founderDna, junkReason, LEVELS, loadDraft, QUESTIONS, questionsFor, saveDraft, STAGES,
   type DnaDraft, type DnaReport, type Tone,
 } from "@/lib/founder-dna";
 import { DnaReportView, LegacyReportView } from "@/components/dna/DnaReportView";
@@ -46,7 +46,9 @@ export default function FounderDnaPage() {
   const [loadingLine, setLoadingLine] = useState(0);
 
   const update = (p: Partial<DnaDraft>) => setDraft((d) => { const n = { ...d, ...p }; saveDraft(n); return n; });
-  const q = QUESTIONS[Math.min(draft.step, QUESTIONS.length - 1)];
+  // Same questions and dials for everyone; the words fit the founder's stage.
+  const QS = useMemo(() => questionsFor(draft.stage), [draft.stage]);
+  const q = QS[Math.min(draft.step, QS.length - 1)];
   const level = LEVELS.find((l) => l.level === q.level)!;
 
   // A saved report from the dashboard link, or the founder's latest one.
@@ -76,7 +78,7 @@ export default function FounderDnaPage() {
   const next = () => {
     const step = draft.step + 1;
     if (draft.step === 0) trackEvent("dna_started", { signed_in: !!user });
-    const endOfLevel = step >= QUESTIONS.length || QUESTIONS[step].level !== q.level;
+    const endOfLevel = step >= QS.length || QS[step].level !== q.level;
     update({ step });
     setScreen(endOfLevel ? "teaser" : "quiz");
   };
@@ -85,14 +87,14 @@ export default function FounderDnaPage() {
 
   const submitText = async () => {
     const t = text.trim();
-    const local = junkReason(t);
+    const local = junkReason(t, { short: !!follow }); // a follow-up may be just a number
     if (local) { setNudge(local); return; }
     if (follow) { update({ followups: { ...draft.followups, [q.id]: { question: follow.question, answer: t } } }); next(); return; }
     update({ texts: { ...draft.texts, [q.id]: t } });
     if (!user) { next(); return; }
     setChecking(true);
     try {
-      const r = await founderDna.followup(q.id, t, draft.tone);
+      const r = await founderDna.followup(q.id, t, draft.tone, draft.stage ?? "idea");
       if (r.nudge) { setNudge(r.nudge); return; }
       if (r.followup) { setFollow({ qid: q.id, question: r.followup }); setText(""); return; }
       next();
@@ -101,7 +103,7 @@ export default function FounderDnaPage() {
 
   const payload = () => ({
     stage: draft.stage!, tone: draft.tone,
-    answers: QUESTIONS.map((x) => (x.kind === "tap" ? { question_id: x.id, choice_id: draft.taps[x.id] } : { question_id: x.id, text: draft.texts[x.id] ?? "" })).filter((a) => a.choice_id || a.text !== undefined),
+    answers: QS.map((x) => (x.kind === "tap" ? { question_id: x.id, choice_id: draft.taps[x.id] } : { question_id: x.id, text: draft.texts[x.id] ?? "" })).filter((a) => a.choice_id || a.text !== undefined),
     followups: Object.entries(draft.followups).map(([question_id, f]) => ({ question_id, ...f })),
   });
 
@@ -122,14 +124,14 @@ export default function FounderDnaPage() {
     } catch (e) {
       const err = e instanceof DnaError ? e : new DnaError((e as Error).message, "unavailable");
       toast({ title: err.code === "junk" ? "Not so fast" : "Couldn't build your report", description: err.message, variant: "destructive" });
-      if (err.code === "junk") { update({ step: QUESTIONS.findIndex((x) => x.kind === "text") }); setScreen("quiz"); }
+      if (err.code === "junk") { update({ step: QS.findIndex((x) => x.kind === "text") }); setScreen("quiz"); }
       else setScreen("gate");
     }
   };
 
   const restart = () => { clearDraft(); setDraft(loadDraft()); setReport(null); setParams({}, { replace: true }); setScreen("intro"); };
 
-  const progress = Math.round((Math.min(draft.step, QUESTIONS.length) / QUESTIONS.length) * 100);
+  const progress = Math.round((Math.min(draft.step, QS.length) / QS.length) * 100);
   const levelDials = useMemo(() => dialsFrom(Object.entries(draft.taps).map(([question_id, choice_id]) => ({ question_id, choice_id }))), [draft.taps]);
 
   // ── Screens ────────────────────────────────────────────────────────────────
@@ -216,7 +218,7 @@ export default function FounderDnaPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              <Textarea aria-label="Your answer" rows={4} autoFocus value={text} placeholder={follow ? "Be specific…" : q.placeholder}
+              <Textarea aria-label="Your answer" rows={4} autoFocus value={text} placeholder={follow ? "A number or a few words is fine" : q.placeholder}
                 onChange={(e) => { setText(e.target.value); if (nudge) setNudge(""); }} />
               {nudge && <p className="text-sm font-semibold text-amber-600" role="alert">{nudge}</p>}
               <div className="flex gap-2">
@@ -236,10 +238,10 @@ export default function FounderDnaPage() {
       )}
 
       {screen === "teaser" && (() => {
-        const done = LEVELS.find((l) => l.level === QUESTIONS[draft.step - 1].level)!;
+        const done = LEVELS.find((l) => l.level === QS[draft.step - 1].level)!;
         const v = levelDials[done.dial];
         const line = done.dial === "build" ? done.teaser[v > 0 ? 1 : 0] : done.dial === "risk" ? done.teaser[v < 0 ? 0 : 1] : done.teaser[v < 0 ? 0 : 1];
-        const last = draft.step >= QUESTIONS.length;
+        const last = draft.step >= QS.length;
         return (
           <Card className="p-6 text-center space-y-3" data-testid="dna-teaser">
             <Award className="h-8 w-8 mx-auto text-primary" />

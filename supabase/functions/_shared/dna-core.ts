@@ -21,7 +21,11 @@ export interface Question {
   hint?: string;          // under the question
   placeholder?: string;   // text answers
   choices?: Choice[];
+  /** Wording for founders at another stage. Only words change: choice ids and their
+   *  dial effects stay the same, so every stage gets comparable Founder Types. */
+  byStage?: Partial<Record<Stage, StageWording>>;
 }
+export interface StageWording { text?: string; hint?: string; placeholder?: string; labels?: Record<string, string> }
 export interface Level { level: 1 | 2 | 3; title: string; dial: Dial; teaser: [string, string] }
 
 export const STAGES: Array<{ id: Stage; label: string; emoji: string }> = [
@@ -39,26 +43,40 @@ export const LEVELS: Level[] = [
 
 export const QUESTIONS: Question[] = [
   // ── Level 1 · How you build ─────────────────────────────────────────────────
-  { id: "saturday", level: 1, kind: "tap", text: "It's Saturday. Your one free day. You:", choices: [
+  { id: "saturday", level: 1, kind: "tap", text: "It's Saturday. Your one free day. You:", byStage: {
+    idea: { labels: { a: "Work on the first version, finally", b: "Visit three people with the problem and watch how they cope today",
+      c: "See a competitor launch. Rework your plan by Sunday" } },
+  }, choices: [
     { id: "a", emoji: "🐛", label: "Finally fix that bug that's been haunting you", d: { build: -2 } },
     { id: "b", emoji: "🛵", label: "Visit three customers and watch them use it", d: { build: 2, decide: 1 } },
     { id: "c", emoji: "📱", label: "See a competitor's new feature. Build it by Sunday", d: { build: -1, risk: 1 } },
     { id: "d", emoji: "😴", label: "Sleep. You've earned it", d: { risk: -1 } },
   ] },
-  { id: "unpaid", level: 1, kind: "tap", text: "A customer loves you — but hasn't paid in 60 days. You:", choices: [
+  { id: "unpaid", level: 1, kind: "tap", text: "A customer loves you — but hasn't paid in 60 days. You:", byStage: {
+    idea: { text: "Someone says they love your idea — but won't commit to trying it. You:", labels: {
+      a: "Send them a polite reminder. Again", b: "Call them today and ask what would make it a yes",
+      c: "Give them time, they're busy", d: "Stop chasing. Find someone who'll commit" } },
+    mvp: { text: "A user loves your product — but hasn't opened it in three weeks. You:", labels: {
+      a: "Send a friendly reminder. Again", b: "Call them today and ask what stopped them",
+      c: "Give them space, they'll come back", d: "Stop chasing. Focus on the users who stay" } },
+  }, choices: [
     { id: "a", emoji: "📧", label: "Resend the invoice. Politely. Again", d: { risk: -1, build: -1 } },
     { id: "b", emoji: "📞", label: "Call them today and ask for a date", d: { build: 2, risk: 1 } },
     { id: "c", emoji: "🤗", label: "Give them another month, they're nice", d: { risk: -1, decide: -1 } },
     { id: "d", emoji: "⏸️", label: "Pause their account until they pay", d: { risk: 1, decide: 1 } },
   ] },
-  { id: "launch", level: 1, kind: "tap", text: "Your landing page is ready. First move:", choices: [
+  { id: "launch", level: 1, kind: "tap", text: "Your landing page is ready. First move:", byStage: {
+    traction: { text: "A big new feature is ready. First move:", labels: { b: "Give it to 10 customers first", d: "Announce it to every customer and WhatsApp group" } },
+    seed: { text: "A big new feature is ready. First move:", labels: { b: "Give it to 10 customers first", d: "Announce it to every customer and WhatsApp group" } },
+  }, choices: [
     { id: "a", emoji: "🚢", label: "Ship it now, fix it live", d: { risk: 2 } },
     { id: "b", emoji: "🧪", label: "Show it to 10 real users first", d: { decide: 2, build: 1 } },
     { id: "c", emoji: "💅", label: "One more week of polishing", d: { build: -2, risk: -1 } },
     { id: "d", emoji: "📣", label: "Post it in every WhatsApp group you're in", d: { build: 2, risk: 1 } },
   ] },
   { id: "what", level: 1, kind: "text", text: "In one sentence: what does your startup do, and for whom?",
-    hint: "The version that would survive a matatu ride. No 'leveraging synergies'.", placeholder: "We help … to … by …" },
+    hint: "The version that would survive a matatu ride. No 'leveraging synergies'.", placeholder: "We help … to … by …",
+    byStage: { idea: { text: "In one sentence: what will your startup do, and for whom?", placeholder: "We will help … to … by …" } } },
 
   // ── Level 2 · How you take risks ────────────────────────────────────────────
   { id: "offer", level: 2, kind: "tap", text: "An investor offers twice your ask — for 40% of the company. You:", choices: [
@@ -69,21 +87,41 @@ export const QUESTIONS: Question[] = [
   ] },
   { id: "savings", level: 2, kind: "tap", text: "Your savings cover 3 more months. You:", choices: [
     { id: "a", emoji: "🔥", label: "Quit the job. All in", d: { risk: 2 } },
-    { id: "b", emoji: "🧱", label: "Keep the job until revenue pays your salary", d: { risk: -2, decide: 1 } },
+    { id: "b", emoji: "🧱", label: "Keep the job until the business can pay your salary", d: { risk: -2, decide: 1 } },
     { id: "c", emoji: "⏱️", label: "Go part-time and test it for 90 days", d: { risk: -1, decide: 2 } },
     { id: "d", emoji: "🎲", label: "Borrow a little more. You believe in it", d: { risk: 2, decide: -2 } },
   ] },
-  { id: "cac", level: 2, kind: "tap", text: "An investor asks your customer acquisition cost. Honest face you make:", choices: [
+  { id: "cac", level: 2, kind: "tap", text: "An investor asks your customer acquisition cost. Honest face you make:", byStage: {
+    idea: { text: "An investor asks how you'll find your first 100 customers. Honest face you make:", labels: {
+      a: "“40 traders in Gikomba already said yes. Here's the list.”", b: "“Word of mouth… ish?”",
+      c: "“Social media? Everyone's on there.”", d: "“Let me get back to you — with a plan.”" } },
+    mvp: { text: "An investor asks how many of your users come back every week. Honest face you make:", labels: {
+      a: "“62% are still active in week four.”", b: "“Most of them… I think?”",
+      c: "“Is that the retention one?”", d: "“Let me pull it from the dashboard and get back to you.”" } },
+  }, choices: [
     { id: "a", emoji: "😎", label: "“KSh 340, payback in four months.”", d: { decide: 2 } },
     { id: "b", emoji: "😅", label: "“Ballpark… ish?”", d: { decide: -1, risk: 1 } },
     { id: "c", emoji: "🫠", label: "“Is that the one with the C?”", d: { decide: -2, build: -1 } },
     { id: "d", emoji: "🙃", label: "“Let me get back to you — with a spreadsheet.”", d: { decide: 1, risk: -1 } },
   ] },
   { id: "paid", level: 2, kind: "text", text: "Who's the last person who paid you — or promised to — and how much?",
-    hint: "Real names and numbers welcome. “Lots of interest” doesn't count.", placeholder: "Mama Wanjiku's shop paid KSh 2,000 for March…" },
+    hint: "Real names and numbers welcome. “Lots of interest” doesn't count.", placeholder: "Mama Wanjiku's shop paid KSh 2,000 for March…",
+    byStage: {
+      idea: { text: "Name one person who has this problem. What did they tell you when you asked about it?",
+        hint: "A real person and what they actually said. “Everyone needs this” doesn't count.",
+        placeholder: "Mama Wanjiku runs a shop in Gikomba. She told me she loses stock every week because…" },
+      mvp: { text: "How many people use what you've built, and what did the last one tell you?",
+        hint: "Real numbers and real words from a user. “People love it” doesn't count.",
+        placeholder: "40 shops tried it, 12 use it every week. Last Tuesday Otieno told me…" },
+      seed: { text: "What's your monthly revenue now, and what was it three months ago?",
+        hint: "Real numbers. Say if it's revenue or bookings.",
+        placeholder: "KSh 1.2M in November, up from KSh 600,000 in August, from 85 paying shops…" },
+    } },
 
   // ── Level 3 · How you decide ────────────────────────────────────────────────
-  { id: "pivot", level: 3, kind: "tap", text: "After 8 months, your co-founder wants to pivot. First reaction:", choices: [
+  { id: "pivot", level: 3, kind: "tap", text: "Your co-founder wants to change direction completely. First reaction:", byStage: {
+    idea: { labels: { a: "“Show me what people told you.”", c: "“Let's ask 20 people with the problem this week.”" } },
+  }, choices: [
     { id: "a", emoji: "📊", label: "“Show me the numbers.”", d: { decide: 2 } },
     { id: "b", emoji: "🔮", label: "“Honestly? I felt it coming too.”", d: { decide: -2 } },
     { id: "c", emoji: "🗣️", label: "“Let's ask 20 customers this week.”", d: { decide: 1, build: 2 } },
@@ -102,10 +140,32 @@ export const QUESTIONS: Question[] = [
     { id: "d", emoji: "📈", label: "“…exactly what they explained at Christmas. With a chart.”", d: { decide: 2 } },
   ] },
   { id: "kill", level: 3, kind: "text", text: "What's the one thing that could kill this business?",
-    hint: "Not the polite answer. The one that keeps you up at night.", placeholder: "If … then we're done, because …" },
+    hint: "Not the polite answer. The one that keeps you up at night.", placeholder: "If … then we're done, because …",
+    byStage: { idea: { text: "What would make you drop this idea?", hint: "The test you might fail. Not the polite answer.", placeholder: "If … then I'd stop, because …" } } },
 ];
 
 export const TEXT_QUESTIONS = QUESTIONS.filter((q) => q.kind === "text");
+
+/** The quiz as a founder at this stage sees it: same ids, order and dials; the words fit the stage. */
+export function questionsFor(stage: Stage | null | undefined): Question[] {
+  return QUESTIONS.map((q) => {
+    const w = stage ? q.byStage?.[stage] : undefined;
+    if (!w) return q;
+    return {
+      ...q,
+      text: w.text ?? q.text, hint: w.hint ?? q.hint, placeholder: w.placeholder ?? q.placeholder,
+      choices: q.choices?.map((c) => ({ ...c, label: w.labels?.[c.id] ?? c.label })),
+    };
+  });
+}
+
+/** What counts as proof at each stage: steers Vee's follow-ups and how the report judges answers. */
+export const STAGE_PROOF: Record<Stage, string> = {
+  idea: "The founder only has an idea: no product, customers or revenue yet. Proof at this stage is who they spoke to, how many people, what those people do today instead, and what they said they would pay. Never ask about revenue, sales, volumes, users, growth or anything a business only has once it is running.",
+  mvp: "The founder has built something and has first users, but little or no revenue. Proof at this stage is how many people use it, how many come back, what a user said, and any price they tested. Don't ask about revenue scale, margins or fundraising metrics.",
+  traction: "Customers are paying. Proof at this stage is revenue, the number of paying customers, what a customer costs to win, and how many stay.",
+  seed: "The business is growing and raising a round. Proof at this stage is growth rate, revenue, burn, runway, the round size and what the money buys.",
+};
 
 // ── The 8 Founder Types ──────────────────────────────────────────────────────
 export interface FounderType {
@@ -196,10 +256,14 @@ export const dialPct = (v: number) => Math.max(-100, Math.min(100, Math.round((v
 const KEYBOARD = ["qwert", "asdf", "zxcv", "hjkl", "uiop", "1234", "abcd"];
 
 /** null = looks like a real answer; otherwise a friendly nudge. */
-export function junkReason(text: string): string | null {
+export function junkReason(text: string, opts: { short?: boolean } = {}): string | null {
   const t = (text ?? "").trim();
   const words = t.split(/\s+/).filter(Boolean);
-  if (t.length < 12 || words.length < 3) return "That's a bit short for me to read anything into. Give me one real sentence.";
+  if (opts.short) {
+    // Follow-ups often ask for a number, an amount or a date: "KSh 50,000" is a full answer.
+    if (/\d/.test(t) && t.length <= 80 && !/^(1234|12345|123456)\D*$/.test(t)) return null;
+    if (t.length < 4 || words.length < 2) return "Give me the number, or a few words.";
+  } else if (t.length < 12 || words.length < 3) return "That's a bit short for me to read anything into. Give me one real sentence.";
   const lower = t.toLowerCase();
   if (KEYBOARD.some((k) => lower.includes(k)) && words.length < 8) return "That reads like a keyboard test 🙂 Give me one real sentence.";
   if (/(.)\1{4,}/.test(lower)) return "Lots of the same letter there. Try one real sentence.";
@@ -301,7 +365,8 @@ export const DNA_SYSTEM = `You are Vee, VenturePrep's founder coach for African 
 Rules: quote the founder's exact words (copy them character for character, short phrases are fine) for every point you make. Never invent facts, numbers, customers or quotes. If an answer is vague, say so — vagueness is itself a finding. Answer with JSON only.`;
 
 export function reportPrompt(o: { stage: Stage; tone: Tone; type: FounderType; taps: string[]; texts: Array<{ id: string; question: string; answer: string }> }): string {
-  return `Stage: ${o.stage}. Tone: ${TONE_TEXT[o.tone]}
+  return `Stage: ${o.stage}. ${STAGE_PROOF[o.stage]} Judge every answer against this stage: at idea stage, a named person and what they said is fully specific (3); never mark an answer down for lacking revenue, users or numbers the stage can't have yet.
+Tone: ${TONE_TEXT[o.tone]}
 Founder Type from their quiz taps: ${o.type.name} (${o.type.build}, ${o.type.risk}, ${o.type.decide}).
 Their taps:
 ${o.taps.map((t) => `- ${t}`).join("\n")}
@@ -318,8 +383,10 @@ Return:
  "specificity": {${o.texts.map((t) => `"${t.id}": 0-3`).join(", ")}}}   // 0 vague … 3 names, numbers and dates`;
 }
 
-export function followupPrompt(o: { question: string; answer: string; tone: Tone }): string {
+export function followupPrompt(o: { question: string; answer: string; tone: Tone; stage: Stage }): string {
   return `A founder answered a quiz question. Ask ONE short follow-up (max 20 words) that pushes for something specific — a number, a name, a date, or proof — based on exactly what they wrote. ${o.tone === "roast" ? "Make it cheeky." : o.tone === "gentle" ? "Keep it kind." : "Keep it direct."}
+Stage: ${STAGE_PROOF[o.stage]}
+Only ask for something a founder at this stage can actually have. If you ask for a number, a short answer is fine.
 Q: ${o.question}
 A: """${o.answer.slice(0, 800)}"""
 Return JSON {"followup": "..."}.`;

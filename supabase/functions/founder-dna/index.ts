@@ -13,7 +13,7 @@ import { parseJson } from "../_shared/deal-core.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { dnaEmail } from "../_shared/report-emails.ts";
 import {
-  applyNudges, cleanAi, dialsFrom, DNA_SYSTEM, followupPrompt, junkReason, localSpecificity, QUESTIONS, readiness, reportPrompt,
+  applyNudges, cleanAi, dialsFrom, DNA_SYSTEM, followupPrompt, junkReason, localSpecificity, QUESTIONS, questionsFor, readiness, reportPrompt,
   STAGES, typeById, typeFor, type DnaAi, type Stage, type Tone,
 } from "../_shared/dna-core.ts";
 
@@ -89,8 +89,11 @@ async function guestReport(admin: SupabaseClient, b: any, ip: string) {
 
 const toneOf = (t: unknown): Tone => (t === "gentle" || t === "honest" ? t : "roast");
 
+const stageOf = (v: unknown): Stage => (STAGES.some((s) => s.id === v) ? v as Stage : "idea");
+
 async function followup(admin: SupabaseClient, uid: string, b: any) {
-  const q = QUESTIONS.find((x) => x.id === b.question_id && x.kind === "text");
+  const stage = stageOf(b.stage);
+  const q = questionsFor(stage).find((x) => x.id === b.question_id && x.kind === "text");
   const answer = String(b.answer ?? "").slice(0, 2000);
   if (!q) throw new HttpError(400, "Unknown question", "bad_request");
   const junk = junkReason(answer);
@@ -100,7 +103,7 @@ async function followup(admin: SupabaseClient, uid: string, b: any) {
   }
   await admin.from("ai_free_usage").insert({ user_id: uid, kind: "dna_followup" });
   try {
-    const { text } = await aiChat([{ role: "user", content: followupPrompt({ question: q.text, answer, tone: toneOf(b.tone) }) }], { maxTokens: 200, temperature: 0.7, timeoutMs: 20_000 });
+    const { text } = await aiChat([{ role: "user", content: followupPrompt({ question: q.text, answer, tone: toneOf(b.tone), stage }) }], { maxTokens: 200, temperature: 0.7, timeoutMs: 20_000 });
     const r = parseJson(text) as { followup?: unknown } | null;
     const f = typeof r?.followup === "string" ? r.followup.trim().slice(0, 200) : "";
     return { followup: f || null };
@@ -110,7 +113,8 @@ async function followup(admin: SupabaseClient, uid: string, b: any) {
 }
 
 async function report(admin: SupabaseClient, uid: string | null, email: string | null, b: any) {
-  const stage: Stage = STAGES.some((s) => s.id === b.stage) ? b.stage : "idea";
+  const stage = stageOf(b.stage);
+  const QS = questionsFor(stage);
   const tone = toneOf(b.tone);
   const answers: Array<{ question_id: string; choice_id?: string; text?: string }> = Array.isArray(b.answers) ? b.answers.slice(0, 40) : [];
   const followups: Array<{ question_id: string; question: string; answer: string }> = Array.isArray(b.followups) ? b.followups.slice(0, 3) : [];
@@ -118,7 +122,7 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
   // Written answers (and follow-ups), each checked again here.
   const texts: Record<string, string> = {};
   const textRows: Array<{ id: string; question: string; answer: string }> = [];
-  for (const q of QUESTIONS.filter((x) => x.kind === "text")) {
+  for (const q of QS.filter((x) => x.kind === "text")) {
     const t = String(answers.find((a) => a.question_id === q.id)?.text ?? "").trim().slice(0, 1500);
     texts[q.id] = t;
     textRows.push({ id: q.id, question: q.text, answer: t });
@@ -130,7 +134,8 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
     texts[id] = t;
     textRows.push({ id, question: String(f.question ?? "").slice(0, 200), answer: t });
   }
-  const junk = Object.entries(texts).filter(([, t]) => junkReason(t)).map(([id]) => id);
+  // Follow-up answers may be just a number ("KSh 50,000").
+  const junk = Object.entries(texts).filter(([id, t]) => junkReason(t, { short: id.includes("_more") })).map(([id]) => id);
   const mainJunk = junk.filter((id) => !id.includes("_more"));
   if (mainJunk.length >= 2) {
     throw new HttpError(422, "Come back when you're ready to be honest with me 😉 — I need at least two real written answers to read you properly.", "junk");
@@ -141,7 +146,7 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
   // The type, from the taps alone.
   const baseDials = dialsFrom(taps.map((a) => ({ question_id: a.question_id, choice_id: a.choice_id })));
   const tapLines = taps.map((a) => {
-    const q = QUESTIONS.find((x) => x.id === a.question_id);
+    const q = QS.find((x) => x.id === a.question_id);
     const c = q?.choices?.find((x) => x.id === a.choice_id);
     return q && c ? `${q.text} → ${c.label}` : "";
   }).filter(Boolean);

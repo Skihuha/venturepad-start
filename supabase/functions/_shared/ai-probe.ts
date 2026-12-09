@@ -25,7 +25,8 @@ const ENV_NAME: Record<string, string> = {
 export function effectiveChains(env: (k: string) => string | undefined): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [agent, chain] of Object.entries(AGENT_CHAINS)) {
-    const override = (env(ENV_NAME[agent] ?? "") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    const name = ENV_NAME[agent]; // Deno.env.get("") throws, so only look up real names
+    const override = ((name ? env(name) : undefined) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     out[agent] = override.length ? override : chain;
   }
   return out;

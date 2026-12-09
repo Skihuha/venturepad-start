@@ -14,3 +14,8 @@ Deno.test("a chain secret overrides the default", () => {
   assertEquals(c.Vee, ["groq:a", "groq:b"]);
   assertEquals(c["Investor Agent"][0], "groq:openai/gpt-oss-20b");
 });
+
+Deno.test("effectiveChains never asks the environment for an empty name", () => {
+  const chains = effectiveChains((k) => { if (!k) throw new TypeError("Key is empty"); return undefined; });
+  assertEquals(Object.keys(chains).length > 0, true);
+});

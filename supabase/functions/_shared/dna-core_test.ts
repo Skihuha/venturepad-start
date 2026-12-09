@@ -72,3 +72,40 @@ Deno.test("readiness rewards specifics", () => {
   assert(readiness({ a: 3, b: 3, c: 3 }, 0, "seed") > readiness({ a: 0, b: 1, c: 0 }, 1, "seed"));
   assertEquals(readiness({}, 5, "idea"), 10);
 });
+
+// ── Questions per stage ───────────────────────────────────────────────────────
+import { followupPrompt, questionsFor, STAGES } from "./dna-core.ts";
+
+Deno.test("every stage gets the same question ids, order and dials", () => {
+  for (const s of STAGES) {
+    const qs = questionsFor(s.id);
+    assertEquals(qs.map((q) => q.id), QUESTIONS.map((q) => q.id));
+    qs.forEach((q, i) => assertEquals(q.choices?.map((c) => [c.id, c.d]), QUESTIONS[i].choices?.map((c) => [c.id, c.d])));
+    for (const q of qs) for (const c of q.choices ?? []) assertEquals(c.label.length > 0, true);
+  }
+});
+
+Deno.test("an idea-stage founder is never asked about payments, revenue or acquisition cost", () => {
+  const words = questionsFor("idea").map((q) => [q.text, q.hint ?? "", q.placeholder ?? "", ...(q.choices ?? []).map((c) => c.label)].join(" ")).join(" ");
+  for (const bad of [/paid you/i, /revenue/i, /acquisition cost/i, /hasn't paid/i, /customer loves/i, /three customers/i, /20 customers/i]) {
+    assertEquals(bad.test(words), false, String(bad));
+  }
+  // traction founders still get the payment question
+  assertEquals(questionsFor("traction").find((q) => q.id === "paid")!.text, QUESTIONS.find((q) => q.id === "paid")!.text);
+});
+
+Deno.test("a follow-up answer can be just a number", () => {
+  assertEquals(junkReason("KSh 50,000", { short: true }), null);
+  assertEquals(junkReason("$12k", { short: true }), null);
+  assertEquals(junkReason("12 traders", { short: true }), null);
+  assertEquals(junkReason("about twelve traders", { short: true }), null);
+  assertEquals(typeof junkReason("1234", { short: true }), "string");
+  assertEquals(typeof junkReason("asdf", { short: true }), "string");
+  // main questions still need a real sentence
+  assertEquals(typeof junkReason("KSh 50,000"), "string");
+});
+
+Deno.test("follow-ups are told the founder's stage", () => {
+  const p = followupPrompt({ question: "q", answer: "a", tone: "honest", stage: "idea" });
+  assertEquals(/never ask about revenue, sales, volumes/i.test(p), true);
+});

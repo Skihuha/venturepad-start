@@ -44,8 +44,8 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export const founderDna = {
-  followup: (question_id: string, answer: string, tone: Tone) =>
-    call<{ followup?: string | null; nudge?: string }>({ action: "followup", question_id, answer, tone }),
+  followup: (question_id: string, answer: string, tone: Tone, stage: Stage) =>
+    call<{ followup?: string | null; nudge?: string }>({ action: "followup", question_id, answer, tone, stage }),
   report: (b: { stage: Stage; tone: Tone; answers: Array<{ question_id: string; choice_id?: string; text?: string }>; followups: Array<{ question_id: string; question: string; answer: string }> }) =>
     call<DnaReport>({ action: "report", ...b }),
   /** Guests: the report goes to their email (no account). They must tick the consent box. */
