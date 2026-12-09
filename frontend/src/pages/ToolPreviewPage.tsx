@@ -124,12 +124,12 @@ function ToolsIndex() {
           {TOOLS.map((t) => (
             <li key={t.slug}>
               <Link to={user?.role === "founder" ? t.href : `/tools/${t.slug}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border p-4 hover:border-accent/50 min-h-[64px]">
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 rounded-xl border border-border p-4 hover:border-accent/50 min-h-[64px]">
                 <span className="min-w-0">
                   <span className="block font-bold">{t.name}</span>
                   <span className="block text-sm text-muted-foreground">{t.oneLine}</span>
                 </span>
-                <span className="text-xs font-semibold shrink-0 text-right">{t.costText}<ArrowRight className="h-4 w-4 inline ml-1" /></span>
+                <span className="text-xs font-semibold shrink-0 text-accent sm:text-foreground sm:text-right">{t.costText}<ArrowRight className="h-4 w-4 inline ml-1" /></span>
               </Link>
             </li>
           ))}

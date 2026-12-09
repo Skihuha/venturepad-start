@@ -39,7 +39,8 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Homepage (public) | `/` | `pages/Index.tsx` | `opportunities`, `networking_events`, `billing_products` (anon read) | |
 | This week (public) | `/this-week` | `pages/ThisWeekPage.tsx` | `lib/this-week.ts` | |
 | Founder DNA (no sign-in needed) | `/agent0` | `pages/FounderDnaPage.tsx` | `founder-dna` | `_shared/dna-core.ts` |
-| Dashboard | `/dashboard` | `pages/DashboardPage.tsx` | cloud-routes | |
+| Home (dashboard) | `/dashboard` | `pages/DashboardPage.tsx`, `components/dashboard/HomeTop.tsx` (next step, readiness score + history, path checklist, package, deadlines, follow-ups; old panels under "More on Home") | cloud-routes, `readiness_history` | `lib/founder-path.ts` |
+| Tool previews (public) | `/tools`, `/tools/:slug` (`/guide` redirects) | `pages/ToolPreviewPage.tsx` | | `lib/tools.ts` (catalog used by previews, tool intros, search) |
 | Deck Doctor | `/deck/review` | `pages/DeckDoctorPage.tsx` | `deck-doctor` | `_shared/deck-core.ts` |
 | Investor Simulator | `/simulation` | `pages/SimulationPage.tsx`, `pages/simulation/*` | `sim-room`, `sim-eval` | `_shared/sim-engine.ts`, `_shared/persona-character.ts` |
 | Investor Agent | `/investor-agent` | `pages/InvestorAgentPage.tsx` | `investor-agent` | `_shared/investor-match.ts` |
@@ -52,7 +53,9 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Vee chat | every page (button) | `components/layout/VentureChat.tsx`, `lib/vee.ts` | `vee-chat` (guests get the FAQ in `vee.ts`) | |
 | WhatsApp channel posts | admin | `lib/this-week.ts` | `whatsapp-digest` | `_shared/wa-digest.ts` |
 | Advisors | `/advisors`, `/advisor/*` | `AdvisorsPage.tsx`, `AdvisorPanelPage.tsx` | `advisor-panel` (panel, job status); `advisor_*` tables; storage `advisor-photos`, `advisor-files` | `_shared/advisor-panel-core.ts` |
-| Investor tracker (CRM) | `/crm` | `InvestorCRMPage.tsx` | `crm-ai` (outreach, updates, debriefs, match, email check, warm paths, enrich) | `_shared/site-people.ts` |
+| Investor tracker (CRM) | `/crm` | `InvestorCRMPage.tsx` | `crm-ai` (outreach, updates, debriefs, match, email check, warm paths, enrich); CSV import; `next_follow_up` | `_shared/site-people.ts`, `lib/crm-csv.ts` |
+| Reminder emails | daily (pg_cron) | settings switch `components/settings/NudgesSwitch.tsx` | `founder-nudges` (follow-ups due, day-2 first step, quiet 14–60 days); `email_prefs`, `nudge_log` | `_shared/nudge-core.ts` |
+| Funnel analytics | `/admin/funnel` | `pages/AdminFunnelPage.tsx` | RPCs `track_event`, `admin_funnel`; tables `funnel_events`, `analytics_excluded`, `tool_feedback` | `lib/funnel.ts` |
 | Articles | `/insights` | `AdvisorInsightsPage.tsx` | `articles` (advisors write own rows), RPCs `article_open`, `article_like_toggle` | |
 | Admin | `/admin/*` | `AdminDashboardPage.tsx` | cloud-routes `adminEngines` | |
 | Accelerator portal | `/portal` | `CohortDashboardPage.tsx` | `accelerator` (cohorts, single-use invites, sessions) | |
@@ -63,7 +66,9 @@ redirect; delete a line there to bring one back.
 
 **App shell.** `components/layout/AppLayout.tsx` (desktop pill/sidebar nav, header),
 `MobileTabBar.tsx` (phones: Home · Agents · Funding · Investors · More),
-`GlobalTour.tsx` (first-sign-in tour, own tooltip design, steps per role and for phones). New founders start with every feature switched on (`DEFAULT_ENABLED_KEYS`). `PublicLayout.tsx` wraps public pages.
+`GlobalTour.tsx` (role tour), `onboarding/WelcomeSheet.tsx` (founders' first screen: the gift and "what do you need?"),
+`tools/ToolIntro.tsx` (intro, hints, "What's next", "Was this useful?" around every founder tool), `AppSearch.tsx` ("/" search),
+`OfflineBanner.tsx`, `InstallPrompt.tsx` (PWA, `public/manifest.webmanifest`). Menus use plain names (no agent codes) grouped by job. New founders start with every feature switched on (`DEFAULT_ENABLED_KEYS`). `PublicLayout.tsx` wraps public pages.
 `AppLayout` is lazy-loaded so the homepage stays light.
 
 ---
@@ -97,6 +102,8 @@ Vitest (frontend unit tests) needs the pinned runner, as in CI:
 
 ## Where to look
 
+- Sign-up: every field is required except country fields (`lib/signup-validation.ts`); the founder data feeds the investor graph, so don't loosen it.
+- Text is 12px minimum (no `text-[10px]` etc.). Errors shown to people go through `lib/human-error.ts`.
 - Section anchors: grep `// ── ` (TypeScript) or `# ── ` (Python) to jump to named blocks.
 - Plans and incident notes: `docs/` (older PRDs and docs in `docs/archive/`).
 - Runbook: `docs/RUNBOOK.md`.
