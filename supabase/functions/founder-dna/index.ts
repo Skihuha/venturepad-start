@@ -179,7 +179,7 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
     const { text } = await aiChat([
       { role: "system", content: DNA_SYSTEM },
       { role: "user", content: reportPrompt({ stage, tone, type: typeFor(baseDials), taps: tapLines, texts: textRows.filter((t) => cleanTexts[t.id]) }) },
-    ], { maxTokens: 2200, temperature: 0.6, timeoutMs: 60_000 });
+    ], { maxTokens: 3000, temperature: 0.6, timeoutMs: 60_000 });
     const parsed = parseJson(text);
     if (parsed) ai = cleanAi(parsed, cleanTexts, stage);
     if (ai && ai.receipts.length < 2) ai = null; // not worth showing as "receipts"
