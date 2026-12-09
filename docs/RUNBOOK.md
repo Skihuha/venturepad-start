@@ -140,70 +140,119 @@ seamless swap.
 
 ---
 
-## Disaster recovery — if the Supabase project is lost
+## Backups and restoring the database
 
-Supabase's free/starter tier takes automatic daily backups (see
-`docs/RUNBOOK.md`'s companion note in the production-readiness audit — this
-is a platform default, not something VenturePrep configures). If the
-project itself is deleted, suspended for non-payment, or otherwise
-unreachable:
+**What exists (checked 2026-12-09):** the Supabase project lists **no backups** of its own
+and point-in-time recovery is off (free plan). So the app keeps its own:
 
-1. **Data**: Restore from the most recent Supabase backup via the Supabase
-   dashboard's Backups tab (or contact Supabase support if the project
-   itself, not just the data, needs recovery). Point-in-time recovery
-   depends on the plan tier — confirm what's actually available before
-   assuming it.
-2. **Schema**: If restoring into a fresh Supabase project instead of
-   recovering the original, run every Alembic migration in
-   `backend/alembic/versions/` in order (`alembic upgrade head`) against the
-   new database — this reproduces the schema from scratch without needing
-   the backup to include it.
-3. **Storage**: Deck PDFs, thumbnails, exports, and vault files live in
-   Supabase Storage (bucket `ventureprep-uploads`, see
-   `backend/app/services/storage_service.py`). Storage has its own backup
-   scope separate from the Postgres database — confirm it's covered by
-   whatever backup/recovery path is used, since a DB-only restore will
-   leave `storage_path` references pointing at files that no longer exist.
-4. **Config**: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-   `SUPABASE_JWT_SECRET` all need updating in Render's environment to point
-   at the new project, followed by a redeploy (see rotation steps above).
-5. **Redis**: Render's Key Value (Redis) instance is separate from Supabase
-   and unaffected by a Supabase-side incident — the circuit breaker, cache,
-   and rate-limit state it holds are all safely disposable (nothing there
-   is a system of record; worst case is a cold cache and rate limits
-   resetting).
+- `.github/workflows/db-backup.yml` runs every night at 04:17 Nairobi and right before
+  every migration deploy. It dumps roles, schema and data, encrypts them with
+  `BACKUP_PASSPHRASE` (AES-256, gpg) and keeps them 30 days as workflow artifacts.
+- It needs the repository secret **`BACKUP_PASSPHRASE`**. Without it the job skips
+  (a warning in the Actions log) and nothing is stored, so set it once. Keep the
+  passphrase in a password manager: without it the backups cannot be opened.
+- Upgrading Supabase to Pro adds daily backups (7 days) and lets you turn on
+  point-in-time recovery; worth it once there are paying customers.
+
+### Restore (test this once into a spare project before you need it)
+
+1. Actions → **Database backup** → pick a run → download the `db-<time>` artifact.
+2. Decrypt and unpack:
+   ```bash
+   gpg --decrypt db-<time>.tar.gz.gpg > db.tar.gz && tar -xzf db.tar.gz
+   ```
+3. Create a new Supabase project (or a branch), then load the files in order with its
+   connection string from Settings → Database:
+   ```bash
+   psql "$NEW_DB_URL" -f backup/roles.sql
+   psql "$NEW_DB_URL" -f backup/schema.sql
+   psql "$NEW_DB_URL" -c "SET session_replication_role = replica" -f backup/data.sql
+   ```
+4. Storage files (Founder Vault, advisor files, photos) are **not** in the dump. They
+   live in Supabase Storage; copy buckets with the Supabase CLI or keep them in place if
+   only the database was lost.
+5. Point the app at the new project only if the old one is gone: update
+   `frontend/src/lib/supabase.ts` (URL and anon key), the GitHub secrets
+   (`SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`), every Edge Function secret
+   (`supabase secrets set ...`) and the Vault entries `project_url` and `cron_secret`
+   used by the scheduled jobs, then push to `main`.
+
+Each migration that changes data carries a `-- Rollback:` note at the top.
 
 ---
 
 ## Rolling back a bad deploy
 
-The `deploy-backend` CI job only deploys after `backend` tests pass, but a
-change that's logically wrong (passes tests, breaks a real user flow) can
-still reach production. Render keeps prior deploys:
-
-1. Render dashboard → the `ventureprep-v` service → **Deploys** tab.
-2. Find the last known-good deploy (the one before the bad commit).
-3. **Rollback to this deploy** — Render redeploys that exact build.
-4. Confirm via `/health` and a manual smoke test of the affected flow.
-5. Fix forward: revert or fix the bad commit in git so the next push
-   doesn't just redeploy the same bug over the rollback.
-
-This has not yet been exercised for real — worth doing once deliberately so
-it's not the first time during an actual incident.
+- **Web app (Vercel):** Vercel → Deployments → the last good one → **Promote to
+  Production**. Then revert the bad commit on `main` so the next push doesn't bring it back.
+- **Edge Functions:** revert the commit and push; `supabase-deploy.yml` redeploys every
+  function after the tests pass.
+- **A migration:** migrations only go forward. Write a new migration that undoes it
+  (use the `-- Rollback:` note at its top). If data was damaged, restore from the backup
+  taken just before the deploy (above).
 
 ---
 
-## Health check semantics
+## Health check and alerts
 
-`GET /health` (see `backend/app/main.py`) returns:
+`GET https://bujqxjqwhrisugtipdfn.supabase.co/functions/v1/health` returns
+`200 {"ok": true, "checks": {...}}` or `503` when something fails:
 
-- `200 {"status": "ok", "checks": {"database": true, "redis": true|false}}`
-  — normal operation. `redis: false` here means caching/rate-limiting are
-  degraded but the app is still serving requests correctly.
-- `503 {"status": "degraded", "checks": {"database": false, ...}}` — the
-  database is unreachable. This is the case that should page someone; almost
-  nothing in the app works without it.
+| Check | Fails when |
+|-------|-----------|
+| `database` | the database can't be read |
+| `scheduled_jobs` | a scheduled job's latest run failed |
+| `email` | more than 3 sends, and over 20%, failed in 24 hours |
+| `ai` | no AI key is set, or today's AI allowance (`AI_DAILY_CALLS`, default 3000) is used up |
 
-This endpoint is also what the CI/CD pipeline's post-deploy smoke test
-polls — a 503 here after a deploy means the deploy did not actually
-succeed, even if the process started.
+- Point an uptime monitor (UptimeRobot or Better Stack, free) at that URL, checking every
+  5 minutes and alerting on anything but 200.
+- Every morning at 08:41 Nairobi the same function emails every admin a summary when
+  anything went wrong in the last 24 hours: failed jobs, errors by feature (from
+  `error_logs`, which AI, email and payment failures now write to), failed emails.
+  No email means nothing went wrong.
+
+---
+
+## Admin safety
+
+- **Two-step sign-in:** Settings → Account → Two-step sign-in (any authenticator app).
+  Once every admin has it, an admin turns on **Require two-step sign-in for every admin**
+  there. From then on the database refuses admin powers to a session without the code.
+- **Suspend a user:** Admin → All users → Suspend. They can't sign in; a session already
+  open ends within the hour. Unsuspend undoes it.
+- **Sign out everywhere:** Settings → Account → Sign out on all devices.
+- **Change log:** Admin → Audit lists every admin change and every change to roles,
+  payments, packages and settings. Nobody can edit or delete it.
+- **Exchange rate** for advisor prices: Settings → Account (admins) → Advisor prices.
+
+---
+
+## Limits and spam protection
+
+- One limiter for everything (`rl_hit`, table `rate_limit_hits`). Daily caps per person:
+  CRM writing help 150, Deck Doctor 40, Founder DNA follow-ups 60, Vee 150. Guest Founder
+  DNA by email: 4 per address per day. Analytics: 300 events an hour per visitor.
+- `AI_DAILY_CALLS` (Edge Function secret) caps the whole app's AI calls per day.
+- Cloudflare Turnstile on the guest email form switches on when both
+  `TURNSTILE_SECRET_KEY` (Edge Function secret) and `VITE_TURNSTILE_SITE_KEY` (Vercel env)
+  are set.
+
+---
+
+## Security headers
+
+`vercel.json` sends HSTS, nosniff, frame and referrer rules, and a Content Security
+Policy in **report-only** mode. To enforce it: open the site and sign in with Google in a
+browser with the console open; if no "Content Security Policy" reports appear, rename the
+header `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in both
+`vercel.json` files.
+
+---
+
+## Data retention and privacy
+
+A nightly job (`data-retention-nightly`, 00:23 UTC) deletes guest Founder DNA runs after
+30 days, analytics, sign-in history and the email log after 12 months, and error records
+after 90 days once resolved. People can download everything stored about them in Settings
+and delete their account; payment records stay without the link to the person.

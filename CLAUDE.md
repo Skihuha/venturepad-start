@@ -12,15 +12,17 @@ Founder Vault / data rooms, advisors, and Vee (the AI co-founder chat).
 
 | Part | Where | Deploys how |
 |------|-------|-------------|
-| Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` (root `vercel.json`: fresh `npm install`, because the root `package-lock.json` was made on Windows and lacks Linux binaries). Lovable's own Publish → Update still works for the `lovable.app` address |
-| Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`) |
+| Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` with `npm ci` from the root `package-lock.json` (made on Linux; regenerate it on Linux). Lovable's own Publish → Update still works for the `lovable.app` address |
+| Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`), after the database tests and a fresh backup (`db-backup.yml`, also nightly) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
-| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. No live screen uses it (Dec 2026); only parked screens (`lib/mvp.ts`) still call it |
+| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. No live screen uses it (Dec 2026); only parked screens (`lib/mvp.ts`) still call it. Don't add new calls to it |
 
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
-old REST paths. `frontend/src/lib/cloud-routes.ts` intercepts most of them in the browser
-and serves them from Supabase (tables + Edge Functions); anything it doesn't handle falls
-through to the Python API. Check `cloud-routes.ts` before assuming a path hits Python.
+old REST paths. The route table in `frontend/src/lib/cloud-routes.ts` serves them from Supabase
+(tables + Edge Functions); the handlers live by feature in `lib/routes/` (content, crm,
+advisors, admin, vault, simulation, shared). Anything not in the table falls through to the
+Python API. Errors reach pages as one shape `{ detail, error, status_code, code? }`
+(`toApiError`); Edge Functions answer `{ error, code }`.
 
 **Auth.** Supabase email OTP / Google. User tokens are ES256-signed. Functions that check
 the user themselves run with `verify_jwt = false` and call `supabase.auth.getUser()`.
@@ -49,15 +51,16 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Funding calls (+ "Raising like you" tab) | `/opportunities` | `pages/OpportunitiesPage.tsx`, `market-intel/RaisingLikeYou.tsx` | `opportunities-feeds`, `opportunities-verify`; cloud-routes `raising-like-you` | `_shared/sme-centre.ts` |
 | Events | `/sessions` (in app), `/events` (public) | `GroupSessionsPage.tsx`, `PublicEventsPage.tsx` | `events-feed` | `_shared/events-core.ts` |
 | Founder Vault + data rooms | `/project`, `/?d=<token>` | `ProjectKnowledgePage.tsx`, `DataRoomViewPage.tsx` | `dataroom`, `dataroom-intel` | `_shared/dataroom-core.ts` |
-| Packages & payments (KES, M-Pesa/card via Paystack) | `/credits` | `pages/CreditsPage.tsx`, `lib/billing.ts` | `payments` | `_shared/payments-core.ts` |
+| Packages & payments (KES, M-Pesa/card via Paystack) | `/credits` | `pages/CreditsPage.tsx`, `lib/billing.ts` | `payments` (checkout, webhook incl. refunds/disputes → `billing_reverse`) | `_shared/payments-core.ts` |
 | Vee chat | every page (button) | `components/layout/VentureChat.tsx`, `lib/vee.ts` | `vee-chat` (guests get the FAQ in `vee.ts`) | |
 | WhatsApp channel posts | admin | `lib/this-week.ts` | `whatsapp-digest` | `_shared/wa-digest.ts` |
 | Advisors | `/advisors`, `/advisor/*` | `AdvisorsPage.tsx`, `AdvisorPanelPage.tsx` | `advisor-panel` (panel, job status); `advisor_*` tables; storage `advisor-photos`, `advisor-files` | `_shared/advisor-panel-core.ts` |
 | Investor tracker (CRM) | `/crm` | `InvestorCRMPage.tsx` | `crm-ai` (outreach, updates, debriefs, match, email check, warm paths, enrich); CSV import; `next_follow_up` | `_shared/site-people.ts`, `lib/crm-csv.ts` |
+| Account settings | `/account/settings` | `AccountSettingsPage.tsx`: `TwoStepCard` (two-step sign-in, sign out everywhere, admin rule), `DownloadDataCard` (`export_my_data`), `ExchangeRateCard` (admins) | `account-delete` | `lib/two-step.ts`, `lib/fx.ts` |
 | Emails | settings `components/settings/EmailPrefs.tsx`, `/unsubscribe`, `/admin/email` | `lib/email.ts`, `components/email/*` ("Email me this" / share on every report, guest DNA by email, weekly opt-in) | every send goes through `sendLogged` (`_shared/mailer.ts`: per-kind switches in `email_prefs`, one-click unsubscribe, `email_log`, dedupe keys). `send-email` (welcome, admin status/test/catch-up), `email-report`, `email-prefs` (unsubscribe), `email-sweep` (cron: welcome, notices, auto reports, package, new calls, weekly), `founder-nudges`, `opportunity-reminders` | `_shared/email.ts` (design), `welcome.ts`, `report-emails.ts`, `digest-core.ts`, `nudge-core.ts` |
 | Funnel analytics | `/admin/funnel` | `pages/AdminFunnelPage.tsx` | RPCs `track_event`, `admin_funnel`; tables `funnel_events`, `analytics_excluded`, `tool_feedback` | `lib/funnel.ts` |
 | Articles | `/insights` | `AdvisorInsightsPage.tsx` | `articles` (advisors write own rows), RPCs `article_open`, `article_like_toggle` | |
-| Admin | `/admin/*` | `AdminDashboardPage.tsx` | cloud-routes `adminEngines` | |
+| Admin | `/admin/*` | `AdminDashboardPage.tsx`, `components/admin/AdminUsers.tsx` (suspend), `AdminChangeLog.tsx` | cloud-routes `adminEngines`, RPCs `admin_stats`, `admin_review_application`, `admin_set_setting`; `admin-users`; `health` (uptime + daily error email) | `_shared/admin-check.ts`, `_shared/health-core.ts` |
 | Accelerator portal | `/portal` | `CohortDashboardPage.tsx` | `accelerator` (cohorts, single-use invites, sessions) | |
 
 **Parked screens.** `frontend/src/lib/mvp.ts` lists screens kept in the code but hidden
@@ -74,6 +77,23 @@ redirect; delete a line there to bring one back.
 ---
 
 ## Rules for changes
+
+- **The server owns anything another person sees or pays for.** Scores, badges, ratings,
+  counters, payment status and reports are written by Edge Functions or SQL, never by the
+  browser; guard triggers (`guard_server_columns`) revert browser writes to them. Add a
+  test in `supabase/tests/` when you add such a column.
+- **Admin writes** go through RPCs or Edge Functions that check `has_role` /
+  `isAdminSession` (`_shared/admin-check.ts`, which applies the two-step rule). Admin
+  changes are logged automatically (`admin_audit_log`).
+- **Limits:** every new AI or email-sending function uses `_shared/rate-limit.ts`
+  (`allow`, `daily`); AI goes through `_shared/ai.ts`, which enforces `AI_DAILY_CALLS`.
+  Log server failures with `_shared/error-log.ts`.
+- **Dates:** "today" and deadlines are Nairobi days: `nairobiDay()` from `_shared/tz.ts`
+  or `lib/tz.ts`, never `toISOString().slice(0, 10)`.
+- **Settings an admin can change** (exchange rate, admin two-step rule) live in
+  `app_settings`, written only through `admin_set_setting`.
+- **Profile facts:** `profiles` owns the name; `founder_profiles` owns sector, stage,
+  country and founder type. Triggers keep the copies equal; never invent defaults.
 
 - **Truth only.** No invented users, numbers, testimonials, logos or results. Live
   numbers come from the database. Simulator investors are fictional characters
@@ -100,10 +120,17 @@ cd supabase/functions && for f in */index.ts; do deno check --node-modules-dir=n
 Vitest (frontend unit tests) needs the pinned runner, as in CI:
 `npm install --no-save vitest@3.2.4 @vitejs/plugin-react-swc@3.11.0 jsdom@29.0.1 && npx vitest run`.
 
+Database rules (RLS, guards, billing, limits, retention) are tested against a throwaway
+Postgres in Docker: `supabase/tests/run.sh` (applies every migration, then `tests/*_test.sql`).
+Smoke test of the built app: `npx vite preview --host 127.0.0.1 --port 4173 &` then
+`node e2e/smoke.mjs http://127.0.0.1:4173` (in `frontend/`). `scripts/check-secrets.sh`
+must stay clean. All of these run in CI.
+
 ## Where to look
 
 - Sign-up: every field is required except country fields (`lib/signup-validation.ts`); the founder data feeds the investor graph, so don't loosen it.
 - Text is 12px minimum (no `text-[10px]` etc.). Errors shown to people go through `lib/human-error.ts`.
 - Section anchors: grep `// ── ` (TypeScript) or `# ── ` (Python) to jump to named blocks.
 - Plans and incident notes: `docs/` (older PRDs and docs in `docs/archive/`).
-- Runbook: `docs/RUNBOOK.md`.
+- Runbook: `docs/RUNBOOK.md` (backups and restore, health check, admin safety, limits, CSP).
+- Audit and its status: `docs/AUDIT_2026-12.md`.
