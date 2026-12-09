@@ -475,13 +475,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       );
     });
 
-    // Agents come first: they are what founders come here for.
+    // Home first, then Agents (what founders come here for), then the rest.
     // Agents dropdown is independent of any single nav item's toggle state --
     // it shows whenever the founder has enabled at least one agent, regardless
     // of whether Vault (or anything else) is also on.
     if (user?.role === "founder" && agents.length > 0) {
       const agentsActive = agents.some((a) => location.pathname.startsWith(a.href));
-      items.unshift(
+      const homeAt = barNav.findIndex((i) => i.href === "/dashboard");
+      items.splice(homeAt + 1, 0,
         <AgentsDropdown key="agents-group" agents={agents} isActive={agentsActive} theme={theme} isSidebar={isSidebar} />
       );
     }

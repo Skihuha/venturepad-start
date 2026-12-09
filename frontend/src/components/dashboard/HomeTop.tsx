@@ -4,12 +4,12 @@
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
-//   5. Your workspace: the places that left the nav bar (tracker, advisors, events, articles)
+//   5. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package, Briefcase, UserCheck, Users, Newspaper } from "@/components/icons";
+import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package, Briefcase, UserCheck, Newspaper } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -198,12 +198,11 @@ export function HomeTop({ readiness }: { readiness: any }) {
       {/* 5 ── Your workspace: kept off the nav bar so it shows only the daily things */}
       <Card className="p-4" data-testid="home-workspace">
         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your workspace</p>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
           {[
             { to: "/crm", icon: Briefcase, title: "Investor tracker",
               note: path?.followUps.length ? `${path.followUps.length} to follow up` : "Every investor you've contacted" },
             { to: "/advisors", icon: UserCheck, title: "Advisors", note: "Book 1:1 help" },
-            { to: "/sessions", icon: Users, title: "Events", note: "Sessions and meetups" },
             { to: "/insights", icon: Newspaper, title: "Articles", note: "From advisors" },
           ].map(({ to, icon: Icon, title, note }) => (
             <Link key={to} to={to} data-testid={`workspace-${to.slice(1)}`}

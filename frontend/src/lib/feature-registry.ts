@@ -15,8 +15,8 @@ export interface FeatureDef {
   icon: React.ElementType;
   description?: string;
   group: FeatureGroup;
-  /** Lives on Home ("Your workspace"), not in the top/bottom nav bar. The nav keeps
-   *  only what founders reach for every day; phones still list these under More. */
+  /** Lives on Home ("Your workspace"), not in the nav bar (Investor tracker, Advisors).
+   *  The bar keeps only what founders reach for every day; phones list these under More. */
   onHome?: boolean;
   alwaysOn?: boolean;       // Dashboard (the way back to the picker) and the Investor Agent (core paid offer)
   defaultEnabled: boolean;  // starter set for a founder who's never chosen
@@ -29,7 +29,7 @@ export const ALL_FEATURES: FeatureDef[] = [
   { key: "vault", label: "Founder Vault", href: "/project", icon: Database, group: "nav", description: "Your startup's knowledge base — upload your deck, traction, and team info once, and every AI agent reads it to give you sharper, more specific feedback.", defaultEnabled: true },
   { key: "advisors", onHome: true, label: "Advisors", href: "/advisors", icon: UserCheck, group: "nav", description: "Book 1:1 time with vetted operators and investors for hands-on help — deck reviews, intros, or strategy sessions, paid per engagement.", defaultEnabled: true },
   { key: "market-intel", label: "Market", href: "/market-intelligence", icon: BarChart3, group: "nav", description: "Recent funding deals, market signals, and investor activity in your sector — useful once you're actively fundraising and want to know who's writing checks.", defaultEnabled: false },
-  { key: "events", onHome: true, label: "Events", href: "/sessions", icon: Users, group: "nav", description: "Live group sessions and community events with other founders and mentors — join scheduled calls and workshops.", defaultEnabled: false },
+  { key: "events", alwaysOn: true, label: "Events", href: "/sessions", icon: Users, group: "nav", description: "Live group sessions and community events with other founders and mentors — join scheduled calls and workshops. Always on.", defaultEnabled: true },
   { key: "crm", onHome: true, label: "Investor tracker", href: "/crm", icon: Briefcase, group: "nav", description: "A lightweight pipeline to track every investor you've contacted — stage, last touch, and notes, so nothing falls through the cracks during a raise.", defaultEnabled: false },
   { key: "toolbox", label: "Toolbox", href: "/toolbox", icon: Wrench, group: "toolbox", description: "Runway, dilution, SAFE, loan, and cap table calculators — quick financial math you'll reach for constantly while planning a raise.", defaultEnabled: false },
   { key: "agent0", label: "Founder DNA", href: "/agent0", icon: Dna, group: "agents", description: "A structured assessment of your founder profile and readiness — helps every other agent tailor its feedback to how you actually think and work.", defaultEnabled: true },

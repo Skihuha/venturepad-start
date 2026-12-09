@@ -4,6 +4,7 @@ import { cloudMe } from "@/lib/cloud-me";
 import { lazy, Suspense, useRef } from "react";
 import { reloadIfStale } from "@/lib/app-version";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
 import { dataroomTokenFrom } from "@/lib/auth-redirect";
 import { paymentReturnPath } from "@/lib/billing";
@@ -408,6 +409,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <ScrollToTop />
           <GlobalTracking />
           <Routes>
             {/* Public routes — no layout */}
