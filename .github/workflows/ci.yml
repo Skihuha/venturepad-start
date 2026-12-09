@@ -59,16 +59,15 @@ jobs:
         with:
           node-version: "22"
 
-      # frontend/ has no lockfile of its own (Lovable manages deps via the root
-      # bun.lock). The root package-lock.json was generated on Windows and makes
-      # Linux resolve Vite 8 without its native binding (npm/cli#4828), so CI
-      # resolves fresh from package.json instead. The repo's lockfile is untouched.
+      # The root package-lock.json (made on Linux) pins every package; npm ci
+      # installs exactly that, as Vercel does (audit #40: reproducible builds).
       - name: Install dependencies
-        # Start from a clean tree: a stale local node_modules (e.g. Windows-built,
-        # without Linux binaries) would make npm skip the native packages.
-        run: |
-          rm -rf ../node_modules node_modules ../package-lock.json
-          npm install --no-audit --no-fund
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+
+      - name: Known vulnerabilities (production packages)
+        working-directory: .
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Type check
         # Blocking: the codebase type-checks cleanly, so any new error fails the build.
@@ -101,6 +100,14 @@ jobs:
         run: deno test --allow-all --no-check --node-modules-dir=none _shared/
       - name: Type check every function
         run: for f in */index.ts; do echo "check $f"; deno check --node-modules-dir=none "$f"; done
+
+  # Keys, tokens and passwords must never be committed.
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan for committed secrets
+        run: scripts/check-secrets.sh
 
   # Database rules (RLS, guards, grants): every migration applied to a fresh
   # Supabase Postgres, then supabase/tests/*_test.sql try to break the rules.
