@@ -11,6 +11,7 @@ import { appLink, baseHtml, escapeHtml, type RenderedEmail } from "../_shared/em
 import { emailOfUser, sendLogged } from "../_shared/mailer.ts";
 import { digestWorthSending, healthChecks, type Snapshot } from "../_shared/health-core.ts";
 import { nairobiDay } from "../_shared/tz.ts";
+import { agentVerdicts, effectiveChains, probeGroqModel } from "../_shared/ai-probe.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +25,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = new URL(req.url);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+  // ?models=1 — live check of every Groq model the agents use (6 runs an hour, app-wide).
+  if (url.searchParams.get("models") === "1") {
+    const { data: allowed } = await admin.rpc("rl_hit", { _key: "health:models", _limit: 6, _window_seconds: 3600 });
+    if (allowed === false) return json({ error: "Checked recently; try again within the hour.", code: "rate_limited" }, 429);
+    const key = Deno.env.get("GROQ_API_KEY");
+    if (!key) return json({ ok: false, error: "GROQ_API_KEY is not set" }, 503);
+    const chains = effectiveChains((k) => Deno.env.get(k));
+    const models = [...new Set(Object.values(chains).flat().filter((e) => e.startsWith("groq:")).map((e) => e.slice(5)))];
+    const results = await Promise.all(models.map((m) => probeGroqModel(key, m)));
+    const agents = agentVerdicts(chains, results);
+    const allOk = Object.values(agents).every((a) => a.ok);
+    return json({ ok: allOk, checked_at: new Date().toISOString(), agents, models: results }, allOk ? 200 : 503);
+  }
 
   const { data, error } = await admin.rpc("health_snapshot");
   if (error) console.error("[health] snapshot:", error.message);

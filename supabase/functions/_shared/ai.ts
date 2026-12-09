@@ -17,6 +17,10 @@ const ENDPOINT: Record<AiProvider, string> = {
   lovable: "https://ai.gateway.lovable.dev/v1/chat/completions",
 };
 const KEY_VAR: Record<AiProvider, string> = { groq: "GROQ_API_KEY", lovable: "LOVABLE_API_KEY" };
+/** Tried after the requested Groq model when it is busy or failing (env GROQ_FALLBACK_MODELS). */
+const GROQ_FALLBACKS = (Deno.env.get("GROQ_FALLBACK_MODELS") ?? "openai/gpt-oss-20b,llama-3.3-70b-versatile")
+  .split(",").map((m) => m.trim()).filter(Boolean);
+
 const DEFAULT_MODEL: Record<AiProvider, string> = {
   groq: "openai/gpt-oss-120b",
   lovable: "google/gemini-2.5-flash",
@@ -52,6 +56,19 @@ export async function aiChat(
   if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
   const { provider, key } = picked;
   const model = opts.model || Deno.env.get("AI_MODEL") || DEFAULT_MODEL[provider];
+
+  // Plain replies go through the same chain logic as the simulator: a Groq limit
+  // (429), a failing or retired model, or a timeout waits briefly once, then moves
+  // to the next model instead of failing the person's request.
+  if (!opts.stream) {
+    const chain = [`${provider}:${model}`, ...(provider === "groq" ? GROQ_FALLBACKS : []).map((m) => `groq:${m}`)]
+      .filter((e, i, a) => a.indexOf(e) === i);
+    const r = await runChain(chain, messages, {
+      maxTokens: opts.maxTokens ?? 700, temperature: opts.temperature ?? 0.4, json: false, timeoutMs: opts.timeoutMs ?? 30_000,
+    });
+    const [p, ...rest] = r.model.split(":");
+    return { text: r.text, provider: p as AiProvider, model: rest.join(":") };
+  }
 
   const body: Record<string, unknown> = {
     model,
@@ -155,8 +172,13 @@ async function callAnthropic(key: string, model: string, messages: ChatMessage[]
 
 export async function aiChain(chain: string[], messages: ChatMessage[],
   opts: { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number } = {}): Promise<ChainResult> {
-  const o = { maxTokens: opts.maxTokens ?? 400, temperature: opts.temperature ?? 0.6, json: !!opts.json, timeoutMs: opts.timeoutMs ?? 20_000 };
   if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
+  return runChain(chain, messages, opts);
+}
+
+async function runChain(chain: string[], messages: ChatMessage[],
+  opts: { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number }): Promise<ChainResult> {
+  const o = { maxTokens: opts.maxTokens ?? 400, temperature: opts.temperature ?? 0.6, json: !!opts.json, timeoutMs: opts.timeoutMs ?? 20_000 };
   const tried: string[] = [];
   let last: AiError | null = null;
   for (const entry of chain) {
