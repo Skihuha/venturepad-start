@@ -1,5 +1,4 @@
 import { cloudMe } from "@/lib/cloud-me";
-import { pythonApiBase } from "@/lib/backend-config";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
 import { trackEvent } from "@/lib/funnel";
@@ -164,9 +163,6 @@ export default function AuthPage() {
   // Login state
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
-  const [showOTP, setShowOTP] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [tempAuthData, setTempAuthData] = useState<any>(null);
 
   const set = (k: keyof typeof data, v: any) => setData((d) => ({ ...d, [k]: v }));
 
@@ -268,30 +264,6 @@ export default function AuthPage() {
       await completeLogin(authData);
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyOTP = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const base = pythonApiBase;
-      const resp = await fetch(`${base}/auth/otp/verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, code: otpCode }),
-      });
-      
-      if (!resp.ok) {
-        const err = await resp.json();
-        throw new Error(err.detail || "Invalid code");
-      }
-
-      completeLogin(tempAuthData);
-    } catch (err: any) {
-      toast({ title: "Verification failed", description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -565,17 +537,14 @@ export default function AuthPage() {
             <>
               <div className="text-center mb-8">
                 <h1 className="text-2xl font-extrabold tracking-tight">
-                  {showOTP ? "Verify it's you" : "Welcome back"}
+                  Welcome back
                 </h1>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {showOTP 
-                    ? `Vee sent a code to ${loginEmail}` 
-                    : "Log in to access your command center."}
+                  Log in to access your command center.
                 </p>
               </div>
 
-              {!showOTP ? (
-                <form onSubmit={handleLogin} className="space-y-4">
+              <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-foreground">Email address</label>
                     <Input type="email" placeholder="founder@startup.com" value={loginEmail}
@@ -606,36 +575,8 @@ export default function AuthPage() {
                     Continue with Google
                   </Button>
                 </form>
-              ) : (
-                <form onSubmit={handleVerifyOTP} className="space-y-6">
-                  <div className="space-y-2 text-center">
-                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Verification Code</label>
-                    <Input 
-                      type="text" 
-                      placeholder="000000" 
-                      value={otpCode}
-                      maxLength={6}
-                      onChange={(e) => setOtpCode(e.target.value)} 
-                      required
-                      className="h-14 bg-input border-border text-center text-3xl font-black tracking-[0.5em] focus-visible:ring-primary/50" 
-                    />
-                  </div>
-                  <Button type="submit" size="lg" className="w-full h-12 font-bold border-0" disabled={loading || otpCode.length < 6}
-                    style={{ background: "#000", color: "hsl(var(--accent))", boxShadow: "0 4px 16px rgba(0,0,0,0.2)" }}>
-                    {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    Confirm Identity
-                  </Button>
-                  <button 
-                    type="button" 
-                    onClick={() => setShowOTP(false)}
-                    className="w-full text-xs text-muted-foreground hover:text-primary transition-colors"
-                  >
-                    Back to password
-                  </button>
-                </form>
-              )}
 
-              {!showOTP && (
+              {(
                 <p className="text-center text-sm text-muted-foreground mt-6">
                   Don't have an account?{" "}
                   <button onClick={() => { setIsSignUp(true); setStep(0); }} className="text-primary font-semibold hover:underline">
