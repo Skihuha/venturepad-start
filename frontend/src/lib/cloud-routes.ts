@@ -401,12 +401,12 @@ async function savePersonalizationProfile({ body }: Ctx) {
 // Built from what each agent stores in Supabase: the latest Founder DNA report
 // (agent0_reports.report_data.readiness_score), the latest finished Deck Doctor
 // review (deck_reviews.health) and the latest finished simulation
-// (simulation_sessions.overall_score). Weights: DNA 30, deck 35, simulator 35.
+// (simulation_sessions.overall_score). Weights: DNA 20, deck 40, simulator 40 (compute_readiness in SQL).
 // A part not done yet counts 0; there are no free base points.
 const READINESS_PARTS = [
-  { key: "dna", label: "Founder DNA", max: 30, todo: "Take the Founder DNA test" },
-  { key: "deck", label: "Deck Doctor", max: 35, todo: "Get your deck reviewed" },
-  { key: "simulator", label: "Investor Simulator", max: 35, todo: "Finish a practice pitch" },
+  { key: "dna", label: "Founder DNA", max: 20, todo: "Take the Founder DNA test" },
+  { key: "deck", label: "Deck Doctor", max: 40, todo: "Get your deck reviewed" },
+  { key: "simulator", label: "Investor Simulator", max: 40, todo: "Finish a practice pitch" },
 ] as const;
 
 async function latestDna(uid: string) {

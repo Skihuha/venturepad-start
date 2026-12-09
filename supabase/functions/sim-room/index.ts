@@ -109,6 +109,7 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     brief.deck_summary = [s(ds.investor_verdict), s(ds.key_strengths) && `Strengths: ${s(ds.key_strengths)}`].filter(Boolean).join(" ").slice(0, 600) || undefined;
     brief.deck_concerns = Array.isArray(ds.critical_gaps) ? ds.critical_gaps.map(String).slice(0, 3) : undefined;
   }
+  brief.dna_questions = await dnaQuestions(admin, f.user_id);
   // Last meetings: what they struggled with, so the investor probes it again.
   const past = await pastReports(admin, f.id, 3);
   brief.past_gaps = past.flatMap((r) => r.next_meeting_prep ?? []).slice(0, 4);
@@ -216,7 +217,7 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
 }
 
 function briefingUsed(b: Brief): string[] {
-  return [b.company && "Founder profile", b.deck_summary && "Deck review", b.financials && "Your numbers", b.past_gaps?.length && "Your last meetings"].filter(Boolean) as string[];
+  return [b.company && "Founder profile", b.deck_summary && "Deck review", b.financials && "Your numbers", b.dna_questions?.length && "Founder DNA", b.past_gaps?.length && "Your last meetings"].filter(Boolean) as string[];
 }
 
 async function turn(admin: SupabaseClient, userId: string, b: any) {
@@ -321,6 +322,16 @@ async function history(admin: SupabaseClient, userId: string, b: any) {
   });
 }
 
+/** The questions their latest Founder DNA said investors will ask (v3 reports). */
+async function dnaQuestions(admin: SupabaseClient, userId: string | null | undefined): Promise<string[]> {
+  if (!userId) return [];
+  const { data } = await admin.from("agent0_sessions").select("agent0_reports(report_data)")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const r = (data?.agent0_reports as Array<{ report_data: Record<string, unknown> }> | undefined)?.[0]?.report_data;
+  const qs = Array.isArray(r?.investor_questions) ? r!.investor_questions as unknown[] : [];
+  return qs.filter((q): q is string => typeof q === "string" && q.trim().length > 0).map((q) => q.slice(0, 220)).slice(0, 3);
+}
+
 async function memory(admin: SupabaseClient, userId: string) {
   const f = await founderRow(admin, userId);
   const past = await pastReports(admin, f.id, 3);
@@ -329,6 +340,7 @@ async function memory(admin: SupabaseClient, userId: string) {
     meetings: past.length,
     last: last ? { score: last.score, outcome: last.outcome, practice_focus: last.practice_focus, persona: last.persona, stage: last.stage } : null,
     focus: [...new Set(past.flatMap((r) => r.next_meeting_prep ?? []))].slice(0, 4),
+    dna_questions: await dnaQuestions(admin, userId),
     weak_areas: [...new Set(past.flatMap((r) => (r.dimensions ?? []).filter((d: any) => d.score !== null && d.score < 50).map((d: any) => d.label)))].slice(0, 4),
     arcs: Object.fromEntries(STAGES.map((st) => [st, STAGE_ARCS[st].map((x) => x.dim.label)])),
   });

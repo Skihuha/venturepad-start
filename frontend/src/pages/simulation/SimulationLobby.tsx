@@ -116,6 +116,16 @@ export default function SimulationLobby({
               {arc.length ? <> — {arc.join(" → ")}</> : null}. About 12–15 questions, then a decision.
             </p>
           </div>
+          {!!memory?.dna_questions?.length && (
+            <div className="space-y-1.5" data-testid="sim-dna-questions">
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">From your Founder DNA — the investor will ask</p>
+              <ul className="space-y-1 text-sm text-muted-foreground">
+                {memory.dna_questions.slice(0, 3).map((q, i) => (
+                  <li key={i} className="flex gap-2"><span className="text-primary font-bold shrink-0">→</span><span>{q}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
           {memory?.focus && memory.focus.length > 0 && (
             <div className="space-y-1.5">
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">From your last meetings — expect these</p>

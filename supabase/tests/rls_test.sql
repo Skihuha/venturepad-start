@@ -135,11 +135,11 @@ SELECT pg_temp.refused($$SELECT public.compute_readiness(auth.uid())$$, 'compute
 -- ── Readiness is worked out by the database ──────────────────────────────────
 RESET ROLE;
 INSERT INTO public.deck_reviews (user_id, status, health) VALUES ('00000000-0000-0000-0000-0000000000a1', 'done', 80);
-SELECT pg_temp.check((SELECT readiness_score = 28 FROM public.founder_profiles WHERE user_id = '00000000-0000-0000-0000-0000000000a1'),
-  'a finished deck review sets readiness (80% of 35 = 28)');
+SELECT pg_temp.check((SELECT readiness_score = 32 FROM public.founder_profiles WHERE user_id = '00000000-0000-0000-0000-0000000000a1'),
+  'a finished deck review sets readiness (80% of 40 = 32)');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
-SELECT pg_temp.check((SELECT (public.my_readiness() ->> 'overall')::numeric = 28), 'my_readiness returns the same score');
+SELECT pg_temp.check((SELECT (public.my_readiness() ->> 'overall')::numeric = 32), 'my_readiness returns the same score');
 
 -- ── Money: users cannot touch passes, payments or balances ──────────────────
 SELECT pg_temp.refused($$INSERT INTO public.billing_passes (user_id, product_id, ends_at) SELECT auth.uid(), id, now() + interval '30 days' FROM public.billing_products LIMIT 1$$,

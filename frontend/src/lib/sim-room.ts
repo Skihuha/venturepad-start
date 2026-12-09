@@ -66,6 +66,8 @@ export interface SimMemory {
   meetings: number;
   last: { score: number; outcome: string; practice_focus: string; persona: { name: string; firm: string }; stage: SimStage } | null;
   focus: string[];
+  /** From the latest Founder DNA: the questions investors will ask this founder. */
+  dna_questions?: string[];
   weak_areas: string[];
   arcs: Record<SimStage, string[]>;
 }

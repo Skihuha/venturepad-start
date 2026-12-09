@@ -1,6 +1,6 @@
 // ── Founder DNA (/agent0) ────────────────────────────────────────────────────
-// A 6-minute quiz: quick taps that set three dials (Builder↔Seller, Careful↔Bold,
-// Gut↔Data) and three written answers that Vee reads, checks and quotes back.
+// An 8-minute quiz: quick taps that set three dials (Builder↔Seller, Careful↔Bold,
+// Gut↔Data) and five written answers that Vee reads, checks and quotes back.
 // Progress is kept on the device, so a visitor can take it signed out and sign in
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
 import { trackEvent } from "@/lib/funnel";
@@ -155,7 +155,7 @@ export default function FounderDnaPage() {
           <div className="text-center space-y-2">
             <Dna className="h-12 w-12 mx-auto text-primary" />
             <h1 className="text-3xl font-black tracking-tight">What kind of founder are you, really?</h1>
-            <p className="text-muted-foreground">12 questions, about 6 minutes. Vee reads every word you write — and quotes it back to you. Investors will do the same.</p>
+            <p className="text-muted-foreground">14 questions, about 8 minutes. Vee reads every word you write, quotes it back to you, and tells you whether to raise now. Investors will read you just as closely.</p>
           </div>
           {latest && (
             <Card className="p-4 flex items-center gap-3">

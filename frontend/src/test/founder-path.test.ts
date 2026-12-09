@@ -22,13 +22,13 @@ describe("buildPath", () => {
 
 describe("raiseTips", () => {
   it("lists every pillar when nothing is done", () => {
-    expect(raiseTips({}).map((t) => t.points)).toEqual([35, 35, 30]);
+    expect(raiseTips({}).map((t) => t.points)).toEqual([40, 40, 20]);
   });
   it("shows the gap for done pillars and drops full ones", () => {
     const t = raiseTips({ dna: 100, deck: 60, simulator: 90 });
     expect(t).toEqual([
-      { label: "Upload a new version of your deck", points: 14, href: "/deck/review" },
-      { label: "Do another practice meeting", points: 3.5, href: "/simulation" },
+      { label: "Upload a new version of your deck", points: 16, href: "/deck/review" },
+      { label: "Do another practice meeting", points: 4, href: "/simulation" },
     ]);
   });
 });

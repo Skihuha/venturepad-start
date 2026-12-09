@@ -27,7 +27,7 @@ const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((
 const INVESTORS_TRACKED = "5,000+";
 
 const PROBLEMS = [
-  { icon: Dna, problem: "I'm not sure I'm ready to raise", fix: "Founder DNA", what: "12 questions, about 6 minutes, free. See your founder type, your blind spots and what an investor will probe first.", href: "/agent0", free: true },
+  { icon: Dna, problem: "I'm not sure I'm ready to raise", fix: "Founder DNA", what: "14 questions, about 8 minutes, free. See your founder type, whether to raise now, and the questions investors will ask you.", href: "/agent0", free: true },
   { icon: FileSearch, problem: "My deck isn't getting replies", fix: "Deck Doctor", what: "Upload your PDF. Get a slide-by-slide read from an investor's point of view, with the rewrite for each weak slide.", href: "/tools/deck-doctor" },
   { icon: Target, problem: "I freeze on the hard questions", fix: "Investor Simulator", what: "Pitch to a tough AI investor who pushes on your numbers, then read exactly where you lost the room.", href: "/tools/simulator" },
   { icon: Compass, problem: "I don't know who to pitch", fix: "Investor Agent", what: `Describe your startup once. Get the funds from ${INVESTORS_TRACKED} tracked that back your sector, stage and country — and why.`, href: "/tools/investor-agent" },

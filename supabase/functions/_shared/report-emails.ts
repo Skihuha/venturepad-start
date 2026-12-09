@@ -63,15 +63,25 @@ export function dnaEmail(d: Record<string, unknown>, sessionId: string | null, f
   const name = s(type.name, 80) || s(d.archetype, 80) || "your Founder Type";
   const score = num(d.readiness_score);
   const gaps = arr(d.receipts).filter((r) => r.kind === "risk").map((r) => s(r.fix, 200) || s(r.means, 200)).filter(Boolean);
-  for (const c of arr(d.contradictions)) if (gaps.length < 3) gaps.push(s((c as Record<string, unknown>).what ?? c, 200));
   const plan = arr(d.plan).map((p) => s(p.action, 200)).filter(Boolean);
+  // v3: should you raise now, and the questions investors will ask.
+  const raise = (d.raise && typeof d.raise === "object" ? d.raise : null) as Record<string, unknown> | null;
+  const verdict = raise && s(raise.why, 400) ? [`${raise.ready ? "Yes, you can start" : "Not yet"}. ${s(raise.why, 400)}`, s(raise.before, 300) && `Before you ask anyone: ${s(raise.before, 300)}`].filter(Boolean) as string[] : [];
+  const questions = arr<string>(d.investor_questions).map((q) => s(q, 220)).filter(Boolean).slice(0, 3);
+  const checklistBased = d.version === 3 || d.score_basis === "checklist";
   const link = f.guest ? appLink("/login?signup=1&from=agent0") : appLink(sessionId ? `/agent0?report=${sessionId}` : "/agent0");
   const who = f.sharedBy ? "Founder Type" : "Your Founder Type";
   return wrap("dna", f, f.sharedBy ? `${f.sharedBy}'s Founder DNA: ${name}` : `Your Founder DNA: ${name}`,
     `${who}: ${name}`, s(d.headline, 240),
     [
-      score !== null ? { html: scoreBlock("Investor readiness", score, 100), text: `Investor readiness: ${Math.round(score)}/100` } : { html: "", text: "" },
+      score !== null
+        ? checklistBased
+          ? { html: scoreBlock("Ready for your stage", score, 100, "What investors at your stage check"), text: `Ready for your stage: ${Math.round(score)}/100` }
+          : { html: scoreBlock("Investor readiness", score, 100), text: `Investor readiness: ${Math.round(score)}/100` }
+        : { html: "", text: "" },
+      list("Should you raise now?", verdict),
       list("Top gaps to close", gaps.filter(Boolean).slice(0, 3)),
+      list("Questions investors will ask you", questions),
       list("Your next step", plan.slice(0, 1)),
     ],
     link, f.guest ? "Create your free account to keep it" : "Open the full report");

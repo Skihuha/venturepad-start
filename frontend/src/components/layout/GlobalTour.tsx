@@ -70,7 +70,7 @@ function founderSteps(enabled: string[] | null | undefined): TourStep[] {
   }
   steps.push(VEE(phone));
   steps.push(on("agent0")
-    ? mk("body", "Start with Founder DNA", "It's free and takes about 6 minutes. It shapes the advice you get everywhere else. You can switch features on or off any time from your Dashboard.", { icon: Dna, href: "/agent0", tryLabel: "Start Founder DNA" }, true)
+    ? mk("body", "Start with Founder DNA", "It's free and takes about 8 minutes. It shapes the advice you get everywhere else. You can switch features on or off any time from your Dashboard.", { icon: Dna, href: "/agent0", tryLabel: "Start Founder DNA" }, true)
     : mk("body", "You're set", "Everything you switched on is in your menu. You can change that any time from your Dashboard.", { icon: LayoutDashboard }, true));
   return steps;
 }

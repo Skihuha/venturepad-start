@@ -33,7 +33,7 @@ type Counts = Record<PathKey, number>;
 /** Pure: the ordered checklist from counts. The first undone step is "next". */
 export function buildPath(c: Counts): { steps: PathStep[]; next: PathStep | null; doneCount: number } {
   const steps: PathStep[] = [
-    { key: "dna", label: "Know where you stand", why: "Founder DNA: free, about 6 minutes. Every other tool uses it.", href: "/agent0", cta: "Start Founder DNA", done: c.dna > 0 },
+    { key: "dna", label: "Know where you stand", why: "Founder DNA: free, about 8 minutes. Every other tool uses it.", href: "/agent0", cta: "Start Founder DNA", done: c.dna > 0 },
     { key: "deck", label: "Fix your deck", why: "Deck Doctor reads every slide the way an investor does.", href: "/deck/review", cta: "Open Deck Doctor", done: c.deck > 0 },
     { key: "sim", label: "Practise the hard questions", why: "The Simulator pushes on your numbers before a real investor does.", href: "/simulation", cta: "Open the Simulator", done: c.sim > 0 },
     { key: "investors", label: "Find investors who fit", why: "The Investor Agent shortlists funds for your sector, stage and country.", href: "/investor-agent", cta: "Open the Investor Agent", done: c.investors > 0 },
@@ -114,11 +114,11 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
 }
 
 // ── Readiness score: what would raise it ──────────────────────────────────────
-// Same weights as cloud-routes' /dashboard/readiness (DNA 30, deck 35, sim 35).
+// Same weights as cloud-routes' /dashboard/readiness (DNA 20, deck 40, sim 40).
 const PILLARS = [
-  { key: "dna", label: "Founder DNA", max: 30, start: "Take Founder DNA", improve: "Retake Founder DNA after you've worked on its advice", href: "/agent0" },
-  { key: "deck", label: "Deck Doctor", max: 35, start: "Get your deck reviewed", improve: "Upload a new version of your deck", href: "/deck/review" },
-  { key: "simulator", label: "Investor Simulator", max: 35, start: "Finish a practice meeting", improve: "Do another practice meeting", href: "/simulation" },
+  { key: "dna", label: "Founder DNA", max: 20, start: "Take Founder DNA", improve: "Retake Founder DNA after you've worked on its advice", href: "/agent0" },
+  { key: "deck", label: "Deck Doctor", max: 40, start: "Get your deck reviewed", improve: "Upload a new version of your deck", href: "/deck/review" },
+  { key: "simulator", label: "Investor Simulator", max: 40, start: "Finish a practice meeting", improve: "Do another practice meeting", href: "/simulation" },
 ] as const;
 
 export interface RaiseTip { label: string; points: number; href: string }

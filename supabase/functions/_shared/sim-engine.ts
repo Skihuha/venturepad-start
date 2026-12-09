@@ -32,6 +32,8 @@ export interface Brief {
   customer?: string; traction?: string; revenue?: string; raise?: string; hardest_objection?: string;
   deck_summary?: string; deck_concerns?: string[]; financials?: string; dna?: string;
   past_gaps?: string[]; past_weak_dims?: string[];
+  /** From their latest Founder DNA: the questions investors will ask them. */
+  dna_questions?: string[];
 }
 export interface DimState { asked: number; clarifies: number; quality: number[]; facts: string[]; status: "open" | "active" | "covered" | "gap" }
 export interface Coach { heard: string; strong_answer: string[]; better_answer: string }
@@ -306,6 +308,7 @@ export function briefBlock(b: Brief, mode: "read" | "cold"): string {
     b.raise && `Raising: ${b.raise}`, b.financials && `Their own financial model says: ${b.financials}`,
     b.deck_summary && `From their deck: ${b.deck_summary}`,
     b.deck_concerns?.length && `Weak spots in the deck: ${b.deck_concerns.slice(0, 3).join("; ")}`,
+    b.dna_questions?.length && `Questions they should be ready for (from their Founder DNA; ask at least one in your own words when it fits): ${b.dna_questions.slice(0, 3).join(" | ")}`,
   ].filter(Boolean) as string[];
   if (!lines.length) return "You know nothing about this company yet.";
   return mode === "read"

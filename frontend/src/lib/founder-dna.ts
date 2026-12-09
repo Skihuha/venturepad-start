@@ -4,13 +4,14 @@
 // the report on the server can never disagree.
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
-import type { Dials, Receipt, Stage, Tone } from "../../../supabase/functions/_shared/dna-core";
+import type { CheckResult, Dials, PlanTool, RaiseVerdict, Receipt, Stage, Tone } from "../../../supabase/functions/_shared/dna-core";
 
 export * from "../../../supabase/functions/_shared/dna-core";
+import { QUESTIONS } from "../../../supabase/functions/_shared/dna-core";
 
 export interface DnaReport {
   session_id: string;
-  version: 2;
+  version: 2 | 3;
   stage: Stage; tone: Tone; ai: boolean;
   dials: Dials; readiness_score: number;
   type: {
@@ -19,9 +20,16 @@ export interface DnaReport {
   };
   headline: string;
   receipts: Receipt[];
-  contradictions: Array<{ a: string; b: string; why: string }>;
   investor_hears: string;
-  plan: Array<{ action: string; tool: "deck" | "simulation" | "deal" | "vault" | "none" }>;
+  plan: Array<{ action: string; tool: PlanTool }>;
+  // v3 (Dec 2026)
+  score_basis?: "checklist" | "specificity";
+  checklist?: CheckResult[];
+  raise?: RaiseVerdict | null;
+  funding_calls?: Array<{ id: string; slug: string | null; title: string; organization: string | null; amount_display: string | null; deadline: string | null; is_rolling: boolean }>;
+  investor_questions?: string[];
+  /** older_scoring: the previous report used the old score, so nothing is compared. */
+  since?: { at: string; older_scoring: boolean; prev_score?: number; fixes_done?: number; fixes_total?: number; now_yes?: string[] } | null;
   answers: { taps: string[]; texts: Array<{ id: string; question: string; answer: string }> };
   charged: number;
 }
@@ -70,7 +78,10 @@ export const founderDna = {
 };
 
 // ── Progress kept on the device, so signing in mid-quiz loses nothing ────────
-export const DNA_DRAFT_KEY = "vp-dna-draft-v2";
+// v3 added the money and team questions, so a v2 draft's step (a position) would
+// point at the wrong question. Its answers are kept by id: resume at the first gap.
+export const DNA_DRAFT_KEY = "vp-dna-draft-v3";
+const OLD_DRAFT_KEY = "vp-dna-draft-v2";
 export interface DnaDraft {
   stage: Stage | null; tone: Tone; step: number;
   taps: Record<string, string>; texts: Record<string, string>;
@@ -78,7 +89,19 @@ export interface DnaDraft {
 }
 export const EMPTY_DRAFT: DnaDraft = { stage: null, tone: "roast", step: 0, taps: {}, texts: {}, followups: {} };
 export function loadDraft(): DnaDraft {
-  try { return { ...EMPTY_DRAFT, ...JSON.parse(localStorage.getItem(DNA_DRAFT_KEY) || "{}") }; } catch { return EMPTY_DRAFT; }
+  try {
+    const now = localStorage.getItem(DNA_DRAFT_KEY);
+    if (now) return { ...EMPTY_DRAFT, ...JSON.parse(now) };
+    const old = localStorage.getItem(OLD_DRAFT_KEY);
+    if (!old) return EMPTY_DRAFT;
+    localStorage.removeItem(OLD_DRAFT_KEY);
+    const d: DnaDraft = { ...EMPTY_DRAFT, ...JSON.parse(old) };
+    if (d.step <= 0) return d;
+    const gap = QUESTIONS.findIndex((q) => (q.kind === "tap" ? !d.taps[q.id] : !d.texts[q.id]));
+    const moved = { ...d, step: gap < 0 ? QUESTIONS.length : gap };
+    saveDraft(moved);
+    return moved;
+  } catch { return EMPTY_DRAFT; }
 }
 export function saveDraft(d: DnaDraft) { try { localStorage.setItem(DNA_DRAFT_KEY, JSON.stringify(d)); } catch { /* private mode */ } }
 export function clearDraft() { try { localStorage.removeItem(DNA_DRAFT_KEY); } catch { /* ignore */ } }

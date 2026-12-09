@@ -4,7 +4,8 @@
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
-//   5. Your workspace: the places that left the nav bar (tracker, advisors, articles)
+//   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
+//   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { loadFounderPath, raiseTips } from "@/lib/founder-path";
 import { loadBilling, packageSummary } from "@/lib/billing";
 import { BuySheet } from "@/components/billing/BuySheet";
+import { supabase } from "@/lib/supabase";
 import { InstallPrompt } from "@/components/layout/InstallPrompt";
 
 function ScoreLine({ points }: { points: { score: number; at: string }[] }) {
@@ -195,7 +197,9 @@ export function HomeTop({ readiness }: { readiness: any }) {
         </div>
       </div>
 
-      {/* 5 ── Your workspace: kept off the nav bar so it shows only the daily things */}
+      <DnaFixes />
+
+      {/* 6 ── Your workspace: kept off the nav bar so it shows only the daily things */}
       <Card className="p-4" data-testid="home-workspace">
         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your workspace</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
@@ -222,5 +226,53 @@ export function HomeTop({ readiness }: { readiness: any }) {
       <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)}
         onPaid={() => { qc.invalidateQueries({ queryKey: ["billing"] }); setBuyOpen(false); }} />
     </div>
+  );
+}
+
+// ── Blind spots to fix, from the latest Founder DNA ──────────────────────────
+interface Fix { id: string; text: string; done_at: string | null; session_id: string; idx: number }
+async function loadFixes(): Promise<Fix[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.from("dna_fixes" as any) as any)
+    .select("id, text, done_at, session_id, idx, created_at").order("created_at", { ascending: false }).limit(12);
+  if (error || !data?.length) return [];
+  const latest = data[0].session_id;
+  return (data as Fix[]).filter((f) => f.session_id === latest).sort((a, b) => a.idx - b.idx);
+}
+
+function DnaFixes() {
+  const qc = useQueryClient();
+  const { data: fixes } = useQuery({ queryKey: ["dna-fixes"], queryFn: loadFixes, staleTime: 60_000 });
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!fixes?.length) return null;
+  const done = fixes.filter((f) => f.done_at).length;
+  const tick = async (f: Fix) => {
+    setBusy(f.id);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (supabase.from("dna_fixes" as any) as any).update({ done_at: f.done_at ? null : new Date().toISOString() }).eq("id", f.id);
+    await qc.invalidateQueries({ queryKey: ["dna-fixes"] });
+    setBusy(null);
+  };
+  return (
+    <Card className="p-4" data-testid="home-dna-fixes">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Blind spots to fix · from your Founder DNA</p>
+        <span className="text-xs text-muted-foreground tabular-nums">{done} of {fixes.length} done</span>
+      </div>
+      <ul className="mt-2">
+        {fixes.map((f) => (
+          <li key={f.id}>
+            <button type="button" onClick={() => tick(f)} disabled={busy === f.id} aria-pressed={!!f.done_at}
+              className="w-full flex items-start gap-2.5 min-h-11 py-2 text-left text-sm">
+              {f.done_at ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <Circle className="h-5 w-5 shrink-0 text-muted-foreground" />}
+              <span className={cn(f.done_at && "line-through text-muted-foreground")}>{f.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {done === fixes.length && (
+        <Link to="/agent0" className="text-sm text-accent font-bold inline-flex items-center gap-1 mt-1">All done. Retake Founder DNA to see what moved <ArrowRight className="h-3.5 w-3.5" /></Link>
+      )}
+    </Card>
   );
 }

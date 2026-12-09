@@ -118,6 +118,15 @@ export const QUESTIONS: Question[] = [
         placeholder: "KSh 1.2M in November, up from KSh 600,000 in August, from 85 paying shops…" },
     } },
 
+  { id: "money", level: 2, kind: "text", text: "How much are you raising, and what will it pay for?",
+    hint: "The amount, what it buys, and the milestone it gets you to.", placeholder: "$250,000 for 18 months: two engineers and sales in Nairobi, to reach KSh 3M a month…",
+    byStage: {
+      idea: { text: "If someone gave you KSh 500,000 tomorrow, what exactly would you spend it on?",
+        hint: "The first three things, with rough amounts.", placeholder: "KSh 200,000 to build a first version with…, KSh 150,000 to…" },
+      mvp: { text: "How much do you need next, and what will it get you to?",
+        hint: "An amount, how long it lasts, and the milestone it reaches.", placeholder: "KSh 3M for 9 months: two developers and… to reach 500 weekly users" },
+    } },
+
   // ── Level 3 · How you decide ────────────────────────────────────────────────
   { id: "pivot", level: 3, kind: "tap", text: "Your co-founder wants to change direction completely. First reaction:", byStage: {
     idea: { labels: { a: "“Show me what people told you.”", c: "“Let's ask 20 people with the problem this week.”" } },
@@ -133,6 +142,9 @@ export const QUESTIONS: Question[] = [
     { id: "c", emoji: "🧾", label: "Whoever did better in a paid trial week", d: { decide: 2 } },
     { id: "d", emoji: "🌙", label: "The one you'd want next to you at 2am", d: { decide: -2 } },
   ] },
+  { id: "team", level: 3, kind: "text", text: "Who's building this with you, and why are you the right people to build it?",
+    hint: "Names, roles and what each of you has done before. Solo is fine — say so, and who you're missing.",
+    placeholder: "Me (8 years in logistics at…) and Amina, who built… We still need someone for…" },
   { id: "mum", level: 3, kind: "tap", text: "Your mum describes your startup to her friends: “They're doing something with…”", choices: [
     { id: "a", emoji: "🖥️", label: "“…computers. Ask them, not me.”", d: { build: -2 } },
     { id: "b", emoji: "🤝", label: "“…selling things. They're always on the phone.”", d: { build: 2 } },
@@ -166,6 +178,68 @@ export const STAGE_PROOF: Record<Stage, string> = {
   traction: "Customers are paying. Proof at this stage is revenue, the number of paying customers, what a customer costs to win, and how many stay.",
   seed: "The business is growing and raising a round. Proof at this stage is growth rate, revenue, burn, runway, the round size and what the money buys.",
 };
+
+// ── What investors at each stage check (A3) ──────────────────────────────────
+// Ticked from the founder's own words: "yes" and "partly" need a real quote.
+export interface CheckItem { id: string; label: string; ask: string }
+export const CHECKLIST: Record<Stage, CheckItem[]> = {
+  idea: [
+    { id: "problem", label: "You've spoken to people who have the problem", ask: "names or counts real people they spoke to about the problem" },
+    { id: "customer", label: "You can name a first customer", ask: "names a specific first customer or customer group they can reach" },
+    { id: "alternative", label: "You know what people use today instead", ask: "says what people do or use today, or names competitors" },
+    { id: "team", label: "You know who's building it, and who's missing", ask: "says who is on the team and what they've done, or who they still need" },
+    { id: "first_money", label: "You know what the first money is for", ask: "lists what the first money would pay for, with amounts" },
+  ],
+  mvp: [
+    { id: "users", label: "Real users, with a number", ask: "gives a number of real users" },
+    { id: "retention", label: "Users come back", ask: "shows users keep using it (weekly use, repeat use, retention)" },
+    { id: "feedback", label: "You learn from what users say", ask: "quotes or describes specific user feedback and what they changed" },
+    { id: "team", label: "A team that can build and sell it", ask: "says who is on the team and what they've done, or who they still need" },
+    { id: "next_money", label: "You know how much you need and what it reaches", ask: "gives an amount, how long it lasts, and a milestone" },
+  ],
+  traction: [
+    { id: "revenue", label: "Revenue, with a real number", ask: "gives revenue with a number and a period" },
+    { id: "customers", label: "Paying customers you can name", ask: "names paying customers or gives how many pay" },
+    { id: "unit", label: "You know what a customer costs to win", ask: "gives acquisition cost, margin or payback, from their own numbers" },
+    { id: "team", label: "A team that covers the key roles", ask: "says who is on the team and what they've done, or who they still need" },
+    { id: "raise", label: "Amount, use of funds and milestone", ask: "gives the amount, what it pays for and the milestone it reaches" },
+  ],
+  seed: [
+    { id: "growth", label: "Growth over time, with numbers", ask: "compares a number now with an earlier number" },
+    { id: "revenue", label: "Current revenue", ask: "gives current revenue with a number" },
+    { id: "unit", label: "Unit economics you can defend", ask: "gives acquisition cost, margins, payback or burn from their own numbers" },
+    { id: "team", label: "A team that covers the key roles", ask: "says who is on the team and what they've done, or who they still need" },
+    { id: "raise", label: "Round size, use of funds and runway", ask: "gives the round size, what it pays for and how long it lasts" },
+  ],
+};
+export type CheckStatus = "yes" | "partly" | "no";
+export interface CheckResult { id: string; label: string; status: CheckStatus; quote?: string }
+
+/** 0–100 from the checklist: yes = 2, partly = 1, no = 0. */
+export function checklistScore(items: CheckResult[]): number {
+  if (!items.length) return 0;
+  const pts = items.reduce((a, i) => a + (i.status === "yes" ? 2 : i.status === "partly" ? 1 : 0), 0);
+  return Math.round((pts / (items.length * 2)) * 100);
+}
+
+// ── Should you raise now, and what kind of money? (A1) ───────────────────────
+export type MoneyKind = "grants" | "accelerator" | "angels" | "seed_vc" | "debt" | "customers";
+export const MONEY: Record<MoneyKind, { label: string; types: string[] }> = {
+  grants: { label: "Grants and competitions", types: ["grant", "competition", "fellowship"] },
+  accelerator: { label: "Accelerators", types: ["accelerator"] },
+  angels: { label: "Angel investors", types: ["investor_call"] },
+  seed_vc: { label: "Seed funds (VC)", types: ["investor_call"] },
+  debt: { label: "Loans or revenue-based finance", types: ["debt_facility"] },
+  customers: { label: "Customers first — sell before you raise", types: ["grant", "competition", "accelerator"] },
+};
+/** The kinds of money that fit each stage; the AI may only pick from these. */
+export const MONEY_FOR: Record<Stage, MoneyKind[]> = {
+  idea: ["grants", "accelerator", "customers"],
+  mvp: ["accelerator", "grants", "angels", "customers"],
+  traction: ["angels", "accelerator", "seed_vc", "debt", "customers"],
+  seed: ["seed_vc", "angels", "debt"],
+};
+export interface RaiseVerdict { ready: boolean; money: MoneyKind; why: string; before: string }
 
 // ── The 8 Founder Types ──────────────────────────────────────────────────────
 export interface FounderType {
@@ -287,14 +361,30 @@ export function localSpecificity(text: string): number {
 
 // ── What the AI may say, cleaned ─────────────────────────────────────────────
 export interface Receipt { quote: string; question_id: string; means: string; kind: "strength" | "risk"; fix?: string }
+/** Where a plan step can send the founder (C5). Each matches one screen's real job. */
+export const PLAN_TOOLS = {
+  deck: "Deck Doctor: slide-by-slide review of a pitch deck they already have",
+  simulation: "Investor Simulator: practise answering an investor's questions out loud",
+  deal: "Deal Room: check a term sheet or SAFE, model dilution, runway and the cap table",
+  vault: "Founder Vault: write down the company facts (problem, solution, team, numbers) once for every tool",
+  investor_agent: "Investor Agent: a shortlist of investors who fit their sector, stage and country",
+  funding: "Funding calls: open grants, accelerators and competitions to apply to",
+  tracker: "Investor tracker: keep track of investors contacted and follow-ups",
+  events: "Events: meet other founders, mentors and investors",
+  none: "no tool: talking to customers, building, hiring and other work outside the app",
+} as const;
+export type PlanTool = keyof typeof PLAN_TOOLS;
+
 export interface DnaAi {
   receipts: Receipt[];
-  contradictions: Array<{ a: string; b: string; why: string }>;
   investor_hears: string;
   headline: string;
-  plan: Array<{ action: string; tool: "deck" | "simulation" | "deal" | "vault" | "none" }>;
+  plan: Array<{ action: string; tool: PlanTool }>;
   nudges: Array<{ dial: Dial; dir: 1 | -1; quote: string }>;
   specificity: Record<string, number>;
+  checklist: CheckResult[];
+  raise: RaiseVerdict | null;
+  investor_questions: string[];
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -308,7 +398,7 @@ export function findQuote(quote: string, texts: Record<string, string>): string 
   return null;
 }
 
-export function cleanAi(raw: unknown, texts: Record<string, string>): DnaAi {
+export function cleanAi(raw: unknown, texts: Record<string, string>, stage: Stage = "idea"): DnaAi {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const arr = (v: unknown) => (Array.isArray(v) ? v : []) as Array<Record<string, unknown>>;
   const receipts: Receipt[] = [];
@@ -318,11 +408,27 @@ export function cleanAi(raw: unknown, texts: Record<string, string>): DnaAi {
     if (!qid) continue; // never show words the founder didn't write
     receipts.push({ quote, question_id: qid, means: str(x.means, 400), kind: x.kind === "strength" ? "strength" : "risk", fix: str(x.fix, 300) || undefined });
   }
-  const contradictions = arr(r.contradictions).slice(0, 3).map((x) => ({ a: str(x.a, 200), b: str(x.b, 200), why: str(x.why, 300) }))
-    .filter((c) => c.a && c.b && findQuote(c.a, texts) && findQuote(c.b, texts) && findQuote(c.a, texts) !== findQuote(c.b, texts));
-  const tools = ["deck", "simulation", "deal", "vault", "none"];
-  const plan = arr(r.plan).slice(0, 4).map((x) => ({ action: str(x.action, 240), tool: (tools.includes(String(x.tool)) ? x.tool : "none") as DnaAi["plan"][number]["tool"] }))
+  const tools = Object.keys(PLAN_TOOLS);
+  const plan = arr(r.plan).slice(0, 4).map((x) => ({ action: str(x.action, 240), tool: (tools.includes(String(x.tool)) ? x.tool : "none") as PlanTool }))
     .filter((p) => p.action);
+  // Checklist: an item counts only with a real quote from the founder's answers.
+  const ck = (r.checklist && typeof r.checklist === "object" ? r.checklist : {}) as Record<string, Record<string, unknown> | undefined>;
+  // No checklist at all = the AI didn't do it (the report falls back), not "all no".
+  const checklist: CheckResult[] = !r.checklist || typeof r.checklist !== "object" ? [] : CHECKLIST[stage].map((item) => {
+    const x = ck[item.id] ?? {};
+    const quote = str(x.quote, 240);
+    const said = x.status === "yes" || x.status === "partly" ? x.status as CheckStatus : "no";
+    const real = said !== "no" && !!quote && !!findQuote(quote, texts);
+    return real ? { id: item.id, label: item.label, status: said, quote } : { id: item.id, label: item.label, status: "no" };
+  });
+  // Raise verdict: the kind of money must fit the stage.
+  const rv = (r.raise && typeof r.raise === "object" ? r.raise : null) as Record<string, unknown> | null;
+  const allowed = MONEY_FOR[stage];
+  const raise: RaiseVerdict | null = rv && str(rv.why, 400)
+    ? { ready: rv.ready === true, money: (allowed.includes(rv.money as MoneyKind) ? rv.money : allowed[0]) as MoneyKind, why: str(rv.why, 400), before: str(rv.before, 300) }
+    : null;
+  const investor_questions = (Array.isArray(r.investor_questions) ? r.investor_questions : [])
+    .map((q) => str(q, 220)).filter((q) => q.length > 8).slice(0, 3);
   const dials: Dial[] = ["build", "risk", "decide"];
   const nudges = arr(r.nudges).slice(0, 3).map((x) => ({ dial: x.dial as Dial, dir: (Number(x.dir) >= 0 ? 1 : -1) as 1 | -1, quote: str(x.quote, 240) }))
     .filter((n) => dials.includes(n.dial) && findQuote(n.quote, texts));
@@ -332,7 +438,7 @@ export function cleanAi(raw: unknown, texts: Record<string, string>): DnaAi {
     const v = Number(sp[id]);
     specificity[id] = Number.isFinite(v) ? Math.max(0, Math.min(3, Math.round(v))) : localSpecificity(texts[id]);
   }
-  return { receipts, contradictions, investor_hears: str(r.investor_hears, 400), headline: str(r.headline, 200), plan, nudges, specificity };
+  return { receipts, investor_hears: str(r.investor_hears, 400), headline: str(r.headline, 200), plan, nudges, specificity, checklist, raise, investor_questions };
 }
 
 /** Apply at most one step per dial, and only when the quote was real (checked in cleanAi). */
@@ -347,12 +453,12 @@ export function applyNudges(d: Dials, nudges: DnaAi["nudges"]): Dials {
   return out;
 }
 
-/** 10–95: how investor-ready the answers read. Specific answers and no contradictions score higher. */
-export function readiness(specificity: Record<string, number>, contradictions: number, stage: Stage): number {
+/** Fallback score when the AI couldn't read the answers: how specific they are (0–100).
+ *  The normal score is checklistScore(). */
+export function readiness(specificity: Record<string, number>): number {
   const vals = Object.values(specificity);
   const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
-  const stageBase = { idea: 30, mvp: 34, traction: 38, seed: 40 }[stage] ?? 30;
-  return Math.max(10, Math.min(95, Math.round(stageBase + (avg / 3) * 55 - contradictions * 6)));
+  return Math.round((avg / 3) * 100);
 }
 
 const TONE_TEXT: Record<Tone, string> = {
@@ -362,13 +468,20 @@ const TONE_TEXT: Record<Tone, string> = {
 };
 
 export const DNA_SYSTEM = `You are Vee, VenturePrep's founder coach for African startup founders. You read a founder's quiz answers and write their Founder DNA report.
-Rules: quote the founder's exact words (copy them character for character, short phrases are fine) for every point you make. Never invent facts, numbers, customers or quotes. If an answer is vague, say so — vagueness is itself a finding. Answer with JSON only.`;
+Rules:
+- Quote the founder's exact words (copy them character for character, short phrases are fine) for every point you make. Never invent facts, numbers, customers or quotes. If an answer is vague, say so: vagueness is itself a finding.
+- The tap answers are made-up scenarios that show personality. They are never facts about the business: never quote a number, price or claim from a tap option as if the founder said it about their company.
+- Never comment on spelling, typos, grammar or English. Most founders type on a phone, often in their second language. Judge the substance only.
+- A claim is not proof. When an answer states a result without saying how they know (who, how many, measured how), call it a claim and ask for the evidence. Never praise an unproven claim as a strong metric.
+- Some answers reply to a follow-up question Vee asked. Judge what the founder said, not the wording or options Vee's question suggested.
+Answer with JSON only.`;
 
 export function reportPrompt(o: { stage: Stage; tone: Tone; type: FounderType; taps: string[]; texts: Array<{ id: string; question: string; answer: string }> }): string {
+  const checks = CHECKLIST[o.stage];
   return `Stage: ${o.stage}. ${STAGE_PROOF[o.stage]} Judge every answer against this stage: at idea stage, a named person and what they said is fully specific (3); never mark an answer down for lacking revenue, users or numbers the stage can't have yet.
 Tone: ${TONE_TEXT[o.tone]}
 Founder Type from their quiz taps: ${o.type.name} (${o.type.build}, ${o.type.risk}, ${o.type.decide}).
-Their taps:
+Their taps (made-up scenarios, personality only, not facts):
 ${o.taps.map((t) => `- ${t}`).join("\n")}
 Their written answers:
 ${o.texts.map((t) => `[${t.id}] Q: ${t.question}\nA: """${t.answer}"""`).join("\n")}
@@ -376,9 +489,11 @@ ${o.texts.map((t) => `[${t.id}] Q: ${t.question}\nA: """${t.answer}"""`).join("\
 Return:
 {"headline": "one punchy line about this founder, in the tone above",
  "receipts": [{"quote": "exact words from an answer", "kind": "strength"|"risk", "means": "what this tells an investor, in the tone above (1-2 sentences)", "fix": "for a risk: one concrete thing to do this week"}],   // 4-6 items, at least 2 strengths and 2 risks
- "contradictions": [{"a": "exact words", "b": "exact words from a DIFFERENT answer", "why": "why these don't fit together"}],   // only real ones, else []
  "investor_hears": "how this founder comes across in a pitch, 1-2 sentences",
- "plan": [{"action": "a concrete action for the next 2 weeks", "tool": "deck"|"simulation"|"deal"|"vault"|"none"}],   // 3 items
+ "checklist": {${checks.map((c) => `"${c.id}": {"status": "yes"|"partly"|"no", "quote": "exact words that show it, or empty"}`).join(", ")}},   // ${checks.map((c) => `${c.id} = ${c.ask}`).join("; ")}. "yes" or "partly" only with a quote.
+ "raise": {"ready": true|false, "money": ${MONEY_FOR[o.stage].map((m) => `"${m}"`).join("|")}, "why": "1-2 sentences on whether to ask anyone for money now and which kind fits, using their answers", "before": "the one thing to do before asking anyone for money"},   // ready = they could credibly apply for that money in the next month
+ "investor_questions": ["question", "question", "question"],   // the 3 hardest questions an investor would ask THIS founder, from gaps in their answers; max 25 words each, plain and fair
+ "plan": [{"action": "a concrete action for the next 2 weeks", "tool": ${Object.keys(PLAN_TOOLS).map((t) => `"${t}"`).join("|")}}],   // 3 items. Pick the tool whose job matches the action exactly, else "none": ${Object.entries(PLAN_TOOLS).map(([k, v]) => `${k} = ${v}`).join("; ")}
  "nudges": [{"dial": "build"|"risk"|"decide", "dir": 1|-1, "quote": "exact words"}],   // only when their writing clearly contradicts the taps; build +1 = more seller, risk +1 = bolder, decide +1 = more data-driven
  "specificity": {${o.texts.map((t) => `"${t.id}": 0-3`).join(", ")}}}   // 0 vague … 3 names, numbers and dates`;
 }
@@ -386,7 +501,8 @@ Return:
 export function followupPrompt(o: { question: string; answer: string; tone: Tone; stage: Stage }): string {
   return `A founder answered a quiz question. Ask ONE short follow-up (max 20 words) that pushes for something specific — a number, a name, a date, or proof — based on exactly what they wrote. ${o.tone === "roast" ? "Make it cheeky." : o.tone === "gentle" ? "Keep it kind." : "Keep it direct."}
 Stage: ${STAGE_PROOF[o.stage]}
-Only ask for something a founder at this stage can actually have. If you ask for a number, a short answer is fine.
+Only ask for something a founder at this stage can actually have, and that they can answer from their own experience. If you ask for a number, a short answer is fine.
+Keep it neutral: one plain question. No multiple-choice options, no mocking alternatives (never "…or just a dream?"), no demands for things they can't reasonably know (stock tickers, other companies' launch dates, exact market figures). Never mention spelling or typos.
 Q: ${o.question}
 A: """${o.answer.slice(0, 800)}"""
 Return JSON {"followup": "..."}.`;

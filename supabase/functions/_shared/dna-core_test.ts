@@ -3,10 +3,10 @@ import {
   applyNudges, cleanAi, dialsFrom, findQuote, FOUNDER_TYPES, junkReason, LEVELS, localSpecificity, QUESTIONS, readiness, typeFor,
 } from "./dna-core.ts";
 
-Deno.test("bank: every level has taps and one written answer; ids unique", () => {
+Deno.test("bank: every level has taps and a written answer; ids unique", () => {
   for (const l of LEVELS) {
     const qs = QUESTIONS.filter((q) => q.level === l.level);
-    assertEquals(qs.filter((q) => q.kind === "text").length, 1);
+    assert(qs.filter((q) => q.kind === "text").length >= 1);
     assert(qs.filter((q) => q.kind === "tap").length >= 3);
   }
   assertEquals(new Set(QUESTIONS.map((q) => q.id)).size, QUESTIONS.length);
@@ -54,13 +54,12 @@ Deno.test("AI output: quotes must be real, nudges one step", () => {
       { quote: "We have 400 paying customers", kind: "strength", means: "invented" },
       { quote: "“If M-Pesa changes fees”", kind: "strength", means: "Knows the risk." },
     ],
-    contradictions: [{ a: "We help clinics", b: "track stock", why: "same answer" }, { a: "track stock", b: "Nobody yet", why: "ok" }],
     nudges: [{ dial: "build", dir: 1, quote: "lots of interest" }, { dial: "build", dir: 1, quote: "lots of interest" }, { dial: "risk", dir: -1, quote: "made up" }],
     plan: [{ action: "Charge your next 5 users", tool: "deal" }, { action: "x", tool: "hack" }],
     specificity: { what: 2, paid: 9 },
   }, texts);
   assertEquals(ai.receipts.map((r) => r.question_id), ["paid", "kill"]);
-  assertEquals(ai.contradictions.length, 1);
+  assertEquals("contradictions" in ai, false);
   assertEquals(ai.nudges.length, 2);
   assertEquals(applyNudges({ build: 0, risk: 0, decide: 0 }, ai.nudges), { build: 1, risk: 0, decide: 0 });
   assertEquals(ai.plan[1].tool, "none");
@@ -68,9 +67,10 @@ Deno.test("AI output: quotes must be real, nudges one step", () => {
   assertEquals(findQuote("ab", texts), null);
 });
 
-Deno.test("readiness rewards specifics", () => {
-  assert(readiness({ a: 3, b: 3, c: 3 }, 0, "seed") > readiness({ a: 0, b: 1, c: 0 }, 1, "seed"));
-  assertEquals(readiness({}, 5, "idea"), 10);
+Deno.test("fallback score rewards specifics", () => {
+  assert(readiness({ a: 3, b: 3, c: 3 }) > readiness({ a: 0, b: 1, c: 0 }));
+  assertEquals(readiness({}), 0);
+  assertEquals(readiness({ a: 3 }), 100);
 });
 
 // ── Questions per stage ───────────────────────────────────────────────────────
@@ -108,4 +108,70 @@ Deno.test("a follow-up answer can be just a number", () => {
 Deno.test("follow-ups are told the founder's stage", () => {
   const p = followupPrompt({ question: "q", answer: "a", tone: "honest", stage: "idea" });
   assertEquals(/never ask about revenue, sales, volumes/i.test(p), true);
+});
+
+
+// ── Checklist, raise verdict, investor questions, plan tools ─────────────────
+import { CHECKLIST, checklistScore, MONEY_FOR, reportPrompt, DNA_SYSTEM } from "./dna-core.ts";
+
+Deno.test("checklist: ticks need a real quote; score counts yes 2, partly 1", () => {
+  const texts = { team: "Me and Amina, who ran logistics at a bank for 6 years", money: "Build the app" };
+  const ai = cleanAi({
+    checklist: {
+      team: { status: "yes", quote: "Amina, who ran logistics at a bank" },
+      first_money: { status: "yes", quote: "KSh 200,000 for an app" },        // not in their words
+      problem: { status: "partly" },                                          // no quote
+      customer: { status: "maybe", quote: "Build the app" },                  // unknown status
+    },
+  }, texts, "idea");
+  assertEquals(ai.checklist.map((c) => c.id), CHECKLIST.idea.map((c) => c.id));
+  assertEquals(ai.checklist.map((c) => c.status), ["no", "no", "no", "yes", "no"]);
+  assertEquals(checklistScore(ai.checklist), 20);
+  assertEquals(checklistScore([]), 0);
+});
+
+Deno.test("raise verdict: money must fit the stage; needs a reason", () => {
+  const ai = cleanAi({ raise: { ready: true, money: "seed_vc", why: "You have no users yet.", before: "Talk to 10 shop owners." } }, {}, "idea");
+  assertEquals(ai.raise?.money, MONEY_FOR.idea[0]);
+  assertEquals(ai.raise?.ready, true);
+  assertEquals(cleanAi({ raise: { ready: true, money: "grants" } }, {}, "idea").raise, null);
+  assertEquals(cleanAi({ raise: { ready: "yes", money: "angels", why: "Paying customers." } }, {}, "traction").raise?.ready, false);
+});
+
+Deno.test("investor questions: three at most, no empties", () => {
+  const ai = cleanAi({ investor_questions: ["How do you know shops will pay?", "", "Who builds the app?", "What do they use today?", "Extra?"] }, {});
+  assertEquals(ai.investor_questions, ["How do you know shops will pay?", "Who builds the app?", "What do they use today?"]);
+});
+
+Deno.test("plan tools: raising tools allowed, unknown ones become none", () => {
+  const ai = cleanAi({ plan: [{ action: "Apply to two grants", tool: "funding" }, { action: "Shortlist investors", tool: "investor_agent" }, { action: "x", tool: "magic" }] }, {});
+  assertEquals(ai.plan.map((p) => p.tool), ["funding", "investor_agent", "none"]);
+});
+
+Deno.test("report prompt: taps are not facts, no spelling jokes, claims need proof, no contradictions", () => {
+  const p = reportPrompt({ stage: "idea", tone: "roast", type: FOUNDER_TYPES[0], taps: ["t"], texts: [{ id: "what", question: "q", answer: "a" }] });
+  assert(/never facts about the business/.test(DNA_SYSTEM));
+  assert(/Never comment on spelling/.test(DNA_SYSTEM));
+  assert(/A claim is not proof/.test(DNA_SYSTEM));
+  assertEquals(/contradictions/.test(p), false);
+  for (const c of CHECKLIST.idea) assert(p.includes(`"${c.id}"`), c.id);
+  assert(/"grants"\|"accelerator"\|"customers"/.test(p));
+});
+
+Deno.test("follow-ups: neutral, no mocking options", () => {
+  const p = followupPrompt({ question: "q", answer: "a", tone: "roast", stage: "mvp" });
+  assert(/No multiple-choice options/.test(p));
+  assert(/Never mention spelling/.test(p));
+});
+
+Deno.test("every stage asks about the team and the money", () => {
+  for (const st of ["idea", "mvp", "traction", "seed"] as const) {
+    const ids = questionsFor(st).filter((q) => q.kind === "text").map((q) => q.id);
+    assertEquals(ids, ["what", "paid", "money", "team", "kill"]);
+  }
+  assert(/KSh 500,000/.test(questionsFor("idea").find((q) => q.id === "money")!.text));
+});
+
+Deno.test("checklist missing from the AI = not read, not all 'no'", () => {
+  assertEquals(cleanAi({}, {}, "idea").checklist, []);
 });

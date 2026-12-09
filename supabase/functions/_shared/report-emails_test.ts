@@ -13,6 +13,16 @@ Deno.test("dna email: type, score, gaps, next step; guest links to sign-up", () 
   assertStringIncludes(g.text, "Create your free account");
 });
 
+Deno.test("dna email v3: stage score, raise verdict, investor questions", () => {
+  const e = dnaEmail({ version: 3, type: { name: "X" }, readiness_score: 40,
+    raise: { ready: false, money: "grants", why: "No one has paid yet.", before: "Talk to 10 shop owners." },
+    investor_questions: ["Who has paid you?"] }, "a", {});
+  assertStringIncludes(e.text, "Ready for your stage: 40/100");
+  assertStringIncludes(e.text, "Not yet. No one has paid yet.");
+  assertStringIncludes(e.text, "Before you ask anyone: Talk to 10 shop owners.");
+  assertStringIncludes(e.text, "Who has paid you?");
+});
+
 Deno.test("shared report says who shared it and escapes their name", () => {
   const e = dnaEmail({ type: { name: "X" } }, "a", { sharedBy: "<b>Amina</b>" });
   assertStringIncludes(e.html, "&lt;b&gt;Amina&lt;/b&gt;");

@@ -1,9 +1,12 @@
-// ── founder-dna: Founder DNA v2 ──────────────────────────────────────────────
+// ── founder-dna: Founder DNA v3 ──────────────────────────────────────────────
 // Signed-in founders; guests only through guest_report (report by email). JSON in/out.
 //   followup {question_id, answer, tone}   one cheeky follow-up question about a written
 //            answer, or a nudge if the answer looks like junk. Free (20 an hour).
 //   report   {stage, tone, answers, followups}   the Founder Type (from the taps, in code),
-//            receipts quoting the founder's own words (AI), readiness, a 2-week plan.
+//            receipts quoting the founder's own words (AI), the stage checklist and its
+//            score, whether to raise now and which open funding calls fit, the questions
+//            investors will ask, a 2-week plan, the blind-spot fixes as to-dos on Home
+//            (dna_fixes) and "since last time" against the previous v3 report.
 //            First report free, then 5 credits. If the AI is down the founder still gets
 //            their type and an honest "receipts unavailable" note, and is not charged.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -12,9 +15,11 @@ import { allow, clientIp, daily, humanCheck } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { dnaEmail } from "../_shared/report-emails.ts";
+import { rankCalls, type Call } from "../_shared/digest-core.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 import {
-  applyNudges, cleanAi, dialsFrom, DNA_SYSTEM, followupPrompt, junkReason, localSpecificity, QUESTIONS, questionsFor, readiness, reportPrompt,
-  STAGES, typeById, typeFor, type DnaAi, type Stage, type Tone,
+  applyNudges, checklistScore, cleanAi, dialsFrom, DNA_SYSTEM, followupPrompt, junkReason, localSpecificity, MONEY, QUESTIONS, questionsFor,
+  readiness, reportPrompt, STAGES, typeById, typeFor, type CheckResult, type DnaAi, type RaiseVerdict, type Stage, type Tone,
 } from "../_shared/dna-core.ts";
 
 const CORS = {
@@ -157,7 +162,7 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
   const ids = (sessions ?? []).map((s) => s.id);
   let previous = 0;
   if (ids.length) {
-    const { count } = await admin.from("agent0_reports").select("id", { count: "exact", head: true }).in("session_id", ids).eq("report_data->>version", "2");
+    const { count } = await admin.from("agent0_reports").select("id", { count: "exact", head: true }).in("session_id", ids).in("report_data->>version", ["2", "3"]);
     previous = count ?? 0;
   }
   const cost = previous > 0 ? RETAKE_COST : 0;
@@ -176,7 +181,7 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
       { role: "user", content: reportPrompt({ stage, tone, type: typeFor(baseDials), taps: tapLines, texts: textRows.filter((t) => cleanTexts[t.id]) }) },
     ], { maxTokens: 2200, temperature: 0.6, timeoutMs: 60_000 });
     const parsed = parseJson(text);
-    if (parsed) ai = cleanAi(parsed, cleanTexts);
+    if (parsed) ai = cleanAi(parsed, cleanTexts, stage);
     if (ai && ai.receipts.length < 2) ai = null; // not worth showing as "receipts"
   } catch (e) {
     console.error("founder-dna ai", e);
@@ -190,17 +195,25 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
   const dials = ai ? applyNudges(baseDials, ai.nudges) : baseDials;
   const type = typeFor(dials);
   const specificity = ai?.specificity ?? Object.fromEntries(Object.entries(cleanTexts).map(([id, t]) => [id, localSpecificity(t)]));
-  const score = readiness(specificity, ai?.contradictions.length ?? 0, stage);
+  // The score is the stage checklist (what investors at this stage check), ticked only
+  // with the founder's own words. Without the AI it falls back to how specific they were.
+  const checklist: CheckResult[] = ai?.checklist ?? [];
+  const score = checklist.length ? checklistScore(checklist) : readiness(specificity);
   const mate = typeById(type.cofounder);
+  const raise: RaiseVerdict | null = ai?.raise ?? null;
+  const calls = uid && raise ? await fundingCalls(admin, uid, raise) : [];
+  const since = uid ? await sinceLast(admin, uid, checklist) : null;
   const data = {
-    version: 2, stage, tone, ai: !!ai, dials, base_dials: baseDials, readiness_score: score,
+    version: 3, stage, tone, ai: !!ai, dials, base_dials: baseDials, readiness_score: score,
+    score_basis: checklist.length ? "checklist" : "specificity",
     type: { ...type, cofounder: { id: mate.id, name: mate.name, emoji: mate.emoji } },
     headline: ai?.headline || type.hype,
-    receipts: ai?.receipts ?? [], contradictions: ai?.contradictions ?? [], investor_hears: ai?.investor_hears ?? "",
+    receipts: ai?.receipts ?? [], investor_hears: ai?.investor_hears ?? "",
+    checklist, raise, funding_calls: calls, investor_questions: ai?.investor_questions ?? [], since,
     plan: ai?.plan?.length ? ai.plan : [
       { action: "Write the one-sentence version of what you do and test it on 5 strangers.", tool: "vault" },
       { action: "Get your deck checked slide by slide.", tool: "deck" },
-      { action: "Practise the 10 questions investors always ask.", tool: "simulation" },
+      { action: "Practise the questions investors always ask.", tool: "simulation" },
     ],
     nudges: ai?.nudges ?? [], specificity,
     answers: { taps: tapLines, texts: textRows },
@@ -227,5 +240,45 @@ async function report(admin: SupabaseClient, uid: string | null, email: string |
     investor_match: type.investor_fit, report_data: data,
   });
   if (rErr) throw new HttpError(500, "Couldn't save your report");
+  // Blind-spot fixes become to-dos on Home (ticked by the founder).
+  const fixes = data.receipts.filter((r) => r.kind === "risk" && r.fix).slice(0, 4).map((r, i) => ({ user_id: uid, session_id: session.id, idx: i, text: r.fix! }));
+  if (fixes.length) {
+    const { error } = await admin.from("dna_fixes").insert(fixes);
+    if (error) console.error("founder-dna fixes", error.message);
+  }
   return { session_id: session.id, ...data };
+}
+
+// ── Open funding calls that fit the verdict, the founder's country and sector ──
+async function fundingCalls(admin: SupabaseClient, uid: string, raise: RaiseVerdict) {
+  try {
+    const today = nairobiDay();
+    const [{ data: f }, { data: rows }] = await Promise.all([
+      admin.from("founder_profiles").select("country, sector, stage").eq("user_id", uid).maybeSingle(),
+      admin.from("opportunities").select("id, slug, title, organization, amount_display, deadline, is_rolling, countries, sectors, stages")
+        .eq("status", "open").in("type", MONEY[raise.money].types).or(`deadline.gte.${today},is_rolling.eq.true`).limit(150),
+    ]);
+    return rankCalls((rows ?? []) as Call[], f ?? {}).slice(0, 3)
+      .map((c) => ({ id: c.id, slug: c.slug ?? null, title: c.title, organization: c.organization ?? null, amount_display: c.amount_display ?? null, deadline: c.deadline ?? null, is_rolling: !!c.is_rolling }));
+  } catch (e) {
+    console.error("founder-dna calls", e);
+    return [];
+  }
+}
+
+// ── Since last time: compared only with a report scored the same way (v3) ──
+async function sinceLast(admin: SupabaseClient, uid: string, checklist: CheckResult[]) {
+  const { data: last } = await admin.from("agent0_sessions").select("id, created_at, agent0_reports(report_data)")
+    .eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const prev = (last?.agent0_reports as Array<{ report_data: Record<string, any> }> | undefined)?.[0]?.report_data;
+  if (!last || !prev) return null;
+  if (String(prev.version) !== "3") return { at: last.created_at, older_scoring: true };
+  const { data: fx } = await admin.from("dna_fixes").select("done_at").eq("session_id", last.id);
+  const before = new Map(((prev.checklist ?? []) as CheckResult[]).map((c) => [c.id, c.status]));
+  return {
+    at: last.created_at, older_scoring: false,
+    prev_score: Number(prev.readiness_score) || 0,
+    fixes_done: (fx ?? []).filter((x) => x.done_at).length, fixes_total: (fx ?? []).length,
+    now_yes: checklist.filter((c) => c.status === "yes" && before.get(c.id) !== "yes").map((c) => c.label),
+  };
 }

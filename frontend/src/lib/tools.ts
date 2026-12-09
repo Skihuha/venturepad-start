@@ -35,7 +35,7 @@ export interface ToolInfo {
 export const TOOLS: ToolInfo[] = [
   {
     slug: "founder-dna", name: "Founder DNA", href: "/agent0",
-    oneLine: "12 questions, about 6 minutes. Your founder type, blind spots and what investors will probe first.",
+    oneLine: "14 questions, about 8 minutes. Your founder type, whether to raise now, your blind spots and what investors will ask you.",
     costText: "Free",
     whatYouGet: ["Your founder type and how investors read it", "Your three biggest blind spots", "The first questions an investor will ask you", "A readiness score every other tool builds on"],
     hints: ["Answer for how you work today, not how you'd like to.", "There are no right answers: the report is only useful if it's honest.", "Your result shapes the feedback in every other tool."],
