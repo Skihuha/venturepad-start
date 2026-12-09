@@ -214,6 +214,20 @@ Each migration that changes data carries a `-- Rollback:` note at the top.
 
 ---
 
+### AI models and Groq's limits (`health?models=1`)
+
+`GET /functions/v1/health?models=1` sends one tiny request to every Groq model the
+agents use, with the real key, and returns per agent whether a model in its chain
+answers, plus Groq's remaining requests and tokens per model. At most 6 runs an hour.
+
+Checked 2026-12-09, all agents OK. Groq's limits on the current key, **per model**:
+1,000 requests a day and 8,000 tokens a minute (gpt-oss-120b, gpt-oss-20b, qwen3.8-27b).
+Three models give about 3,000 calls a day, the same as `AI_DAILY_CALLS`. Tokens per
+minute run out first: a Founder DNA report or a Deck Doctor batch uses several thousand
+tokens, so a few founders at once push the chain onto the next model, and a busy spell
+gives "busy, try again" messages. Moving the key to Groq's paid Developer tier raises
+these limits. `llama-3.3-70b-versatile` was retired by Groq and removed from every chain.
+
 ## Admin safety
 
 - **Two-step sign-in:** Settings → Account → Two-step sign-in (any authenticator app).

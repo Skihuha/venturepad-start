@@ -26,7 +26,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
-const CHAIN = () => chainFromEnv("CRM_AI_CHAIN", ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:llama-3.3-70b-versatile"]);
+const CHAIN = () => chainFromEnv("CRM_AI_CHAIN", ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"]);
 const PER_HOUR = 30;
 const PER_DAY = 150;
 const STAGES = ["lead", "outreach", "first-call", "due-diligence", "term-sheet", "closed"];

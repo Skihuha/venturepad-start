@@ -23,7 +23,7 @@ const MAX_MESSAGE_CHARS = 2000;
 const HOURLY_LIMIT = 30;
 const HISTORY_WINDOW = 20;
 // Tried in order: a busy (429), too-large or failing model moves on to the next.
-const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b", "groq:llama-3.3-70b-versatile"]);
+const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"]);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });

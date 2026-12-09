@@ -10,11 +10,11 @@ export const AGENT_CHAINS: Record<string, string[]> = {
   "Simulator: debrief": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"],
   "Deck Doctor": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b", "anthropic:claude-haiku-5-5"],
   "Investor Agent": ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"],
-  "CRM writing help": ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:llama-3.3-70b-versatile"],
-  "Vee": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b", "groq:llama-3.3-70b-versatile"],
+  "CRM writing help": ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"],
+  "Vee": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"],
   "Data room Q&A": ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"],
   "Data room checks": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "anthropic:claude-haiku-5-5", "groq:openai/gpt-oss-20b"],
-  "Founder DNA, Deal Room, feeds (aiChat)": ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:llama-3.3-70b-versatile"],
+  "Founder DNA, Deal Room, feeds (aiChat)": ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"],
 };
 const ENV_NAME: Record<string, string> = {
   "Simulator: investor": "SIM_INVESTOR_CHAIN", "Simulator: analyst": "SIM_ANALYST_CHAIN", "Simulator: debrief": "SIM_DEBRIEF_CHAIN",

@@ -18,7 +18,7 @@ const ENDPOINT: Record<AiProvider, string> = {
 };
 const KEY_VAR: Record<AiProvider, string> = { groq: "GROQ_API_KEY", lovable: "LOVABLE_API_KEY" };
 /** Tried after the requested Groq model when it is busy or failing (env GROQ_FALLBACK_MODELS). */
-const GROQ_FALLBACKS = (Deno.env.get("GROQ_FALLBACK_MODELS") ?? "openai/gpt-oss-20b,llama-3.3-70b-versatile")
+const GROQ_FALLBACKS = (Deno.env.get("GROQ_FALLBACK_MODELS") ?? "openai/gpt-oss-20b,qwen/qwen3.8-27b")
   .split(",").map((m) => m.trim()).filter(Boolean);
 
 const DEFAULT_MODEL: Record<AiProvider, string> = {
@@ -114,7 +114,7 @@ export async function aiChat(
 }
 
 // ── Model chains (used by the investor simulator) ───────────────────────────
-// A chain is a list like ["groq:llama-3.3-70b-versatile", "groq:openai/gpt-oss-120b",
+// A chain is a list like ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b",
 // "anthropic:claude-haiku-5-5"]. Each entry is tried in order; a busy (429),
 // too-large (413), failing (5xx) or slow model moves on to the next one. Entries
 // whose provider has no key configured are skipped. Never returns made-up text:
