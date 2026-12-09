@@ -90,6 +90,29 @@ export function welcomeEmail(firstName: string, role = "founder"): RenderedEmail
   return { subject: `Hi ${firstName || "there"}, I'm Vee — let's get you investor-ready`, html, text };
 }
 
+/** Payment receipt (packages and advisor sessions). Amounts in KES. */
+export function receiptEmail(opts: { item: string; amountKes: number; reference: string; paidAt: Date; endsAt?: Date | null; channel?: string }): RenderedEmail {
+  const when = opts.paidAt.toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" });
+  const until = opts.endsAt ? opts.endsAt.toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }) : null;
+  const amount = `KES ${Math.round(opts.amountKes).toLocaleString("en-KE")}`;
+  const rows: Array<[string, string]> = [
+    ["Item", opts.item], ["Amount", amount], ["Paid", `${when} (Nairobi)`],
+    ...(opts.channel ? [["Method", opts.channel === "mobile_money" ? "M-Pesa" : opts.channel === "card" ? "Card" : opts.channel] as [string, string]] : []),
+    ...(until ? [["Active until", `${until} (Nairobi)`] as [string, string]] : []),
+    ["Reference", opts.reference],
+  ];
+  const html = baseHtml(`
+    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:${BRAND_BLACK};font-family:Georgia,serif;">Payment received</h2>
+    <table cellpadding="0" cellspacing="0" style="width:100%;font-family:Arial,sans-serif;font-size:14px;color:#333;">
+      ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#888;width:40%;">${escapeHtml(k)}</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(v)}</td></tr>`).join("")}
+    </table>
+    <p style="margin:24px 0 0;font-size:13px;color:#666;font-family:Arial,sans-serif;">Prices include VAT. Keep this email as your receipt.</p>
+    <div style="text-align:center;margin-top:24px;"><a href="${appLink("/credits")}" style="display:inline-block;background:${BRAND_BLACK};color:${BRAND_GOLD};text-decoration:none;padding:12px 28px;border-radius:8px;font-size:14px;font-weight:700;font-family:Arial,sans-serif;">See your package</a></div>`,
+    `Receipt: ${opts.item}, ${amount}`);
+  const text = `Payment received\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nPrices include VAT. Keep this email as your receipt.`;
+  return { subject: `Receipt: ${opts.item} (${amount})`, html, text };
+}
+
 export class EmailError extends Error {
   constructor(message: string, public status: number) {
     super(message);

@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { briefFileName, deckBrief, downloadText, printReport } from "@/lib/deck-export";
 import { supabase } from "@/lib/supabase";
+import { BuySheet } from "@/components/billing/BuySheet";
 import {
   deckDoctor, DeckError, jobLabel, readDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
 } from "@/lib/deck-doctor";
@@ -42,6 +43,8 @@ export default function DeckDoctorPage() {
   const [parent, setParent] = useState<DeckReviewRow | null>(null);
   const [history, setHistory] = useState<DeckReviewRow[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [buyOpen, setBuyOpen] = useState(false);
 
   const refresh = () => deckDoctor.list().then(setHistory).catch(() => setHistory([]));
   useEffect(() => { refresh(); }, []);
@@ -71,7 +74,8 @@ export default function DeckDoctorPage() {
     } catch (e) {
       const err = e instanceof DeckError ? e : new DeckError("Something went wrong reading your deck.", "unavailable");
       toast({ title: err.code === "insufficient_credits" ? "No deck reviews left" : "Deck Doctor couldn't finish", description: err.message, variant: "destructive" });
-      if (err.code === "insufficient_credits") navigate("/credits");
+      // Keep the file and pay in place, then carry on with the same upload.
+      if (err.code === "insufficient_credits") { setPendingFile(file); setBuyOpen(true); }
       setView({ kind: "start" });
     }
   }
@@ -86,6 +90,16 @@ export default function DeckDoctorPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-5" data-testid="deck-doctor">
+      <BuySheet open={buyOpen} preferProduct="day"
+        onClose={() => setBuyOpen(false)}
+        onPaid={() => { const f = pendingFile; setPendingFile(null); if (f) void run(f); }} />
+      {pendingFile && !buyOpen && view.kind === "start" && (
+        <Card className="p-3 flex flex-wrap items-center gap-2 text-sm border-amber-500/40">
+          <span className="flex-1 min-w-0 truncate">Your deck <b>{pendingFile.name}</b> is ready to review once you have a deck review.</span>
+          <Button size="sm" onClick={() => setBuyOpen(true)}>Get one</Button>
+          <Button size="sm" variant="ghost" onClick={() => setPendingFile(null)}>Clear</Button>
+        </Card>
+      )}
       <div className="flex items-center gap-3">
         <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center"><Stethoscope className="h-5 w-5 text-blue-500" /></div>
         <div className="flex-1">

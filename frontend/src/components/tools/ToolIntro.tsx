@@ -2,7 +2,8 @@
 // Rendered by AppLayout around every founder tool page (lib/tools.ts), so all
 // tools open the same way: what it does, what it uses from your package, a
 // labelled sample, and 2–3 tips the first time (dismissable).
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { trackEvent } from "@/lib/funnel";
 import { Link } from "react-router-dom";
 import { Info, X, ArrowRight, Eye } from "@/components/icons";
 import CreditCostBadge from "@/components/credits/CreditCostBadge";
@@ -16,6 +17,7 @@ function hintSeen(slug: string) {
 
 export function ToolIntro({ tool }: { tool: ToolInfo }) {
   const [showHints, setShowHints] = useState(() => !hintSeen(tool.slug));
+  useEffect(() => { trackEvent("tool_open", { tool: tool.slug }); }, [tool.slug]);
   const dismiss = () => {
     try { localStorage.setItem(HINT_PREFIX + tool.slug, "1"); } catch { /* ignore */ }
     setShowHints(false);

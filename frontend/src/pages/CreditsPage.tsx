@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { BuySheet, friendlyPaymentMessage } from "@/components/billing/BuySheet";
+import { trackEvent } from "@/lib/funnel";
 import {
   allowanceList, duration, kenyanPhone, loadBilling, paymentStatus, startCheckout, timeLeft, waitForPayment, type Product,
 } from "@/lib/billing";
@@ -23,11 +25,7 @@ export default function CreditsPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const { data, isLoading, refetch } = useQuery({ queryKey: ["billing"], queryFn: loadBilling });
-  const [buying, setBuying] = useState<Product | null>(null);
-  const [phone, setPhone] = useState(() => localStorage.getItem(PHONE_KEY) ?? "");
-  const [busy, setBusy] = useState<"mpesa" | "card" | null>(null);
-  const [waiting, setWaiting] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
+  const [buyId, setBuyId] = useState<string | null>(null);
 
   const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ["creditsBalance"] }); };
 
@@ -41,8 +39,9 @@ export default function CreditsPage() {
         let s = await paymentStatus(returned);
         if (s.status === "pending") s = await waitForPayment(returned, { timeoutMs: 30_000, everyMs: 3000 });
         if (stop) return;
-        toast(s.status === "success" ? { title: "Payment received", description: "Your package is active." }
-          : { title: s.status === "pending" ? "Still confirming…" : "Payment not completed", description: s.message, variant: s.status === "pending" ? undefined : "destructive" });
+        if (s.status === "success") trackEvent("paid", { product: s.product_id, method: "card" });
+        toast(s.status === "success" ? { title: "Payment received", description: "Your package is active. A receipt is on its way to your email." }
+          : { title: s.status === "pending" ? "Still confirming…" : "Payment not completed", description: friendlyPaymentMessage(s), variant: s.status === "pending" ? undefined : "destructive" });
         refresh();
       } catch (e: any) {
         if (!stop) toast({ title: "Couldn't check the payment", description: e.message, variant: "destructive" });
@@ -53,46 +52,6 @@ export default function CreditsPage() {
     return () => { stop = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned]);
-
-  useEffect(() => () => abort.current?.abort(), []);
-
-  const payMpesa = async () => {
-    if (!buying) return;
-    if (!kenyanPhone(phone)) { toast({ title: "Check the number", description: "Enter your M-Pesa number, e.g. 0712 345 678.", variant: "destructive" }); return; }
-    setBusy("mpesa");
-    try {
-      localStorage.setItem(PHONE_KEY, phone);
-      const r = await startCheckout({ product_id: buying.id }, "mpesa", phone);
-      setWaiting(r.message ?? "Check your phone and enter your M-Pesa PIN.");
-      abort.current = new AbortController();
-      const s = await waitForPayment(r.reference, { signal: abort.current.signal });
-      if (s.status === "success") {
-        toast({ title: `${buying.name} is active`, description: `Paid KES ${s.amount_kes}.` });
-        setBuying(null);
-      } else if (s.status === "pending") {
-        toast({ title: "Still waiting for M-Pesa", description: "If you paid, your package will appear here within a minute." });
-      } else {
-        toast({ title: "Payment not completed", description: s.message, variant: "destructive" });
-      }
-      refresh();
-    } catch (e: any) {
-      toast({ title: "M-Pesa payment failed", description: e.message, variant: "destructive" });
-    } finally {
-      setBusy(null); setWaiting(null);
-    }
-  };
-
-  const payCard = async () => {
-    if (!buying) return;
-    setBusy("card");
-    try {
-      const r = await startCheckout({ product_id: buying.id }, "checkout", undefined, "/credits");
-      if (r.authorization_url) window.location.href = r.authorization_url;
-    } catch (e: any) {
-      toast({ title: "Checkout failed", description: e.message, variant: "destructive" });
-      setBusy(null);
-    }
-  };
 
   const products = data?.products ?? [];
   const passes = data?.passes ?? [];
@@ -155,7 +114,7 @@ export default function CreditsPage() {
                 <li key={a} className="flex items-start gap-2"><Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />{a}</li>
               ))}
             </ul>
-            <Button className="mt-4 w-full" variant={p.id === POPULAR ? "default" : "outline"} onClick={() => setBuying(p)}>
+            <Button className="mt-4 w-full" variant={p.id === POPULAR ? "default" : "outline"} onClick={() => setBuyId(p.id)}>
               Get {p.name}
             </Button>
           </Card>
@@ -167,38 +126,7 @@ export default function CreditsPage() {
         <p>Founder DNA: your first run is free. Counter-offer suggestions in the Deal Room are free. Advisors are paid separately on the Advisors page.</p>
       </Card>
 
-      <Dialog open={!!buying} onOpenChange={(o) => { if (!o && !busy) setBuying(null); }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{buying?.name} — KES {buying?.price_kes.toLocaleString()}</DialogTitle>
-            <DialogDescription>{buying && `${allowanceList(buying.allowances).join(", ")} · ${duration(buying.hours)}`}</DialogDescription>
-          </DialogHeader>
-          {waiting ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center" data-testid="mpesa-waiting">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-sm">{waiting}</p>
-              <p className="text-xs text-muted-foreground">Keep this open. We'll confirm as soon as M-Pesa does.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <Label htmlFor="mpesa-phone">M-Pesa number</Label>
-              <Input id="mpesa-phone" inputMode="tel" placeholder="0712 345 678" value={phone} onChange={(e) => setPhone(e.target.value)} />
-              <Button className="w-full" onClick={payMpesa} disabled={!!busy}>
-                {busy === "mpesa" ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Smartphone className="h-4 w-4 mr-2" />}
-                Pay KES {buying?.price_kes.toLocaleString()} with M-Pesa
-              </Button>
-            </div>
-          )}
-          <DialogFooter className="sm:justify-center">
-            {!waiting && (
-              <Button variant="ghost" size="sm" onClick={payCard} disabled={!!busy}>
-                {busy === "card" ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CreditCard className="h-4 w-4 mr-2" />}
-                Pay by card instead
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <BuySheet open={!!buyId} preferProduct={buyId ?? undefined} returnTo="/credits" onClose={() => setBuyId(null)} onPaid={refresh} />
     </div>
   );
 }

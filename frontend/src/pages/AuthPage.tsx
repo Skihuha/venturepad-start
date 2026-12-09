@@ -2,6 +2,7 @@ import { cloudMe } from "@/lib/cloud-me";
 import { pythonApiBase } from "@/lib/backend-config";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
+import { trackEvent } from "@/lib/funnel";
 import { rememberReturnTo, takeReturnTo } from "@/lib/return-to";
 import { EmbeddedBrowserScreen } from "@/components/onboarding/EmbeddedBrowserScreen";
 import { supabase } from "@/lib/supabase";
@@ -172,6 +173,7 @@ export default function AuthPage() {
   const isNonProfit = isNonProfitType(data.founder_type);
   // Every field except the country ones must be filled before moving on.
   const missing = stepMissing(data, step);
+  useEffect(() => { if (isSignUp) trackEvent("signup_step", { step, role: data.role }); }, [step, isSignUp]); // eslint-disable-line react-hooks/exhaustive-deps
   const canContinue = missing.length === 0;
 
   // ── Step definitions per role ──────────────────────────────────────────────
@@ -359,6 +361,7 @@ export default function AuthPage() {
 
     const fromAgent0 = searchParams.get("from") === "agent0";
     const returnTo = takeReturnTo();
+    trackEvent("login_done", { role });
 
     if (returnTo && role !== "admin") navigate(returnTo);
     else if (role === "admin") navigate("/admin/dashboard");
@@ -421,6 +424,7 @@ export default function AuthPage() {
         },
       });
       if (error) throw error;
+      trackEvent("signup_done", { role: data.role, method: "email" });
 
       // Confirmation email: sent by Supabase Auth itself (Resend SMTP).
       // Welcome email: sent once on first sign-in (lib/welcome-email.ts).

@@ -9,6 +9,7 @@
 // the database function billing_fulfil, which is idempotent.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, validSignature } from "../_shared/payments-core.ts";
+import { receiptEmail, sendEmail } from "../_shared/email.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -179,5 +180,27 @@ async function fulfil(admin: SupabaseClient, d: any) {
     _channel: String(d.channel ?? ""), _data: { id: d.id, status: d.status, channel: d.channel, paid_at: d.paid_at, gateway_response: d.gateway_response, customer: d.customer?.email ?? null },
   });
   if (error) throw new Error(`billing_fulfil: ${error.message}`);
+  // Receipt email, once: only when this call did the fulfilment.
+  if (data?.ok && !data?.already) {
+    try { await sendReceipt(admin, String(d.reference), String(d.channel ?? ""), d.paid_at); } catch (e) { console.error("receipt email:", (e as Error).message); }
+  }
   return data;
+}
+
+async function sendReceipt(admin: SupabaseClient, reference: string, channel: string, paidAt?: string) {
+  const { data: pay } = await admin.from("billing_payments")
+    .select("id, user_id, kind, product_id, amount_kes").eq("reference", reference).maybeSingle();
+  if (!pay) return;
+  const { data: u } = await admin.auth.admin.getUserById(pay.user_id);
+  const to = u?.user?.email;
+  if (!to) return;
+  let item = "Advisor session";
+  let endsAt: Date | null = null;
+  if (pay.kind === "package" && pay.product_id) {
+    const { data: prod } = await admin.from("billing_products").select("name").eq("id", pay.product_id).maybeSingle();
+    item = prod?.name ?? pay.product_id;
+    const { data: pass } = await admin.from("billing_passes").select("ends_at").eq("payment_id", pay.id).maybeSingle();
+    endsAt = pass?.ends_at ? new Date(pass.ends_at) : null;
+  }
+  await sendEmail(to, receiptEmail({ item, amountKes: pay.amount_kes, reference, paidAt: paidAt ? new Date(paidAt) : new Date(), endsAt, channel }));
 }

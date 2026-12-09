@@ -237,12 +237,12 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
           >
             {/* Header */}
             <div className="px-4 py-3.5 border-b border-border/40 flex items-center gap-3 bg-card shrink-0">
-              <div className="h-10 w-10 rounded-full bg-[#0055FF] flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-full bg-[#0F1419] border border-accent flex items-center justify-center shrink-0">
                 <span className="font-black text-white text-[17px] select-none leading-none">V</span>
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-[#0055FF] text-[15px] leading-none">Vee</h3>
+                  <h3 className="font-bold text-foreground text-[15px] leading-none">Vee</h3>
                   <span className={cn(
                     "text-[9px] px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide",
                     member ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground",
@@ -302,13 +302,13 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   <div className={cn(
                     "max-w-[88%] px-3.5 py-2.5 rounded-[8px] text-[13px] leading-relaxed whitespace-pre-wrap",
                     m.role === "user"
-                      ? "bg-[#0055FF] text-white rounded-br-sm"
+                      ? "bg-[#0F1419] text-white border border-accent/40 rounded-br-sm"
                       : "bg-muted text-foreground border border-border/30 rounded-bl-sm",
                   )}>
                     {m.content}
                   </div>
                   {m.signInPrompt && (
-                    <button onClick={goToSignIn} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#0055FF] hover:underline ml-1 mt-0.5">
+                    <button onClick={goToSignIn} className="flex items-center gap-1.5 text-[11px] font-semibold text-accent hover:underline ml-1 mt-0.5">
                       <LogIn className="h-3.5 w-3.5" /> {sessionEnded ? "Sign in again" : "Sign in for personal advice"}
                     </button>
                   )}
@@ -335,11 +335,11 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
             <div className="px-4 pb-4 pt-2.5 bg-background border-t border-border/40 shrink-0 space-y-2">
               {sessionEnded ? (
                 <button onClick={goToSignIn}
-                  className="w-full h-11 rounded-[8px] bg-[#0055FF] text-white text-[13px] font-semibold flex items-center justify-center gap-2">
+                  className="w-full h-11 rounded-[8px] bg-accent text-black text-[13px] font-semibold flex items-center justify-center gap-2">
                   <LogIn className="h-4 w-4" /> Your session ended — sign in to continue
                 </button>
               ) : (
-                <div className="flex items-center bg-card border border-border hover:border-muted-foreground/40 rounded-[8px] overflow-hidden focus-within:border-[#0055FF] focus-within:ring-1 focus-within:ring-[#0055FF] transition-all">
+                <div className="flex items-center bg-card border border-border hover:border-muted-foreground/40 rounded-[8px] overflow-hidden focus-within:border-accent focus-within:ring-1 focus-within:ring-accent transition-all">
                   <input
                     ref={inputRef}
                     disabled={loading}
@@ -355,7 +355,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     onClick={() => sendMessage()}
                     disabled={loading || !input.trim()}
                     aria-label="Send"
-                    className="h-10 w-10 flex items-center justify-center text-[#0055FF] disabled:text-muted-foreground/40 shrink-0 transition-colors"
+                    className="h-10 w-10 flex items-center justify-center text-accent disabled:text-muted-foreground/40 shrink-0 transition-colors"
                   >
                     <Send className="h-4 w-4" />
                   </button>
@@ -387,11 +387,12 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
         data-testid="vee-fab"
         style={{
           ["--vee-bottom" as string]: phoneBottom,
-          background: "#0055FF",
-          boxShadow: pulsing && !open ? "0 0 0 8px rgba(0,85,255,0.15), 0 6px 24px rgba(0,85,255,0.5)" : "0 6px 24px rgba(0,85,255,0.4)",
+          background: "#0F1419",
+          border: "2px solid hsl(var(--accent))",
+          boxShadow: pulsing && !open ? "0 0 0 6px hsl(var(--accent) / 0.18), 0 6px 20px rgba(0,0,0,0.35)" : "0 6px 20px rgba(0,0,0,0.35)",
         }}
       >
-        <span className="font-black text-white text-[18px] select-none leading-none">V</span>
+        <span className="font-black text-[18px] select-none leading-none" style={{ color: "hsl(var(--accent))" }}>V</span>
       </button>
     </>
   );

@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Gift, Dna, FileSearch, Target, Compass, PieChart, Wallet, ArrowRight } from "@/components/icons";
+import { trackEvent } from "@/lib/funnel";
 import { allowanceList, loadBilling, timeLeft, remaining } from "@/lib/billing";
 
 export const WELCOME_DONE_PREFIX = "vp-welcome-done:";
@@ -37,6 +38,7 @@ export function WelcomeSheet({ userId, firstName, onTour, onClose }: {
       localStorage.setItem(WELCOME_DONE_PREFIX + userId, "1");
       if (needKey) localStorage.setItem(FIRST_NEED_KEY, needKey);
     } catch { /* storage blocked */ }
+    trackEvent("welcome_need", { need: needKey ?? (href ? "home" : "closed") });
     onClose();
     if (href) navigate(href);
   };

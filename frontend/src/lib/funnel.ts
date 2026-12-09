@@ -1,0 +1,43 @@
+// ── Funnel events ────────────────────────────────────────────────────────────
+// Small, named steps (signup_step, dna_done, tool_open, paywall_seen,
+// checkout_started, paid…) written through the track_event RPC, so the admin
+// funnel can show where people stop. Never blocks the page; never throws.
+import { supabase } from "@/lib/supabase";
+
+const SESSION_KEY = "vp_session_token";
+
+export function getSessionToken(): string {
+  try {
+    let token = sessionStorage.getItem(SESSION_KEY);
+    if (!token) {
+      token = crypto.randomUUID();
+      sessionStorage.setItem(SESSION_KEY, token);
+    }
+    return token;
+  } catch {
+    return "";
+  }
+}
+
+export type FunnelEvent =
+  | "signup_step" | "signup_done" | "login_done"
+  | "welcome_need" | "dna_started" | "dna_done"
+  | "tool_open" | "paywall_seen" | "checkout_started" | "paid"
+  | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt";
+
+export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
+  const token = getSessionToken();
+  void Promise.resolve(
+    supabase.rpc("track_event" as any, { _token: token.length >= 16 ? token : null, _event: event, _props: props }),
+  ).catch(() => { /* analytics never breaks the page */ });
+}
+
+/** Fire once per browser for a key (e.g. the first time a tool is opened). */
+export function trackOnce(key: string, event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
+  try {
+    const k = `vp-ev:${key}`;
+    if (localStorage.getItem(k)) return;
+    localStorage.setItem(k, "1");
+  } catch { /* storage blocked: still record */ }
+  trackEvent(event, props);
+}

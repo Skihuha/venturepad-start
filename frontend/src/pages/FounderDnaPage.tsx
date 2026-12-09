@@ -3,6 +3,7 @@
 // Gut↔Data) and three written answers that Vee reads, checks and quotes back.
 // Progress is kept on the device, so a visitor can take it signed out and sign in
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
+import { trackEvent } from "@/lib/funnel";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Loader2, Award, Dna, EmojiIcon, Lock } from "@/components/icons";
@@ -72,6 +73,7 @@ export default function FounderDnaPage() {
 
   const next = () => {
     const step = draft.step + 1;
+    if (draft.step === 0) trackEvent("dna_started", { signed_in: !!user });
     const endOfLevel = step >= QUESTIONS.length || QUESTIONS[step].level !== q.level;
     update({ step });
     setScreen(endOfLevel ? "teaser" : "quiz");
@@ -106,6 +108,7 @@ export default function FounderDnaPage() {
         followups: Object.entries(draft.followups).map(([question_id, f]) => ({ question_id, ...f })),
       });
       localStorage.removeItem("vp-dna-pending");
+      trackEvent("dna_done", { score: typeof (r as any).score === "number" ? (r as any).score : null });
       clearDraft();
       setDraft(loadDraft());
       setReport(r);

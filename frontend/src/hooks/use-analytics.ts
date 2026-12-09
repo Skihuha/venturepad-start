@@ -1,18 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { apiClient } from "@/lib/api-client";
-import { useAuthStore } from "@/stores/auth-store";
-
-// Persistent session token for the browser session
-const SESSION_KEY = "vp_session_token";
-const getSessionToken = () => {
-  let token = sessionStorage.getItem(SESSION_KEY);
-  if (!token) {
-    token = crypto.randomUUID();
-    sessionStorage.setItem(SESSION_KEY, token);
-  }
-  return token;
-};
+import { getSessionToken } from "@/lib/funnel";
 
 export function useAnalytics() {
   const location = useLocation();
