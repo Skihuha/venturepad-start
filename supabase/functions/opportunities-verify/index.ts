@@ -9,6 +9,7 @@
 //   4. returns a summary, including rolling items not re-confirmed in 90 days
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 
 const INCONCLUSIVE = new Set([401, 403, 405, 429, 503]);
 
@@ -70,7 +71,7 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = nairobiDay();
   const summary = { closed: 0, opened: 0, checked: 0, ok: 0, inconclusive: 0, failed: 0, hidden: [] as string[], stale_rolling: [] as string[],
                     review: { expired: 0, published: 0, kept: 0 } };
 

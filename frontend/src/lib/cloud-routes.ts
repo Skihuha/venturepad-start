@@ -10,6 +10,7 @@ import {
   marketIntelMap, investorDirectory, investorProfile, allInvestorsLegacy,
 } from "@/lib/market-intel-cloud";
 import { listOpportunities, reportOpportunity } from "@/lib/opportunities-cloud";
+import { nairobiDay } from "@/lib/tz";
 
 type Params = Record<string, string | number | undefined>;
 type Ctx = { url: URL; m: RegExpMatchArray; body: any };
@@ -186,7 +187,7 @@ async function trackPageVisit({ body }: Ctx) {
 /** Upcoming events only: today (Nairobi) or later, or still running. The events-feed job
  *  also switches past events off every morning; this keeps the list right in between. */
 async function listEvents() {
-  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10); // Nairobi is UTC+3
+  const today = nairobiDay();
   const { data, error } = await supabase.from("networking_events").select("*")
     .eq("is_active", true)
     .or(`event_date.gte.${today},event_end_date.gte.${today}`)
@@ -245,16 +246,13 @@ async function getFounderId(): Promise<string> {
   } catch {}
 
   try {
+    // Name, sector, stage, country and founder type are copied from profiles by
+    // the database (sync_profile_facts); nothing is guessed here.
     const user = await sessionUser();
     const meta = user?.user_metadata || {};
     const { data: created } = await supabase.from("founder_profiles").insert({
       user_id: userId,
-      full_name: meta.full_name || meta.name || "Founder",
-      founder_type: meta.founder_type || "for_profit",
-      startup_name: meta.startup_name || "",
-      country: meta.country || "Nigeria",
-      sector: meta.sector || "Fintech",
-      stage: meta.stage || "idea",
+      startup_name: meta.startup_name || null,
     }).select("id").maybeSingle();
     if (created?.id) return created.id;
   } catch {}

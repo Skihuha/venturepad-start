@@ -78,6 +78,13 @@ Deno.serve(async (req) => {
   }
 });
 
+/** Admin-set exchange rate (app_settings.kes_per_usd), else the default in payments-core. */
+async function kesPerUsd(admin: SupabaseClient): Promise<number> {
+  const { data } = await admin.from("app_settings").select("value").eq("key", "kes_per_usd").maybeSingle();
+  const n = Number(data?.value);
+  return Number.isFinite(n) && n >= 50 && n <= 500 ? n : KES_PER_USD;
+}
+
 const reference = () => `vp_${Date.now().toString(36)}_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
 async function paystack(secret: string, path: string, init: RequestInit = {}) {
@@ -121,7 +128,7 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
     const tier = TIER[job.turnaround_tier] ? job.turnaround_tier : "standard";
     const usd = advisorPriceUsd(profile, job.service_type ?? "", tier);
     await admin.from("advisor_requests").update({ price_usd: usd, tier_multiplier: TIER[tier] }).eq("id", job.id);
-    row = { kind: "advisor", advisor_job_id: job.id, advisor_id: String(job.advisor_id), amount_kes: Math.round(usd * KES_PER_USD) };
+    row = { kind: "advisor", advisor_job_id: job.id, advisor_id: String(job.advisor_id), amount_kes: Math.round(usd * (await kesPerUsd(admin))) };
     label = `Advisor: ${job.service_type ?? "review"}`;
   } else {
     throw new HttpError(400, "Choose a package or an advisor request to pay for.");

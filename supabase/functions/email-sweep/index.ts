@@ -14,6 +14,7 @@ import { type Category, emailOfUser, sendLogged, type SendResult } from "../_sha
 import { buildReport, type ReportKind } from "../_shared/report-emails.ts";
 import { allowanceItems, sendWelcome } from "../_shared/welcome.ts";
 import { type Call, callsEmail, type Deal, type EventRow, nextStepFor, noticeEmail, packageEmail, rankCalls, weeklyEmail, type WeeklyData } from "../_shared/digest-core.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
@@ -154,7 +155,7 @@ async function newCalls(admin: SupabaseClient, t: Tally) {
   if (!fresh.length) return;
   const founders = await founderRows(admin);
   const names = await firstNames(admin, founders.map((f) => f.user_id));
-  const day = new Date().toISOString().slice(0, 10);
+  const day = nairobiDay();
   let sent = 0;
   for (const f of founders) {
     if (sent >= MAX_PER_RUN) break;

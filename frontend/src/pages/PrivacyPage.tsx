@@ -74,9 +74,17 @@ export default function PrivacyPage() {
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">6. Data retention</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          We retain your account data and content for as long as your account is active. If you delete your
-          account, we delete your account record and associated profile data; some records (e.g., payment
-          transaction history) may be retained longer where required for accounting or legal compliance.
+          We keep your account data and the work you save (reports, decks, data rooms, investor tracker) for as
+          long as your account is open. Some records are deleted automatically, every night:
+        </p>
+        <ul className="text-sm text-muted-foreground leading-relaxed list-disc pl-5 space-y-1">
+          <li>Founder DNA runs done without an account, and emails given to receive them: after 30 days.</li>
+          <li>Page-view and product analytics, sign-in history and the log of emails we sent: after 12 months.</li>
+          <li>Technical error records: after 90 days once fixed, and after 12 months in any case.</li>
+        </ul>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          If you delete your account, we delete your account record and the data linked to it. Payment records
+          may be kept longer where accounting or tax law requires it.
         </p>
       </section>
 
@@ -84,9 +92,9 @@ export default function PrivacyPage() {
         <h2 className="font-sans text-lg font-semibold">7. Your rights</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Depending on your location, you may have the right to access, correct, export, or delete your personal
-          data, and to withdraw consent for optional communications. You can view and update most of your data
-          directly in Account Settings, or contact us at [SUPPORT EMAIL] for anything else, including full
-          account deletion.
+          data, and to withdraw consent for optional communications. In Account Settings you can update your
+          details, download a copy of everything stored about you (a JSON file), choose which emails you get,
+          and delete your account. Contact us at [SUPPORT EMAIL] for anything else.
         </p>
       </section>
 

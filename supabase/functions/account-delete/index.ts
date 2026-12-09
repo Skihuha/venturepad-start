@@ -22,7 +22,9 @@ const USER_TABLES = [
   "pitch_reports", "pitch_sessions", "simulation_reports", "simulation_sessions", "article_likes",
   "chat_conversations", "cohort_members", "dashboard_activity", "finance_sessions", "referral_codes",
   "saved_pitch_scripts", "specialized_agent_sessions", "subscriptions", "user_sessions",
-  "advisor_applications", "investor_applications", "ai_usage", "founder_profiles",
+  "advisor_applications", "investor_applications", "ai_usage", "readiness_history", "tool_feedback",
+  "funnel_events", "error_logs", "analytics_excluded", "investor_profiles", "advisors", "advisor_profiles",
+  "founder_profiles",
 ];
 
 async function removeFolder(admin: SupabaseClient, bucket: string, prefix: string): Promise<number> {
@@ -54,7 +56,7 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const uid = user.id;
   try {
-    const files = await removeFolder(admin, "vault", uid) + await removeFolder(admin, "advisor-photos", uid);
+    const files = await removeFolder(admin, "vault", uid) + await removeFolder(admin, "advisor-photos", uid) + await removeFolder(admin, "advisor-files", uid);
     for (const table of USER_TABLES) {
       const { error } = await admin.from(table).delete().eq("user_id", uid);
       // A table that no longer exists is fine; anything else stops the delete.

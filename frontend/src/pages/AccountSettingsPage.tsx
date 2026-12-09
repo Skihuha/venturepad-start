@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { InvestorVisibilityCard } from "@/components/settings/InvestorVisibilityCard";
 import { EmailPrefs } from "@/components/settings/EmailPrefs";
 import { TwoStepCard } from "@/components/settings/TwoStepCard";
+import { ExchangeRateCard } from "@/components/settings/ExchangeRateCard";
+import { DownloadDataCard } from "@/components/settings/DownloadDataCard";
 
 interface AccountSettings {
   full_name: string;
@@ -127,6 +129,8 @@ export default function AccountSettingsPage() {
 
           <TwoStepCard />
 
+          {user?.role === "admin" && <ExchangeRateCard />}
+
           <Card className="p-6 space-y-4">
             <div>
               <h3 className="font-sans font-semibold">Navigation Style</h3>
@@ -170,6 +174,8 @@ export default function AccountSettingsPage() {
               </button>
             </div>
           </Card>
+
+          <DownloadDataCard />
 
           <Card className="p-6 border-destructive/30">
             <h3 className="font-sans font-semibold text-destructive mb-2">Danger Zone</h3>

@@ -7,6 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { type CallInfo, dueReminder, type Kind, reminderEmail } from "../_shared/reminder-core.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -15,8 +16,8 @@ Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const today = new Date().toISOString().slice(0, 10);
-  const horizon = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10);
+  const today = nairobiDay();
+  const horizon = nairobiDay(8);
 
   const { data: rows, error } = await admin.from("saved_opportunities")
     .select("id, user_id, reminded_7d_at, reminded_1d_at, opportunity:opportunities!inner(title, organization, deadline, status, application_url, apply_email, source_url)")

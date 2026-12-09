@@ -20,6 +20,7 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
 import { timingSafeEqual } from "node:crypto";
 import { fetchTable, fundingTitle, SME_FUNDING_PAGE, smeFunding, type SmeFunding } from "../_shared/sme-centre.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 
 // WordPress feeds show 10 posts per page, so read a few pages of each, plus the
 // sites' entrepreneurship categories (most relevant, so read deeper).
@@ -262,8 +263,8 @@ Return {"calls":[{"i":index,"title":"the programme's name as written (max 90 cha
 }
 
 async function runSme(admin: any, dryRun: boolean) {
-  const today = new Date().toISOString().slice(0, 10);
-  const minDeadline = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  const today = nairobiDay();
+  const minDeadline = nairobiDay(2);
   const now = new Date().toISOString();
   const summary = { listed: 0, known: 0, refreshed: 0, past: 0, duplicates: 0, published: [] as string[], review: [] as string[], unlisted: 0, deferred: 0, errors: [] as string[] };
   const rows = await fetchTable(SME_FUNDING_PAGE);
@@ -371,8 +372,8 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: (e as Error).message }), { status: 502, headers: { "Content-Type": "application/json" } });
     }
   }
-  const today = new Date().toISOString().slice(0, 10);
-  const minDeadline = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  const today = nairobiDay();
+  const minDeadline = nairobiDay(2);
   const summary = { feeds: {} as Record<string, number | string>, seen: 0, relevant: 0, known: 0, published: [] as string[], review: [] as string[], skipped: 0 };
 
   const items: FeedItem[] = [];

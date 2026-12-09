@@ -48,8 +48,14 @@ jobs:
       - name: Migrations and database rule tests
         run: supabase/tests/run.sh
 
-  deploy:
+  # A fresh backup right before migrations run, so a bad one can be rolled back.
+  backup:
     needs: [test, database]
+    uses: ./.github/workflows/db-backup.yml
+    secrets: inherit
+
+  deploy:
+    needs: [test, database, backup]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

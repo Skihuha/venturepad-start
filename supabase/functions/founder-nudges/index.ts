@@ -9,6 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { dueNudge, followUpDue, followUpEmail, nudgeEmail } from "../_shared/nudge-core.ts";
+import { nairobiDayOf } from "../_shared/tz.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   if (denied) return denied;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+  const today = nairobiDayOf(now);
   const off = new Set<string>(((await admin.from("email_prefs").select("user_id").eq("nudges", false)).data ?? []).map((r: any) => r.user_id));
   const emailOf = async (userId: string) => (await admin.auth.admin.getUserById(userId)).data?.user?.email ?? null;
   const first = (s: unknown) => String(s || "").split(" ")[0];

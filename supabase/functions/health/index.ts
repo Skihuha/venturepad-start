@@ -10,6 +10,7 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { appLink, baseHtml, escapeHtml, type RenderedEmail } from "../_shared/email.ts";
 import { emailOfUser, sendLogged } from "../_shared/mailer.ts";
 import { digestWorthSending, healthChecks, type Snapshot } from "../_shared/health-core.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -38,7 +39,7 @@ Deno.serve(async (req) => {
   if (!snap) return json({ ok: false, error: "database unreachable" }, 503);
   if (!digestWorthSending(snap)) return json({ ok: true, sent: 0, reason: "nothing to report" });
 
-  const day = new Date().toISOString().slice(0, 10);
+  const day = nairobiDay();
   const email = digestEmail(snap, checks, aiLimit);
   const { data: admins } = await admin.from("user_roles").select("user_id").eq("role", "admin");
   let sent = 0;

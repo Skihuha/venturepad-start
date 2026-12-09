@@ -75,7 +75,7 @@ class HttpError extends Error { constructor(public status: number, message: stri
 async function founderRow(admin: SupabaseClient, userId: string) {
   const { data } = await admin.from("founder_profiles").select("*").eq("user_id", userId).maybeSingle();
   if (data) return data;
-  const { data: created, error } = await admin.from("founder_profiles").insert({ user_id: userId, full_name: "Founder" }).select("*").single();
+  const { data: created, error } = await admin.from("founder_profiles").insert({ user_id: userId }).select("*").single();
   if (error) throw new HttpError(500, "Couldn't set up your founder profile");
   return created;
 }

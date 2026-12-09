@@ -19,6 +19,7 @@ import { AdminPayments } from "@/components/admin/AdminPayments";
 import { AdminWhatsApp } from "@/components/admin/AdminWhatsApp";
 import { AdminHealth } from "@/components/admin/AdminHealth";
 import { AdminUsers } from "@/components/admin/AdminUsers";
+import { fromNairobiInput, toNairobiInput } from "@/lib/tz";
 import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
@@ -1602,7 +1603,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="text-xs space-y-1.5 pt-1.5 border-t border-dashed border-border">
-                      <p className="text-muted-foreground"><strong>Date:</strong> {ev.date_time}</p>
+                      <p className="text-muted-foreground"><strong>Date:</strong> {ev.date_time || ev.event_date || "—"}</p>
                       {ev.key_investors && <p className="text-muted-foreground"><strong>Investors:</strong> {ev.key_investors}</p>}
                       {ev.confirmed_attendees && <p className="text-muted-foreground"><strong>Attendees:</strong> {ev.confirmed_attendees}</p>}
                       <p className="text-muted-foreground"><strong>Link:</strong> <span className="text-primary hover:underline cursor-pointer" onClick={() => window.open(ev.link, "_blank")}>{ev.link}</span></p>
@@ -1647,8 +1648,9 @@ export default function AdminDashboardPage() {
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label>Date & Time *</Label>
-                      <Input value={eventForm.date_time || ""} onChange={e => setEventForm({...eventForm, date_time: e.target.value})} placeholder="e.g. June 28, 2026, 5:30 PM WAT" />
+                      <Label htmlFor="ev-starts">Starts (Nairobi time) *</Label>
+                      <Input id="ev-starts" type="datetime-local" value={toNairobiInput(eventForm.starts_at)}
+                        onChange={e => setEventForm({...eventForm, starts_at: fromNairobiInput(e.target.value)})} />
                     </div>
                   </div>
                   <div className="space-y-1">
@@ -1678,7 +1680,7 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="flex gap-3 justify-end pt-2 border-t">
                   <Button variant="outline" onClick={() => setEventModal(null)}>Cancel</Button>
-                  <Button onClick={handleSaveEvent} disabled={!eventForm.title || !eventForm.location || !eventForm.link}>Save Event</Button>
+                  <Button onClick={handleSaveEvent} disabled={!eventForm.title || !eventForm.location || !eventForm.link || !eventForm.starts_at}>Save Event</Button>
                 </div>
               </Card>
             </div>

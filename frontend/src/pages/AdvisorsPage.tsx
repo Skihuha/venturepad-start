@@ -13,6 +13,7 @@ import { kenyanPhone, paymentStatus, startCheckout, waitForPayment } from "@/lib
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { kesPerUsd, useKesPerUsd } from "@/lib/fx";
 
 const SERVICE_TYPES = [
   "Pitch Deck Review",
@@ -589,7 +590,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
 }
 
 /** Advisor prices are listed in US$; founders pay in KES at the app's fixed rate (incl. VAT). */
-const kes = (usd: number | null | undefined) => `KES ${Math.round((usd || 0) * 130).toLocaleString()}`;
+const kes = (usd: number | null | undefined) => `KES ${Math.round((usd || 0) * kesPerUsd()).toLocaleString()}`;
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
@@ -597,6 +598,7 @@ export default function AdvisorsPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  useKesPerUsd(); // re-render with the admin-set rate once it loads
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -1192,7 +1194,7 @@ export default function AdvisorsPage() {
               </div>
               <div className="flex justify-between border-t pt-2 mt-2">
                 <span className="font-semibold text-foreground">Total</span>
-                <span className="font-bold text-primary text-base" data-testid="advisor-kes">KES {Math.round((paymentJob.price_usd || 0) * 130).toLocaleString()}</span>
+                <span className="font-bold text-primary text-base" data-testid="advisor-kes">{kes(paymentJob.price_usd)}</span>
               </div>
               <p className="text-xs text-muted-foreground">Includes VAT. The final amount is confirmed by our server from the advisor's listed price.</p>
             </div>

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { nairobiDay } from "@/lib/tz";
 
 interface EventRow {
   id: string; title: string; date_time: string; location: string; link: string;
@@ -42,7 +43,7 @@ const CATEGORY_STYLE: Record<string, string> = {
   forum: "bg-indigo-500/10 text-indigo-600 border-indigo-500/20",
 };
 
-const todayNairobi = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+const todayNairobi = () => nairobiDay();
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const monthLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 

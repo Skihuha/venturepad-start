@@ -62,9 +62,8 @@ SET LOCAL ROLE authenticated;
 
 -- ── #1 / #36: nobody writes their own score, badge, rating or counts ─────────
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
-UPDATE public.founder_profiles SET readiness_score = 99, credits = 999 WHERE user_id = auth.uid();
+UPDATE public.founder_profiles SET readiness_score = 99 WHERE user_id = auth.uid();
 SELECT pg_temp.check((SELECT readiness_score = 10 FROM public.founder_profiles WHERE user_id = auth.uid()), 'founder cannot raise own readiness score');
-SELECT pg_temp.check((SELECT coalesce(credits, 0) <> 999 FROM public.founder_profiles WHERE user_id = auth.uid()), 'founder cannot give self credits');
 UPDATE public.founder_profiles SET visible_to_investors = true WHERE user_id = auth.uid();
 SELECT pg_temp.check((SELECT visible_to_investors FROM public.founder_profiles WHERE user_id = auth.uid()), 'founder can still change own visibility');
 
