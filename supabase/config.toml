@@ -68,6 +68,15 @@ verify_jwt = false
 [functions.founder-nudges]
 verify_jwt = false
 
+[functions.email-prefs]
+verify_jwt = false
+
+[functions.email-report]
+verify_jwt = false
+
+[functions.email-sweep]
+verify_jwt = false
+
 [functions.advisor-panel]
 verify_jwt = false
 

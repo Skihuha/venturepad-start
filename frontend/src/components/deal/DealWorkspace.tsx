@@ -1,4 +1,5 @@
 // ── One saved deal: the document, the terms, the numbers, the clauses, the asks ──
+import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Briefcase, Copy, FileText, Loader2, Mail, Printer, Scale, Trash2 } from "@/components/icons";
@@ -159,6 +160,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
           sub={deal.latest_version ? "Got a new version from the investor? Read it and we'll show what changed." : "Upload it, paste it, or pick it from your Vault. We read the terms; you check them."}>
           <DocumentInput busy={reviewing} again={deal.latest_version > 0} cost={deal.latest_version > 0 ? DEAL_COSTS.review_again : DEAL_COSTS.review} onSubmit={review} />
           {versions.length > 0 && <Versions versions={versions} currency={terms.currency} />}
+          {deal.latest_version > 0 && <EmailReportButton kind="deal" id={deal.id} />}
         </Section>
       )}
 

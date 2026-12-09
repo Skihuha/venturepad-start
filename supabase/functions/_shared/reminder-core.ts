@@ -34,14 +34,14 @@ export function reminderEmail(firstName: string, kind: Kind, calls: CallInfo[]):
     : `${calls.length} funding calls you saved ${when}`;
   const items = calls.map((c) => {
     const org = c.organization ? ` · ${escapeHtml(c.organization)}` : "";
-    const link = c.link ? `<br/><a href="${escapeHtml(c.link)}" style="color:#0A0A0A;">Apply →</a>` : "";
+    const link = c.link ? `<br/><a href="${escapeHtml(c.link)}" style="color:#0F1419;">Apply →</a>` : "";
     return `<li style="margin:0 0 14px;"><strong>${escapeHtml(c.title)}</strong>${org}<br/>Closes ${escapeHtml(c.deadline)}${link}</li>`;
   }).join("");
   const list = appLink("/opportunities?saved=1");
   const html = baseHtml(`
-    <h2 style="margin:0 0 12px;font-size:22px;font-family:Georgia,serif;color:#0A0A0A;">Hi ${name}, these ${when}.</h2>
+    <h2 style="margin:0 0 12px;font-size:22px;font-family:Arial,sans-serif;font-weight:700;color:#0F1419;">Hi ${name}, these ${when}.</h2>
     <ul style="padding-left:18px;font-family:Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;">${items}</ul>
-    <p style="font-family:Arial,sans-serif;font-size:14px;color:#555;">See everything you saved: <a href="${list}" style="color:#0A0A0A;">your saved calls</a>.</p>`,
+    <p style="font-family:Arial,sans-serif;font-size:14px;color:#555;">See everything you saved: <a href="${list}" style="color:#0F1419;">your saved calls</a>.</p>`,
     subject);
   const text = `Hi ${firstName || "there"}, these ${when}:\n\n` +
     calls.map((c) => `- ${c.title}${c.organization ? ` (${c.organization})` : ""}, closes ${c.deadline}${c.link ? `\n  ${c.link}` : ""}`).join("\n") +

@@ -33,10 +33,9 @@ export function followUpDue(next: string | null, remindedOn: string | null, toda
 }
 
 const P = "font-family:Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;";
-const H = "margin:0 0 12px;font-size:22px;font-family:Georgia,serif;color:#0A0A0A;";
+const H = "margin:0 0 12px;font-size:22px;font-family:Arial,sans-serif;font-weight:700;color:#0F1419;";
 const BTN = "display:inline-block;background:#0F1419;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-family:Arial,sans-serif;font-weight:bold;";
-const footer = () => `<p style="font-family:Arial,sans-serif;font-size:12px;color:#888;margin-top:24px;">Don't want these reminders? <a href="${appLink("/account/settings?tab=notifications")}" style="color:#888;">Turn them off in your settings</a>.</p>`;
-const footerText = () => `\n\nDon't want these reminders? Turn them off: ${appLink("/account/settings?tab=notifications")}`;
+// The "stop these" footer is added by sendLogged (mailer.ts).
 
 export function nudgeEmail(firstName: string, kind: NudgeKind, next: { label: string; href: string }): RenderedEmail {
   const name = escapeHtml(firstName || "there");
@@ -49,9 +48,8 @@ export function nudgeEmail(firstName: string, kind: NudgeKind, next: { label: st
     <h2 style="${H}">Hi ${name},</h2>
     <p style="${P}">${escapeHtml(lead)}</p>
     <p style="${P}"><strong>Next: ${escapeHtml(next.label)}</strong></p>
-    <p><a href="${link}" style="${BTN}">${kind === "day2" ? "Start Founder DNA" : "Open VenturePrep"}</a></p>
-    ${footer()}`, subject);
-  const text = `Hi ${firstName || "there"},\n\n${lead}\n\nNext: ${next.label}\n${link}\n\n— Vee, VenturePrep${footerText()}`;
+    <p><a href="${link}" style="${BTN}">${kind === "day2" ? "Start Founder DNA" : "Open VenturePrep"}</a></p>`, subject);
+  const text = `Hi ${firstName || "there"},\n\n${lead}\n\nNext: ${next.label}\n${link}\n\n— Vee, VenturePrep`;
   return { subject, html, text };
 }
 
@@ -67,9 +65,8 @@ export function followUpEmail(firstName: string, investors: { name: string; orga
     <p style="${P}">You set a follow-up date for:</p>
     <ul style="padding-left:18px;${P}">${items}</ul>
     <p><a href="${link}" style="${BTN}">Open your investor tracker</a></p>
-    <p style="${P}font-size:13px;color:#555;">Open an investor there to draft the email.</p>
-    ${footer()}`, subject);
+    <p style="${P}font-size:13px;color:#555;">Open an investor there to draft the email.</p>`, subject);
   const text = `Hi ${firstName || "there"}, you set a follow-up date for:\n\n` +
-    investors.map((i) => `- ${i.organization || i.name}`).join("\n") + `\n\nYour investor tracker: ${link}\n\n— Vee, VenturePrep${footerText()}`;
+    investors.map((i) => `- ${i.organization || i.name}`).join("\n") + `\n\nYour investor tracker: ${link}\n\n— Vee, VenturePrep`;
   return { subject, html, text };
 }

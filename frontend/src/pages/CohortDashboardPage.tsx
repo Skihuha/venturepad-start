@@ -164,7 +164,7 @@ export default function CohortDashboardPage() {
     if (!myCohort?.cohort_id || !inviteEmail.trim()) return;
     setGeneratingInvite(true);
     try {
-      const res = await apiClient.post<{ invite_url: string }>("/accelerator/invite/generate", {
+      const res = await apiClient.post<{ invite_url: string; emailed?: boolean }>("/accelerator/invite/generate", {
         cohort_id: myCohort.cohort_id,
         email: inviteEmail.trim().toLowerCase(),
         role: inviteRole,
@@ -174,8 +174,10 @@ export default function CohortDashboardPage() {
       setGeneratedUrl(res.invite_url);
       setInviteEmail("");
       toast({
-        title: "Invite link ready",
-        description: "Send it to the person you invited. It works once, for their email only."
+        title: res.emailed ? "Invite emailed" : "Invite link ready",
+        description: res.emailed
+          ? "We emailed the link. You can also copy it below. It works once, for their email only."
+          : "We couldn't email it, so send the link yourself. It works once, for their email only."
       });
     } catch (err: any) {
       toast({

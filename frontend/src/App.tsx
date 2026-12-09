@@ -56,6 +56,8 @@ const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
 const DealRoomPage = lazy(() => import("./pages/DealRoomPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminFunnelPage = lazy(() => import("./pages/AdminFunnelPage"));
+const AdminEmailPage = lazy(() => import("./pages/AdminEmailPage"));
+const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
 const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
 const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflowPage"));
 const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
@@ -193,6 +195,7 @@ function AppRoutes() {
         <Route path="/guide"   element={<Navigate to="/tools" replace />} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/funnel" element={<ProtectedRoute allowedRoles={["admin"]}><AdminFunnelPage /></ProtectedRoute>} />
+        <Route path="/admin/email" element={<ProtectedRoute allowedRoles={["admin"]}><AdminEmailPage /></ProtectedRoute>} />
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />
         <Route path="/admin/simulator" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSimulatorPage /></ProtectedRoute>} />
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
@@ -420,6 +423,13 @@ const App = () => {
               <Suspense fallback={<PageSkeleton full />}>
                 <ToolPreviewPage />
               </Suspense>
+            } />
+            <Route path="/unsubscribe" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <UnsubscribePage />
+                </Suspense>
+              </PublicLayout>
             } />
             <Route path="/this-week" element={
               <PublicLayout>

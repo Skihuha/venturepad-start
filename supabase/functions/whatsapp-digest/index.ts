@@ -12,7 +12,7 @@
 //   WA_GATEWAY_TOKEN, WA_CHANNEL_ID (…@newsletter), optional WA_GATEWAY_URL.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
-import { sendEmail } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 import {
   daysBetween, type Ev, eventDay, eligibleEvents, eligibleOpps, nairobiDay, type Opp, pick, postText, rankOpps, slotFor, weekLink,
 } from "../_shared/wa-digest.ts";
@@ -237,7 +237,7 @@ async function tellAdmins(admin: SupabaseClient, subject: string, text: string) 
       const to = data?.user?.email;
       if (!to) continue;
       const html = `<pre style="font:14px/1.5 -apple-system,Segoe UI,sans-serif;white-space:pre-wrap">${text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))}</pre>`;
-      await sendEmail(to, { subject, text, html }).catch((e) => console.warn("whatsapp-digest email", String(e)));
+      await sendLogged(admin, { to, userId: r.user_id, template: "admin_whatsapp", category: "essential", email: { subject, text, html } });
     }
   } catch (e) { console.warn("whatsapp-digest tellAdmins", String(e)); }
 }

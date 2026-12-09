@@ -3,11 +3,11 @@
 //   followup  investors in the tracker whose follow-up date has come
 //   day2      new founders who haven't finished Founder DNA yet
 //   dormant   founders quiet for 14–60 days, with their next step
-// People who turned nudges off (email_prefs.nudges = false) get none. Without a
-// verified sender (EMAIL_FROM unset) nothing is sent or marked.
+// People who turned reminders off (email_prefs.nudges = false) get none. Every send
+// goes through sendLogged (email_log); a failed send is not marked, so it retries.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
-import { sendEmail } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 import { dueNudge, followUpDue, followUpEmail, nudgeEmail } from "../_shared/nudge-core.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -26,10 +26,6 @@ const PATH: { key: string; label: string; href: string }[] = [
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
-  if (!Deno.env.get("EMAIL_FROM")) {
-    console.log("founder-nudges skipped: EMAIL_FROM not set (no verified sender)");
-    return json({ skipped: "no verified sender" });
-  }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
@@ -55,7 +51,11 @@ Deno.serve(async (req) => {
     const email = await emailOf(userId);
     if (!email) continue;
     try {
-      await sendEmail(email, followUpEmail(first(name), rows.slice(0, 10).map((r) => ({ name: r.name, organization: r.organization, due: r.next_follow_up }))));
+      const r = await sendLogged(admin, {
+        to: email, userId, template: "nudge_followup", category: "reminders", dedupeKey: `followup:${userId}:${today}`,
+        email: followUpEmail(first(name), rows.slice(0, 10).map((r) => ({ name: r.name, organization: r.organization, due: r.next_follow_up }))),
+      });
+      if (r.status !== "sent") { if (r.status === "failed") failed++; continue; }
       await admin.from("crm_investor_entries").update({ follow_up_reminded_on: today }).in("id", rows.map((r) => r.id));
       await admin.from("nudge_log").insert({ user_id: userId, kind: "followup" });
       sent++;
@@ -79,7 +79,8 @@ Deno.serve(async (req) => {
     const email = await emailOf(c.user_id);
     if (!email) continue;
     try {
-      await sendEmail(email, nudgeEmail(first(c.full_name), kind, next ?? PATH[0]));
+      const r = await sendLogged(admin, { to: email, userId: c.user_id, template: `nudge_${kind}`, category: "reminders", dedupeKey: `nudge:${kind}:${c.user_id}:${today}`, email: nudgeEmail(first(c.full_name), kind, next ?? PATH[0]) });
+      if (r.status !== "sent") { if (r.status === "failed") failed++; continue; }
       await admin.from("nudge_log").insert({ user_id: c.user_id, kind });
       sent++;
     } catch (e) { failed++; console.error("founder-nudges", kind, c.user_id, (e as Error).message); }

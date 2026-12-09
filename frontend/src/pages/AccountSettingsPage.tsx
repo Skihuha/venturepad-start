@@ -5,8 +5,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
@@ -15,18 +13,11 @@ import { useAuthStore } from "@/stores/auth-store";
 import { PillNavPreview, SidebarNavPreview } from "@/components/onboarding/LayoutOnboarding";
 import { cn } from "@/lib/utils";
 import { InvestorVisibilityCard } from "@/components/settings/InvestorVisibilityCard";
-import { NudgesSwitch } from "@/components/settings/NudgesSwitch";
-
-interface NotificationPrefs {
-  email_deck_analysis: boolean;
-  email_advisor_updates: boolean;
-  email_score_changes: boolean;
-}
+import { EmailPrefs } from "@/components/settings/EmailPrefs";
 
 interface AccountSettings {
   full_name: string;
   email: string;
-  notification_preferences: NotificationPrefs;
   subscription?: { plan: string; status: string };
 }
 
@@ -43,11 +34,6 @@ export default function AccountSettingsPage() {
   });
 
   const [fullName, setFullName] = useState("");
-  const [prefs, setPrefs] = useState<NotificationPrefs>({
-    email_deck_analysis: true,
-    email_advisor_updates: true,
-    email_score_changes: true,
-  });
   const [deleteConfirming, setDeleteConfirming] = useState(false);
 
   // Layout preference (pill nav vs. sidebar) lives in localStorage only, read
@@ -69,7 +55,6 @@ export default function AccountSettingsPage() {
   useEffect(() => {
     if (settings) {
       setFullName(settings.full_name || "");
-      setPrefs(settings.notification_preferences);
     }
   }, [settings]);
 
@@ -83,21 +68,6 @@ export default function AccountSettingsPage() {
       toast({ title: "Save failed", description: err?.detail || err?.message, variant: "destructive" });
     },
   });
-
-  const savePrefs = useMutation({
-    mutationFn: (next: NotificationPrefs) => apiClient.put("/account/settings", { notification_preferences: next }),
-    onError: (err: any) => {
-      toast({ title: "Couldn't save preference", description: err?.detail || err?.message, variant: "destructive" });
-      // Revert to last known-good state from the server on failure.
-      queryClient.invalidateQueries({ queryKey: ["accountSettings"] });
-    },
-  });
-
-  const handlePrefToggle = (key: keyof NotificationPrefs, value: boolean) => {
-    const next = { ...prefs, [key]: value };
-    setPrefs(next);
-    savePrefs.mutate(next);
-  };
 
   const deleteAccount = useMutation({
     mutationFn: () => apiClient.delete("/account/delete"),
@@ -229,33 +199,7 @@ export default function AccountSettingsPage() {
         </TabsContent>
 
         <TabsContent value="notifications" className="mt-6">
-          <Card className="p-6 space-y-4">
-            <NudgesSwitch />
-            <Separator />
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-sm">Deck analysis complete</p>
-                <p className="text-xs text-muted-foreground">Email when your deck analysis is ready</p>
-              </div>
-              <Switch checked={prefs.email_deck_analysis} onCheckedChange={(v) => handlePrefToggle("email_deck_analysis", v)} />
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-sm">Advisor updates</p>
-                <p className="text-xs text-muted-foreground">Email for advisor job status changes</p>
-              </div>
-              <Switch checked={prefs.email_advisor_updates} onCheckedChange={(v) => handlePrefToggle("email_advisor_updates", v)} />
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium text-sm">Score changes</p>
-                <p className="text-xs text-muted-foreground">Email when your readiness score changes</p>
-              </div>
-              <Switch checked={prefs.email_score_changes} onCheckedChange={(v) => handlePrefToggle("email_score_changes", v)} />
-            </div>
-          </Card>
+          <EmailPrefs />
         </TabsContent>
 
         <TabsContent value="billing" className="mt-6">

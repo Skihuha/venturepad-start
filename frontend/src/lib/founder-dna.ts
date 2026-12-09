@@ -48,6 +48,9 @@ export const founderDna = {
     call<{ followup?: string | null; nudge?: string }>({ action: "followup", question_id, answer, tone }),
   report: (b: { stage: Stage; tone: Tone; answers: Array<{ question_id: string; choice_id?: string; text?: string }>; followups: Array<{ question_id: string; question: string; answer: string }> }) =>
     call<DnaReport>({ action: "report", ...b }),
+  /** Guests: the report goes to their email (no account). They must tick the consent box. */
+  guestReport: (b: { stage: Stage; tone: Tone; answers: Array<{ question_id: string; choice_id?: string; text?: string }>; followups: Array<{ question_id: string; question: string; answer: string }>; email: string; consent: true }) =>
+    call<{ ok: true; type: string; readiness_score: number }>({ action: "guest_report", ...b }),
   /** A saved report (v2 or legacy) by session id; RLS keeps it to its owner. */
   async load(sessionId: string): Promise<Record<string, unknown> | null> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

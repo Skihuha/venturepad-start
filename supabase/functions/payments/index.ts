@@ -9,7 +9,8 @@
 // the database function billing_fulfil, which is idempotent.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, validSignature } from "../_shared/payments-core.ts";
-import { receiptEmail, sendEmail } from "../_shared/email.ts";
+import { receiptEmail } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -202,5 +203,8 @@ async function sendReceipt(admin: SupabaseClient, reference: string, channel: st
     const { data: pass } = await admin.from("billing_passes").select("ends_at").eq("payment_id", pay.id).maybeSingle();
     endsAt = pass?.ends_at ? new Date(pass.ends_at) : null;
   }
-  await sendEmail(to, receiptEmail({ item, amountKes: pay.amount_kes, reference, paidAt: paidAt ? new Date(paidAt) : new Date(), endsAt, channel }));
+  await sendLogged(admin, {
+    to, userId: pay.user_id, template: "receipt", category: "essential", dedupeKey: `receipt:${pay.id}`,
+    email: receiptEmail({ item, amountKes: pay.amount_kes, reference, paidAt: paidAt ? new Date(paidAt) : new Date(), endsAt, channel }),
+  });
 }

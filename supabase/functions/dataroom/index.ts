@@ -26,7 +26,8 @@
 // password or switching on the NDA cuts existing viewers off immediately.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
-import { appLink, baseHtml, dataroomLink, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
+import { appLink, baseHtml, button, dataroomLink, escapeHtml, P_STYLE, siteUrl } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 import {
   BOT_UA, EMAIL_RE, emailAllowed, emailDomain, classifyViewer, previewKind, embedUrl, orQuery, snippet,
   rankBank, parseAiAnswer, FX_CURRENCIES,
@@ -339,18 +340,17 @@ async function notifyFounder(admin: SupabaseClient, share: Share, n: {
   if (!n.email || !share.notify_founder) return;
   const to = await founderEmail(admin, share.user_id);
   if (!to) return;
-  try {
-    await sendEmail(to, {
+  const r = await sendLogged(admin, {
+    to, userId: share.user_id, template: n.type, category: "essential", dedupeKey: row?.id ? `notice:${row.id}` : undefined,
+    email: {
       subject: n.title,
-      html: baseHtml(`<h2 style="font-family:Arial,sans-serif;font-size:20px;margin:0 0 12px;">${escapeHtml(n.title)}</h2>
-        <p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">${escapeHtml(n.message)}</p>
-        <p style="margin-top:24px;"><a href="${appLink(link)}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">See activity</a></p>`, n.message),
+      html: baseHtml(`<h2 style="font-family:Arial,sans-serif;font-size:20px;margin:0 0 12px;color:#0F1419;">${escapeHtml(n.title)}</h2>
+        <p style="${P_STYLE}">${escapeHtml(n.message)}</p>
+        <p style="margin-top:24px;">${button(appLink(link), "See activity")}</p>`, n.message),
       text: `${n.title}\n\n${n.message}\n\n${appLink(link)}`,
-    });
-    if (row?.id) await admin.from("notifications").update({ email_sent: true }).eq("id", row.id);
-  } catch (e) {
-    console.error("[dataroom] founder email:", (e as Error).message);
-  }
+    },
+  });
+  if (r.status === "sent" && row?.id) await admin.from("notifications").update({ email_sent: true }).eq("id", row.id);
 }
 
 const who = (c: { n?: string; e?: string }) => c.n || c.e || "Someone";
@@ -453,10 +453,8 @@ async function sendCode(admin: SupabaseClient, body: Body) {
     expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
   }).select("id").single();
   if (error) throw error;
-  try {
-    await sendEmail(email, codeEmail(code, await startupName(admin, share.user_id)));
-  } catch (e) {
-    console.error("[dataroom] code email:", (e as Error).message);
+  const sent = await sendLogged(admin, { to: email, template: "dataroom_code", category: "essential", email: codeEmail(code, await startupName(admin, share.user_id)) });
+  if (sent.status !== "sent") {
     await admin.from("dataroom_email_codes").delete().eq("id", row.id);
     return err("We couldn't send the code right now. Try again in a moment.", "unavailable", 503);
   }
@@ -908,18 +906,17 @@ async function invite(admin: SupabaseClient, body: Body) {
   const what = startup ? `${startup}'s ${share.room_id ? "data room" : "deck"}` : `a ${share.room_id ? "data room" : "deck"}`;
   let emailed = false;
   if (emailReady()) {
-    try {
-      await sendEmail(email, {
+    const r = await sendLogged(admin, {
+      to: email, template: "dataroom_invite", category: "essential",
+      email: {
         subject: `${c.n || c.e} shared ${what} with you`,
-        html: baseHtml(`<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333;">${escapeHtml(c.n || c.e!)} thought you should see ${escapeHtml(what)}.</p>
-          <p style="margin-top:20px;"><a href="${url}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">Open it</a></p>
+        html: baseHtml(`<p style="${P_STYLE}">${escapeHtml(c.n || c.e!)} thought you should see ${escapeHtml(what)}.</p>
+          <p style="margin-top:20px;">${button(url, "Open it")}</p>
           <p style="font-family:Arial,sans-serif;font-size:12px;color:#888;">This link is just for you. The founder can see which pages are read.</p>`, `${c.n || c.e} shared ${what}`),
         text: `${c.n || c.e} shared ${what} with you: ${url}\nThe founder can see which pages are read.`,
-      });
-      emailed = true;
-    } catch (e) {
-      console.error("[dataroom] invite email:", (e as Error).message);
-    }
+      },
+    });
+    emailed = r.status === "sent";
   }
   if (!existing) {
     later(notifyFounder(admin, share, {

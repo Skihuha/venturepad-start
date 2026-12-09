@@ -1,0 +1,57 @@
+// ── email-report ─────────────────────────────────────────────────────────────
+// A signed-in founder emails a finished report: to themselves ("Email me this"),
+// or to a co-founder or advisor (at most SHARES_PER_DAY a day, so it can't be
+// used to send spam). Body: { kind: dna|sim|deck|agent|deal, id?, to? }
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { sendLogged } from "../_shared/mailer.ts";
+import { buildReport, REPORT_KINDS, REPORT_NAME, type ReportKind } from "../_shared/report-emails.ts";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+export const SHARES_PER_DAY = 3;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data: { user } } = await userClient.auth.getUser();
+  if (!user?.email) return json({ error: "Sign in to email your reports", code: "auth_required" }, 401);
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+  const b = await req.json().catch(() => ({}));
+  const kind = String(b.kind ?? "") as ReportKind;
+  if (!REPORT_KINDS.includes(kind)) return json({ error: "Unknown report" }, 400);
+  const id = typeof b.id === "string" && UUID_RE.test(b.id) ? b.id : null;
+  const to = typeof b.to === "string" ? b.to.trim().toLowerCase() : "";
+  const sharing = !!to && to !== user.email.toLowerCase();
+
+  if (sharing) {
+    if (!EMAIL_RE.test(to) || to.length > 254) return json({ error: "Enter a valid email address", code: "bad_email" }, 400);
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const { count } = await admin.from("email_log").select("id", { count: "exact", head: true })
+      .eq("sent_by", user.id).in("status", ["sending", "sent"]).gte("created_at", since);
+    if ((count ?? 0) >= SHARES_PER_DAY) return json({ error: `You can share ${SHARES_PER_DAY} reports a day. Try again tomorrow.`, code: "limit" }, 429);
+  }
+
+  const { data: prof } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  const sharedBy = sharing ? (String(prof?.full_name ?? "").trim() || user.email.split("@")[0]).slice(0, 60) : null;
+  const email = await buildReport(admin, user.id, kind, id, { sharedBy });
+  if (!email) return json({ error: `There's no finished ${REPORT_NAME[kind]} to send yet.`, code: "not_found" }, 404);
+
+  const r = sharing
+    ? await sendLogged(admin, { to, userId: null, sentBy: user.id, template: `share_${kind}`, category: "essential", email })
+    : await sendLogged(admin, { to: user.email, userId: user.id, template: `report_${kind}`, category: "reports", email, requested: true });
+  if (r.status === "sent") return json({ ok: true, to: sharing ? to : user.email });
+  return json({ error: "The email couldn't be sent just now. Try again in a few minutes.", code: "send_failed" }, 502);
+});

@@ -9,6 +9,8 @@
 // What a founder shares with their cohort is their own choice: founder_profiles.vault_data.sharing
 // {share_dna, share_vault}. Without it, peers see only the name, startup, sector and stage.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { cohortInviteEmail } from "../_shared/digest-core.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -124,7 +126,17 @@ async function invite(admin: SupabaseClient, who: Who, b: Row) {
   }).select("token, expires_at").single();
   if (error) throw error;
   const origin = /^https?:\/\/[\w.-]+(:\d+)?$/.test(String(b.origin ?? "")) ? String(b.origin) : (Deno.env.get("SITE_URL") ?? "").replace(/\/+$/, "");
-  return { token: data.token, invite_url: `${origin}/portal?token=${data.token}`, expires_at: data.expires_at, email, role };
+  const inviteUrl = `${origin}/portal?token=${data.token}`;
+  // Email the invite too; the link can still be copied if the email doesn't arrive.
+  const [{ data: cohort }, { data: me }] = await Promise.all([
+    admin.from("cohorts").select("name").eq("id", cohortId).maybeSingle(),
+    admin.from("profiles").select("full_name").eq("id", who.id).maybeSingle(),
+  ]);
+  const sent = await sendLogged(admin, {
+    to: email, sentBy: who.id, template: "cohort_invite", category: "essential",
+    email: cohortInviteEmail({ programme: cohort?.name || "a programme", role, inviter: me?.full_name || null, url: inviteUrl, expiresAt: new Date(data.expires_at) }),
+  });
+  return { token: data.token, invite_url: inviteUrl, expires_at: data.expires_at, email, role, emailed: sent.status === "sent" };
 }
 
 async function accept(admin: SupabaseClient, who: Who, b: Row) {

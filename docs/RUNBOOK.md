@@ -8,10 +8,14 @@ because it's stale is worse than no runbook.
 
 ## Setting up the email sender (`EMAIL_FROM`)
 
-App emails (data-room access codes, welcome email, funding-call deadline reminders)
-go through Resend. Until `EMAIL_FROM` is an address on a domain **verified in
-Resend**, they go out from Resend's test sender (`onboarding@resend.dev`), which only
-delivers to the Resend account owner, and the deadline reminders send nothing.
+Every app email goes through Resend via `_shared/mailer.ts` (`sendLogged`), which
+checks the person's email switches, adds the "Stop these" footer and writes one row to
+`email_log` (sent / failed / skipped, with the error). **Admin → Email** (`/admin/email`)
+shows the set-up checks, a "Send me a test email" button, the log with errors, and a
+button to send the welcome email to accounts that never got one (40 at a time).
+Until `EMAIL_FROM` is an address on a domain **verified in Resend**, emails go out
+from Resend's test sender (`onboarding@resend.dev`), which only delivers to the
+Resend account owner: every other send shows as failed in Admin → Email.
 Already set: `RESEND_API_KEY`, `EMAIL_FROM_NAME`, `EMAIL_REPLY_TO`, `SITE_URL`.
 
 1. **Pick the address.** Use a domain you control, ideally a subdomain such as
@@ -36,14 +40,16 @@ Already set: `RESEND_API_KEY`, `EMAIL_FROM_NAME`, `EMAIL_REPLY_TO`, `SITE_URL`.
    start; no redeploy needed.
 6. **Check `SITE_URL`** is the address founders use (the live app URL), because
    every email link uses it. Update the secret if the site moved.
-7. **Test.** Open a data room you own, share it with your own email, and open the
-   link in a private window: the access code should arrive from the new sender.
-   Or, signed in as a new account, the welcome email arrives. Ops can also call
-   `send-email` with the cron secret: `{"action":"domains"}` lists Resend domains
-   and their status; `{"action":"test","to":"delivered@resend.dev"}` sends a test.
-8. **Reminders start by themselves** at the next daily run of
-   `opportunity-reminders` (06:11 UTC): saved funding calls closing in 7 days or
-   1 day get an email. Admin › Health shows the job's last run.
+7. **Test.** Admin → Email → **Send me a test email**. All four checks should be
+   green and the test should arrive from the new sender. Then press **Send the
+   welcome email to them** for accounts that never got one (Resend's free plan allows
+   100 emails a day, so it sends 40 at a time; press again the next day for more).
+8. **Everything else starts by itself** (`email-sweep`, pg_cron): every 10 minutes
+   welcome emails for new sign-ups, advisor / application / score notices, and
+   reports for people with "Email me my reports" on; daily at 06:47 Nairobi package
+   ending or used up and new funding calls that fit; Mondays 07:13 Nairobi the weekly
+   market email (opt-in only). `opportunity-reminders` (06:11 UTC) and
+   `founder-nudges` (06:23 UTC) run daily as before.
 
 If an email doesn't arrive: Resend → **Emails** shows each attempt and why it
 failed (unverified domain, bounced address); Supabase → Edge Functions →

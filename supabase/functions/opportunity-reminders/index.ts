@@ -1,12 +1,11 @@
 // ── opportunity-reminders: daily deadline emails for saved funding calls ───
 // Run by pg_cron (CRON_SECRET). For every saved call that closes within 7
 // days (or tomorrow), one email per founder lists the calls due, then the
-// save is marked so each reminder goes once. Without a verified sender
-// (EMAIL_FROM unset) Resend only delivers to its own account owner, so the
-// run stops and nothing is marked: reminders start once a domain is verified.
+// save is marked so each reminder goes once. Sends go through sendLogged
+// (email_log, the Reminders switch); a failed send isn't marked, so it retries.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
-import { sendEmail } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 import { type CallInfo, dueReminder, type Kind, reminderEmail } from "../_shared/reminder-core.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -15,10 +14,6 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
-  if (!Deno.env.get("EMAIL_FROM")) {
-    console.log("opportunity-reminders skipped: EMAIL_FROM not set (no verified sender)");
-    return json({ skipped: "no verified sender" });
-  }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const today = new Date().toISOString().slice(0, 10);
   const horizon = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10);
@@ -53,12 +48,16 @@ Deno.serve(async (req) => {
     const first = String(prof?.full_name || u.user?.user_metadata?.full_name || "").split(" ")[0];
     for (const [kind, items] of byKind) {
       try {
-        const providerId = await sendEmail(email, reminderEmail(first, kind, items.map((i) => i.call)));
+        const r = await sendLogged(admin, {
+          to: email, userId, template: `deadline_${kind}`, category: "reminders", dedupeKey: `deadline_${kind}:${userId}:${today}`,
+          email: reminderEmail(first, kind, items.map((i) => i.call)),
+        });
+        if (r.status === "failed") { failed++; continue; }
+        if (r.status === "skipped" && r.reason !== "already sent") continue;
         const col = kind === "1d" ? "reminded_1d_at" : "reminded_7d_at";
         // The 1-day reminder also covers the 7-day one if that never went out.
         const patch = kind === "1d" ? { reminded_1d_at: new Date().toISOString(), reminded_7d_at: new Date().toISOString() } : { [col]: new Date().toISOString() };
         await admin.from("saved_opportunities").update(patch).in("id", items.map((i) => i.id));
-        await admin.from("email_log").insert({ user_id: userId, template: `deadline_${kind}`, recipient: email, provider_id: providerId, sent_at: new Date().toISOString() });
         sent++;
       } catch (e) {
         failed++;

@@ -4,6 +4,7 @@
 //    fit (portfolio + deals), focus, recent deals, key people and portfolio founders to ask
 //    for an intro. One investor profile from the founder's package per investor.
 // 3. Past lists re-open for free.
+import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Briefcase, Building2, CheckCircle2, Download, ExternalLink, History, Linkedin, Loader2, Mail, Plus, Search, UserSearch, Users } from "@/components/icons";
@@ -330,7 +331,8 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
     <div className="space-y-4" data-testid="agent-results">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" size="sm" className="gap-1 -ml-2" onClick={onBack}><ArrowLeft className="h-4 w-4" /> New search</Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <EmailReportButton kind="agent" id={run.id} compact />
           <Button variant="outline" size="sm" className="gap-1" onClick={exportCsv} data-testid="agent-export"><Download className="h-4 w-4" /> Download CSV</Button>
           <Button size="sm" className="gap-1" onClick={addAll} disabled={addingAll} data-testid="agent-add-all">
             {addingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add all to tracker

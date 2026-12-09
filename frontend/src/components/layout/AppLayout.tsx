@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
-import { LayoutDashboard, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare } from "@/components/icons";
+import { LayoutDashboard, Mail, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadBilling, packageSummary } from "@/lib/billing";
@@ -121,6 +121,7 @@ const advisorNav: NavItem[] = [
 const adminNav: NavItem[] = [
   { label: "Console",   href: "/admin/dashboard",         icon: Shield    },
   { label: "Funnel",    href: "/admin/funnel",            icon: BarChart3 },
+  { label: "Email",     href: "/admin/email",             icon: Mail },
   { label: "Investors", href: "/admin/investors/scraper", icon: Building2 },
   { label: "Prompts",   href: "/admin/prompts/workflow",  icon: FileText  },
   { label: "Simulator", href: "/admin/simulator",         icon: Target    },

@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
+import { FOOTER_SLOT } from "./email.ts";
 import { dueNudge, followUpDue, followUpEmail, nudgeEmail } from "./nudge-core.ts";
 
 const now = new Date("2026-12-20T09:00:00Z");
@@ -28,10 +29,10 @@ Deno.test("follow-ups: once per date", () => {
   assert(!followUpDue(null, null, "2026-12-20"));
 });
 
-Deno.test("emails escape names and carry the settings link", () => {
+Deno.test("emails escape names and leave room for the mailer's stop-these footer", () => {
   const n = nudgeEmail("<b>Ann", "day2", { label: "Know where you stand", href: "/agent0" });
   assert(n.html.includes("&lt;b&gt;Ann"));
-  assert(n.text.includes(encodeURIComponent("/account/settings?tab=notifications")));
+  assert(n.html.includes(FOOTER_SLOT)); // sendLogged puts the "Stop reminders" + settings links here
   const f = followUpEmail("Ann", [{ name: "Joe", organization: "Fund & Co", due: "2026-12-20" }]);
   assertEquals(f.subject, "Follow up with Fund & Co today");
   assert(f.html.includes("Fund &amp; Co"));

@@ -25,7 +25,8 @@
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
-import { baseHtml, dataroomLink, escapeHtml, sendEmail, siteUrl } from "../_shared/email.ts";
+import { baseHtml, button, dataroomLink, escapeHtml, siteUrl } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
 
@@ -391,11 +392,11 @@ async function viewersOf(admin: SupabaseClient, uid: string, opts: { fileId?: st
   return [...out.values()].slice(0, 100);
 }
 
-async function sendAll(list: Array<{ email: string; name: string | null; token: string }>, make: (r: { name: string | null; url: string }) => { subject: string; html: string; text: string }) {
+async function sendAll(admin: SupabaseClient, uid: string, list: Array<{ email: string; name: string | null; token: string }>, make: (r: { name: string | null; url: string }) => { subject: string; html: string; text: string }) {
   let sent = 0;
   for (const r of list) {
-    try { await sendEmail(r.email, make({ name: r.name, url: dataroomLink(r.token) })); sent++; }
-    catch (e) { console.error("[dataroom-intel] email:", (e as Error).message); }
+    const res = await sendLogged(admin, { to: r.email, sentBy: uid, template: "dataroom_update", category: "essential", email: make({ name: r.name, url: dataroomLink(r.token) }) });
+    if (res.status === "sent") sent++;
   }
   return sent;
 }
@@ -416,12 +417,12 @@ async function pushChanges(admin: SupabaseClient, uid: string, b: Body) {
   if (!list.length) return json({ sent: 0, recipients: 0, message: "Nobody who left an email has opened this document yet." });
   const bullets = note ? [note] : summary?.bullets ?? [];
   const startup = f?.startup_name || "The founder";
-  const sent = await sendAll(list, ({ name, url }) => ({
+  const sent = await sendAll(admin, uid, list, ({ name, url }) => ({
     subject: `${startup} updated ${title(d)}`,
     html: baseHtml(`<p style="font-family:Arial,sans-serif;font-size:15px;color:#333;">Hi${name ? ` ${escapeHtml(name.split(" ")[0])}` : ""},</p>
       <p style="font-family:Arial,sans-serif;font-size:15px;color:#333;">${escapeHtml(startup)} has updated <b>${escapeHtml(title(d))}</b> since you last looked${summary?.headline && !note ? `: ${escapeHtml(summary.headline)}` : "."}</p>
       ${bullets.length ? `<ul style="font-family:Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;">${bullets.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
-      <p style="margin-top:24px;"><a href="${url}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">Open the latest version</a></p>`),
+      <p style="margin-top:24px;">${button(url, "Open the latest version")}</p>`),
     text: `${startup} updated ${title(d)}.\n${bullets.map((x) => `- ${x}`).join("\n")}\n\n${url}`,
   }));
   if (ins) await admin.from("dataroom_insights").update({ data: { ...summary, pushed_at: new Date().toISOString(), pushed_count: sent } }).eq("id", ins.id);
@@ -443,13 +444,13 @@ async function publishUpdate(admin: SupabaseClient, uid: string, b: Body) {
     recipients = list.length;
     const kpis = (Array.isArray(u.kpis) ? u.kpis : []) as Array<{ label: string; value: string; change?: string }>;
     const startup = f?.startup_name || "A founder you follow";
-    sent = await sendAll(list, ({ name, url }) => ({
+    sent = await sendAll(admin, uid, list, ({ name, url }) => ({
       subject: `${startup}: ${u.title}`,
       html: baseHtml(`<p style="font-family:Arial,sans-serif;font-size:15px;color:#333;">Hi${name ? ` ${escapeHtml(name.split(" ")[0])}` : ""},</p>
         <h2 style="font-family:Arial,sans-serif;font-size:20px;margin:8px 0 12px;">${escapeHtml(u.title)}</h2>
         ${kpis.length ? `<table cellpadding="8" style="font-family:Arial,sans-serif;font-size:14px;border-collapse:collapse;">${kpis.map((k) => `<tr><td style="color:#666;">${escapeHtml(k.label)}</td><td style="font-weight:700;">${escapeHtml(k.value)}</td><td style="color:#2e7d32;">${escapeHtml(k.change ?? "")}</td></tr>`).join("")}</table>` : ""}
         <p style="font-family:Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;white-space:pre-line;">${escapeHtml(String(u.body).slice(0, 1500))}${String(u.body).length > 1500 ? "…" : ""}</p>
-        <p style="margin-top:24px;"><a href="${url}" style="background:#0A0A0A;color:#C9A84C;padding:12px 20px;border-radius:8px;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;">Read the full update</a></p>`),
+        <p style="margin-top:24px;">${button(url, "Read the full update")}</p>`),
       text: `${u.title}\n\n${kpis.map((k) => `${k.label}: ${k.value} ${k.change ?? ""}`).join("\n")}\n\n${u.body}\n\n${url}`,
     }));
     patch.emailed_at = new Date().toISOString();

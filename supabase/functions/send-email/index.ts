@@ -1,15 +1,19 @@
 // ── send-email ──────────────────────────────────────────────────────────────
-// Two callers:
-//   1. A signed-in user: { "template": "welcome" } → sends the welcome email to
-//      THEIR OWN address only, at most once per account (email_log). Users can't
-//      choose the recipient, so this can't be used to spam anyone.
-//   2. Internal ops (Bearer CRON_SECRET):
-//        { "action": "domains" }                   → Resend domains + status
-//        { "action": "test", "to": "…@resend.dev" } → sends a welcome email to a
-//          Resend test inbox (delivered@resend.dev etc.) to check the setup.
+// Callers:
+//   1. A signed-in user: { "template": "welcome" } → their own welcome email, once per account.
+//      (The email-sweep cron also sends it to anyone missed, so this is just "sooner".)
+//   2. Ops — Bearer CRON_SECRET, or a signed-in admin:
+//        { "action": "status" }  → sender, Resend key present, domains and their status
+//        { "action": "test" }    → admin: a test welcome email to the admin's own address
+//                                  cron: { "action": "test", "to": "…@resend.dev" }
+//        { "action": "missed" }  → how many accounts never got a welcome email
+//        { "action": "catch_up" } → admin only: send it to up to 40 of them (Resend's free
+//                                  plan allows 100 a day, so press again tomorrow for more)
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
-import { EmailError, listDomains, sendEmail, welcomeEmail } from "../_shared/email.ts";
+import { EmailError, listDomains, SANDBOX_FROM, siteUrl, welcomeEmail } from "../_shared/email.ts";
+import { sendLogged } from "../_shared/mailer.ts";
+import { sendWelcome } from "../_shared/welcome.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -28,18 +32,58 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
 
   // ── Ops mode ──────────────────────────────────────────────────────────────
   if (typeof body.action === "string") {
-    const denied = authenticateScheduledRequest(req);
-    if (denied) return denied;
+    let adminUser: { id: string; email: string } | null = null;
+    if (authenticateScheduledRequest(req)) {
+      const { data: { user } } = await userClient.auth.getUser();
+      const { data: isAdmin } = user ? await admin.rpc("has_role", { _user_id: user.id, _role: "admin" }) : { data: false };
+      if (!user?.email || !isAdmin) return json({ error: "Admins only" }, 403);
+      adminUser = { id: user.id, email: user.email };
+    }
     try {
-      if (body.action === "domains") return json({ domains: await listDomains() });
+      if (body.action === "status") {
+        const from = Deno.env.get("EMAIL_FROM") || null;
+        let domains: Awaited<ReturnType<typeof listDomains>> = [];
+        let domainsError: string | null = null;
+        try { domains = await listDomains(); } catch (e) { domainsError = e instanceof Error ? e.message : String(e); }
+        const fromDomain = from?.split("@")[1]?.toLowerCase() ?? null;
+        const fromVerified = !!fromDomain && domains.some((d) => d.name.toLowerCase() === fromDomain && d.status === "verified");
+        return json({
+          resend_key: !!Deno.env.get("RESEND_API_KEY"),
+          email_from: from, using_sandbox: !from, sandbox_from: SANDBOX_FROM,
+          from_name: Deno.env.get("EMAIL_FROM_NAME") || "Vee from VenturePrep",
+          reply_to: Deno.env.get("EMAIL_REPLY_TO") || null,
+          site_url: siteUrl(), domains, domains_error: domainsError, from_domain_verified: fromVerified,
+        });
+      }
       if (body.action === "test") {
-        const to = String(body.to ?? "");
-        if (!/^[a-z+.-]+@resend\.dev$/i.test(to)) return json({ error: "test sends only go to Resend test inboxes (…@resend.dev)" }, 400);
-        const id = await sendEmail(to, welcomeEmail("Test Founder"));
-        return json({ ok: true, id, from: Deno.env.get("EMAIL_FROM") || "onboarding@resend.dev (sandbox)" });
+        const to = adminUser ? adminUser.email : String(body.to ?? "");
+        if (!adminUser && !/^[a-z+.-]+@resend\.dev$/i.test(to)) return json({ error: "test sends only go to Resend test inboxes (…@resend.dev)" }, 400);
+        const r = await sendLogged(admin, {
+          to, userId: adminUser?.id ?? null, template: "test", category: "essential",
+          email: welcomeEmail("Test", "founder", { items: ["1 deck review", "1 investor meeting", "2 investor profiles"], endsAt: new Date(Date.now() + 7 * 86_400_000) }),
+        });
+        return json({ ...r, to, from: Deno.env.get("EMAIL_FROM") || `${SANDBOX_FROM} (sandbox)` }, r.status === "failed" ? 502 : 200);
+      }
+      if (body.action === "missed" || body.action === "catch_up") {
+        const { data, error } = await admin.rpc("email_welcome_due", { _days: 3650, _limit: 100 });
+        if (error) throw new Error(error.message);
+        const due = (data ?? []) as Array<{ user_id: string; email: string }>;
+        if (body.action === "missed") return json({ missed: due.length, capped: due.length >= 100 });
+        if (!adminUser) return json({ error: "Admins only" }, 403);
+        const out = { sent: 0, failed: 0, skipped: 0, errors: [] as string[] };
+        for (const u of due.slice(0, 40)) {
+          const r = await sendWelcome(admin, u.user_id, u.email);
+          out[r.status]++;
+          if (r.status === "failed" && r.reason && out.errors.length < 3 && !out.errors.includes(r.reason)) out.errors.push(r.reason);
+          if (r.status === "failed" && out.failed >= 3 && out.sent === 0) break; // the sender is broken: stop, don't burn the list
+        }
+        return json({ ...out, left: Math.max(due.length - out.sent - out.skipped, 0) });
       }
       return json({ error: "unknown action" }, 400);
     } catch (e) {
@@ -48,45 +92,12 @@ Deno.serve(async (req) => {
   }
 
   // ── User mode: own welcome email, once ────────────────────────────────────
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-  });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user?.email) return json({ error: "Sign in first" }, 401);
   if (body.template !== "welcome") return json({ error: "Unknown template" }, 400);
-
-  // Claim the slot first so two parallel calls can't both send.
-  const { error: claimErr } = await admin.from("email_log").insert({ user_id: user.id, template: "welcome", recipient: user.email });
-  if (claimErr) {
-    if (claimErr.code === "23505") return json({ ok: true, already_sent: true });
-    console.error("email_log insert failed", claimErr.message);
-    return json({ error: "Could not record the email" }, 500);
-  }
-
-  const [{ data: profile }, { data: role }] = await Promise.all([
-    admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-    admin.rpc("current_app_role", { _user_id: user.id }),
-  ]);
-  const firstName = String(profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || "").split(" ")[0];
-  try {
-    const id = await sendEmail(user.email, welcomeEmail(firstName, typeof role === "string" ? role : "founder"));
-    await admin.from("email_log").update({ provider_id: id, sent_at: new Date().toISOString() })
-      .eq("user_id", user.id).eq("template", "welcome");
-    return json({ ok: true });
-  } catch (e) {
-    // Release the slot so a later sign-in can retry.
-    await admin.from("email_log").delete().eq("user_id", user.id).eq("template", "welcome");
-    const msg = e instanceof Error ? e.message : String(e);
-    // Resend refuses everyone but the account owner until a sending domain is
-    // verified. That's a setup gap, not a request failure: answer 200 so the
-    // browser doesn't log an error on every sign-in. The slot was released
-    // above, so the email goes out on a later sign-in once the domain is live.
-    const status = e instanceof EmailError ? e.status : 0;
-    if (status === 403 || /verify a domain|testing emails|domain is not verified/i.test(msg)) {
-      console.warn("welcome email skipped: no verified sending domain yet");
-      return json({ ok: false, skipped: "sending_domain_not_verified" });
-    }
-    console.error("welcome email failed", msg);
-    return json({ error: "Email could not be sent" }, 502);
-  }
+  const r = await sendWelcome(admin, user.id, user.email);
+  if (r.status === "sent") return json({ ok: true });
+  if (r.status === "skipped") return json({ ok: true, already_sent: true });
+  // The failure is in email_log; the email-sweep cron retries.
+  return json({ ok: false, error: "Email could not be sent right now" });
 });

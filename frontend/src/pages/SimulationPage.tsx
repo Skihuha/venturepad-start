@@ -315,7 +315,7 @@ export default function SimulationPage() {
 
   // ── SECTION: Render ─────────────────────────────────────────────────────────
   if (screen === "debrief" && report) {
-    return <SimulationDebrief report={report} onReset={resetToLobby} />;
+    return <SimulationDebrief report={report} onReset={resetToLobby} sessionId={session?.id ?? null} />;
   }
 
   if (ending || endError) {

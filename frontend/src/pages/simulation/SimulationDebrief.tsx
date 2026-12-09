@@ -12,6 +12,7 @@
 //   • Answer-by-answer review (collapsible)
 // ═══════════════════════════════════════════════════════════════════
 
+import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Link, useNavigate } from "react-router-dom";
@@ -58,7 +59,7 @@ function usePreviousRun() {
   return prev;
 }
 
-export default function SimulationDebrief({ report, onReset }: { report: SimReport; onReset: () => void }) {
+export default function SimulationDebrief({ report, onReset, sessionId }: { report: SimReport; onReset: () => void; sessionId?: string | null }) {
   const navigate = useNavigate();
   const [showAnswers, setShowAnswers] = useState(false);
   const outcome = OUTCOME[report.outcome] ?? OUTCOME.pass;
@@ -70,6 +71,7 @@ export default function SimulationDebrief({ report, onReset }: { report: SimRepo
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
+      <EmailReportButton kind="sim" id={sessionId} className="justify-end" />
       {/* ── Outcome + score ── */}
       <Card className="p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row gap-5 sm:items-center">

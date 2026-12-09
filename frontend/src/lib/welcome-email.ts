@@ -1,4 +1,5 @@
-// Sends the branded welcome email once per account, on the first sign-in.
+// Asks for the welcome email on the first sign-in (the email-sweep cron also sends
+// it within 10 minutes to anyone missed, so this is just "sooner").
 // The send-email Edge Function only ever emails the signed-in user's own address
 // and records it in email_log, so repeat calls are harmless; the local flag just
 // avoids a network call on every sign-in.

@@ -2,6 +2,7 @@
 // Replaces the layout wizard, the cursor animation and the feature picker:
 // one screen that says what the welcome gift holds (read from the founder's
 // own pass, never assumed) and asks what they need most, then takes them there.
+import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -74,6 +75,8 @@ export function WelcomeSheet({ userId, firstName, onTour, onClose }: {
             </button>
           ))}
         </div>
+
+        <WeeklyOptIn variant="tick" />
 
         <div className="flex flex-col sm:flex-row gap-2 pt-1">
           <button type="button" onClick={() => { finish(); onTour(); }} className="flex-1 min-h-[40px] text-sm font-semibold text-primary hover:underline">

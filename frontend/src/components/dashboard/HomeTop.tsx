@@ -4,6 +4,7 @@
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
+import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -180,6 +181,8 @@ export function HomeTop({ readiness }: { readiness: any }) {
               ))}
             </Card>
           )}
+
+          <WeeklyOptIn variant="card" />
 
           <Link to="/market-intelligence" className="block">
             <Card className="p-4 hover:border-accent/40 transition-colors">

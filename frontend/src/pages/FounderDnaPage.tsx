@@ -18,6 +18,8 @@ import {
   type DnaDraft, type DnaReport, type Tone,
 } from "@/lib/founder-dna";
 import { DnaReportView, LegacyReportView } from "@/components/dna/DnaReportView";
+import { EmailReportButton } from "@/components/email/EmailReportButton";
+import { GuestEmailForm } from "@/components/email/GuestEmailForm";
 
 type Screen = "intro" | "quiz" | "teaser" | "gate" | "generating" | "report";
 
@@ -97,16 +99,18 @@ export default function FounderDnaPage() {
     } catch { next(); } finally { setChecking(false); }
   };
 
+  const payload = () => ({
+    stage: draft.stage!, tone: draft.tone,
+    answers: QUESTIONS.map((x) => (x.kind === "tap" ? { question_id: x.id, choice_id: draft.taps[x.id] } : { question_id: x.id, text: draft.texts[x.id] ?? "" })).filter((a) => a.choice_id || a.text !== undefined),
+    followups: Object.entries(draft.followups).map(([question_id, f]) => ({ question_id, ...f })),
+  });
+
   const generate = async () => {
     if (!user) { localStorage.setItem("vp-dna-pending", "1"); setScreen("gate"); return; }
     if (!draft.stage) { setScreen("intro"); return; }
     setScreen("generating");
     try {
-      const r = await founderDna.report({
-        stage: draft.stage, tone: draft.tone,
-        answers: QUESTIONS.map((x) => (x.kind === "tap" ? { question_id: x.id, choice_id: draft.taps[x.id] } : { question_id: x.id, text: draft.texts[x.id] ?? "" })).filter((a) => a.choice_id || a.text !== undefined),
-        followups: Object.entries(draft.followups).map(([question_id, f]) => ({ question_id, ...f })),
-      });
+      const r = await founderDna.report(payload());
       localStorage.removeItem("vp-dna-pending");
       trackEvent("dna_done", { score: typeof (r as any).score === "number" ? (r as any).score : null });
       clearDraft();
@@ -133,7 +137,10 @@ export default function FounderDnaPage() {
     return (
       <div className="max-w-3xl mx-auto py-6 px-4">
         {(report as DnaReport).version === 2
-          ? <DnaReportView report={report as DnaReport} onRetake={restart} />
+          ? <>
+              {typeof (report as DnaReport).session_id === "string" && <EmailReportButton kind="dna" id={(report as DnaReport).session_id} className="mb-4 justify-end" />}
+              <DnaReportView report={report as DnaReport} onRetake={restart} />
+            </>
           : <LegacyReportView report={report as Record<string, unknown>} onRetake={restart} />}
       </div>
     );
@@ -251,7 +258,8 @@ export default function FounderDnaPage() {
           <p className="text-sm text-muted-foreground">{user ? "Something went wrong building it. Your answers are safe — try again." : "Sign in to reveal it. Your answers are saved on this device, so nothing is lost."}</p>
           {user
             ? <Button onClick={generate}>Try again</Button>
-            : <Button onClick={() => { localStorage.setItem("vp-dna-pending", "1"); navigate("/login?signup=1&from=agent0"); }}>Sign in to reveal</Button>}
+            : <Button className="min-h-[44px]" onClick={() => { localStorage.setItem("vp-dna-pending", "1"); navigate("/login?signup=1&from=agent0"); }}>Sign in to reveal</Button>}
+          {!user && draft.stage && <GuestEmailForm payload={payload} />}
           <button type="button" className="block mx-auto text-xs text-muted-foreground underline" onClick={restart}>Start over</button>
         </Card>
       )}
