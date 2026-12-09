@@ -21,6 +21,7 @@ import { AdminHealth } from "@/components/admin/AdminHealth";
 import { AdminUsers } from "@/components/admin/AdminUsers";
 import { fromNairobiInput, toNairobiInput } from "@/lib/tz";
 import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
+import { AdminFundClaims } from "@/components/admin/AdminFundClaims";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1121,6 +1122,7 @@ export default function AdminDashboardPage() {
             (matched to an existing InvestorListing's work-email domain) never
             appear in this queue. */}
         <TabsContent value="investor-apps" className="mt-6 space-y-4">
+          <AdminFundClaims />
           {investorAppsLoading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />

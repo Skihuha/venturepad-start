@@ -128,20 +128,131 @@ export function deckEmail(review: { id: string; title?: string | null; health?: 
 }
 
 // ── Investor Agent ───────────────────────────────────────────────────────────
+// The full shortlist, written so a co-founder or the team can act on it from the
+// email alone: why each fits (evidence first), their own words, how they invest,
+// who to contact, founders to ask for an intro, recent deals, and the founder's
+// drafted first email and prep when they made them. Plus a spreadsheet.
 const csvCell = (v: unknown) => { const t = String(v ?? "").replace(/\r?\n/g, " "); return /[",]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
+const TYPE_NAME: Record<string, string> = {
+  vc: "VC fund", angel: "Angel", angel_network: "Angel network", accelerator: "Accelerator", pe: "Private equity", family_office: "Family office",
+  dfi: "Development finance", foundation: "Foundation", sovereign_fund: "Sovereign fund", government: "Government fund",
+  loan_fund: "Loan fund", bank: "Bank", credit_union: "Credit union",
+};
+const FIT: Record<string, string> = { strong: "Strong fit", good: "Good fit", possible: "Worth a try" };
+type R = Record<string, unknown>;
+const people = (x: R) => arr<R>(x.people).map((p) => `${s(p.name, 80)}${s(p.role, 80) ? ` (${s(p.role, 80)})` : ""}${s(p.linkedin, 200) ? ` ${s(p.linkedin, 200)}` : ""}`);
+const contactsOf = (x: R) => arr<R>(x.contacts).map((c) => `${s(c.name, 80)}${s(c.title, 80) ? ` (${s(c.title, 80)})` : ""}${s(c.email, 120) ? ` <${s(c.email, 120)}>` : ""}`);
+const foundersOf = (x: R) => arr<R>(x.founders).map((f) => `${s(f.company, 80)}: ${arr<R>(f.people).map((p) => `${s(p.name, 80)}${s(p.role, 60) ? ` (${s(p.role, 60)})` : ""}${s(p.linkedin, 200) ? ` ${s(p.linkedin, 200)}` : ""}`).join(", ")}`);
+const factsOf = (x: R) => (x.facts && typeof x.facts === "object" ? x.facts : {}) as R;
+const profileUrl = (x: R) => s(x.slug, 120) ? appLink(`/market-intelligence/investor/${s(x.slug, 120)}`) : "";
+
 export function agentCsv(results: Array<Record<string, unknown>>): string {
-  const rows = [["Name", "Type", "HQ", "Ticket", "Fit", "Why", "Website", "Apply"]];
-  for (const x of results) rows.push([x.name, x.type, x.hq, x.ticket, x.strength, arr<string>(x.reasons).join("; "), x.website, x.application_url].map((v) => String(v ?? "")));
+  const rows = [["Name", "Type", "HQ", "Cheque", "Fit", "Why (evidence)", "What they say", "In their own words", "Key people", "Contacts", "Public emails", "Apply", "Website", "Founders to ask for an intro", "Co-investors", "Profile"]];
+  for (const x of results) {
+    const f = factsOf(x);
+    const d = (x.depth ?? {}) as R;
+    rows.push([
+      x.name, TYPE_NAME[s(x.type, 30)] ?? x.type, x.hq, x.ticket, `${FIT[s(x.strength, 10)] ?? x.strength}${x.free ? " (free)" : ""}`,
+      arr<string>(x.evidence ?? x.reasons).join("; "), arr<string>(x.stated).join("; "),
+      arr<R>(f.quotes).map((q) => `"${s(q.text, 320)}"`).join(" "), people(x).join("; "), contactsOf(x).join("; "), arr<string>(f.emails).join("; "),
+      x.application_url ?? f.apply_url, x.website, foundersOf(x).join("; "), arr<string>(d.coinvestors).join("; "), profileUrl(x),
+    ].map((v) => String(v ?? "")));
+  }
   return rows.map((r) => r.map(csvCell).join(",")).join("\n");
 }
-export function agentEmail(run: { id: string; criteria?: Record<string, unknown> | null; results?: unknown }, f: Frame = {}): RenderedEmail {
+
+const SMALL = "font-family:Arial,sans-serif;font-size:14px;color:#3a4340;line-height:1.55;margin:0 0 8px;";
+const LABEL = "font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b7570;margin:12px 0 4px;";
+const link = (href: string, label: string) => `<a href="${escapeHtml(href)}" style="color:#1f7a3a;">${escapeHtml(label)}</a>`;
+const ensure = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`);
+
+/** One investor, in full (HTML + text). */
+export function investorBlock(x: R, n: number, note?: R | null): { html: string; text: string } {
+  const f = factsOf(x);
+  const d = (x.depth ?? {}) as R;
+  const name = s(x.name, 100);
+  const meta = [TYPE_NAME[s(x.type, 30)] ?? "", s(x.hq, 40), s(x.ticket, 60) && `cheque ${s(x.ticket, 60)}`].filter(Boolean).join(" · ");
+  const badges = [`${FIT[s(x.strength, 10)] ?? "Fit"}${x.free ? " (free)" : ""}`, d.confirmed ? "Confirmed by the fund" : "", d.specialist ? "Sector specialist" : "",
+    d.well_known ? "Well-known name" : (num(d.founders_here) === 0 ? "Less obvious pick" : "")].filter(Boolean);
+  const evidence = arr<string>(x.evidence ?? x.reasons).map((e) => s(e, 240)).filter(Boolean);
+  const stated = arr<string>(x.stated).map((e) => s(e, 200)).filter(Boolean);
+  const quotes = arr<R>(f.quotes).map((q) => ({ text: s(q.text, 320), source: s(q.source, 300) })).filter((q) => q.text);
+  const how = [
+    num(d.portfolio_total) ? `${d.portfolio_total} portfolio companies on record${num(d.sector_count) ? `, ${d.sector_count} in your sector` : ""}${num(d.africa_count) ? `, ${d.africa_count} in Africa` : ""}` : "",
+    num(d.leads) ? `Led ${d.leads} round${d.leads === 1 ? "" : "s"} on record` : "",
+    s(d.typical_round, 30) && `Typical round they join: ${s(d.typical_round, 30)}`,
+    s(d.last_deal, 20) && `Last deal: ${new Date(s(d.last_deal, 20)).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`,
+    arr<string>(d.coinvestors).length ? `Often invests alongside: ${arr<string>(d.coinvestors).slice(0, 3).join(", ")}` : "",
+  ].filter(Boolean);
+  const ppl = arr<R>(x.people).filter((p) => s(p.name, 80));
+  const cts = arr<R>(x.contacts).filter((c) => s(c.name, 80) || s(c.email, 120));
+  const emails = arr<string>(f.emails).filter((e) => !cts.some((c) => s(c.email, 120).toLowerCase() === e.toLowerCase()));
+  const apply = s(x.application_url, 300) || s(f.apply_url, 300);
+  const founders = arr<R>(x.founders).filter((fo) => arr(fo.people).length);
+  const deals = arr<R>(x.deals).map((dl) => [s(dl.company, 80), s(dl.stage, 30), s(dl.amount, 20), s(dl.date, 10) && new Date(s(dl.date, 10)).toLocaleDateString("en-GB", { month: "short", year: "numeric" })].filter(Boolean).join(" · ")).filter(Boolean).slice(0, 4);
+  const drafts = (note?.drafts ?? null) as R | null;
+  const prep = (note?.prep ?? null) as R | null;
+  const status = s(note?.status, 20);
+  const prof = profileUrl(x);
+
+  const ul = (items: string[]) => items.length ? `<ul style="margin:0 0 6px;padding-left:18px;${SMALL}">${items.map((i) => `<li style="margin-bottom:3px;">${i}</li>`).join("")}</ul>` : "";
+  const sec = (label: string, body: string) => body ? `<p style="${LABEL}">${escapeHtml(label)}</p>${body}` : "";
+  const html = `<div style="border:1px solid #e3e8e5;border-radius:12px;padding:16px 18px;margin:0 0 16px;">
+<p style="margin:0 0 4px;font-family:Arial,sans-serif;font-size:18px;font-weight:700;color:${BRAND_NAVY};">${n}. ${prof ? `<a href="${escapeHtml(prof)}" style="color:${BRAND_NAVY};text-decoration:none;">${escapeHtml(name)}</a>` : escapeHtml(name)}</p>
+${meta ? `<p style="${SMALL}color:#6b7570;">${escapeHtml(meta)}</p>` : ""}
+<p style="${SMALL}">${badges.map((b) => `<span style="display:inline-block;background:#eef7f0;border-radius:999px;padding:2px 10px;margin:0 6px 4px 0;font-size:12px;color:#1f5f33;">${escapeHtml(b)}</span>`).join("")}${status ? `<span style="display:inline-block;background:#f1f1f1;border-radius:999px;padding:2px 10px;font-size:12px;">Status: ${escapeHtml(status.replace("_", " "))}</span>` : ""}</p>
+${sec("Why they fit", ul(evidence.map(escapeHtml)))}
+${stated.length ? `<p style="${SMALL}color:#6b7570;">Their profile also says: ${escapeHtml(stated.join("; "))}</p>` : ""}
+${sec("In their own words", quotes.map((q) => `<p style="${SMALL}font-style:italic;border-left:3px solid #7ED957;padding-left:10px;">“${escapeHtml(q.text)}”${q.source ? ` <span style="font-style:normal;">(${link(q.source, "source")})</span>` : ""}</p>`).join(""))}
+${sec("How they invest", ul(how.map(escapeHtml)))}
+${sec("Who to contact", ul([
+  ...ppl.map((p) => `<b>${escapeHtml(s(p.name, 80))}</b>${s(p.role, 80) ? ` · ${escapeHtml(s(p.role, 80))}` : ""}${s(p.linkedin, 200) ? ` · ${link(s(p.linkedin, 200), "LinkedIn")}` : ""}`),
+  ...cts.map((c) => `<b>${escapeHtml(s(c.name, 80))}</b>${s(c.title, 80) ? ` · ${escapeHtml(s(c.title, 80))}` : ""}${s(c.email, 120) ? ` · ${link(`mailto:${s(c.email, 120)}`, s(c.email, 120))}` : ""}`),
+  ...emails.map((e) => `Public email on their site: ${link(`mailto:${e}`, e)}`),
+  apply ? `Pitch / apply: ${link(ensure(apply), "their form")}` : "",
+  s(x.website, 300) ? `Website: ${link(ensure(s(x.website, 300)), s(x.website, 300).replace(/^https?:\/\/(www\.)?/, ""))}` : "",
+].filter(Boolean)))}
+${sec("Ask for an intro — founders they backed", ul(founders.map((fo) => `<b>${escapeHtml(s(fo.company, 80))}</b>: ${arr<R>(fo.people).map((p) => `${escapeHtml(s(p.name, 80))}${s(p.role, 60) ? ` (${escapeHtml(s(p.role, 60))})` : ""}${s(p.linkedin, 200) ? ` ${link(s(p.linkedin, 200), "LinkedIn")}` : ""}`).join(", ")}`)))}
+${sec("Recent deals", ul(deals.map(escapeHtml)))}
+${drafts && s(drafts.email, 1400) ? sec("Draft first email", `<p style="${SMALL}"><b>Subject:</b> ${escapeHtml(s(drafts.subject, 90))}</p><p style="${SMALL}white-space:pre-wrap;background:#f7f9f8;border-radius:8px;padding:10px;">${escapeHtml(s(drafts.email, 1400))}</p>`) : ""}
+${prep && arr(prep.questions).length ? sec("They will likely ask", ul(arr<string>(prep.questions).map((q) => escapeHtml(s(q, 240))))) + (s(prep.angle, 300) ? `<p style="${SMALL}"><b>Lead with:</b> ${escapeHtml(s(prep.angle, 300))}</p>` : "") : ""}
+</div>`;
+
+  const t = (label: string, items: string[]) => items.length ? `${label}:\n${items.map((i) => `  - ${i}`).join("\n")}` : "";
+  const text = [
+    `${n}. ${name}${meta ? ` — ${meta}` : ""}`, badges.join(" · "),
+    t("Why they fit", evidence), stated.length ? `Their profile also says: ${stated.join("; ")}` : "",
+    t("In their own words", quotes.map((q) => `"${q.text}"${q.source ? ` (${q.source})` : ""}`)),
+    t("How they invest", how),
+    t("Who to contact", [...people(x), ...contactsOf(x), ...emails.map((e) => `Public email: ${e}`), apply ? `Pitch / apply: ${ensure(apply)}` : "", s(x.website, 300) ? `Website: ${s(x.website, 300)}` : ""].filter(Boolean)),
+    t("Ask for an intro — founders they backed", foundersOf(x).filter((l) => !l.endsWith(": "))),
+    t("Recent deals", deals),
+    drafts && s(drafts.email, 1400) ? `Draft first email — Subject: ${s(drafts.subject, 90)}\n${s(drafts.email, 1400)}` : "",
+    prep && arr(prep.questions).length ? t("They will likely ask", arr<string>(prep.questions).map((q) => s(q, 240))) : "",
+    prof ? `Profile: ${prof}` : "",
+  ].filter(Boolean).join("\n");
+  return { html, text };
+}
+
+export function agentEmail(run: { id: string; criteria?: Record<string, unknown> | null; results?: unknown }, f: Frame = {}, notes: Map<string, R> = new Map()): RenderedEmail {
   const results = arr(run.results).filter((x) => s(x.name));
   const c = run.criteria ?? {};
-  const lead = [s(c.sector, 40), s(c.stage, 20).replace(/_/g, "-"), s(c.country, 20)].filter(Boolean).join(" · ");
-  const lines = results.slice(0, 10).map((x) => `${s(x.name, 80)}${s(x.type, 30) ? ` (${s(x.type, 30)})` : ""}${s(x.hq, 40) ? `, ${s(x.hq, 40)}` : ""}${s(x.strength, 10) ? ` · ${s(x.strength, 10)} fit` : ""}`);
-  const e = wrap("agent", f, `Your investor shortlist: ${results.length} ${results.length === 1 ? "fund" : "funds"}`,
-    "Your Investor Agent shortlist", lead ? `Matched for ${lead}.` : "",
-    [list(results.length > 10 ? `The top 10 of ${results.length} (all of them are in the attached spreadsheet)` : "The shortlist (also attached as a spreadsheet)", lines)],
+  const raise = num(c.raise_usd);
+  const lead = [s(c.sector, 40), s(c.stage, 20).replace(/_/g, "-"), s(c.country, 20) || "anywhere in Africa", raise ? `raising US$${raise.toLocaleString("en-US")}` : ""].filter(Boolean).join(" · ");
+  const paid = results.filter((x) => !x.free);
+  const free = results.filter((x) => x.free);
+  const blocks = [
+    ...paid.map((x, i) => investorBlock(x, i + 1, notes.get(s(x.id, 60)))),
+    ...(free.length ? [{ html: `<p style="${LABEL}margin-top:20px;">Worth a try (free)</p>`, text: "\nWORTH A TRY (FREE)" }] : []),
+    ...free.map((x, i) => investorBlock(x, paid.length + i + 1, notes.get(s(x.id, 60)))),
+  ];
+  const howTo = {
+    html: `<p style="${SMALL}">How to use this: start with the founders they backed (a warm intro beats a cold email), then the named people, then the public email or form. Everything here comes from the investor's own website, their portfolio and published deals — check before you send.</p>`,
+    text: "How to use this: start with the founders they backed (a warm intro beats a cold email), then the named people, then the public email or form. Everything here comes from the investor's own website, their portfolio and published deals — check before you send.",
+  };
+  const e = wrap("agent", f, f.sharedBy ? `Investor shortlist from ${f.sharedBy}: ${results.length} ${results.length === 1 ? "investor" : "investors"}` : `Your investor shortlist: ${results.length} ${results.length === 1 ? "investor" : "investors"}`,
+    "Investor shortlist", lead ? `Matched for ${lead}.` : "",
+    [howTo, ...blocks],
     appLink(`/investor-agent?run=${run.id}`), "Open the shortlist");
   if (results.length) {
     const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(agentCsv(results))));
@@ -189,10 +300,30 @@ export async function buildReport(admin: SupabaseClient, uid: string, kind: Repo
     return data?.[0] ? deckEmail(data[0], f) : null;
   }
   if (kind === "agent") {
-    let q = admin.from("investor_agent_runs").select("id, criteria, results").eq("user_id", uid);
+    let q = admin.from("investor_agent_runs").select("id, criteria, results, investor_ids").eq("user_id", uid);
     if (id) q = q.eq("id", id);
     const { data } = await q.order("created_at", { ascending: false }).limit(1);
-    return data?.[0] ? agentEmail(data[0], f) : null;
+    const run = data?.[0];
+    if (!run) return null;
+    // Latest people / site facts / portfolio founders, and the founder's drafts and prep.
+    const ids = (run.investor_ids ?? []) as string[];
+    const results = arr<R>(run.results);
+    const cos = results.flatMap((r) => arr<R>(r.portfolio).map((p) => s(p.id, 60))).filter(Boolean);
+    const [ie, ce, nt] = await Promise.all([
+      ids.length ? admin.from("investor_enrichment").select("investor_id, people, facts").in("investor_id", ids) : Promise.resolve({ data: [] }),
+      cos.length ? admin.from("company_enrichment").select("company_id, founders").in("company_id", cos) : Promise.resolve({ data: [] }),
+      ids.length ? admin.from("investor_agent_notes").select("investor_id, status, drafts, prep").eq("user_id", uid).in("investor_id", ids) : Promise.resolve({ data: [] }),
+    ]);
+    const en = new Map(arr<R>((ie as { data: unknown }).data).map((x) => [s(x.investor_id, 60), x]));
+    const cf = new Map(arr<R>((ce as { data: unknown }).data).map((x) => [s(x.company_id, 60), arr<R>(x.founders)]));
+    const merged = results.map((r) => {
+      const e = en.get(s(r.id, 60));
+      const founders = arr<R>(r.portfolio).filter((p) => (cf.get(s(p.id, 60)) ?? []).length).map((p) => ({ company: p.name, people: cf.get(s(p.id, 60)) }));
+      return { ...r, people: arr(e?.people).length ? e!.people : r.people, facts: e?.facts ?? r.facts, founders: founders.length ? founders : r.founders };
+    });
+    // Shared with the team too: the drafts and prep are what they need to act.
+    const notes = new Map(arr<R>((nt as { data: unknown }).data).map((x) => [s(x.investor_id, 60), x]));
+    return agentEmail({ ...run, results: merged }, f, notes);
   }
   let dq = admin.from("deal_files").select("id, title, investor_name, latest_version").eq("user_id", uid).gt("latest_version", 0);
   if (id) dq = dq.eq("id", id);

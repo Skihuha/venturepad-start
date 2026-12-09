@@ -56,3 +56,29 @@ Deno.test("deal email splits push-back from standard", () => {
   assertStringIncludes(e.text, "Looks standard\n1. Cap: $5M");
   assertStringIncludes(e.text, "Pro rata");
 });
+
+Deno.test("agent email carries every investor in full", () => {
+  const inv = {
+    id: "i1", slug: "quiet-fund", name: "Quiet Fund", type: "vc", hq: "Kenya", ticket: "US$50k – US$500k", strength: "strong",
+    evidence: ["Backed 3 Fintech companies (Pesa, Lipa)"], stated: ["Says it invests at seed"],
+    depth: { portfolio_total: 9, sector_count: 3, africa_count: 7, leads: 2, typical_round: "US$400k", coinvestors: ["Alpha"], founders_here: 0, specialist: true },
+    facts: { quotes: [{ text: "We back founders fixing payments in East Africa.", source: "https://quiet.vc/about" }], emails: ["pitch@quiet.vc"], apply_url: "https://quiet.vc/apply" },
+    people: [{ name: "Amina Odhiambo", role: "Partner", linkedin: "https://linkedin.com/in/amina" }],
+    contacts: [], founders: [{ company: "Pesa", people: [{ name: "Jo Doe", role: "CEO" }] }],
+    deals: [{ company: "Pesa", stage: "Seed", amount: "US$1M", date: "2026-05-01" }], website: "quiet.vc",
+  };
+  const free = { id: "i2", name: "Maybe Angels", type: "angel_network", strength: "possible", free: true, evidence: [], stated: ["Says it invests in Kenya"] };
+  const notes = new Map([["i1", { status: "contacted", drafts: { subject: "Pesa x Quiet", email: "Hi Amina, we're building..." }, prep: { questions: ["How do you get shops?"], angle: "Lead with payments" } }]]);
+  const e = agentEmail({ id: "r1", criteria: { sector: "Fintech", stage: "seed", country: "KE", raise_usd: 500000 }, results: [inv, free] }, {}, notes);
+  for (const t of ["Quiet Fund", "Backed 3 Fintech companies", "We back founders fixing payments", "Led 2 rounds", "Often invests alongside: Alpha",
+    "Amina Odhiambo", "pitch@quiet.vc", "https://quiet.vc/apply", "Jo Doe (CEO)", "Draft first email", "How do you get shops?", "WORTH A TRY (FREE)", "Maybe Angels", "Less obvious pick", "Sector specialist"]) {
+    assertStringIncludes(e.text, t);
+  }
+  assertStringIncludes(e.html, "mailto:pitch@quiet.vc");
+  assertStringIncludes(e.html, encodeURIComponent("/market-intelligence/investor/quiet-fund"));
+  const shared = agentEmail({ id: "r1", results: [inv] }, { sharedBy: "Wanjiru" });
+  assertStringIncludes(shared.subject, "from Wanjiru");
+  const csv = agentCsv([inv]);
+  assertStringIncludes(csv, "pitch@quiet.vc");
+  assertStringIncludes(csv, "Pesa: Jo Doe (CEO)");
+});

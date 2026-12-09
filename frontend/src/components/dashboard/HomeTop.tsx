@@ -7,6 +7,7 @@
 //   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
+import { IntroRequests } from "@/components/investor/FounderInvestorCards";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -197,6 +198,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
         </div>
       </div>
 
+      <IntroRequests />
       <DnaFixes />
 
       {/* 6 ── Your workspace: kept off the nav bar so it shows only the daily things */}

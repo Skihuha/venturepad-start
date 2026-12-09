@@ -110,6 +110,7 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     brief.deck_concerns = Array.isArray(ds.critical_gaps) ? ds.critical_gaps.map(String).slice(0, 3) : undefined;
   }
   brief.dna_questions = await dnaQuestions(admin, f.user_id);
+  brief.target_investor = await targetInvestor(admin, f.user_id);
   // Last meetings: what they struggled with, so the investor probes it again.
   const past = await pastReports(admin, f.id, 3);
   brief.past_gaps = past.flatMap((r) => r.next_meeting_prep ?? []).slice(0, 4);
@@ -217,7 +218,7 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
 }
 
 function briefingUsed(b: Brief): string[] {
-  return [b.company && "Founder profile", b.deck_summary && "Deck review", b.financials && "Your numbers", b.dna_questions?.length && "Founder DNA", b.past_gaps?.length && "Your last meetings"].filter(Boolean) as string[];
+  return [b.company && "Founder profile", b.deck_summary && "Deck review", b.financials && "Your numbers", b.dna_questions?.length && "Founder DNA", b.target_investor && `Prep for ${b.target_investor.name}`, b.past_gaps?.length && "Your last meetings"].filter(Boolean) as string[];
 }
 
 async function turn(admin: SupabaseClient, userId: string, b: any) {
@@ -332,6 +333,17 @@ async function dnaQuestions(admin: SupabaseClient, userId: string | null | undef
   return qs.filter((q): q is string => typeof q === "string" && q.trim().length > 0).map((q) => q.slice(0, 220)).slice(0, 3);
 }
 
+/** Investor Agent: "Practise in the Simulator" for one investor, in the last 14 days. */
+async function targetInvestor(admin: SupabaseClient, userId: string | null | undefined): Promise<Brief["target_investor"]> {
+  if (!userId) return undefined;
+  const since = new Date(Date.now() - 14 * 86400_000).toISOString();
+  const { data } = await admin.from("investor_agent_notes").select("prep").eq("user_id", userId).gt("practise_at", since)
+    .order("practise_at", { ascending: false }).limit(1).maybeSingle();
+  const p = (data?.prep ?? null) as { investor?: string; questions?: unknown; angle?: string } | null;
+  const qs = Array.isArray(p?.questions) ? (p!.questions as unknown[]).filter((q): q is string => typeof q === "string").map((q) => q.slice(0, 240)).slice(0, 5) : [];
+  return p?.investor && qs.length ? { name: String(p.investor).slice(0, 80), questions: qs, angle: p.angle ? String(p.angle).slice(0, 300) : undefined } : undefined;
+}
+
 async function memory(admin: SupabaseClient, userId: string) {
   const f = await founderRow(admin, userId);
   const past = await pastReports(admin, f.id, 3);
@@ -341,6 +353,7 @@ async function memory(admin: SupabaseClient, userId: string) {
     last: last ? { score: last.score, outcome: last.outcome, practice_focus: last.practice_focus, persona: last.persona, stage: last.stage } : null,
     focus: [...new Set(past.flatMap((r) => r.next_meeting_prep ?? []))].slice(0, 4),
     dna_questions: await dnaQuestions(admin, userId),
+    target_investor: await targetInvestor(admin, userId),
     weak_areas: [...new Set(past.flatMap((r) => (r.dimensions ?? []).filter((d: any) => d.score !== null && d.score < 50).map((d: any) => d.label)))].slice(0, 4),
     arcs: Object.fromEntries(STAGES.map((st) => [st, STAGE_ARCS[st].map((x) => x.dim.label)])),
   });

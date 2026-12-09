@@ -5,6 +5,7 @@
 //   questions investors will ask (→ Simulator) → what an investor hears → 2-week plan →
 //   save answers to the Vault → about your type (dials, traits, co-founder).
 import { useState } from "react";
+import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle, ArrowRight, CheckCircle2, Circle, Download, EmojiIcon, emojiIcon, Dna, History, AlertCircle, RefreshCw, Save, ThumbsUp, Flame, HelpCircle, Coins, ChevronDown,
@@ -188,6 +189,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       </Card>
 
       {r.version === 3 && <SaveToVault report={r} />}
+      <InvestorOptIn context="dna" />
 
       {/* About your type: dials, traits, co-founder (folded away) */}
       <AboutType report={r} />

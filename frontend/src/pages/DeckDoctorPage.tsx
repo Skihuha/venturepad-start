@@ -2,6 +2,7 @@
 // Upload a PDF → format check → per slide: what an investor will push back on, and
 // "replace this → with this" → the structure map → the 5 changes that matter most.
 import { EmailReportButton } from "@/components/email/EmailReportButton";
+import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown } from "@/components/icons";
@@ -228,6 +229,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       </Card>
 
       {r.id && <EmailReportButton kind="deck" id={r.id} />}
+      <InvestorOptIn context="deck" />
       <Card className="p-4 flex flex-wrap items-center gap-2" data-testid="deck-export">
         <div className="flex-1 min-w-[200px]">
           <p className="font-black text-sm">Take this to your design</p>

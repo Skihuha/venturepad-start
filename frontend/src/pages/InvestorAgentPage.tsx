@@ -1,21 +1,28 @@
-// ── A4 · Investor Agent ─────────────────────────────────────────────────────
-// 1. Confirm: sector, stage, country, raise, investor types, 5 or 10 (prefilled from sign-up).
-// 2. Find: the best-fit investors we haven't given this founder before, each with why they
-//    fit (portfolio + deals), focus, recent deals, key people and portfolio founders to ask
-//    for an intro. One investor profile from the founder's package per investor.
-// 3. Past lists re-open for free.
+// ── Investor Agent ──────────────────────────────────────────────────────────
+// 1. Confirm: sector, stage, country, raise (KES or US$), investor types, 5 or 10, and
+//    "less obvious first" (prefilled from sign-up). Warnings before anything is charged.
+// 2. Find: strong/good fits we haven't given this founder before (one investor profile
+//    each); "worth a try" ones come free. Each card: evidence, their own words, how they
+//    invest, who to contact, founders to ask for an intro, deals; then write the first
+//    email, prep for the meeting (→ Simulator), and mark what happened.
+// 3. Past lists re-open for free; "Email me these investors" sends the whole list.
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Briefcase, Building2, CheckCircle2, Download, ExternalLink, History, Linkedin, Loader2, Mail, Plus, Search, UserSearch, Users } from "@/components/icons";
+import {
+  AlertTriangle, ArrowLeft, BadgeCheck, Building2, CheckCircle2, Copy, Download, ExternalLink, FileEdit, History, Linkedin, Loader2, Mail,
+  Plus, Quote, Search, Target, UserSearch, Users,
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { loadBilling } from "@/lib/billing";
+import { useKesPerUsd } from "@/lib/fx";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { downloadText } from "@/lib/deck-export";
 import { investorHref } from "@/lib/profile-links";
@@ -23,8 +30,9 @@ import { RaisingLikeYouTeaser } from "@/components/market-intel/RaisingLikeYou";
 import { useAuthStore } from "@/stores/auth-store";
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import {
-  AgentError, type AgentResult, type AgentRun, COUNTRIES, countryName, type Criteria, fmtUsd, investorAgent, type InvestorKind, KINDS,
-  linkedinSearch, parseUsd, type Preview, raiseFromProfile, resultsCsv, type RunSummary, SECTORS, STAGES, toCountry, toStage,
+  AgentError, type AgentNote, type AgentResult, type AgentRun, COUNTRIES, countryName, type Criteria, type Drafts, fmtKes, fmtUsd, investorAgent,
+  type InvestorKind, KINDS, linkedinSearch, type Outcome, OUTCOMES, parseMoney, type Prep, type Preview, raiseFromProfile, resultsCsv,
+  type RunSummary, SECTORS, STAGES, toCountry, toStage,
 } from "@/lib/investor-agent";
 
 const STRENGTH: Record<AgentResult["strength"], { label: string; cls: string }> = {
@@ -39,6 +47,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 const host = (u: string) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return u; } };
 const ensureUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`);
+const monthYear = (d: string) => new Date(d).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 
 export default function InvestorAgentPage() {
   const [params, setParams] = useSearchParams();
@@ -65,11 +74,11 @@ export default function InvestorAgentPage() {
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12" data-testid="investor-agent">
       <header className="space-y-1">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><UserSearch className="h-4 w-4" /> A4 · Investor Agent</div>
-        <h1 className="text-2xl md:text-3xl font-bold">Find the investors who fit you</h1>
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><UserSearch className="h-4 w-4" /> Investor Agent</div>
+        <h1 className="text-2xl md:text-3xl font-bold">Find investors who fit you — not just the obvious names</h1>
         <p className="text-muted-foreground max-w-2xl">
-          Confirm what you're raising. We rank every investor we track by what they've <em>actually</em> backed — not just what they say —
-          and give you the best 5 or 10, with who to contact and founders they've funded who can introduce you.
+          We rank every investor we track by what they've <em>actually</em> backed, put the less obvious ones first, and read their own website
+          for who to contact and what they look for. You get the founders they've funded who can introduce you, a first email, and the questions they'll ask.
         </p>
       </header>
 
@@ -85,13 +94,13 @@ export default function InvestorAgentPage() {
         <Card className="p-5 space-y-3" data-testid="agent-history">
           <h2 className="font-semibold flex items-center gap-2"><History className="h-4 w-4" /> Your lists</h2>
           <ul className="divide-y">
-            {runs.map((r) => (
+            {runs.slice(0, 20).map((r) => (
               <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{r.criteria.sector} · {STAGES.find((s) => s.value === r.criteria.stage)?.label} · {countryName(r.criteria.country)}</div>
-                  <div className="text-xs text-muted-foreground truncate max-w-xl">{new Date(r.created_at).toLocaleDateString()} · {r.names.join(", ")}</div>
+                  <div className="text-xs text-muted-foreground truncate max-w-[70vw] md:max-w-xl">{new Date(r.created_at).toLocaleDateString()} · {r.names.join(", ")}</div>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setParams({ run: r.id })}>Open</Button>
+                <Button size="sm" variant="outline" className="min-h-[40px]" onClick={() => setParams({ run: r.id })}>Open</Button>
               </li>
             ))}
           </ul>
@@ -106,8 +115,10 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [cr, setCr] = useState<Criteria>({ sector: "", stage: "seed", country: "", raise_usd: null, kinds: [], count: 5 });
+  const rate = useKesPerUsd();
+  const [cr, setCr] = useState<Criteria>({ sector: "", stage: "seed", country: "", raise_usd: null, kinds: [], count: 5, include_known: false });
   const [raiseText, setRaiseText] = useState("");
+  const [currency, setCurrency] = useState<"KES" | "USD">("USD");
   const [fromProfile, setFromProfile] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -129,15 +140,19 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
       const p = (fp ?? {}) as Prof;
       const u = (user ?? {}) as Prof;
       const sector = p.sector || u.sector || "";
+      const country = toCountry(p.country || u.country);
       const raise = raiseFromProfile(p.target_raise_usd, p.funding_target ?? u.funding_target);
-      setCr((c) => ({ ...c, sector: c.sector || sector, stage: toStage(p.stage || u.stage), country: toCountry(p.country || u.country), raise_usd: raise }));
-      if (raise) setRaiseText(fmtUsd(raise));
+      setCr((c) => ({ ...c, sector: c.sector || sector, stage: toStage(p.stage || u.stage), country, raise_usd: raise }));
+      if (country === "KE") setCurrency("KES");
+      if (raise) { setCurrency("USD"); setRaiseText(fmtUsd(raise)); }
       setFromProfile(!!(sector || p.stage || p.country));
     })();
     loadBilling().then((b) => !off && setLeft({ investor: b.left.investor ?? 0, credits: b.credits })).catch(() => { /* shown as unknown */ });
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const setRaise = (text: string, cur = currency) => { setRaiseText(text); setCr((c) => ({ ...c, raise_usd: parseMoney(text, cur, rate) })); };
 
   // Free live count as they adjust.
   const key = JSON.stringify(cr);
@@ -153,7 +168,9 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
 
   const toggleKind = (k: InvestorKind) => setCr((c) => ({ ...c, kinds: c.kinds.includes(k) ? c.kinds.filter((x) => x !== k) : [...c.kinds, k] }));
   const affordable = left ? left.investor + Math.floor(left.credits / 2) : null;
-  const willGet = preview ? Math.min(cr.count, preview.total) : cr.count;
+  const paid = preview?.paid ?? (preview ? Math.min(cr.count, preview.strong + preview.good) : cr.count);
+  const willPay = affordable !== null ? Math.min(paid, affordable) : paid;
+  const free = preview?.free ?? 0;
 
   const find = async () => {
     setError(null);
@@ -203,7 +220,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {STAGES.map((s) => (
             <button key={s.value} type="button" onClick={() => setCr({ ...cr, stage: s.value })} data-testid={`agent-stage-${s.value}`}
-              className={cn("rounded-lg border p-3 text-left transition", cr.stage === s.value ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
+              className={cn("rounded-lg border p-3 text-left transition min-h-[44px]", cr.stage === s.value ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
               <div className="font-medium text-sm">{s.label}</div>
               <div className="text-xs text-muted-foreground">{s.hint}</div>
             </button>
@@ -212,18 +229,31 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
       </div>
 
       <div className="grid md:grid-cols-2 gap-5">
-        <label className="space-y-1.5 block">
-          <span className="text-sm font-medium">How much are you raising? (USD)</span>
-          <Input value={raiseText} placeholder="e.g. 500k or 1.2M" data-testid="agent-raise"
-            onChange={(e) => { setRaiseText(e.target.value); setCr({ ...cr, raise_usd: parseUsd(e.target.value) }); }} />
-          <span className="text-xs text-muted-foreground">{cr.raise_usd ? `We'll favour investors whose cheque fits ${fmtUsd(cr.raise_usd)}.` : "Optional — helps us match cheque size."}</span>
-        </label>
+        <div className="space-y-1.5">
+          <span className="text-sm font-medium">How much are you raising?</span>
+          <div className="flex gap-2">
+            <div className="flex rounded-md border overflow-hidden shrink-0" role="group" aria-label="Currency">
+              {(["KES", "USD"] as const).map((c) => (
+                <button key={c} type="button" data-testid={`agent-currency-${c}`}
+                  className={cn("px-3 min-h-[40px] text-sm font-medium", currency === c ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted/50")}
+                  onClick={() => { setCurrency(c); setRaise(raiseText, c); }}>{c === "KES" ? "KSh" : "US$"}</button>
+              ))}
+            </div>
+            <Input value={raiseText} placeholder={currency === "KES" ? "e.g. 5M or 65,000,000" : "e.g. 500k or 1.2M"} data-testid="agent-raise"
+              inputMode="decimal" onChange={(e) => setRaise(e.target.value)} />
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {cr.raise_usd
+              ? currency === "KES" ? `About ${fmtUsd(cr.raise_usd)} at KSh ${rate} to the dollar. We'll favour investors whose cheque fits.` : `About ${fmtKes(cr.raise_usd * rate)}. We'll favour investors whose cheque fits.`
+              : "Optional — helps us match cheque size."}
+          </span>
+        </div>
         <div className="space-y-1.5">
           <span className="text-sm font-medium">What kind of investors?</span>
           <div className="flex flex-wrap gap-2">
             {KINDS.map((k) => (
               <button key={k.value} type="button" onClick={() => toggleKind(k.value)} data-testid={`agent-kind-${k.value}`}
-                className={cn("rounded-full border px-3 py-1 text-sm transition", cr.kinds.includes(k.value) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/50")}>
+                className={cn("rounded-full border px-3 min-h-[40px] text-sm transition", cr.kinds.includes(k.value) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/50")}>
                 {k.label}
               </button>
             ))}
@@ -232,43 +262,63 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <span className="text-sm font-medium">How many?</span>
-        <div className="flex gap-2">
-          {([5, 10] as const).map((n) => (
-            <button key={n} type="button" onClick={() => setCr({ ...cr, count: n })} data-testid={`agent-count-${n}`}
-              className={cn("rounded-lg border px-5 py-2 font-medium transition", cr.count === n ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
-              {n} investors
-            </button>
-          ))}
+      <div className="grid md:grid-cols-2 gap-5">
+        <div className="space-y-1.5">
+          <span className="text-sm font-medium">How many?</span>
+          <div className="flex gap-2">
+            {([5, 10] as const).map((n) => (
+              <button key={n} type="button" onClick={() => setCr({ ...cr, count: n })} data-testid={`agent-count-${n}`}
+                className={cn("rounded-lg border px-5 min-h-[44px] font-medium transition", cr.count === n ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
+                {n} investors
+              </button>
+            ))}
+          </div>
         </div>
+        <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer" data-testid="agent-less-obvious">
+          <Switch checked={!cr.include_known} onCheckedChange={(on) => setCr({ ...cr, include_known: !on })} aria-label="Less obvious first" className="mt-0.5" />
+          <span className="text-sm">
+            <span className="font-medium">Less obvious first</span>
+            <span className="block text-xs text-muted-foreground">At most one well-known name (the big programmes and funds every founder already applies to). We dig for specialists, local angels and funds that back your sector.</span>
+          </span>
+        </label>
       </div>
 
+      {!!preview?.warnings?.length && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 space-y-1.5" data-testid="agent-warnings">
+          <p className="text-sm font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600" /> Before you search</p>
+          <ul className="text-sm space-y-1 list-disc pl-5">{preview.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        </div>
+      )}
+
       <div className="rounded-lg bg-muted/50 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm" data-testid="agent-preview">
+        <div className="text-sm space-y-1" data-testid="agent-preview">
           {previewing ? <span className="text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin inline mr-1" />Counting matches…</span>
             : preview ? (preview.total
-              ? <><b>{preview.total}</b> investors fit — <b>{preview.strong}</b> strong, {preview.good} good.{preview.already_given ? <span className="text-muted-foreground"> ({preview.already_given} you've already got are left out.)</span> : null}</>
+              ? <>
+                  <p><b>{preview.strong + preview.good}</b> strong or good fits (<b>{preview.strong}</b> strong), backed by what they've funded{preview.possible ? <>, plus {preview.possible} worth a try</> : null}.</p>
+                  {!!preview.well_known_left_out?.length && (
+                    <p className="text-xs text-muted-foreground">Moved down: {preview.well_known_left_out.join(", ")} — most founders already pitch them.{" "}
+                      <button type="button" className="underline text-primary min-h-[32px]" onClick={() => setCr({ ...cr, include_known: true })}>Include them</button></p>
+                  )}
+                  {preview.already_given ? <p className="text-xs text-muted-foreground">{preview.already_given} you've already got are left out.</p> : null}
+                </>
               : <span>No investors fit yet. Try a broader sector, “Anywhere in Africa”, or more investor types.</span>)
             : <span className="text-muted-foreground">Enter your sector to see how many investors fit.</span>}
         </div>
-        <div className="flex items-center gap-2">
-          {affordable !== null && affordable < willGet && affordable > 0 && (
-            <span className="text-xs text-muted-foreground">Your package covers {affordable}.</span>
-          )}
-          <Button size="lg" onClick={find} disabled={finding || cr.sector.trim().length < 2 || preview?.total === 0} className="gap-2" data-testid="agent-find">
-            {finding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            {finding ? "Finding your investors…" : `Find my ${willGet || cr.count} investors`}
-            {!finding && <span className="text-xs font-normal opacity-80">· uses {willGet || cr.count} profile{(willGet || cr.count) === 1 ? "" : "s"}</span>}
-          </Button>
-        </div>
+        <Button size="lg" onClick={find} disabled={finding || cr.sector.trim().length < 2 || preview?.total === 0} className="gap-2 min-h-[48px] w-full sm:w-auto" data-testid="agent-find">
+          {finding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          {finding ? "Finding your investors…" : willPay > 0 ? `Find my ${willPay} investor${willPay === 1 ? "" : "s"}` : free ? `See ${free} worth a try (free)` : "Find my investors"}
+        </Button>
       </div>
-      <p className="text-xs text-muted-foreground -mt-3">Each investor uses one investor profile from your package. You keep the list and their profiles for good.</p>
+      <p className="text-xs text-muted-foreground -mt-3">
+        Only strong and good fits use an investor profile from your package{willPay ? ` (${willPay} this time)` : ""}. “Worth a try” ones{free ? ` (up to ${free})` : ""} are free. You keep the list and their profiles for good.
+        {affordable !== null && affordable < paid && affordable > 0 ? ` Your package covers ${affordable}.` : ""}
+      </p>
 
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2" data-testid="agent-error">
           <p>{error.message}</p>
-          {error.code === "insufficient_credits" && <Button size="sm" onClick={() => setBuyOpen(true)}>Get more investor profiles</Button>}
+          {error.code === "insufficient_credits" && <Button size="sm" className="min-h-[40px]" onClick={() => setBuyOpen(true)}>Get more investor profiles</Button>}
         </div>
       )}
       <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} preferProduct="week"
@@ -280,14 +330,24 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
 // ── Step 2: results ────────────────────────────────────────────────────────
 function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void; onUpdate: (r: AgentResult) => void }) {
   const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [notes, setNotes] = useState<Map<string, AgentNote>>(new Map());
   const started = useRef(new Set<string>());
+
+  useEffect(() => {
+    investorAgent.notes(run.id).then((ns) => setNotes(new Map(ns.map((n) => [n.investor_id, n])))).catch(() => { /* optional */ });
+  }, [run.id]);
+  const patchNote = (id: string, patch: Partial<AgentNote>) => setNotes((m) => {
+    const n = new Map(m);
+    n.set(id, { investor_id: id, status: null, note: null, drafts: null, prep: null, practise_at: null, ...m.get(id), ...patch });
+    return n;
+  });
 
   const enrichOne = async (id: string) => {
     setBusy((b) => new Set(b).add(id));
     try { onUpdate(await investorAgent.enrich(run.id, id)); } catch { /* keep what we have */ }
     setBusy((b) => { const n = new Set(b); n.delete(id); return n; });
   };
-  // Read key people + portfolio founders from websites, one investor at a time (the AI has a rate limit).
+  // Read each investor's website (team, their own words, emails) one at a time — the AI has a rate limit.
   useEffect(() => {
     const todo = run.results.filter((r) => !r.enriched && !started.current.has(r.id));
     if (!todo.length) return;
@@ -314,43 +374,59 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
     let added = 0;
     for (const r of run.results) {
       if (have.has(r.id)) continue;
-      const email = r.contacts.find((c) => c.email)?.email ?? undefined;
-      try {
-        await addInvestor({ name: r.people[0]?.name || r.contacts[0]?.name || r.name, organization: r.name, stageId: "lead", website: r.website ?? undefined, email, investor_listing_id: r.id } as Parameters<typeof addInvestor>[0]);
-        added++;
-      } catch { /* keep going */ }
+      try { await addInvestor(trackerEntry(r, notes.get(r.id))); added++; } catch { /* keep going */ }
     }
     setAddingAll(false);
-    toast({ title: added ? `Added ${added} to your investor tracker` : "They're all in your tracker already", description: "Open one there to draft your first email." });
+    toast({ title: added ? `Added ${added} to your investor tracker` : "They're all in your tracker already", description: "Your drafts go with them." });
     navigate("/crm");
   };
   const cr = run.criteria;
   const exportCsv = () => downloadText(`investors-${cr.sector.replace(/\W+/g, "-").toLowerCase()}-${run.created_at.slice(0, 10)}.csv`, resultsCsv(run.results), "text/csv");
+  const paid = run.results.filter((r) => !r.free);
+  const free = run.results.filter((r) => r.free);
 
   return (
     <div className="space-y-4" data-testid="agent-results">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" size="sm" className="gap-1 -ml-2" onClick={onBack}><ArrowLeft className="h-4 w-4" /> New search</Button>
+        <Button variant="ghost" size="sm" className="gap-1 -ml-2 min-h-[40px]" onClick={onBack}><ArrowLeft className="h-4 w-4" /> New search</Button>
         <div className="flex flex-wrap gap-2">
-          <EmailReportButton kind="agent" id={run.id} compact />
-          <Button variant="outline" size="sm" className="gap-1" onClick={exportCsv} data-testid="agent-export"><Download className="h-4 w-4" /> Download CSV</Button>
-          <Button size="sm" className="gap-1" onClick={addAll} disabled={addingAll} data-testid="agent-add-all">
+          <EmailReportButton kind="agent" id={run.id} meLabel="Email me these investors" shareLabel="Send to my team"
+            shareNote="To a co-founder or teammate. They get every investor in full — why they fit, who to contact, intro paths and your drafts — plus a spreadsheet." />
+          <Button variant="outline" size="sm" className="gap-1 min-h-[40px]" onClick={exportCsv} data-testid="agent-export"><Download className="h-4 w-4" /> CSV</Button>
+          <Button size="sm" className="gap-1 min-h-[40px]" onClick={addAll} disabled={addingAll} data-testid="agent-add-all">
             {addingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add all to tracker
           </Button>
         </div>
       </div>
-      <Card className="p-4 text-sm">
-        Your <b>{run.results.length}</b> best-fit investors for <b>{cr.sector}</b> · {STAGES.find((s) => s.value === cr.stage)?.label} · {countryName(cr.country)}
-        {cr.raise_usd ? <> · raising {fmtUsd(cr.raise_usd)}</> : null}
-        <span className="text-muted-foreground"> — ranked by what they've actually funded.</span>
+      <Card className="p-4 text-sm space-y-1">
+        <p>Your <b>{paid.length}</b> best-fit investor{paid.length === 1 ? "" : "s"} for <b>{cr.sector}</b> · {STAGES.find((s) => s.value === cr.stage)?.label} · {countryName(cr.country)}
+          {cr.raise_usd ? <> · raising {fmtUsd(cr.raise_usd)}</> : null}{free.length ? <>, plus {free.length} worth a try (free)</> : null}.</p>
+        <p className="text-muted-foreground">Ranked by what they've actually funded{cr.include_known ? "" : ", less obvious names first"}. Start with the founders they backed — a warm intro beats a cold email.</p>
       </Card>
-      {run.results.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
+      {paid.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
+      {free.length > 0 && <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground pt-2">Worth a try — free</h2>}
+      {free.map((r, i) => <InvestorCard key={r.id} r={r} n={paid.length + i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
       <RaisingLikeYouTeaser sector={cr.sector} country={cr.country} />
     </div>
   );
 }
 
-function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; loading: boolean; onRetry: () => void }) {
+function trackerEntry(r: AgentResult, note?: AgentNote) {
+  const email = r.contacts.find((c) => c.email)?.email ?? r.facts?.emails?.[0] ?? undefined;
+  const d = note?.drafts;
+  return {
+    name: r.people[0]?.name || r.contacts.find((c) => c.name !== "Public email")?.name || r.name, organization: r.name, stageId: "lead",
+    website: r.website ?? undefined, email, investor_listing_id: r.id,
+    notes: [
+      `Why they fit: ${(r.evidence ?? r.reasons).join("; ")}`,
+      d ? `Draft first email — ${d.subject}\n${d.email}` : "",
+    ].filter(Boolean).join("\n\n"),
+  } as Parameters<ReturnType<typeof useInvestorCRMStore.getState>["addInvestor"]>[0];
+}
+
+function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
+  r: AgentResult; n: number; runId: string; note?: AgentNote; onNote: (p: Partial<AgentNote>) => void; loading: boolean; onRetry: () => void;
+}) {
   const { addInvestor } = useInvestorCRMStore();
   const { toast } = useToast();
   const [added, setAdded] = useState(false);
@@ -358,67 +434,106 @@ function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; l
   const others = r.portfolio.filter((p) => !p.relevant);
   const founderOf = useMemo(() => new Map(r.founders.map((f) => [f.company, f.people])), [r.founders]);
   const s = STRENGTH[r.strength];
+  const d = r.depth;
+  const evidence = r.evidence ?? r.reasons;
+  const quotes = r.facts?.quotes ?? [];
+  const publicEmails = (r.facts?.emails ?? []).filter((e) => !r.contacts.some((c) => (c.email ?? "").toLowerCase() === e));
+  const apply = r.application_url ?? r.facts?.apply_url ?? null;
+  const named = r.people.filter((p) => !r.contacts.some((c) => c.name.toLowerCase() === p.name.toLowerCase()));
+  const nobody = r.enriched && !r.contacts.length && !r.people.length;
 
   const addToCrm = async () => {
-    const email = r.contacts.find((c) => c.email)?.email ?? undefined;
     try {
-      await addInvestor({ name: r.people[0]?.name || r.contacts[0]?.name || r.name, organization: r.name, stageId: "lead", website: r.website ?? undefined, email, investor_listing_id: r.id } as Parameters<typeof addInvestor>[0]);
+      await addInvestor(trackerEntry(r, note));
       setAdded(true);
       toast({ title: `${r.name} added to your investor tracker` });
     } catch { toast({ title: "Couldn't add to your tracker", variant: "destructive" }); }
   };
 
   return (
-    <Card className="p-5 space-y-4" data-testid="agent-card">
+    <Card className="p-4 md:p-5 space-y-4" data-testid="agent-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground">#{n}</span>
             <Link to={investorHref(r.slug)} className="text-lg font-bold hover:underline">{r.name}</Link>
-            <Badge variant="outline" className={cn("text-xs", s.cls)}>{s.label} · {r.score}</Badge>
+            <Badge variant="outline" className={cn("text-xs", s.cls)}>{s.label}{r.free ? " · free" : ""}</Badge>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {d?.confirmed && <Badge variant="secondary" className="text-xs gap-1"><BadgeCheck className="h-3.5 w-3.5" /> Confirmed by the fund</Badge>}
+            {d?.specialist && <Badge variant="secondary" className="text-xs">Sector specialist</Badge>}
+            {d && !d.well_known && d.founders_here === 0 && <Badge variant="secondary" className="text-xs">Less obvious pick</Badge>}
+            {d?.well_known && <Badge variant="outline" className="text-xs">Well-known — expect a queue</Badge>}
           </div>
           <div className="text-sm text-muted-foreground">
             {TYPE_LABEL[r.type] ?? "Investor"}{r.hq ? ` · ${r.hq}` : ""}{r.ticket ? ` · Cheque ${r.ticket}` : ""}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {r.website && <Button asChild size="sm" variant="outline" className="gap-1"><a href={ensureUrl(r.website)} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" /> Website</a></Button>}
-          {r.application_url && <Button asChild size="sm" className="gap-1"><a href={ensureUrl(r.application_url)} target="_blank" rel="noreferrer">Apply / pitch</a></Button>}
-          <Button size="sm" variant="outline" className="gap-1" onClick={addToCrm} disabled={added}>{added ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} {added ? "In tracker" : "Add to tracker"}</Button>
+          {r.website && <Button asChild size="sm" variant="outline" className="gap-1 min-h-[40px]"><a href={ensureUrl(r.website)} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" /> Website</a></Button>}
+          {apply && <Button asChild size="sm" className="gap-1 min-h-[40px]"><a href={ensureUrl(apply)} target="_blank" rel="noreferrer">Apply / pitch</a></Button>}
+          <Button size="sm" variant="outline" className="gap-1 min-h-[40px]" onClick={addToCrm} disabled={added}>{added ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} {added ? "In tracker" : "Add to tracker"}</Button>
         </div>
       </div>
 
       <div>
         <h3 className="text-sm font-semibold mb-1">Why they fit you</h3>
-        <ul className="space-y-1">
-          {r.reasons.map((x) => <li key={x} className="text-sm flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />{x}</li>)}
-        </ul>
+        {evidence.length ? (
+          <ul className="space-y-1">
+            {evidence.map((x) => <li key={x} className="text-sm flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />{x}</li>)}
+          </ul>
+        ) : <p className="text-sm text-muted-foreground">No deals or portfolio on record yet — this one is based on what their profile says.</p>}
+        {!!r.stated?.length && <p className="text-xs text-muted-foreground mt-1.5">Their profile also says: {r.stated.map((x) => x.replace(/^Says it /, "")).join(" · ")}</p>}
       </div>
+
+      {quotes.length > 0 && (
+        <div className="space-y-1.5" data-testid="agent-quotes">
+          <h3 className="text-sm font-semibold flex items-center gap-1.5"><Quote className="h-4 w-4" /> In their own words</h3>
+          {quotes.map((q) => (
+            <p key={q.text} className="text-sm italic border-l-2 border-primary/50 pl-3">“{q.text}” <a href={q.source} target="_blank" rel="noreferrer" className="not-italic text-xs text-muted-foreground hover:underline">({host(q.source)})</a></p>
+          ))}
+        </div>
+      )}
+
+      {d && (d.portfolio_total > 0 || d.deals_total > 0) && (
+        <div className="space-y-1.5">
+          <h3 className="text-sm font-semibold flex items-center gap-1.5"><Target className="h-4 w-4" /> How they invest</h3>
+          <dl className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            {d.portfolio_total > 0 && <Stat label="Portfolio on record" value={`${d.portfolio_total}${d.sector_count ? ` · ${d.sector_count} in your sector` : ""}`} />}
+            {d.africa_count > 0 && <Stat label="In Africa" value={String(d.africa_count)} />}
+            {d.leads > 0 && <Stat label="Rounds led" value={String(d.leads)} />}
+            {d.typical_round && <Stat label="Typical round" value={d.typical_round} />}
+            {d.last_deal && <Stat label="Last deal" value={monthYear(d.last_deal)} />}
+          </dl>
+          {d.coinvestors.length > 0 && <p className="text-xs text-muted-foreground">Often invests alongside {d.coinvestors.join(", ")} — worth a look too.</p>}
+        </div>
+      )}
 
       <div className="grid md:grid-cols-2 gap-5">
         {/* Who to talk to */}
         <div className="space-y-2">
           <h3 className="text-sm font-semibold flex items-center gap-1.5"><Users className="h-4 w-4" /> Who to contact</h3>
           {r.contacts.map((c) => (
-            <div key={`c-${c.name}`} className="text-sm">
+            <div key={`c-${c.name}-${c.email ?? ""}`} className="text-sm break-words">
               <span className="font-medium">{c.name}</span>{c.title ? <span className="text-muted-foreground"> · {c.title}</span> : null}
               {c.email && <a href={`mailto:${c.email}`} className="ml-2 inline-flex items-center gap-1 text-primary hover:underline"><Mail className="h-3.5 w-3.5" />{c.email}</a>}
             </div>
           ))}
-          {r.people.filter((p) => !r.contacts.some((c) => c.name.toLowerCase() === p.name.toLowerCase())).map((p) => (
-            <PersonRow key={`p-${p.name}`} p={p} org={r.name} />
+          {named.map((p) => <PersonRow key={`p-${p.name}`} p={p} org={r.name} />)}
+          {publicEmails.map((e) => (
+            <div key={e} className="text-sm">Public email on their site: <a href={`mailto:${e}`} className="text-primary hover:underline">{e}</a></div>
           ))}
-          {loading && <div className="text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin inline mr-1" />Reading their website for the team…</div>}
+          {loading && <div className="text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin inline mr-1" />Reading their website for the team and what they look for…</div>}
           {!loading && r.retry && (
             <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2" data-testid="agent-retry">
               <span>We couldn't read their website just now.</span>
-              <Button size="sm" variant="outline" className="h-8" onClick={onRetry}>Try again</Button>
+              <Button size="sm" variant="outline" className="min-h-[40px]" onClick={onRetry}>Try again</Button>
             </div>
           )}
-          {!loading && r.enriched && !r.contacts.length && !r.people.length && (
+          {!loading && nobody && (
             <div className="text-xs text-muted-foreground space-y-1">
-              <p>Their website doesn't list the team.</p>
-              <a className="inline-flex items-center gap-1 text-primary hover:underline" href={linkedinSearch("partner", r.name)} target="_blank" rel="noreferrer"><Linkedin className="h-3.5 w-3.5" /> Find {r.name}'s partners on LinkedIn</a>
+              <p>No named person on their website or in our data.{apply ? " Use their pitch form." : publicEmails.length ? " Use the public email above." : ""} Or find the partners on LinkedIn:</p>
+              <a className="inline-flex items-center gap-1 text-primary hover:underline min-h-[32px]" href={linkedinSearch("partner", r.name)} target="_blank" rel="noreferrer"><Linkedin className="h-3.5 w-3.5" /> {r.name} partners on LinkedIn</a>
             </div>
           )}
         </div>
@@ -446,33 +561,148 @@ function InvestorCard({ r, n, loading, onRetry }: { r: AgentResult; n: number; l
         <div>
           <h3 className="text-sm font-semibold mb-1">Recent deals</h3>
           <ul className="text-sm space-y-0.5">
-            {r.deals.map((d, i) => (
+            {r.deals.map((dl, i) => (
               <li key={i} className="text-muted-foreground">
-                <span className="text-foreground font-medium">{d.company}</span>{d.stage ? ` · ${d.stage}` : ""}{d.amount ? ` · ${d.amount}` : ""}{d.date ? ` · ${new Date(d.date).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}
-                {d.source && <a href={d.source} target="_blank" rel="noreferrer" className="ml-1 text-primary hover:underline">source</a>}
+                <span className="text-foreground font-medium">{dl.company}</span>{dl.stage ? ` · ${dl.stage}` : ""}{dl.amount ? ` · ${dl.amount}` : ""}{dl.date ? ` · ${monthYear(dl.date)}` : ""}
+                {dl.source && <a href={dl.source} target="_blank" rel="noreferrer" className="ml-1 text-primary hover:underline">source</a>}
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      {(r.sectors.length > 0 || r.countries.length > 0 || r.stages.length > 0) && (
-        <div className="flex flex-wrap gap-1.5 text-xs">
-          {r.stages.map((x) => <Badge key={`s-${x}`} variant="outline">{x}</Badge>)}
-          {r.sectors.map((x) => <Badge key={`sec-${x}`} variant="secondary">{x}</Badge>)}
-          {r.countries.map((x) => <Badge key={`c-${x}`} variant="outline">{x.length === 2 ? countryName(x) : x.replace(/_/g, " ").toLowerCase()}</Badge>)}
+      <NextSteps r={r} runId={runId} note={note} onNote={onNote} />
+
+      <div className="text-right"><Link to={investorHref(r.slug)} className="text-sm text-primary hover:underline inline-flex items-center gap-1 min-h-[32px]"><Search className="h-3.5 w-3.5" /> Full profile</Link></div>
+    </Card>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md bg-muted/50 px-3 py-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}
+
+// ── Write the first email · prep for the meeting · what happened ───────────
+function NextSteps({ r, runId, note, onNote }: { r: AgentResult; runId: string; note?: AgentNote; onNote: (p: Partial<AgentNote>) => void }) {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState<"draft" | "prep" | "practise" | Outcome | "clear" | null>(null);
+  const [open, setOpen] = useState<"draft" | "prep" | null>(null);
+
+  const run = async <T,>(kind: "draft" | "prep", f: () => Promise<T>, done: (x: T) => void) => {
+    setBusy(kind);
+    try { done(await f()); setOpen(kind); } catch (e) { toast({ title: (e as Error).message, variant: "destructive" }); } finally { setBusy(null); }
+  };
+  const setOutcome = async (s: Outcome | null) => {
+    setBusy(s ?? "clear");
+    try {
+      const res = await investorAgent.outcome(runId, r.id, s);
+      onNote({ status: s });
+      if (s && res.tracker) toast({ title: "Your tracker is updated too" });
+      if (s === "wrong_data") toast({ title: "Thanks — we'll check this investor's details" });
+    } catch (e) { toast({ title: (e as Error).message, variant: "destructive" }); } finally { setBusy(null); }
+  };
+  const practise = async () => {
+    setBusy("practise");
+    try { await investorAgent.practise(r.id); navigate("/simulation"); } catch (e) { toast({ title: (e as Error).message, variant: "destructive" }); setBusy(null); }
+  };
+
+  return (
+    <div className="border-t pt-4 space-y-3" data-testid="agent-next">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant={open === "draft" ? "default" : "outline"} className="gap-1.5 min-h-[40px]" disabled={busy === "draft"} data-testid="agent-draft"
+          onClick={() => note?.drafts ? setOpen(open === "draft" ? null : "draft") : run("draft", () => investorAgent.draft(runId, r.id), (d) => onNote({ drafts: d }))}>
+          {busy === "draft" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileEdit className="h-4 w-4" />} {note?.drafts ? "Your first email" : "Write my first email"}
+        </Button>
+        <Button size="sm" variant={open === "prep" ? "default" : "outline"} className="gap-1.5 min-h-[40px]" disabled={busy === "prep"} data-testid="agent-prep"
+          onClick={() => note?.prep ? setOpen(open === "prep" ? null : "prep") : run("prep", () => investorAgent.prep(runId, r.id), (p) => onNote({ prep: p }))}>
+          {busy === "prep" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />} Before you pitch them
+        </Button>
+      </div>
+
+      {open === "draft" && note?.drafts && <DraftView d={note.drafts} />}
+      {open === "prep" && note?.prep && (
+        <PrepView p={note.prep} name={r.name} onPractise={practise} practising={busy === "practise"} />
+      )}
+
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted-foreground">What happened with {r.name}?</p>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Outcome">
+          {OUTCOMES.map((o) => (
+            <button key={o.value} type="button" data-testid={`agent-outcome-${o.value}`} disabled={!!busy}
+              onClick={() => setOutcome(note?.status === o.value ? null : o.value)}
+              className={cn("rounded-full border px-3 min-h-[40px] text-sm transition", note?.status === o.value ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/50")}>
+              {busy === o.value ? <Loader2 className="h-3.5 w-3.5 animate-spin inline" /> : o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const { toast } = useToast();
+  return (
+    <Button size="sm" variant="ghost" className="gap-1 min-h-[40px]" onClick={() => navigator.clipboard.writeText(text).then(() => toast({ title: "Copied" })).catch(() => toast({ title: "Couldn't copy", variant: "destructive" }))}>
+      <Copy className="h-3.5 w-3.5" /> {label}
+    </Button>
+  );
+}
+
+function DraftView({ d }: { d: Drafts }) {
+  return (
+    <div className="rounded-lg bg-muted/40 p-3 space-y-3 text-sm" data-testid="agent-draft-view">
+      <p className="text-xs text-muted-foreground">Fill in anything in [square brackets] — we never guess your numbers.</p>
+      <div>
+        <div className="flex items-center justify-between gap-2"><b>First email</b><CopyButton text={`Subject: ${d.subject}\n\n${d.email}`} /></div>
+        <p className="text-muted-foreground">Subject: {d.subject}</p>
+        <p className="whitespace-pre-wrap">{d.email}</p>
+      </div>
+      {d.intro_ask && (
+        <div>
+          <div className="flex items-center justify-between gap-2"><b>Ask a founder they backed for an intro</b><CopyButton text={d.intro_ask} /></div>
+          <p className="whitespace-pre-wrap">{d.intro_ask}</p>
         </div>
       )}
-      <div className="text-right"><Link to={investorHref(r.slug)} className="text-sm text-primary hover:underline inline-flex items-center gap-1"><Search className="h-3.5 w-3.5" /> Full profile</Link></div>
-    </Card>
+      {d.linkedin && (
+        <div>
+          <div className="flex items-center justify-between gap-2"><b>LinkedIn note</b><CopyButton text={d.linkedin} /></div>
+          <p className="whitespace-pre-wrap">{d.linkedin}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PrepView({ p, name, onPractise, practising }: { p: Prep; name: string; onPractise: () => void; practising: boolean }) {
+  return (
+    <div className="rounded-lg bg-muted/40 p-3 space-y-3 text-sm" data-testid="agent-prep-view">
+      <div>
+        <b>{name} will likely ask</b>
+        <ol className="list-decimal pl-5 mt-1 space-y-1">{p.questions.map((q) => <li key={q}>{q}</li>)}</ol>
+      </div>
+      {p.angle && <p><b>Lead with:</b> {p.angle}</p>}
+      {p.avoid && <p><b>Avoid:</b> {p.avoid}</p>}
+      {!!p.gaps.length && <p><b>Gaps they'll spot</b> (from your Founder DNA): {p.gaps.join(" · ")}</p>}
+      {!!p.warnings.length && <ul className="list-disc pl-5 text-amber-700 dark:text-amber-300">{p.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+      <Button size="sm" className="gap-1.5 min-h-[40px]" onClick={onPractise} disabled={practising} data-testid="agent-practise">
+        {practising ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />} Practise this meeting in the Simulator
+      </Button>
+    </div>
   );
 }
 
 function PersonRow({ p, org, indent }: { p: AgentResult["people"][number]; org: string; indent?: boolean }) {
   return (
-    <div className={cn("text-sm flex flex-wrap items-center gap-x-2", indent && "pl-3 text-[13px]")}>
+    <div className={cn("text-sm flex flex-wrap items-center gap-x-2", indent && "pl-3")}>
       <span className="font-medium">{p.name}</span>{p.role && <span className="text-muted-foreground">· {p.role}</span>}
-      <a href={p.linkedin ?? linkedinSearch(p.name, org)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline text-xs">
+      <a href={p.linkedin ?? linkedinSearch(p.name, org)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline text-xs min-h-[32px]">
         <Linkedin className="h-3.5 w-3.5" />{p.linkedin ? "LinkedIn" : "Find on LinkedIn"}
       </a>
       <a href={p.source} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline" title="Where we found this name">({host(p.source)})</a>

@@ -34,6 +34,8 @@ export interface Brief {
   past_gaps?: string[]; past_weak_dims?: string[];
   /** From their latest Founder DNA: the questions investors will ask them. */
   dna_questions?: string[];
+  /** The investor they're preparing for (Investor Agent prep, "Practise in the Simulator"). */
+  target_investor?: { name: string; questions: string[]; angle?: string };
 }
 export interface DimState { asked: number; clarifies: number; quality: number[]; facts: string[]; status: "open" | "active" | "covered" | "gap" }
 export interface Coach { heard: string; strong_answer: string[]; better_answer: string }
@@ -309,6 +311,7 @@ export function briefBlock(b: Brief, mode: "read" | "cold"): string {
     b.deck_summary && `From their deck: ${b.deck_summary}`,
     b.deck_concerns?.length && `Weak spots in the deck: ${b.deck_concerns.slice(0, 3).join("; ")}`,
     b.dna_questions?.length && `Questions they should be ready for (from their Founder DNA; ask at least one in your own words when it fits): ${b.dna_questions.slice(0, 3).join(" | ")}`,
+    b.target_investor && `They are preparing to pitch ${b.target_investor.name}. That investor is likely to ask (ask two of these in your own words when they fit): ${b.target_investor.questions.slice(0, 5).join(" | ")}`,
   ].filter(Boolean) as string[];
   if (!lines.length) return "You know nothing about this company yet.";
   return mode === "read"

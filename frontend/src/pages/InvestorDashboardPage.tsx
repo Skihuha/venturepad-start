@@ -1,7 +1,7 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Clock, CheckCircle, Pencil, Loader2, Globe2, Users, Inbox, BarChart3, XCircle, Network } from "@/components/icons";
+import { Landmark, Clock, CheckCircle, Pencil, Loader2, Network } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,8 @@ import { apiClient } from "@/lib/api-client";
 import { SECTORS, STAGES, COUNTRIES, GEOGRAPHY_OPTIONS, TagSelect } from "./AuthPage";
 import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
 import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
+import { DealFlowCard, FundCard, LookingForYou, SentRequests } from "@/components/investor/InvestorPanels";
+import { dealflow } from "@/lib/investor-dealflow";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 type InvestorProfile = {
@@ -57,6 +59,7 @@ export default function InvestorDashboardPage() {
   });
 
   const verified = !!profile?.verified || appStatus?.status === "approved";
+  const { data: ov } = useQuery({ queryKey: ["investor-overview"], queryFn: dealflow.overview, enabled: verified, retry: false });
   const pending = !verified && appStatus?.status === "pending";
   const rejected = !verified && appStatus?.status === "rejected";
 
@@ -66,7 +69,7 @@ export default function InvestorDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-sans text-2xl lg:text-3xl font-bold flex items-center gap-2">
-            <Landmark className="h-6 w-6 text-primary shrink-0" /> Investor Command Center
+            <Landmark className="h-6 w-6 text-primary shrink-0" /> Your deal flow
           </h1>
           <p className="text-muted-foreground mt-1 truncate">
             {isLoading ? "Loading…" : profile?.firm_name
@@ -119,21 +122,16 @@ export default function InvestorDashboardPage() {
         )}
       </Card>
 
+      {ov && <LookingForYou ov={ov} />}
+      <DealFlowCard verified={verified} />
+      {ov && <SentRequests ov={ov} />}
+      {ov && <FundCard ov={ov} />}
+
       {/* Market signals for investors: momentum, co-investors, round sizes, opted-in founder counts */}
       <section className="space-y-3">
         <h2 className="font-semibold">Your market this week</h2>
         <MarketSignalsByRole />
       </section>
-
-      {/* What's coming, stated honestly */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <StatusCard icon={Users} title="Deal flow"
-          text="Founders ranked against your thesis, with the reasons for each match. Being built now." badge="In progress" />
-        <StatusCard icon={Inbox} title="Watchlist & intro requests"
-          text="Save founders, request intros (free, 20 a week), and get their contacts and data room when they accept." badge="Next" />
-        <StatusCard icon={Globe2} title="Your fund profile"
-          text="Claim your fund in the investor directory founders use, and see your 12-month activity as they see it." badge="Planned" />
-      </div>
 
       {editing && <EditThesisDialog profile={profile} onClose={() => setEditing(false)} />}
     </div>
@@ -155,21 +153,6 @@ function ThesisField({ label, values }: { label: string; values?: string[] }) {
         <p className="text-muted-foreground">Not set</p>
       )}
     </div>
-  );
-}
-
-function StatusCard({ icon: Icon, title, text, badge, action }: {
-  icon: ComponentType<{ className?: string }>; title: string; text: string; badge?: string; action?: ReactNode;
-}) {
-  return (
-    <Card className="p-5 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold text-sm flex items-center gap-2"><Icon className="h-4 w-4 text-primary" /> {title}</h3>
-        {badge && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{badge}</span>}
-      </div>
-      <p className="text-sm text-muted-foreground">{text}</p>
-      {action}
-    </Card>
   );
 }
 

@@ -72,7 +72,7 @@ async function welcomes(admin: SupabaseClient, t: Tally) {
 }
 
 // ── In-app notices that also go out by email ─────────────────────────────────
-const NOTICE_CATEGORY: Record<string, Category> = { advisor: "advisor", application: "account", score: "score" };
+const NOTICE_CATEGORY: Record<string, Category> = { advisor: "advisor", application: "account", score: "score", intro: "account" };
 async function notices(admin: SupabaseClient, t: Tally) {
   const { data } = await admin.from("notifications").select("id, user_id, type, title, message, link, entity_id, entity_type")
     .eq("email_sent", false).in("type", Object.keys(NOTICE_CATEGORY)).gte("created_at", iso(-2 * DAY))
@@ -85,7 +85,7 @@ async function notices(admin: SupabaseClient, t: Tally) {
     if (!claimed?.length) continue;
     const to = await emailFor(admin, n.user_id);
     if (!to) continue;
-    let email = noticeEmail(names.get(n.user_id) ?? "there", n, n.type === "advisor" ? "Open the request" : n.type === "score" ? "See what moved it" : "Open VenturePrep");
+    let email = noticeEmail(names.get(n.user_id) ?? "there", n, n.type === "advisor" || n.type === "intro" ? "Open the request" : n.type === "score" ? "See what moved it" : "Open VenturePrep");
     if (n.type === "application" && n.entity_type === "role_application" && n.entity_id) {
       const { data: app } = await admin.from("role_applications").select("kind, status, review_note").eq("id", n.entity_id).maybeSingle();
       if (app && (app.kind === "advisor" || app.kind === "investor") && (app.status === "approved" || app.status === "rejected")) {

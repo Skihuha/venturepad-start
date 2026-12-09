@@ -68,6 +68,8 @@ export interface SimMemory {
   focus: string[];
   /** From the latest Founder DNA: the questions investors will ask this founder. */
   dna_questions?: string[];
+  /** Investor Agent: the investor they're preparing for, and what that investor will likely ask. */
+  target_investor?: { name: string; questions: string[]; angle?: string };
   weak_areas: string[];
   arcs: Record<SimStage, string[]>;
 }

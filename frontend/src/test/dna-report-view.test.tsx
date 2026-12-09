@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DnaReportView } from "@/components/dna/DnaReportView";
 import { FOUNDER_TYPES, type DnaReport } from "@/lib/founder-dna";
 
@@ -34,7 +35,7 @@ const report: DnaReport = {
 
 describe("Founder DNA report v3", () => {
   it("shows the checklist score, raise verdict, calls, questions, plan tools, Vault save, and no removed parts", () => {
-    render(<MemoryRouter><DnaReportView report={report} onRetake={() => {}} /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DnaReportView report={report} onRetake={() => {}} /></MemoryRouter></QueryClientProvider>);
     expect(screen.getByText("Ready for your stage")).toBeTruthy();
     expect(screen.getByTestId("dna-check-problem").textContent).toContain("Mama Wanjiku");
     expect(screen.getByTestId("dna-check-customer").textContent).toContain("partly");
