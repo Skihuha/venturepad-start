@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { loadFounderPath, raiseTips } from "@/lib/founder-path";
 import { loadBilling, packageSummary } from "@/lib/billing";
 import { BuySheet } from "@/components/billing/BuySheet";
+import { InstallPrompt } from "@/components/layout/InstallPrompt";
 
 function ScoreLine({ points }: { points: { score: number; at: string }[] }) {
   if (points.length < 2) return null;
@@ -189,6 +190,8 @@ export function HomeTop({ readiness }: { readiness: any }) {
           </Link>
         </div>
       </div>
+
+      <InstallPrompt />
 
       <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)}
         onPaid={() => { qc.invalidateQueries({ queryKey: ["billing"] }); setBuyOpen(false); }} />

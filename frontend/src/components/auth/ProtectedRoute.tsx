@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/layout/PageSkeleton";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/stores/auth-store";
 interface ProtectedRouteProps {
@@ -11,7 +12,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   const location = useLocation();
 
   // Wait until App.tsx has finished resolving the Supabase session
-  if (isLoading) return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading secure area...</div>;
+  if (isLoading) return <PageSkeleton />;
 
   // Not logged in → go to login, remembering where they tried to go
   if (!isAuthenticated) {
@@ -27,7 +28,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   // longer instead of acting on a role that might flip once /auth/me lands.
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {
     if (!roleConfirmed) {
-      return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading secure area...</div>;
+      return <PageSkeleton />;
     }
     const fallback =
       user.role === "admin"    ? "/admin/dashboard" :

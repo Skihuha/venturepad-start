@@ -1,0 +1,15 @@
+{
+  "name": "VenturePrep",
+  "short_name": "VenturePrep",
+  "description": "Get investor-ready: Founder DNA, Deck Doctor, the Investor Simulator, investors and funding calls for African founders.",
+  "start_url": "/dashboard?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0F1419",
+  "theme_color": "#0F1419",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

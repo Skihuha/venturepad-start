@@ -1,0 +1,164 @@
+// ── Admin: funnel, tool feedback, excluded accounts ──────────────────────────
+// Reads admin_funnel() (team and excluded accounts left out), tool_feedback and
+// analytics_excluded. Admins only (RLS + the RPC check the role too).
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, ThumbsUp, ThumbsDown, Trash2 } from "@/components/icons";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
+
+const STEPS: { event: string; label: string }[] = [
+  { event: "home_visit", label: "Visited the homepage" },
+  { event: "sample_viewed", label: "Saw a tool sample" },
+  { event: "dna_started", label: "Started Founder DNA" },
+  { event: "dna_done", label: "Finished Founder DNA" },
+  { event: "signup_step", label: "Started sign-up" },
+  { event: "signup_done", label: "Finished sign-up" },
+  { event: "welcome_need", label: "Picked a need on the welcome screen" },
+  { event: "tool_open", label: "Opened a tool" },
+  { event: "paywall_seen", label: "Saw a price" },
+  { event: "checkout_started", label: "Started paying" },
+  { event: "paid", label: "Paid" },
+];
+const PERIODS = [7, 30, 90];
+
+type Row = { event: string; people: number; total: number };
+
+export default function AdminFunnelPage() {
+  const qc = useQueryClient();
+  const [days, setDays] = useState(30);
+  const [newId, setNewId] = useState("");
+  const [note, setNote] = useState("");
+
+  const funnel = useQuery({
+    queryKey: ["admin-funnel", days],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_funnel" as never, { _since: new Date(Date.now() - days * 86_400_000).toISOString() } as never);
+      if (error) throw error;
+      return (data ?? []) as Row[];
+    },
+  });
+  const feedback = useQuery({
+    queryKey: ["admin-tool-feedback"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("tool_feedback" as never).select("tool, useful, comment, created_at").order("created_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      return (data ?? []) as { tool: string; useful: boolean; comment: string | null; created_at: string }[];
+    },
+  });
+  const excluded = useQuery({
+    queryKey: ["admin-excluded"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("analytics_excluded" as never).select("user_id, note, created_at").order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as { user_id: string; note: string | null; created_at: string }[];
+    },
+  });
+
+  const byEvent = new Map((funnel.data ?? []).map((r) => [r.event, r]));
+  const top = Math.max(1, ...STEPS.map((s) => Number(byEvent.get(s.event)?.people ?? 0)));
+  const perTool = new Map<string, { yes: number; no: number }>();
+  for (const f of feedback.data ?? []) {
+    const t = perTool.get(f.tool) ?? { yes: 0, no: 0 };
+    if (f.useful) t.yes++; else t.no++;
+    perTool.set(f.tool, t);
+  }
+
+  const addExcluded = async () => {
+    const id = newId.trim();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    await supabase.from("analytics_excluded" as never).insert({ user_id: id, note: note.trim() || null } as never);
+    setNewId(""); setNote("");
+    qc.invalidateQueries({ queryKey: ["admin-excluded"] });
+    qc.invalidateQueries({ queryKey: ["admin-funnel"] });
+  };
+  const removeExcluded = async (id: string) => {
+    await supabase.from("analytics_excluded" as never).delete().eq("user_id", id);
+    qc.invalidateQueries({ queryKey: ["admin-excluded"] });
+    qc.invalidateQueries({ queryKey: ["admin-funnel"] });
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-6 pb-24 space-y-6">
+      <div>
+        <h1 className="text-2xl font-black tracking-tight">Funnel</h1>
+        <p className="text-sm text-muted-foreground">People (signed-in users, or browser sessions before sign-in) who reached each step. Admins and excluded accounts are left out.</p>
+      </div>
+
+      <div className="flex gap-2" role="group" aria-label="Period">
+        {PERIODS.map((d) => (
+          <Button key={d} size="sm" variant={d === days ? "default" : "outline"} className="h-10" onClick={() => setDays(d)}>Last {d} days</Button>
+        ))}
+      </div>
+
+      <Card className="p-4 sm:p-5" data-testid="admin-funnel">
+        {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? (
+          <p className="text-sm text-destructive">Couldn't load the funnel: {(funnel.error as Error).message}</p>
+        ) : (
+          <ol className="space-y-2.5">
+            {STEPS.map((s, i) => {
+              const n = Number(byEvent.get(s.event)?.people ?? 0);
+              const prev = i > 0 ? Number(byEvent.get(STEPS[i - 1].event)?.people ?? 0) : 0;
+              return (
+                <li key={s.event}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span>{s.label}</span>
+                    <span className="tabular-nums font-bold">{n}{i > 0 && prev > 0 ? <span className="font-normal text-muted-foreground text-xs"> · {Math.round((n / prev) * 100)}% of previous</span> : null}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-border mt-1"><div className="h-full rounded-full bg-accent" style={{ width: `${(n / top) * 100}%` }} /></div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Card>
+
+      <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-feedback">
+        <h2 className="font-bold">Was this useful? (last 200 answers)</h2>
+        {feedback.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : !feedback.data?.length ? (
+          <p className="text-sm text-muted-foreground">No answers yet.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {[...perTool.entries()].map(([tool, t]) => (
+                <span key={tool} className="text-xs rounded-full border border-border px-2.5 py-1">
+                  {tool}: <ThumbsUp className="h-3 w-3 inline" /> {t.yes} · <ThumbsDown className="h-3 w-3 inline" /> {t.no}
+                </span>
+              ))}
+            </div>
+            <ul className="divide-y divide-border">
+              {feedback.data.filter((f) => f.comment).slice(0, 30).map((f, i) => (
+                <li key={i} className="py-2 text-sm">
+                  <span className={cn("font-bold", f.useful ? "text-green-600" : "text-destructive")}>{f.useful ? "Useful" : "Not useful"}</span>
+                  <span className="text-muted-foreground"> · {f.tool} · {new Date(f.created_at).toLocaleDateString()}</span>
+                  <p>{f.comment}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+
+      <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-excluded">
+        <h2 className="font-bold">Accounts left out of the numbers</h2>
+        <p className="text-sm text-muted-foreground">Admins are always left out. Add test or team accounts by user ID.</p>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input value={newId} onChange={(e) => setNewId(e.target.value)} placeholder="User ID" className="h-11" />
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (e.g. test account)" className="h-11" />
+          <Button className="h-11" onClick={addExcluded} disabled={!/^[0-9a-f-]{36}$/i.test(newId.trim())}>Add</Button>
+        </div>
+        <ul className="divide-y divide-border">
+          {(excluded.data ?? []).map((e) => (
+            <li key={e.user_id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0"><span className="font-mono text-xs break-all">{e.user_id}</span>{e.note ? <span className="text-muted-foreground"> · {e.note}</span> : null}</span>
+              <Button size="icon" variant="ghost" className="h-10 w-10" aria-label="Remove" onClick={() => removeExcluded(e.user_id)}><Trash2 className="h-4 w-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}

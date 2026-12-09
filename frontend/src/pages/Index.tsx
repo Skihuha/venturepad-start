@@ -11,6 +11,7 @@ import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import { trackPerSession } from "@/lib/funnel";
 import { HUMAN_LINK } from "@/lib/contact";
 import { allowanceList, type Unit } from "@/lib/billing";
 import { useTheme, THEME_LABELS } from "@/lib/theme";
@@ -118,6 +119,8 @@ export default function Index() {
     && window.matchMedia?.("(min-width: 768px)").matches
     && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     && !(navigator as any).connection?.saveData);
+
+  useEffect(() => { trackPerSession("home", "home_visit"); }, []);
 
   useEffect(() => {
     const on = () => { setScrolled(window.scrollY > 12); setPastHero(window.scrollY > 640); };

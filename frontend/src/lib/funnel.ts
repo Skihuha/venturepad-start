@@ -23,7 +23,7 @@ export type FunnelEvent =
   | "signup_step" | "signup_done" | "login_done"
   | "welcome_need" | "dna_started" | "dna_done"
   | "tool_open" | "paywall_seen" | "checkout_started" | "paid"
-  | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt";
+  | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt" | "home_visit";
 
 export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
   const token = getSessionToken();
@@ -38,6 +38,16 @@ export function trackOnce(key: string, event: FunnelEvent, props: Record<string,
     const k = `vp-ev:${key}`;
     if (localStorage.getItem(k)) return;
     localStorage.setItem(k, "1");
+  } catch { /* storage blocked: still record */ }
+  trackEvent(event, props);
+}
+
+/** Once per browser session (a tab's lifetime), e.g. a homepage visit. */
+export function trackPerSession(key: string, event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
+  try {
+    const k = `vp-sev:${key}`;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, "1");
   } catch { /* storage blocked: still record */ }
   trackEvent(event, props);
 }

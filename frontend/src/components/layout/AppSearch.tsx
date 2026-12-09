@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Search } from "@/components/icons";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { TOOLS } from "@/lib/tools";
+import { trackEvent } from "@/lib/funnel";
 
 const PAGES: { label: string; href: string; keywords?: string }[] = [
   { label: "Home", href: "/dashboard", keywords: "dashboard score next step" },
@@ -31,7 +32,7 @@ export function AppSearch({ founder }: { founder: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const go = (href: string) => { setOpen(false); navigate(href); };
+  const go = (href: string) => { setOpen(false); trackEvent("search_used", { to: href }); navigate(href); };
 
   return (
     <>

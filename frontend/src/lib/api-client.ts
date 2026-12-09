@@ -1,3 +1,4 @@
+import { humanDetail, isNetworkError, NETWORK_MESSAGE } from "@/lib/human-error";
 import { matchCloudRoute } from "@/lib/cloud-routes";
 // ============================================
 // VenturePrep Centralized API Client
@@ -68,9 +69,12 @@ class ApiClient {
       try {
         return (await cloud()) as T;
       } catch (err: any) {
-        if (err && typeof err === "object" && "status_code" in err) throw err;
+        if (err && typeof err === "object" && "status_code" in err) {
+          throw { ...err, detail: humanDetail((err as ApiError).detail, Number((err as ApiError).status_code) || 500) };
+        }
         console.error(`[cloud] ${method} ${path} failed`, err);
-        throw { detail: err?.message || "Something went wrong loading this data. Please try again.", status_code: 500 };
+        if (isNetworkError(err)) throw { detail: NETWORK_MESSAGE, status_code: 0 };
+        throw { detail: humanDetail(err?.message, 500), status_code: 500 };
       }
     }
 
@@ -116,7 +120,7 @@ class ApiClient {
           detail: `Request failed with status ${response.status}`,
           status_code: response.status,
         }));
-        throw error;
+        throw { ...error, detail: humanDetail(error.detail, response.status), status_code: error.status_code ?? response.status };
       }
 
       if (response.status === 204) {
@@ -129,8 +133,9 @@ class ApiClient {
       // the raw "signal is aborted" browser error.
       if (err?.name === "AbortError" || err?.message?.includes("signal")) {
         const timeoutSec = Math.round((options?.timeoutMs ?? DEFAULT_TIMEOUT_MS) / 1000);
-        throw { detail: `The server took too long to respond (>${timeoutSec}s). Please try again.`, status_code: 408 };
+        throw { detail: `This is taking too long (over ${timeoutSec} seconds). Check your connection and try again.`, status_code: 408 };
       }
+      if (isNetworkError(err)) throw { detail: NETWORK_MESSAGE, status_code: 0 };
       throw err;
     } finally {
       clearTimeout(timer);

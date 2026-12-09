@@ -10,5 +10,7 @@ rerouteAuthCallback();
 rerouteDeepLink();
 // Long-open tabs move to a new release on their next navigation (lib/app-version.ts).
 watchForNewVersion();
+// Keep Chrome's "install app" offer for Home's "Add to home screen" card (components/layout/InstallPrompt.tsx).
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); (window as unknown as { __vpInstall?: Event }).__vpInstall = e; });
 
 createRoot(document.getElementById("root")!).render(<App />);

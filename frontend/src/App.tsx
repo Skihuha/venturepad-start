@@ -1,3 +1,5 @@
+import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { PageSkeleton } from "@/components/layout/PageSkeleton";
 import { cloudMe } from "@/lib/cloud-me";
 import { lazy, Suspense, useRef } from "react";
 import { reloadIfStale } from "@/lib/app-version";
@@ -53,6 +55,7 @@ const SkillsPage  = lazy(() => import("./pages/SkillsPage"));
 const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
 const DealRoomPage = lazy(() => import("./pages/DealRoomPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
+const AdminFunnelPage = lazy(() => import("./pages/AdminFunnelPage"));
 const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
 const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflowPage"));
 const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
@@ -126,7 +129,7 @@ export const queryClient = new QueryClient({
 function Agent0LayoutRoute() {
   const user = useAuthStore((s) => s.user);
   const content = (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
+    <Suspense fallback={<PageSkeleton full />}>
       <FounderDnaPage />
     </Suspense>
   );
@@ -143,7 +146,7 @@ function RedirectToCompanyProfile() {
 
 function AppRoutes() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading secure area...</div>}>
+    <Suspense fallback={<PageSkeleton full />}>
       <Routes>
         <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["founder"]}><DashboardPage /></ProtectedRoute>} />
         <Route path="/deck" element={<ProtectedRoute allowedRoles={["founder"]}><DeckDoctorPage /></ProtectedRoute>} />
@@ -189,6 +192,7 @@ function AppRoutes() {
         <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><DealRoomPage /></ProtectedRoute>} />
         <Route path="/guide"   element={<Navigate to="/tools" replace />} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
+        <Route path="/admin/funnel" element={<ProtectedRoute allowedRoles={["admin"]}><AdminFunnelPage /></ProtectedRoute>} />
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />
         <Route path="/admin/simulator" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSimulatorPage /></ProtectedRoute>} />
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
@@ -395,6 +399,7 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <OfflineBanner />
         <Toaster />
         <Sonner />
         <BrowserRouter>
@@ -402,23 +407,23 @@ const App = () => {
           <Routes>
             {/* Public routes — no layout */}
             <Route path="/" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <HomeOrDataroom />
               </Suspense>
             } />
             <Route path="/tools" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <ToolPreviewPage />
               </Suspense>
             } />
             <Route path="/tools/:slug" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <ToolPreviewPage />
               </Suspense>
             } />
             <Route path="/this-week" element={
               <PublicLayout>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Suspense fallback={<PageSkeleton full />}>
                   <ThisWeekPage />
                 </Suspense>
               </PublicLayout>
@@ -431,17 +436,17 @@ const App = () => {
               </PublicLayout>
             } />
             <Route path="/products" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <ProductsPage />
               </Suspense>
             } />
             <Route path="/login" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <AuthPage />
               </Suspense>
             } />
             <Route path="/auth" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <AuthPage />
               </Suspense>
             } />
@@ -468,35 +473,35 @@ const App = () => {
             } />
             <Route path="/terms" element={
               <PublicLayout>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Suspense fallback={<PageSkeleton full />}>
                   <TermsPage />
                 </Suspense>
               </PublicLayout>
             } />
             <Route path="/privacy" element={
               <PublicLayout>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Suspense fallback={<PageSkeleton full />}>
                   <PrivacyPage />
                 </Suspense>
               </PublicLayout>
             } />
             <Route path="/complete-profile" element={
               <ProtectedRoute allowedRoles={["founder"]}>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Suspense fallback={<PageSkeleton full />}>
                   <CompleteProfilePage />
                 </Suspense>
               </ProtectedRoute>
             } />
             <Route path="/complete-advisor-application" element={
               <ProtectedRoute allowedRoles={["advisor"]}>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Suspense fallback={<PageSkeleton full />}>
                   <CompleteAdvisorApplicationPage />
                 </Suspense>
               </ProtectedRoute>
             } />
             <Route path="/complete-investor-application" element={
               <ProtectedRoute allowedRoles={["investor"]}>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <Suspense fallback={<PageSkeleton full />}>
                   <CompleteInvestorApplicationPage />
                 </Suspense>
               </ProtectedRoute>
@@ -505,12 +510,12 @@ const App = () => {
             {/* Investor view of a shared deck / data room: public, and no app chrome
                 (investors must never see the founder's navigation, chat or account menu). */}
             <Route path="/dataroom/:token" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <DataRoomViewPage />
               </Suspense>
             } />
             <Route path="/dataroom-privacy" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+              <Suspense fallback={<PageSkeleton full />}>
                 <DataRoomPrivacyPage />
               </Suspense>
             } />
