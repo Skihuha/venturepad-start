@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/api-client";
 import { SECTORS, STAGES, COUNTRIES, GEOGRAPHY_OPTIONS, TagSelect } from "./AuthPage";
+import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
+import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 type InvestorProfile = {
@@ -92,28 +94,7 @@ export default function InvestorDashboardPage() {
         </div>
       </div>
 
-      {pending && (
-        <Card className="p-5 border-brand-500/30 bg-brand-500/5 flex items-start gap-3">
-          <Clock className="h-5 w-5 text-brand-600 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold text-sm">Your application is under review</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              An admin is checking your firm. You'll get an email once it's decided. You can already refine your thesis.
-            </p>
-          </div>
-        </Card>
-      )}
-      {rejected && (
-        <Card className="p-5 border-destructive/30 bg-destructive/5 flex items-start gap-3">
-          <XCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold text-sm">Your application wasn't approved</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {appStatus?.rejection_reason || "Reply to the decision email if you think this is a mistake."}
-            </p>
-          </div>
-        </Card>
-      )}
+      <ApplicationStatusCard kind="investor" verified={verified} />
 
       {/* Thesis */}
       <Card className="p-5 space-y-4">
@@ -138,14 +119,18 @@ export default function InvestorDashboardPage() {
         )}
       </Card>
 
+      {/* Market signals for investors: momentum, co-investors, round sizes, opted-in founder counts */}
+      <section className="space-y-3">
+        <h2 className="font-semibold">Your market this week</h2>
+        <MarketSignalsByRole />
+      </section>
+
       {/* What's coming, stated honestly */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <StatusCard icon={Users} title="Deal flow"
           text="Founders ranked against your thesis, with the reasons for each match. Being built now." badge="In progress" />
         <StatusCard icon={Inbox} title="Watchlist & intro requests"
           text="Save founders, request intros (free, 20 a week), and get their contacts and data room when they accept." badge="Next" />
-        <StatusCard icon={BarChart3} title="Market pulse"
-          text="Deals and active co-investors in your sectors and countries over the last 12 months." badge="Planned" />
         <StatusCard icon={Globe2} title="Your fund profile"
           text="Claim your fund in the investor directory founders use, and see your 12-month activity as they see it." badge="Planned" />
       </div>

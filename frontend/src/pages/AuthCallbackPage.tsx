@@ -15,6 +15,7 @@ import { cloudMe } from "@/lib/cloud-me";
  * No exchangeCodeForSession() needed — that's PKCE only.
  */
 import { useEffect, useState } from "react";
+import { takeReturnTo } from "@/lib/return-to";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
@@ -62,7 +63,7 @@ export default function AuthCallbackPage() {
         navigate("/admin/dashboard", { replace: true });
       } else if (role === "advisor") {
         if (applicationSubmitted) {
-          navigate("/advisor/dashboard", { replace: true });
+          navigate("/advisor/panel", { replace: true });
           return;
         }
         try {
@@ -74,7 +75,7 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it.
         }
-        navigate("/advisor/dashboard", { replace: true });
+        navigate("/advisor/panel", { replace: true });
       } else if (role === "investor") {
         if (applicationSubmitted) {
           navigate("/investor/dashboard", { replace: true });
@@ -102,14 +103,14 @@ export default function AuthCallbackPage() {
         }
         try {
           const profile = await apiClient.get<any>("/personalization/profile", undefined, undefined, 3000);
-          if (!profile.startup_name || !profile.sector || !profile.country) {
+          if (!profile.startup_name || !profile.sector || !profile.stage || !profile.business_model) {
             navigate("/complete-profile", { replace: true });
             return;
           }
         } catch {
           // If the check itself fails, don't block sign-in on it
         }
-        navigate("/dashboard", { replace: true });
+        navigate(takeReturnTo() || "/dashboard", { replace: true });
       }
     };
 

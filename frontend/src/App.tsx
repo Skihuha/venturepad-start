@@ -96,6 +96,11 @@ const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
+// Advisors have one home (the panel); founders keep their advisor-requests page here.
+function AdvisorHomeSwitch() {
+  const role = useAuthStore((st) => st.user?.role);
+  return role === "advisor" ? <Navigate to="/advisor/panel" replace /> : <AdvisorDashboardPage />;
+}
 const CompleteProfilePage = lazy(() => import("./pages/CompleteProfilePage"));
 const CompleteAdvisorApplicationPage = lazy(() => import("./pages/CompleteAdvisorApplicationPage"));
 const CompleteInvestorApplicationPage = lazy(() => import("./pages/CompleteInvestorApplicationPage"));
@@ -171,7 +176,7 @@ function AppRoutes() {
             so that page stays pure market data. */}
         <Route path="/opportunities" element={<ProtectedRoute allowedRoles={["founder"]}><OpportunitiesPage /></ProtectedRoute>} />
         {/* Advisor marketplace — founders browse experts */}
-        <Route path="/advisor/dashboard" element={<ProtectedRoute allowedRoles={["advisor", "founder"]}><AdvisorDashboardPage /></ProtectedRoute>} />
+        <Route path="/advisor/dashboard" element={<ProtectedRoute allowedRoles={["advisor", "founder"]}><AdvisorHomeSwitch /></ProtectedRoute>} />
         <Route path="/investor/dashboard" element={<ProtectedRoute allowedRoles={["investor"]}><InvestorDashboardPage /></ProtectedRoute>} />
         {/* Founder-side advisor discovery */}
         <Route path="/advisors" element={<ProtectedRoute allowedRoles={["founder"]}><AdvisorsPage /></ProtectedRoute>} />

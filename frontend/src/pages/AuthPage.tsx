@@ -1,7 +1,9 @@
 import { cloudMe } from "@/lib/cloud-me";
 import { pythonApiBase } from "@/lib/backend-config";
-import { useState } from "react";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
+import { rememberReturnTo, takeReturnTo } from "@/lib/return-to";
+import { EmbeddedBrowserScreen } from "@/components/onboarding/EmbeddedBrowserScreen";
 import { supabase } from "@/lib/supabase";
 import { signInWithGoogle } from "@/lib/google-auth";
 import { authCallbackUrl } from "@/lib/auth-redirect";
@@ -99,10 +101,21 @@ export default function AuthPage() {
   const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "1");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
+  const inAppBrowser = isEmbeddedBrowser();
+  const [dismissedInApp, setDismissedInApp] = useState(false);
   const [advisorPending, setAdvisorPending] = useState(false); // show post-signup pending screen
   const [investorResult, setInvestorResult] = useState<null | { autoVerified: boolean }>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
+
+  // Remember where a signed-out visitor was heading (ProtectedRoute's state.from,
+  // or ?next=) so sign-in — including the Google redirect — returns them there.
+  useEffect(() => {
+    const from = (location.state as any)?.from;
+    const path = from ? `${from.pathname || ""}${from.search || ""}` : searchParams.get("next");
+    if (path) rememberReturnTo(path);
+  }, [location.state, searchParams]);
 
   // ── Shared signup data ─────────────────────────────────────────────────────
   const [data, setData] = useState({
@@ -345,9 +358,11 @@ export default function AuthPage() {
     }
 
     const fromAgent0 = searchParams.get("from") === "agent0";
+    const returnTo = takeReturnTo();
 
-    if (role === "admin") navigate("/admin/dashboard");
-    else if (role === "advisor") navigate("/advisor/dashboard");
+    if (returnTo && role !== "admin") navigate(returnTo);
+    else if (role === "admin") navigate("/admin/dashboard");
+    else if (role === "advisor") navigate("/advisor/panel");
     else if (role === "investor") navigate("/investor/dashboard");
     else if (fromAgent0) navigate("/agent0");
     else navigate("/dashboard");
@@ -540,8 +555,9 @@ export default function AuthPage() {
 
         <Card className="p-4 sm:p-8 shadow-none rounded-2xl sm:rounded-3xl bg-card border border-border">
 
-          {/* ══ LOGIN ══════════════════════════════════════════════════════════ */}
-          {!isSignUp ? (
+          {inAppBrowser && !dismissedInApp ? (
+            <EmbeddedBrowserScreen onContinue={() => setDismissedInApp(true)} />
+          ) : !isSignUp ? (
             <>
               <div className="text-center mb-8">
                 <h1 className="text-2xl font-extrabold tracking-tight">

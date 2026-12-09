@@ -31,7 +31,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     }
     const fallback =
       user.role === "admin"    ? "/admin/dashboard" :
-      user.role === "advisor"  ? "/advisor/dashboard" :
+      user.role === "advisor"  ? "/advisor/panel" :
       user.role === "investor" ? "/investor/dashboard" :
       "/dashboard";
     return <Navigate to={fallback} replace />;

@@ -35,7 +35,7 @@ export default function CompleteAdvisorApplicationPage() {
       .then((status) => {
         if (status.status && status.status !== "not_applied") {
           // Already applied (e.g. returning user) — nothing to do here.
-          navigate("/advisor/dashboard", { replace: true });
+          navigate("/advisor/panel", { replace: true });
           return;
         }
         setChecking(false);
@@ -70,7 +70,7 @@ export default function CompleteAdvisorApplicationPage() {
         geography,
         why_join: whyJoin || undefined,
       });
-      navigate("/advisor/dashboard", { replace: true });
+      navigate("/advisor/panel", { replace: true });
     } catch (err: any) {
       toast({ title: "Couldn't submit application", description: "Please try again.", variant: "destructive" });
     } finally {

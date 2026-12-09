@@ -160,7 +160,7 @@ export default function AdvisorApplyPage() {
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           Your application was approved. Head to your dashboard to manage requests.
         </p>
-        <Button size="lg" onClick={() => navigate("/advisor/dashboard")} className="gap-2">
+        <Button size="lg" onClick={() => navigate("/advisor/panel")} className="gap-2">
           <ArrowRight className="h-4 w-4" /> Go to Advisor Dashboard
         </Button>
       </div>

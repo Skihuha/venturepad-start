@@ -9,6 +9,7 @@ import { apiClient } from "@/lib/api-client";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { TagSelect } from "./AuthPage";
+import { takeReturnTo } from "@/lib/return-to";
 import {
   SECTORS, STAGES, COUNTRIES, SUB_VERTICALS, BUSINESS_MODELS,
   CUSTOMER_SEGMENTS, REVENUE_RANGES, FUNDING_RANGES,
@@ -110,7 +111,7 @@ export default function CompleteProfilePage() {
         impact_mission: impactMission,
         operating_countries: operatingCountries,
       });
-      navigate("/dashboard", { replace: true });
+      navigate(takeReturnTo() || "/dashboard", { replace: true });
     } catch (err: any) {
       toast({ title: "Couldn't save", description: err?.detail || err?.message, variant: "destructive" });
     } finally {

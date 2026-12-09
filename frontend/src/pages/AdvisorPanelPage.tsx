@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
+import { AdvisorSetupChecklist } from "@/components/onboarding/AdvisorSetupChecklist";
 import { Progress } from "@/components/ui/progress";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
@@ -815,6 +817,9 @@ export default function AdvisorPanelPage() {
           </Button>
         </div>
       </div>
+
+      <ApplicationStatusCard kind="advisor" />
+      <AdvisorSetupChecklist advisor={advisor} onOpenTab={setActiveTab} />
 
       {/* Avg Rating */}
       {advisor?.avg_rating > 0 && (
