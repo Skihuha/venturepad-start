@@ -8,10 +8,12 @@ import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/api-client";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
+import { TagSelect } from "./AuthPage";
 import {
   SECTORS, STAGES, COUNTRIES, SUB_VERTICALS, BUSINESS_MODELS,
-  CUSTOMER_SEGMENTS, REVENUE_RANGES, FUNDING_RANGES, TagSelect,
-} from "./AuthPage";
+  CUSTOMER_SEGMENTS, REVENUE_RANGES, FUNDING_RANGES,
+} from "@/lib/signup-options";
+import { founderProfileMissing, founderDetailsMissing } from "@/lib/signup-validation";
 
 const FOUNDER_TYPES = [
   { value: "for_profit", label: "For-Profit Startup", icon: TrendingUp },
@@ -31,28 +33,54 @@ export default function CompleteProfilePage() {
   const [saving, setSaving] = useState(false);
 
   const [fullName, setFullName] = useState("");
-  const [founderType, setFounderType] = useState("for_profit");
+  const [founderType, setFounderType] = useState("");
   const [startupName, setStartupName] = useState("");
-  const [country, setCountry] = useState("Nigeria");
-  const [sector, setSector] = useState("Fintech");
-  const [stage, setStage] = useState("mvp");
+  const [country, setCountry] = useState("");
+  const [sector, setSector] = useState("");
+  const [stage, setStage] = useState("");
   const [subVertical, setSubVertical] = useState("");
   const [businessModel, setBusinessModel] = useState("");
   const [customerSegment, setCustomerSegment] = useState("");
   const [revenueRange, setRevenueRange] = useState("");
   const [fundingRange, setFundingRange] = useState("");
   const [fundingTarget, setFundingTarget] = useState("");
+  const [impactMission, setImpactMission] = useState("");
   const [operatingCountries, setOperatingCountries] = useState<string[]>([]);
+  const isNonProfit = founderType === "non_profit" || founderType === "social_enterprise" || founderType === "cooperative";
+  // Every field except the country ones is required (the data feeds the investor graph).
+  const missing = [
+    ...founderProfileMissing({ full_name: fullName, founder_type: founderType, startup_name: startupName, sector, stage, impact_mission: impactMission, funding_target: fundingTarget }),
+    ...founderDetailsMissing({ sector, sub_vertical: subVertical, business_model: businessModel, target_customer_segment: customerSegment, monthly_revenue_range: revenueRange, funding_raised_range: fundingRange }),
+  ];
 
   useEffect(() => {
     apiClient.get<any>("/personalization/profile")
       .then((profile) => {
-        if (profile.startup_name && profile.sector && profile.country) {
+        const p = {
+          full_name: profile.full_name || "", founder_type: profile.founder_type || "", startup_name: profile.startup_name || "",
+          sector: profile.sector || "", stage: profile.stage || "", impact_mission: profile.impact_mission || "",
+          funding_target: profile.funding_target || "", sub_vertical: profile.sub_vertical || "",
+          business_model: profile.business_model || "", target_customer_segment: profile.target_customer_segment || "",
+          monthly_revenue_range: profile.monthly_revenue_range || "", funding_raised_range: profile.funding_raised_range || "",
+        };
+        if (founderProfileMissing(p).length === 0 && founderDetailsMissing(p).length === 0) {
           // Already complete (e.g. returning Google user) — nothing to do here.
           navigate("/dashboard", { replace: true });
           return;
         }
         if (profile.full_name && profile.full_name !== "Founder") setFullName(profile.full_name);
+        if (p.founder_type) setFounderType(p.founder_type);
+        if (p.startup_name) setStartupName(p.startup_name);
+        if (profile.country) setCountry(profile.country);
+        if (p.sector) setSector(p.sector);
+        if (p.stage) setStage(p.stage);
+        if (p.sub_vertical) setSubVertical(p.sub_vertical);
+        if (p.business_model) setBusinessModel(p.business_model);
+        if (p.target_customer_segment) setCustomerSegment(p.target_customer_segment);
+        if (p.monthly_revenue_range) setRevenueRange(p.monthly_revenue_range);
+        if (p.funding_raised_range) setFundingRange(p.funding_raised_range);
+        if (p.funding_target) setFundingTarget(p.funding_target);
+        if (p.impact_mission) setImpactMission(p.impact_mission);
         setChecking(false);
       })
       .catch(() => setChecking(false));
@@ -60,8 +88,8 @@ export default function CompleteProfilePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !startupName.trim()) {
-      toast({ title: "A couple fields still needed", description: "Full name and startup name are required.", variant: "destructive" });
+    if (missing.length) {
+      toast({ title: "A few details still needed", description: missing.join(", "), variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -79,6 +107,7 @@ export default function CompleteProfilePage() {
         monthly_revenue_range: revenueRange,
         funding_raised_range: fundingRange,
         funding_target: fundingTarget,
+        impact_mission: impactMission,
         operating_countries: operatingCountries,
       });
       navigate("/dashboard", { replace: true });
@@ -116,7 +145,7 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation Type</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation Type *</label>
               <div className="grid grid-cols-2 gap-2">
                 {FOUNDER_TYPES.map((t) => (
                   <button
@@ -136,16 +165,17 @@ export default function CompleteProfilePage() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {founderType === "for_profit" ? "Startup Name *" : "Organisation Name *"}
+                {isNonProfit ? "Organisation Name *" : "Startup Name *"}
               </label>
               <Input placeholder="e.g. Paystack" value={startupName} onChange={(e) => setStartupName(e.target.value)} required
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Country / Region *</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Country / Region (optional)</label>
               <select value={country} onChange={(e) => setCountry(e.target.value)}
                 className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                <option value="">Select country (optional)</option>
                 {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
@@ -153,8 +183,9 @@ export default function CompleteProfilePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sector *</label>
-                <select value={sector} onChange={(e) => setSector(e.target.value)}
+                <select value={sector} onChange={(e) => { setSector(e.target.value); setSubVertical(""); }}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                  <option value="">Select sector</option>
                   {SECTORS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
@@ -162,6 +193,7 @@ export default function CompleteProfilePage() {
                 <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stage *</label>
                 <select value={stage} onChange={(e) => setStage(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+                  <option value="">Select stage</option>
                   {STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
               </div>
@@ -169,10 +201,10 @@ export default function CompleteProfilePage() {
 
             {!!SUB_VERTICALS[sector]?.length && (
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sector} Specialisation (optional)</label>
+                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sector} Specialisation *</label>
                 <select value={subVertical} onChange={(e) => setSubVertical(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
-                  <option value="">Select one (optional)</option>
+                  <option value="">Select one</option>
                   {SUB_VERTICALS[sector].map((sv) => <option key={sv} value={sv}>{sv}</option>)}
                 </select>
               </div>
@@ -180,18 +212,18 @@ export default function CompleteProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Business Model (optional)</label>
+                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Business Model *</label>
                 <select value={businessModel} onChange={(e) => setBusinessModel(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
-                  <option value="">Select (optional)</option>
+                  <option value="">Select</option>
                   {BUSINESS_MODELS.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Customer (optional)</label>
+                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Customer *</label>
                 <select value={customerSegment} onChange={(e) => setCustomerSegment(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
-                  <option value="">Select (optional)</option>
+                  <option value="">Select</option>
                   {CUSTOMER_SEGMENTS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
@@ -199,30 +231,39 @@ export default function CompleteProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Monthly Revenue (optional)</label>
+                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Monthly Revenue *</label>
                 <select value={revenueRange} onChange={(e) => setRevenueRange(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
-                  <option value="">Select (optional)</option>
+                  <option value="">Select</option>
                   {REVENUE_RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Raised (optional)</label>
+                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Raised *</label>
                 <select value={fundingRange} onChange={(e) => setFundingRange(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
-                  <option value="">Select (optional)</option>
+                  <option value="">Select</option>
                   {FUNDING_RANGES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
                 </select>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Target (optional)</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{isNonProfit ? "Funding Target *" : "Raise Target *"}</label>
               <Input placeholder="e.g. $750K seed round" value={fundingTarget} onChange={(e) => setFundingTarget(e.target.value)}
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
+            {isNonProfit && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Impact Mission *</label>
+                <Input placeholder="e.g. Climate adaptation for smallholder farmers" value={impactMission} onChange={(e) => setImpactMission(e.target.value)}
+                  className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
+              </div>
+            )}
+
             <TagSelect
+              optional
               label="Also operating in (optional)"
               options={COUNTRIES.filter((c) => c !== country)}
               selected={operatingCountries}
@@ -234,6 +275,9 @@ export default function CompleteProfilePage() {
               {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               Finish Setup <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
+            {missing.length > 0 && (
+              <p className="text-xs text-muted-foreground text-center">Still needed: {missing.join(", ")}</p>
+            )}
           </form>
         </Card>
       </div>
