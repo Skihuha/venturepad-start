@@ -1,0 +1,138 @@
+// ── Founder path: what's done, what's next, where you left off ───────────────
+// Reads the founder's own rows (RLS keeps them private) to build Home's
+// "Your path to investor-ready" checklist, the next step, "Continue where you
+// left off", score history and saved funding deadlines.
+import { supabase } from "@/lib/supabase";
+import { loadDraft } from "@/lib/founder-dna";
+
+export type PathKey = "dna" | "deck" | "sim" | "investors" | "dataroom" | "outreach";
+
+export interface PathStep {
+  key: PathKey;
+  label: string;
+  why: string;
+  href: string;
+  cta: string;
+  done: boolean;
+}
+
+export interface ContinueItem { label: string; detail: string; href: string }
+
+export interface FounderPath {
+  steps: PathStep[];
+  next: PathStep | null;
+  doneCount: number;
+  continueItems: ContinueItem[];
+  history: { score: number; at: string }[];
+  deadlines: { id: string; title: string; deadline: string | null; href: string }[];
+  followUps: { id: string; name: string; due: string }[];
+}
+
+type Counts = Record<PathKey, number>;
+
+/** Pure: the ordered checklist from counts. The first undone step is "next". */
+export function buildPath(c: Counts): { steps: PathStep[]; next: PathStep | null; doneCount: number } {
+  const steps: PathStep[] = [
+    { key: "dna", label: "Know where you stand", why: "Founder DNA: free, about 6 minutes. Every other tool uses it.", href: "/agent0", cta: "Start Founder DNA", done: c.dna > 0 },
+    { key: "deck", label: "Fix your deck", why: "Deck Doctor reads every slide the way an investor does.", href: "/deck/review", cta: "Open Deck Doctor", done: c.deck > 0 },
+    { key: "sim", label: "Practise the hard questions", why: "The Simulator pushes on your numbers before a real investor does.", href: "/simulation", cta: "Open the Simulator", done: c.sim > 0 },
+    { key: "investors", label: "Find investors who fit", why: "The Investor Agent shortlists funds for your sector, stage and country.", href: "/investor-agent", cta: "Open the Investor Agent", done: c.investors > 0 },
+    { key: "dataroom", label: "Share a data room", why: "Put your documents in the Vault and share one link with investors.", href: "/project", cta: "Open the Founder Vault", done: c.dataroom > 0 },
+    { key: "outreach", label: "Track your outreach", why: "Keep every investor conversation and follow-up in one place.", href: "/crm", cta: "Open the investor tracker", done: c.outreach > 0 },
+  ];
+  const next = steps.find((s) => !s.done) ?? null;
+  return { steps, next, doneCount: steps.filter((s) => s.done).length };
+}
+
+async function count(table: string, column: string, value: string): Promise<number> {
+  const { count: n, error } = await supabase.from(table as never).select("id", { count: "exact", head: true }).eq(column, value);
+  return error ? 0 : n ?? 0;
+}
+
+const ago = (iso: string) => {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+};
+
+export async function loadFounderPath(): Promise<FounderPath | null> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const uid = user.id;
+
+  const [dnaRes, deckRes, simRes, invRes, shareRes, profRes, histRes, savedRes] = await Promise.all([
+    supabase.from("agent0_sessions" as never).select("id, created_at, agent0_reports(archetype)").eq("user_id", uid).order("created_at", { ascending: false }).limit(10),
+    supabase.from("deck_reviews" as never).select("id, title, created_at").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1),
+    supabase.from("simulation_sessions" as never).select("id, status, created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(1),
+    count("investor_agent_runs", "user_id", uid),
+    count("dataroom_shares", "user_id", uid),
+    supabase.from("founder_profiles").select("id").eq("user_id", uid).maybeSingle(),
+    supabase.from("readiness_history" as never).select("score, created_at").eq("user_id", uid).order("created_at", { ascending: true }).limit(60),
+    supabase.from("saved_opportunities" as never).select("opportunity_id, opportunities(id, title, deadline, application_url, source_url)").eq("user_id", uid).limit(20),
+  ]);
+
+  const founderId = (profRes.data as { id: string } | null)?.id;
+  let outreach = 0;
+  let followUps: FounderPath["followUps"] = [];
+  if (founderId) {
+    outreach = await count("crm_investor_entries", "founder_id", founderId);
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: fu } = await supabase.from("crm_investor_entries" as never)
+      .select("id, name, organization, next_follow_up").eq("founder_id", founderId)
+      .not("next_follow_up", "is", null).lte("next_follow_up", today).order("next_follow_up").limit(5);
+    followUps = ((fu ?? []) as any[]).map((r) => ({ id: r.id, name: r.organization || r.name || "Investor", due: r.next_follow_up }));
+  }
+
+  const dna = ((dnaRes.data ?? []) as any[]).filter((s) => {
+    const r = Array.isArray(s.agent0_reports) ? s.agent0_reports[0] : s.agent0_reports;
+    return r?.archetype && !/^(Generating|Processing)/.test(r.archetype);
+  });
+  const deck = (deckRes.data ?? []) as any[];
+  const sim = (simRes.data ?? []) as any[];
+  const { steps, next, doneCount } = buildPath({
+    dna: dna.length, deck: deck.length, sim: sim.length, investors: invRes, dataroom: shareRes, outreach,
+  });
+
+  const continueItems: ContinueItem[] = [];
+  const draft = loadDraft();
+  if (draft.step > 0) continueItems.push({ label: "Finish your Founder DNA", detail: `${draft.step} questions answered`, href: "/agent0" });
+  if (deck[0]) continueItems.push({ label: `Deck review: ${deck[0].title || "your deck"}`, detail: `Reviewed ${ago(deck[0].created_at)}`, href: `/deck/review?id=${deck[0].id}` });
+  if (sim[0]) continueItems.push({ label: "Your last Simulator meeting", detail: `${sim[0].status === "completed" ? "Finished" : "Started"} ${ago(sim[0].created_at)}`, href: "/simulation" });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const deadlines = ((savedRes.data ?? []) as any[])
+    .map((r) => r.opportunities)
+    .filter((o) => o && (!o.deadline || o.deadline >= today))
+    .sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"))
+    .slice(0, 4)
+    .map((o) => ({ id: o.id, title: o.title, deadline: o.deadline, href: o.application_url || o.source_url || "/opportunities" }));
+
+  return {
+    steps, next, doneCount, continueItems,
+    history: ((histRes.data ?? []) as any[]).map((h) => ({ score: Number(h.score), at: h.created_at })),
+    deadlines, followUps,
+  };
+}
+
+// ── Readiness score: what would raise it ──────────────────────────────────────
+// Same weights as cloud-routes' /dashboard/readiness (DNA 30, deck 35, sim 35).
+const PILLARS = [
+  { key: "dna", label: "Founder DNA", max: 30, start: "Take Founder DNA", improve: "Retake Founder DNA after you've worked on its advice", href: "/agent0" },
+  { key: "deck", label: "Deck Doctor", max: 35, start: "Get your deck reviewed", improve: "Upload a new version of your deck", href: "/deck/review" },
+  { key: "simulator", label: "Investor Simulator", max: 35, start: "Finish a practice meeting", improve: "Do another practice meeting", href: "/simulation" },
+] as const;
+
+export interface RaiseTip { label: string; points: number; href: string }
+
+/** Pure: the biggest gains first, from readiness.dimensions (0–100 each). */
+export function raiseTips(dims: Record<string, number | undefined> | null | undefined): RaiseTip[] {
+  const out: RaiseTip[] = [];
+  for (const p of PILLARS) {
+    const v = dims?.[p.key];
+    if (v == null) out.push({ label: p.start, points: p.max, href: p.href });
+    else {
+      const gap = Math.round(p.max * (100 - Math.max(0, Math.min(100, v))) / 10) / 10;
+      if (gap >= 1) out.push({ label: p.improve, points: gap, href: p.href });
+    }
+  }
+  return out.sort((a, b) => b.points - a.points);
+}

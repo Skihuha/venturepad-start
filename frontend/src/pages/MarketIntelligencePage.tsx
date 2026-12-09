@@ -142,7 +142,7 @@ export default function MarketIntelligencePage() {
       {/* ── Page header ──────────────────────────────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Market Intelligence</h1>
+          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Market</h1>
           <p className="text-muted-foreground mt-1">
             Market signals, reports and recent deals across African startup funding
           </p>

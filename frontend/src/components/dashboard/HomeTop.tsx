@@ -1,0 +1,197 @@
+// ── Home, top half ────────────────────────────────────────────────────────────
+// Four blocks, in the order a founder needs them on a phone:
+//   1. Your next step (first unfinished step of the path)
+//   2. Readiness score + what would raise it + history line
+//   3. Your path to investor-ready (checklist) + continue where you left off
+//   4. Package (top up in place) + saved deadlines + follow-ups + your market
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package } from "@/components/icons";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { loadFounderPath, raiseTips } from "@/lib/founder-path";
+import { loadBilling, packageSummary } from "@/lib/billing";
+import { BuySheet } from "@/components/billing/BuySheet";
+
+function ScoreLine({ points }: { points: { score: number; at: string }[] }) {
+  if (points.length < 2) return null;
+  const w = 220, h = 44;
+  const xs = points.map((_, i) => (i / (points.length - 1)) * w);
+  const ys = points.map((p) => h - 4 - (Math.max(0, Math.min(100, p.score)) / 100) * (h - 8));
+  const d = xs.map((x, i) => `${i ? "L" : "M"}${x.toFixed(1)},${ys[i].toFixed(1)}`).join(" ");
+  const first = points[0], last = points[points.length - 1];
+  const delta = Math.round(last.score - first.score);
+  return (
+    <div className="mt-3">
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-11" role="img"
+        aria-label={`Readiness score went from ${Math.round(first.score)} to ${Math.round(last.score)}`}>
+        <path d={d} fill="none" stroke="currentColor" strokeWidth={2} className="text-accent" />
+        <circle cx={xs[xs.length - 1]} cy={ys[ys.length - 1]} r={3.5} className="fill-accent" />
+      </svg>
+      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+        <History className="h-3.5 w-3.5" />
+        {delta === 0 ? "No change" : `${delta > 0 ? "Up" : "Down"} ${Math.abs(delta)} points`} since {new Date(first.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+      </p>
+    </div>
+  );
+}
+
+const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const daysTo = (d: string) => Math.ceil((new Date(d + "T23:59:59").getTime() - Date.now()) / 86_400_000);
+
+export function HomeTop({ readiness }: { readiness: any }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [buyOpen, setBuyOpen] = useState(false);
+  const { data: path, isLoading } = useQuery({ queryKey: ["founder-path"], queryFn: loadFounderPath, staleTime: 30_000 });
+  const { data: billing } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, retry: false });
+
+  const score = Math.round(readiness?.overall ?? 0);
+  const tips = raiseTips(readiness?.dimensions).slice(0, 3);
+  const label = score >= 75 ? "Investor ready" : score >= 50 ? "Getting there" : score > 0 ? "Early" : "Not measured yet";
+  const pkg = billing ? packageSummary(billing) : null;
+  const next = path?.next;
+
+  return (
+    <div className="space-y-4 sm:space-y-5" data-testid="home-top">
+      {/* 1 ── Your next step */}
+      <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">Your next step</p>
+          {isLoading ? <div className="h-6 w-48 rounded bg-muted animate-pulse mt-1" /> : next ? (
+            <>
+              <p className="text-base sm:text-lg font-bold mt-0.5">{next.label}</p>
+              <p className="text-sm text-muted-foreground">{next.why}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-base sm:text-lg font-bold mt-0.5">You've done every step. Keep it fresh.</p>
+              <p className="text-sm text-muted-foreground">Check your follow-ups and new funding calls each week.</p>
+            </>
+          )}
+        </div>
+        {!isLoading && (
+          <Button className="h-11 gap-1.5 shrink-0 w-full sm:w-auto" onClick={() => navigate(next?.href ?? "/opportunities")}>
+            {next?.cta ?? "See funding calls"} <ArrowRight className="h-4 w-4" />
+          </Button>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        {/* 2 ── Readiness score */}
+        <Card className="p-4 sm:p-5 lg:col-span-4" data-testid="readiness-score">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Readiness score</p>
+          <div className="flex items-baseline gap-2 mt-1">
+            <span className="text-5xl font-black tracking-tight tabular-nums">{score > 0 ? score : "—"}</span>
+            <span className="text-sm text-muted-foreground">/ 100 · {label}</span>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">Built from Founder DNA, Deck Doctor and the Investor Simulator.</p>
+          <ScoreLine points={path?.history ?? []} />
+          {tips.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-border space-y-1">
+              <p className="text-xs font-bold">What would raise it</p>
+              {tips.map((t) => (
+                <Link key={t.label} to={t.href} className="flex items-center justify-between gap-3 min-h-10 text-sm hover:text-accent">
+                  <span>{t.label}</span>
+                  <span className="text-accent font-bold tabular-nums shrink-0">+{t.points}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* 3 ── Path checklist + continue */}
+        <Card className="p-4 sm:p-5 lg:col-span-5" data-testid="founder-path">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your path to investor-ready</p>
+            {path && <span className="text-xs font-bold tabular-nums">{path.doneCount} of {path.steps.length}</span>}
+          </div>
+          {path && (
+            <div className="h-1.5 rounded-full bg-border mt-2">
+              <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(path.doneCount / path.steps.length) * 100}%` }} />
+            </div>
+          )}
+          <ol className="mt-2">
+            {(path?.steps ?? []).map((s) => (
+              <li key={s.key}>
+                <Link to={s.href} className={cn("flex items-center gap-2.5 min-h-11 text-sm rounded-md px-1 hover:bg-secondary/50", next?.key === s.key && "font-bold")}>
+                  {s.done
+                    ? <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 shrink-0" />
+                    : <Circle className="h-4 w-4 text-muted-foreground shrink-0" />}
+                  <span className={cn("flex-1", s.done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{s.label}</span>
+                  {next?.key === s.key && <span className="text-xs text-accent shrink-0">Next</span>}
+                </Link>
+              </li>
+            ))}
+          </ol>
+          {!!path?.continueItems.length && (
+            <div className="mt-3 pt-3 border-t border-border">
+              <p className="text-xs font-bold mb-1">Continue where you left off</p>
+              {path.continueItems.map((c) => (
+                <Link key={c.href + c.label} to={c.href} className="flex items-center justify-between gap-3 min-h-11 text-sm hover:text-accent">
+                  <span className="min-w-0"><span className="block truncate">{c.label}</span><span className="block text-xs text-muted-foreground">{c.detail}</span></span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* 4 ── Package, deadlines, follow-ups, market */}
+        <div className="lg:col-span-3 space-y-4">
+          <Card className="p-4" data-testid="dashboard-package">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Package className="h-3.5 w-3.5" /> Your package</p>
+            <p className="text-sm font-bold mt-1">{pkg?.long ?? "…"}</p>
+            <div className="flex gap-2 mt-3">
+              <Button size="sm" className="h-10 flex-1" onClick={() => setBuyOpen(true)}>{pkg?.active ? "Top up" : "Get access"}</Button>
+              <Button size="sm" variant="outline" className="h-10" onClick={() => navigate("/credits")}>Details</Button>
+            </div>
+          </Card>
+
+          <Card className="p-4" data-testid="home-deadlines">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Saved funding deadlines</p>
+            {path?.deadlines.length ? path.deadlines.map((d) => (
+              <a key={d.id} href={d.href} target={d.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer"
+                className="flex items-center justify-between gap-2 min-h-10 text-sm hover:text-accent">
+                <span className="truncate">{d.title}</span>
+                <span className={cn("text-xs shrink-0 tabular-nums", d.deadline && daysTo(d.deadline) <= 7 ? "text-destructive font-bold" : "text-muted-foreground")}>
+                  {d.deadline ? fmtDate(d.deadline) : "Rolling"}
+                </span>
+              </a>
+            )) : (
+              <p className="text-sm text-muted-foreground mt-1">
+                Save a funding call and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
+                <Link to="/opportunities" className="text-accent font-bold">Find funding calls</Link>
+              </p>
+            )}
+          </Card>
+
+          {!!path?.followUps.length && (
+            <Card className="p-4" data-testid="home-followups">
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Bell className="h-3.5 w-3.5" /> Follow up today</p>
+              {path.followUps.map((f) => (
+                <Link key={f.id} to="/crm" className="flex items-center justify-between gap-2 min-h-10 text-sm hover:text-accent">
+                  <span className="truncate">{f.name}</span>
+                  <span className="text-xs text-muted-foreground shrink-0">{fmtDate(f.due)}</span>
+                </Link>
+              ))}
+            </Card>
+          )}
+
+          <Link to="/market-intelligence" className="block">
+            <Card className="p-4 hover:border-accent/40 transition-colors">
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Compass className="h-3.5 w-3.5" /> This week in your market</p>
+              <p className="text-sm mt-1">Who's raising in your sector, how much, and from whom.</p>
+              <span className="text-sm text-accent font-bold inline-flex items-center gap-1 mt-1">See your market <ArrowRight className="h-3.5 w-3.5" /></span>
+            </Card>
+          </Link>
+        </div>
+      </div>
+
+      <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)}
+        onPaid={() => { qc.invalidateQueries({ queryKey: ["billing"] }); setBuyOpen(false); }} />
+    </div>
+  );
+}

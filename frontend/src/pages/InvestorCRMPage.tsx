@@ -23,6 +23,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { csvToInvestors } from "@/lib/crm-csv";
 
 // ── Outreach templates ─────────────────────────────────────────────────────
 const OUTREACH_TEMPLATES = [
@@ -140,10 +141,25 @@ export default function InvestorCRMPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { 
-    stages, investors, moveInvestor, removeInvestor, updateInvestor, addStage, loaded, loadFromAPI,
+    stages, investors, moveInvestor, removeInvestor, updateInvestor, addStage, loaded, loadFromAPI, addInvestor,
     icp, loadICP, saveICP, triggerMatch, triggerVerify 
   } = useInvestorCRMStore();
   const [view, setView] = useState<"board" | "list">("board");
+  const [importing, setImporting] = useState(false);
+  const importCsv = async (file: File) => {
+    const { rows, skipped } = csvToInvestors(await file.text(), stages.map((s) => s.id));
+    if (!rows.length) {
+      toast({ variant: "destructive", title: "Nothing to import", description: "We couldn't find a name or fund column. Use headings like Name, Fund, Email, Stage." });
+      return;
+    }
+    setImporting(true);
+    let added = 0;
+    for (const r of rows) {
+      try { await addInvestor(r); added++; } catch { /* keep going */ }
+    }
+    setImporting(false);
+    toast({ title: `Added ${added} investor${added === 1 ? "" : "s"}`, description: skipped ? `${skipped} line${skipped === 1 ? "" : "s"} skipped (no name or fund, or over 200).` : undefined });
+  };
   const [selectedInvestor, setSelectedInvestor] = useState<CRMInvestor | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showUpdateWriter, setShowUpdateWriter] = useState(false);
@@ -292,7 +308,7 @@ export default function InvestorCRMPage() {
             <div className="p-2.5 rounded-[8px] bg-primary/10 text-primary">
               <Layout className="h-6 w-6" />
             </div>
-            <h1 className="font-sans text-4xl font-black tracking-tight">Investor CRM</h1>
+            <h1 className="font-sans text-4xl font-black tracking-tight">Investor tracker</h1>
           </div>
           <p className="text-muted-foreground max-w-lg">
             Track every investor relationship from first contact to closed round. All data persists across sessions.
@@ -329,6 +345,10 @@ export default function InvestorCRMPage() {
           <Button onClick={() => navigate("/investors")} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 text-xs font-bold">
             <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Discover
           </Button>
+          <label className={cn("inline-flex items-center gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 border-border text-xs font-bold cursor-pointer hover:bg-secondary/50", importing && "opacity-60 pointer-events-none")} data-testid="crm-import">
+            {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4 rotate-180" />} Import CSV
+            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importCsv(f); }} />
+          </label>
           <Button onClick={() => setShowAddInvestor(true)} className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3.5 sm:px-5 rounded-[8px] shadow-none shadow-primary/20 text-xs font-bold">
             <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add Investor
           </Button>
@@ -527,10 +547,15 @@ export default function InvestorCRMPage() {
       {view === "list" && (
         <div className="space-y-2">
           {investors.length === 0 && (
-            <div className="py-20 text-center text-muted-foreground">
-              <Users className="h-10 w-10 mx-auto mb-4 opacity-20" />
-              <p className="font-bold">No investors in your pipeline yet.</p>
-              <p className="text-sm mt-1">Click "Add Investor" or browse Global Discovery.</p>
+            <div className="py-12 px-4 max-w-md mx-auto text-center" data-testid="crm-empty">
+              <Users className="h-10 w-10 mx-auto mb-3 text-muted-foreground/40" />
+              <p className="font-bold">Track every investor you talk to</p>
+              <p className="text-sm text-muted-foreground mt-1">Each one moves from lead to term sheet. Set a follow-up date and Home reminds you when it's due.</p>
+              <div className="grid gap-2 mt-5 text-left">
+                <Button variant="outline" className="h-11 justify-start" onClick={() => navigate("/investor-agent")}><Target className="h-4 w-4 mr-2" /> Find investors who fit, then add them</Button>
+                <Button variant="outline" className="h-11 justify-start" onClick={() => setShowAddInvestor(true)}><Plus className="h-4 w-4 mr-2" /> Add one yourself</Button>
+                <p className="text-xs text-muted-foreground">Already have a spreadsheet? Use <b>Import CSV</b> at the top (Name, Fund, Email, Stage).</p>
+              </div>
             </div>
           )}
           {stages.map(stage => {
@@ -645,6 +670,21 @@ export default function InvestorCRMPage() {
                       </Button>
                     </div>
                     <p className="text-muted-foreground font-medium">{selectedInvestor.organization}</p>
+                    <label className="mt-3 flex items-center gap-2 text-sm">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-muted-foreground">Follow up on</span>
+                      <input
+                        type="date"
+                        value={selectedInvestor.nextFollowUp ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value || undefined;
+                          setSelectedInvestor({ ...selectedInvestor, nextFollowUp: v });
+                          updateInvestor(selectedInvestor.id, { nextFollowUp: v ?? (null as unknown as undefined) });
+                        }}
+                        className="h-10 px-2 rounded-[8px] border border-border bg-background text-sm"
+                        data-testid="crm-follow-up"
+                      />
+                    </label>
                   </div>
                   <div className="flex flex-col items-end gap-2 shrink-0">
                     <div className="flex gap-1">

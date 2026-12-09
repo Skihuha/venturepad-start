@@ -30,11 +30,11 @@ const HIDDEN_ON = [/^\/auth\/callback/, /^\/login/, /^\/auth$/];
 
 // ── SECTION: Page context & prompt chips ─────────────────────────────────────
 function pageLabel(pathname: string): string {
-  if (pathname.includes("/agent0")) return "Agent 0 — Founder DNA";
+  if (pathname.includes("/agent0")) return "Founder DNA";
   if (pathname.includes("/deck")) return "Deck Master";
   if (pathname.includes("/simulation")) return "Investor Simulation";
-  if (pathname.includes("/market-intelligence")) return "Market Intelligence";
-  if (pathname.includes("/opportunities")) return "Opportunities";
+  if (pathname.includes("/market-intelligence")) return "Market";
+  if (pathname.includes("/opportunities")) return "Funding calls";
   if (pathname.includes("/project")) return "Founder Vault";
   if (pathname.includes("/dashboard")) return "Dashboard";
   if (pathname.includes("/toolbox")) return "Toolbox";

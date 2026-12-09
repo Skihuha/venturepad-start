@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { FeaturePicker, countSelectedFeatures } from "@/components/onboarding/FeaturePicker";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
+import { HomeTop } from "@/components/dashboard/HomeTop";
 
 /* ─── helpers ──────────────────────────────────────────────────────────── */
 function ScoreBar({ value, max = 100, color = "bg-primary" }: { value: number; max?: number; color?: string }) {
@@ -86,6 +87,7 @@ export default function DashboardPage() {
 
   // Accelerator Portal Dropdown states
   const [portalOpen, setPortalOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const portalRef = React.useRef<HTMLDivElement>(null);
 
   // Feature picker -- first-login selection is now a mandatory gate in
@@ -232,7 +234,7 @@ export default function DashboardPage() {
             onClick={openFeaturesPicker}
             data-tour="add-features-button"
           >
-            <ListChecks className="h-3.5 w-3.5" /> Add Features
+            <ListChecks className="h-3.5 w-3.5" /> Customise menu
           </Button>
 
           {/* Accelerator Portal Dropdown Selector — only for founders in a cohort */}
@@ -284,7 +286,7 @@ export default function DashboardPage() {
                     <div className="space-y-1.5">
                       <p className="text-xs font-black text-foreground">Accelerator Portal</p>
                       <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        Redeem a cryptographic invite token from your incubator manager to link your cohort and share credits.
+                        Got an invite code from your accelerator? Join with it to see your cohort and its sessions.
                       </p>
                     </div>
 
@@ -294,7 +296,7 @@ export default function DashboardPage() {
                       onClick={() => { setPortalOpen(false); navigate("/portal"); }}
                       className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[8px] bg-primary text-white hover:bg-primary/95 text-xs font-black transition-all shadow-md group"
                     >
-                      <span>Join Portal Onboarding</span>
+                      <span>Join with an invite code</span>
                       <ArrowRight className="h-4 w-4 text-white transition-transform group-hover:translate-x-0.5" />
                     </button>
                   </>
@@ -305,52 +307,23 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ── Next step ─────────────────────────────────────────────────────── */}
-      <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Your next step</p>
-          <p className="text-base sm:text-lg font-bold mt-0.5">{nextStep.title}</p>
-          <p className="text-sm text-muted-foreground">{nextStep.body}</p>
-        </div>
-        <Button className="h-11 gap-1.5 shrink-0 w-full sm:w-auto" onClick={() => navigate(nextStep.href)}>
-          {nextStep.cta} <ArrowRight className="h-4 w-4" />
-        </Button>
-      </Card>
+      {/* ── Next step, readiness score, path, package (Home's four blocks) ── */}
+      <HomeTop readiness={readiness} />
 
-      {/* ── Top metric strip ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
-        {[
-          { label: "Readiness Index",  val: score > 0 ? Math.round(score) : "—", sub: scoreLabel,        col: scoreColor,        action: () => navigate("/agent0") },
-          { label: "Reports Completed",val: reports.length,                        sub: "DNA assessments", col: "text-foreground",  action: () => navigate("/agent0") },
-          { label: "Active Workspaces",val: activeJobs.length,                     sub: "Advisor sessions",col: "text-foreground",  action: () => navigate("/advisors") },
-        ].map(card => (
-          <Card
-            key={card.label}
-            onClick={card.action}
-            className="p-3.5 sm:p-5 cursor-pointer hover:border-accent/30 hover:shadow-none transition-all group"
-          >
-            <p className={cn("text-2xl sm:text-3xl font-black tracking-tight mb-1", card.col)}>{card.val}</p>
-            <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">{card.label}</p>
-            <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{card.sub}</p>
-          </Card>
-        ))}
-
-        {/* Package — what's left, or get one */}
-        <Card onClick={() => navigate("/credits")} className="p-3.5 sm:p-5 cursor-pointer hover:shadow-none transition-all group border-2 border-border hover:border-primary/30" data-testid="dashboard-package">
-          <p className="text-2xl sm:text-3xl font-black tracking-tight mb-1 text-accent tabular-nums">
-            {activePass ? timeLeft(activePass.ends_at) : "KES 100"}
-          </p>
-          <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">
-            {activePass ? "Package active" : "Day Access"}
-          </p>
-          <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-            {activePass ? allowanceList(billing?.left ?? {}).slice(0, 2).join(" · ") || "all used" : "2 deck reviews · 2 meetings · 5 investors"}
-          </p>
-        </Card>
-      </div>
+      {/* ── Everything else lives in "More on Home", closed by default ───── */}
+      <button
+        type="button"
+        onClick={() => setMoreOpen((v) => !v)}
+        aria-expanded={moreOpen}
+        className="w-full flex items-center justify-between gap-2 min-h-11 px-4 rounded-[8px] border border-border bg-card text-sm font-bold hover:bg-secondary/40"
+        data-testid="more-on-home"
+      >
+        <span>More on Home <span className="font-normal text-muted-foreground">· tools, advisors, cohort, news</span></span>
+        {moreOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+      </button>
 
       {/* ── Main 3-column grid ───────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {moreOpen && <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
         {/* LEFT — Agent suite + Signal Radar */}
         <div className="col-span-12 lg:col-span-5 space-y-5">
@@ -528,15 +501,15 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* CENTRE — Platform Score + Signal Monitor */}
+        {/* CENTRE — Score details + Signal Monitor */}
         <div className="col-span-12 lg:col-span-4 space-y-5">
 
-          {/* Platform Score — hero card */}
+          {/* Score details — hero card */}
           <Card className={cn("p-6 border-2 transition-all", scoreRing)}>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Platform Score</p>
-                <p className="text-[10px] text-muted-foreground">Calculated from all agent outputs</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Score details</p>
+                <p className="text-[10px] text-muted-foreground">From Founder DNA, Deck Doctor and the Simulator</p>
               </div>
               <div className="h-8 w-8 rounded-[8px] bg-primary/10 flex items-center justify-center">
                 <Dna className="h-4 w-4 text-primary" />
@@ -938,12 +911,12 @@ export default function DashboardPage() {
             </Card>
           )}
         </div>
-      </div>
-      {/* ── Add Features (reopens the onboarding feature picker) ──────────── */}
+      </div>}
+      {/* ── Customise menu (reopens the onboarding feature picker) ──────────── */}
       <ResponsiveModal
         open={featuresOpen}
         onOpenChange={setFeaturesOpen}
-        title={<><ListChecks className="h-5 w-5 text-accent" /> Choose your features</>}
+        title={<><ListChecks className="h-5 w-5 text-accent" /> Customise your menu</>}
         description="Add or remove what shows up in your navigation. You can change this anytime."
         footer={
           <div className="flex items-center gap-2">

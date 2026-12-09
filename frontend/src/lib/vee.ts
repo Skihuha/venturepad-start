@@ -53,7 +53,7 @@ const FAQ: FaqEntry[] = [
   },
   {
     patterns: [/\b(dna|agent ?0|assessments?|archetypes?)\b/i],
-    answer: "Agent 0 · Founder DNA is a short assessment of how you think and operate as a founder. Every other agent uses it to tailor its feedback to you.",
+    answer: "Founder DNA is a short assessment of how you think and operate as a founder. Every other agent uses it to tailor its feedback to you.",
     signIn: true,
   },
   {

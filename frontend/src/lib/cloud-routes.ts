@@ -216,7 +216,10 @@ const CRM_FIELDS: Record<string, string> = {
   notes: "notes", amount: "amount", email: "email", website: "website", primaryContact: "primary_contact",
   scouts: "scouts", portfolioBenchmarks: "portfolio_benchmarks", investor_listing_id: "investor_listing_id",
   relevanceScore: "relevance_score", matchRationale: "match_rationale", verificationStatus: "verification_status",
+  nextFollowUp: "next_follow_up",
 };
+/** The old crm_investors table has no follow-up column. */
+const legacyRow = ({ next_follow_up: _drop, ...rest }: Record<string, unknown>) => rest;
 
 function toRow(body: any) {
   const row: Record<string, unknown> = {};
@@ -231,6 +234,7 @@ function serializeCRM(r: any) {
     scouts: r.scouts ?? [], portfolioBenchmarks: r.portfolio_benchmarks ?? [], createdAt: r.created_at,
     investor_listing_id: r.investor_listing_id, relevanceScore: r.relevance_score,
     matchRationale: r.match_rationale, verificationStatus: r.verification_status,
+    nextFollowUp: r.next_follow_up ?? undefined,
   };
 }
 
@@ -353,7 +357,7 @@ async function crmCreate({ body }: Ctx) {
   } catch {}
 
   const { data, error } = await supabase.from("crm_investors")
-    .insert({ ...row, user_id: userId, stage_id: body?.stageId || "lead" })
+    .insert({ ...legacyRow(row), user_id: userId, stage_id: body?.stageId || "lead" })
     .select().single();
   fail(error);
   return serializeCRM(data);
@@ -366,7 +370,7 @@ async function crmUpdate({ m, body }: Ctx) {
     const { data, error } = await supabase.from("crm_investor_entries").update(row).eq("id", m[1]).select().single();
     if (!error && data) return serializeCRM(data);
   } catch {}
-  const { data, error } = await supabase.from("crm_investors").update(row).eq("id", m[1]).select().single();
+  const { data, error } = await supabase.from("crm_investors").update(legacyRow(row)).eq("id", m[1]).select().single();
   fail(error);
   return serializeCRM(data);
 }

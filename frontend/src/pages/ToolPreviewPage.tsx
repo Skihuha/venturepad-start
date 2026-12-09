@@ -20,7 +20,8 @@ export default function ToolPreviewPage() {
     if (tool?.sample) trackEvent("sample_viewed", { tool: tool.slug });
   }, [tool]);
 
-  if (!tool) return <Navigate to="/#tools" replace />;
+  if (!slug) return <ToolsIndex />;
+  if (!tool) return <Navigate to="/tools" replace />;
   if (user?.role === "founder") return <Navigate to={tool.href} replace />;
 
   const start = tool.slug === "founder-dna" ? "/agent0" : `/login?signup=1&next=${encodeURIComponent(tool.href)}`;
@@ -34,7 +35,7 @@ export default function ToolPreviewPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-8" data-testid="tool-preview">
-        <Link to="/#tools" className="inline-flex items-center gap-1 min-h-[40px] text-sm text-muted-foreground hover:text-foreground">
+        <Link to="/tools" className="inline-flex items-center gap-1 min-h-[40px] text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> All tools
         </Link>
         <div className="space-y-3">
@@ -100,6 +101,40 @@ export default function ToolPreviewPage() {
           </Link>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── All tools (/tools, and /guide redirects here) ─────────────────────────────
+function ToolsIndex() {
+  const user = useAuthStore((s) => s.user);
+  useEffect(() => { document.title = "All tools | VenturePrep"; }, []);
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-border/40 max-w-4xl mx-auto">
+        <Link to={user ? "/dashboard" : "/"} aria-label="VenturePrep home" className="flex items-center min-h-[44px]"><VenturePrepLogo size="sm" /></Link>
+        {!user && <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>}
+      </header>
+      <main className="max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-6" data-testid="tools-index">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Every tool, in one place</h1>
+          <p className="text-muted-foreground mt-1">What each one does, what it costs, and a sample where there is one.</p>
+        </div>
+        <ul className="space-y-3">
+          {TOOLS.map((t) => (
+            <li key={t.slug}>
+              <Link to={user?.role === "founder" ? t.href : `/tools/${t.slug}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border p-4 hover:border-accent/50 min-h-[64px]">
+                <span className="min-w-0">
+                  <span className="block font-bold">{t.name}</span>
+                  <span className="block text-sm text-muted-foreground">{t.oneLine}</span>
+                </span>
+                <span className="text-xs font-semibold shrink-0 text-right">{t.costText}<ArrowRight className="h-4 w-4 inline ml-1" /></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </main>
     </div>
   );
 }

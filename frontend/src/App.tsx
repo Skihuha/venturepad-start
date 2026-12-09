@@ -52,7 +52,6 @@ const PromptsPage = lazy(() => import("./pages/PromptsPage"));
 const SkillsPage  = lazy(() => import("./pages/SkillsPage"));
 const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
 const DealRoomPage = lazy(() => import("./pages/DealRoomPage"));
-const HowToGuide  = lazy(() => import("./pages/HowToGuide"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
 const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflowPage"));
@@ -188,7 +187,7 @@ function AppRoutes() {
         <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
         <Route path="/diy"     element={<MvpGate path="/diy"><ProtectedRoute><DIYKingPage /></ProtectedRoute></MvpGate>} />
         <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><DealRoomPage /></ProtectedRoute>} />
-        <Route path="/guide"   element={<ProtectedRoute><HowToGuide /></ProtectedRoute>} />
+        <Route path="/guide"   element={<Navigate to="/tools" replace />} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />
         <Route path="/admin/simulator" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSimulatorPage /></ProtectedRoute>} />
@@ -405,6 +404,11 @@ const App = () => {
             <Route path="/" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
                 <HomeOrDataroom />
+              </Suspense>
+            } />
+            <Route path="/tools" element={
+              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading...</div>}>
+                <ToolPreviewPage />
               </Suspense>
             } />
             <Route path="/tools/:slug" element={

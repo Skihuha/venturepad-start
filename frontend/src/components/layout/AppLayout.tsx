@@ -1,3 +1,4 @@
+import { AppSearch } from "@/components/layout/AppSearch";
 import { useState, useEffect } from "react";
 import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
@@ -445,7 +446,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <Link
           key={item.href}
           to={item.href}
-          data-tour={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+          data-tour={`nav-${item.key ?? item.label.toLowerCase().replace(/\s+/g, "-")}`}
           className={cn(
             "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
             isSidebar
@@ -612,6 +613,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <span className="text-[10px] font-black uppercase tracking-wider hidden sm:block">{THEME_LABELS[themePref]}</span>
                 </button>
 
+                <AppSearch founder={user?.role === "founder"} />
                 {user?.role === "founder" && <PackageChip />}
 
                 {/* Notifications */}

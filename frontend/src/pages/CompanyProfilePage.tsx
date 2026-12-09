@@ -1,3 +1,4 @@
+import { BackToResults } from "@/components/layout/BackToResults";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -86,9 +87,7 @@ export default function CompanyProfilePage() {
 
   return (
     <div className="max-w-4xl mx-auto w-full space-y-6 animate-fade-in pb-12">
-      <Button variant="ghost" size="sm" className="gap-2 -ml-2" onClick={() => navigate("/market-intelligence?tab=companies")}>
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Button>
+      <BackToResults fallback="/market-intelligence?tab=companies" />
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <Card className="p-6">

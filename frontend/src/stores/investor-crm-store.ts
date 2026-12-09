@@ -27,6 +27,8 @@ export type CRMInvestor = {
   relevanceScore?: number;
   matchRationale?: string;
   verificationStatus?: "unverified" | "verified" | "risky" | "bounced";
+  /** yyyy-mm-dd: Home shows it under "Follow up today" once it's due. */
+  nextFollowUp?: string;
 };
 
 export type ICPProfile = {

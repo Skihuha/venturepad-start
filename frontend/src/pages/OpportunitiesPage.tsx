@@ -265,7 +265,7 @@ export default function OpportunitiesPage() {
     <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Opportunities</h1>
+          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Funding</h1>
           <p className="text-muted-foreground mt-1">Grants, accelerators, pitch competitions and open investor calls — closest deadline first</p>
         </div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">

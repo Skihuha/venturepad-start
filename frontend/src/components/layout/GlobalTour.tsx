@@ -59,13 +59,13 @@ function founderSteps(enabled: string[] | null | undefined): TourStep[] {
       mk("[data-tour='m-tab-home']", "Home", "Your readiness score and the one thing to do next.", { icon: LayoutDashboard }),
       mk("[data-tour='m-tab-agents']", "AI agents", "Founder DNA, Deck Doctor, the Investor Simulator, the Deal Room and the Investor Agent.", { icon: Dna }),
       mk("[data-tour='m-tab-funding']", "Funding", "Grants, accelerators and investor calls with real deadlines, plus companies like yours that raised.", { icon: Award, href: "/opportunities", tryLabel: "Open Funding" }),
-      mk("[data-tour='m-tab-investors']", "Investors", "Market signals for your sector and country: who's investing, how much, and what's heating up.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open signals" }),
+      mk("[data-tour='m-tab-market']", "Market", "Market signals for your sector and country: who's investing, how much, and what's heating up.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open signals" }),
       mk("[data-tour='m-tab-more']", "More", "Your Vault, advisors, events, packages and settings.", { icon: Menu }),
     );
   } else {
     steps.push(mk(".tour-journey-pulse", "Your AI agents", "Founder DNA, Deck Doctor, the Investor Simulator, the Deal Room and the Investor Agent. Each one reads what you've told the others.", { icon: Dna }));
     if (on("opportunities")) steps.push(mk("[data-tour='nav-opportunities']", "Funding calls", "Grants, accelerators and investor calls with real deadlines, checked daily. Plus companies like yours that raised.", { icon: Award, href: "/opportunities", tryLabel: "Open" }));
-    if (on("market-intel")) steps.push(mk("[data-tour='nav-market-intel']", "Market Intel", "Market signals for your sector and country: who's investing, typical round sizes, and what's heating up.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open" }));
+    if (on("market-intel")) steps.push(mk("[data-tour='nav-market-intel']", "Market", "Market signals for your sector and country: who's investing, typical round sizes, and what's heating up.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open" }));
     if (on("vault")) steps.push(mk("[data-tour='nav-vault']", "Your Vault", "Upload your deck and numbers once. Every agent reads them, and you can share a data room with investors.", { icon: Database, href: "/project", tryLabel: "Open" }));
   }
   steps.push(VEE(phone));
@@ -94,7 +94,7 @@ function investorSteps(): TourStep[] {
   return [
     mk("body", "Welcome to VenturePrep", "Market signals on African startup funding, and founders getting ready to raise. A quick tour.", { icon: HandWave }, true),
     ...(phone ? [] : [
-      mk("[data-tour='nav-dashboard']", "Your dashboard", "Your home on VenturePrep.", { icon: LayoutDashboard }),
+      mk("[data-tour='nav-dashboard']", "Home", "Your home on VenturePrep.", { icon: LayoutDashboard }),
       mk("[data-tour='nav-market-signals']", "Market Signals", "Sector momentum, who invests together, round sizes, and how many investor-ready founders there are.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open" }),
     ]),
     VEE(phone),

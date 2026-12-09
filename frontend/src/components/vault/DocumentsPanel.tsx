@@ -354,7 +354,7 @@ export function ImportDialog({ open, onClose, onImported }: { open: boolean; onC
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>Use a deck from Deck Master</DialogTitle><DialogDescription>Its review scores carry over to the pre-flight check.</DialogDescription></DialogHeader>
         {!decks ? <div className="py-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
-          : decks.length === 0 ? <p className="text-sm text-muted-foreground py-4">No decks yet. Upload one in Deck Master, or upload the PDF here.</p>
+          : decks.length === 0 ? <p className="text-sm text-muted-foreground py-4">No decks yet. Review one in Deck Doctor, or upload the PDF here.</p>
           : (
             <div className="space-y-2 max-h-[60vh] overflow-y-auto">
               {decks.map((d) => (

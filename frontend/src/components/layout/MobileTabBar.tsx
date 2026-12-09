@@ -5,7 +5,7 @@
 // and desktops keep the pill or sidebar navigation.
 import { useState, type ElementType } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, LogOut, Menu, MessageCircle, Moon } from "@/components/icons";
+import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, LogOut, Menu, MessageCircle, Moon, Wrench } from "@/components/icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { HUMAN_LINK, HUMAN_LABEL } from "@/lib/contact";
@@ -26,6 +26,21 @@ interface Props {
 
 /** "A1 · Deck Doctor" → "Deck Doctor" */
 const short = (label: string) => label.replace(/^A\d+\s*·\s*/, "");
+// Menus grouped by the job a founder is doing, not by product name.
+const JOBS: { title: string; hrefs: string[] }[] = [
+  { title: "Get ready", hrefs: ["/agent0", "/deck/review", "/simulation", "/pitch", "/diy"] },
+  { title: "Find investors and money", hrefs: ["/investor-agent", "/opportunities", "/market-intelligence", "/crm"] },
+  { title: "Close the deal", hrefs: ["/term-sheet", "/toolbox", "/project"] },
+  { title: "Get help", hrefs: ["/advisors", "/sessions", "/insights"] },
+];
+function byJob<T extends { href: string }>(items: T[]): { title: string; items: T[] }[] {
+  const base = (h: string) => h.split("?")[0];
+  const groups = JOBS.map((j) => ({ title: j.title, items: items.filter((i) => j.hrefs.includes(base(i.href))) }));
+  const rest = items.filter((i) => !JOBS.some((j) => j.hrefs.includes(base(i.href))));
+  if (rest.length) groups.push({ title: "Other", items: rest });
+  return groups.filter((g) => g.items.length);
+}
+
 const isActive = (path: string, href: string) => {
   const base = href.split("?")[0];
   return base === "/dashboard" ? path === base : path === base || path.startsWith(`${base}/`);
@@ -42,7 +57,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
     ? [
         { label: "Home", href: "/dashboard", icon: LayoutDashboard },
         { label: "Funding", href: "/opportunities", icon: Award },
-        { label: "Investors", href: "/market-intelligence", icon: BarChart3 },
+        { label: "Market", href: "/market-intelligence", icon: BarChart3 },
       ]
     : nav.slice(0, 3);
   const more = founder ? nav.filter((i) => !fixed.includes(i.href)) : nav.slice(3);
@@ -97,8 +112,13 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
       <Sheet open={sheet === "agents"} onOpenChange={(o) => setSheet(o ? "agents" : null)}>
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[85dvh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           <SheetHeader className="text-left"><SheetTitle>AI agents</SheetTitle></SheetHeader>
-          <div className="mt-4 grid gap-2.5" data-testid="agents-sheet">
-            {agents.map((a) => <Tile key={a.href} item={a} />)}
+          <div className="mt-4 space-y-4" data-testid="agents-sheet">
+            {byJob(agents).map((g) => (
+              <div key={g.title}>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
+                <div className="grid gap-2.5">{g.items.map((a) => <Tile key={a.href} item={a} />)}</div>
+              </div>
+            ))}
           </div>
         </SheetContent>
       </Sheet>
@@ -106,18 +126,30 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
       <Sheet open={sheet === "more"} onOpenChange={(o) => setSheet(o ? "more" : null)}>
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[85dvh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           <SheetHeader className="text-left"><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="mt-4 grid grid-cols-2 gap-2.5" data-testid="more-sheet">
-            {more.map((m) => (
-              <button key={m.href} type="button" onClick={() => go(m.href)}
-                className={cn("flex flex-col items-start gap-2 rounded-xl border p-3.5 min-h-[76px] text-left", isActive(pathname, m.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
-                <m.icon className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">{short(m.label)}</span>
-              </button>
+          <div className="mt-4 space-y-4" data-testid="more-sheet">
+            {byJob(more).map((g) => (
+              <div key={g.title}>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {g.items.map((m) => (
+                    <button key={m.href} type="button" onClick={() => go(m.href)}
+                      className={cn("flex flex-col items-start gap-2 rounded-xl border p-3.5 min-h-[76px] text-left", isActive(pathname, m.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
+                      <m.icon className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">{short(m.label)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
             {founder && (
               <button type="button" onClick={() => go("/credits")} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3.5 min-h-[76px] text-left">
                 <Coins className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">Packages</span>
               </button>
             )}
+            <button type="button" onClick={() => go("/tools")} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3.5 min-h-[76px] text-left">
+              <Wrench className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">All tools</span>
+            </button>
           </div>
           <div className="mt-4 divide-y rounded-xl border">
             <a href={HUMAN_LINK} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 min-h-[52px] text-sm font-medium">

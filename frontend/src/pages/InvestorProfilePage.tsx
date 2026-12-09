@@ -1,3 +1,4 @@
+import { BackToResults } from "@/components/layout/BackToResults";
 import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -147,14 +148,12 @@ export default function InvestorProfilePage() {
   const addToCrm = () => {
     const email = data.contacts?.find((c) => c.email)?.email ?? undefined;
     addInvestor({ name: inv.name, organization: inv.name, stageId: "lead", website: inv.website ?? undefined, email, investor_listing_id: inv.id });
-    toast.success(`${inv.name} added to your CRM`);
+    toast.success(`${inv.name} added to your investor tracker`);
   };
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
-      <Link to="/investor-agent" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Investor Agent
-      </Link>
+      <BackToResults fallback="/investor-agent" />
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
