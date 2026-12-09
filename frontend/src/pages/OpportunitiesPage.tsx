@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone, HeartHandshake, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target } from "@/components/icons";
+import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target } from "@/components/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
 import { OpportunityFilters, EMPTY_FILTERS, type OpportunityFilterState } from "@/components/market-intel/OpportunityFilters";
 import { cn } from "@/lib/utils";
 import { useSavedOpportunities } from "@/lib/saved-opportunities";
+import { RaisingLikeYouPanel } from "@/components/market-intel/RaisingLikeYou";
 
 // ── Opportunities: time-bound, actionable programmes ─────────────────────────
 // Served by the `opportunities_live` view (see supabase/migrations/
@@ -30,6 +31,8 @@ const VIEWS = [
   { value: "investor-calls", label: "Investor Calls & Pitches", icon: Megaphone },
   { value: "impact", label: "Impact", icon: HeartHandshake },
 ];
+// Not an opportunities feed: companies like yours that raised, and who backed them.
+const RAISING = { value: "raising", label: "Raising like you", icon: Users2 };
 
 const TYPE_LABEL: Record<Opportunity["type"], string> = {
   grant: "Grant", accelerator: "Accelerator", investor_call: "Open investor call", competition: "Pitch competition",
@@ -206,6 +209,7 @@ function ReportDialog({ target, onClose }: { target: Opportunity | null; onClose
 export default function OpportunitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeView = searchParams.get("tab") || "grants";
+  const raisingView = activeView === "raising";
   const savedOnly = searchParams.get("saved") === "1";
   const setActiveView = (view: string) => setSearchParams({ ...(view === "grants" ? {} : { tab: view }), ...(savedOnly ? { saved: "1" } : {}) });
   const setSavedOnly = (on: boolean) => setSearchParams({ ...(activeView === "grants" ? {} : { tab: activeView }), ...(on ? { saved: "1" } : {}) });
@@ -235,6 +239,7 @@ export default function OpportunitiesPage() {
     }),
     staleTime: 2 * 60_000,
     retry: 1,
+    enabled: !raisingView,
   });
 
   const items = (data?.items ?? []).filter((i) => !savedOnly || saved.has(i.id));
@@ -270,14 +275,18 @@ export default function OpportunitiesPage() {
 
       <Tabs value={activeView} onValueChange={setActiveView}>
         <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start scrollbar-none flex scroll-fade-x">
-          {VIEWS.map((v) => (
+          {[...VIEWS, RAISING].map((v) => (
             <TabsTrigger key={v.value} value={v.value} className="px-3 sm:px-4 gap-1.5 shrink-0 text-xs sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <v.icon className="h-3.5 w-3.5" /> {v.label}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        <div className="mt-4 space-y-3">
+        <TabsContent value="raising" className="mt-6">
+          {raisingView && <RaisingLikeYouPanel />}
+        </TabsContent>
+
+        <div className={cn("mt-4 space-y-3", raisingView && "hidden")}>
           <OpportunityFilters filters={filters} onChange={setFilters} countries={countryOptions} sectors={data?.facets.sectors ?? []} />
           <Button size="sm" variant={savedOnly ? "default" : "outline"} className="h-10 gap-1.5" onClick={() => setSavedOnly(!savedOnly)}
             aria-pressed={savedOnly} data-testid="opps-saved">

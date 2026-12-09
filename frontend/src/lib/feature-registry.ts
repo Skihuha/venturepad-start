@@ -41,7 +41,11 @@ export const ALL_FEATURES: FeatureDef[] = [
 /** What the app shows: everything that isn't parked for after the MVP. */
 export const FEATURE_REGISTRY: FeatureDef[] = ALL_FEATURES.filter((f) => !PARKED_FEATURE_KEYS.has(f.key));
 
-export const DEFAULT_ENABLED_KEYS = FEATURE_REGISTRY.filter((f) => f.defaultEnabled).map((f) => f.key);
+/** Every visible feature starts switched ON for a new founder: someone who taps
+ * "Continue" without reading still sees everything we have, and turns off what
+ * they don't need (here or later from the Dashboard). `defaultEnabled` is kept
+ * on each entry only as a record of the old starter set. */
+export const DEFAULT_ENABLED_KEYS = FEATURE_REGISTRY.map((f) => f.key);
 
 /** Fail OPEN: null/undefined (not-yet-onboarded, loading, or a fetch error) always
  * shows everything -- nav items only disappear from an explicit, successfully-saved list. */

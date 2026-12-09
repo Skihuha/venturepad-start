@@ -15,20 +15,22 @@ import { toast } from "sonner";
 import { DealRow, type MarketIntelDeal } from "@/components/market-intel/DealRow";
 import { MarketSignalsHeatmap } from "@/components/market-intel/MarketSignalsHeatmap";
 import { MarketInsightsBreakdown } from "@/components/market-intel/MarketInsightsBreakdown";
-import { CompanyCard, type MarketIntelCompany } from "@/components/market-intel/CompanyCard";
 import { MarketIntelFilters, useMarketIntelFilterParams } from "@/components/market-intel/MarketIntelFilters";
 import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
 import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
+import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
+import { useAuthStore } from "@/stores/auth-store";
 
-// ── Market Intelligence: pure market data (deals, signals, reports, investor
-// research, comparable companies). Time-bound application content (Grants,
-// Accelerators, Open Investor Calls) lives on the separate Opportunities page —
-// see OpportunitiesPage.tsx. ──────────────────────────────────────────────────
+// ── Market Intelligence: market data in three tabs, Market Signals first (one
+// view each for founders, advisors and investors), then Market Reports, then
+// Recent Deals. "Similar companies" moved to the Funding page as "Raising like
+// you" (OpportunitiesPage.tsx); old ?tab=companies links are sent there.
+// Time-bound application content (grants, accelerators, open investor calls)
+// also lives on the Opportunities page. ─────────────────────────────────────
 const VIEWS = [
-  { value: "deals", label: "Recent Deals", icon: TrendingUp },
   { value: "signals", label: "Market Signals", icon: BarChart3 },
   { value: "reports", label: "Market Reports", icon: Newspaper },
-  { value: "companies", label: "Similar Companies", icon: Users2 },
+  { value: "deals", label: "Recent Deals", icon: TrendingUp },
 ];
 
 // ── Market Reports (funding news articles) ────────────────────────────────────
@@ -87,8 +89,10 @@ function MarketReportCard({ article }: { article: FundingArticle }) {
 // ── Main component ───────────────────────────────────────────────────────────
 export default function MarketIntelligencePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeView = searchParams.get("tab") || "deals";
-  const setActiveView = (view: string) => setSearchParams(view === "deals" ? {} : { tab: view });
+  const activeView = searchParams.get("tab") || "signals";
+  const setActiveView = (view: string) => setSearchParams(view === "signals" ? {} : { tab: view });
+  const user = useAuthStore((s) => s.user);
+  const isFounder = (user?.role ?? "founder") === "founder";
 
 
   // ── Deals / Signals / Reports ─────────────────────────────────────────────
@@ -124,29 +128,14 @@ export default function MarketIntelligencePage() {
   const reports = Array.isArray(reportsData?.articles) ? reportsData.articles : [];
   const [reportLimit, setReportLimit] = useState(20);
 
-  // ── Similar Companies ──────────────────────────────────────────────────────
-
-  const { data: companiesData, isLoading: companiesLoading, isError: companiesError } = useQuery({
-    queryKey: ["market-intel-companies", filters.sector, filters.country, filters.stage],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (filters.sector) params.set("sector", filters.sector);
-      if (filters.country) params.set("country", filters.country);
-      if (filters.stage) params.set("stage", filters.stage);
-      const qs = params.toString();
-      return apiClient.get<Partial<{ items: MarketIntelCompany[]; total: number; gated?: boolean; total_available?: number }>>(`/market-intel/companies${qs ? `?${qs}` : ""}`).then((response) => ({
-        ...response,
-        items: Array.isArray(response?.items) ? response.items : [],
-        total: typeof response?.total === "number" ? response.total : 0,
-      }));
-    },
-    staleTime: 5 * 60_000,
-    retry: 1,
-    enabled: activeView === "companies",
-  });
-
   // The Investor Finder moved to its own agent.
   if (activeView === "finder") return <Navigate to="/investor-agent" replace />;
+  // Similar companies now lives on the Funding page.
+  if (activeView === "companies") {
+    const keep = new URLSearchParams(searchParams);
+    keep.set("tab", "raising");
+    return <Navigate to={`/opportunities?${keep.toString()}`} replace />;
+  }
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in pb-12">
@@ -155,7 +144,7 @@ export default function MarketIntelligencePage() {
         <div>
           <h1 className="font-sans text-2xl lg:text-3xl font-bold">Market Intelligence</h1>
           <p className="text-muted-foreground mt-1">
-            Recent deals, market signals, and investor and company data across your ecosystem
+            Market signals, reports and recent deals across African startup funding
           </p>
         </div>
         <Link to="/market-intelligence/graph"
@@ -165,7 +154,7 @@ export default function MarketIntelligencePage() {
       </div>
 
       {/* Phones: lead with "who fits me", the graph is a power-user tool */}
-      <div className="md:hidden grid grid-cols-[1fr_auto] gap-2">
+      <div className={isFounder ? "md:hidden grid grid-cols-[1fr_auto] gap-2" : "hidden"}>
         <Link to="/investor-agent" className="flex items-center justify-between gap-2 rounded-[8px] border-2 border-primary/30 bg-primary/5 px-4 min-h-[52px] text-sm font-semibold">
           Find the investors who fit you <ArrowRight className="h-4 w-4 text-primary shrink-0" />
         </Link>
@@ -211,6 +200,8 @@ export default function MarketIntelligencePage() {
 
         {/* ── Market Signals ───────────────────────────────────────────── */}
         <TabsContent value="signals" className="mt-8 space-y-8">
+          <MarketSignalsByRole />
+          <h2 className="font-semibold text-lg pt-4 border-t">All market data</h2>
           <FundingMapCard />
           <MarketSignalsHeatmap />
           <MarketInsightsBreakdown />
@@ -241,38 +232,6 @@ export default function MarketIntelligencePage() {
         </TabsContent>
 
 
-        {/* ── Similar Companies ────────────────────────────────────────── */}
-        <TabsContent value="companies" className="mt-8 space-y-4">
-          <MarketIntelFilters />
-          {companiesLoading ? (
-            <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading similar companies…</div>
-          ) : companiesError ? (
-            <div className="text-center py-24 bg-card border rounded-[8px]">
-              <Users2 className="h-12 w-12 text-destructive mx-auto mb-4 opacity-50" />
-              <h3 className="text-lg font-semibold">Couldn't load companies</h3>
-              <p className="text-muted-foreground mt-1">Something went wrong on our end — try refreshing.</p>
-            </div>
-          ) : !companiesData || companiesData.items.length === 0 ? (
-            <div className="text-center py-24 bg-card border rounded-[8px]">
-              <Users2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-              <h3 className="text-lg font-semibold">No tracked companies yet</h3>
-              <p className="text-muted-foreground mt-1">Companies appear here as deals are ingested into Market Intelligence.</p>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {companiesData.items.map((c) => (
-                  <CompanyCard key={c.id} company={c} />
-                ))}
-              </div>
-              {companiesData.gated && (
-                <div className="pt-6">
-                  <MarketIntelPaywall totalAvailable={companiesData.total_available} />
-                </div>
-              )}
-            </>
-          )}
-        </TabsContent>
       </Tabs>
 
     </div>

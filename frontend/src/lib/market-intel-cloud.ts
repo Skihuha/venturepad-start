@@ -4,6 +4,7 @@
 // deal_investors, investor_portfolio, ref_countries; views: investor_activity,
 // country_activity, sector_activity; RPC: search_investors.
 import { supabase } from "@/lib/supabase";
+import { computeRoleSignals, sectorMatches, type SignalDeal } from "@/lib/market-signals";
 
 type Ctx = { url: URL; m: RegExpMatchArray; body: any };
 
@@ -189,6 +190,77 @@ export async function marketIntelCompanies({ url }: Ctx) {
   return { items, total: count ?? items.length, page, page_size: pageSize };
 }
 
+/** "Raising like you" (Funding page + Investor Agent teaser): companies in the
+ * founder's sector and country (or ?sector=&country=), most recent round first,
+ * with who backed that round. Sector matching is loose ("Climate & energy" ~
+ * "Climate & Energy"). If the exact slice is empty, the country is dropped. */
+export async function marketIntelRaisingLikeYou({ url }: Ctx) {
+  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 20)));
+  const offset = Math.max(0, Number(url.searchParams.get("offset") || 0));
+  let sector = url.searchParams.get("sector");
+  let countryRaw = url.searchParams.get("country");
+  let fromProfile = false;
+  if (!sector && !countryRaw) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      const { data: p } = await supabase.from("profiles").select("sector, country").eq("id", session.user.id).maybeSingle();
+      let prof: { sector?: string | null; country?: string | null } = p ?? {};
+      if (!prof.sector || !prof.country) {
+        const { data: fp } = await supabase.from("founder_profiles").select("sector, country").eq("user_id", session.user.id).maybeSingle();
+        prof = { sector: prof.sector || fp?.sector, country: prof.country || fp?.country };
+      }
+      sector = prof.sector || null;
+      countryRaw = prof.country || null;
+      fromProfile = !!(sector || countryRaw);
+    }
+  }
+  const country = await toIso2(countryRaw);
+
+  const rows = await allPublishedDeals(
+    "company_id, stage, amount_usd, date_announced, companies!inner(id, slug, name, description, website, sectors, countries, hq_country), " +
+    "deal_investors(role, investors(id, slug, name))",
+  );
+  const inSector = (d: any) => !sector || (d.companies?.sectors || []).some((s: string) => sectorMatches(s, sector));
+  const inCountry = (d: any) => !country || (d.companies?.countries || []).includes(country) || d.companies?.hq_country === country;
+  let picked = rows.filter((d: any) => inSector(d) && inCountry(d));
+  let widened = false;
+  if (!picked.length && country) { picked = rows.filter(inSector); widened = true; }
+
+  const byCompany = new Map<string, any>();
+  for (const d of picked) {
+    const c = byCompany.get(d.company_id) ?? { company: d.companies, deals: [] as any[] };
+    c.deals.push(d);
+    byCompany.set(d.company_id, c);
+  }
+  const all = [...byCompany.values()].map(({ company, deals }) => {
+    deals.sort((a: any, b: any) => String(b.date_announced || "").localeCompare(String(a.date_announced || "")));
+    const latest = deals[0];
+    const backers = (latest.deal_investors || []).filter((x: any) => x.investors)
+      .sort((a: any, b: any) => (a.role === "lead" ? -1 : 0) - (b.role === "lead" ? -1 : 0))
+      .map((x: any) => ({ id: x.investors.id, slug: x.investors.slug, name: x.investors.name }));
+    return {
+      company, backers,
+      rounds: deals.length,
+      total_raised_usd: deals.reduce((a: number, d: any) => a + (Number(d.amount_usd) || 0), 0),
+      latest_round: { stage: latest.stage, amount_usd: latest.amount_usd != null ? Number(latest.amount_usd) : null, date: latest.date_announced },
+    };
+  }).sort((a, b) => String(b.latest_round.date || "").localeCompare(String(a.latest_round.date || "")));
+
+  const items = await Promise.all(all.slice(offset, offset + limit).map(async (r) => {
+    const codes: string[] = r.company.countries?.length ? r.company.countries : r.company.hq_country ? [r.company.hq_country] : [];
+    return {
+      id: r.company.id, slug: r.company.slug, name: r.company.name, description: r.company.description || "",
+      website: r.company.website || "", sectors: r.company.sectors || [],
+      countries: await Promise.all(codes.map(countryName)),
+      rounds: r.rounds, total_raised_usd: r.total_raised_usd, latest_round: r.latest_round, backers: r.backers,
+    };
+  }));
+  return {
+    items, total: all.length,
+    scope: { sector: sector || null, country: country ? await countryName(country) : null, from_profile: fromProfile, widened },
+  };
+}
+
 export async function marketIntelCompanyById({ m }: Ctx) {
   const key = decodeURIComponent(m[1]);
   const isUuid = /^[0-9a-f-]{36}$/i.test(key);
@@ -312,6 +384,54 @@ export async function marketIntelMarketSignals() {
   }
   const sectors = [...sectorCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([s]) => s);
   return { sectors, matrix: [...matrix.values()].filter((m) => sectors.includes(m.sector)), months_back: 24 };
+}
+
+/** Market Signals by role (founder / advisor / investor): lib/market-signals.ts does
+ * the counting. ?sector=&country= override the signed-in founder's own profile. */
+export async function marketIntelRoleSignals({ url }: Ctx) {
+  const rows = await allPublishedDeals(
+    "company_id, stage, instrument, amount_usd, date_announced, companies!inner(sectors, countries, hq_country), " +
+    "deal_investors(investors(id, slug, name))",
+  );
+  const deals: SignalDeal[] = rows.map((d: any) => ({
+    company_id: d.company_id,
+    stage: d.stage,
+    instrument: d.instrument,
+    amount_usd: d.amount_usd != null ? Number(d.amount_usd) : null,
+    date_announced: d.date_announced,
+    sectors: d.companies?.sectors || [],
+    countries: d.companies?.countries?.length ? d.companies.countries : [d.companies?.hq_country].filter(Boolean),
+    investors: (d.deal_investors || []).map((x: any) => x.investors).filter(Boolean),
+  }));
+
+  // The founder's own sector/country/stage, unless the page asked for another slice.
+  let profile: { sector?: string | null; country?: string | null; stage?: string | null } = {};
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    const { data: p } = await supabase.from("profiles").select("sector, country, stage").eq("id", session.user.id).maybeSingle();
+    profile = p ?? {};
+    if (!profile.sector || !profile.country) {
+      const { data: fp } = await supabase.from("founder_profiles").select("sector, country, stage").eq("user_id", session.user.id).maybeSingle();
+      profile = { sector: profile.sector || fp?.sector, country: profile.country || fp?.country, stage: profile.stage || fp?.stage };
+    }
+  }
+  const sector = url.searchParams.get("sector") ?? profile.sector ?? null;
+  const country = await toIso2(url.searchParams.get("country") ?? profile.country ?? null);
+  const signals = computeRoleSignals(deals, { sector, country, stage: profile.stage ?? null });
+
+  // Country codes → names for display.
+  const named = async <T extends { name: string }>(xs: T[]) => Promise.all(xs.map(async (x) => ({ ...x, name: await countryName(x.name) })));
+  signals.advisor.quiet_countries = await named(signals.advisor.quiet_countries);
+  const scopeCountryName = signals.scope.country ? await countryName(signals.scope.country) : null;
+
+  // VenturePrep founders who opted in to being counted (aggregate only, no names).
+  let ready_founders: { sector: string; stage: string; founders: number }[] | null = null;
+  if (session) {
+    const { data, error } = await supabase.rpc("investor_ready_founders" as any);
+    ready_founders = error ? [] : ((data ?? []) as any[]).map((r) => ({ sector: r.sector, stage: r.stage, founders: Number(r.founders) }));
+  }
+
+  return { ...signals, scope: { ...signals.scope, country_name: scopeCountryName }, investor: { ...signals.investor, ready_founders } };
 }
 
 /** Per-country deal activity for the Africa map. */

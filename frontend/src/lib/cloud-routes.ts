@@ -7,7 +7,7 @@ import { characterName, fundDescriptor } from "@/lib/persona-character";
 import { AGENT0_LEVELS_BY_STAGE } from "@/lib/agent0-data";
 import { askVee, veeGuestAnswer } from "@/lib/vee";
 import {
-  marketIntelDeals, marketIntelCompanies, marketIntelCompanyById, marketIntelInsights, marketIntelMarketSignals,
+  marketIntelDeals, marketIntelCompanies, marketIntelCompanyById, marketIntelInsights, marketIntelMarketSignals, marketIntelRoleSignals, marketIntelRaisingLikeYou,
   marketIntelMap, investorDirectory, investorProfile, allInvestorsLegacy,
 } from "@/lib/market-intel-cloud";
 import { listOpportunities, reportOpportunity } from "@/lib/opportunities-cloud";
@@ -569,6 +569,8 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/market-intel(?:ligence)?\/companies\/([^/]+)\/?$/, marketIntelCompanyById],
   ["GET", /^\/market-intel(?:ligence)?\/insights\/?$/, marketIntelInsights],
   ["GET", /^\/market-intel(?:ligence)?\/market-signals\/?$/, marketIntelMarketSignals],
+  ["GET", /^\/market-intel(?:ligence)?\/role-signals\/?$/, marketIntelRoleSignals],
+  ["GET", /^\/market-intel(?:ligence)?\/raising-like-you\/?$/, marketIntelRaisingLikeYou],
   ["GET", /^\/canonical\/investors\/([^/]+)\/?$/, investorProfile],
   ["GET", /^\/market-intel\/investors\/([^/]+)\/?$/, investorProfile],
   // Admin Core Dashboards & KPIs

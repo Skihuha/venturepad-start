@@ -44,8 +44,8 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Investor Simulator | `/simulation` | `pages/SimulationPage.tsx`, `pages/simulation/*` | `sim-room`, `sim-eval` | `_shared/sim-engine.ts`, `_shared/persona-character.ts` |
 | Investor Agent | `/investor-agent` | `pages/InvestorAgentPage.tsx` | `investor-agent` | `_shared/investor-match.ts` |
 | Deal Room (term sheets, calculators) | `/term-sheet` | `pages/DealRoomPage.tsx` | `deal-room` | `_shared/deal-core.ts`, `lib/deal-math.ts` |
-| Market Intelligence (investor graph) | `/market-intelligence` | `pages/MarketIntelligencePage.tsx` | `graph-crawl`, `graph-snapshot` | |
-| Funding calls | `/opportunities` | `pages/OpportunitiesPage.tsx` | `opportunities-feeds`, `opportunities-verify` | `_shared/sme-centre.ts` |
+| Market Intelligence (Signals → Reports → Deals; investor graph) | `/market-intelligence` (founders, advisors, investors) | `pages/MarketIntelligencePage.tsx`, `market-intel/MarketSignalsByRole.tsx` | cloud-routes `role-signals`; RPC `investor_ready_founders` (opt-in counts); `graph-crawl`, `graph-snapshot` | `lib/market-signals.ts` |
+| Funding calls (+ "Raising like you" tab) | `/opportunities` | `pages/OpportunitiesPage.tsx`, `market-intel/RaisingLikeYou.tsx` | `opportunities-feeds`, `opportunities-verify`; cloud-routes `raising-like-you` | `_shared/sme-centre.ts` |
 | Events | `/sessions` (in app), `/events` (public) | `GroupSessionsPage.tsx`, `PublicEventsPage.tsx` | `events-feed` | `_shared/events-core.ts` |
 | Founder Vault + data rooms | `/project`, `/?d=<token>` | `ProjectKnowledgePage.tsx`, `DataRoomViewPage.tsx` | `dataroom`, `dataroom-intel` | `_shared/dataroom-core.ts` |
 | Packages & payments (KES, M-Pesa/card via Paystack) | `/credits` | `pages/CreditsPage.tsx`, `lib/billing.ts` | `payments` | `_shared/payments-core.ts` |
@@ -63,7 +63,7 @@ redirect; delete a line there to bring one back.
 
 **App shell.** `components/layout/AppLayout.tsx` (desktop pill/sidebar nav, header),
 `MobileTabBar.tsx` (phones: Home · Agents · Funding · Investors · More),
-`GlobalTour.tsx` (separate phone tour). `PublicLayout.tsx` wraps public pages.
+`GlobalTour.tsx` (first-sign-in tour, own tooltip design, steps per role and for phones). New founders start with every feature switched on (`DEFAULT_ENABLED_KEYS`). `PublicLayout.tsx` wraps public pages.
 `AppLayout` is lazy-loaded so the homepage stays light.
 
 ---

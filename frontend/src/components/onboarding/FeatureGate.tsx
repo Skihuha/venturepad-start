@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FeaturePicker, countSelectedFeatures } from "./FeaturePicker";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
+import { DEFAULT_ENABLED_KEYS, FEATURE_REGISTRY } from "@/lib/feature-registry";
 import { apiClient } from "@/lib/api-client";
 import { useMutation } from "@tanstack/react-query";
 
@@ -19,8 +19,8 @@ interface FeatureGateProps {
 // Mandatory, first-login feature picker. Visually matches LayoutOnboarding's
 // split-panel treatment so it reads as part of the same onboarding sequence.
 // Unlike LayoutOnboarding, there is no skip: no Escape, no click-outside, no X.
-// Defaults are pre-checked so "Continue" is always a valid, one-click path --
-// mandatory to complete, not mandatory to customize.
+// Everything starts switched on so "Continue" is always a valid, one-click path
+// and nobody misses a feature -- mandatory to complete, not to customize.
 export function FeatureGate({ onComplete }: FeatureGateProps) {
   const [features, setFeatures] = useState<string[]>(DEFAULT_ENABLED_KEYS);
 
@@ -40,7 +40,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
         <Loader2 className="h-5 w-5 animate-spin" />
       ) : (
         <>
-          Continue with {countSelectedFeatures(features)} features
+          {countSelectedFeatures(features) === FEATURE_REGISTRY.length ? `Continue with all ${FEATURE_REGISTRY.length} features` : `Continue with ${countSelectedFeatures(features)} features`}
           <ArrowRight className="h-4 w-4" />
         </>
       )}
@@ -58,7 +58,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
         onOpenChange={() => {}}
         dismissible={false}
         title={<><LayoutDashboard className="h-5 w-5 text-accent" /> Build your workspace</>}
-        description="Pick what you need now — you can change it any time from your Dashboard."
+        description="Everything is on. Switch off what you don't need — you can change it any time from your Dashboard."
         footer={<>{continueButton}{saveError}</>}
       >
         <FeaturePicker value={features} onChange={setFeatures} />
@@ -88,7 +88,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
                 Build Your Workspace
               </h2>
               <p className="text-sm text-white/60 mt-4 leading-relaxed">
-                Pick what you need right now — your navigation will only show these. You can add or remove anything later from your Dashboard.
+                Everything is switched on, so you can see all we have. Switch off what you don't need — your menu will only show what stays on. You can change it any time from your Dashboard.
               </p>
             </div>
 
@@ -105,7 +105,7 @@ export function FeatureGate({ onComplete }: FeatureGateProps) {
                 Choose Your Features
               </h3>
               <p className="text-sm text-muted-foreground mt-1">
-                We've pre-selected a sensible starter set — adjust it, or just continue.
+                Everything is on. Switch off what you don't need, or just continue.
               </p>
             </div>
 

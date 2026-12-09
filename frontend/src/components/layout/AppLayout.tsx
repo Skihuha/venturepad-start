@@ -141,6 +141,7 @@ const advisorNav: NavItem[] = [
   { label: "My Panel",         href: "/advisor/panel",            icon: BarChart3     },
   { label: "Optimize Profile", href: "/advisor/panel?tab=profile",icon: PenLine       },
   { label: "Insights",         href: "/advisor/panel?tab=insights",icon: BookOpen     },
+  { label: "Market Signals",   href: "/market-intelligence",       icon: BarChart3     },
   { label: "Events",         href: "/sessions",                 icon: Users         },
 ];
 
@@ -154,6 +155,7 @@ const adminNav: NavItem[] = [
 
 const investorNav: NavItem[] = [
   { label: "Dashboard", href: "/investor/dashboard", icon: LayoutDashboard },
+  { label: "Market Signals", href: "/market-intelligence", icon: BarChart3 },
 ];
 
 function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {

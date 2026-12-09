@@ -1061,6 +1061,18 @@ function InsightsEditor() {
     is_featured: false,
   });
 
+  // "Write about it" from Market Signals (advisor view) leaves a draft here.
+  useEffect(() => {
+    const raw = sessionStorage.getItem("vp-article-draft");
+    if (!raw) return;
+    sessionStorage.removeItem("vp-article-draft");
+    try {
+      const d = JSON.parse(raw);
+      setForm((f) => ({ ...f, title: d.title || "", body: d.body || "", category: "fundraising", tags: "market signals" }));
+      setShowForm(true);
+    } catch { /* ignore a bad draft */ }
+  }, []);
+
   const { data: myArticles = [], refetch } = useQuery({
     queryKey: ["myArticles"],
     queryFn: () => apiClient.get<any[]>("/articles/my"),

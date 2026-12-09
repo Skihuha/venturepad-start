@@ -38,6 +38,22 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
     if (!on && value.includes(key)) onChange(value.filter((k) => k !== key));
   };
 
+  // "Switch all off / on": always-on features stay on either way.
+  const toggleable = FEATURE_REGISTRY.filter((f) => !f.alwaysOn).map((f) => f.key);
+  const allOn = toggleable.every((k) => value.includes(k));
+  const bulk = (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        onClick={() => onChange(allOn ? value.filter((k) => !toggleable.includes(k)) : Array.from(new Set([...value, ...toggleable])))}
+        className="text-xs font-semibold text-muted-foreground hover:text-foreground underline underline-offset-2 min-h-[40px] px-2 -mr-2"
+        data-testid="feature-bulk-toggle"
+      >
+        {allOn ? "Switch all off" : "Switch all on"}
+      </button>
+    </div>
+  );
+
   if (isMobile) {
     const items = FEATURE_REGISTRY.filter((f) => f.group === group);
     return (
@@ -64,6 +80,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
               );
             })}
           </div>
+          {bulk}
         </div>
         <ul className="divide-y" role="tabpanel" aria-label={GROUP_LABELS[group]}>
           {items.map((item) => {
@@ -109,6 +126,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
 
   return (
     <div className="space-y-6">
+      <div className="-mb-4">{bulk}</div>
       {GROUPS.map((g) => {
         const items = FEATURE_REGISTRY.filter((f) => f.group === g);
         if (!items.length) return null;

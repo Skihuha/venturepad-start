@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
 import { PillNavPreview, SidebarNavPreview } from "@/components/onboarding/LayoutOnboarding";
 import { cn } from "@/lib/utils";
+import { InvestorVisibilityCard } from "@/components/settings/InvestorVisibilityCard";
 
 interface NotificationPrefs {
   email_deck_analysis: boolean;
@@ -33,6 +34,7 @@ export default function AccountSettingsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const logout = useAuthStore((s) => s.logout);
+  const user = useAuthStore((s) => s.user);
 
   const { data: settings, isLoading } = useQuery({
     queryKey: ["accountSettings"],
@@ -148,6 +150,8 @@ export default function AccountSettingsPage() {
               </>
             )}
           </Card>
+
+          {(user?.role ?? "founder") === "founder" && <InvestorVisibilityCard />}
 
           <Card className="p-6 space-y-4">
             <div>

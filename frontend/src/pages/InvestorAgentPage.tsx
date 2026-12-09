@@ -17,6 +17,7 @@ import { supabase } from "@/lib/supabase";
 import { loadBilling } from "@/lib/billing";
 import { downloadText } from "@/lib/deck-export";
 import { investorHref } from "@/lib/profile-links";
+import { RaisingLikeYouTeaser } from "@/components/market-intel/RaisingLikeYou";
 import { useAuthStore } from "@/stores/auth-store";
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import {
@@ -314,6 +315,7 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
         <span className="text-muted-foreground"> — ranked by what they've actually funded.</span>
       </Card>
       {run.results.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
+      <RaisingLikeYouTeaser sector={cr.sector} country={cr.country} />
     </div>
   );
 }
