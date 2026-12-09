@@ -6,6 +6,8 @@
 // Choose explicitly with AI_PROVIDER=groq|lovable; otherwise the first key found wins.
 // Both speak the OpenAI chat-completions format.
 
+import { aiBudgetOk } from "./rate-limit.ts";
+
 export type AiProvider = "groq" | "lovable";
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
 
@@ -46,6 +48,7 @@ export async function aiChat(
 ): Promise<{ text?: string; response?: Response; provider: AiProvider; model: string }> {
   const picked = pickProvider(opts.provider);
   if (!picked) throw new AiError("No AI key configured (set GROQ_API_KEY)", 503);
+  if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
   const { provider, key } = picked;
   const model = opts.model || Deno.env.get("AI_MODEL") || DEFAULT_MODEL[provider];
 
@@ -152,6 +155,7 @@ async function callAnthropic(key: string, model: string, messages: ChatMessage[]
 export async function aiChain(chain: string[], messages: ChatMessage[],
   opts: { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number } = {}): Promise<ChainResult> {
   const o = { maxTokens: opts.maxTokens ?? 400, temperature: opts.temperature ?? 0.6, json: !!opts.json, timeoutMs: opts.timeoutMs ?? 20_000 };
+  if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
   const tried: string[] = [];
   let last: AiError | null = null;
   for (const entry of chain) {

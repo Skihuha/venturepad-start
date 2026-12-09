@@ -8,7 +8,7 @@
 // Fulfilment (pass for a package; held money + advisor split for a job) happens in
 // the database function billing_fulfil, which is idempotent.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
-import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, validSignature } from "../_shared/payments-core.ts";
+import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, reversalFrom, validSignature } from "../_shared/payments-core.ts";
 import { receiptEmail } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 
@@ -40,6 +40,12 @@ Deno.serve(async (req) => {
       if (evt?.event === "charge.success" && evt.data?.reference) {
         const r = await fulfil(admin, evt.data);
         console.log("payments webhook", evt.data.reference, JSON.stringify(r));
+      }
+      const rev = reversalFrom(evt);
+      if (rev) {
+        const { data, error } = await admin.rpc("billing_reverse", { _reference: rev.reference, _kind: rev.kind, _data: { event: evt.event, id: evt.data?.id ?? null } });
+        if (error) throw new Error(`billing_reverse: ${error.message}`);
+        console.log("payments webhook", evt.event, rev.reference, JSON.stringify(data));
       }
     } catch (e) { console.error("payments webhook", e); }
     return json({ ok: true });

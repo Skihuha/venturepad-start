@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { advisorPriceUsd, kenyanPhone, validSignature } from "./payments-core.ts";
+import { advisorPriceUsd, kenyanPhone, reversalFrom, validSignature } from "./payments-core.ts";
 
 Deno.test("kenyan phone normalises", () => {
   assertEquals(kenyanPhone("0712 345 678"), "+254712345678");
@@ -28,4 +28,13 @@ Deno.test("paystack signature", async () => {
   assertEquals(await validSignature(raw + " ", sig, "sk_test_x"), false);
   assertEquals(await validSignature(raw, sig, "sk_test_y"), false);
   assertEquals(await validSignature(raw, "abc", "sk_test_x"), false);
+});
+
+Deno.test("reversalFrom maps refund and dispute webhooks", () => {
+  assertEquals(reversalFrom({ event: "refund.processed", data: { transaction: { reference: "vp_1" } } }), { reference: "vp_1", kind: "refund" });
+  assertEquals(reversalFrom({ event: "charge.dispute.create", data: { transaction: { reference: "vp_2" } } }), { reference: "vp_2", kind: "dispute" });
+  assertEquals(reversalFrom({ event: "charge.dispute.resolve", data: { transaction: { reference: "vp_3" }, resolution: "declined" } })?.kind, "dispute_won");
+  assertEquals(reversalFrom({ event: "charge.dispute.resolve", data: { transaction: { reference: "vp_3" }, resolution: "merchant-accepted" } })?.kind, "dispute_lost");
+  assertEquals(reversalFrom({ event: "charge.success", data: { reference: "vp_4" } }), null);
+  assertEquals(reversalFrom({ event: "refund.processed", data: {} }), null);
 });

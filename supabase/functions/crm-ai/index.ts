@@ -13,6 +13,7 @@
 // [placeholder] rather than invent a number, customer or result.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import { peopleFrom } from "../_shared/site-people.ts";
 
@@ -27,6 +28,7 @@ class HttpError extends Error { constructor(public status: number, msg: string) 
 
 const CHAIN = () => chainFromEnv("CRM_AI_CHAIN", ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:llama-3.3-70b-versatile"]);
 const PER_HOUR = 30;
+const PER_DAY = 150;
 const STAGES = ["lead", "outreach", "first-call", "due-diligence", "term-sheet", "closed"];
 const TRUTH = "Use only the facts given. Never invent numbers, customers, investors, names or results. " +
   "Where a fact is missing, write a short placeholder in square brackets, such as [monthly revenue].";
@@ -35,9 +37,12 @@ const TRUTH = "Use only the facts given. Never invent numbers, customers, invest
 type Row = Record<string, any>;
 
 async function limit(admin: SupabaseClient, uid: string, kind: string) {
-  const since = new Date(Date.now() - 3600_000).toISOString();
-  const { count } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("created_at", since);
-  if ((count ?? 0) >= PER_HOUR) throw new HttpError(429, "You've used this hour's writing help. Try again later in the hour.");
+  if (!(await allow(admin, { key: `hour:crm-ai:${uid}`, limit: PER_HOUR, windowS: 3600 }))) {
+    throw new HttpError(429, "You've used this hour's writing help. Try again later in the hour.");
+  }
+  if (!(await allow(admin, daily("crm-ai", uid, PER_DAY)))) {
+    throw new HttpError(429, "You've used today's writing help. It resets tomorrow.");
+  }
   await admin.from("ai_usage").insert({ user_id: uid, kind });
 }
 

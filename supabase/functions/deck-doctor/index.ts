@@ -10,6 +10,7 @@
 //   8 credits (4 for a new version of a reviewed deck); refunded if the AI fails.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import {
   cleanCard, cleanDeck, compareVersions, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
@@ -28,6 +29,7 @@ class HttpError extends Error { constructor(public status: number, message: stri
 const COST = 8;
 const VERSION_COST = 4;
 const CHECKS_PER_HOUR = 15;
+const CHECKS_PER_DAY = 40;
 const BATCH = 3;          // slides per AI call (dense slides make big prompts)
 const PARALLEL = 2;       // AI calls at once — more trips Groq's per-minute token limit
 // Each Groq model has its own rate limit, so a busy model falls through to the next.
@@ -79,9 +81,9 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
   const base = { user_id: uid, title, file_name: String(b.file_name ?? "").slice(0, 200) || null, stage, page_count: slides.length, slides };
 
   // 1. Format check — free, rate-limited.
-  const since = new Date(Date.now() - 3600_000).toISOString();
-  const { count } = await admin.from("ai_free_usage").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("kind", "deck_check").gte("created_at", since);
-  if ((count ?? 0) >= CHECKS_PER_HOUR) throw new HttpError(429, "That's a lot of decks in an hour — take a breather and try again shortly.", "rate_limited");
+  if (!(await allow(admin, { key: `hour:deck_check:${uid}`, limit: CHECKS_PER_HOUR, windowS: 3600 }, daily("deck_check", uid, CHECKS_PER_DAY)))) {
+    throw new HttpError(429, "That's a lot of decks for now — take a breather and try again later.", "rate_limited");
+  }
   await admin.from("ai_free_usage").insert({ user_id: uid, kind: "deck_check" });
   const format = formatCheck(slides as PageFacts[]);
   if (!format.is_deck) {

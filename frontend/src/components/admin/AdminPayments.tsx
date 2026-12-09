@@ -16,7 +16,7 @@ interface PaymentRow {
   id: string; kind: "package" | "advisor"; product_id: string | null; advisor_job_id: string | null; advisor_id: string | null;
   reference: string; amount_kes: number; status: string; method: string | null; channel: string | null; created_at: string; paid_at: string | null;
   source: "marketplace" | "advisor" | null; fee_pct: number | null; platform_kes: number | null; advisor_kes: number | null;
-  payout_status: "not_due" | "owed" | "paid" | null; payout_reference: string | null; paid_out_at: string | null; user_id: string;
+  payout_status: "not_due" | "owed" | "paid" | "on_hold" | "cancelled" | null; payout_note?: string | null; payout_reference: string | null; paid_out_at: string | null; user_id: string;
 }
 
 const KES = (n: number | null | undefined) => `KES ${(n ?? 0).toLocaleString()}`;
@@ -57,6 +57,7 @@ export function AdminPayments() {
   const packages = paid.filter((r) => r.kind === "package");
   const advisor = rows.filter((r) => r.kind === "advisor" && r.status === "success");
   const owed = advisor.filter((r) => r.payout_status === "owed");
+  const reversed = rows.filter((r) => r.status === "refunded" || r.status === "disputed");
   const sum = (xs: PaymentRow[], f: (r: PaymentRow) => number | null) => xs.reduce((a, r) => a + (f(r) ?? 0), 0);
   const byProduct = packages.reduce<Record<string, { n: number; kes: number }>>((m, r) => {
     const k = r.product_id ?? "?"; m[k] = { n: (m[k]?.n ?? 0) + 1, kes: (m[k]?.kes ?? 0) + r.amount_kes }; return m;
@@ -80,6 +81,22 @@ export function AdminPayments() {
       </div>
       <p className="text-xs text-muted-foreground">Amounts include VAT and are before Paystack's fee (about 1.5% for M-Pesa, 2.9–3.8% for cards).</p>
 
+      {reversed.length > 0 && (
+        <div className="rounded-lg border border-destructive/40 p-4 space-y-2" data-testid="admin-payments-reversed">
+          <h3 className="font-semibold">Refunded or disputed ({reversed.length})</h3>
+          <p className="text-sm text-muted-foreground">Paystack sent these back or a card holder disputed them. Packages paid by a refund have ended; disputed advisor payouts are on hold.</p>
+          <ul className="text-sm divide-y">
+            {reversed.map((r) => (
+              <li key={r.id} className="py-2 flex flex-wrap items-center gap-2">
+                <Badge variant="destructive">{r.status === "refunded" ? "Refunded" : "Disputed"}</Badge>
+                <span className="font-mono text-xs break-all">{r.reference}</span>
+                <span>{KES(r.amount_kes)} · {r.kind}</span>
+                {r.payout_note && <span className="text-destructive">{r.payout_note}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <Card className="p-5">
         <h3 className="font-semibold flex items-center gap-2"><Wallet className="h-4 w-4" /> Advisor payouts</h3>
         {advisor.length === 0 ? <p className="text-sm text-muted-foreground mt-2">No paid advisor jobs yet.</p> : (

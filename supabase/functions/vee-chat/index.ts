@@ -3,7 +3,7 @@
 // built into the widget, with no LLM call).
 //
 // - Verifies the caller's JWT and rejects anonymous calls (401).
-// - Rate-limits to 30 messages per user per hour (429).
+// - Rate-limits to 30 messages per user per hour and 150 a day (429), via _shared/rate-limit.ts.
 // - Stores history in vee_conversations / vee_messages (service role), so
 //   history follows the account rather than the browser.
 // - Grounds answers in the user's profile plus live opportunities and active
@@ -12,6 +12,7 @@
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -79,11 +80,11 @@ Deno.serve(async (req) => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
   // ── Rate limit ────────────────────────────────────────────────────────────
-  const since = new Date(Date.now() - 3600_000).toISOString();
-  const { count: recent } = await admin.from("vee_messages").select("id", { count: "exact", head: true })
-    .eq("user_id", user.id).eq("role", "user").gte("created_at", since);
-  if ((recent ?? 0) >= HOURLY_LIMIT) {
+  if (!(await allow(admin, { key: `hour:vee:${user.id}`, limit: HOURLY_LIMIT, windowS: 3600 }))) {
     return json({ error: "You've reached Vee's hourly limit — try again in a little while.", code: "rate_limited" }, 429);
+  }
+  if (!(await allow(admin, daily("vee", user.id, 150)))) {
+    return json({ error: "You've reached Vee's limit for today — it resets tomorrow.", code: "rate_limited" }, 429);
   }
 
   // ── Conversation (must belong to this user) ───────────────────────────────

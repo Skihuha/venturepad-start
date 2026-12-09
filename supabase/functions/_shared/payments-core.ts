@@ -29,3 +29,27 @@ export function advisorPriceUsd(profile: { pricing?: any; packages?: any } | nul
   return Math.round(base * (TIER[tier] ?? 1));
 }
 
+
+// ── Refunds and disputes (Paystack webhooks after a successful charge) ──────
+// Maps a webhook event to what billing_reverse() should do, or null to ignore.
+export type Reversal = { reference: string; kind: "refund" | "dispute" | "dispute_won" | "dispute_lost" };
+export function reversalFrom(evt: { event?: string; data?: Record<string, unknown> } | null | undefined): Reversal | null {
+  // deno-lint-ignore no-explicit-any
+  const d = (evt?.data ?? {}) as Record<string, any>;
+  const reference = String(d.transaction?.reference ?? d.transaction_reference ?? d.reference ?? "");
+  if (!reference) return null;
+  switch (evt?.event) {
+    case "refund.processed":
+      return { reference, kind: "refund" };
+    case "charge.dispute.create":
+      return { reference, kind: "dispute" };
+    case "charge.dispute.resolve": {
+      const r = String(d.resolution ?? d.status ?? "").toLowerCase();
+      if (/declined|merchant.?won|won/.test(r)) return { reference, kind: "dispute_won" };
+      if (/accepted|lost|refund|resolved/.test(r)) return { reference, kind: "dispute_lost" };
+      return null;
+    }
+    default:
+      return null;
+  }
+}
