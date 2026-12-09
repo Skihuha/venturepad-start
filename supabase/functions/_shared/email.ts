@@ -13,7 +13,6 @@ const RESEND_API = "https://api.resend.com";
 // Brand: navy and green (same as the app).
 export const BRAND_NAVY = "#0F1419";
 export const BRAND_GREEN = "#7ED957";
-const BRAND_BLACK = BRAND_NAVY;
 /** Replaced by the mailer with the unsubscribe / settings footer for that email. */
 export const FOOTER_SLOT = "<!--VP_FOOTER-->";
 
@@ -42,30 +41,44 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-export function baseHtml(body: string, preheader = ""): string {
+/** The logo on a dark background, served by the web app (frontend/public). */
+export function logoUrl(): string {
+  return `${siteUrl()}/ventureprep-logo-dark.png`;
+}
+
+/**
+ * The frame every email uses: navy header with the logo and a green rule, an
+ * optional navy hero under it, the white body, and the footer. Tables and inline
+ * styles only, so it holds up in Gmail, Outlook and phone mail apps.
+ */
+export function baseHtml(body: string, preheader = "", hero = ""): string {
+  const site = siteUrl();
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="color-scheme" content="light"/><title>VenturePrep</title></head>
-<body style="margin:0;padding:0;background:#f2f4f3;font-family:Arial,sans-serif;">
-${preheader ? `<div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(preheader)}</div>` : ""}
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f3;padding:24px 12px;"><tr><td align="center">
-<table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;">
-<tr><td style="background:${BRAND_NAVY};padding:20px 28px;">
-  <span style="font-family:Arial,sans-serif;font-size:18px;font-weight:700;color:${BRAND_GREEN};letter-spacing:0.02em;">VenturePrep</span>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="color-scheme" content="light only"/><meta name="supported-color-schemes" content="light"/><title>VenturePrep</title>
+<style>@media (max-width:600px){.vp-pad{padding-left:22px!important;padding-right:22px!important}.vp-h1{font-size:26px!important}.vp-btn{display:block!important;text-align:center!important}}</style></head>
+<body style="margin:0;padding:0;background:#e9eeeb;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e9eeeb;"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(15,20,25,0.08);">
+<tr><td align="center" bgcolor="${BRAND_NAVY}" style="background:${BRAND_NAVY};padding:26px 28px 20px;">
+  <a href="${site}" style="text-decoration:none;"><img src="${logoUrl()}" width="150" height="91" alt="VenturePrep" style="display:block;border:0;width:150px;height:auto;max-width:150px;color:${BRAND_GREEN};font-family:Arial,sans-serif;font-size:24px;font-weight:700;"/></a>
 </td></tr>
-<tr><td style="padding:32px 28px;">${body}</td></tr>
-<tr><td style="padding:18px 28px;background:#f7f8f7;font-family:Arial,sans-serif;font-size:12px;color:#777;line-height:1.6;">
+${hero ? `<tr><td bgcolor="${BRAND_NAVY}" class="vp-pad" style="background:${BRAND_NAVY};padding:4px 40px 36px;">${hero}</td></tr>` : ""}
+<tr><td height="5" bgcolor="${BRAND_GREEN}" style="background:${BRAND_GREEN};height:5px;line-height:5px;font-size:0;">&nbsp;</td></tr>
+<tr><td class="vp-pad" style="padding:36px 40px 32px;">${body}</td></tr>
+<tr><td class="vp-pad" bgcolor="#f5f7f6" style="background:#f5f7f6;padding:22px 40px;border-top:1px solid #e6ebe8;font-family:Arial,sans-serif;font-size:12px;color:#7a837f;line-height:1.7;">
   ${FOOTER_SLOT}
-  <a href="${siteUrl()}" style="color:#777;">${siteUrl().replace(/^https?:\/\//, "")}</a>
+  <a href="${site}" style="color:#7a837f;text-decoration:underline;">${site.replace(/^https?:\/\//, "")}</a> &middot; Fundraising preparation for African founders
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-/** A navy button with white text, readable in every mail app. */
+/** The main call to action: green with navy text, big enough to tap. */
 export function button(href: string, label: string): string {
-  return `<a href="${href}" style="display:inline-block;background:${BRAND_NAVY};color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:8px;font-size:15px;font-weight:700;font-family:Arial,sans-serif;">${escapeHtml(label)}</a>`;
+  return `<a href="${href}" class="vp-btn" style="display:inline-block;background:${BRAND_GREEN};color:${BRAND_NAVY};text-decoration:none;padding:15px 30px;border-radius:10px;font-size:16px;font-weight:700;font-family:Arial,sans-serif;mso-padding-alt:0;">${escapeHtml(label)} &rarr;</a>`;
 }
-export const P_STYLE = "margin:0 0 14px;font-family:Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;";
-export const H_STYLE = `margin:0 0 12px;font-size:22px;font-weight:700;font-family:Arial,sans-serif;color:${BRAND_NAVY};`;
+export const P_STYLE = "margin:0 0 16px;font-family:Arial,sans-serif;font-size:16px;color:#3a4340;line-height:1.65;";
+export const H_STYLE = `margin:0 0 14px;font-size:24px;line-height:1.25;font-weight:700;font-family:Arial,sans-serif;color:${BRAND_NAVY};`;
 
 export interface RenderedEmail { subject: string; html: string; text: string; attachments?: Array<{ filename: string; content: string }> }
 
@@ -81,31 +94,56 @@ export function welcomeEmail(firstName: string, role = "founder", gift?: Welcome
       ? ["Thanks for applying to advise founders on VenturePrep.", "We review every application by hand, usually within 48 hours. We'll email you as soon as you're approved."]
       : ["Thanks for joining VenturePrep as an investor.", "We check every investor account by hand, usually within 48 hours. We'll email you as soon as you're approved."];
     const href = appLink(isAdv ? "/advisor/panel" : "/investor/dashboard");
+    const hero = `<h1 class="vp-h1" style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:30px;line-height:1.2;font-weight:700;color:#ffffff;">Welcome, ${name}.<br/><span style="color:${BRAND_GREEN};">${isAdv ? "Founders need you." : "Meet Africa's next raises."}</span></h1>
+      <p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d2ce;">${isAdv ? "Your application to advise founders is in." : "Your investor account is in."}</p>`;
     const html = baseHtml(`
-      <h2 style="${H_STYLE}">Hi ${name}, welcome.</h2>
-      ${lines.map((l) => `<p style="${P_STYLE}">${escapeHtml(l)}</p>`).join("")}
+      ${lines.slice(1).map((l) => `<p style="${P_STYLE}">${escapeHtml(l)}</p>`).join("")}
       <p style="${P_STYLE}">${isAdv ? "Meanwhile, you can finish your profile: a photo, a short bio and your areas of expertise help founders choose you." : "Meanwhile, you can look at this week's market signals."}</p>
-      <p style="margin:22px 0 0;">${button(href, isAdv ? "Finish your profile" : "Open VenturePrep")}</p>`, "Your application is in. Here's what happens next.");
+      <p style="margin:26px 0 0;">${button(href, isAdv ? "Finish your profile" : "Open VenturePrep")}</p>`, "Your application is in. Here's what happens next.", hero);
     const text = `Hi ${plain}, welcome.\n\n${lines.join("\n")}\n\n${href}\n\n— VenturePrep`;
     return { subject: isAdv ? "Your advisor application is in" : "Welcome to VenturePrep", html, text };
   }
   const until = gift?.endsAt ? gift.endsAt.toLocaleDateString("en-KE", { day: "numeric", month: "long", timeZone: "Africa/Nairobi" }) : null;
-  const giftBlock = gift?.items.length
-    ? `<div style="background:#f1faec;border-left:4px solid ${BRAND_GREEN};padding:16px 18px;border-radius:0 8px 8px 0;margin:0 0 20px;">
-        <p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:${BRAND_NAVY};">Your free starter package${until ? `, until ${escapeHtml(until)}` : ""}</p>
-        <p style="margin:0;font-family:Arial,sans-serif;font-size:14px;color:#333;line-height:1.6;">${gift.items.map(escapeHtml).join(" · ")}</p>
-      </div>` : "";
+  const hasGift = !!gift?.items.length;
+  const hero = `
+    ${hasGift ? `<p style="margin:0 0 14px;"><span style="display:inline-block;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:6px 12px;border-radius:999px;">Your starter package is ready</span></p>` : ""}
+    <h1 class="vp-h1" style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:30px;line-height:1.2;font-weight:700;color:#ffffff;">Welcome, ${name}.<br/><span style="color:${BRAND_GREEN};">Let's get you investor-ready.</span></h1>
+    <p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d2ce;">I'm Vee. I'll help you know where you stand, fix your deck, practise the hard questions and find investors who fit.</p>`;
+  const tick = `<td width="30" valign="top" style="padding:3px 10px 0 0;"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:13px;font-weight:700;text-align:center;">&#10003;</div></td>`;
+  const giftBlock = hasGift ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px;border:2px solid ${BRAND_GREEN};border-radius:14px;background:#f4fbf0;">
+      <tr><td style="padding:20px 22px 8px;">
+        <p style="margin:0 0 4px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4a8a2e;">Your welcome gift</p>
+        <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:19px;font-weight:700;color:${BRAND_NAVY};">Free${until ? ` until ${escapeHtml(until)}` : ""}. No payment needed.</p>
+      </td></tr>
+      ${gift!.items.map((it) => `<tr><td style="padding:0 22px 12px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${tick}<td style="font-family:Arial,sans-serif;font-size:16px;color:${BRAND_NAVY};font-weight:600;line-height:1.5;">${escapeHtml(it)}</td></tr></table></td></tr>`).join("")}
+      <tr><td style="padding:0 0 10px;"></td></tr>
+    </table>` : "";
+  const steps: Array<[string, string, string]> = [
+    ["Founder DNA", "12 questions, about 6 minutes, free. Your founder type and readiness score; every other tool uses it.", "Start here"],
+    ["Deck Doctor", "Slide-by-slide fixes, the way an investor reads your deck.", ""],
+    ["Investor Simulator", "Pitch to a tough practice investor and get a scored debrief.", ""],
+  ];
+  const stepRows = steps.map(([t, d, tag], k) => `
+    <tr><td style="padding:0 0 ${k < steps.length - 1 ? 16 : 0}px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="44" valign="top"><div style="width:34px;height:34px;line-height:34px;border-radius:17px;background:${k === 0 ? BRAND_NAVY : "#eef2ef"};color:${k === 0 ? BRAND_GREEN : "#6b7470"};font-family:Arial,sans-serif;font-size:15px;font-weight:700;text-align:center;">${k + 1}</div></td>
+      <td valign="top" style="font-family:Arial,sans-serif;">
+        <p style="margin:0 0 2px;font-size:16px;font-weight:700;color:${BRAND_NAVY};">${t}${tag ? ` <span style="display:inline-block;margin-left:6px;background:#e6f6dd;color:#3f7a25;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;vertical-align:2px;">${tag}</span>` : ""}</p>
+        <p style="margin:0;font-size:14px;line-height:1.55;color:#5b6561;">${d}</p>
+      </td></tr></table></td></tr>`).join("");
   const start = appLink("/agent0");
   const html = baseHtml(`
-    <h2 style="${H_STYLE}">Hi ${name}, welcome to VenturePrep.</h2>
-    <p style="${P_STYLE}">I'm Vee. I'll help you get ready to raise: know where you stand, fix your deck, practise the hard questions, and find investors who fit.</p>
     ${giftBlock}
-    <p style="${P_STYLE}"><strong>Your first step: Founder DNA.</strong> 12 questions, about 6 minutes, free. Every other tool uses it to tailor its advice to you.</p>
-    <p style="margin:22px 0 0;">${button(start, "Start Founder DNA")}</p>`, gift?.items.length ? "Your free starter package is ready." : "Your first step takes about 6 minutes.");
-  const text = `Hi ${plain}, welcome to VenturePrep.\n\n` +
-    (gift?.items.length ? `Your free starter package${until ? `, until ${until}` : ""}: ${gift.items.join(", ")}\n\n` : "") +
-    `Your first step: Founder DNA. 12 questions, about 6 minutes, free.\n${start}\n\n— Vee, VenturePrep`;
-  return { subject: gift?.items.length ? `Welcome, ${plain}: your free starter package is ready` : `Welcome to VenturePrep, ${plain}`, html, text };
+    <p style="margin:0 0 16px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#7a837f;">Your path to investor-ready</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 30px;">${stepRows}</table>
+    <p style="margin:0 0 30px;">${button(start, "Start Founder DNA")}</p>
+    <p style="margin:0;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#3a4340;">See you inside,<br/><strong style="color:${BRAND_NAVY};">Vee</strong> <span style="color:#7a837f;">· your AI co-founder at VenturePrep</span></p>
+    <p style="margin:14px 0 0;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#7a837f;">Questions? Just reply to this email.</p>`,
+    hasGift ? `Your free starter package is ready${until ? `, until ${until}` : ""}. First step: Founder DNA, 6 minutes.` : "Your first step takes about 6 minutes.", hero);
+  const text = `Welcome, ${plain}. Let's get you investor-ready.\n\nI'm Vee. I'll help you know where you stand, fix your deck, practise the hard questions and find investors who fit.\n\n` +
+    (hasGift ? `YOUR WELCOME GIFT, free${until ? ` until ${until}` : ""}:\n${gift!.items.map((x) => `- ${x}`).join("\n")}\n\n` : "") +
+    `YOUR PATH\n1. Founder DNA (start here): 12 questions, about 6 minutes, free.\n2. Deck Doctor: slide-by-slide fixes.\n3. Investor Simulator: practise your pitch.\n\nStart Founder DNA: ${start}\n\nSee you inside,\nVee, VenturePrep\n\nQuestions? Just reply to this email.`;
+  return { subject: hasGift ? `Welcome, ${plain}: your free starter package is ready` : `Welcome to VenturePrep, ${plain}`, html, text };
 }
 
 /** Advisor or investor application decision. */
@@ -135,7 +173,7 @@ export function receiptEmail(opts: { item: string; amountKes: number; reference:
     ["Reference", opts.reference],
   ];
   const html = baseHtml(`
-    <h2 style="margin:0 0 16px;font-size:22px;font-weight:700;color:${BRAND_BLACK};font-family:Georgia,serif;">Payment received</h2>
+    <h2 style="${H_STYLE}">Payment received</h2>
     <table cellpadding="0" cellspacing="0" style="width:100%;font-family:Arial,sans-serif;font-size:14px;color:#333;">
       ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#888;width:40%;">${escapeHtml(k)}</td><td style="padding:6px 0;font-weight:600;">${escapeHtml(v)}</td></tr>`).join("")}
     </table>
