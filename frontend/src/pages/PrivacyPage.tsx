@@ -25,6 +25,20 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
+      <section className="space-y-3" id="google">
+        <h2 className="font-sans text-lg font-semibold">Sign in with Google</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          If you choose "Sign in with Google", Google shares your name, email address and profile picture with us
+          (the basic "openid", "email" and "profile" permissions). We use them only to create your account, sign
+          you in, show your name in the app and send you the emails you ask for. We do not request access to
+          Gmail, Google Drive, Calendar or any other Google service. We do not sell Google user data, share it
+          with advertisers or data brokers, or use it to train AI models. VenturePrep's use of information received
+          from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use
+          requirements. You can remove VenturePrep's access at any time from your Google Account
+          (Security → Third-party apps) and delete your VenturePrep account from Account settings.
+        </p>
+      </section>
+
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">2. How we use it</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">

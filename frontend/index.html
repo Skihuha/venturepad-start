@@ -49,7 +49,24 @@
         document.documentElement.classList.add(dark ? 'dark' : 'light');
       })();
     </script>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Plain description for visitors and reviewers who don't run JavaScript (Google's
+           app verification reads it). React replaces it as soon as the app loads. -->
+      <main style="max-width:720px;margin:0 auto;padding:32px 20px;font:16px/1.6 system-ui,sans-serif;color:#1a1a1a">
+        <h1 style="font-size:28px;line-height:1.2">VenturePrep — fundraising preparation for African founders</h1>
+        <p>VenturePrep helps founders in Africa get ready to raise money. Founders take the Founder DNA readiness
+          check, get feedback on their pitch deck (Deck Doctor), practise the pitch with a simulated investor,
+          find investors and open funding calls that match their sector, stage and country, and share
+          documents with investors in a secure data room.</p>
+        <h2 style="font-size:20px">How VenturePrep uses Google Sign-In</h2>
+        <p>"Sign in with Google" is used only to create and sign in to your VenturePrep account. We receive your
+          name, email address and profile picture from Google. We use them to identify you, show your name in the
+          app and send the emails you ask for. We do not request access to Gmail, Google Drive, Calendar or any
+          other Google service, we do not sell or share Google user data, and we do not use it to train AI models
+          or for advertising.</p>
+        <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/agent0">Take the free Founder DNA check</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
