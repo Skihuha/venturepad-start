@@ -4,9 +4,22 @@
   "installCommand": "npm ci --no-audit --no-fund",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [
+  "redirects": [
     {
       "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.ventureprepservices.com"
+        }
+      ],
+      "destination": "https://ventureprepservices.com/$1",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!.*\\.[A-Za-z0-9]{2,5}$).*)",
       "destination": "/index.html"
     }
   ],
