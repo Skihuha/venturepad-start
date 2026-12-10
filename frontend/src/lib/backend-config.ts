@@ -15,6 +15,8 @@ export interface BackendConfig {
   publishableKey: string;
   /** Google sign-in: Supabase's own OAuth, or Lovable's broker (only works on Lovable Cloud). */
   googleAuth: "supabase" | "lovable";
+  /** Google web client ID (public; the one in Supabase → Auth → Google). Powers the "Sign in with Google" prompt. */
+  googleClientId: string | null;
   /** Run Edge Functions next to the database (null = nearest to the user). */
   functionRegion: string | null;
   /** Python API (Render). Used when VITE_API_BASE_URL isn't set. */
@@ -28,6 +30,7 @@ export const BACKENDS: Record<BackendId, BackendConfig> = {
     supabaseUrl: "https://bujqxjqwhrisugtipdfn.supabase.co",
     publishableKey: "sb_publishable_9PqivgdUQycrLdMZJ-of5Q_d3p2tJEK",
     googleAuth: "supabase",
+    googleClientId: "1085915721280-9923kq48n1t6d47tpqmaljtpuc5bodkd.apps.googleusercontent.com",
     functionRegion: "eu-west-1",
     pythonApiBase: "https://ventureprep-v.onrender.com/api/v1",
   },
@@ -37,6 +40,7 @@ export const BACKENDS: Record<BackendId, BackendConfig> = {
     supabaseUrl: "https://bnqlbdlvxrhqebdmtrsp.supabase.co",
     publishableKey: "sb_publishable_AjVgzkPGS9ivLuM79g4Jsw_gGr3lsYb",
     googleAuth: "lovable",
+    googleClientId: null,
     functionRegion: null,
     pythonApiBase: "/api/v1",
   },

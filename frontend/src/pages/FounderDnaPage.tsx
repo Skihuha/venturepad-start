@@ -19,7 +19,8 @@ import {
 } from "@/lib/founder-dna";
 import { DnaReportView, LegacyReportView } from "@/components/dna/DnaReportView";
 import { EmailReportButton } from "@/components/email/EmailReportButton";
-import { GuestEmailForm } from "@/components/email/GuestEmailForm";
+import { signInWithGoogle } from "@/lib/google-auth";
+import { emailReport } from "@/lib/email";
 
 type Screen = "intro" | "quiz" | "teaser" | "gate" | "generating" | "report";
 
@@ -107,6 +108,9 @@ export default function FounderDnaPage() {
     followups: Object.entries(draft.followups).map(([question_id, f]) => ({ question_id, ...f })),
   });
 
+  // Guests sign up to see the report; it is also emailed to them once, right after.
+  const markPending = () => { localStorage.setItem("vp-dna-pending", "1"); localStorage.setItem("vp-dna-email", "1"); };
+
   const generate = async () => {
     if (!user) { localStorage.setItem("vp-dna-pending", "1"); setScreen("gate"); return; }
     if (!draft.stage) { setScreen("intro"); return; }
@@ -120,6 +124,10 @@ export default function FounderDnaPage() {
       setReport(r);
       setScreen("report");
       setParams({ report: r.session_id }, { replace: true });
+      if (localStorage.getItem("vp-dna-email") === "1") {
+        localStorage.removeItem("vp-dna-email");
+        emailReport("dna", r.session_id).then(() => toast({ title: "We've emailed you a copy of your report" })).catch(() => { /* the Email button on the report still works */ });
+      }
       if (r.charged) toast({ title: "1 Founder DNA retake used from your package" });
     } catch (e) {
       const err = e instanceof DnaError ? e : new DnaError((e as Error).message, "unavailable");
@@ -257,11 +265,24 @@ export default function FounderDnaPage() {
         <Card className="p-6 text-center space-y-3" data-testid="dna-gate">
           <Lock className="h-12 w-12 mx-auto text-muted-foreground" />
           <h2 className="text-xl font-black">Your Founder Type is ready.</h2>
-          <p className="text-sm text-muted-foreground">{user ? "Something went wrong building it. Your answers are safe — try again." : "Sign in to reveal it. Your answers are saved on this device, so nothing is lost."}</p>
+          <p className="text-sm text-muted-foreground">{user
+            ? "Something went wrong building it. Your answers are safe — try again."
+            : "Sign up free to reveal it — we'll email you a copy too. Your answers are saved on this device, so nothing is lost."}</p>
           {user
             ? <Button onClick={generate}>Try again</Button>
-            : <Button className="min-h-[44px]" onClick={() => { localStorage.setItem("vp-dna-pending", "1"); navigate("/login?signup=1&from=agent0"); }}>Sign in to reveal</Button>}
-          {!user && draft.stage && <GuestEmailForm payload={payload} />}
+            : (
+              <div className="space-y-2 max-w-xs mx-auto" data-testid="dna-signup">
+                <Button className="w-full min-h-[44px]" onClick={async () => {
+                  markPending(); trackEvent("signup_step", { step: "dna_google" });
+                  const r = await signInWithGoogle();
+                  if (r.error) toast({ title: "Google sign-in didn't start", description: r.error.message, variant: "destructive" });
+                }}>Continue with Google</Button>
+                <Button variant="outline" className="w-full min-h-[44px]" onClick={() => { markPending(); navigate("/login?signup=1&from=agent0"); }}>
+                  Sign up with email
+                </Button>
+                <p className="text-xs text-muted-foreground">Already have an account? <button type="button" className="underline min-h-[40px]" onClick={() => { markPending(); navigate("/login?from=agent0"); }}>Sign in</button></p>
+              </div>
+            )}
           <button type="button" className="block mx-auto text-xs text-muted-foreground underline" onClick={restart}>Start over</button>
         </Card>
       )}

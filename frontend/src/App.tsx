@@ -22,6 +22,7 @@ import { recordLoginHistoryOnce } from "@/lib/login-history";
 import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { GoogleOneTap } from "@/components/auth/GoogleOneTap";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { investorHref, companyHref } from "@/lib/profile-links";
 
@@ -411,6 +412,7 @@ const App = () => {
         <BrowserRouter>
           <ScrollToTop />
           <GlobalTracking />
+          <GoogleOneTap />
           <Routes>
             {/* Public routes — no layout */}
             <Route path="/" element={

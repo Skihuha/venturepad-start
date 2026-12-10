@@ -1,5 +1,6 @@
 // ── founder-dna: Founder DNA v3 ──────────────────────────────────────────────
-// Signed-in founders; guests only through guest_report (report by email). JSON in/out.
+// Signed-in founders only: guests answer the questions, then sign up to see the report
+// (and get it by email). The old guest_report (email without an account) is retired. JSON in/out.
 //   followup {question_id, answer, tone}   one cheeky follow-up question about a written
 //            answer, or a nudge if the answer looks like junk. Free (20 an hour).
 //   report   {stage, tone, answers, followups}   the Founder Type (from the taps, in code),
@@ -11,10 +12,8 @@
 //            their type and an honest "receipts unavailable" note, and is not charged.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChat } from "../_shared/ai.ts";
-import { allow, clientIp, daily, humanCheck } from "../_shared/rate-limit.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
-import { sendLogged } from "../_shared/mailer.ts";
-import { dnaEmail } from "../_shared/report-emails.ts";
 import { rankCalls, type Call } from "../_shared/digest-core.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 import {
@@ -41,8 +40,8 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   try {
-    // Guests: the report by email, no account needed (they tick the consent box).
-    if (body.action === "guest_report") return json(await guestReport(admin, body, clientIp(req)));
+    // Retired: reports by email without an account. Guests sign up first.
+    if (body.action === "guest_report") return json({ error: "Sign up free to see your Founder DNA — we'll email you a copy too.", code: "auth_required" }, 401);
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to see your Founder DNA", code: "auth_required" }, 401);
     const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
@@ -61,36 +60,6 @@ Deno.serve(async (req) => {
     return json({ error: "Something went wrong. Nothing was charged." }, 500);
   }
 });
-
-// ── Guests ───────────────────────────────────────────────────────────────────
-const GUEST_PER_EMAIL_PER_DAY = 2;
-const GUEST_PER_DAY = 40; // keeps AI and email costs bounded
-const GUEST_PER_ADDRESS_PER_DAY = 4;
-export const GUEST_CONSENT_TEXT = "Email me my Founder DNA report. VenturePrep may also email me about funding and tools for founders like me. I can unsubscribe any time.";
-
-async function guestReport(admin: SupabaseClient, b: any, ip: string) {
-  const email = String(b.email ?? "").trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) || email.length > 254) throw new HttpError(400, "Enter a valid email address", "bad_email");
-  if (b.consent !== true) throw new HttpError(400, "Tick the box so we can email you", "consent_required");
-  if (!(await humanCheck(b.turnstile, ip))) throw new HttpError(400, "Please complete the check above the button, then try again.", "human_check");
-  if (!(await allow(admin, { key: `guest_dna:${ip}`, limit: GUEST_PER_ADDRESS_PER_DAY, windowS: 86_400 }))) {
-    throw new HttpError(429, "Too many reports from this connection today. Sign up free to get yours now.", "limit");
-  }
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const [{ count: mine }, { count: all }] = await Promise.all([
-    admin.from("dna_email_leads").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", since),
-    admin.from("dna_email_leads").select("id", { count: "exact", head: true }).gte("created_at", since),
-  ]);
-  if ((mine ?? 0) >= GUEST_PER_EMAIL_PER_DAY) throw new HttpError(429, "We've already emailed this address today. Check your inbox, or sign up to keep your report.", "limit");
-  if ((all ?? 0) >= GUEST_PER_DAY) throw new HttpError(429, "Too many guest reports today. Sign up free to get yours now.", "limit");
-  const data = await report(admin, null, email, b);
-  const { data: lead } = await admin.from("dna_email_leads").insert({
-    email, consent: true, consent_text: GUEST_CONSENT_TEXT, report: data,
-  }).select("id").single();
-  const r = await sendLogged(admin, { to: email, userId: null, template: "dna_guest", category: "essential", email: dnaEmail(data, null, { guest: true }) });
-  if (r.status !== "sent") throw new HttpError(502, "Your report is ready but the email couldn't be sent. Sign up free to see it now.", "send_failed");
-  return { ok: true, lead_id: lead?.id ?? null, type: data.type.name, readiness_score: data.readiness_score };
-}
 
 const toneOf = (t: unknown): Tone => (t === "gentle" || t === "honest" ? t : "roast");
 
