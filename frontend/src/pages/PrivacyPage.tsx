@@ -3,16 +3,13 @@ export default function PrivacyPage() {
     <div className="space-y-8 pb-16">
       <div>
         <h1 className="font-sans text-3xl font-bold">Privacy Policy</h1>
-        <p className="text-sm text-muted-foreground mt-2">Last updated: [DATE] · Applies to the VenturePrep website and application</p>
+        <p className="text-sm text-muted-foreground mt-2">Last updated: 10 December 2026 · Applies to the VenturePrep website and application</p>
       </div>
 
-      <div className="p-4 rounded-[8px] border border-brand-500/30 bg-brand-500/10 text-sm text-brand-800 dark:text-brand-300 leading-relaxed">
-        <strong>Draft — not yet legally reviewed.</strong> This is a standard starting template describing the data
-        this product actually collects and the third-party processors it actually uses. It has not been reviewed
-        by a lawyer or checked against local data protection law (e.g. Nigeria's NDPA, Kenya's DPA, POPIA, GDPR for
-        any EU users) and should not be treated as complete or binding until it has. Replace the bracketed
-        placeholders and remove this notice once reviewed.
-      </div>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        VenturePrep (ventureprepservices.com) is operated by HUHU Woodworks, registered in Kenya, which is responsible
+        for the personal data described here. Contact: <a href="mailto:skihuha@gmail.com" className="underline">skihuha@gmail.com</a>.
+      </p>
 
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">1. What we collect</h2>
@@ -108,7 +105,7 @@ export default function PrivacyPage() {
           Depending on your location, you may have the right to access, correct, export, or delete your personal
           data, and to withdraw consent for optional communications. In Account Settings you can update your
           details, download a copy of everything stored about you (a JSON file), choose which emails you get,
-          and delete your account. Contact us at [SUPPORT EMAIL] for anything else.
+          and delete your account. Contact us at <a href="mailto:skihuha@gmail.com" className="underline">skihuha@gmail.com</a> for anything else.
         </p>
       </section>
 
@@ -139,7 +136,7 @@ export default function PrivacyPage() {
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">11. Contact</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Questions about this policy or your data can be sent to [SUPPORT EMAIL].
+          Questions about this policy or your data can be sent to <a href="mailto:skihuha@gmail.com" className="underline">skihuha@gmail.com</a>.
         </p>
       </section>
     </div>

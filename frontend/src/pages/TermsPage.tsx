@@ -3,20 +3,14 @@ export default function TermsPage() {
     <div className="space-y-8 pb-16">
       <div>
         <h1 className="font-sans text-3xl font-bold">Terms of Service</h1>
-        <p className="text-sm text-muted-foreground mt-2">Last updated: [DATE] · Effective for all VenturePrep accounts</p>
-      </div>
-
-      <div className="p-4 rounded-[8px] border border-brand-500/30 bg-brand-500/10 text-sm text-brand-800 dark:text-brand-300 leading-relaxed">
-        <strong>Draft — not yet legally reviewed.</strong> This is a standard starting template covering the
-        product's actual features and data flows. It has not been reviewed by a lawyer and should not be treated
-        as binding or complete until it has. Replace the bracketed placeholders and remove this notice once reviewed.
+        <p className="text-sm text-muted-foreground mt-2">Last updated: 10 December 2026 · Effective for all VenturePrep accounts</p>
       </div>
 
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">1. Who we are</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           VenturePrep ("we," "us," "the Platform") is an AI-powered fundraising readiness platform for founders,
-          operated by [LEGAL ENTITY NAME], registered in [JURISDICTION]. These Terms govern your use of the
+          operated by HUHU Woodworks, registered in Kenya. These Terms govern your use of the
           VenturePrep website, application, and related services.
         </p>
       </section>
@@ -123,7 +117,7 @@ export default function TermsPage() {
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">11. Governing law and contact</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          These Terms are governed by the laws of [JURISDICTION]. For questions, contact us at [SUPPORT EMAIL].
+          These Terms are governed by the laws of Kenya. For questions, contact us at <a href="mailto:skihuha@gmail.com" className="underline">skihuha@gmail.com</a>.
         </p>
       </section>
     </div>
