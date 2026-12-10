@@ -19,7 +19,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
 import { timingSafeEqual } from "node:crypto";
-import { fetchTable, fundingTitle, SME_FUNDING_PAGE, smeFunding, type SmeFunding } from "../_shared/sme-centre.ts";
+import { duplicateCalls, fetchTable, fundingTitle, type ListedCall, SME_FUNDING_PAGE, smeFunding, type SmeFunding } from "../_shared/sme-centre.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 
 // WordPress feeds show 10 posts per page, so read a few pages of each, plus the
@@ -236,8 +236,11 @@ const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s
 //   known row  -> deadline / rolling refreshed; rolling ones stay confirmed while listed
 //   dropped    -> a rolling call that is no longer listed goes to review
 //   past       -> rows whose deadline has passed are not added (the verifier closes old ones)
+//   held       -> still listed, timely and the apply link answers again -> published
+//   repeated   -> the same call (same apply page) listed twice -> one listing kept
 const SME_SOURCE = "feed:sme-supportcentre.com";
 const SME_MAX_NEW = 90; // per run; the rest come the next morning
+const SME_RECHECK = 60; // held calls re-checked per run
 
 async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -266,7 +269,7 @@ async function runSme(admin: any, dryRun: boolean) {
   const today = nairobiDay();
   const minDeadline = nairobiDay(2);
   const now = new Date().toISOString();
-  const summary = { listed: 0, known: 0, refreshed: 0, past: 0, duplicates: 0, published: [] as string[], review: [] as string[], unlisted: 0, deferred: 0, errors: [] as string[] };
+  const summary = { listed: 0, known: 0, refreshed: 0, past: 0, duplicates: 0, published: [] as string[], review: [] as string[], unlisted: 0, deferred: 0, merged: 0, republished: [] as string[], errors: [] as string[] };
   const rows = await fetchTable(SME_FUNDING_PAGE);
   const items = rows.map((r) => smeFunding(r, today)).filter((x): x is SmeFunding => !!x);
   summary.listed = items.length;
@@ -348,6 +351,43 @@ async function runSme(admin: any, dryRun: boolean) {
     }
     (canPublish ? summary.published : summary.review).push(`${f.deadline ?? (f.rolling ? "rolling" : "?")} ${title.slice(0, 70)}${canPublish ? "" : ` — ${reasons.join("; ")}`}`);
   }
+
+  // The same call listed more than once (same apply page): keep one listing.
+  const { data: shown } = await admin.from("opportunities")
+    .select("id, slug, status, deadline, application_url, data_source, created_at")
+    .in("status", ["open", "upcoming", "needs_review"]).not("application_url", "is", null);
+  const dups = duplicateCalls((shown ?? []) as ListedCall[], SME_SOURCE, today);
+  const dropped = new Set(dups.map((d) => d.id));
+  summary.merged = dups.length;
+  if (!dryRun) {
+    for (const d of dups) {
+      await admin.from("opportunities").update({ status: "closed", verification_note: `Merged ${today}: same call as ${d.keeper.slug} (same apply page).` }).eq("id", d.id);
+    }
+  }
+
+  // Calls held for review that SME Support Centre still lists: publish once the
+  // apply link answers and the deadline is 2+ days away (or the call is rolling).
+  const byUrl = new Map(items.map((f) => [f.source_url, f]));
+  const { data: held } = await admin.from("opportunities")
+    .select("id, slug, title, source_url, application_url, deadline, is_rolling")
+    .eq("data_source", SME_SOURCE).eq("status", "needs_review").not("application_url", "is", null);
+  const recheck = (held ?? []).filter((r: any) => {
+    const f = byUrl.get(r.source_url);
+    if (!f || f.past || dropped.has(r.id)) return false;
+    return (!!f.deadline && f.deadline >= minDeadline) || (!f.deadline && f.rolling);
+  }).slice(0, SME_RECHECK);
+  const recheckOk = await pool(recheck, 8, (r: any) => checkLink(r.application_url));
+  for (let i = 0; i < recheck.length; i++) {
+    const r = recheck[i];
+    if (recheckOk[i] === false) continue; // still not answering: stays in review
+    if (!dryRun) {
+      await admin.from("opportunities").update({
+        status: "open", last_verified_at: now, last_link_check_at: now, link_check_failures: 0,
+        verification_note: `Published ${today}: still listed by SME Support Centre and the apply link answers.`,
+      }).eq("id", r.id);
+    }
+    summary.republished.push(`${r.deadline ?? "rolling"} ${String(r.title).slice(0, 70)}`);
+  }
   return summary;
 }
 
@@ -366,7 +406,7 @@ Deno.serve(async (req) => {
   if (body.source === "sme") {
     try {
       const out = await runSme(admin, dryRun);
-      console.log("opportunities-feeds sme", JSON.stringify({ ...out, published: out.published.length, review: out.review.length }));
+      console.log("opportunities-feeds sme", JSON.stringify({ ...out, published: out.published.length, review: out.review.length, republished: out.republished.length }));
       return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
     } catch (e) {
       return new Response(JSON.stringify({ error: (e as Error).message }), { status: 502, headers: { "Content-Type": "application/json" } });

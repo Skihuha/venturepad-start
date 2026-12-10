@@ -72,6 +72,9 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
   o: Opportunity; onReport: (o: Opportunity) => void; saved: boolean; onToggleSave: (o: Opportunity) => void;
 }) {
   const checked = o.last_link_check_at || o.last_verified_at;
+  const [open, setOpen] = useState(false);
+  const long = (o.description?.length ?? 0) > 220;
+  const viaList = hostOf(o.source_url) === "sme-supportcentre.com";
   return (
     <Card className={cn("p-5 flex flex-col gap-3 h-full", o.matches_profile && "ring-1 ring-emerald-500/40")}>
       <div className="flex items-start justify-between gap-2">
@@ -95,7 +98,17 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
       </div>
 
       {o.amount_display && <p className="text-sm font-semibold text-primary">{o.amount_display}</p>}
-      {o.description && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4">{o.description}</p>}
+      {o.description && (
+        <div>
+          <p className={cn("text-sm text-muted-foreground leading-relaxed whitespace-pre-line break-words", !open && "line-clamp-4")}>{o.description}</p>
+          {long && (
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+              className="mt-1 min-h-10 text-xs font-semibold text-primary hover:underline">
+              {open ? "Show less" : "More details"}
+            </button>
+          )}
+        </div>
+      )}
 
       <dl className="text-xs space-y-1.5">
         {o.deadline && (
@@ -153,7 +166,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
         </div>
         <p className="text-xs text-muted-foreground flex items-center gap-1">
           <ShieldCheck className="h-3 w-3 shrink-0" />
-          Official page: <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(o.source_url)}</a>
+          {viaList ? "Listed by" : "Official page"}: <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(o.source_url)}</a>
           {checked && <span className="shrink-0">· checked {daysAgo(checked)}</span>}
         </p>
       </div>

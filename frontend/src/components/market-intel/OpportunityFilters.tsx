@@ -1,5 +1,6 @@
 import { Filter, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { REGION_FILTERS } from "@/lib/opportunities-cloud";
 
 export interface OpportunityFilterState {
   country: string;
@@ -34,12 +35,18 @@ export function OpportunityFilters({ filters, onChange, countries, sectors }: Op
       <select
         value={filters.country}
         onChange={(e) => onChange({ ...filters, country: e.target.value })}
-        className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background"
+        aria-label="Where you are"
+        className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background max-w-full"
       >
         <option value="">All Countries</option>
+        <optgroup label="Regions">
+          {REGION_FILTERS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </optgroup>
+        <optgroup label="Countries">
         {countries.map((c) => (
           <option key={c} value={c}>{c}</option>
         ))}
+        </optgroup>
       </select>
 
       <select

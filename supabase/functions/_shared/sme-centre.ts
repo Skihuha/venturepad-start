@@ -188,3 +188,41 @@ export function fundingTitle(f: SmeFunding): string {
   if (label) return label.slice(0, 120);
   return `${f.funder} funding call`;
 }
+
+// ── Same call listed twice ────────────────────────────────────────────────────
+// SME Support Centre often lists one call several times (re-posted weeks apart,
+// under slightly different names). The apply page is what makes it the same call.
+/** The apply page without query, fragment or trailing slash; null for a bare homepage. */
+export function applyKey(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const path = u.pathname.replace(/\/+$/, "").toLowerCase();
+    if (!path) return null; // a homepage can hold many calls
+    return `${u.hostname.replace(/^www\./, "").toLowerCase()}${path}`;
+  } catch { return null; }
+}
+
+export interface ListedCall { id: string; slug: string; status: string; deadline: string | null; application_url: string | null; data_source: string | null; created_at: string }
+
+/** Rows that repeat another listing's call: one per apply page is kept (shown first,
+ *  then still dated, then oldest); only rows from `source` are ever dropped. */
+export function duplicateCalls(rows: ListedCall[], source: string, today: string): Array<{ id: string; keeper: ListedCall }> {
+  const rank = (r: ListedCall) => [r.status === "open" ? 0 : r.status === "upcoming" ? 1 : 2, r.deadline && r.deadline >= today ? 0 : 1];
+  const groups = new Map<string, ListedCall[]>();
+  for (const r of rows) {
+    const k = applyKey(r.application_url);
+    if (k) groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  const out: Array<{ id: string; keeper: ListedCall }> = [];
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const sorted = [...g].sort((a, b) => {
+      const [a1, a2] = rank(a), [b1, b2] = rank(b);
+      return a1 - b1 || a2 - b2 || a.created_at.localeCompare(b.created_at);
+    });
+    const keeper = sorted[0];
+    for (const r of sorted.slice(1)) if (r.data_source === source) out.push({ id: r.id, keeper });
+  }
+  return out;
+}

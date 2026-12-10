@@ -54,3 +54,25 @@ Deno.test("rows", () => {
   assert(f.rolling);
   assertEquals(c.fundingTitle(f), "NINJA Innovation Bridge: East-West Edition");
 });
+
+Deno.test("same call listed twice", () => {
+  assertEquals(c.applyKey("https://www.vilcap.com/programs/?utm=x#a"), "vilcap.com/programs");
+  assertEquals(c.applyKey("https://africaeuropeinnovation.net/"), null);
+  assertEquals(c.applyKey(null), null);
+  const S = "feed:sme-supportcentre.com";
+  const row = (id: string, status: string, url: string, created: string, src = S, deadline: string | null = null) =>
+    ({ id, slug: id, status, deadline, application_url: url, data_source: src, created_at: created });
+  const dups = c.duplicateCalls([
+    row("a", "needs_review", "https://vilcap.com/programs", "2026-01-01"),
+    row("b", "open", "https://vilcap.com/programs/", "2026-02-01"),
+    row("c", "needs_review", "https://vilcap.com/programs?x=1", "2026-03-01"),
+    row("d", "open", "https://other.org/apply", "2026-01-01", "manual"),
+    row("e", "open", "https://other.org/apply", "2026-02-01"),
+    row("f", "open", "https://x.org/apply", "2026-01-01", "manual"),
+    row("g", "needs_review", "https://x.org/apply", "2026-01-02", "manual"),
+    row("h", "open", "https://y.org/apply", "2026-01-01", S, "2026-01-05"),
+    row("i", "open", "https://y.org/apply", "2026-02-01", S, "2027-01-05"),
+  ], S, "2026-12-10");
+  const m = Object.fromEntries(dups.map((d) => [d.id, d.keeper.id]));
+  assertEquals(m, { a: "b", c: "b", e: "d", h: "i" }); // open first, then still dated; other sources never dropped
+});

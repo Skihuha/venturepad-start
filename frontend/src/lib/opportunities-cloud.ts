@@ -3,7 +3,7 @@
 // (official source, application path, deadline in the future or rolling
 // re-confirmed within 180 days, link check passing). Nothing is hard-coded here.
 import { supabase } from "@/lib/supabase";
-import { countryName, toIso2, REGION_LABELS } from "@/lib/market-intel-cloud";
+import { countryName, loadCountries, toIso2, REGION_LABELS } from "@/lib/market-intel-cloud";
 
 type Ctx = { url: URL; m: RegExpMatchArray; body: any };
 
@@ -48,6 +48,23 @@ export const OPPORTUNITY_VIEWS: Record<string, Opportunity["type"][] | "impact">
 
 const AFRICAN_REGIONS = new Set(["AFRICA", "EAST_AFRICA", "WEST_AFRICA", "NORTH_AFRICA", "SOUTHERN_AFRICA", "CENTRAL_AFRICA"]);
 
+/** Region choices on the filter, with the label people see. */
+export const REGION_FILTERS: Array<{ value: string; label: string }> = [
+  { value: "EAST_AFRICA", label: "East Africa (all countries)" },
+  { value: "AFRICA", label: "Anywhere in Africa" },
+];
+
+/** An opportunity is open to a region if it is global or pan-African, names the region,
+ *  or names a country in it (for AFRICA: any African country or region). */
+export function coversRegion(o: { countries: string[] }, region: string, regionOf: (iso: string) => string | null) {
+  if (!o.countries?.length) return true;
+  return o.countries.some((c) => {
+    if (c === "GLOBAL" || c === "AFRICA" || c === region) return true;
+    if (region === "AFRICA") return AFRICAN_REGIONS.has(c) || AFRICAN_REGIONS.has(regionOf(c) ?? "");
+    return regionOf(c) === region;
+  });
+}
+
 /** An opportunity covers a country if it lists it, its region, pan-Africa, or global. */
 export function coversCountry(o: { countries: string[] }, iso: string, region: string | null) {
   if (!o.countries?.length) return true;
@@ -73,7 +90,10 @@ export async function listOpportunities({ url }: Ctx) {
   if (error) throw { detail: error.message, status_code: 500 };
 
   let items = (data ?? []) as any[];
-  if (country) {
+  if (country && AFRICAN_REGIONS.has(country)) {
+    const regions = new Map((await loadCountries()).map((c) => [c.iso2, c.region]));
+    items = items.filter((o) => coversRegion(o, country, (iso) => regions.get(iso) ?? null));
+  } else if (country) {
     const iso = await toIso2(country);
     if (iso) {
       const { data: c } = await supabase.from("ref_countries").select("region").eq("iso2", iso).maybeSingle();
