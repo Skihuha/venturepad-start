@@ -46,7 +46,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
     const status = ctx?.status ?? 0;
     const c: DnaErrorCode = (["auth_required", "insufficient_credits", "junk", "bad_request"] as string[]).includes(code) ? code as DnaErrorCode
       : status === 401 ? "auth_required" : status === 402 ? "insufficient_credits" : "unavailable";
-    throw new DnaError(detail || "Couldn't reach Vee. Try again in a moment.", c);
+    throw new DnaError(detail || "Couldn't reach Gee. Try again in a moment.", c);
   }
   return data as T;
 }

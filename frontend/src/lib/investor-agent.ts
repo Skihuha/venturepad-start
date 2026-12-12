@@ -1,4 +1,4 @@
-// ── Investor Agent client (Supabase Edge Function `investor-agent`) ──────────
+// ── Investor Match client (Supabase Edge Function `investor-agent`) ──────────
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 
@@ -68,7 +68,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
     const known: AgentErrorCode[] = ["auth_required", "insufficient_credits", "no_match", "bad_criteria", "limit"];
     const c = known.includes(code as AgentErrorCode) ? code as AgentErrorCode
       : status === 401 ? "auth_required" : status === 402 ? "insufficient_credits" : "unavailable";
-    throw new AgentError(detail || "Couldn't reach the Investor Agent. Try again in a moment. You have not been charged.", c);
+    throw new AgentError(detail || "Couldn't reach the Investor Match. Try again in a moment. You have not been charged.", c);
   }
   return data as T;
 }

@@ -144,7 +144,7 @@ ${d.readiness != null ? `Your readiness score: <b>${Math.round(d.readiness)}/100
 export function nextStepFor(done: { dna: boolean; deck: boolean; sim: boolean; agent: boolean }): { label: string; path: string } | null {
   if (!done.dna) return { label: "Take the Founder DNA test", path: "/agent0" };
   if (!done.deck) return { label: "Get your deck checked by Deck Doctor", path: "/deck/review" };
-  if (!done.sim) return { label: "Practise your pitch in the Investor Simulator", path: "/simulation" };
+  if (!done.sim) return { label: "Practise your pitch in the Pitch Simulator", path: "/simulation" };
   if (!done.agent) return { label: "Build your investor shortlist", path: "/investor-agent" };
   return { label: "Follow up with your investors", path: "/crm" };
 }

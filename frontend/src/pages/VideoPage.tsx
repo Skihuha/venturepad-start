@@ -142,7 +142,7 @@ function VideoComingSoon() {
           <ArrowRight className="h-4 w-4" /> Voice Coach — practice your pitch audio
         </a>
         <a href="/simulation" className="flex items-center gap-2 text-sm text-primary hover:underline">
-          <ArrowRight className="h-4 w-4" /> Investor Simulation — live Q&amp;A under pressure
+          <ArrowRight className="h-4 w-4" /> Pitch Simulator — live Q&amp;A under pressure
         </a>
       </div>
     </div>

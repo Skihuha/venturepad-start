@@ -199,7 +199,7 @@ export default function SimulationLobby({
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-sans text-xl sm:text-2xl font-black">Investor Simulator</h1>
+                <h1 className="font-sans text-xl sm:text-2xl font-black">Pitch Simulator</h1>
                 <span className="text-xs font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">
                   Agent 2
                 </span>

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-// ── Investor Simulator admin ─────────────────────────────────────────────────
+// ── Pitch Simulator admin ─────────────────────────────────────────────────
 // • Weights: how much each area counts at each stage. Drives how many questions
 //   the investor spends there and the meeting score. Must add up to 100.
 // • Quality checks: nightly runs where an AI founder plays a full meeting
@@ -199,7 +199,7 @@ export default function AdminSimulatorPage() {
   return (
     <div className="max-w-4xl mx-auto w-full space-y-5 py-6 pb-12">
       <div>
-        <h1 className="text-2xl font-black">Investor Simulator</h1>
+        <h1 className="text-2xl font-black">Pitch Simulator</h1>
         <p className="text-sm text-muted-foreground">Tune what the investor weighs, and check the meetings stay human.</p>
       </div>
       <WeightsEditor />

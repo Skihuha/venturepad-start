@@ -1,6 +1,6 @@
 """
 VenturePrep Email Service — powered by Resend
-Persona: Vee — the human face of VenturePrep
+Persona: Gee — the human face of VenturePrep
 """
 import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
@@ -36,7 +36,7 @@ FRONTEND_URL = settings.FRONTEND_URL
 
 
 def _from() -> str:
-    name = settings.RESEND_FROM_NAME or "Vee from VenturePrep"
+    name = settings.RESEND_FROM_NAME or "Gee from VenturePrep"
     email = settings.RESEND_FROM_EMAIL or "onboarding@resend.dev"
     
     # If using the onboarding email, we must not use a custom name or it might be blocked
@@ -73,7 +73,7 @@ def _base_html(body: str, preheader: str = "") -> str:
         <span style="font-size:20px;line-height:44px;">👋</span>
       </td>
       <td style="padding-left:14px;vertical-align:middle;">
-        <p style="margin:0;font-size:14px;font-weight:700;color:{BRAND_BLACK};font-family:Arial,sans-serif;">Vee</p>
+        <p style="margin:0;font-size:14px;font-weight:700;color:{BRAND_BLACK};font-family:Arial,sans-serif;">Gee</p>
         <p style="margin:2px 0 0;font-size:12px;color:#888;font-family:Arial,sans-serif;">Your VenturePrep advisor · vee@ventureprep.ai</p>
       </td>
     </tr></table>
@@ -115,7 +115,7 @@ async def send_smtp_email(to: str, subject: str, html: str, reply_to: str | None
             
             msg = MIMEMultipart("alternative")
             msg["Subject"] = subject
-            from_name = settings.RESEND_FROM_NAME or "Vee from VenturePrep"
+            from_name = settings.RESEND_FROM_NAME or "Gee from VenturePrep"
             msg["From"] = f"{from_name} <{settings.SMTP_USER}>"
             msg["To"] = to
             if reply_to:
@@ -206,7 +206,7 @@ async def send_login_otp_email(email: str, code: str) -> bool:
       Your login code
     </h2>
     <p style="margin:0 0 28px;font-size:15px;color:#555;font-family:Arial,sans-serif;line-height:1.7;">
-      Hi there — I'm Vee, your VenturePrep advisor. Use the code below to complete your sign-in.
+      Hi there — I'm Gee, your VenturePrep advisor. Use the code below to complete your sign-in.
       It expires in <strong>10 minutes</strong>.
     </p>
     <div style="background:{BRAND_BLACK};border-radius:12px;padding:32px;text-align:center;margin-bottom:28px;">
@@ -235,7 +235,7 @@ async def send_welcome_email(email: str, first_name: str, role: str = "founder")
     <h2 style="margin:0 0 6px;font-size:26px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
       Hi {first_name}, welcome aboard.
     </h2>
-    <p style="margin:0 0 4px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;letter-spacing:0.05em;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 4px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;letter-spacing:0.05em;">— Gee, VenturePrep</p>
     <p style="margin:20px 0 28px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">{tagline}</p>
     <div style="background:#fafaf8;border-left:4px solid {BRAND_GOLD};padding:20px 24px;border-radius:0 8px 8px 0;margin-bottom:28px;">
       <p style="margin:0;font-size:15px;font-weight:700;color:{BRAND_BLACK};font-family:Arial,sans-serif;">{headline}</p>
@@ -247,7 +247,7 @@ async def send_welcome_email(email: str, first_name: str, role: str = "founder")
     </div>"""
     return await send_email(
         to=email,
-        subject=f"Hi {first_name}, I'm Vee — let's get you investor-ready",
+        subject=f"Hi {first_name}, I'm Gee — let's get you investor-ready",
         html=_base_html(body, preheader=f"Welcome to VenturePrep, {first_name}."),
     )
 
@@ -259,7 +259,7 @@ async def send_verification_email(email: str, first_name: str, verify_url: str) 
     <h2 style="margin:0 0 6px;font-size:26px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
       Confirm your email
     </h2>
-    <p style="margin:0 0 4px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 4px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Gee, VenturePrep</p>
     <p style="margin:20px 0 28px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
       Hi {first_name} — one last step before we start. Click the button below to verify your email and unlock your dashboard.
     </p>
@@ -296,7 +296,7 @@ async def send_advisor_request_email(
     <h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
       New request from {founder_name}
     </h2>
-    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Gee, VenturePrep</p>
     <p style="margin:0 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
       Hi {advisor_name} — a founder has just requested your help. Here are the details:
     </p>
@@ -398,7 +398,7 @@ async def send_job_status_email(
     headline, copy = status_copy.get(status, ("Workspace update", f"Hi {recipient_name} — there's an update on your {service_type} workspace."))
     body = f"""
     <h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">{headline}</h2>
-    <p style="margin:0 0 24px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 24px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Gee, VenturePrep</p>
     <p style="margin:0 0 28px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">{copy}</p>
     <div style="text-align:center;">
       <a href="{FRONTEND_URL}/advisors?job={job_id}" style="display:inline-block;background:{BRAND_BLACK};color:{BRAND_GOLD};text-decoration:none;padding:14px 36px;border-radius:8px;font-size:14px;font-weight:700;font-family:Arial,sans-serif;">
@@ -425,7 +425,7 @@ async def send_dna_report_email(email: str, report_data: dict) -> bool:
     <h2 style="margin:0 0 6px;font-size:26px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
       Your Founder DNA: {archetype}
     </h2>
-    <p style="margin:0 0 4px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 4px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Gee, VenturePrep</p>
     <p style="margin:20px 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
       Your assessment is complete. Here's your investor-readiness snapshot — the full report lives in your dashboard.
     </p>
@@ -501,7 +501,7 @@ async def send_founder_review_accepted_email(
     <h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
       Review Accepted! 🎉
     </h2>
-    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Gee, VenturePrep</p>
     <p style="margin:0 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
       Hi {founder_name} — great news! <strong>{advisor_name}</strong> has reviewed and accepted your request to work on your <strong>{service_type}</strong>.
     </p>
@@ -537,7 +537,7 @@ async def send_advisor_payment_confirmed_email(
     <h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:{BRAND_BLACK};font-family:Georgia,serif;">
       Payment Confirmed! 💳
     </h2>
-    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Vee, VenturePrep</p>
+    <p style="margin:0 0 20px;font-size:13px;color:{BRAND_GOLD};font-family:Arial,sans-serif;font-weight:700;">— Gee, VenturePrep</p>
     <p style="margin:0 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.8;">
       Hi {advisor_name} — payment of <strong>${price_usd:.2f}</strong> has been successfully cleared for <strong>{founder_name}</strong>'s <strong>{service_type}</strong> request.
     </p>

@@ -18,8 +18,8 @@ const json = (body: unknown, status = 200) =>
 const PATH: { key: string; label: string; href: string }[] = [
   { key: "dna_done", label: "Know where you stand (Founder DNA)", href: "/agent0" },
   { key: "deck_done", label: "Fix your deck (Deck Doctor)", href: "/deck/review" },
-  { key: "sim_done", label: "Practise the hard questions (Investor Simulator)", href: "/simulation" },
-  { key: "investors_done", label: "Find investors who fit (Investor Agent)", href: "/investor-agent" },
+  { key: "sim_done", label: "Practise the hard questions (Pitch Simulator)", href: "/simulation" },
+  { key: "investors_done", label: "Find investors who fit (Investor Match)", href: "/investor-agent" },
   { key: "dataroom_done", label: "Share a data room (Founder Vault)", href: "/project" },
   { key: "outreach_done", label: "Track your outreach (investor tracker)", href: "/crm" },
 ];

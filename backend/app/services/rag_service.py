@@ -1,5 +1,5 @@
 """
-RAG Service — Vector Knowledge Base for Vee
+RAG Service — Vector Knowledge Base for Gee
 
 Architecture:
   - Embeddings: OpenAI text-embedding-3-small (1536 dims, ~$0.02/1M tokens)
@@ -53,8 +53,8 @@ Both tools auto-read your Founder Vault for context.""",
     ],
     "simulation": [
         {
-            "title": "Investor Simulation — A2 Mock VC Meeting",
-            "content": """Investor Simulation is a live mock VC meeting where AI plays named investor personas.
+            "title": "Pitch Simulator — A2 Mock VC Meeting",
+            "content": """Pitch Simulator is a live mock VC meeting where AI plays named investor personas.
 Difficulty levels:
 - Warm: friendly angel investor, coaching tone
 - Sharp: institutional VC, challenging but fair
@@ -154,7 +154,7 @@ Pipeline analytics: response rate, average time to first meeting, stage conversi
 Free features (no credits): Agent 0 Founder DNA, all 7 Toolbox calculators, DIY King prompt library.
 Credit costs:
 - Deck Doctor (AI review): 10 credits
-- Investor Simulation session: 20 credits
+- Pitch Simulator session: 20 credits
 - Deck Architect (build from scratch): 15 credits
 - Pitch Master session: 5 credits
 - AI CRM enrichment: 2 credits per lookup
@@ -176,7 +176,7 @@ Pricing uses credits at each advisor's hourly rate (varies by advisor seniority 
             "title": "VenturePrep Platform Overview",
             "content": """VenturePrep is a full-stack investor-readiness platform built for African and emerging-market founders.
 It covers the complete fundraising journey: from founder self-awareness to closed round.
-Core AI agents: A0 Founder DNA (free), A1 Deck Master, A2 Investor Simulation, A3 Pitch Master, A4 DIY King.
+Core AI agents: A0 Founder DNA (free), A1 Deck Master, A2 Pitch Simulator, A3 Pitch Master, A4 DIY King.
 Financial Toolbox: 7 free calculators covering runway, dilution, SAFE, loans, cap table.
 Investor Database: 400+ matched investors with sector, stage, and geography filters.
 Founder Vault: centralised knowledge base that grounds all AI agents in your specific startup context.
@@ -188,7 +188,7 @@ Recommended first action: complete Agent 0 Founder DNA — it's free, takes 7 mi
 1. Complete Agent 0 Founder DNA (free, 7 min) — understand your archetype and blind spots
 2. Fill in your Founder Vault — every AI agent becomes more personalised as you add more context
 3. Use Deck Doctor to review your existing pitch deck (10 credits) or Deck Architect to build from scratch (15 credits)
-4. Run an Investor Simulation to pressure-test your pitch before real meetings (20 credits)
+4. Run a Pitch Simulator session to pressure-test your pitch before real meetings (20 credits)
 5. Browse the Investor Database — filter by your stage, sector, and geography
 6. Use the CRM to track your outreach pipeline
 7. Book an Expert Advisor for bespoke guidance""",

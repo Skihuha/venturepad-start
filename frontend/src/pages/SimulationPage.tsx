@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════
 // FILE: SimulationPage.tsx
-// PURPOSE: Orchestrator for the Investor Simulator (v2, `sim-room` Edge Function).
+// PURPOSE: Orchestrator for the Pitch Simulator (v2, `sim-room` Edge Function).
 //          Owns meeting state and handlers; rendering lives in ./simulation/*.
 // KEY SECTIONS:
 //   • State

@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════
 // FILE: types/chat.ts
-// PURPOSE: Types for VentureChat (Vee AI co-founder) feature
+// PURPOSE: Types for VentureChat (Gee AI co-founder) feature
 // SOURCE OF TRUTH: frontend/src/components/layout/VentureChat.tsx
 //                  and backend/app/routers/chat.py
 // ═══════════════════════════════════════════════════════════════════

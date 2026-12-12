@@ -3,8 +3,8 @@
 // open funding calls and upcoming events come from the database, prices from the public
 // price list. No invented users, testimonials, logos or results. Built phone-first and
 // kept light: no 3D scene or chart libraries on this page.
-// The story (hero → Meet G → the gap → five tools → samples → trust → final call) is
-// told by G, the scout from the logo; its words live in content/g-copy.ts.
+// The story (hero → Meet Gee → the gap → five tools → samples → trust → final call) is
+// told by Gee, the scout from the logo; its words live in content/g-copy.ts.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +35,7 @@ import { FinalCTA } from "@/components/landing/FinalCTA";
 const INVESTORS_TRACKED = "5,000+";
 
 const FAQ = [
-  { q: "Who is G?", a: "G (said \"Gee\") is the giraffe from the VenturePrep logo, our fundraising scout. G points out what needs attention in your own results and explains how to read them. The tools do the analysis, and the decisions stay yours. G never promises a raise or an investor's interest." },
+  { q: "Who is Gee?", a: "Gee is the giraffe from the VenturePrep logo: your fundraising scout and AI co-founder. Gee points out what needs attention in your own results, explains how to read them, and answers your questions in the chat. The tools do the analysis, and the decisions stay yours. Gee never promises a raise or an investor's interest." },
   { q: "Who is VenturePrep for?", a: "Founders in Africa getting ready to raise — from idea stage to Series A. The questions, investor data and funding calls are about the African market." },
   { q: "What does it cost?", a: "Founder DNA is free. Everything else runs on short packages paid in Kenyan shillings with M-Pesa or card — from a single day to a full month. One payment, no subscription, nothing renews by itself." },
   { q: "How is this different from asking ChatGPT?", a: "VenturePrep keeps your context — your Founder DNA, your deck, your notes — and uses it in every tool. It also works from real data: investors and their deals, open funding calls and events, which a general chatbot doesn't have." },
@@ -107,7 +107,7 @@ export default function Index() {
   const opps = week.data?.opps ?? [];
   const events = week.data?.events ?? [];
   const nav = [
-    { label: "Meet G", href: "#meet-g" },
+    { label: "Meet Gee", href: "#meet-g" },
     { label: "What it does", href: "#tools" },
     { label: "This week", href: "#this-week" },
     { label: "Pricing", href: "#pricing" },
@@ -279,7 +279,7 @@ export default function Index() {
             <p className="text-sm font-semibold max-w-xs">{G_PERSONA.tagline}</p>
           </div>
           {[
-            { h: "Tools", items: [["Founder DNA", "/agent0"], ["Deck Doctor", "/deck/review"], ["Investor Simulator", "/simulation"], ["Investor Agent", "/investor-agent"], ["Deal Room", "/term-sheet"]] },
+            { h: "Tools", items: [["Founder DNA", "/agent0"], ["Deck Doctor", "/deck/review"], ["Pitch Simulator", "/simulation"], ["Investor Match", "/investor-agent"], ["Deal Room", "/term-sheet"]] },
             { h: "Explore", items: [["This week", "/this-week"], ["Events", "/events"], ["Products", "/products"], ["Pricing", "/#pricing"]] },
             { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], ["Contact us", HUMAN_LINK]] },
           ].map((col) => (

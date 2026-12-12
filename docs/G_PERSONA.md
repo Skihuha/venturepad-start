@@ -1,4 +1,10 @@
-# G, the fundraising scout: audit and implementation notes
+# Gee, the fundraising scout: audit and implementation notes
+
+> **Update 2026-12-12 (later):** the character is spelled **Gee** and replaces Vee
+> everywhere: the chat, emails, Founder DNA and the in-tool guide are one character.
+> Product names are now Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and
+> Data Room. The trust section shows four businesses the team confirmed (logos in
+> `frontend/public/brand/trusted/`). Below, "G" in the original notes means Gee.
 
 *2026-12-12. Implements the "G persona and experience system" brief.*
 
@@ -83,13 +89,13 @@ chunk grew ~6 KB gzipped.
 - **Samples, not screenshots.** There are no real product screenshots in the repo, so
   "product demonstration" uses the labelled samples from `lib/tools.ts` (two were
   added: Investor Agent and data room). Real screenshots can replace them later.
-- **Trust section.** No testimonials, logos or partnerships are shown: none are
-  verified. Add them to `g-copy.ts` only once they are real.
+- **Trust section.** Shows the businesses in `TRUSTED_BY` (`g-copy.ts`), confirmed by
+  the team. No testimonials or invented numbers.
 - **Investor "last verified" date.** The investor data has no verification date
   field, so G doesn't show one. Showing it needs a column filled by `data_drive`.
-- **Vee and G.** Vee (the AI chat) stays as it is. G never takes Vee's name and the
-  Ask G panel is static guidance, not a chatbot. Whether Vee should become G is a
-  product decision.
+- **Vee became Gee.** One character: the chat (AI), the Ask Gee panel (static guidance
+  per screen) and the lines inside each tool. If production sets `EMAIL_FROM_NAME`
+  to "Vee from VenturePrep", change it to "Gee from VenturePrep".
 - **Not built:** idle tree-nibbling scenes, a separate `GProvider`/`GPose` file (pose
   types live in `GCharacter`; each Ask G button owns its panel), and Core Web Vitals
   measurement on production (budgets are targets).

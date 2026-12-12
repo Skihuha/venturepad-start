@@ -28,7 +28,7 @@ import { investorHref, companyHref } from "@/lib/profile-links";
 
 // Lazy-loaded module pages
 const Index = lazy(() => import("./pages/Index"));
-// The signed-in shell (nav, Vee, tour) loads only when a signed-in page is opened, so
+// The signed-in shell (nav, Gee, tour) loads only when a signed-in page is opened, so
 // visitors to the homepage don't download it.
 const AppLayout = lazy(() => import("@/components/layout/AppLayout").then((m) => ({ default: m.AppLayout })));
 const SHELL_FALLBACK = <div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading…</div>;

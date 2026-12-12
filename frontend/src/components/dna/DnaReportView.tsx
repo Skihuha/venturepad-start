@@ -21,10 +21,10 @@ import { G_RESULTS } from "@/content/g-copy";
 
 const TOOL: Partial<Record<PlanTool, { label: string; href: string }>> = {
   deck: { label: "Deck Doctor", href: "/deck/review" },
-  simulation: { label: "Investor Simulator", href: "/simulation" },
+  simulation: { label: "Pitch Simulator", href: "/simulation" },
   deal: { label: "Deal Room", href: "/term-sheet" },
   vault: { label: "Founder Vault", href: "/project" },
-  investor_agent: { label: "Investor Agent", href: "/investor-agent" },
+  investor_agent: { label: "Investor Match", href: "/investor-agent" },
   funding: { label: "Funding calls", href: "/opportunities" },
   tracker: { label: "Investor tracker", href: "/crm" },
   events: { label: "Events", href: "/sessions" },
@@ -80,7 +80,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
 
       {!r.ai && (
         <Card className="p-4 text-sm border-amber-500/40 bg-amber-500/5">
-          Vee couldn't read your written answers in depth just now, so this report shows your type without the checklist or receipts. You weren't charged. Retake later for the full read.
+          Gee couldn't read your written answers in depth just now, so this report shows your type without the checklist or receipts. You weren't charged. Retake later for the full read.
         </Card>
       )}
 
@@ -145,7 +145,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
         </Card>
       )}
 
-      {/* G walks in only now, with the real result: blind spots if there are any. */}
+      {/* Gee walks in only now, with the real result: blind spots if there are any. */}
       <GSpeechBubble message={risks.length > 0 ? G_RESULTS.dnaComplete : G_RESULTS.dnaNoRisks} reaction="nod" announce testId="g-dna-complete" />
 
       {/* Receipts */}
@@ -170,7 +170,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
               <li key={i} className="flex gap-3 text-sm"><span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">{i + 1}</span><span className="flex-1">{q}</span></li>
             ))}
           </ol>
-          <Button size="sm" asChild><Link to="/simulation">Practise them in the Investor Simulator <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
+          <Button size="sm" asChild><Link to="/simulation">Practise them in the Pitch Simulator <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
           <p className="text-xs text-muted-foreground">Your practice investor will have these questions too.</p>
         </Card>
       )}
@@ -228,7 +228,7 @@ function SaveToVault({ report: r }: { report: DnaReport }) {
       setState("done");
       toast({
         title: saved.length ? `Saved to your Founder Vault: ${saved.join(", ")}` : "Your Vault already had these",
-        description: kept.length ? `Kept what you'd already written for: ${kept.join(", ")}.` : "Deck Doctor, the Simulator and the Investor Agent start from it.",
+        description: kept.length ? `Kept what you'd already written for: ${kept.join(", ")}.` : "Deck Doctor, the Simulator and the Investor Match start from it.",
       });
     } catch {
       setState("idle");
@@ -238,7 +238,7 @@ function SaveToVault({ report: r }: { report: DnaReport }) {
   return (
     <Card className="p-5 space-y-2" data-testid="dna-save-vault">
       <h2 className="font-black">Use these answers everywhere</h2>
-      <p className="text-sm text-muted-foreground">Save {fields.map(([, l]) => l.toLowerCase()).join(", ")} to your Founder Vault, so Deck Doctor, the Simulator and the Investor Agent start from what you wrote. Anything you've already written there is kept.</p>
+      <p className="text-sm text-muted-foreground">Save {fields.map(([, l]) => l.toLowerCase()).join(", ")} to your Founder Vault, so Deck Doctor, the Simulator and the Investor Match start from what you wrote. Anything you've already written there is kept.</p>
       <Button size="sm" onClick={save} disabled={state !== "idle"}>
         <Save className="h-4 w-4 mr-1" />{state === "done" ? "Saved" : state === "saving" ? "Saving…" : "Save to my Founder Vault"}
       </Button>

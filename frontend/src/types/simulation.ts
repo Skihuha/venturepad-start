@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════
 // FILE: types/simulation.ts
-// PURPOSE: All TypeScript interfaces for Investor Simulation feature
+// PURPOSE: All TypeScript interfaces for Pitch Simulator feature
 // SOURCE OF TRUTH: mirrors backend/app/schemas/sessions.py
 //                  and backend/app/routers/simulation.py response shapes
 // ═══════════════════════════════════════════════════════════════════

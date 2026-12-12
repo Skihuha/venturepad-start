@@ -15,7 +15,7 @@ export interface FounderCard {
   readiness: number | null;       // compute_readiness (DNA 20 + deck 40 + sim 40)
   dna_score: number | null;       // Founder DNA stage checklist score
   deck_health: number | null;     // latest Deck Doctor health
-  sim_best: number | null;        // best Investor Simulator score
+  sim_best: number | null;        // best Pitch Simulator score
   proof: string[];                // checklist items ticked "yes" (labels only)
   active_at: string | null;
 }

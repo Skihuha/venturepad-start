@@ -318,13 +318,13 @@ table td {
   font-family: 'Roboto Mono', monospace;
 }
 
-/* Floating helpers (Vee, WhatsApp) step aside while a dialog or bottom sheet is
+/* Floating helpers (Gee, WhatsApp) step aside while a dialog or bottom sheet is
    open, so they never cover its controls — e.g. the feature picker on phones. */
 body:has([role="dialog"][data-state="open"]) .vp-floating {
   display: none;
 }
 
-/* ── Floating Vee: above the phone tab bar, bottom-right on larger screens ── */
+/* ── Floating Gee: above the phone tab bar, bottom-right on larger screens ── */
 .vee-fab, .vee-panel { bottom: var(--vee-bottom); }
 @media (min-width: 640px) {
   .vee-fab { bottom: 1.5rem; }

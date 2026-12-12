@@ -55,7 +55,7 @@ const AGENTS = [
 const DIMENSIONS = [
   { label: "Founder DNA",        key: "dna",       color: "bg-primary" },
   { label: "Deck Doctor",        key: "deck",      color: "bg-violet-500" },
-  { label: "Investor Simulator", key: "simulator", color: "bg-emerald-500" },
+  { label: "Pitch Simulator", key: "simulator", color: "bg-emerald-500" },
 ];
 
 const QUICK_TOOLS = [
@@ -193,8 +193,8 @@ export default function DashboardPage() {
   const nextStep = reports.length === 0
     ? { title: "Start with Founder DNA", body: "14 questions, about 8 minutes, free. Every other agent uses it to tailor its feedback to you.", cta: "Start Founder DNA", href: "/agent0" }
     : score > 0 && score < 60
-      ? { title: "Practise your pitch", body: "Meet an AI investor who pushes back like a real one, then read where you lost them.", cta: "Open the Investor Simulator", href: "/simulation" }
-      : { title: "Find the investors who fit you", body: "Confirm your sector, stage and raise — get the best-fit investors, who to contact and founders who can introduce you.", cta: "Open the Investor Agent", href: "/investor-agent" };
+      ? { title: "Practise your pitch", body: "Meet an AI investor who pushes back like a real one, then read where you lost them.", cta: "Open the Pitch Simulator", href: "/simulation" }
+      : { title: "Find the investors who fit you", body: "Confirm your sector, stage and raise — get the best-fit investors, who to contact and founders who can introduce you.", cta: "Open the Investor Match", href: "/investor-agent" };
   const activeJobs: any[] = Array.isArray(jobs) ? jobs.filter((j: any) => ["accepted", "in_progress"].includes(j.status)) : [];
   const feedItems: any[]  = articles?.items ?? [];
   const ecosystemFeedItems: any[] = fundingArticles?.items ?? [];

@@ -1,5 +1,5 @@
 /**
- * VentureChat — Vee, the AI co-founder (option B)
+ * VentureChat — Gee, the AI co-founder (option B)
  *
  * - Signed out → GUEST mode: answers from a fixed FAQ in the browser (no LLM
  *   call, nothing stored) and invites the visitor to sign in for advice on
@@ -21,6 +21,7 @@ import { askVee, loadLatestVeeConversation, veeGuestAnswer, VeeError, VEE_GUEST_
 import { HUMAN_LINK } from "@/lib/contact";
 import { useQuery } from "@tanstack/react-query";
 import { loadFounderPath } from "@/lib/founder-path";
+import { GAvatar } from "@/components/g/GAvatar";
 
 // ── SECTION: Constants ───────────────────────────────────────────────────────
 const WA_LINK: string | null = HUMAN_LINK;
@@ -34,7 +35,7 @@ const HIDDEN_ON = [/^\/auth\/callback/, /^\/login/, /^\/auth$/];
 function pageLabel(pathname: string): string {
   if (pathname.includes("/agent0")) return "Founder DNA";
   if (pathname.includes("/deck")) return "Deck Doctor";
-  if (pathname.includes("/simulation")) return "Investor Simulator";
+  if (pathname.includes("/simulation")) return "Pitch Simulator";
   if (pathname.includes("/market-intelligence")) return "Market";
   if (pathname.includes("/opportunities")) return "Funding calls";
   if (pathname.includes("/project")) return "Founder Vault";
@@ -193,7 +194,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
       if (res.conversation_id) setConversationId(res.conversation_id);
       setMessages((prev) => [...prev, { id: `b-${Date.now()}`, role: "assistant", content: res.reply, showEscalate: !!res.escalate_whatsapp }]);
     } catch (err) {
-      const e = err instanceof VeeError ? err : new VeeError("Vee hit an unexpected problem — please try again.", "unavailable");
+      const e = err instanceof VeeError ? err : new VeeError("Gee hit an unexpected problem — please try again.", "unavailable");
       if (e.code === "auth_required") setSessionEnded(true);
       setMessages((prev) => [...prev, {
         id: `e-${Date.now()}`,
@@ -225,8 +226,8 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
   const showEmpty = messages.length === 0 && (!member || historyLoaded);
   const firstName = (user?.full_name || "").split(" ")[0];
   const greeting = member
-    ? `Hey${firstName ? ` ${firstName}` : ""} — I'm Vee, your AI co-founder. I know your profile and what's live on the platform. What are we working on?`
-    : "Hi — I'm Vee. I can answer questions about VenturePrep here. Sign in and I'll give you advice on your own startup.";
+    ? `Hey${firstName ? ` ${firstName}` : ""} — I'm Gee, your AI co-founder. I know your profile and what's live on the platform. What are we working on?`
+    : "Hi — I'm Gee. I can answer questions about VenturePrep here. Sign in and I'll give you advice on your own startup.";
 
   return (
     <>
@@ -238,7 +239,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
             role="dialog"
-            aria-label="Chat with Vee"
+            aria-label="Chat with Gee"
             data-vee-panel
             className="vp-floating vee-panel fixed right-2 sm:right-6 z-[100] w-[calc(100vw-16px)] sm:w-[370px] max-w-[370px] flex flex-col rounded-[8px] overflow-hidden bg-card border border-border/40"
             style={{ ["--vee-bottom" as string]: `calc(${phoneBottom} + 56px)`, maxHeight: `min(540px, calc(100dvh - ${aboveTabBar ? 150 : 90}px))` }}
@@ -246,11 +247,11 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
             {/* Header */}
             <div className="px-4 py-3.5 border-b border-border/40 flex items-center gap-3 bg-card shrink-0">
               <div className="h-10 w-10 rounded-full bg-[#0F1419] border border-accent flex items-center justify-center shrink-0">
-                <span className="font-black text-white text-[17px] select-none leading-none">V</span>
+                <GAvatar onDark size="md" className="h-full w-full" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-foreground text-[15px] leading-none">Vee</h3>
+                  <h3 className="font-bold text-foreground text-[15px] leading-none">Gee</h3>
                   <span className={cn(
                     "text-xs px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide",
                     member ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground",
@@ -337,7 +338,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
               ))}
 
               {loading && (
-                <div className="flex gap-1 px-3.5 py-3 rounded-[8px] rounded-bl-sm bg-muted border border-border/30 w-fit" aria-label="Vee is typing">
+                <div className="flex gap-1 px-3.5 py-3 rounded-[8px] rounded-bl-sm bg-muted border border-border/30 w-fit" aria-label="Gee is typing">
                   {[0, 150, 300].map((d) => (
                     <span key={d} className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: `${d}ms` }} />
                   ))}
@@ -363,7 +364,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && sendMessage()}
                     placeholder={member ? "Ask your co-founder anything..." : "Ask about VenturePrep..."}
-                    aria-label="Message Vee"
+                    aria-label="Message Gee"
                     className="flex-1 bg-transparent border-none px-4 py-3 text-[16px] sm:text-[13px] outline-none text-foreground placeholder:text-muted-foreground/50"
                   />
                   <button
@@ -393,7 +394,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
       <button
         data-tour="venture-chat"
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Close chat with Vee" : "Open chat with Vee"}
+        aria-label={open ? "Close chat with Gee" : "Open chat with Gee"}
         className={cn(
           "vp-floating vee-fab fixed right-3 sm:right-10 w-12 h-12 sm:w-[3.25rem] sm:h-[3.25rem] z-[98] flex items-center justify-center rounded-full transition-all duration-200 hover:scale-105 active:scale-95",
           pulsing && !open ? "animate-pulse" : "",
@@ -407,7 +408,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
           boxShadow: pulsing && !open ? "0 0 0 6px hsl(var(--accent) / 0.18), 0 6px 20px rgba(0,0,0,0.35)" : "0 6px 20px rgba(0,0,0,0.35)",
         }}
       >
-        <span className="font-black text-[18px] select-none leading-none" style={{ color: "hsl(var(--accent))" }}>V</span>
+        <GAvatar onDark size="lg" className="h-full w-full" />
       </button>
     </>
   );

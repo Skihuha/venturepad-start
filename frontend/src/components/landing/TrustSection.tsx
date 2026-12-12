@@ -1,8 +1,8 @@
 // ── Trust: how it works underneath, and live numbers only ───────────────────
-// No testimonials, logos or partners are shown because none are verified yet.
+// Logos are businesses the team confirmed (TRUSTED_BY in content/g-copy.ts).
 // Numbers come from public_stats() / live queries; "—" while unknown.
 import { Database, Lock, Search, Target } from "@/components/icons";
-import { G_LANDING } from "@/content/g-copy";
+import { G_LANDING, TRUSTED_BY } from "@/content/g-copy";
 import { SectionHead } from "./landing-ui";
 
 const C = G_LANDING.trust;
@@ -13,6 +13,16 @@ export function TrustSection({ counts }: { counts: { v: string; l: string }[] })
     <section id="trust" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24 border-t border-border/40 bg-secondary/10" aria-labelledby="trust-title" data-testid="trust">
       <div className="max-w-6xl mx-auto">
         <SectionHead id="trust-title" kicker={C.kicker} title={C.heading} />
+        <h3 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">{C.trustedHeading}</h3>
+        {/* White tiles so dark and colour logos read the same in both themes. */}
+        <ul className="mt-3 mb-10 grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="trusted-by">
+          {TRUSTED_BY.map((b) => (
+            <li key={b.name} className="flex items-center justify-center rounded-xl border border-border/60 bg-white px-4 py-3 h-24 md:h-28">
+              <img src={b.logo} alt={b.name} width={b.w} height={b.h} loading="lazy" decoding="async"
+                className="max-h-full max-w-full w-auto h-auto object-contain" />
+            </li>
+          ))}
+        </ul>
         <div className="grid gap-3 sm:grid-cols-2">
           {C.blocks.map((b, i) => {
             const Icon = ICONS[i % ICONS.length];

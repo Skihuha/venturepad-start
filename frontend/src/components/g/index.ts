@@ -1,4 +1,4 @@
-// G, the fundraising scout: reusable pieces. Copy in content/g-copy.ts,
+// Gee, the fundraising scout: reusable pieces. Copy in content/g-copy.ts,
 // persona in config/g-persona.ts, timings in config/g-motion.ts.
 export { GCharacter, type GPose, type GSize, type GAnimation, type GReactionMove } from "./GCharacter";
 export { GAvatar } from "./GAvatar";

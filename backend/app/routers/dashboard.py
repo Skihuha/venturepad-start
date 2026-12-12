@@ -155,7 +155,7 @@ async def get_module_progress(
         },
         {
             "module": "simulation",
-            "label": "Investor Simulation",
+            "label": "Pitch Simulator",
             "icon": "users",
             "progress": sim_progress,
             "status": sim_status,
@@ -325,9 +325,9 @@ async def get_readiness_score(
         breakdown.append("Deck Doctor: No deck analyzed (Upload deck for AI analysis to earn up to 25 pts)")
 
     if sim_score > 0:
-        breakdown.append(f"Investor Simulator: Mock sessions completed ({round(sim_contrib, 1)} pts / 25.0 max)")
+        breakdown.append(f"Pitch Simulator: Mock sessions completed ({round(sim_contrib, 1)} pts / 25.0 max)")
     else:
-        breakdown.append("Investor Simulator: No simulation complete (Practice pitch simulation to earn up to 25 pts)")
+        breakdown.append("Pitch Simulator: No simulation complete (Practice pitch simulation to earn up to 25 pts)")
 
     if voice_score > 0:
         breakdown.append(f"Voice Coach: Delivery practiced ({round(voice_contrib, 1)} pts / 20.0 max)")
@@ -446,7 +446,7 @@ async def get_agents_status(
         },
         {
             "id": "simulation",
-            "name": "Investor Simulation",
+            "name": "Pitch Simulator",
             "description": "Practice your pitch with AI investor personas — Alex Chen, Priya Sharma, Marcus Okafor.",
             "icon": "users",
             "status": "not_started",

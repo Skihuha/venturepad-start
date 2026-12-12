@@ -1,4 +1,4 @@
-// ── G artwork: path data ─────────────────────────────────────────────────────
+// ── Gee artwork: path data ─────────────────────────────────────────────────────
 // Drawn from the giraffe in the VenturePrep logo (traced from the logo, then
 // redrawn as clean curves so the proportions stay the logo's). Split into parts
 // so poses and the running loop move limbs, never stretch them. Coordinates are
@@ -22,5 +22,5 @@ export const G_PATHS = {
   tuft: "M87.2,150 C88.4,149.2 89.6,149.6 89.8,151 L89.6,155.4 C88.6,156.4 87.6,156 87.2,155 Z",
 } as const;
 
-/** Eyes: one when G looks out towards the horizon, two when facing you. */
+/** Eyes: one when Gee looks out towards the horizon, two when facing you. */
 export const G_EYES = { side: { cx: 22.9, cy: 35.8 }, left: { cx: 22.6, cy: 35.8 }, right: { cx: 27.4, cy: 35.8 }, r: 0.95 } as const;

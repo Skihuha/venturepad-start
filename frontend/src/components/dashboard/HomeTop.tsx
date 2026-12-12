@@ -24,7 +24,7 @@ import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { AskGButton } from "@/components/g/GGuidePanel";
 import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
 
-// G greets a founder on their first Home visit only (remembered on this device).
+// Gee greets a founder on their first Home visit only (remembered on this device).
 const G_GREETED = "vp-g-greeted";
 function useFirstGreeting() {
   const [first] = useState(() => { try { return localStorage.getItem(G_GREETED) !== "1"; } catch { return false; } });
@@ -110,7 +110,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
             <span className="text-5xl font-black tracking-tight tabular-nums">{score > 0 ? score : "—"}</span>
             <span className="text-sm text-muted-foreground">/ 100 · {label}</span>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">Built from Founder DNA, Deck Doctor and the Investor Simulator.</p>
+          <p className="text-xs text-muted-foreground mt-1">Built from Founder DNA, Deck Doctor and the Pitch Simulator.</p>
           <ScoreLine points={path?.history ?? []} />
           {tips.length > 0 && (
             <div className="mt-3 pt-3 border-t border-border space-y-1">

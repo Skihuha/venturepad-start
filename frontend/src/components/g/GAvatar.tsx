@@ -1,6 +1,6 @@
-// ── GAvatar: G's head in a circle ────────────────────────────────────────────
-// For speech bubbles, the Ask G button and compact loaders. Same artwork as
-// GCharacter (head and top of the neck), so G looks the same everywhere.
+// ── GAvatar: Gee's head in a circle ────────────────────────────────────────────
+// For speech bubbles, the Ask Gee button and compact loaders. Same artwork as
+// GCharacter (head and top of the neck), so Gee looks the same everywhere.
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { gMotionVars } from "@/config/g-motion";
@@ -10,11 +10,15 @@ import "@/styles/g.css";
 
 const SIZE = { xs: "h-6 w-6", sm: "h-8 w-8", md: "h-10 w-10", lg: "h-14 w-14" } as const;
 
-export function GAvatar({ size = "md", facing = false, reaction, reactionKey, title, className }: {
-  size?: keyof typeof SIZE; facing?: boolean; reaction?: GReactionMove | null; reactionKey?: string | number; title?: string; className?: string;
+/** Colours for Gee on a dark surface (the logo's giraffe grey), whatever the theme. */
+const ON_DARK = { "--g-body": "0 0% 82%", "--g-eye": "210 25% 8%" } as CSSProperties;
+
+export function GAvatar({ size = "md", facing = false, onDark = false, reaction, reactionKey, title, className }: {
+  size?: keyof typeof SIZE; facing?: boolean; onDark?: boolean; reaction?: GReactionMove | null; reactionKey?: string | number; title?: string; className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center justify-center shrink-0 rounded-full bg-accent/15 ring-1 ring-accent/40 overflow-hidden", SIZE[size], className)}>
+    <span className={cn("inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden", !onDark && "bg-accent/15 ring-1 ring-accent/40", SIZE[size], className)}
+      style={onDark ? ON_DARK : undefined}>
       <svg
         key={reaction ? `${reaction}-${reactionKey ?? ""}` : undefined}
         viewBox={G_AVATAR_VIEWBOX}

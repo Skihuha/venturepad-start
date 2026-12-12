@@ -5,7 +5,7 @@
 //   EMAIL_FROM       sender address on a domain VERIFIED in Resend, e.g. vee@ventureprep.com.
 //                    Unset = Resend's sandbox sender (onboarding@resend.dev), which only
 //                    delivers to the Resend account owner's own inbox.
-//   EMAIL_FROM_NAME  display name (default "Vee from VenturePrep")
+//   EMAIL_FROM_NAME  display name (default "Gee from VenturePrep")
 //   EMAIL_REPLY_TO   optional reply-to
 //   SITE_URL         app URL used in links
 
@@ -34,7 +34,7 @@ export function dataroomLink(token: string): string {
 function fromHeader(): string {
   const email = Deno.env.get("EMAIL_FROM") || SANDBOX_FROM;
   if (email === SANDBOX_FROM) return `VenturePrep <${SANDBOX_FROM}>`;
-  return `${Deno.env.get("EMAIL_FROM_NAME") || "Vee from VenturePrep"} <${email}>`;
+  return `${Deno.env.get("EMAIL_FROM_NAME") || "Gee from VenturePrep"} <${email}>`;
 }
 
 export function escapeHtml(s: string): string {
@@ -108,7 +108,7 @@ export function welcomeEmail(firstName: string, role = "founder", gift?: Welcome
   const hero = `
     ${hasGift ? `<p style="margin:0 0 14px;"><span style="display:inline-block;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:6px 12px;border-radius:999px;">Your starter package is ready</span></p>` : ""}
     <h1 class="vp-h1" style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:30px;line-height:1.2;font-weight:700;color:#ffffff;">Welcome, ${name}.<br/><span style="color:${BRAND_GREEN};">Let's get you investor-ready.</span></h1>
-    <p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d2ce;">I'm Vee. I'll help you know where you stand, fix your deck, practise the hard questions and find investors who fit.</p>`;
+    <p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d2ce;">I'm Gee. I'll help you know where you stand, fix your deck, practise the hard questions and find investors who fit.</p>`;
   const tick = `<td width="30" valign="top" style="padding:3px 10px 0 0;"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:13px;font-weight:700;text-align:center;">&#10003;</div></td>`;
   const giftBlock = hasGift ? `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px;border:2px solid ${BRAND_GREEN};border-radius:14px;background:#f4fbf0;">
@@ -122,7 +122,7 @@ export function welcomeEmail(firstName: string, role = "founder", gift?: Welcome
   const steps: Array<[string, string, string]> = [
     ["Founder DNA", "12 questions, about 6 minutes, free. Your founder type and readiness score; every other tool uses it.", "Start here"],
     ["Deck Doctor", "Slide-by-slide fixes, the way an investor reads your deck.", ""],
-    ["Investor Simulator", "Pitch to a tough practice investor and get a scored debrief.", ""],
+    ["Pitch Simulator", "Pitch to a tough practice investor and get a scored debrief.", ""],
   ];
   const stepRows = steps.map(([t, d, tag], k) => `
     <tr><td style="padding:0 0 ${k < steps.length - 1 ? 16 : 0}px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
@@ -137,12 +137,12 @@ export function welcomeEmail(firstName: string, role = "founder", gift?: Welcome
     <p style="margin:0 0 16px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#7a837f;">Your path to investor-ready</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 30px;">${stepRows}</table>
     <p style="margin:0 0 30px;">${button(start, "Start Founder DNA")}</p>
-    <p style="margin:0;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#3a4340;">See you inside,<br/><strong style="color:${BRAND_NAVY};">Vee</strong> <span style="color:#7a837f;">· your AI co-founder at VenturePrep</span></p>
+    <p style="margin:0;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#3a4340;">See you inside,<br/><strong style="color:${BRAND_NAVY};">Gee</strong> <span style="color:#7a837f;">· your AI co-founder at VenturePrep</span></p>
     <p style="margin:14px 0 0;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#7a837f;">Questions? Just reply to this email.</p>`,
     hasGift ? `Your free starter package is ready${until ? `, until ${until}` : ""}. First step: Founder DNA, 6 minutes.` : "Your first step takes about 6 minutes.", hero);
-  const text = `Welcome, ${plain}. Let's get you investor-ready.\n\nI'm Vee. I'll help you know where you stand, fix your deck, practise the hard questions and find investors who fit.\n\n` +
+  const text = `Welcome, ${plain}. Let's get you investor-ready.\n\nI'm Gee. I'll help you know where you stand, fix your deck, practise the hard questions and find investors who fit.\n\n` +
     (hasGift ? `YOUR WELCOME GIFT, free${until ? ` until ${until}` : ""}:\n${gift!.items.map((x) => `- ${x}`).join("\n")}\n\n` : "") +
-    `YOUR PATH\n1. Founder DNA (start here): 12 questions, about 6 minutes, free.\n2. Deck Doctor: slide-by-slide fixes.\n3. Investor Simulator: practise your pitch.\n\nStart Founder DNA: ${start}\n\nSee you inside,\nVee, VenturePrep\n\nQuestions? Just reply to this email.`;
+    `YOUR PATH\n1. Founder DNA (start here): 12 questions, about 6 minutes, free.\n2. Deck Doctor: slide-by-slide fixes.\n3. Pitch Simulator: practise your pitch.\n\nStart Founder DNA: ${start}\n\nSee you inside,\nVee, VenturePrep\n\nQuestions? Just reply to this email.`;
   return { subject: hasGift ? `Welcome, ${plain}: your free starter package is ready` : `Welcome to VenturePrep, ${plain}`, html, text };
 }
 

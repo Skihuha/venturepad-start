@@ -1,4 +1,4 @@
-// ── sim-eval: nightly quality checks for the Investor Simulator ─────────────
+// ── sim-eval: nightly quality checks for the Pitch Simulator ─────────────
 // Cron-secret only. Plays one scripted AI founder (a personality + company facts)
 // through a full meeting using the same engine as the live room, then checks the
 // things founders complained about. Results go to sim_eval_runs (admin page).

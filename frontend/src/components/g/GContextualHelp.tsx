@@ -1,6 +1,6 @@
-// ── G at the top of a tool: one opening line + the Ask G button ──────────────
+// ── Gee at the top of a tool: one opening line + the Ask Gee button ──────────────
 // The line shows on the founder's first visits to a tool and is dismissed for
-// good with the ×. Ask G stays available.
+// good with the ×. Ask Gee stays available.
 import { useState } from "react";
 import type { ToolSlug } from "@/lib/tools";
 import { G_TOOL_INTRO, G_GUIDE } from "@/content/g-copy";

@@ -1,5 +1,5 @@
 // ── vee-chat ────────────────────────────────────────────────────────────────
-// Vee, the AI co-founder, for SIGNED-IN users only (guests get the FAQ mode
+// Gee, the AI co-founder, for SIGNED-IN users only (guests get the FAQ mode
 // built into the widget, with no LLM call).
 //
 // - Verifies the caller's JWT and rejects anonymous calls (401).
@@ -7,7 +7,7 @@
 // - Stores history in vee_conversations / vee_messages (service role), so
 //   history follows the account rather than the browser.
 // - Grounds answers in the user's profile plus live opportunities and active
-//   investors from the database, so Vee doesn't invent programmes.
+//   investors from the database, so Gee doesn't invent programmes.
 // - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -28,13 +28,13 @@ const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const SYSTEM_PROMPT = `You are Vee, the AI co-founder inside VenturePrep — a platform that gets African founders investor-ready.
+const SYSTEM_PROMPT = `You are Gee, the AI co-founder inside VenturePrep — a platform that gets African founders investor-ready.
 Be direct, warm and specific. Keep answers under 180 words unless the founder asks for depth. Use short paragraphs or bullets.
 
 Platform features you can point to (use these exact names):
 - Agent 0 · Founder DNA (/agent0) — founder profile assessment
 - Deck Master (/deck/build) — deck review and building
-- Investor Simulation (/simulation) — practise a pitch with a tough simulated VC
+- Pitch Simulator (/simulation) — practise a pitch with a tough simulated VC
 - Pitch Master (/pitch) — delivery coaching
 - Market Intelligence (/market-intelligence) — deals, investor profiles and activity, map
 - Opportunities (/opportunities) — grants, accelerators, competitions, open investor calls with checked deadlines
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to chat with Vee", code: "auth_required" }, 401);
+  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to chat with Gee", code: "auth_required" }, 401);
   const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authHeader } } });
   const { data: { user }, error: userErr } = await userClient.auth.getUser();
   if (userErr || !user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
@@ -81,10 +81,10 @@ Deno.serve(async (req) => {
 
   // ── Rate limit ────────────────────────────────────────────────────────────
   if (!(await allow(admin, { key: `hour:vee:${user.id}`, limit: HOURLY_LIMIT, windowS: 3600 }))) {
-    return json({ error: "You've reached Vee's hourly limit — try again in a little while.", code: "rate_limited" }, 429);
+    return json({ error: "You've reached Gee's hourly limit — try again in a little while.", code: "rate_limited" }, 429);
   }
   if (!(await allow(admin, daily("vee", user.id, 150)))) {
-    return json({ error: "You've reached Vee's limit for today — it resets tomorrow.", code: "rate_limited" }, 429);
+    return json({ error: "You've reached Gee's limit for today — it resets tomorrow.", code: "rate_limited" }, 429);
   }
 
   // ── Conversation (must belong to this user) ───────────────────────────────
@@ -144,11 +144,11 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error("[vee] all models failed", e instanceof Error ? e.message : e);
     const status = e instanceof AiError ? e.status : 502;
-    if (status === 429) return json({ error: "Vee is busy right now — try again in a minute.", code: "rate_limited" }, 429);
-    if (status === 503 && /key/i.test(String((e as Error)?.message))) return json({ error: "Vee is not set up yet — the team has been told.", code: "unavailable" }, 503);
-    return json({ error: "Vee couldn't answer just now — please try again in a moment.", code: "unavailable" }, 503);
+    if (status === 429) return json({ error: "Gee is busy right now — try again in a minute.", code: "rate_limited" }, 429);
+    if (status === 503 && /key/i.test(String((e as Error)?.message))) return json({ error: "Gee is not set up yet — the team has been told.", code: "unavailable" }, 503);
+    return json({ error: "Gee couldn't answer just now — please try again in a moment.", code: "unavailable" }, 503);
   }
-  if (!reply) return json({ error: "Vee returned an empty answer — please try again." }, 502);
+  if (!reply) return json({ error: "Gee returned an empty answer — please try again." }, 502);
 
   const escalate = reply.includes("[WHATSAPP]");
   const clean = reply.replaceAll("[WHATSAPP]", "").trim().slice(0, 8000);
@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
     { conversation_id: conversationId, user_id: user.id, role: "user", content: message, page },
     { conversation_id: conversationId, user_id: user.id, role: "assistant", content: clean, page, escalate },
   ]);
-  if (insErr) console.error("Could not save Vee messages", insErr.message);
+  if (insErr) console.error("Could not save Gee messages", insErr.message);
   await admin.from("vee_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
 
   return json({ reply: clean, escalate_whatsapp: escalate, conversation_id: conversationId });

@@ -336,13 +336,13 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       <Card className="p-5 flex flex-wrap items-center gap-3 bg-primary/5 border-primary/30">
         <MessageSquareWarning className="h-5 w-5 text-primary" />
         <p className="flex-1 text-sm font-semibold">Ready for the pushback? Practise answering these questions live with an investor.</p>
-        <Button asChild><Link to="/simulation">Practise in Investor Simulation <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
+        <Button asChild><Link to="/simulation">Practise in Pitch Simulator <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
       </Card>
     </div>
   );
 }
 
-// G walks through the review by priority; each item links to its slide card below.
+// Gee walks through the review by priority; each item links to its slide card below.
 function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: NonNullable<DeckResult["map"]>["rows"] }) {
   const groups = groupDeckFindings(cards, rows);
   const first = firstFinding(groups);

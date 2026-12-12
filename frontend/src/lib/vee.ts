@@ -1,4 +1,4 @@
-// ── Vee (option B) ───────────────────────────────────────────────────────────
+// ── Gee (option B) ───────────────────────────────────────────────────────────
 // Guests: a fixed FAQ answered in the browser. No LLM call, no data leaves the
 //         page, nothing to abuse. Anything beyond the FAQ → "sign in".
 // Members: the `vee-chat` Edge Function (JWT required, rate-limited, history
@@ -33,7 +33,7 @@ const FAQ: FaqEntry[] = [
   },
   {
     patterns: [/\b(simulat\w*|mock|practi[cs]e|pitch to (a )?vc|investor meetings?)\b/i],
-    answer: "The Investor Simulation puts you in a live meeting with a simulated VC who pushes back like a real one — then gives you a scored debrief on where you lost trust. It's the fastest way to rehearse before the real thing.",
+    answer: "The Pitch Simulator puts you in a live meeting with a simulated VC who pushes back like a real one — then gives you a scored debrief on where you lost trust. It's the fastest way to rehearse before the real thing.",
     signIn: true,
   },
   {
@@ -94,7 +94,7 @@ export const VEE_GUEST_CHIPS = ["How does VenturePrep work?", "How much does it 
 // ── Signed-in client ─────────────────────────────────────────────────────────
 export async function askVee(args: { message: string; conversationId?: string | null; page?: string; pageLabel?: string }): Promise<VeeReply> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new VeeError("Your session has ended — sign in to keep chatting with Vee.", "auth_required");
+  if (!session) throw new VeeError("Your session has ended — sign in to keep chatting with Gee.", "auth_required");
 
   const call = () => supabase.functions.invoke("vee-chat", {
     headers: functionRegionHeaders(),
@@ -124,10 +124,10 @@ export async function askVee(args: { message: string; conversationId?: string | 
     }
     const status = ctx?.status ?? 0;
     if (status === 401 || code === "auth_required") throw new VeeError(detail || "Your session has ended — sign in again.", "auth_required");
-    if (status === 429 || code === "rate_limited") throw new VeeError(detail || "Vee is busy — try again shortly.", "rate_limited");
-    if (status === 400) throw new VeeError(detail || "Vee couldn't read that message.", "bad_request");
-    if (!ctx) throw new VeeError("Vee couldn't reach the server — check your internet connection and try again.", "unavailable");
-    throw new VeeError(detail || `Vee couldn't answer just now (error ${status}) — please try again.`, "unavailable");
+    if (status === 429 || code === "rate_limited") throw new VeeError(detail || "Gee is busy — try again shortly.", "rate_limited");
+    if (status === 400) throw new VeeError(detail || "Gee couldn't read that message.", "bad_request");
+    if (!ctx) throw new VeeError("Gee couldn't reach the server — check your internet connection and try again.", "unavailable");
+    throw new VeeError(detail || `Gee couldn't answer just now (error ${status}) — please try again.`, "unavailable");
   }
   return data as VeeReply;
 }

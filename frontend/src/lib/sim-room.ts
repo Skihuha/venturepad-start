@@ -1,4 +1,4 @@
-// ── Investor Simulator v2 client ─────────────────────────────────────────────
+// ── Pitch Simulator v2 client ─────────────────────────────────────────────
 // Talks to the `sim-room` Edge Function (JWT required). The engine runs the
 // meeting: opening ("tell me what you do"), a stage-specific arc weighted by
 // what investors at that stage care about, at most one follow-up when an answer
@@ -68,7 +68,7 @@ export interface SimMemory {
   focus: string[];
   /** From the latest Founder DNA: the questions investors will ask this founder. */
   dna_questions?: string[];
-  /** Investor Agent: the investor they're preparing for, and what that investor will likely ask. */
+  /** Investor Match: the investor they're preparing for, and what that investor will likely ask. */
   target_investor?: { name: string; questions: string[]; angle?: string };
   weak_areas: string[];
   arcs: Record<SimStage, string[]>;

@@ -2,7 +2,7 @@
 
 Fundraising preparation for founders in Africa: Founder DNA, Deck Doctor, Investor
 Simulator, Investor Agent, Deal Room, Market Intelligence, funding calls and events,
-Founder Vault / data rooms, advisors, and Vee (the AI co-founder chat).
+Founder Vault / Data Room, advisors, and Gee (the giraffe from the logo: AI co-founder chat and in-tool guide; formerly Vee).
 
 *Rewritten 2026-12. Paths are relative to the repository root.*
 
@@ -39,7 +39,7 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Feature | Route | Page | Edge Function / data | Shared logic (tested) |
 |---------|-------|------|----------------------|-----------------------|
 | Homepage (public) | `/` | `pages/Index.tsx`, sections in `components/landing/` (Hero, Meet G, Problem, ProductJourney, ProductDemo, Trust, FinalCTA) | `opportunities`, `networking_events`, `billing_products` (anon read), `public_stats` | |
-| G, the fundraising scout (the logo giraffe as guide) | every founder tool, Home, landing | `components/g/` (`GCharacter`, `GAvatar`, `GSpeechBubble`, `GGuidePanel`/Ask G, `GLoading`, `GReaction`, `GContextualHelp`, `GStates`), `styles/g.css`; SVG exports in `public/brand/g/` (`scripts/g/export-svgs.mjs`) | none: guidance only, from real results | copy `content/g-copy.ts`, persona `config/g-persona.ts`, timings `config/g-motion.ts`, `lib/deck-findings.ts`; notes `docs/G_PERSONA.md` |
+| Gee, the fundraising scout (the logo giraffe as guide; same character as the chat) | every founder tool, Home, landing | `components/g/` (`GCharacter`, `GAvatar`, `GSpeechBubble`, `GGuidePanel`/Ask G, `GLoading`, `GReaction`, `GContextualHelp`, `GStates`), `styles/g.css`; SVG exports in `public/brand/g/` (`scripts/g/export-svgs.mjs`) | none: guidance only, from real results | copy `content/g-copy.ts`, persona `config/g-persona.ts`, timings `config/g-motion.ts`, `lib/deck-findings.ts`; notes `docs/G_PERSONA.md` |
 | This week (public) | `/this-week` | `pages/ThisWeekPage.tsx` | `lib/this-week.ts` | |
 | Founder DNA (answer as a guest; sign up to reveal, report also emailed once) | `/agent0` | `pages/FounderDnaPage.tsx`, `components/dna/DnaReportView.tsx` | `founder-dna` (v3 reports: stage checklist score, raise verdict + matching open funding calls, investor questions → Simulator brief, `dna_fixes` to-dos on Home, "since last time") | `_shared/dna-core.ts` (`questionsFor(stage)`, `CHECKLIST`, `MONEY_FOR`, `PLAN_TOOLS`, `STAGE_PROOF`) |
 | Home (dashboard) | `/dashboard` | `pages/DashboardPage.tsx`, `components/dashboard/HomeTop.tsx` (next step, readiness score + history, path checklist, package, deadlines, follow-ups, Founder DNA blind spots to fix, workspace; old panels under "More on Home") | cloud-routes, `readiness_history`, `dna_fixes`; readiness = DNA 20 + deck 40 + simulator 40 (`compute_readiness`) | `lib/founder-path.ts` |
@@ -54,7 +54,7 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Events | `/sessions` (in app), `/events` (public) | `GroupSessionsPage.tsx`, `PublicEventsPage.tsx` | `events-feed` | `_shared/events-core.ts` |
 | Founder Vault + data rooms | `/project`, `/?d=<token>` | `ProjectKnowledgePage.tsx`, `DataRoomViewPage.tsx` | `dataroom`, `dataroom-intel` | `_shared/dataroom-core.ts` |
 | Packages & payments (KES, M-Pesa/card via Paystack) | `/credits` | `pages/CreditsPage.tsx`, `lib/billing.ts` | `payments` (checkout, webhook incl. refunds/disputes → `billing_reverse`) | `_shared/payments-core.ts` |
-| Vee chat | every page (button) | `components/layout/VentureChat.tsx`, `lib/vee.ts` | `vee-chat` (guests get the FAQ in `vee.ts`) | |
+| Gee chat (formerly Vee) | every page (button) | `components/layout/VentureChat.tsx`, `lib/vee.ts` | `vee-chat` (guests get the FAQ in `vee.ts`) | |
 | WhatsApp channel posts | admin | `lib/this-week.ts` | `whatsapp-digest` | `_shared/wa-digest.ts` |
 | Advisors | `/advisors`, `/advisor/*` | `AdvisorsPage.tsx`, `AdvisorPanelPage.tsx` | `advisor-panel` (panel, job status); `advisor_*` tables; storage `advisor-photos`, `advisor-files` | `_shared/advisor-panel-core.ts` |
 | Investor tracker (CRM) | `/crm` | `InvestorCRMPage.tsx` | `crm-ai` (outreach, updates, debriefs, match, email check, warm paths, enrich); CSV import; `next_follow_up` | `_shared/site-people.ts`, `lib/crm-csv.ts` |
@@ -101,12 +101,14 @@ redirect; delete a line there to bring one back.
   numbers come from the database. Simulator investors are fictional characters
   (`persona-character.ts`); never present them as real people.
 - **Phones first.** Most users are on phones. Tap targets ≥ 40px, no sideways page
-  scroll, long lists paged (20 at a time), nothing hidden behind the tab bar or Vee.
+  scroll, long lists paged (20 at a time), nothing hidden behind the tab bar or Gee.
 - **Secrets** never go in code, commits or logs. Supabase production access from tools
   is read-only; schema changes go through a migration.
 - **Never commit `node_modules`** (it is git-ignored).
-- **G** is always "G" (never V or Vee). Every line G says lives in `content/g-copy.ts`;
-  G speaks once at the start of a task, after a real result, or when "Ask G" is
+- **Gee** is always spelled "Gee" (never G, V or Vee); code names `vee-chat`, `VEE_CHAIN`,
+  `lib/vee.ts` stay. Product names: Founder DNA, Deck Doctor, Pitch Simulator, Investor
+  Match, Data Room (in Founder Vault), Deal Room. Every line Gee says in the tools lives in
+  `content/g-copy.ts`; Gee speaks once at the start of a task, after a real result, or when "Ask Gee" is
   pressed — no timed pop-ups, no promises of a raise. Motion is SVG + CSS only and
   respects reduced motion.
 - **Icons** come from `@/components/icons` (Flaticon UIcons as inline SVG, credited in the

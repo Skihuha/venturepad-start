@@ -7,8 +7,8 @@ import { appLink, baseHtml, BRAND_GREEN, BRAND_NAVY, button, escapeHtml, H_STYLE
 export const REPORT_KINDS = ["dna", "sim", "deck", "agent", "deal"] as const;
 export type ReportKind = typeof REPORT_KINDS[number];
 export const REPORT_NAME: Record<ReportKind, string> = {
-  dna: "Founder DNA report", sim: "Investor Simulator report", deck: "Deck Doctor review",
-  agent: "Investor Agent shortlist", deal: "Deal Room term sheet summary",
+  dna: "Founder DNA report", sim: "Pitch Simulator report", deck: "Deck Doctor review",
+  agent: "Investor Match shortlist", deal: "Deal Room term sheet summary",
 };
 
 export interface Frame {
@@ -87,7 +87,7 @@ export function dnaEmail(d: Record<string, unknown>, sessionId: string | null, f
     link, f.guest ? "Create your free account to keep it" : "Open the full report");
 }
 
-// ── Investor Simulator ───────────────────────────────────────────────────────
+// ── Pitch Simulator ───────────────────────────────────────────────────────
 const OUTCOME: Record<string, string> = { term_sheet_interest: "Interested: would take it to the partners", second_meeting: "Wants a second meeting", pass: "Passed" };
 export function simEmail(r: Record<string, unknown>, f: Frame = {}): RenderedEmail {
   const persona = (r.persona ?? {}) as Record<string, unknown>;
@@ -99,7 +99,7 @@ export function simEmail(r: Record<string, unknown>, f: Frame = {}): RenderedEma
     .map((d) => `${s(d.label, 40)}: ${s(d.feedback, 200)}`).filter((x) => !x.endsWith(": "));
   const fixes = arr<string>(r.next_meeting_prep).map((x) => s(x, 220)).filter(Boolean);
   return wrap("sim", f, `Your practice pitch: ${score !== null ? `${Math.round(score)}/100` : "the debrief"}`,
-    "Your Investor Simulator debrief", s(r.headline, 240),
+    "Your Pitch Simulator debrief", s(r.headline, 240),
     [
       score !== null ? { html: scoreBlock(outcome || "Score", score, 100, who ? `Practice investor: ${who} (a fictional character)` : ""), text: `Score: ${Math.round(score)}/100${outcome ? ` · ${outcome}` : ""}${who ? ` · practice investor ${who} (fictional)` : ""}` } : { html: "", text: "" },
       s(r.outcome_reason, 300) ? { html: `<p style="${P_STYLE}">${escapeHtml(s(r.outcome_reason, 300))}</p>`, text: s(r.outcome_reason, 300) } : { html: "", text: "" },
@@ -127,7 +127,7 @@ export function deckEmail(review: { id: string; title?: string | null; health?: 
     appLink(`/deck/review?id=${review.id}`), "Open the full review");
 }
 
-// ── Investor Agent ───────────────────────────────────────────────────────────
+// ── Investor Match ───────────────────────────────────────────────────────────
 // The full shortlist, written so a co-founder or the team can act on it from the
 // email alone: why each fits (evidence first), their own words, how they invest,
 // who to contact, founders to ask for an intro, recent deals, and the founder's

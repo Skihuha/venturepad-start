@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { characterName, fundDescriptor } from "@/lib/persona-character";
 import { type Ctx, requireUserId, callFunction } from "./shared";
 
-// ── Investor Simulation (VC Simulator) ──────────────────────────────────────
+// ── Pitch Simulator (VC Simulator) ──────────────────────────────────────
 export const SIMULATION_PERSONAS = [
   {
     id: "alex_chen",

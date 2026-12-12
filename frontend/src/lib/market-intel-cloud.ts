@@ -190,7 +190,7 @@ export async function marketIntelCompanies({ url }: Ctx) {
   return { items, total: count ?? items.length, page, page_size: pageSize };
 }
 
-/** "Raising like you" (Funding page + Investor Agent teaser): companies in the
+/** "Raising like you" (Funding page + Investor Match teaser): companies in the
  * founder's sector and country (or ?sector=&country=), most recent round first,
  * with who backed that round. Sector matching is loose ("Climate & energy" ~
  * "Climate & Energy"). If the exact slice is empty, the country is dropped. */

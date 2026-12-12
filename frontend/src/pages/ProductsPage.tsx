@@ -45,7 +45,7 @@ export default function ProductsPage() {
        details: "Real-time energy tracking identifies where your pitch loses momentum, helping you nail the perfect 3-minute delivery."
     },
     { 
-       name: "Investor Simulation", 
+       name: "Pitch Simulator", 
        role: "Boardroom Prep", 
        icon: Target, 
        desc: "Step into the hot seat. Practice defending your metrics in a live chat sim.",

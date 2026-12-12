@@ -1,6 +1,6 @@
 /**
  * WhatsAppButton — Human fallback, always available.
- * Positioned to the LEFT of the Vee chat button so they sit side by side.
+ * Positioned to the LEFT of the Gee chat button so they sit side by side.
  * Tooltip appears on hover so users know what it does.
  */
 

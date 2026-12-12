@@ -1,4 +1,4 @@
-// ── Investor Agent ──────────────────────────────────────────────────────────
+// ── Investor Match ──────────────────────────────────────────────────────────
 // 1. Confirm: sector, stage, country, raise (KES or US$), investor types, 5 or 10, and
 //    "less obvious first" (prefilled from sign-up). Warnings before anything is charged.
 // 2. Find: strong/good fits we haven't given this founder before (one investor profile
@@ -78,7 +78,7 @@ export default function InvestorAgentPage() {
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12" data-testid="investor-agent">
       <header className="space-y-1">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><UserSearch className="h-4 w-4" /> Investor Agent</div>
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><UserSearch className="h-4 w-4" /> Investor Match</div>
         <h1 className="text-2xl md:text-3xl font-bold">Find investors who fit you — not just the obvious names</h1>
         <p className="text-muted-foreground max-w-2xl">
           We rank every investor we track by what they've <em>actually</em> backed, put the less obvious ones first, and read their own website

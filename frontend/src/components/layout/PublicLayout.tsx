@@ -26,7 +26,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-10">
         {children}
       </main>
-      {/* Vee in guest mode for visitors (member mode if they're already signed in) */}
+      {/* Gee in guest mode for visitors (member mode if they're already signed in) */}
       <VentureChat />
     </div>
   );

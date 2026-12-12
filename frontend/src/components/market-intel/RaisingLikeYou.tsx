@@ -10,7 +10,7 @@ import { companyHref, investorHref } from "@/lib/profile-links";
 // ── Raising like you ─────────────────────────────────────────────────────────
 // Companies in the founder's sector and country, most recent round first, with
 // who backed that round. Lives on the Funding page (tab "Raising like you") and,
-// as a 3-company teaser, in the Investor Agent. Was "Similar Companies" on
+// as a 3-company teaser, in the Investor Match. Was "Similar Companies" on
 // Market Intelligence. Data: cloud route /market-intel/raising-like-you.
 
 export interface RaisingCompany {
@@ -150,7 +150,7 @@ export function RaisingLikeYouPanel() {
   );
 }
 
-/** Short block in the Investor Agent: three companies like yours and who backed them. */
+/** Short block in the Investor Match: three companies like yours and who backed them. */
 export function RaisingLikeYouTeaser({ sector, country }: { sector?: string; country?: string }) {
   const { data } = useRaisingLikeYou(3, sector, country);
   if (!data || data.items.length === 0) return null;

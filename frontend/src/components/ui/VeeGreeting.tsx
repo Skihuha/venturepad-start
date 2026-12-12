@@ -37,7 +37,7 @@ export function VeeGreeting({ message, onClose, className, delay = 1000 }: VeeGr
           
           <div className="flex items-center gap-2 mb-2">
             <MessageCircle className="h-3.5 w-3.5 text-primary" />
-            <span className="text-xs font-bold uppercase tracking-widest text-primary">Message from Vee</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-primary">Message from Gee</span>
           </div>
           
           <p className="text-sm leading-relaxed text-foreground/90 font-medium italic">

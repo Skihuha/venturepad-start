@@ -1,5 +1,5 @@
 // ── Deck Doctor findings, grouped by how much they matter ────────────────────
-// Turns a real review into the four groups G walks the founder through. Nothing
+// Turns a real review into the four groups Gee walks the founder through. Nothing
 // is invented: every item points at a slide card or a row of the standard-order
 // map from the same review.
 //   critical   a standard slide is missing, or a slide needs a rewrite
@@ -39,7 +39,7 @@ export function groupDeckFindings(cards: SlideCard[] = [], rows: MapRow[] = []):
   return g;
 }
 
-/** What G points at first: the top critical gap, else the top improvement. */
+/** What Gee points at first: the top critical gap, else the top improvement. */
 export function firstFinding(g: DeckFindingGroups): DeckFinding | null {
   return g.critical[0] ?? g.important[0] ?? null;
 }

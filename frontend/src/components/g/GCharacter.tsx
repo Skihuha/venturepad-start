@@ -1,4 +1,4 @@
-// ── GCharacter: G, drawn in any pose ─────────────────────────────────────────
+// ── GCharacter: Gee, drawn in any pose ─────────────────────────────────────────
 // One inline SVG (about 4 KB) built from the logo giraffe's parts (g-art.ts).
 // Poses only turn the head and neck; the running loop swings the legs. All motion
 // is CSS (styles/g.css) on transform/opacity: no animation library, no React

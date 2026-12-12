@@ -46,7 +46,7 @@ export function ProductJourney({ investorsTracked }: { investorsTracked?: string
           <li className="flex items-end gap-4 rounded-2xl border border-dashed border-accent/50 bg-accent/[0.05] p-5 md:p-6">
             <GCharacter pose="acknowledging" size="sm" className="h-28 shrink-0" />
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">G</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Gee</p>
               <p className="mt-1 font-semibold leading-snug">{C.gStart}</p>
               <Link to="/agent0" className="mt-2 inline-flex items-center gap-1 min-h-[40px] text-sm font-bold text-accent hover:underline">
                 {G_JOURNEY[0].cta} <ChevronRight className="h-4 w-4" />

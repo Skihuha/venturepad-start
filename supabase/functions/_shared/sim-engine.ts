@@ -1,4 +1,4 @@
-// ── Investor Simulator engine (v2) ──────────────────────────────────────────
+// ── Pitch Simulator engine (v2) ──────────────────────────────────────────
 // Pure meeting logic shared by the live room (sim-room) and the nightly quality
 // checks (sim-eval). No database access here: callers load and save state.
 //
@@ -34,7 +34,7 @@ export interface Brief {
   past_gaps?: string[]; past_weak_dims?: string[];
   /** From their latest Founder DNA: the questions investors will ask them. */
   dna_questions?: string[];
-  /** The investor they're preparing for (Investor Agent prep, "Practise in the Simulator"). */
+  /** The investor they're preparing for (Investor Match prep, "Practise in the Simulator"). */
   target_investor?: { name: string; questions: string[]; angle?: string };
 }
 export interface DimState { asked: number; clarifies: number; quality: number[]; facts: string[]; status: "open" | "active" | "covered" | "gap" }

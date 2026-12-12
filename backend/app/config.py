@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     EMAIL_OTP_ENABLED: bool = False
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = "onboarding@resend.dev"
-    RESEND_FROM_NAME: str = "Vee from VenturePrep"
+    RESEND_FROM_NAME: str = "Gee from VenturePrep"
     # Optional: where "Reply" in the mail client goes (cannot use @gmail.com as From on Resend).
     RESEND_REPLY_TO_EMAIL: str = ""
     FRONTEND_URL: str = "https://ventureprep.ai"

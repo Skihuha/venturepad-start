@@ -2,7 +2,7 @@
 // POST {confirm: "DELETE"} with the user's token. Removes the user's files in
 // the vault bucket, the rows in tables that don't cascade from auth.users,
 // then the auth user itself (which cascades to profiles, billing, deck
-// reviews, Vee, deal files and the rest). Founder-profile children cascade
+// reviews, Gee, deal files and the rest). Founder-profile children cascade
 // from founder_profiles.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 

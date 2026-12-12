@@ -66,7 +66,7 @@ export const TOOLS: ToolInfo[] = [
     next: [{ label: "Practise with this deck in the Simulator", href: "/simulation" }, { label: "Find investors who fit", href: "/investor-agent" }],
   },
   {
-    slug: "simulator", name: "Investor Simulator", href: "/simulation", feature: "simulation",
+    slug: "simulator", name: "Pitch Simulator", href: "/simulation", feature: "simulation",
     oneLine: "Pitch to a tough AI investor (a fictional character) and see exactly where you lost the room.",
     costText: "Uses 1 investor meeting",
     whatYouGet: ["A live meeting with a fictional investor modelled on a real fund's public thesis", "Hard follow-up questions on your numbers", "A scorecard: where you were strong and where you lost them", "What to change before the real meeting"],
@@ -82,7 +82,7 @@ export const TOOLS: ToolInfo[] = [
     next: [{ label: "Find investors who fit", href: "/investor-agent" }, { label: "Tighten the deck in Deck Doctor", href: "/deck/review" }],
   },
   {
-    slug: "investor-agent", name: "Investor Agent", href: "/investor-agent", feature: "investor",
+    slug: "investor-agent", name: "Investor Match", href: "/investor-agent", feature: "investor",
     oneLine: "Describe your startup once. Get the funds that back your sector, stage and country, and why each one fits.",
     costText: "Uses your investor profiles",
     whatYouGet: ["A shortlist of real funds from our investor directory", "Why each one fits your sector, stage and country", "Their recent deals in your space", "Add them to your tracker in one tap"],
@@ -146,7 +146,7 @@ export const TOOLS: ToolInfo[] = [
     slug: "crm", name: "Investor tracker", href: "/crm",
     oneLine: "Track every investor conversation, with outreach drafts and follow-up reminders.",
     costText: "Free",
-    whatYouGet: ["A pipeline from first contact to term sheet", "Outreach drafts and follow-ups", "Import from the Investor Agent or a CSV"],
+    whatYouGet: ["A pipeline from first contact to term sheet", "Outreach drafts and follow-ups", "Import from the Investor Match or a CSV"],
     hints: ["Import your existing spreadsheet as a CSV.", "Set a follow-up date and we'll remind you."],
     next: [{ label: "Find more investors", href: "/investor-agent" }],
   },

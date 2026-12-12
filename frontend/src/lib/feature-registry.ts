@@ -18,7 +18,7 @@ export interface FeatureDef {
   /** Lives on Home ("Your workspace"), not in the nav bar (Investor tracker, Advisors).
    *  The bar keeps only what founders reach for every day; phones list these under More. */
   onHome?: boolean;
-  alwaysOn?: boolean;       // Dashboard (the way back to the picker) and the Investor Agent (core paid offer)
+  alwaysOn?: boolean;       // Dashboard (the way back to the picker) and the Investor Match (core paid offer)
   defaultEnabled: boolean;  // starter set for a founder who's never chosen
 }
 
@@ -34,11 +34,11 @@ export const ALL_FEATURES: FeatureDef[] = [
   { key: "toolbox", label: "Toolbox", href: "/toolbox", icon: Wrench, group: "toolbox", description: "Runway, dilution, SAFE, loan, and cap table calculators — quick financial math you'll reach for constantly while planning a raise.", defaultEnabled: false },
   { key: "agent0", label: "Founder DNA", href: "/agent0", icon: Dna, group: "agents", description: "A structured assessment of your founder profile and readiness — helps every other agent tailor its feedback to how you actually think and work.", defaultEnabled: true },
   { key: "agent1-deck", label: "Deck Doctor", href: "/deck/review", icon: Layers2, group: "agents", description: "Upload your pitch deck for slide-by-slide investor feedback and concrete rewrites.", defaultEnabled: false },
-  { key: "agent2-sim", label: "Investor Simulator", href: "/simulation", icon: Target, group: "agents", description: "Practice pitching to a simulated VC that pushes back like a real investor would — a rehearsal room before the real thing.", defaultEnabled: false },
+  { key: "agent2-sim", label: "Pitch Simulator", href: "/simulation", icon: Target, group: "agents", description: "Practice pitching to a simulated VC that pushes back like a real investor would — a rehearsal room before the real thing.", defaultEnabled: false },
   { key: "agent3-pitch", label: "Pitch Master", href: "/pitch", icon: AudioWaveform, group: "agents", description: "Record your pitch delivery and get feedback on pacing, filler words, and confidence — for how you say it, not what's on the slide.", defaultEnabled: false },
   { key: "agent4-diy", label: "DIY King", href: "/diy", icon: Crown, group: "agents", description: "Curated prompts and skills to get more out of your own LLM subscription — for founders who'd rather self-serve than use the built-in agents.", defaultEnabled: false },
   { key: "agent5-terms", label: "Deal Room", href: "/term-sheet", icon: Scale, group: "agents", description: "Check a term sheet or SAFE before you sign, and model your raise: dilution, SAFE conversion, runway and cap table.", defaultEnabled: true },
-  { key: "agent-investors", label: "Investor Agent", href: "/investor-agent", icon: UserSearch, group: "agents", alwaysOn: true, description: "Confirm your sector, stage, country and raise — get the 5 (or 10) investors who fit best, why they fit, who to contact there, and founders they've backed who can introduce you.", defaultEnabled: true },
+  { key: "agent-investors", label: "Investor Match", href: "/investor-agent", icon: UserSearch, group: "agents", alwaysOn: true, description: "Confirm your sector, stage, country and raise — get the 5 (or 10) investors who fit best, why they fit, who to contact there, and founders they've backed who can introduce you.", defaultEnabled: true },
 ];
 
 /** What the app shows: everything that isn't parked for after the MVP. */

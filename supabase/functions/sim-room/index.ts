@@ -1,4 +1,4 @@
-// ── sim-room: the Investor Simulator (v2) ───────────────────────────────────
+// ── sim-room: the Pitch Simulator (v2) ───────────────────────────────────
 // One endpoint, JSON in/out, signed-in founders only. Actions:
 //   start      {persona_id, stage, difficulty, mode, brief_mode, panel_persona_id?}
 //              → charges the meeting (6 credits), builds the investor's briefing
@@ -333,7 +333,7 @@ async function dnaQuestions(admin: SupabaseClient, userId: string | null | undef
   return qs.filter((q): q is string => typeof q === "string" && q.trim().length > 0).map((q) => q.slice(0, 220)).slice(0, 3);
 }
 
-/** Investor Agent: "Practise in the Simulator" for one investor, in the last 14 days. */
+/** Investor Match: "Practise in the Simulator" for one investor, in the last 14 days. */
 async function targetInvestor(admin: SupabaseClient, userId: string | null | undefined): Promise<Brief["target_investor"]> {
   if (!userId) return undefined;
   const since = new Date(Date.now() - 14 * 86400_000).toISOString();

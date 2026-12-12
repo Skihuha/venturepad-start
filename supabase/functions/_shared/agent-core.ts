@@ -1,4 +1,4 @@
-// ── Investor Agent: writing help (first email, intro ask) and pitch prep ─────
+// ── Investor Match: writing help (first email, intro ask) and pitch prep ─────
 // Pure functions (tested in agent-core_test.ts). The AI gets only the founder's own
 // facts and what we know about the investor; anything missing becomes a [placeholder].
 

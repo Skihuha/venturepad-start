@@ -12,7 +12,7 @@ export const PREF_DEFAULTS: EmailPrefRow = {
 };
 export const PREF_LIST: Array<{ key: PrefKey; label: string; help: string; roles?: Array<"founder" | "advisor" | "investor"> }> = [
   { key: "weekly_market", label: "Weekly market email", help: "Monday morning: new funding calls that fit you, recent deals, active investors and next week's events. Only what's on VenturePrep that week." },
-  { key: "reports_auto", label: "Email me my reports", help: "A short summary of each finished report (Founder DNA, Investor Simulator, Deck Doctor, Investor Agent, Deal Room), with a link back to it.", roles: ["founder"] },
+  { key: "reports_auto", label: "Email me my reports", help: "A short summary of each finished report (Founder DNA, Pitch Simulator, Deck Doctor, Investor Match, Deal Room), with a link back to it.", roles: ["founder"] },
   { key: "nudges", label: "Reminders and funding calls", help: "Investor follow-ups that are due, deadlines for calls you saved, new calls that fit your startup, and a nudge with your next step if you've been away.", roles: ["founder"] },
   { key: "advisor_updates", label: "Advisor updates", help: "When an advisor accepts, delivers or replies to your request (or, for advisors, when a founder responds)." },
   { key: "score_changes", label: "Readiness score changes", help: "When your readiness score moves by 5 points or more.", roles: ["founder"] },

@@ -1,10 +1,11 @@
-// ── G: every line G says ──────────────────────────────────────────────────────
-// All of G's dialogue and the landing-page story live here, so the voice stays
+// ── Gee: every line Gee says ──────────────────────────────────────────────────────
+// All of Gee's dialogue and the landing-page story live here, so the voice stays
 // consistent (rules in config/g-persona.ts) and nothing is hard-coded in pages.
 //
 // Truth rules for this file:
-//  - No numbers, users, testimonials, logos or partners. Live numbers are passed
-//    in by the page from the database.
+//  - No invented numbers, users, testimonials or partners. Live numbers are passed
+//    in by the page from the database. Logos in TRUSTED_BY are businesses the
+//    VenturePrep team confirmed (Dec 2026); add one only when that's true.
 //  - Nothing here promises a raise, an investor's interest or a result.
 //  - Lines that describe a result (findings, matches) are shown only when the
 //    real result exists; the page decides that, the copy only words it.
@@ -21,19 +22,20 @@ export const G_LANDING = {
     secondaryCta: "Explore VenturePrep",
     note: "Free. About 8 minutes. No account needed to start.",
     gift: "Your first deck review and investor meeting are free too.",
-    artLabel: "G, the VenturePrep giraffe, looking out towards the horizon",
+    artLabel: "Gee, the VenturePrep giraffe, looking out towards the horizon",
   },
   meetG: {
     kicker: "Your guide",
-    heading: "Meet G. Your fundraising scout.",
+    heading: "Meet Gee. Your fundraising scout.",
     speech: "Fundraising can feel like navigating unfamiliar territory. I'm here to help you see what's ahead, understand what matters and prepare for the journey.",
     statement: "Your decisions remain yours. I'll help you make them with a clearer view.",
     howItWorks: [
-      "G points out what needs attention, from your own results.",
-      "The tools do the analysis. G never guesses on their behalf.",
-      "G speaks when you ask, or once at the start of a task. No pop-ups.",
+      "Gee points out what needs attention, from your own results.",
+      "The tools do the analysis. Gee never guesses on their behalf.",
+      "Gee speaks when you ask, or once at the start of a task. No pop-ups.",
+      "Questions about your own startup? Chat with Gee any time.",
     ],
-    artLabel: "G, the VenturePrep giraffe, thinking",
+    artLabel: "Gee, the VenturePrep giraffe, thinking",
   },
   problem: {
     kicker: "The gap",
@@ -64,6 +66,7 @@ export const G_LANDING = {
       { title: "Where investor data comes from", body: "Public sources: fund websites, deal announcements and news. Each match shows why it fits. Always confirm details on the fund's own site before you reach out." },
       { title: "Fictional investors, real questions", body: "Simulator investors are fictional characters. Their focus is modelled on public fund theses, but they never speak for a real person or firm." },
     ],
+    trustedHeading: "Businesses that trust VenturePrep",
     liveHeading: "Live from the platform",
     disclaimer: "VenturePrep gives preparation tools and information, not financial or investment advice, and can't guarantee a raise.",
   },
@@ -72,9 +75,17 @@ export const G_LANDING = {
     sub: "Start with your fundraising readiness.",
     cta: "Take the free Founder DNA check",
     secondary: "Sign up free",
-    artLabel: "G, the VenturePrep giraffe, facing you",
+    artLabel: "Gee, the VenturePrep giraffe, facing you",
   },
 } as const;
+
+/** Businesses that work with VenturePrep (logos in public/brand/trusted/). */
+export const TRUSTED_BY = [
+  { name: "Kenyan by Blood Foundation", logo: "/brand/trusted/kenyan-by-blood-foundation.png", w: 187, h: 160 },
+  { name: "ThatcherX", logo: "/brand/trusted/thatcherx.png", w: 418, h: 160 },
+  { name: "The Crib Connect", logo: "/brand/trusted/the-crib-connect.png", w: 169, h: 160 },
+  { name: "Studio Haven", logo: "/brand/trusted/studio-haven.png", w: 182, h: 160 },
+] as const;
 
 /** The five modules on the landing page. Names are the product's real names. */
 export interface JourneyModule {
@@ -83,9 +94,9 @@ export interface JourneyModule {
 export const G_JOURNEY: JourneyModule[] = [
   { slug: "founder-dna", step: "1", name: "Founder DNA", benefit: "Know where you stand.", detail: "14 questions, free. A readiness score for your stage, your blind spots, and the first questions investors will ask you.", href: "/agent0", cta: "Take the check" },
   { slug: "deck-doctor", step: "2", name: "Deck Doctor", benefit: "See your deck the way an investor reads it.", detail: "A slide-by-slide read, a rewrite for every weak slide, and the slides investors expect that you're missing.", href: "/tools/deck-doctor", cta: "Explore Deck Doctor" },
-  { slug: "simulator", step: "3", name: "Investor Simulator", also: "Investor simulation", benefit: "Practise the hard questions before the real meeting.", detail: "A fictional investor pushes on your numbers. The debrief shows where you were strong and where you lost the room.", href: "/tools/simulator", cta: "Explore the Simulator" },
-  { slug: "investor-agent", step: "4", name: "Investor Agent", also: "Investor discovery", benefit: "Find investors who back startups like yours.", detail: "Matches on sector, stage, country and what each fund has actually backed, with the reason for every match.", href: "/tools/investor-agent", cta: "Explore the Investor Agent" },
-  { slug: "vault", step: "5", name: "Data rooms", also: "Founder Vault", benefit: "Share information investors can review quickly.", detail: "A checklist for your stage shows what's missing. Share a room with a link and see when it's opened.", href: "/tools/vault", cta: "Explore data rooms" },
+  { slug: "simulator", step: "3", name: "Pitch Simulator", benefit: "Practise the hard questions before the real meeting.", detail: "A fictional investor pushes on your numbers. The debrief shows where you were strong and where you lost the room.", href: "/tools/simulator", cta: "Explore the Simulator" },
+  { slug: "investor-agent", step: "4", name: "Investor Match", benefit: "Find investors who back startups like yours.", detail: "Matches on sector, stage, country and what each fund has actually backed, with the reason for every match.", href: "/tools/investor-agent", cta: "Explore the Investor Match" },
+  { slug: "vault", step: "5", name: "Data Room", benefit: "Share information investors can review quickly.", detail: "A checklist for your stage shows what's missing. Share a room with a link and see when it's opened. It lives in your Founder Vault.", href: "/tools/vault", cta: "Explore the Data Room" },
 ];
 
 // ── Inside the product ───────────────────────────────────────────────────────
@@ -170,8 +181,8 @@ export const G_REACTION_TEXT: Record<GEvent, string> = {
   validation_error: "Something needs another look.",
 };
 
-// ── Ask G: contextual guidance per screen ────────────────────────────────────
-// Opened only with the "Ask G" button. Each tip points at something the tool
+// ── Ask Gee: contextual guidance per screen ────────────────────────────────────
+// Opened only with the "Ask Gee" button. Each tip points at something the tool
 // really does; links go to real screens.
 export interface GGuide {
   title: string;
@@ -212,7 +223,7 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
     links: [{ label: "See a sample review", href: "/tools/deck-doctor#sample" }, { label: "Practise this deck", href: "/simulation" }],
   },
   simulator: {
-    title: "Investor Simulator",
+    title: "Pitch Simulator",
     intro: "The investor is a fictional character. I won't speak for them; I'll help you read the debrief.",
     tips: [
       "Pick the kind of investor you're about to meet.",
@@ -222,7 +233,7 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
     links: [{ label: "Fix the deck first", href: "/deck/review" }],
   },
   "investor-agent": {
-    title: "Investor Agent",
+    title: "Investor Match",
     intro: "I match on what investors have actually backed. Here's how to read a match.",
     tips: [
       "Sector, stage and country come from their portfolio and published focus.",
@@ -243,21 +254,21 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
     links: [{ label: "Find investors to share with", href: "/investor-agent" }],
   },
   general: {
-    title: "Ask G",
+    title: "Ask Gee",
     intro: "I can help you find your way around VenturePrep.",
     tips: [
       "Start with Founder DNA if you haven't: every other tool uses it.",
       "Home always shows your next step.",
-      "For a question about your own startup, use the chat button.",
+      "For a question about your own startup, chat with me: tap my head at the bottom of the screen.",
     ],
     links: [{ label: "Go to Home", href: "/dashboard" }, { label: "Take Founder DNA", href: "/agent0" }],
   },
 };
 
 export const G_UI = {
-  askG: "Ask G",
-  askGLabel: "Ask G for guidance on this screen",
+  askG: "Ask Gee",
+  askGLabel: "Ask Gee for guidance on this screen",
   close: "Close",
   dismiss: "Dismiss",
-  gSays: "G says",
+  gSays: "Gee says",
 };

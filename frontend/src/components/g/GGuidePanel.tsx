@@ -1,4 +1,4 @@
-// ── Ask G: contextual guidance, opened only on request ───────────────────────
+// ── Ask Gee: contextual guidance, opened only on request ───────────────────────
 // A side sheet (bottom sheet on phones) with guidance for the current screen.
 // Radix Dialog underneath: focus moves in, Esc closes, focus returns to the
 // button, and the page behind keeps its state (nothing is unmounted).
@@ -65,7 +65,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
   );
 }
 
-/** The explicit "Ask G" button, with its panel. */
+/** The explicit "Ask Gee" button, with its panel. */
 export function AskGButton({ guide, className, compact = false }: { guide?: GGuide; className?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (

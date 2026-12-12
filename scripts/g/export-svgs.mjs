@@ -1,4 +1,4 @@
-// ── Export G's poses as standalone SVG files ─────────────────────────────────
+// ── Export Gee's poses as standalone SVG files ─────────────────────────────────
 // Reads the same path data the app uses (frontend/src/components/g/g-art.ts) and
 // writes frontend/public/brand/g/*.svg for design, email and social use.
 // Run from the repository root:  node scripts/g/export-svgs.mjs
@@ -27,15 +27,15 @@ const svg = (title, body, viewBox = "-4 14 112 210") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" role="img" aria-label="${title}"><title>${title}</title><style>${css}</style>${body}</svg>\n`;
 
 const files = {
-  "g-silhouette.svg": svg("G, the VenturePrep giraffe (silhouette)", `<g>${giraffe().replace(/<circle[^>]+>/g, "")}</g>`),
-  "g-standing.svg": svg("G standing, looking towards the horizon", giraffe()),
-  "g-thinking.svg": svg("G thinking", giraffe({ neck: -2, head: -11 }) + `<circle cx="36" cy="27" r="1.1" fill="${GREEN}"/><circle cx="39.6" cy="23.2" r="1.5" fill="${GREEN}"/><circle cx="44" cy="18.8" r="2" fill="${GREEN}"/>`),
-  "g-reviewing.svg": svg("G reviewing a document", giraffe({ neck: -7, head: 16 }) + `<rect x="3" y="44" width="15" height="19" rx="1.6" fill="#fff" stroke="${BODY}" stroke-width="0.9"/><line x1="6" x2="15" y1="49" y2="49" stroke="${GREEN}" stroke-width="1.2" stroke-linecap="round"/><line x1="6" x2="14" y1="53" y2="53" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/><line x1="6" x2="12" y1="56.5" y2="56.5" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/>`),
-  "g-acknowledging.svg": svg("G facing you, acknowledging", giraffe({ head: 5, eyes: "both" })),
-  "g-running.svg": svg("G running (one frame of the loop)", ground + giraffe({ neck: -3, legs: { fn: 20, ff: -16, rn: -17, rf: 18 }, bob: -1.2 })),
-  "g-avatar.svg": svg("G (head)", `<circle cx="24.5" cy="33.5" r="13.5" fill="${GREEN}" fill-opacity="0.18"/><path d="${P.neck}" fill="${BODY}"/><path d="${P.head}" fill="${BODY}"/>${eye(22.9)}`, "11 20 27 27"),
-  "g-loading.svg": svg("G loading (still)", ground + giraffe()),
-  "g-reduced-motion.svg": svg("G (still, for reduced motion)", ground + giraffe()),
+  "g-silhouette.svg": svg("Gee, the VenturePrep giraffe (silhouette)", `<g>${giraffe().replace(/<circle[^>]+>/g, "")}</g>`),
+  "g-standing.svg": svg("Gee standing, looking towards the horizon", giraffe()),
+  "g-thinking.svg": svg("Gee thinking", giraffe({ neck: -2, head: -11 }) + `<circle cx="36" cy="27" r="1.1" fill="${GREEN}"/><circle cx="39.6" cy="23.2" r="1.5" fill="${GREEN}"/><circle cx="44" cy="18.8" r="2" fill="${GREEN}"/>`),
+  "g-reviewing.svg": svg("Gee reviewing a document", giraffe({ neck: -7, head: 16 }) + `<rect x="3" y="44" width="15" height="19" rx="1.6" fill="#fff" stroke="${BODY}" stroke-width="0.9"/><line x1="6" x2="15" y1="49" y2="49" stroke="${GREEN}" stroke-width="1.2" stroke-linecap="round"/><line x1="6" x2="14" y1="53" y2="53" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/><line x1="6" x2="12" y1="56.5" y2="56.5" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/>`),
+  "g-acknowledging.svg": svg("Gee facing you, acknowledging", giraffe({ head: 5, eyes: "both" })),
+  "g-running.svg": svg("Gee running (one frame of the loop)", ground + giraffe({ neck: -3, legs: { fn: 20, ff: -16, rn: -17, rf: 18 }, bob: -1.2 })),
+  "g-avatar.svg": svg("Gee (head)", `<circle cx="24.5" cy="33.5" r="13.5" fill="${GREEN}" fill-opacity="0.18"/><path d="${P.neck}" fill="${BODY}"/><path d="${P.head}" fill="${BODY}"/>${eye(22.9)}`, "11 20 27 27"),
+  "g-loading.svg": svg("Gee loading (still)", ground + giraffe()),
+  "g-reduced-motion.svg": svg("Gee (still, for reduced motion)", ground + giraffe()),
 };
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(out, name), body);
 console.log(Object.keys(files).map((f) => `${f} ${fs.statSync(path.join(out, f)).size} B`).join("\n"));

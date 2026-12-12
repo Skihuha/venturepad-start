@@ -1,16 +1,16 @@
-/* ── G: character colours, poses and motion ──────────────────────────────────
+/* ── Gee: character colours, poses and motion ──────────────────────────────────
    SVG + CSS only. Every moving part animates transform/opacity. Timings come
    from config/g-motion.ts (set as custom properties on the root). Poses change
    the head and neck angle; the giraffe is never stretched. */
 
 :root {
-  /* Charcoal body, white eye, brand green for G's few accents. */
+  /* Charcoal body, white eye, brand green for Gee's few accents. */
   --g-body: 210 9% 19%;
   --g-eye: 0 0% 100%;
   --g-ground: var(--border);
 }
 .dark {
-  /* The logo's own giraffe grey, so G reads as the logo's giraffe on dark screens. */
+  /* The logo's own giraffe grey, so Gee reads as the logo's giraffe on dark screens. */
   --g-body: 0 0% 82%;
   --g-eye: 210 25% 8%;
 }

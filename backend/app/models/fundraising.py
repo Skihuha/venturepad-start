@@ -25,7 +25,7 @@ class FundraisingRound(Base):
     - Investor matching algorithm (stage + target check size filtering)
     - Cold outreach writer (references round details)
     - Deck reviewer stage-aware criteria
-    - Vee context injection
+    - Gee context injection
     """
     __tablename__ = "fundraising_rounds"
 

@@ -1,4 +1,4 @@
-// ── Investor Agent: criteria → search terms, and scoring of candidates ──────
+// ── Investor Match: criteria → search terms, and scoring of candidates ──────
 // Pure functions (tested in investor-match_test.ts). The database supplies, per
 // candidate investor, what they SAY they invest in (stated focus) and what they have
 // ACTUALLY done (portfolio companies and deals). Evidence beats claims.

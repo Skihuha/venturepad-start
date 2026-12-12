@@ -1,9 +1,9 @@
 // ── GLoading: waiting, scaled to how long it takes ───────────────────────────
 //   under 400 ms   nothing visible (a screen-reader status only)
-//   400 ms – 2 s   a compact line with G's head
-//   2 s and up     G running in place, with what's happening
+//   400 ms – 2 s   a compact line with Gee's head
+//   2 s and up     Gee running in place, with what's happening
 //   5 s and up     real progress if the task reports it (never a made-up number)
-// Reduced motion: a still G and the same text.
+// Reduced motion: a still Gee and the same text.
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { G_LOADING } from "@/config/g-motion";

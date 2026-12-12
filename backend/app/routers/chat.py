@@ -1,12 +1,12 @@
 """
-VentureChat — Vee, Your AI Co-Founder
+VentureChat — Gee, Your AI Co-Founder
 
 Architecture:
 - Model: claude-haiku-4-5 (fast, intelligent, cost-efficient)
 - Memory: server-side PostgreSQL per-user conversation history (20 message window)
 - RAG: pgvector semantic search over editable knowledge base (rag_service.py)
 - Vault: founder DNA context pulled from DB on every request
-- WhatsApp escalation: Vee signals [WHATSAPP] when human support is appropriate
+- WhatsApp escalation: Gee signals [WHATSAPP] when human support is appropriate
 - Unauthenticated users: stateless (no DB persistence), same as before
 """
 
@@ -22,7 +22,7 @@ router = APIRouter()
 
 # ══════════════════════════════════════════════════════════════════════════════
 # FILE: chat.py
-# PURPOSE: Vee AI Co-Founder chat endpoint — RAG-grounded, memory-persistent, WhatsApp-escalating
+# PURPOSE: Gee AI Co-Founder chat endpoint — RAG-grounded, memory-persistent, WhatsApp-escalating
 # KEY SECTIONS: (grep "SECTION:" to find line numbers)
 #   • Request/Response models
 #   • Memory helpers (load_user_history, save_exchange)
@@ -243,7 +243,7 @@ async def chat_with_venturebot(
     request: Request,
     current_user: dict = Depends(optional_user),
 ):
-    """Vee — AI Co-Founder. Context-aware, memory-persistent, RAG-grounded, WhatsApp-escalating."""
+    """Gee — AI Co-Founder. Context-aware, memory-persistent, RAG-grounded, WhatsApp-escalating."""
     try:
         from app.services.llm_service import llm_service
         from app.services.rag_service import get_rag_context_for_query

@@ -100,7 +100,7 @@ async def main():
     await run_migration()
     await run_seed()
     print("\n[DONE] Chat memory + RAG knowledge base is ready.")
-    print("  → Vee will now remember conversations per user (server-side)")
+    print("  → Gee will now remember conversations per user (server-side)")
     print("  → RAG answers are pulled from the seeded knowledge_base table")
     print("  → Add/update knowledge via POST /api/v1/chat/knowledge/add (admin)")
     print("  → Re-embed all chunks via POST /api/v1/chat/knowledge/seed?force_reembed=true (admin)")

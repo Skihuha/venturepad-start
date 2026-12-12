@@ -1,5 +1,5 @@
 // ── MVP scope ─────────────────────────────────────────────────────────────────
-// The MVP shows four agents: Founder DNA, Deck Doctor, Investor Simulation and the
+// The MVP shows four agents: Founder DNA, Deck Doctor, Pitch Simulator and the
 // Deal Room (which now holds the financial calculators). Everything below
 // is PARKED: the code, data and routes stay, but nothing in the app links to it and
 // its URLs forward to the closest MVP screen. To bring a feature back, delete its

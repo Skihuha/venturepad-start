@@ -1,5 +1,5 @@
 // ── See what better preparation looks like ──────────────────────────────────
-// G introduces; the output is the main visual. Every output shown is a labelled
+// Gee introduces; the output is the main visual. Every output shown is a labelled
 // sample from lib/tools.ts in the same shape as the real result.
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";

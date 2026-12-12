@@ -130,7 +130,7 @@ export async function adminEngines() {
     ({ id, title, icon, status, metric, metric_label, threshold: "", action: "", detail });
   const engines = [
     engine("users", "Founders", "users", n(users), "Accounts", { new_last_30_days: n(users30) }),
-    engine("simulations", "Investor Simulator", "activity", n(sims7), "Sessions, last 7 days", { completed_all_time: n(simsDone) }),
+    engine("simulations", "Pitch Simulator", "activity", n(sims7), "Sessions, last 7 days", { completed_all_time: n(simsDone) }),
     engine("dna", "Founder DNA", "star", n(dna), "Assessments started", {}),
     engine("decks", "Deck Doctor", "file-text", n(decks), "Decks reviewed", {}),
     engine("payments", "Payments", "dollar-sign", n(paid), "Paid payments", {}),

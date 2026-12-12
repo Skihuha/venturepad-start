@@ -111,7 +111,7 @@ export default function InvestorProfilePage() {
   if (!slug || (error as any)?.status_code === 404) {
     return (
       <RedirectWithError title="Investor not found" detail="This investor profile doesn't exist or has moved."
-        to="/investor-agent" toLabel="Investor Agent" />
+        to="/investor-agent" toLabel="Investor Match" />
     );
   }
   if (isLoading) return <div className="max-w-5xl mx-auto w-full p-8 text-center text-muted-foreground animate-pulse">Loading investor profile…</div>;
@@ -119,7 +119,7 @@ export default function InvestorProfilePage() {
     return (
       <div className="max-w-5xl mx-auto w-full py-20 text-center space-y-3">
         <p className="font-semibold">{(error as any)?.status_code === 404 ? "We couldn't find that investor." : "Couldn't load this profile."}</p>
-        <Button asChild variant="outline"><Link to="/investor-agent">Back to Investor Agent</Link></Button>
+        <Button asChild variant="outline"><Link to="/investor-agent">Back to Investor Match</Link></Button>
       </div>
     );
   }

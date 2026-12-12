@@ -17,8 +17,8 @@ export const FIRST_NEED_KEY = "vp-first-need";
 export const NEEDS = [
   { key: "ready", label: "Know if I'm ready to raise", tool: "Founder DNA", href: "/agent0", icon: Dna },
   { key: "deck", label: "Fix my pitch deck", tool: "Deck Doctor", href: "/deck/review", icon: FileSearch },
-  { key: "practise", label: "Practise the hard questions", tool: "Investor Simulator", href: "/simulation", icon: Target },
-  { key: "investors", label: "Find investors who fit", tool: "Investor Agent", href: "/investor-agent", icon: Compass },
+  { key: "practise", label: "Practise the hard questions", tool: "Pitch Simulator", href: "/simulation", icon: Target },
+  { key: "investors", label: "Find investors who fit", tool: "Investor Match", href: "/investor-agent", icon: Compass },
   { key: "termsheet", label: "Understand a term sheet", tool: "Deal Room", href: "/term-sheet", icon: PieChart },
   { key: "grants", label: "Find grants and funding calls", tool: "Funding", href: "/opportunities", icon: Wallet },
 ] as const;
@@ -52,7 +52,7 @@ export function WelcomeSheet({ userId, firstName, onTour, onClose }: {
         <DialogDescription className="text-sm text-muted-foreground">
           Everything is switched on. Pick what you need most and we'll take you straight there.
         </DialogDescription>
-        {/* The account was just created: G acknowledges it once, with text. */}
+        {/* The account was just created: Gee acknowledges it once, with text. */}
         <GReaction event="signup_success" />
 
         {gift && giftLeft.length > 0 && (

@@ -42,10 +42,10 @@ function mk(target: string, title: string, content: string, data: StepData, cent
   };
 }
 
-const VEE = (phone: boolean) => mk("[data-tour='venture-chat']", "Vee, your AI co-founder",
+const VEE = (phone: boolean) => mk("[data-tour='venture-chat']", "Gee, your AI co-founder",
   phone
-    ? "Tap this any time to ask a fundraising question or how to do something here. Vee can hand you to a person on WhatsApp."
-    : "Ask Vee any fundraising question, or how to do something here. Vee remembers your company and can hand you to a person on WhatsApp.",
+    ? "Tap this any time to ask a fundraising question or how to do something here. Gee can hand you to a person on WhatsApp."
+    : "Ask Gee any fundraising question, or how to do something here. Gee remembers your company and can hand you to a person on WhatsApp.",
   { icon: MessageCircle });
 
 function founderSteps(enabled: string[] | null | undefined): TourStep[] {
@@ -57,13 +57,13 @@ function founderSteps(enabled: string[] | null | undefined): TourStep[] {
   if (phone) {
     steps.push(
       mk("[data-tour='m-tab-home']", "Home", "Your readiness score and the one thing to do next.", { icon: LayoutDashboard }),
-      mk("[data-tour='m-tab-agents']", "AI agents", "Founder DNA, Deck Doctor, the Investor Simulator, the Deal Room and the Investor Agent.", { icon: Dna }),
+      mk("[data-tour='m-tab-agents']", "AI agents", "Founder DNA, Deck Doctor, the Pitch Simulator, the Deal Room and the Investor Match.", { icon: Dna }),
       mk("[data-tour='m-tab-funding']", "Funding", "Grants, accelerators and investor calls with real deadlines, plus companies like yours that raised.", { icon: Award, href: "/opportunities", tryLabel: "Open Funding" }),
       mk("[data-tour='m-tab-market']", "Market", "Market signals for your sector and country: who's investing, how much, and what's heating up.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open signals" }),
       mk("[data-tour='m-tab-more']", "More", "Your Vault, advisors, events, packages and settings.", { icon: Menu }),
     );
   } else {
-    steps.push(mk(".tour-journey-pulse", "Your AI agents", "Founder DNA, Deck Doctor, the Investor Simulator, the Deal Room and the Investor Agent. Each one reads what you've told the others.", { icon: Dna }));
+    steps.push(mk(".tour-journey-pulse", "Your AI agents", "Founder DNA, Deck Doctor, the Pitch Simulator, the Deal Room and the Investor Match. Each one reads what you've told the others.", { icon: Dna }));
     if (on("opportunities")) steps.push(mk("[data-tour='nav-opportunities']", "Funding calls", "Grants, accelerators and investor calls with real deadlines, checked daily. Plus companies like yours that raised.", { icon: Award, href: "/opportunities", tryLabel: "Open" }));
     if (on("market-intel")) steps.push(mk("[data-tour='nav-market-intel']", "Market", "Market signals for your sector and country: who's investing, typical round sizes, and what's heating up.", { icon: BarChart3, href: "/market-intelligence", tryLabel: "Open" }));
     if (on("vault")) steps.push(mk("[data-tour='nav-vault']", "Your Vault", "Upload your deck and numbers once. Every agent reads them, and you can share a data room with investors.", { icon: Database, href: "/project", tryLabel: "Open" }));

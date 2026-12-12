@@ -18,7 +18,7 @@ import { simulationPersonas, simulationWhisperSTT, crmObjectionHandler } from ".
 import { type Ctx, type Handler, type Params, fail, sessionUser, requireUserId, getRecentProfile, setRecentProfile } from "./routes/shared";
 
 // ── Route table ──────────────────────────────────────────────────────────────
-// ── Vee chat (option B: guest FAQ, members → vee-chat Edge Function) ─────────
+// ── Gee chat (option B: guest FAQ, members → vee-chat Edge Function) ─────────
 async function veeChat({ body }: Ctx) {
   const msgs: Array<{ role: string; content: string }> = Array.isArray(body?.messages) ? body.messages : [];
   const last = [...msgs].reverse().find((m) => m?.role === "user")?.content || body?.message || "";
@@ -29,7 +29,7 @@ async function veeChat({ body }: Ctx) {
   try {
     return await askVee({ message: text, conversationId: body?.conversation_id ?? null, page: body?.context?.current_page });
   } catch (e: any) {
-    throw { detail: e?.message || "Vee is unavailable right now", status_code: e?.code === "auth_required" ? 401 : e?.code === "rate_limited" ? 429 : 503 };
+    throw { detail: e?.message || "Gee is unavailable right now", status_code: e?.code === "auth_required" ? 401 : e?.code === "rate_limited" ? 429 : 503 };
   }
 }
 
@@ -198,7 +198,7 @@ async function saveSettings({ body }: Ctx) {
 }
 
 // ── AI agents run on the Python API ──────────────────────────────────────────
-// The Investor Simulation, Voice/Video coaches and Founder DNA (agent0) are real
+// The Pitch Simulator, Voice/Video coaches and Founder DNA (agent0) are real
 // AI pipelines in the Python API (persona prompts, topic state machine, 4-step
 // reports). The browser-side handlers for these paths further down are scripted
 // placeholders with no AI behind them, so they're bypassed. Set to false only to
@@ -406,7 +406,7 @@ async function savePersonalizationProfile({ body }: Ctx) {
 const READINESS_PARTS = [
   { key: "dna", label: "Founder DNA", max: 20, todo: "Take the Founder DNA test" },
   { key: "deck", label: "Deck Doctor", max: 40, todo: "Get your deck reviewed" },
-  { key: "simulator", label: "Investor Simulator", max: 40, todo: "Finish a practice pitch" },
+  { key: "simulator", label: "Pitch Simulator", max: 40, todo: "Finish a practice pitch" },
 ] as const;
 
 async function latestDna(uid: string) {
@@ -482,7 +482,7 @@ async function dashboardProgress() {
     { module: "deck_studio", label: "Deck Doctor", icon: "presentation", progress: deck ? 100 : 0,
       status: deck ? "completed" : "not_started", last_activity: deck?.created_at ?? null,
       cta_label: deck ? "Review again" : "Upload Deck", cta_url: "/deck/review" },
-    { module: "simulation", label: "Investor Simulation", icon: "users", progress: simDone ? 100 : sim ? 30 : 0,
+    { module: "simulation", label: "Pitch Simulator", icon: "users", progress: simDone ? 100 : sim ? 30 : 0,
       status: simDone ? "completed" : sim ? "in_progress" : "not_started", last_activity: sim?.created_at ?? null,
       cta_label: "Start Simulation", cta_url: "/simulation" },
   ];
