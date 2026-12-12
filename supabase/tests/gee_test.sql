@@ -104,5 +104,17 @@ SELECT pg_temp.check((SELECT bool_and(file_id = '00000000-0000-0000-0000-0000000
 SELECT pg_temp.check(public.billing_unit('deck_doctor') = 'deck' AND public.billing_unit('simulation') = 'meeting' AND public.billing_unit('investor') = 'investor'
   AND public.billing_unit('agent0') = 'dna' AND public.billing_unit('gee_answer') = 'gee', 'billing units unchanged, Gee added');
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.billing_products WHERE allowances ? 'gee'), 'no product includes Gee until the owner decides');
+
+-- ── retention ────────────────────────────────────────────────────────────────
+INSERT INTO public.gee_idempotency (user_id, key, route, status, response, created_at)
+  SELECT '00000000-0000-0000-0000-00000000ee01', k, 'test', 200, '{}'::jsonb, t
+  FROM (VALUES ('old-key-0001', now() - interval '2 days'), ('new-key-0001', now())) v(k, t);
+INSERT INTO public.gee_usage (user_id, operation, status, request_id, created_at) VALUES
+  ('00000000-0000-0000-0000-00000000ee01', 'answer_generate', 'ok', 'r-old', now() - interval '14 months'),
+  ('00000000-0000-0000-0000-00000000ee01', 'answer_generate', 'ok', 'r-new', now());
+SELECT public.gee_purge_idempotency();
+SELECT pg_temp.check((SELECT array_agg(key ORDER BY key) = ARRAY['new-key-0001'] FROM public.gee_idempotency WHERE user_id = '00000000-0000-0000-0000-00000000ee01' AND key LIKE '%-key-0001'), 'retention drops day-old idempotency records only');
+SELECT pg_temp.check((SELECT array_agg(request_id) = ARRAY['r-new'] FROM public.gee_usage WHERE request_id IN ('r-old', 'r-new')), 'retention drops usage older than 13 months only');
+SELECT pg_temp.check((SELECT count(*) = 1 FROM cron.job WHERE jobname = 'gee-retention-nightly'), 'retention runs nightly');
 ROLLBACK;
 \echo 'Gee tests passed'

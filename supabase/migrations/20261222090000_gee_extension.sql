@@ -9,6 +9,7 @@
 -- migration adds it to no product.
 --
 -- Additive and safe to run twice. Rollback (drops only what this file adds):
+--   SELECT cron.unschedule('gee-retention-nightly');
 --   DROP FUNCTION IF EXISTS public.gee_account_state(uuid), public.gee_take(uuid, text),
 --     public.gee_search_pages(uuid, text, integer), public.gee_purge_idempotency();
 --   DROP TABLE IF EXISTS public.gee_idempotency, public.gee_audit_log, public.gee_usage,
@@ -324,14 +325,32 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
    LIMIT least(greatest(_limit, 1), 12)
 $$;
 
-/** Idempotency records are kept one day. */
+/** Retention: idempotency records 1 day; ended extension sign-ins 90 days;
+    usage and audit rows 13 months (a year of history plus a month). The founder's
+    own applications, answers, memory and facts stay until they delete them or the
+    account. Runs nightly (gee-retention-nightly). Returns rows removed. */
 CREATE OR REPLACE FUNCTION public.gee_purge_idempotency() RETURNS integer
-LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
-  WITH d AS (DELETE FROM public.gee_idempotency WHERE created_at < now() - interval '1 day' RETURNING 1)
-  SELECT count(*)::int FROM d
-$$;
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE n integer; total integer := 0;
+BEGIN
+  DELETE FROM public.gee_idempotency WHERE created_at < now() - interval '1 day';
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  DELETE FROM public.gee_sessions WHERE revoked_at IS NOT NULL AND revoked_at < now() - interval '90 days';
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  DELETE FROM public.gee_usage WHERE created_at < now() - interval '13 months';
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  DELETE FROM public.gee_audit_log WHERE created_at < now() - interval '13 months';
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  RETURN total;
+END $$;
 
 REVOKE ALL ON FUNCTION public.gee_account_state(uuid), public.gee_take(uuid, text),
   public.gee_search_pages(uuid, text, integer), public.gee_purge_idempotency() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.gee_account_state(uuid), public.gee_take(uuid, text),
   public.gee_search_pages(uuid, text, integer), public.gee_purge_idempotency() TO service_role;
+
+DO $$
+BEGIN
+  PERFORM cron.unschedule('gee-retention-nightly') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'gee-retention-nightly');
+  PERFORM cron.schedule('gee-retention-nightly', '37 0 * * *', 'SELECT public.gee_purge_idempotency()');
+END $$;
