@@ -64,6 +64,7 @@ environment variable. Only `GROQ_API_KEY` is set today.
 | Articles | `/insights` | `AdvisorInsightsPage.tsx` | `articles` (advisors write own rows), RPCs `article_open`, `article_like_toggle` | |
 | Admin | `/admin/*` | `AdminDashboardPage.tsx`, `components/admin/AdminUsers.tsx` (suspend), `AdminChangeLog.tsx` | cloud-routes `adminEngines`, RPCs `admin_stats`, `admin_review_application`, `admin_set_setting`; `admin-users`; `health` (uptime + daily error email) | `_shared/admin-check.ts`, `_shared/health-core.ts` |
 | Accelerator portal | `/portal` | `CohortDashboardPage.tsx` | `accelerator` (cohorts, single-use invites, sessions) | |
+| Gee Chrome extension ("Gee by VenturePrep", MV3 side panel; not yet on the Web Store) | browser side panel | `extension/` (panel `src/panel/`, content scripts `src/content/`, build `scripts/build.mjs`) | `gee` (43 routes under `/v1`, OpenAPI at `/v1/openapi.json`; access from a billing pass whose `allowances` include `gee`, which no package has yet); `gee_*` tables; reuses Vault files and data rooms | `_shared/gee/`; docs `docs/G_*.md`; local stack + e2e `supabase/tests/gee-stack/`, browser tests `extension/tests/browser/run.mjs` |
 
 **Parked screens.** `frontend/src/lib/mvp.ts` lists screens kept in the code but hidden
 (Pitch Master voice/video, DIY King, Deck Maker, standalone calculators). Their URLs
@@ -124,6 +125,11 @@ cd frontend && npx vite build
 cd supabase/functions && deno test --allow-all --no-check --node-modules-dir=none _shared/
 cd supabase/functions && for f in */index.ts; do deno check --node-modules-dir=none "$f"; done
 ```
+
+Gee extension: `cd extension && npm ci && npx tsc --noEmit -p tsconfig.json && npx vitest run && npm run package` (CI job `extension`).
+Its API and browser suites need the local stack: `supabase/tests/gee-stack/up.sh`, then
+`deno test --allow-all --no-check --node-modules-dir=none supabase/tests/gee-stack/e2e_test.ts` and
+`cd extension && node --test --test-concurrency=1 tests/browser/run.mjs` (see `docs/G_TEST_REPORT.md`).
 
 Vitest (frontend unit tests) needs the pinned runner, as in CI:
 `npm install --no-save vitest@3.2.4 @vitejs/plugin-react-swc@3.11.0 jsdom@29.0.1 && npx vitest run`.
