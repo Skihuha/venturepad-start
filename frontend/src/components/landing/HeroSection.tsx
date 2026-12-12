@@ -1,5 +1,8 @@
 // ── Homepage hero: the headline and the CTA come first; Gee stands beside them ─
+// over the original moving network background.
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTheme } from "@/lib/theme";
 import { ArrowRight, Gift, ShieldCheck } from "@/components/icons";
 import { GCharacter } from "@/components/g/GCharacter";
 import { G_LANDING } from "@/content/g-copy";
@@ -7,11 +10,26 @@ import { CTA_PRIMARY, CTA_SECONDARY } from "./landing-ui";
 
 const C = G_LANDING.hero;
 
+// The moving network from the original homepage. three.js is heavy, so it loads after
+// the page is up, and only on larger screens with motion allowed and data to spare.
+const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas })));
+
 export function HeroSection() {
+  const { resolved: theme } = useTheme();
+  const [richHero] = useState(() => typeof window !== "undefined"
+    && window.matchMedia?.("(min-width: 768px)").matches
+    && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   return (
     <section className="relative pt-24 pb-14 md:pt-36 md:pb-20 px-4 md:px-6 overflow-hidden" aria-labelledby="hero-title">
       <div aria-hidden className="pointer-events-none absolute inset-0"
         style={{ background: "radial-gradient(60% 50% at 30% 0%, hsl(var(--accent) / 0.14), transparent 70%), radial-gradient(40% 40% at 90% 40%, hsl(var(--primary) / 0.08), transparent 70%)" }} />
+      {/* The moving network: drifts, and pushes away from the mouse. Behind everything. */}
+      {richHero && (
+        <Suspense fallback={null}>
+          <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 z-0 opacity-45 md:opacity-70" />
+        </Suspense>
+      )}
       <div className="relative max-w-6xl mx-auto grid md:grid-cols-[minmax(0,1fr)_auto] items-end gap-8 lg:gap-16">
         <div className="min-w-0">
           <div className="flex items-end justify-between gap-3">

@@ -65,8 +65,9 @@ existing colours.
 **Landing page** (`src/components/landing/`): Hero → Meet G → the gap → five tools →
 samples → This week → trust → pricing → accelerators → FAQ ("Who is G?") → final call.
 G changes pose as sections come into view (IntersectionObserver), never follows the
-scroll. The three.js hero canvas was removed (saves ~127 KB on desktop); the homepage
-chunk grew ~6 KB gzipped.
+scroll. The original moving network (three.js) stays behind the hero on larger screens,
+loaded after the page is up and skipped on phones, reduced motion and data saver.
+The homepage chunk grew ~6 KB gzipped.
 
 **In the product**
 
