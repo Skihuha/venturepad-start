@@ -12,8 +12,10 @@ import { logError } from "./error-log.ts";
 export type AiProvider = "groq" | "lovable";
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
 
+// GROQ_API_BASE: optional, for an OpenAI-compatible proxy or the local end-to-end tests
+// (supabase/tests/gee-stack). Unset in production.
 const ENDPOINT: Record<AiProvider, string> = {
-  groq: "https://api.groq.com/openai/v1/chat/completions",
+  groq: `${(Deno.env.get("GROQ_API_BASE") ?? "https://api.groq.com/openai/v1").replace(/\/+$/, "")}/chat/completions`,
   lovable: "https://ai.gateway.lovable.dev/v1/chat/completions",
 };
 const KEY_VAR: Record<AiProvider, string> = { groq: "GROQ_API_KEY", lovable: "LOVABLE_API_KEY" };

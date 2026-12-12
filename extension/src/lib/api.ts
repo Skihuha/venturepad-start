@@ -1,0 +1,95 @@
+// ── Typed client for the gee API ────────────────────────────────────────────
+// Timeouts, cancellation, request ids, idempotency keys for AI calls and sharing,
+// one retry for reads. The extension never decides access itself: it shows what
+// the server says.
+import { API_BASE, VERSION } from "./config";
+import { currentSession, geeSessionId, setGeeSessionId } from "./auth";
+import type * as T from "./types";
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public extra: Record<string, unknown> = {}) { super(message); }
+  get signedOut() { return [401].includes(this.status) || this.code === "account_suspended"; }
+}
+
+const SESSION_CODES = new Set(["auth_required", "session_expired", "session_required", "session_revoked", "session_mismatch", "bad_token"]);
+let onSignedOut: ((reason: string) => void) | null = null;
+export const whenSignedOut = (fn: (reason: string) => void) => { onSignedOut = fn; };
+
+interface Opts { timeoutMs?: number; signal?: AbortSignal; idempotencyKey?: string; noSession?: boolean }
+
+async function request<R>(method: string, path: string, body?: unknown, o: Opts = {}, attempt = 0): Promise<R> {
+  const session = await currentSession();
+  if (!session) throw new ApiError(401, "auth_required", "Sign in to use Gee.");
+  const sid = await geeSessionId();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new DOMException("timeout", "TimeoutError")), o.timeoutMs ?? 15_000);
+  o.signal?.addEventListener("abort", () => ctrl.abort(o.signal!.reason));
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${session.access_token}`, "content-type": "application/json",
+    "x-request-id": crypto.randomUUID(), "x-client-info": `gee-extension/${VERSION}`,
+  };
+  if (!o.noSession && sid) headers["x-gee-session"] = sid;
+  if (o.idempotencyKey) headers["idempotency-key"] = o.idempotencyKey;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
+  } catch (e) {
+    clearTimeout(timer);
+    if (o.signal?.aborted) throw new ApiError(0, "cancelled", "Cancelled.");
+    if (method === "GET" && attempt === 0) return request(method, path, body, o, 1);
+    const timedOut = (e as Error)?.name === "TimeoutError" || ctrl.signal.reason?.name === "TimeoutError";
+    throw new ApiError(0, timedOut ? "timeout" : "offline", timedOut ? "Gee is taking too long. Try again." : "Gee can't reach VenturePrep. Check your connection.");
+  }
+  clearTimeout(timer);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 503 && method === "GET" && attempt === 0) return request(method, path, body, o, 1);
+    const err = new ApiError(res.status, data.code ?? "error", data.error ?? "Something went wrong.", data);
+    if (SESSION_CODES.has(err.code) || err.code === "account_suspended") {
+      await setGeeSessionId(null);
+      onSignedOut?.(err.code === "account_suspended" ? err.message : err.code === "session_revoked" ? "You were signed out of Gee." : "Your sign-in expired. Sign in again.");
+    }
+    throw err;
+  }
+  return data as R;
+}
+
+const AI = 60_000;
+export const api = {
+  registerSession: () => request<{ session_id: string }>("POST", "/auth/session", { device_label: deviceLabel(), extension_version: VERSION }, { noSession: true }),
+  me: () => request<T.Me>("GET", "/auth/me"),
+  logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
+  sessions: () => request<{ items: T.SessionRow[] }>("GET", "/auth/sessions"),
+  revokeSession: (id: string) => request<{ ok: true }>("POST", `/auth/sessions/${id}/revoke`, {}),
+  entitlements: () => request<T.Entitlement>("GET", "/entitlements"),
+  portal: () => request<{ url: string }>("POST", "/subscription/portal", {}),
+  pageAnalyse: (page: T.Snapshot, signal?: AbortSignal) => request<T.PageAnalysis>("POST", "/page/analyse", { page }, { signal }),
+  analyse: (page: T.Snapshot, force: boolean, signal?: AbortSignal) => request<T.Analysis>("POST", "/opportunities/analyse", { page, force }, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
+  detect: (page: T.Snapshot, application_id?: string) => request<T.Detection>("POST", "/applications/detect", { page, application_id }, { timeoutMs: 20_000 }),
+  generate: (b: T.GenerateRequest, signal?: AbortSignal) => request<T.Generated | T.Insufficient>("POST", "/applications/generate-answer", b, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
+  validate: (b: { answer: string; question: string; help?: string; field: T.FieldLimits }, signal?: AbortSignal) => request<T.Validation>("POST", "/applications/validate-answer", b, { signal }),
+  insertLog: (b: { answer_id?: string; application_id?: string; field_id?: string; answer_text: string; matched: boolean }) => request<{ ok: true }>("POST", "/applications/insert-log", b),
+  history: (page = 1, status?: string) => request<T.Paged<T.ApplicationRow>>("GET", `/applications/history?page=${page}${status ? `&status=${status}` : ""}`),
+  application: (id: string) => request<T.ApplicationDetail>("GET", `/applications/${id}`),
+  patchTracking: (id: string, b: Record<string, unknown>) => request<T.ApplicationRow>("PATCH", `/tracking/${id}`, b),
+  deleteTracking: (id: string) => request<{ ok: true }>("DELETE", `/tracking/${id}`),
+  saveMemory: (b: { question: string; answer: string; application_id?: string; answer_id?: string }) => request<{ id: string; verification_warnings: T.Warning[] }>("POST", "/memory/save-answer", b),
+  searchMemory: (q: string) => request<T.Paged<T.MemoryMatch>>("GET", `/memory/search?q=${encodeURIComponent(q)}`),
+  deleteMemory: (id: string) => request<{ ok: true }>("DELETE", `/memory/${id}`),
+  recommend: (opportunity_id: string) => request<T.Recommendations>("POST", "/documents/recommend", { opportunity_id }),
+  availability: () => request<{ items: T.ClassifiedDoc[]; total: number }>("GET", "/documents/availability"),
+  createRoom: (b: { name: string; opportunity_id?: string; file_ids: string[] }) => request<{ id: string; name: string; documents_added: number; manage_url: string }>("POST", "/data-rooms", b),
+  room: (id: string) => request<T.Room>("GET", `/data-rooms/${id}`),
+  share: (id: string, b: { confirmed: true; expires_in_days: number; allow_download: boolean; password?: string; recipient_email?: string; label?: string }) =>
+    request<T.ShareResult>("POST", `/data-rooms/${id}/share`, b, { idempotencyKey: crypto.randomUUID() }),
+  revoke: (id: string, share_id?: string) => request<{ links_turned_off: number; note: string }>("POST", `/data-rooms/${id}/revoke`, { share_id }),
+  facts: () => request<T.FactsView>("GET", "/vault/facts"),
+  addFact: (b: { key: string; value: string; as_of?: string }) => request<{ id: string }>("POST", "/vault/facts", b),
+  usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }> }>("GET", "/usage"),
+};
+
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "computer";
+  return `Chrome on ${os}`;
+}

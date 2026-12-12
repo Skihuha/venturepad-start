@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Application: step 1</title></head>
+<body><main><h1>Fund application</h1>
+<div id="steps"><label for="a">What does your company do?</label><textarea id="a"></textarea></div>
+<button id="next" type="button">Next step</button>
+</main>
+<script>
+document.getElementById('next').onclick = () => setTimeout(() => {
+  const s = document.getElementById('steps');
+  s.insertAdjacentHTML('beforeend', '<label for="b">Who are your customers?</label><textarea id="b"></textarea>');
+}, 300);
+</script></body></html>

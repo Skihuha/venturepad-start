@@ -1,0 +1,96 @@
+// ── Gee content script ──────────────────────────────────────────────────────
+// Injected only when the founder asks (side panel button, right-click menu, or
+// shortcut); never declared in the manifest, so Gee doesn't run on pages by itself.
+// It reads the page and inserts approved text. It never submits anything.
+import { describe, fieldElement, findFields } from "./fields";
+import { insertText } from "./insert";
+import { snapshot } from "./reader";
+import type { ContentRequest } from "../shared/messages";
+
+declare global { interface Window { __geeContent?: boolean; __gee?: unknown } }
+declare const __GEE_TEST__: boolean;
+
+let observer: MutationObserver | null = null;
+let picking: ((v: unknown) => void) | null = null;
+
+function highlight(el: Element) {
+  const h = el as HTMLElement;
+  h.scrollIntoView({ block: "center", behavior: "smooth" });
+  const prev = h.style.outline;
+  const prevOffset = h.style.outlineOffset;
+  h.style.outline = "3px solid #7ED957";
+  h.style.outlineOffset = "2px";
+  setTimeout(() => { h.style.outline = prev; h.style.outlineOffset = prevOffset; }, 1600);
+}
+
+function startPick(): Promise<unknown> {
+  return new Promise((resolve) => {
+    picking?.(null);
+    const overlay = document.createElement("div");
+    overlay.setAttribute("style", "position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);background:#0F1419;color:#fff;font:14px system-ui;padding:8px 14px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25)");
+    overlay.textContent = "Gee: click the answer box you want help with (Esc to cancel)";
+    document.documentElement.appendChild(overlay);
+    const finish = (v: unknown) => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", onKey, true);
+      overlay.remove();
+      picking = null;
+      resolve(v);
+    };
+    const onClick = (e: MouseEvent) => {
+      const f = describe(e.target as Element);
+      if (!f) return; // keep waiting until a field is clicked
+      e.preventDefault();
+      e.stopPropagation();
+      highlight(fieldElement(f.field_id)!);
+      finish(f);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") finish(null); };
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("keydown", onKey, true);
+    picking = finish;
+  });
+}
+
+function watch(on: boolean) {
+  observer?.disconnect();
+  observer = null;
+  if (!on) return;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let last = findFields(document).length;
+  observer = new MutationObserver(() => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      const n = findFields(document).length;
+      if (n !== last) { last = n; chrome.runtime.sendMessage({ type: "gee:fields-changed", count: n }).catch(() => watch(false)); }
+    }, 600);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  // stop watching after 30 minutes even if the panel never says so
+  setTimeout(() => watch(false), 30 * 60_000);
+}
+
+export async function handle(msg: ContentRequest): Promise<unknown> {
+  switch (msg.type) {
+    case "gee:snapshot": return snapshot(document);
+    case "gee:insert": return insertText(fieldElement(msg.field_id), msg.text);
+    case "gee:highlight": { const el = fieldElement(msg.field_id); if (el) highlight(el); return { ok: !!el }; }
+    case "gee:active": { const a = document.activeElement; return a && a !== document.body ? describe(a) : null; }
+    case "gee:pick": return startPick();
+    case "gee:watch": watch(msg.on); return { ok: true };
+    case "gee:ping": return { ok: true };
+  }
+}
+
+if (!window.__geeContent) {
+  window.__geeContent = true;
+  if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+    chrome.runtime.onMessage.addListener((msg: ContentRequest, _sender, send) => {
+      if (!msg || typeof msg.type !== "string" || !msg.type.startsWith("gee:")) return false;
+      handle(msg).then(send, (e) => send({ error: String(e) }));
+      return true;
+    });
+  }
+  // test builds expose the same functions to Playwright fixtures; production builds don't
+  if (__GEE_TEST__) window.__gee = { handle };
+}

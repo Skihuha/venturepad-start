@@ -1,0 +1,90 @@
+// Builds the Gee extension into dist/ (production) or dist-test/ (--test).
+//   production: talks to the VenturePrep Supabase project (publishable key only;
+//               public by design, every call still needs the founder's sign-in).
+//   --test:     talks to a local stack (GEE_SUPABASE_URL, GEE_PUBLISHABLE_KEY), adds
+//               host permission for 127.0.0.1 so browser tests can run without clicks,
+//               and exposes the content script's functions to test fixtures.
+// Settings can be overridden with GEE_SUPABASE_URL, GEE_PUBLISHABLE_KEY, GEE_SITE_URL.
+import { build as esbuild } from "esbuild";
+import { build as vite } from "vite";
+import react from "@vitejs/plugin-react";
+import { readFileSync, writeFileSync, rmSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const test = process.argv.includes("--test");
+const out = join(root, test ? "dist-test" : "dist");
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+
+function ownBackend() {
+  const src = readFileSync(join(root, "../frontend/src/lib/backend-config.ts"), "utf8");
+  const block = src.slice(src.indexOf("own: {"), src.indexOf("\"lovable-cloud\": {"));
+  const url = block.match(/supabaseUrl:\s*"([^"]+)"/)?.[1];
+  const key = block.match(/publishableKey:\s*"([^"]+)"/)?.[1];
+  if (!url || !key) throw new Error("Couldn't read the VenturePrep backend settings from frontend/src/lib/backend-config.ts");
+  return { url, key };
+}
+
+const own = test ? null : ownBackend();
+const SUPABASE_URL = process.env.GEE_SUPABASE_URL ?? own?.url;
+const KEY = process.env.GEE_PUBLISHABLE_KEY ?? own?.key;
+const SITE = process.env.GEE_SITE_URL ?? (test ? "http://127.0.0.1:4173" : "https://ventureprepservices.com");
+if (!SUPABASE_URL || !KEY) throw new Error("Test builds need GEE_SUPABASE_URL and GEE_PUBLISHABLE_KEY (see tests/browser/run.mjs).");
+if (/service_role|sb_secret_/.test(KEY)) throw new Error("Refusing to build with a secret key. Use the publishable (anon) key.");
+try {
+  const role = JSON.parse(Buffer.from(KEY.split(".")[1] ?? "", "base64url").toString()).role;
+  if (role && role !== "anon") throw new Error(`Refusing to build with a ${role} key.`);
+} catch (e) { if (String(e).includes("Refusing")) throw e; }
+
+const define = {
+  __GEE_SUPABASE_URL__: JSON.stringify(SUPABASE_URL),
+  __GEE_PUBLISHABLE_KEY__: JSON.stringify(KEY),
+  __GEE_SITE_URL__: JSON.stringify(SITE),
+  __GEE_VERSION__: JSON.stringify(pkg.version),
+  __GEE_TEST__: JSON.stringify(test),
+};
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+// side panel (React)
+await vite({
+  configFile: false, logLevel: "warn", root: join(root, "src/panel"), base: "./", publicDir: join(root, "public"),
+  plugins: [react()], define, mode: test ? "test" : "production",
+  build: { outDir: out, emptyOutDir: false, sourcemap: false, target: "chrome116", minify: !test, assetsInlineLimit: 0, modulePreload: false },
+});
+
+// content script and service worker (single files, no imports)
+for (const [entry, file] of [["src/content/index.ts", "content.js"], ["src/background/sw.ts", "sw.js"]]) {
+  await esbuild({ entryPoints: [join(root, entry)], outfile: join(out, file), bundle: true, format: "iife", target: "chrome116", minify: !test, define, logLevel: "warning", legalComments: "none" });
+}
+
+const api = new URL(SUPABASE_URL).origin;
+const manifest = {
+  manifest_version: 3,
+  name: test ? "Gee by VenturePrep (test build)" : "Gee by VenturePrep",
+  short_name: "Gee",
+  version: pkg.version,
+  description: "Gee reads funding opportunities with you and writes application answers from your VenturePrep Founder Vault. You approve every word.",
+  minimum_chrome_version: "116",
+  icons: { 16: "icons/gee-16.png", 32: "icons/gee-32.png", 48: "icons/gee-48.png", 128: "icons/gee-128.png" },
+  action: { default_title: "Open Gee", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
+  side_panel: { default_path: "index.html" },
+  background: { service_worker: "sw.js" },
+  permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus"],
+  optional_host_permissions: ["https://*/*", "http://*/*"],
+  ...(test ? { host_permissions: ["http://127.0.0.1/*", "http://localhost/*"] } : {}),
+  commands: { _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee" } },
+  content_security_policy: {
+    extension_pages: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src ${api}; img-src 'self' data:; style-src 'self'`,
+  },
+};
+writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2));
+
+// sanity: no secret-looking strings in the output
+const bad = [];
+const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|html|json)$/.test(f)) { const s = readFileSync(p, "utf8"); if (/service_role|sb_secret_|GROQ_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PAYSTACK_SECRET/.test(s)) bad.push(p); } } };
+walk(out);
+if (bad.length) throw new Error(`Secret-looking text in the build: ${bad.join(", ")}`);
+console.log(`Gee ${pkg.version} built into ${out} (${test ? "test" : "production"}; API ${api})`);

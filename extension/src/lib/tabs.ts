@@ -1,0 +1,56 @@
+// ── Reaching the page the founder is on ────────────────────────────────────
+// Least privilege: no host permissions at install. Gee gets a page by
+//   • activeTab: granted when the founder clicks Gee's toolbar icon, uses its
+//     right-click menu or its shortcut on that page; or
+//   • an optional per-site permission the founder grants with one click in the
+//     panel ("Allow Gee on grants.example.org"), revocable in chrome://extensions.
+// The content script is injected only then; nothing runs on pages otherwise.
+import type { ContentRequest } from "../shared/messages";
+
+export interface Target { tabId: number; frameId: number; url: string }
+
+const BLOCKED = /^(chrome|edge|about|chrome-extension|devtools|view-source|file|data|blob):|^https:\/\/chrome(webstore)?\.google\.com\/(webstore|detail)/i;
+
+declare const __GEE_TEST__: boolean;
+
+export async function activeTab(): Promise<chrome.tabs.Tab | null> {
+  // Test builds only: browser tests open the panel as a tab and name the tab it serves.
+  if (__GEE_TEST__) {
+    const id = Number(new URLSearchParams(location.search).get("tab"));
+    if (id) return chrome.tabs.get(id).catch(() => null);
+  }
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tab ?? null;
+}
+
+export function unsupportedReason(url: string | undefined): string | null {
+  if (!url) return "Gee can't see this tab.";
+  if (BLOCKED.test(url)) return "Gee can't read browser pages, the Chrome Web Store or files on your computer. Open the funding page in a normal tab.";
+  if (/\.pdf($|\?)/i.test(url)) return "This is a PDF. Gee reads web pages; upload the PDF to your Founder Vault to use it.";
+  return null;
+}
+
+export const originPattern = (url: string) => { const u = new URL(url); return `${u.protocol}//${u.host}/*`; };
+
+export async function hasSiteAccess(url: string) {
+  return chrome.permissions.contains({ origins: [originPattern(url)] });
+}
+/** Must be called from a click in the panel (a user gesture). */
+export async function requestSiteAccess(url: string) {
+  return chrome.permissions.request({ origins: [originPattern(url)] });
+}
+
+/** Injects the content script (once) and sends it a message. Throws "no_access" when Chrome refuses. */
+export async function send<R>(t: { tabId: number; frameId?: number }, msg: ContentRequest): Promise<R> {
+  const target = { tabId: t.tabId, frameIds: [t.frameId ?? 0] };
+  try {
+    await chrome.scripting.executeScript({ target, files: ["content.js"] });
+  } catch (e) {
+    const m = String((e as Error)?.message ?? e);
+    if (/permission|Cannot access|host/i.test(m)) throw new Error("no_access");
+    throw e;
+  }
+  const res = await chrome.tabs.sendMessage(t.tabId, msg, { frameId: t.frameId ?? 0 });
+  if (res && typeof res === "object" && "error" in res) throw new Error(String((res as { error: string }).error));
+  return res as R;
+}

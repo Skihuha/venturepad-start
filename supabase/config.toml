@@ -94,3 +94,6 @@ verify_jwt = false
 
 [functions.health]
 verify_jwt = false
+
+[functions.gee]
+verify_jwt = false

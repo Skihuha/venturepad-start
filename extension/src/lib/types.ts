@@ -1,0 +1,55 @@
+// Response shapes of the gee API (see docs/G_API_REFERENCE.md).
+export type AccountState = "suspended" | "no_subscription" | "expired" | "no_entitlement" | "allowance_used" | "active";
+export interface Entitlement { state: AccountState; includes_gee: boolean; renews: boolean; package: { name: string; ends_at: string } | null; uses: { allowance: number; used: number; remaining: number } | null; message: string | null }
+export interface Me { user: { id: string; email: string | null; name: string | null }; session: { id: string; device_label: string; created_at: string } | null; entitlement: Entitlement }
+export interface SessionRow { id: string; device_label: string; created_at: string; last_seen_at: string; revoked_at: string | null; current: boolean }
+
+export interface FieldInfo { field_id: string; label: string; help: string; tag: string; type: string; name: string; required: boolean; maxlength: number | null; options: string[]; accepts_file: boolean; frame: string | null; value_length: number }
+export interface Snapshot { url: string; title: string; main_text: string; headings: string[]; sections: Array<{ heading: string; text: string }>; fields: FieldInfo[]; iframes: Array<{ origin: string; readable: boolean }>; links_accepted_hint: boolean }
+
+export interface PageAnalysis { kind: "opportunity_with_form" | "opportunity" | "application_form" | "none"; deadline: { date: string | null; passed: boolean }; embedded_forms: Array<{ origin: string; advice: string }>; form: { questions: number; file_uploads: number } }
+
+export interface CriterionResult { kind: string; text: string; result: "matched" | "unmatched" | "unknown"; reason: string; hard: boolean }
+export interface Recommendation { requirement: string; label: string; evidence: string | null; mandatory: boolean; status: "available" | "outdated" | "expired" | "unreadable" | "missing"; files: Array<{ id: string; title: string; dated: string | null; status: string; note: string | null }>; advice: string }
+export interface Analysis {
+  status: "analysed" | "no_opportunity"; message?: string; cached?: boolean;
+  opportunity_id: string; application_id: string; name: string; organisation: string | null; summary: string; amount: string | null;
+  deadline: string | null; deadline_passed: boolean;
+  eligibility: { status: "eligible" | "not_eligible" | "unclear"; matched_criteria: CriterionResult[]; unmatched_criteria: CriterionResult[]; unknown_criteria: CriterionResult[] };
+  fit_assessment: { score: number; meaning: string; breakdown: Array<{ part: string; points: number; out_of: number; why: string }>; gaps: string[]; recommendations: string[] };
+  missing_information: string[]; required_documents: Recommendation[];
+  attachments: { mode: string; accepts_links: boolean | null; data_room_link_suitable: boolean };
+  conflicting_statements: string[]; vault_conflicts: Array<{ key: string; label: string; values: Array<{ value: string }> }>;
+  page_instructions_ignored: boolean; confidence: "low" | "medium" | "high";
+}
+
+export interface FieldLimits { tag?: string; type?: string; maxlength?: number | null; char_limit?: number | null; word_limit?: number | null }
+export interface DetectedQuestion {
+  field_id: string; question: string; help: string | null; type: string; required: boolean;
+  limits: { character_limit: number | null; word_limit: number | null; maxlength: number | null; source: string };
+  categories: Array<{ id: string; label: string }>; vault_ready: boolean; missing: Array<{ key: string; label: string }>; conflicts: string[];
+  can_write: boolean; memory_matches: Array<{ id: string; similarity: number; outdated: boolean }>;
+}
+export interface Detection { questions: DetectedQuestion[]; total: number; embedded_forms: string[] }
+export interface GenerateRequest { question: string; help?: string; field: FieldLimits; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string }
+export interface Warning { type: string; message: string; detail?: string }
+export interface Generated {
+  status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string;
+  character_limit: number | null; word_limit: number | null; maxlength: number | null; character_count: number; word_count: number; within_limit: boolean;
+  counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean }>;
+  missing_information: string[]; verification_warnings: Warning[]; memory_suggestions: Array<{ id: string; question: string; similarity: number; outdated: boolean }>;
+  requires_founder_review: true;
+}
+export interface Insufficient { status: "insufficient_information"; message: string; missing_information: Array<{ key: string; label: string }>; ask_founder: Array<{ key: string; prompt: string }> }
+export interface Validation { character_count: number; character_count_utf16: number; word_count: number; character_limit: number | null; word_limit: number | null; maxlength: number | null; within_limit: boolean; verification_warnings: Warning[] }
+
+export interface Paged<R> { items: R[]; page: number; limit: number; has_more: boolean }
+export interface ApplicationRow { id: string; name: string; organisation: string | null; url: string | null; deadline: string | null; status: string; eligibility: string | null; fit_score: number | null; submitted_at: string | null; last_activity_at: string }
+export interface ApplicationDetail extends ApplicationRow { questions: Array<{ id: string; question: string }>; answers: Array<{ id: string; answer: string; inserted_at: string | null }>; approved_answers: Array<{ id: string; question: string; answer: string }>; opportunity_id: string | null; notes: string | null }
+export interface MemoryMatch { id: string; question: string; answer: string; similarity?: number; outdated?: boolean; updated_at: string }
+
+export interface Recommendations { recommendations: Recommendation[]; summary: { required: number; available: number; missing: number; needs_attention: number }; data_room_link: { suitable: boolean; note: string } }
+export interface ClassifiedDoc { id: string; title: string; types: string[]; dated: string | null; valid_until: string | null; problems: string[] }
+export interface Room { id: string; name: string; documents: Array<{ file_id: string; title: string }>; links: Array<{ id: string; url: string; state: "active" | "revoked" | "expired"; expires_at: string | null; allow_download: boolean; has_password: boolean; total_views: number }> }
+export interface ShareResult { share_id: string; url: string; expires_at: string; allow_download: boolean; has_password: boolean; note: string }
+export interface FactsView { facts: Array<{ id: string; key: string; label: string; value: string; origin: string; verification: string; outdated: boolean; updated_at: string | null }>; conflicts: Array<{ key: string; label: string; values: Array<{ value: string; origin: string }> }>; vault_url: string }

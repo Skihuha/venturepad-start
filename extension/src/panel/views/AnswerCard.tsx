@@ -1,0 +1,196 @@
+// One application question: write from the Vault, edit, check, copy, insert, save.
+// Nothing reaches the page until the founder presses Insert and confirms.
+import { useMemo, useRef, useState } from "react";
+import { checkLimits } from "../../../../supabase/functions/_shared/gee/text";
+import { api } from "../../lib/api";
+import { send } from "../../lib/tabs";
+import type { DetectedQuestion, Generated, Insufficient, Warning } from "../../lib/types";
+import { Busy, Confirm, ErrorBox, Notice, useAction } from "../ui";
+
+interface InsertResult { ok: boolean; actual: string; reason?: string }
+export interface FieldTarget { tabId: number; frameId: number }
+
+const INSERT_FAIL: Record<string, string> = {
+  not_found: "The answer box isn't on the page any more. Read the page again.",
+  not_text: "Gee can only fill text boxes. Copy the answer and paste it.",
+  too_long: "The box allows fewer characters than this answer. Shorten it first.",
+  reverted: "The page undid the change. Copy the answer and paste it instead.",
+  mismatch: "The box shows different text from the answer. Check it on the page.",
+};
+
+export function AnswerCard({ q, target, applicationId, opportunityId, canAi, canPremium, onUsed, startOpen }: {
+  q: DetectedQuestion; target: FieldTarget; applicationId?: string; opportunityId?: string;
+  canAi: boolean; canPremium: boolean; onUsed: () => void; startOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(!!startOpen);
+  const [draft, setDraft] = useState("");
+  const [result, setResult] = useState<Generated | null>(null);
+  const [missing, setMissing] = useState<Insufficient | null>(null);
+  const [warnings, setWarnings] = useState<Warning[]>([]);
+  const [instruction, setInstruction] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [inserted, setInserted] = useState<InsertResult | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const abort = useRef<AbortController | null>(null);
+
+  const field = { maxlength: q.limits.maxlength, char_limit: q.limits.character_limit, word_limit: q.limits.word_limit };
+  const counts = useMemo(() => checkLimits(draft, { char_limit: field.char_limit, word_limit: field.word_limit, maxlength: field.maxlength }), [draft, field.char_limit, field.word_limit, field.maxlength]);
+
+  const gen = useAction(async (opts: { reuse?: string; instruction?: string } = {}) => {
+    abort.current?.abort();
+    abort.current = new AbortController();
+    setMissing(null); setInserted(null); setSaved(false);
+    const r = await api.generate({
+      question: q.question, help: q.help ?? "", field, application_id: applicationId, opportunity_id: opportunityId,
+      reuse_memory_id: opts.reuse, instruction: opts.instruction || undefined,
+    }, abort.current.signal);
+    onUsed();
+    if (r.status === "insufficient_information") { setMissing(r); return; }
+    setResult(r); setDraft(r.generated_answer); setWarnings(r.verification_warnings);
+  });
+  const check = useAction(async () => {
+    const v = await api.validate({ answer: draft, question: q.question, help: q.help ?? "", field });
+    setWarnings(v.verification_warnings);
+  });
+  const insert = useAction(async () => {
+    setConfirming(false);
+    const r = await send<InsertResult>(target, { type: "gee:insert", field_id: q.field_id, text: draft });
+    setInserted(r);
+    await api.insertLog({ answer_id: result?.answer_id, application_id: applicationId, field_id: q.field_id, answer_text: draft, matched: r.ok }).catch(() => undefined);
+  });
+  const save = useAction(async () => {
+    await api.saveMemory({ question: q.question, answer: draft, application_id: applicationId, answer_id: result?.answer_id });
+    setSaved(true);
+  });
+  const show = useAction(async () => { await send(target, { type: "gee:highlight", field_id: q.field_id }); });
+
+  const copy = async () => { await navigator.clipboard.writeText(draft); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  const limitLine = [q.limits.character_limit ? `${q.limits.character_limit} characters` : "", q.limits.word_limit ? `${q.limits.word_limit} words` : ""].filter(Boolean).join(" · ");
+  const fresh = q.memory_matches.find((m) => !m.outdated);
+
+  return (
+    <div className="q col" data-field={q.field_id}>
+      <div className="spread">
+        <strong style={{ fontSize: 14 }}>{q.question}</strong>
+        <button className="link" onClick={() => show.run()} aria-label={`Show "${q.question}" on the page`}>Show</button>
+      </div>
+      <div className="row">
+        {q.required && <span className="pill">Required</span>}
+        {limitLine && <span className="pill">Limit: {limitLine}</span>}
+        {q.vault_ready ? <span className="pill good">Vault has this</span> : <span className="pill warn">Vault is missing {q.missing.map((m) => m.label.toLowerCase()).join(", ")}</span>}
+        {q.conflicts.length > 0 && <span className="pill bad">Vault disagrees on {q.conflicts.join(", ")}</span>}
+      </div>
+      {!q.can_write && <p className="muted">Gee doesn't write this kind of field (files, emails or contact details). Fill it in yourself.</p>}
+
+      {q.can_write && !open && <button className="btn ghost" onClick={() => setOpen(true)}>Write this answer</button>}
+
+      {q.can_write && open && (
+        <div className="col">
+          {!result && !gen.busy && (
+            <div className="row">
+              {fresh && <button className="btn ghost" disabled={!canPremium} onClick={() => gen.run({ reuse: fresh.id })}>Use my saved answer (free)</button>}
+              <button className="btn primary" disabled={!canAi} onClick={() => gen.run()}>Write from my Vault (1 use)</button>
+            </div>
+          )}
+          {gen.busy && (
+            <div className="row"><Busy label="Gee is writing from your Vault…" /><button className="link" onClick={() => abort.current?.abort()}>Cancel</button></div>
+          )}
+          <ErrorBox error={gen.error} onRetry={() => gen.run()} />
+
+          {missing && (
+            <Notice tone="warn">
+              <p>{missing.message}</p>
+              {missing.missing_information.length > 0 && <ul className="plain">{missing.missing_information.map((m) => <li key={m.key}>• {m.label}</li>)}</ul>}
+              <AddFacts asks={missing.ask_founder} onAdded={() => gen.run()} canPremium={canPremium} />
+            </Notice>
+          )}
+
+          {result && (
+            <>
+              {result.kind === "reused" && <Notice tone="good">This is your saved answer. It still fits, and the facts behind it haven't changed. No use was charged.</Notice>}
+              <label className="field">Your answer (edit freely)
+                <textarea value={draft} onChange={(e) => { setDraft(e.target.value); setInserted(null); setSaved(false); }} aria-describedby={`c-${q.field_id}`} />
+              </label>
+              <div id={`c-${q.field_id}`} className="spread">
+                <span className={`counter ${counts.within_limit ? "" : "over"}`}>
+                  {counts.character_count}{field.char_limit ? `/${field.char_limit}` : ""} characters · {counts.word_count}{field.word_limit ? `/${field.word_limit}` : ""} words
+                </span>
+                <span className="muted small">Spaces and line breaks count.</span>
+              </div>
+              {!counts.within_limit && <Notice tone="bad">This is over the limit. Shorten it before inserting.</Notice>}
+
+              {warnings.length > 0 && (
+                <Notice tone="warn">
+                  <strong>Check before you use it</strong>
+                  <ul className="plain">{warnings.map((w, i) => <li key={i}>• {w.message}{w.detail ? ` (${w.detail})` : ""}</li>)}</ul>
+                </Notice>
+              )}
+              {result.missing_information.length > 0 && (
+                <p className="muted">Not in your Vault, so Gee left it out: {result.missing_information.join("; ")}.</p>
+              )}
+              {result.vault_sources.length > 0 && (
+                <details>
+                  <summary className="muted" style={{ cursor: "pointer", minHeight: 32 }}>From your Vault ({result.vault_sources.length})</summary>
+                  <ul className="plain">{result.vault_sources.map((s) => (
+                    <li key={s.fact_id}>{s.label}: {s.value}{s.outdated ? " (may be out of date)" : ""}{s.verification !== "verified" ? " · not verified" : ""}</li>
+                  ))}</ul>
+                </details>
+              )}
+
+              <div className="row">
+                <button className="btn primary" disabled={!draft.trim() || !counts.within_limit || insert.busy} onClick={() => setConfirming(true)}>Insert into the form</button>
+                <button className="btn ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+                <button className="btn ghost" disabled={!canPremium || check.busy} onClick={() => check.run()}>{check.busy ? "Checking…" : "Check again"}</button>
+              </div>
+              <ErrorBox error={insert.error ?? check.error} />
+              {inserted && (inserted.ok
+                ? <Notice tone="good">Inserted. Check it on the page. Gee doesn't submit forms: submit it yourself when you're ready.</Notice>
+                : <Notice tone="bad">{INSERT_FAIL[inserted.reason ?? ""] ?? "Gee couldn't put the answer in. Copy and paste it instead."}</Notice>)}
+
+              <div className="row">
+                <input type="text" value={instruction} onChange={(e) => setInstruction(e.target.value.slice(0, 300))} placeholder="Ask for a change (e.g. shorter, mention our pilot)" aria-label="What to change" style={{ flex: 1, minWidth: 160 }} />
+                <button className="btn ghost" disabled={!canAi || gen.busy} onClick={() => gen.run({ instruction })}>Rewrite (1 use)</button>
+              </div>
+              <div className="row">
+                <button className="btn ghost" disabled={!canPremium || saved || save.busy || !draft.trim()} onClick={() => save.run()}>{saved ? "Saved to my answers" : "Save to my answers"}</button>
+              </div>
+              <ErrorBox error={save.error} />
+            </>
+          )}
+        </div>
+      )}
+
+      {confirming && (
+        <Confirm title="Insert this answer?" confirmLabel="Insert" onConfirm={() => insert.run()} onCancel={() => setConfirming(false)}>
+          <p className="muted">Gee will put this text into "{q.question.slice(0, 80)}". It replaces what's in the box now. Gee won't submit the form.</p>
+          <div className="card tight" style={{ whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto", fontSize: 13 }}>{draft}</div>
+        </Confirm>
+      )}
+    </div>
+  );
+}
+
+function AddFacts({ asks, onAdded, canPremium }: { asks: Array<{ key: string; prompt: string }>; onAdded: () => void; canPremium: boolean }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const add = useAction(async () => {
+    for (const a of asks) {
+      const v = (values[a.key] ?? "").trim();
+      if (v) await api.addFact({ key: a.key, value: v });
+    }
+    onAdded();
+  });
+  if (!asks.length) return <p className="small">Add it in your Founder Vault on VenturePrep, then try again.</p>;
+  return (
+    <form className="col" onSubmit={(e) => { e.preventDefault(); add.run(); }}>
+      <p className="small">Tell Gee here. It's saved to your Vault as something you said (not verified), with today's date.</p>
+      {asks.map((a) => (
+        <label key={a.key} className="field">{a.prompt}
+          <input type="text" value={values[a.key] ?? ""} onChange={(e) => setValues({ ...values, [a.key]: e.target.value.slice(0, 500) })} />
+        </label>
+      ))}
+      <button className="btn" disabled={!canPremium || add.busy || !Object.values(values).some((v) => v.trim())}>Save and write the answer</button>
+      <ErrorBox error={add.error} />
+    </form>
+  );
+}
