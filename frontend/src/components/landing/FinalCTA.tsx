@@ -9,7 +9,7 @@ const C = G_LANDING.finalCta;
 
 export function FinalCTA() {
   return (
-    <section className="px-4 md:px-6 py-16 md:py-20" aria-labelledby="final-title">
+    <section className="px-4 md:px-6 py-12 md:py-20" aria-labelledby="final-title">
       <div className="max-w-5xl mx-auto rounded-3xl border border-border/60 p-6 sm:p-8 md:p-14 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
         style={{ background: "radial-gradient(80% 80% at 30% 0%, hsl(var(--accent) / 0.14), transparent 70%)" }}>
         <div className="min-w-0 text-center md:text-left">

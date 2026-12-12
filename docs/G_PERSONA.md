@@ -62,10 +62,18 @@ Styles: `src/styles/g.css`. Tailwind gained semantic names (`brand-primary`,
 `brand-accent`, `brand-dark`, `brand-surface`, … `brand-error`) that point at the
 existing colours.
 
-**Landing page** (`src/components/landing/`): Hero → Meet G → the gap → five tools →
-samples → This week → trust → pricing → accelerators → FAQ ("Who is G?") → final call.
-G changes pose as sections come into view (IntersectionObserver), never follows the
-scroll. The original moving network (three.js) stays behind the hero on larger screens,
+**Landing page** (`src/components/landing/`, reworked Dec 2026 after a product review):
+Hero → "Trusted by" logo band (`TrustedStrip`, drifts sideways, pauses on hover/touch,
+still under reduced motion) and live numbers (`LiveBand`) → the gap (words only) →
+Meet Gee → How it works (3 steps, `HowItWorks`) → the five tools with their samples
+(`ToolsShowcase`: tabs on desktop, accordion on phones, then "Also in VenturePrep") →
+pricing → This week → accelerators → FAQ (now also answers "How are the checks built?";
+it replaced the old trust blocks) → final call. Gee appears only in the hero, Meet Gee
+and the final call. Sections alternate plain and tinted (`SECTION`, `TINTED` in
+`landing-ui.tsx`). Quotes from trusted businesses (`TRUSTED_QUOTES`) show only once a
+real one is added. G changes pose as sections come into view (IntersectionObserver), never follows the
+scroll. The original moving network (three.js) stays behind the hero on larger screens (faded
+on the left so it never sits behind the headline),
 loaded after the page is up and skipped on phones, reduced motion and data saver.
 The homepage chunk grew ~6 KB gzipped.
 
@@ -84,14 +92,14 @@ The homepage chunk grew ~6 KB gzipped.
 
 ## 3. Decisions and open points
 
-- **Product names.** The landing page uses the real names (Investor Simulator,
-  Investor Agent, Data rooms in Founder Vault) with the brief's names as subtitles
-  ("Investor simulation", "Investor discovery").
+- **Product names.** Founder DNA, Deck Doctor, Pitch Simulator, Investor Match, Data
+  Room (in Founder Vault), Deal Room.
 - **Samples, not screenshots.** There are no real product screenshots in the repo, so
   "product demonstration" uses the labelled samples from `lib/tools.ts` (two were
   added: Investor Agent and data room). Real screenshots can replace them later.
-- **Trust section.** Shows the businesses in `TRUSTED_BY` (`g-copy.ts`), confirmed by
-  the team. No testimonials or invented numbers.
+- **Trusted by.** Shows the businesses in `TRUSTED_BY` (`g-copy.ts`), confirmed by
+  the team. No invented testimonials or numbers; `TRUSTED_QUOTES` stays empty until a
+  business gives a real quote and permission.
 - **Investor "last verified" date.** The investor data has no verification date
   field, so G doesn't show one. Showing it needs a column filled by `data_drive`.
 - **Vee became Gee.** One character: the chat (AI), the Ask Gee panel (static guidance

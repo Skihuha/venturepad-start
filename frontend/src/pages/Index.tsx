@@ -3,8 +3,10 @@
 // open funding calls and upcoming events come from the database, prices from the public
 // price list. No invented users, testimonials, logos or results. Built phone-first and
 // kept light: no 3D scene or chart libraries on this page.
-// The story (hero → Meet Gee → the gap → five tools → samples → trust → final call) is
-// told by Gee, the scout from the logo; its words live in content/g-copy.ts.
+// Order: hero → trusted by + live numbers → the gap → Meet Gee → how it works →
+// the five tools → pricing → this week → accelerators → FAQ → final call. Gee, the
+// scout from the logo, appears in the hero, Meet Gee and the final call only; the
+// words live in content/g-copy.ts. Sections alternate plain and tinted backgrounds.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -13,19 +15,21 @@ import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import { nairobiDay } from "@/lib/tz";
 import { trackPerSession } from "@/lib/funnel";
 import { HUMAN_LINK } from "@/lib/contact";
 import { allowanceList, type Unit } from "@/lib/billing";
 import { useTheme, THEME_LABELS } from "@/lib/theme";
 import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, loadThisWeek } from "@/lib/this-week";
 import { G_PERSONA } from "@/config/g-persona";
-import { CTA_PRIMARY, CTA_SECONDARY, SectionHead } from "@/components/landing/landing-ui";
+import { CTA_PRIMARY, CTA_SECONDARY, SECTION, SectionHead, TINTED } from "@/components/landing/landing-ui";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { MeetGSection } from "@/components/landing/MeetGSection";
 import { ProblemSection } from "@/components/landing/ProblemSection";
-import { ProductJourney } from "@/components/landing/ProductJourney";
-import { ProductDemo } from "@/components/landing/ProductDemo";
-import { TrustSection } from "@/components/landing/TrustSection";
+import { TrustedStrip } from "@/components/landing/TrustedStrip";
+import { LiveBand } from "@/components/landing/LiveBand";
+import { HowItWorks } from "@/components/landing/HowItWorks";
+import { ToolsShowcase } from "@/components/landing/ToolsShowcase";
 import { FinalCTA } from "@/components/landing/FinalCTA";
 
 // ── Theme: lib/theme (dark, light, match phone) ──────────────────────────────
@@ -41,6 +45,7 @@ const FAQ = [
   { q: "How is this different from asking ChatGPT?", a: "VenturePrep keeps your context — your Founder DNA, your deck, your notes — and uses it in every tool. It also works from real data: investors and their deals, open funding calls and events, which a general chatbot doesn't have." },
   { q: "Are the investors in the Simulator real people?", a: "No. Simulator investors are fictional characters. Their investing focus is modelled on the public thesis of real funds, so the questions feel like the real thing, but they never speak for any real person or firm." },
   { q: "Where does the investor data come from?", a: `Public sources: fund websites, deal announcements and news. Market tracks ${INVESTORS_TRACKED} investors, funds, DFIs and banks with their sectors, countries and recent deals. Always confirm details on the fund's own site before you reach out.` },
+  { q: "How are the checks built?", a: "Each check follows what investors look for at your stage: the slides they expect, the numbers they test and the questions they ask first. Results come from your own answers and documents, with the reason for every score and match, so you can see why and decide for yourself." },
   { q: "Is my data private?", a: "Yes. Your decks, notes and answers are yours. They're never shared with investors or anyone else unless you choose to share them, for example through a data room link." },
   { q: "Do you work with accelerators and programmes?", a: "Yes. Programmes get a cohort portal: invite founders with single-use links and see their progress. See the accelerators section above, or message us on WhatsApp." },
 ];
@@ -52,15 +57,15 @@ async function loadPrices(): Promise<PriceRow[]> {
     .eq("active", true).eq("public", true).order("sort");
   return (data ?? []) as PriceRow[];
 }
-/** Open funding calls still accepting applications. */
-/** Live counts from public_stats() (investors, Founder DNA reports, open calls). */
-interface PublicStats { investors: number; dna_reports: number; open_calls: number }
+/** Live counts from public_stats() (investors, open calls). */
+interface PublicStats { investors: number; open_calls: number }
 async function loadStats(): Promise<PublicStats | null> {
   const { data, error } = await supabase.rpc("public_stats" as any);
   return error || !data ? null : (data as PublicStats);
 }
+/** Open funding calls still accepting applications (fallback when public_stats fails). */
 async function countOpenCalls(): Promise<number | null> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = nairobiDay();
   const { count, error } = await supabase.from("opportunities").select("id", { count: "exact", head: true })
     .eq("status", "open").or(`deadline.gte.${today},and(deadline.is.null,is_rolling.is.true)`);
   return error ? null : count;
@@ -108,9 +113,10 @@ export default function Index() {
   const events = week.data?.events ?? [];
   const nav = [
     { label: "Meet Gee", href: "#meet-g" },
-    { label: "What it does", href: "#tools" },
-    { label: "This week", href: "#this-week" },
+    { label: "How it works", href: "#how-it-works" },
+    { label: "Tools", href: "#tools" },
     { label: "Pricing", href: "#pricing" },
+    { label: "This week", href: "#this-week" },
     { label: "Questions", href: "#faq" },
   ];
 
@@ -146,13 +152,43 @@ export default function Index() {
       </header>
 
       <HeroSection />
-      <MeetGSection />
+      <TrustedStrip />
+      <LiveBand counts={[
+        { v: stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED, l: "investors tracked" },
+        { v: stats.data ? stats.data.open_calls.toLocaleString("en-KE") : openCalls.data != null ? openCalls.data.toLocaleString("en-KE") : week.isSuccess ? String(opps.length) : "—", l: "funding calls open" },
+        { v: week.isSuccess ? String(events.length) : "—", l: "events in the next 2 weeks" },
+      ]} />
       <ProblemSection />
-      <ProductJourney investorsTracked={stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED} />
-      <ProductDemo />
+      <MeetGSection />
+      <HowItWorks />
+      <ToolsShowcase investorsTracked={stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED} />
+
+
+      {/* ── Pricing ─────────────────────────────────────────────────────────── */}
+      <section id="pricing" className={SECTION}>
+        <div className="max-w-6xl mx-auto">
+          <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and every new account gets its first deck review and investor meeting free for 7 days. After that, short packages: M-Pesa or card, one payment, nothing renews." />
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:overflow-visible" data-testid="home-prices">
+            {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-2xl bg-card/60 animate-pulse" />)}
+            {(prices.data ?? []).map((p) => (
+              <div key={p.id} className={cn("snap-start shrink-0 min-w-[70%] sm:min-w-[45%] md:min-w-0 rounded-2xl border bg-background p-5 flex flex-col", p.id === "pitch" ? "border-accent/60" : "border-border/60")}>
+                <p className="font-bold">{p.name}</p>
+                <p className="mt-2 text-2xl font-black tabular-nums">{kes(p.price_kes)}</p>
+                <p className="text-xs font-semibold text-muted-foreground">{duration(p.hours)}</p>
+                {p.tagline && <p className="mt-3 text-sm text-muted-foreground leading-snug">{p.tagline}</p>}
+                <ul className="mt-3 space-y-1 text-xs flex-1" data-testid="price-includes">
+                  {allowanceList(p.allowances ?? {}).map((a) => <li key={a} className="flex gap-1.5"><span className="text-accent">✓</span>{a}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {prices.isSuccess && !prices.data.length && <p className="text-sm text-muted-foreground">Prices are shown after you sign in.</p>}
+          <div className="mt-8"><Link to="/login?signup=1" className={CTA_PRIMARY}>Create your free account <ArrowRight className="h-5 w-5" /></Link></div>
+        </div>
+      </section>
 
       {/* ── This week ───────────────────────────────────────────────────────── */}
-      <section id="this-week" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24">
+      <section id="this-week" className={`${SECTION} ${TINTED}`}>
         <div className="max-w-6xl mx-auto">
           <SectionHead kicker="This week" title="Funding open now. Events coming up." sub="Pulled from official sources. Every link goes to the organiser’s own page." />
           <div className="grid gap-8 lg:grid-cols-2">
@@ -205,38 +241,8 @@ export default function Index() {
         </div>
       </section>
 
-      <TrustSection counts={[
-        { v: stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED, l: "investors tracked" },
-        { v: stats.data ? stats.data.open_calls.toLocaleString("en-KE") : openCalls.data != null ? openCalls.data.toLocaleString("en-KE") : week.isSuccess ? String(opps.length) : "—", l: "funding calls open" },
-        { v: stats.data ? stats.data.dna_reports.toLocaleString("en-KE") : "—", l: "Founder DNA reports taken" },
-        { v: week.isSuccess ? String(events.length) : "—", l: "events in the next 2 weeks" },
-      ]} />
-
-      {/* ── Pricing ─────────────────────────────────────────────────────────── */}
-      <section id="pricing" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24 bg-secondary/10 border-y border-border/40">
-        <div className="max-w-6xl mx-auto">
-          <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and every new account gets its first deck review and investor meeting free for 7 days. After that, short packages: M-Pesa or card, one payment, nothing renews." />
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:overflow-visible" data-testid="home-prices">
-            {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-2xl bg-card/60 animate-pulse" />)}
-            {(prices.data ?? []).map((p) => (
-              <div key={p.id} className={cn("snap-start shrink-0 min-w-[70%] sm:min-w-[45%] md:min-w-0 rounded-2xl border bg-background p-5 flex flex-col", p.id === "pitch" ? "border-accent/60" : "border-border/60")}>
-                <p className="font-bold">{p.name}</p>
-                <p className="mt-2 text-2xl font-black tabular-nums">{kes(p.price_kes)}</p>
-                <p className="text-xs font-semibold text-muted-foreground">{duration(p.hours)}</p>
-                {p.tagline && <p className="mt-3 text-sm text-muted-foreground leading-snug">{p.tagline}</p>}
-                <ul className="mt-3 space-y-1 text-xs flex-1" data-testid="price-includes">
-                  {allowanceList(p.allowances ?? {}).map((a) => <li key={a} className="flex gap-1.5"><span className="text-accent">✓</span>{a}</li>)}
-                </ul>
-              </div>
-            ))}
-          </div>
-          {prices.isSuccess && !prices.data.length && <p className="text-sm text-muted-foreground">Prices are shown after you sign in.</p>}
-          <div className="mt-8"><Link to="/login?signup=1" className={CTA_PRIMARY}>Create your free account <ArrowRight className="h-5 w-5" /></Link></div>
-        </div>
-      </section>
-
       {/* ── Accelerators ──────────────────────────────────────────────────────── */}
-      <section id="accelerators" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-20 border-b border-border/40" data-testid="home-accelerators">
+      <section id="accelerators" className={SECTION} data-testid="home-accelerators">
         <div className="max-w-6xl mx-auto grid gap-8 md:grid-cols-2 items-center">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">For accelerators and programmes</p>
@@ -256,7 +262,7 @@ export default function Index() {
       </section>
 
       {/* ── FAQ ─────────────────────────────────────────────────────────────── */}
-      <section id="faq" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24">
+      <section id="faq" className={`${SECTION} ${TINTED}`}>
         <div className="max-w-3xl mx-auto">
           <SectionHead kicker="Questions" title="Before you start." />
           <div className="grid gap-3">{(allFaq ? FAQ : FAQ.slice(0, 4)).map((f) => <FaqItem key={f.q} {...f} />)}</div>

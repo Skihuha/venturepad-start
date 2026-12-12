@@ -12,63 +12,56 @@
 import type { ToolSlug } from "@/lib/tools";
 
 // ── Public landing page ──────────────────────────────────────────────────────
+// Order: hero → trusted by + live numbers → the gap → Meet Gee → how it works →
+// the five tools (with samples) → pricing → this week → accelerators → FAQ → final call.
 export const G_LANDING = {
   hero: {
     kicker: "Fundraising intelligence for African founders",
     headline: "Fundraising starts long before the pitch.",
     sub: "Get the clarity, preparation and intelligence to approach the right investors.",
-    body: "VenturePrep helps founders understand their fundraising position, strengthen their pitch, practise investor conversations and discover relevant funding opportunities.",
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
     note: "Free. About 8 minutes. No account needed to start.",
     gift: "Your first deck review and investor meeting are free too.",
     artLabel: "Gee, the VenturePrep giraffe, looking out towards the horizon",
   },
-  meetG: {
-    kicker: "Your guide",
-    heading: "Meet Gee. Your fundraising scout.",
-    speech: "Fundraising can feel like navigating unfamiliar territory. I'm here to help you see what's ahead, understand what matters and prepare for the journey.",
-    statement: "Your decisions remain yours. I'll help you make them with a clearer view.",
-    howItWorks: [
-      "Gee points out what needs attention, from your own results.",
-      "The tools do the analysis. Gee never guesses on their behalf.",
-      "Gee speaks when you ask, or once at the start of a task. No pop-ups.",
-      "Questions about your own startup? Chat with Gee any time.",
-    ],
-    artLabel: "Gee, the VenturePrep giraffe, thinking",
+  trustedBy: {
+    label: "Trusted by",
+  },
+  live: {
+    investors: "investors tracked",
+    calls: "funding calls open",
+    events: "events in the next 2 weeks",
   },
   problem: {
     kicker: "The gap",
     heading: "Finding investors is not the same as being ready for them.",
     body: "You might have a pitch deck, a business model and a fundraising target. But can you defend your numbers, explain your market and answer the difficult questions?",
-    speech: "Let's find out what needs attention before you start knocking on doors.",
-    checks: ["Can you defend your numbers?", "Can you explain your market?", "Can you answer the difficult questions?"],
+    lead: "Find out what needs attention before you start knocking on doors.",
   },
-  journey: {
+  meetG: {
+    kicker: "Your guide",
+    heading: "Meet Gee. Your fundraising scout.",
+    speech: "Fundraising can feel like navigating unfamiliar territory. I'm here to help you see what's ahead, understand what matters and prepare for the journey.",
+    statement: "Your decisions remain yours. I'll help you make them with a clearer view.",
+    artLabel: "Gee, the VenturePrep giraffe, thinking",
+  },
+  howItWorks: {
+    kicker: "How it works",
+    heading: "Three steps to investor-ready.",
+    steps: [
+      { n: "1", title: "Know where you stand", body: "Start with Founder DNA. It's free, and every other tool uses it to tailor its feedback to you.", tools: [{ label: "Founder DNA", href: "/agent0" }] },
+      { n: "2", title: "Fix what investors will catch", body: "Run your deck through Deck Doctor, then practise in the Pitch Simulator until the hard questions stop surprising you.", tools: [{ label: "Deck Doctor", href: "/tools/deck-doctor" }, { label: "Pitch Simulator", href: "/tools/simulator" }] },
+      { n: "3", title: "Go to the right people", body: "Investor Match shortlists the funds that fit. Share a Data Room when they're interested, and use the Deal Room when the term sheet arrives.", tools: [{ label: "Investor Match", href: "/tools/investor-agent" }, { label: "Data Room", href: "/tools/vault" }, { label: "Deal Room", href: "/tools/deal-room" }] },
+    ],
+  },
+  tools: {
     kicker: "The tools",
     heading: "Five things to get right before you raise.",
-    sub: "Each one answers a question investors will ask. Use one, or go through them in order.",
-    gStart: "Not sure where to start? Start with Founder DNA. It's free, and every other tool uses it.",
-  },
-  demo: {
-    kicker: "What you get",
-    heading: "See what better preparation looks like.",
-    speech: "Here's what the tools give back. These are samples from made-up startups, in the same format your results use.",
+    sub: "Pick a tool to see what it gives back.",
     sampleLabel: "Sample output · made-up startup",
     seeFull: "See the full sample",
-  },
-  trust: {
-    kicker: "How it works underneath",
-    heading: "Better information. More informed decisions.",
-    blocks: [
-      { title: "Your data stays yours", body: "Decks, notes and answers are private to your account. Nothing goes to an investor unless you share it, for example with a data room link you control." },
-      { title: "How the checks are built", body: "Founder DNA scores you against what investors check at your stage. Deck Doctor reads each slide from an investor's point of view and checks your deck against the standard order." },
-      { title: "Where investor data comes from", body: "Public sources: fund websites, deal announcements and news. Each match shows why it fits. Always confirm details on the fund's own site before you reach out." },
-      { title: "Fictional investors, real questions", body: "Simulator investors are fictional characters. Their focus is modelled on public fund theses, but they never speak for a real person or firm." },
-    ],
-    trustedHeading: "Businesses that trust VenturePrep",
-    liveHeading: "Live from the platform",
-    disclaimer: "VenturePrep gives preparation tools and information, not financial or investment advice, and can't guarantee a raise.",
+    alsoHeading: "Also in VenturePrep",
   },
   finalCta: {
     heading: "Before you approach investors, get a clearer view.",
@@ -77,6 +70,7 @@ export const G_LANDING = {
     secondary: "Sign up free",
     artLabel: "Gee, the VenturePrep giraffe, facing you",
   },
+  disclaimer: "VenturePrep gives preparation tools and information, not financial or investment advice, and can't guarantee a raise.",
 } as const;
 
 /** Businesses that work with VenturePrep (logos in public/brand/trusted/). */
@@ -86,6 +80,15 @@ export const TRUSTED_BY = [
   { name: "The Crib Connect", logo: "/brand/trusted/the-crib-connect.png", w: 169, h: 160 },
   { name: "Studio Haven", logo: "/brand/trusted/studio-haven.png", w: 182, h: 160 },
 ] as const;
+
+/**
+ * Quotes from those businesses. Empty until a business gives a real quote and
+ * permission to show it; the homepage shows nothing while this is empty.
+ */
+export const TRUSTED_QUOTES: { quote: string; name: string; role: string; business: string }[] = [];
+
+/** The other tools, linked under the five (names and lines come from lib/tools.ts). */
+export const ALSO_IN: ToolSlug[] = ["deal-room", "funding", "crm", "market", "advisors"];
 
 /** The five modules on the landing page. Names are the product's real names. */
 export interface JourneyModule {

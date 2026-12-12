@@ -1,9 +1,9 @@
-// ── Meet Gee: who Gee is and what Gee won't do ─────────────────────────────────────
+// ── Meet Gee: who Gee is, in Gee's own words ────────────────────────────────
 import { G_LANDING } from "@/content/g-copy";
 import { G_PERSONA } from "@/config/g-persona";
 import { GCharacter } from "@/components/g/GCharacter";
-import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { useGVisibility } from "@/hooks/use-g-visibility";
+import { SECTION, TINTED } from "./landing-ui";
 
 const C = G_LANDING.meetG;
 
@@ -11,22 +11,19 @@ export function MeetGSection() {
   // Gee looks out while the section scrolls in, then turns thoughtful once it's in view.
   const { ref, visible } = useGVisibility<HTMLElement>({ threshold: 0.4, once: true });
   return (
-    <section ref={ref} id="meet-g" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24 border-t border-border/40 bg-secondary/10" aria-labelledby="meet-g-title" data-testid="meet-g">
-      <div className="max-w-6xl mx-auto grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-14">
+    <section ref={ref} id="meet-g" className={`${SECTION} ${TINTED}`} aria-labelledby="meet-g-title" data-testid="meet-g">
+      <div className="max-w-6xl mx-auto grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-16">
         <div className="flex justify-center md:justify-start">
-          <GCharacter pose={visible ? "thinking" : "standing"} size="lg" className="h-48 md:h-80" title={C.artLabel} />
+          <GCharacter pose={visible ? "thinking" : "standing"} size="xl" className="h-56 md:h-[26rem]" title={C.artLabel} />
         </div>
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{C.kicker}</p>
-          <h2 id="meet-g-title" className="text-3xl md:text-5xl font-extrabold tracking-tight leading-[1.1]">{C.heading}</h2>
-          <GSpeechBubble message={C.speech} avatar={false} placement="none" />
-          <p className="text-lg font-semibold">{C.statement}</p>
-          <ul className="grid gap-2">
-            {C.howItWorks.map((t) => (
-              <li key={t} className="flex gap-2.5 text-muted-foreground"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />{t}</li>
-            ))}
-          </ul>
-          <p className="text-sm font-bold tracking-wide">{G_PERSONA.tagline}</p>
+          <h2 id="meet-g-title" className="mt-3 text-3xl md:text-5xl font-extrabold tracking-tight leading-[1.1]">{C.heading}</h2>
+          <blockquote className="mt-6 border-l-4 border-accent pl-5 text-xl md:text-3xl font-semibold leading-snug">
+            “{C.speech}”
+          </blockquote>
+          <p className="mt-6 text-lg text-muted-foreground max-w-2xl">{C.statement}</p>
+          <p className="mt-5 text-sm font-bold tracking-wide">{G_PERSONA.tagline}</p>
         </div>
       </div>
     </section>

@@ -12,6 +12,11 @@ const C = G_LANDING.hero;
 
 // The moving network from the original homepage. three.js is heavy, so it loads after
 // the page is up, and only on larger screens with motion allowed and data to spare.
+// Faded on the left, where the headline and buttons are, so it never sits behind text.
+const HERO_MASK = {
+  maskImage: "linear-gradient(to right, transparent 0%, transparent 45%, rgba(0,0,0,0.5) 65%, black 85%)",
+  WebkitMaskImage: "linear-gradient(to right, transparent 0%, transparent 45%, rgba(0,0,0,0.5) 65%, black 85%)",
+} as const;
 const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas })));
 
 export function HeroSection() {
@@ -21,13 +26,15 @@ export function HeroSection() {
     && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   return (
-    <section className="relative pt-24 pb-14 md:pt-36 md:pb-20 px-4 md:px-6 overflow-hidden" aria-labelledby="hero-title">
+    <section className="relative pt-24 pb-10 md:pt-36 md:pb-16 px-4 md:px-6 overflow-hidden" aria-labelledby="hero-title">
       <div aria-hidden className="pointer-events-none absolute inset-0"
         style={{ background: "radial-gradient(60% 50% at 30% 0%, hsl(var(--accent) / 0.14), transparent 70%), radial-gradient(40% 40% at 90% 40%, hsl(var(--primary) / 0.08), transparent 70%)" }} />
       {/* The moving network: drifts, and pushes away from the mouse. Behind everything. */}
       {richHero && (
         <Suspense fallback={null}>
-          <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 z-0 opacity-45 md:opacity-70" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-0" style={HERO_MASK}>
+            <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 opacity-45 md:opacity-70" />
+          </div>
         </Suspense>
       )}
       <div className="relative max-w-6xl mx-auto grid md:grid-cols-[minmax(0,1fr)_auto] items-end gap-8 lg:gap-16">
@@ -43,7 +50,6 @@ export function HeroSection() {
             {C.headline.replace(" the pitch.", "")} <span className="text-accent">the pitch.</span>
           </h1>
           <p className="mt-5 text-lg sm:text-xl md:text-2xl font-semibold leading-snug max-w-2xl">{C.sub}</p>
-          <p className="mt-3 text-base md:text-lg text-muted-foreground max-w-2xl leading-relaxed">{C.body}</p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
             <Link to="/agent0" className={CTA_PRIMARY} data-testid="hero-dna">{C.primaryCta} <ArrowRight className="h-5 w-5" /></Link>
             <a href="#tools" className={CTA_SECONDARY}>{C.secondaryCta}</a>

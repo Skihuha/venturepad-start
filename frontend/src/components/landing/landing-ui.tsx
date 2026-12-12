@@ -11,3 +11,8 @@ export function SectionHead({ kicker, title, sub, id }: { kicker: string; title:
     </div>
   );
 }
+
+/** One section rhythm for the whole page (V5): tighter on phones. */
+export const SECTION = "scroll-mt-20 px-4 md:px-6 py-12 md:py-20";
+/** Alternate strictly: plain, tinted, plain, tinted (V2). */
+export const TINTED = "bg-secondary/25 border-y border-border/40";

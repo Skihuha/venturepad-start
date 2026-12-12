@@ -338,3 +338,15 @@ body:has([role="dialog"][data-state="open"]) .vp-floating {
     mask-image: linear-gradient(to right, #000 85%, transparent);
   }
 }
+
+/* ── Homepage "Trusted by" band: logos drift left in a seamless loop ───────── */
+@keyframes vp-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.vp-marquee { mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
+.vp-marquee-track { animation: vp-marquee 32s linear infinite; }
+.vp-marquee:hover .vp-marquee-track,
+.vp-marquee:focus-within .vp-marquee-track,
+.vp-marquee:active .vp-marquee-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .vp-marquee-track { animation: none; }
+  .vp-marquee { overflow-x: auto; }
+}
