@@ -21,6 +21,10 @@ import { DnaReportView, LegacyReportView } from "@/components/dna/DnaReportView"
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { signInWithGoogle } from "@/lib/google-auth";
 import { emailReport } from "@/lib/email";
+import { GLoading } from "@/components/g/GLoading";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { GAvatar } from "@/components/g/GAvatar";
+import { G_TOOL_INTRO } from "@/content/g-copy";
 
 type Screen = "intro" | "quiz" | "teaser" | "gate" | "generating" | "report";
 
@@ -165,6 +169,8 @@ export default function FounderDnaPage() {
             <h1 className="text-3xl font-black tracking-tight">What kind of founder are you, really?</h1>
             <p className="text-muted-foreground">14 questions, about 8 minutes. Vee reads every word you write, quotes it back to you, and tells you whether to raise now. Investors will read you just as closely.</p>
           </div>
+          {/* Signed-in founders get G's line in the tool intro above; guests get it here. */}
+          {!user && G_TOOL_INTRO["founder-dna"] && <GSpeechBubble message={G_TOOL_INTRO["founder-dna"]} />}
           {latest && (
             <Card className="p-4 flex items-center gap-3">
               <EmojiIcon emoji={(latest.type as { emoji?: string } | undefined)?.emoji} fallback={Dna} className="h-7 w-7 text-primary shrink-0" />
@@ -228,7 +234,11 @@ export default function FounderDnaPage() {
             <div className="space-y-2">
               <Textarea aria-label="Your answer" rows={4} autoFocus value={text} placeholder={follow ? "A number or a few words is fine" : q.placeholder}
                 onChange={(e) => { setText(e.target.value); if (nudge) setNudge(""); }} />
-              {nudge && <p className="text-sm font-semibold text-amber-600" role="alert">{nudge}</p>}
+              {nudge && (
+                <p className="flex items-start gap-2 text-sm font-semibold text-amber-600" role="alert">
+                  <GAvatar size="xs" reaction="tilt" reactionKey={nudge} className="mt-0.5" /><span>{nudge}</span>
+                </p>
+              )}
               <div className="flex gap-2">
                 <Button onClick={submitText} disabled={checking || !text.trim()}>
                   {checking ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />Vee is reading…</> : "Continue"}
@@ -288,9 +298,9 @@ export default function FounderDnaPage() {
       )}
 
       {screen === "generating" && (
-        <Card className="p-8 text-center space-y-3">
-          <Loader2 className="h-8 w-8 mx-auto animate-spin text-primary" />
-          <p className="font-bold">{LOADING[loadingLine]}</p>
+        <Card className="p-6 text-center">
+          {/* Building a report takes a while, so G runs from the start. No percentage: we don't know it. */}
+          <GLoading immediate message={LOADING[loadingLine]} />
         </Card>
       )}
     </div>

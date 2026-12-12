@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Gift, Dna, FileSearch, Target, Compass, PieChart, Wallet, ArrowRight } from "@/components/icons";
 import { trackEvent } from "@/lib/funnel";
+import { GReaction } from "@/components/g/GReaction";
 import { allowanceList, loadBilling, timeLeft, remaining } from "@/lib/billing";
 
 export const WELCOME_DONE_PREFIX = "vp-welcome-done:";
@@ -51,6 +52,8 @@ export function WelcomeSheet({ userId, firstName, onTour, onClose }: {
         <DialogDescription className="text-sm text-muted-foreground">
           Everything is switched on. Pick what you need most and we'll take you straight there.
         </DialogDescription>
+        {/* The account was just created: G acknowledges it once, with text. */}
+        <GReaction event="signup_success" />
 
         {gift && giftLeft.length > 0 && (
           <div className="rounded-[10px] border border-accent/30 bg-accent/10 p-3 flex items-start gap-3" data-testid="welcome-gift">

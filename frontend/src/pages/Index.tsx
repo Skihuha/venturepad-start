@@ -3,10 +3,12 @@
 // open funding calls and upcoming events come from the database, prices from the public
 // price list. No invented users, testimonials, logos or results. Built phone-first and
 // kept light: no 3D scene or chart libraries on this page.
-import { lazy, Suspense, useEffect, useState } from "react";
+// The story (hero → Meet G → the gap → five tools → samples → trust → final call) is
+// told by G, the scout from the logo; its words live in content/g-copy.ts.
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Gift, Users, CalendarDays, ChevronDown, ChevronRight, Compass, FileSearch, Moon, PieChart, ShieldCheck, Sun, Target, Wallet, Menu, X, MapPin, MessageCircle, Dna } from "@/components/icons";
+import { ArrowRight, Users, CalendarDays, ChevronDown, Moon, Sun, Wallet, Menu, X, MapPin, MessageCircle } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { cn } from "@/lib/utils";
@@ -16,9 +18,15 @@ import { HUMAN_LINK } from "@/lib/contact";
 import { allowanceList, type Unit } from "@/lib/billing";
 import { useTheme, THEME_LABELS } from "@/lib/theme";
 import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, loadThisWeek } from "@/lib/this-week";
-
-// three.js is heavy: the moving network loads after the page is up.
-const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas })));
+import { G_PERSONA } from "@/config/g-persona";
+import { CTA_PRIMARY, CTA_SECONDARY, SectionHead } from "@/components/landing/landing-ui";
+import { HeroSection } from "@/components/landing/HeroSection";
+import { MeetGSection } from "@/components/landing/MeetGSection";
+import { ProblemSection } from "@/components/landing/ProblemSection";
+import { ProductJourney } from "@/components/landing/ProductJourney";
+import { ProductDemo } from "@/components/landing/ProductDemo";
+import { TrustSection } from "@/components/landing/TrustSection";
+import { FinalCTA } from "@/components/landing/FinalCTA";
 
 // ── Theme: lib/theme (dark, light, match phone) ──────────────────────────────
 
@@ -26,22 +34,8 @@ const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((
 /** Investors and funds in the Market Intelligence graph (5,306 when this was written). */
 const INVESTORS_TRACKED = "5,000+";
 
-const PROBLEMS = [
-  { icon: Dna, problem: "I'm not sure I'm ready to raise", fix: "Founder DNA", what: "14 questions, about 8 minutes, free. See your founder type, whether to raise now, and the questions investors will ask you.", href: "/agent0", free: true },
-  { icon: FileSearch, problem: "My deck isn't getting replies", fix: "Deck Doctor", what: "Upload your PDF. Get a slide-by-slide read from an investor's point of view, with the rewrite for each weak slide.", href: "/tools/deck-doctor" },
-  { icon: Target, problem: "I freeze on the hard questions", fix: "Investor Simulator", what: "Pitch to a tough AI investor who pushes on your numbers, then read exactly where you lost the room.", href: "/tools/simulator" },
-  { icon: Compass, problem: "I don't know who to pitch", fix: "Investor Agent", what: `Describe your startup once. Get the funds from ${INVESTORS_TRACKED} tracked that back your sector, stage and country — and why.`, href: "/tools/investor-agent" },
-  { icon: PieChart, problem: "I got a term sheet. Now what?", fix: "Deal Room", what: "Upload it. Every clause explained in plain English, what's standard, what to push back on, and your dilution.", href: "/tools/deal-room" },
-  { icon: Wallet, problem: "I need money without giving up equity", fix: "Funding calls", what: "Grants, competitions and accelerators open now across Africa, closing soonest first, linked to the official page.", href: "/this-week" },
-];
-
-const STEPS = [
-  { n: "1", title: "Know where you stand", body: "Start with Founder DNA. It's free and takes about six minutes. Every other tool uses it to tailor its feedback to you." },
-  { n: "2", title: "Fix what investors will catch", body: "Run your deck through Deck Doctor, then practise in the Simulator until the hard questions stop surprising you." },
-  { n: "3", title: "Go to the right people", body: "Let the Investor Agent shortlist the funds that fit, track them in your CRM, and use the Deal Room when the term sheet arrives." },
-];
-
 const FAQ = [
+  { q: "Who is G?", a: "G (said \"Gee\") is the giraffe from the VenturePrep logo, our fundraising scout. G points out what needs attention in your own results and explains how to read them. The tools do the analysis, and the decisions stay yours. G never promises a raise or an investor's interest." },
   { q: "Who is VenturePrep for?", a: "Founders in Africa getting ready to raise — from idea stage to Series A. The questions, investor data and funding calls are about the African market." },
   { q: "What does it cost?", a: "Founder DNA is free. Everything else runs on short packages paid in Kenyan shillings with M-Pesa or card — from a single day to a full month. One payment, no subscription, nothing renews by itself." },
   { q: "How is this different from asking ChatGPT?", a: "VenturePrep keeps your context — your Founder DNA, your deck, your notes — and uses it in every tool. It also works from real data: investors and their deals, open funding calls and events, which a general chatbot doesn't have." },
@@ -75,16 +69,6 @@ const duration = (h: number) => (h <= 24 ? "24 hours" : h % 168 === 0 && h < 720
 const kes = (n: number) => `KES ${n.toLocaleString("en-KE")}`;
 
 // ── Small pieces ─────────────────────────────────────────────────────────────
-function SectionHead({ kicker, title, sub }: { kicker: string; title: string; sub?: string }) {
-  return (
-    <div className="space-y-3 mb-8 md:mb-12">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{kicker}</p>
-      <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight leading-[1.1]">{title}</h2>
-      {sub && <p className="text-muted-foreground md:text-lg max-w-2xl">{sub}</p>}
-    </div>
-  );
-}
-
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -99,9 +83,6 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   );
 }
 
-const CTA_PRIMARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-black text-base text-black bg-accent hover:bg-accent/90 active:scale-[0.98] transition";
-const CTA_SECONDARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-bold text-base border-2 border-border/70 bg-background/60 hover:bg-secondary/60 transition";
-
 // ══════════════════════════════════════════════════════════════════════════════
 export default function Index() {
   const { theme: themePref, resolved: theme, toggle } = useTheme();
@@ -112,13 +93,7 @@ export default function Index() {
   const openCalls = useQuery({ queryKey: ["open-calls-count"], queryFn: countOpenCalls, staleTime: 5 * 60_000 });
   const prices = useQuery({ queryKey: ["public-prices"], queryFn: loadPrices, staleTime: 30 * 60_000 });
   const stats = useQuery({ queryKey: ["public-stats"], queryFn: loadStats, staleTime: 10 * 60_000 });
-  const [allTools, setAllTools] = useState(false);
   const [allFaq, setAllFaq] = useState(false);
-  // The 3D network only on larger screens with data to spare (saves ~127 KB on phones).
-  const [richHero] = useState(() => typeof window !== "undefined"
-    && window.matchMedia?.("(min-width: 768px)").matches
-    && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    && !(navigator as any).connection?.saveData);
 
   useEffect(() => { trackPerSession("home", "home_visit"); }, []);
 
@@ -132,6 +107,7 @@ export default function Index() {
   const opps = week.data?.opps ?? [];
   const events = week.data?.events ?? [];
   const nav = [
+    { label: "Meet G", href: "#meet-g" },
     { label: "What it does", href: "#tools" },
     { label: "This week", href: "#this-week" },
     { label: "Pricing", href: "#pricing" },
@@ -169,94 +145,11 @@ export default function Index() {
         )}
       </header>
 
-      {/* ── Hero ────────────────────────────────────────────────────────────── */}
-      <section className="relative pt-28 pb-16 md:pt-40 md:pb-24 px-4 md:px-6 overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-0"
-          style={{ background: "radial-gradient(60% 50% at 50% 0%, hsl(var(--accent) / 0.16), transparent 70%), radial-gradient(40% 40% at 85% 30%, hsl(var(--primary) / 0.12), transparent 70%)" }} />
-        {/* The moving network: drifts, and pushes away from the mouse or a finger. */}
-        {richHero && (
-          <Suspense fallback={null}>
-            <WovenCanvas key={theme} dark={theme === "dark"} className="pointer-events-none absolute inset-0 z-0 opacity-45 md:opacity-70" />
-          </Suspense>
-        )}
-        <div className="relative max-w-4xl mx-auto text-center">
-          <p className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-accent" /> Built for founders raising in Africa
-          </p>
-          <h1 className="mt-6 text-[2.5rem] leading-[1.05] sm:text-6xl md:text-7xl font-extrabold tracking-tight">
-            Walk into the investor meeting <span className="text-accent">already prepared.</span>
-          </h1>
-          <p className="mt-6 text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Find out what investors will question, fix your deck, practise the hard questions, and pitch the funds that actually back startups like yours.
-          </p>
-          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
-            <Link to="/agent0" className={CTA_PRIMARY} data-testid="hero-dna">Take the free Founder DNA test <ArrowRight className="h-5 w-5" /></Link>
-            <a href="#tools" className={CTA_SECONDARY}>See what it does</a>
-          </div>
-          <p className="mt-3 text-sm text-muted-foreground">About 6 minutes. No account needed to start.</p>
-          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm font-semibold" data-testid="hero-gift">
-            <Gift className="h-4 w-4 text-accent shrink-0" /> Your first deck review and investor meeting are free too.
-          </p>
-
-          <dl className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 max-w-3xl mx-auto" data-testid="live-counts">
-            {[
-              { v: stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED, l: "investors tracked" },
-              { v: stats.data ? stats.data.open_calls.toLocaleString("en-KE") : openCalls.data != null ? openCalls.data.toLocaleString("en-KE") : week.isSuccess ? String(opps.length) : "—", l: "funding calls open" },
-              { v: stats.data ? stats.data.dna_reports.toLocaleString("en-KE") : "—", l: "Founder DNA reports taken" },
-              { v: week.isSuccess ? String(events.length) : "—", l: "events in the next 2 weeks" },
-            ].map((s) => (
-              <div key={s.l} className="rounded-xl border border-border/60 bg-card/50 px-2 py-4">
-                <dt className="sr-only">{s.l}</dt>
-                <dd className="text-2xl sm:text-3xl font-black tabular-nums">{s.v}</dd>
-                <dd className="mt-1 text-xs leading-tight text-muted-foreground">{s.l}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      {/* ── Pick your problem ───────────────────────────────────────────────── */}
-      <section id="tools" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24 border-t border-border/40">
-        <div className="max-w-6xl mx-auto">
-          <SectionHead kicker="Pick your problem" title="Start where it hurts." sub="Each tool fixes one thing investors notice. Use one, or go through them in order." />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {PROBLEMS.map((p, i) => (
-              <Link key={p.fix} to={p.href} data-testid="problem-card"
-                className={cn("group flex flex-col rounded-2xl border border-border/60 bg-card/50 p-5 md:p-6 hover:border-accent/50 transition-colors", !allTools && i >= 3 && "hidden sm:flex")}>
-                <div className="flex items-center justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10 text-accent"><p.icon className="h-5 w-5" /></span>
-                  {p.free && <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-500">Free</span>}
-                </div>
-                <p className="mt-4 text-lg font-bold leading-snug">“{p.problem}”</p>
-                <p className="mt-2 text-sm text-muted-foreground leading-relaxed flex-1">{p.what}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-accent">{p.fix} <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
-              </Link>
-            ))}
-          </div>
-          {!allTools && (
-            <button type="button" onClick={() => setAllTools(true)} data-testid="see-all-tools"
-              className="sm:hidden mt-3 w-full min-h-[48px] rounded-xl border border-border/60 font-bold text-sm">
-              See all {PROBLEMS.length} tools
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* ── How it works ────────────────────────────────────────────────────── */}
-      <section className="px-4 md:px-6 py-16 md:py-24 bg-secondary/10 border-y border-border/40">
-        <div className="max-w-6xl mx-auto">
-          <SectionHead kicker="How it works" title="Three steps to investor-ready." />
-          <ol className="grid gap-4 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <li key={s.n} className="rounded-2xl border border-border/60 bg-background p-6">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-black font-black">{s.n}</span>
-                <h3 className="mt-4 text-xl font-bold">{s.title}</h3>
-                <p className="mt-2 text-muted-foreground leading-relaxed">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <HeroSection />
+      <MeetGSection />
+      <ProblemSection />
+      <ProductJourney investorsTracked={stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED} />
+      <ProductDemo />
 
       {/* ── This week ───────────────────────────────────────────────────────── */}
       <section id="this-week" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24">
@@ -311,6 +204,13 @@ export default function Index() {
           </div>
         </div>
       </section>
+
+      <TrustSection counts={[
+        { v: stats.data ? stats.data.investors.toLocaleString("en-KE") : INVESTORS_TRACKED, l: "investors tracked" },
+        { v: stats.data ? stats.data.open_calls.toLocaleString("en-KE") : openCalls.data != null ? openCalls.data.toLocaleString("en-KE") : week.isSuccess ? String(opps.length) : "—", l: "funding calls open" },
+        { v: stats.data ? stats.data.dna_reports.toLocaleString("en-KE") : "—", l: "Founder DNA reports taken" },
+        { v: week.isSuccess ? String(events.length) : "—", l: "events in the next 2 weeks" },
+      ]} />
 
       {/* ── Pricing ─────────────────────────────────────────────────────────── */}
       <section id="pricing" className="scroll-mt-20 px-4 md:px-6 py-16 md:py-24 bg-secondary/10 border-y border-border/40">
@@ -368,25 +268,15 @@ export default function Index() {
         </div>
       </section>
 
-      {/* ── Final call ──────────────────────────────────────────────────────── */}
-      <section className="px-4 md:px-6 pb-20">
-        <div className="max-w-5xl mx-auto rounded-3xl border border-border/60 p-8 md:p-16 text-center"
-          style={{ background: "radial-gradient(80% 80% at 50% 0%, hsl(var(--accent) / 0.14), transparent 70%)" }}>
-          <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight">Find out what an investor will ask you first.</h2>
-          <p className="mt-4 text-muted-foreground md:text-lg max-w-xl mx-auto">Take Founder DNA now — free, about six minutes, no account needed to start.</p>
-          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
-            <Link to="/agent0" className={CTA_PRIMARY}>Start Founder DNA <ArrowRight className="h-5 w-5" /></Link>
-            <Link to="/login?signup=1" className={CTA_SECONDARY}>Sign up free</Link>
-          </div>
-        </div>
-      </section>
+      <FinalCTA />
 
       {/* ── Footer ──────────────────────────────────────────────────────────── */}
       <footer className="px-4 md:px-6 pt-12 pb-28 md:pb-12 border-t border-border/40">
         <div className="max-w-6xl mx-auto grid gap-10 sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-3 sm:col-span-2 md:col-span-1">
             <Link to="/" className="inline-flex min-h-[44px] items-center"><VenturePrepLogo size="md" /></Link>
-            <p className="text-sm text-muted-foreground max-w-xs">Fundraising preparation for founders in Africa.</p>
+            <p className="text-sm text-muted-foreground max-w-xs">Fundraising intelligence and founder readiness for African founders.</p>
+            <p className="text-sm font-semibold max-w-xs">{G_PERSONA.tagline}</p>
           </div>
           {[
             { h: "Tools", items: [["Founder DNA", "/agent0"], ["Deck Doctor", "/deck/review"], ["Investor Simulator", "/simulation"], ["Investor Agent", "/investor-agent"], ["Deal Room", "/term-sheet"]] },

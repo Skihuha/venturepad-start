@@ -9,6 +9,7 @@ import { Info, X, ArrowRight, Eye, ThumbsUp, ThumbsDown } from "@/components/ico
 import { supabase } from "@/lib/supabase";
 import CreditCostBadge from "@/components/credits/CreditCostBadge";
 import type { ToolInfo } from "@/lib/tools";
+import { GContextualHelp } from "@/components/g/GContextualHelp";
 
 const HINT_PREFIX = "vp-hint-done:";
 
@@ -25,6 +26,8 @@ export function ToolIntro({ tool }: { tool: ToolInfo }) {
   };
   return (
     <div className="mb-4 space-y-2" data-testid="tool-intro">
+      {/* G: one opening line on first visits, and the Ask G button. */}
+      <GContextualHelp slug={tool.slug} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1 basis-full sm:basis-auto">{tool.oneLine}</span>
         {tool.sample && (

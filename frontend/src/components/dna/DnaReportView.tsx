@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { dialPct, MONEY, STAGES, type DnaReport, type PlanTool } from "@/lib/founder-dna";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { G_RESULTS } from "@/content/g-copy";
 
 const TOOL: Partial<Record<PlanTool, { label: string; href: string }>> = {
   deck: { label: "Deck Doctor", href: "/deck/review" },
@@ -142,6 +144,9 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
           </div>
         </Card>
       )}
+
+      {/* G walks in only now, with the real result: blind spots if there are any. */}
+      <GSpeechBubble message={risks.length > 0 ? G_RESULTS.dnaComplete : G_RESULTS.dnaNoRisks} reaction="nod" announce testId="g-dna-complete" />
 
       {/* Receipts */}
       {strengths.length > 0 && (

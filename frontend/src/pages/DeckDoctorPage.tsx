@@ -15,6 +15,10 @@ import { briefFileName, deckBrief, downloadText, printReport } from "@/lib/deck-
 import { supabase } from "@/lib/supabase";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { uploadDoc } from "@/lib/vault-api";
+import { firstFinding, groupDeckFindings, type DeckFinding } from "@/lib/deck-findings";
+import { GLoading } from "@/components/g/GLoading";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { G_DECK_GROUPS, G_ERRORS, G_LOADING_COPY, G_RESULTS } from "@/content/g-copy";
 import {
   deckDoctor, DeckError, jobLabel, readDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
 } from "@/lib/deck-doctor";
@@ -92,7 +96,7 @@ export default function DeckDoctorPage() {
       refresh();
     } catch (e) {
       const err = e instanceof DeckError ? e : new DeckError("Something went wrong reading your deck.", "unavailable");
-      toast({ title: err.code === "insufficient_credits" ? "No deck reviews left" : "Deck Doctor couldn't finish", description: err.message, variant: "destructive" });
+      toast({ title: err.code === "insufficient_credits" ? "No deck reviews left" : "Deck Doctor couldn't finish", description: err.code === "bad_file" ? G_ERRORS.document : err.message, variant: "destructive" });
       // Keep the file and pay in place, then carry on with the same upload.
       if (err.code === "insufficient_credits") { setPendingFile(file); setBuyOpen(true); }
       setView({ kind: "start" });
@@ -182,10 +186,13 @@ export default function DeckDoctorPage() {
       )}
 
       {view.kind === "working" && (
-        <Card className="p-10 text-center space-y-3" data-testid="deck-working">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-          <p className="font-bold">{view.step === "reading" ? `Reading your slides${view.total ? ` (${view.done}/${view.total})` : ""}…` : `An investor is going through ${view.total} slides…`}</p>
-          <p className="text-sm text-muted-foreground">{view.step === "reading" ? "This happens in your browser." : "Usually under a minute. Don't close this tab."}</p>
+        <Card className="p-6 sm:p-10 text-center" data-testid="deck-working">
+          {/* Real progress while reading (slides counted in the browser); none is invented for the review. */}
+          <GLoading
+            message={view.step === "reading" ? G_LOADING_COPY.deckRead : `${G_LOADING_COPY.deckReview} ${view.total} slides.`}
+            progress={view.step === "reading" && view.total ? { done: view.done, total: view.total } : null}
+            detail={view.step === "reading" ? "This happens in your browser." : "Usually under a minute. Don't close this tab."}
+          />
         </Card>
       )}
 
@@ -227,6 +234,8 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
         </div>
         <Button size="sm" variant="outline" onClick={onNewVersion}><RefreshCw className="h-4 w-4 mr-1" />Upload new version</Button>
       </Card>
+
+      <DeckFindingsByPriority cards={cards} rows={r.map?.rows ?? []} />
 
       {r.id && <EmailReportButton kind="deck" id={r.id} />}
       <InvestorOptIn context="deck" />
@@ -330,6 +339,38 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
         <Button asChild><Link to="/simulation">Practise in Investor Simulation <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
       </Card>
     </div>
+  );
+}
+
+// G walks through the review by priority; each item links to its slide card below.
+function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: NonNullable<DeckResult["map"]>["rows"] }) {
+  const groups = groupDeckFindings(cards, rows);
+  const first = firstFinding(groups);
+  const order = ["critical", "important", "minor", "strengths"] as const;
+  const tone = { critical: "border-red-500/40", important: "border-amber-500/40", minor: "border-border", strengths: "border-emerald-500/40" };
+  const Item = ({ f }: { f: DeckFinding }) => (
+    <li className="text-sm">
+      {f.slide ? <a href={`#slide-${f.slide}`} className="font-bold underline-offset-2 hover:underline">{f.title}</a> : <span className="font-bold">{f.title}</span>}
+      <span className="text-muted-foreground"> · {f.detail}</span>
+    </li>
+  );
+  return (
+    <section className="space-y-3" aria-label="Findings by priority" data-testid="deck-findings">
+      <GSpeechBubble reaction="look" announce
+        message={first ? G_RESULTS.deckFirstFinding(first.slide, first.slide ? first.detail : first.title + ".") : G_RESULTS.deckNoGaps} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {order.map((k) => groups[k].length > 0 && (
+          <Card key={k} className={cn("p-4 space-y-2 border-l-4", tone[k])} data-testid={`deck-group-${k}`}>
+            <div>
+              <h2 className="font-black text-sm">{G_DECK_GROUPS[k].title} <span className="text-muted-foreground font-semibold">({groups[k].length})</span></h2>
+              <p className="text-xs text-muted-foreground">{G_DECK_GROUPS[k].hint}</p>
+            </div>
+            <ul className="space-y-1.5">{groups[k].slice(0, 6).map((f, i) => <Item key={`${f.title}-${i}`} f={f} />)}</ul>
+            {groups[k].length > 6 && <p className="text-xs text-muted-foreground">+{groups[k].length - 6} more in the slide cards below.</p>}
+          </Card>
+        ))}
+      </div>
+    </section>
   );
 }
 

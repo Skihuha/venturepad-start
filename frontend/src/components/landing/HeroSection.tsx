@@ -1,0 +1,45 @@
+// ── Homepage hero: the headline and the CTA come first; G stands beside them ─
+import { Link } from "react-router-dom";
+import { ArrowRight, Gift, ShieldCheck } from "@/components/icons";
+import { GCharacter } from "@/components/g/GCharacter";
+import { G_LANDING } from "@/content/g-copy";
+import { CTA_PRIMARY, CTA_SECONDARY } from "./landing-ui";
+
+const C = G_LANDING.hero;
+
+export function HeroSection() {
+  return (
+    <section className="relative pt-24 pb-14 md:pt-36 md:pb-20 px-4 md:px-6 overflow-hidden" aria-labelledby="hero-title">
+      <div aria-hidden className="pointer-events-none absolute inset-0"
+        style={{ background: "radial-gradient(60% 50% at 30% 0%, hsl(var(--accent) / 0.14), transparent 70%), radial-gradient(40% 40% at 90% 40%, hsl(var(--primary) / 0.08), transparent 70%)" }} />
+      <div className="relative max-w-6xl mx-auto grid md:grid-cols-[minmax(0,1fr)_auto] items-end gap-8 lg:gap-16">
+        <div className="min-w-0">
+          <div className="flex items-end justify-between gap-3">
+            <p className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 text-accent shrink-0" /> {C.kicker}
+            </p>
+            {/* Phones: a small, still G. */}
+            <GCharacter pose="standing" size="sm" className="md:hidden h-28 -mb-2" title={C.artLabel} />
+          </div>
+          <h1 id="hero-title" className="mt-5 text-[2.5rem] leading-[1.05] sm:text-6xl lg:text-7xl font-extrabold tracking-tight">
+            {C.headline.replace(" the pitch.", "")} <span className="text-accent">the pitch.</span>
+          </h1>
+          <p className="mt-5 text-lg sm:text-xl md:text-2xl font-semibold leading-snug max-w-2xl">{C.sub}</p>
+          <p className="mt-3 text-base md:text-lg text-muted-foreground max-w-2xl leading-relaxed">{C.body}</p>
+          <div className="mt-8 flex flex-col sm:flex-row gap-3">
+            <Link to="/agent0" className={CTA_PRIMARY} data-testid="hero-dna">{C.primaryCta} <ArrowRight className="h-5 w-5" /></Link>
+            <a href="#tools" className={CTA_SECONDARY}>{C.secondaryCta}</a>
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">{C.note}</p>
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm font-semibold" data-testid="hero-gift">
+            <Gift className="h-4 w-4 text-accent shrink-0" /> {C.gift}
+          </p>
+        </div>
+        {/* Larger screens: full-body G looking out to the horizon. Enters once; head follows the mouse a little. */}
+        <div className="hidden md:flex justify-center pr-2 lg:pr-8">
+          <GCharacter pose="standing" size="xl" animation="enter" interactive title={C.artLabel} className="g-anim-idle" />
+        </div>
+      </div>
+    </section>
+  );
+}

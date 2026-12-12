@@ -1,0 +1,94 @@
+/* ── G: character colours, poses and motion ──────────────────────────────────
+   SVG + CSS only. Every moving part animates transform/opacity. Timings come
+   from config/g-motion.ts (set as custom properties on the root). Poses change
+   the head and neck angle; the giraffe is never stretched. */
+
+:root {
+  /* Charcoal body, white eye, brand green for G's few accents. */
+  --g-body: 210 9% 19%;
+  --g-eye: 0 0% 100%;
+  --g-ground: var(--border);
+}
+.dark {
+  /* The logo's own giraffe grey, so G reads as the logo's giraffe on dark screens. */
+  --g-body: 0 0% 82%;
+  --g-eye: 210 25% 8%;
+}
+
+.g-char { color: hsl(var(--g-body)); overflow: visible; }
+.g-char .g-fill { fill: currentColor; }
+.g-char .g-eye { fill: hsl(var(--g-eye)); }
+.g-char .g-accent { fill: hsl(var(--accent)); }
+.g-char .g-accent-stroke { stroke: hsl(var(--accent)); }
+.g-char .g-ground-line { stroke: hsl(var(--g-ground)); }
+
+.g-char .g-part {
+  transform-box: fill-box;
+  transition: transform var(--g-pose-ms, 420ms) var(--g-ease-io, ease-in-out), opacity var(--g-pose-ms, 420ms) var(--g-ease-io, ease-in-out);
+}
+.g-char .g-leg { transform-origin: 50% 0; }
+.g-char .g-neck { transform-origin: 30% 92%; transform: rotate(var(--g-neck-rot, 0deg)); }
+.g-char .g-head {
+  transform-origin: 50% 88%;
+  transition-duration: var(--g-tilt-ms, 300ms);
+  transform: rotate(calc(var(--g-head-rot, 0deg) + var(--g-look-x, 0) * 5deg));
+}
+.g-char .g-eyes {
+  transition: transform var(--g-eye-ms, 180ms) var(--g-ease, ease-out);
+  transform: translate(calc(var(--g-look-x, 0) * 0.7px), calc(var(--g-look-y, 0) * 0.4px));
+}
+.g-char .g-tail { transform-origin: 0 0; }
+.g-char .g-prop { opacity: 0; }
+
+/* ── Poses ── */
+.g-pose-thinking { --g-neck-rot: -2deg; --g-head-rot: -11deg; }
+.g-pose-thinking .g-prop-think { opacity: 1; }
+.g-pose-reviewing { --g-neck-rot: -7deg; --g-head-rot: 16deg; }
+.g-pose-reviewing .g-prop-doc { opacity: 1; }
+.g-pose-acknowledging { --g-head-rot: 5deg; }
+.g-pose-acknowledging .g-prop-ack { opacity: 1; }
+
+/* ── Entrance (hero): once, subtle ── */
+.g-enter { animation: g-enter var(--g-enter-ms, 500ms) var(--g-ease, ease-out) both; }
+@keyframes g-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── Idle (landing only): a blink every few seconds ── */
+.g-anim-idle .g-eyes > * { transform-box: fill-box; transform-origin: 50% 50%; animation: g-blink 6s ease-in-out infinite 2s; }
+@keyframes g-blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(0.1); } }
+
+/* ── Running in place (loading) ── */
+.g-anim-run .g-body { animation: g-bob calc(var(--g-run-ms, 900ms) / 2) var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-run .g-neck { animation: g-neck-pump var(--g-run-ms, 900ms) var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-run .g-leg-fn { animation: g-swing-front var(--g-run-ms, 900ms) var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-run .g-leg-ff { animation: g-swing-front var(--g-run-ms, 900ms) var(--g-ease-io, ease-in-out) infinite calc(var(--g-run-ms, 900ms) / -2); }
+.g-anim-run .g-leg-rn { animation: g-swing-rear var(--g-run-ms, 900ms) var(--g-ease-io, ease-in-out) infinite calc(var(--g-run-ms, 900ms) / -4); }
+.g-anim-run .g-leg-rf { animation: g-swing-rear var(--g-run-ms, 900ms) var(--g-ease-io, ease-in-out) infinite calc(var(--g-run-ms, 900ms) * -0.75); }
+.g-anim-run .g-tail { animation: g-tail var(--g-run-ms, 900ms) var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-run .g-ground-dash { animation: g-ground calc(var(--g-run-ms, 900ms) * 1.2) linear infinite; }
+@keyframes g-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes g-neck-pump { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(2deg); } }
+@keyframes g-swing-front { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-16deg); } }
+@keyframes g-swing-rear { 0%, 100% { transform: rotate(-17deg); } 50% { transform: rotate(18deg); } }
+@keyframes g-tail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(10deg); } }
+@keyframes g-ground { from { transform: translateX(0); } to { transform: translateX(-24px); } }
+
+/* ── Reactions: one short movement, always paired with text ── */
+.g-react-nod .g-head { animation: g-nod var(--g-react-ms, 560ms) var(--g-ease-io, ease-in-out) 1; }
+.g-react-tilt .g-head { animation: g-tilt var(--g-react-ms, 560ms) var(--g-ease-io, ease-in-out) 1; }
+.g-react-look .g-head { animation: g-look var(--g-react-ms, 560ms) var(--g-ease-io, ease-in-out) 1 forwards; }
+@keyframes g-nod { 0%, 100% { transform: rotate(var(--g-head-rot, 0deg)); } 40% { transform: rotate(calc(var(--g-head-rot, 0deg) + 9deg)); } }
+@keyframes g-tilt { 0%, 100% { transform: rotate(var(--g-head-rot, 0deg)); } 45% { transform: rotate(calc(var(--g-head-rot, 0deg) - 10deg)); } }
+@keyframes g-look { to { transform: rotate(calc(var(--g-head-rot, 0deg) + 12deg)); } }
+
+/* ── Speech bubble ── */
+.g-bubble { animation: g-bubble var(--g-bubble-ms, 220ms) var(--g-ease, ease-out) both; }
+@keyframes g-bubble { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Off screen or tab hidden: stop. */
+.g-paused, .g-paused * { animation-play-state: paused !important; }
+
+/* Reduced motion: still pictures, no transitions. Text carries every state. */
+.g-still, .g-still * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .g-char, .g-char *, .g-bubble, .g-enter { animation: none !important; transition: none !important; }
+}

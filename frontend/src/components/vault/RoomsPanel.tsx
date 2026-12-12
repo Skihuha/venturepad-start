@@ -17,11 +17,14 @@ import {
   updateRoom, updateRoomItem, uploadBrandLogo, VAULT_ACCEPT,
   type Room, type RoomItem, type Update, type VaultDoc,
 } from "@/lib/vault-api";
-import { DocIcon, EmptyState, docTitle, errMsg, fmtDate } from "./common";
+import { DocIcon, docTitle, errMsg, fmtDate } from "./common";
 import { UploadJobs, useUploader } from "./DocumentsPanel";
 import { InsightShell, ShadowTab, useInsight } from "./DocWorkspace";
 import { AuditView, type AuditData } from "./InsightViews";
 import { RoundPanel } from "./RoundPanel";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { G_EMPTY, G_RESULTS } from "@/content/g-copy";
+import { GEmptyState } from "@/components/g/GStates";
 
 export function RoomsPanel({ rooms, setRooms, docs, setDocs, onShare, openRoomId, setOpenRoomId }: {
   rooms: Room[];
@@ -72,7 +75,9 @@ export function RoomsPanel({ rooms, setRooms, docs, setDocs, onShare, openRoomId
         </div>
       </Card>
       {rooms.length === 0 ? (
-        <EmptyState icon={FolderOpen} title="No data rooms yet" body="A data room is what you share once an investor is interested: the deck plus the documents for due diligence." />
+        <GEmptyState message={G_EMPTY.rooms}>
+          <p className="text-xs text-muted-foreground max-w-sm">A data room is what you share once an investor is interested: the deck plus the documents for due diligence.</p>
+        </GEmptyState>
       ) : (
         <div className="grid sm:grid-cols-2 gap-3">
           {rooms.map((r) => (
@@ -106,6 +111,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
   const present = (items ?? []).filter((i) => docsById.has(i.file_id));
   const filled = new Set(present.map((i) => i.checklist_key).filter(Boolean) as string[]);
   const c = completeness(room.stage, filled);
+  const missingCount = c.items.filter((i) => !filled.has(i.key)).length;
 
   const patchRoom = async (patch: Partial<Pick<Room, "name" | "stage" | "description" | "branding" | "round" | "show_verified">>) => {
     try { onChanged(await updateRoom(room.id, patch)); } catch (e) { toast({ variant: "destructive", title: "Couldn't save", description: errMsg(e) }); }
@@ -137,6 +143,10 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
           <span className="text-xs text-muted-foreground">{present.length} document{present.length === 1 ? "" : "s"}</span>
         </div>
         <Progress value={c.score} className="h-2" />
+        {items && (
+          <GSpeechBubble className="pt-1" testId="g-room-status"
+            message={missingCount === 0 ? G_RESULTS.roomComplete : G_RESULTS.roomMissing(missingCount)} />
+        )}
         {c.missingCritical.length > 0 && (
           <p className="text-xs text-amber-500 flex gap-1"><AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
             Investors usually stop without: {c.missingCritical.map((m) => m.label.replace(/\s*\(.*\)$/, "")).join(", ")}</p>

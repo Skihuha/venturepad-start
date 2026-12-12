@@ -87,6 +87,13 @@ export const TOOLS: ToolInfo[] = [
     costText: "Uses your investor profiles",
     whatYouGet: ["A shortlist of real funds from our investor directory", "Why each one fits your sector, stage and country", "Their recent deals in your space", "Add them to your tracker in one tap"],
     hints: ["Your profile fills the form for you; check it before running.", "Open a fund to see its recent deals and who it co-invests with.", "Add the ones you like to your tracker to plan outreach."],
+    sample: {
+      title: "Sample investor match (made-up fund and startup)",
+      blocks: [
+        { heading: "Strong fit: Savanna Seed Partners (made-up)", lines: ["Backed four health startups in East Africa in the last two years.", "Writes first cheques at pre-seed and seed. Published cheque: $100k–$500k.", "Source: the fund's own website and its deal announcements."] },
+        { heading: "Before you pitch them", lines: ["Expect: \"Who pays, the pharmacy or the patient?\"", "A match is a reason to reach out, not a sign of interest."] },
+      ],
+    },
     next: [{ label: "Add them to your investor tracker", href: "/crm" }, { label: "Prepare your data room", href: "/project" }],
   },
   {
@@ -125,6 +132,14 @@ export const TOOLS: ToolInfo[] = [
     costText: "Free",
     whatYouGet: ["One place for your deck, financials and company documents", "A checklist of what investors ask for", "Shareable data rooms with view tracking"],
     hints: ["Start with the checklist: deck, financials, cap table, incorporation.", "Other tools read your documents from here."],
+    sample: {
+      title: "Sample seed data room (made-up startup)",
+      blocks: [
+        { heading: "7 of 10 expected items in place", lines: ["In place: pitch deck, cap table, certificate of incorporation, one-pager."] },
+        { heading: "Missing: investors usually stop without these", lines: ["Financial model", "Shareholders' agreement and prior investment documents"] },
+        { heading: "Shared", lines: ["One link per investor. You see when the room is opened."] },
+      ],
+    },
     next: [{ label: "Track investors in your tracker", href: "/crm" }],
   },
   {

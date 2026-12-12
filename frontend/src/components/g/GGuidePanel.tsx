@@ -1,0 +1,80 @@
+// ── Ask G: contextual guidance, opened only on request ───────────────────────
+// A side sheet (bottom sheet on phones) with guidance for the current screen.
+// Radix Dialog underneath: focus moves in, Esc closes, focus returns to the
+// button, and the page behind keeps its state (nothing is unmounted).
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowRight } from "@/components/icons";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { toolForPath } from "@/lib/tools";
+import { G_GUIDE, G_UI, type GGuide } from "@/content/g-copy";
+import { G_PERSONA } from "@/config/g-persona";
+import { GAvatar } from "./GAvatar";
+import { GCharacter } from "./GCharacter";
+
+/** Guidance for a path: the tool's own guide, Home's, or the general one. */
+export function guideForPath(pathname: string): GGuide {
+  if (pathname.startsWith("/dashboard")) return G_GUIDE.home!;
+  const tool = toolForPath(pathname);
+  return (tool && G_GUIDE[tool.slug]) || G_GUIDE.general!;
+}
+
+export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
+  guide?: GGuide; open?: boolean; onOpenChange?: (o: boolean) => void; trigger?: React.ReactNode;
+}) {
+  const { pathname } = useLocation();
+  const isMobile = useIsMobile();
+  const g = guide ?? guideForPath(pathname);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
+      <SheetContent side={isMobile ? "bottom" : "right"} className={cn("flex flex-col gap-4 overflow-y-auto", isMobile ? "max-h-[85vh] rounded-t-2xl" : "w-full sm:max-w-md")} data-testid="g-guide">
+        <SheetHeader className="text-left">
+          <div className="flex items-end gap-3">
+            <GCharacter pose="thinking" size="xs" className="h-16" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{G_PERSONA.name} · {G_PERSONA.role}</p>
+              <SheetTitle className="text-lg font-black">{g.title}</SheetTitle>
+            </div>
+          </div>
+          <SheetDescription className="text-sm text-foreground">{g.intro}</SheetDescription>
+        </SheetHeader>
+        <ul className="space-y-2.5">
+          {g.tips.map((t) => (
+            <li key={t} className="flex gap-2.5 text-sm leading-relaxed">
+              <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+        {g.links.length > 0 && (
+          <div className="grid gap-2 pt-1">
+            {g.links.map((l) => (
+              <Link key={l.href} to={l.href} onClick={() => onOpenChange?.(false)}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 min-h-[44px] text-sm font-semibold hover:border-accent/60 hover:bg-accent/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {l.label} <ArrowRight className="h-4 w-4 text-accent shrink-0" />
+              </Link>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground mt-auto">{G_PERSONA.tagline} Your decisions stay yours.</p>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** The explicit "Ask G" button, with its panel. */
+export function AskGButton({ guide, className, compact = false }: { guide?: GGuide; className?: string; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <GGuidePanel guide={guide} open={open} onOpenChange={setOpen} trigger={
+      <button type="button" aria-label={G_UI.askGLabel} data-testid="ask-g"
+        className={cn("inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 pl-1 pr-3 min-h-[40px] text-sm font-bold hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
+        <GAvatar size="sm" />
+        {!compact && <span>{G_UI.askG}</span>}
+      </button>
+    } />
+  );
+}

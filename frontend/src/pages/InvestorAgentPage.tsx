@@ -34,6 +34,10 @@ import {
   type InvestorKind, KINDS, linkedinSearch, type Outcome, OUTCOMES, parseMoney, type Prep, type Preview, raiseFromProfile, resultsCsv,
   type RunSummary, SECTORS, STAGES, toCountry, toStage,
 } from "@/lib/investor-agent";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { GAvatar } from "@/components/g/GAvatar";
+import { GLoading } from "@/components/g/GLoading";
+import { G_EMPTY, G_LOADING_COPY, G_RESULTS } from "@/content/g-copy";
 
 const STRENGTH: Record<AgentResult["strength"], { label: string; cls: string }> = {
   strong: { label: "Strong fit", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30" },
@@ -302,7 +306,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
                   )}
                   {preview.already_given ? <p className="text-xs text-muted-foreground">{preview.already_given} you've already got are left out.</p> : null}
                 </>
-              : <span>No investors fit yet. Try a broader sector, “Anywhere in Africa”, or more investor types.</span>)
+              : <span className="flex items-start gap-2" data-testid="g-empty-investors"><GAvatar size="sm" reaction="tilt" /><span>{G_EMPTY.investors} Try a broader sector, “Anywhere in Africa”, or more investor types.</span></span>)
             : <span className="text-muted-foreground">Enter your sector to see how many investors fit.</span>}
         </div>
         <Button size="lg" onClick={find} disabled={finding || cr.sector.trim().length < 2 || preview?.total === 0} className="gap-2 min-h-[48px] w-full sm:w-auto" data-testid="agent-find">
@@ -314,6 +318,8 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
         Only strong and good fits use an investor profile from your package{willPay ? ` (${willPay} this time)` : ""}. “Worth a try” ones{free ? ` (up to ${free})` : ""} are free. You keep the list and their profiles for good.
         {affordable !== null && affordable < paid && affordable > 0 ? ` Your package covers ${affordable}.` : ""}
       </p>
+
+      {finding && <GLoading message={G_LOADING_COPY.investors} detail="Checking sector, stage, country and what each fund has backed." />}
 
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2" data-testid="agent-error">
@@ -398,6 +404,7 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
           </Button>
         </div>
       </div>
+      {run.results.length > 0 && <GSpeechBubble message={G_RESULTS.investorsReady} reaction="look" announce testId="g-investors-ready" />}
       <Card className="p-4 text-sm space-y-1">
         <p>Your <b>{paid.length}</b> best-fit investor{paid.length === 1 ? "" : "s"} for <b>{cr.sector}</b> · {STAGES.find((s) => s.value === cr.stage)?.label} · {countryName(cr.country)}
           {cr.raise_usd ? <> · raising {fmtUsd(cr.raise_usd)}</> : null}{free.length ? <>, plus {free.length} worth a try (free)</> : null}.</p>

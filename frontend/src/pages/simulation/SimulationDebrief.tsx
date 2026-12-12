@@ -23,6 +23,16 @@ import { cn } from "@/lib/utils";
 import type { SimReport } from "@/lib/sim-room";
 import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
 import { stageOptions } from "./simulationConstants";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { G_RESULTS } from "@/content/g-copy";
+
+/** G's line for the debrief, from the scored parts of this meeting (70+ counts as handled well, the same line the score colours use). */
+function simLine(dims: { score: number | null }[]): string {
+  const scored = dims.filter((d) => d.score != null) as { score: number }[];
+  const strong = scored.filter((d) => d.score >= 70).length;
+  if (!scored.length || (strong > 0 && strong < scored.length)) return G_RESULTS.simComplete;
+  return strong === scored.length ? G_RESULTS.simAllStrong : G_RESULTS.simAllWeak;
+}
 
 const OUTCOME: Record<string, { label: string; tone: string }> = {
   term_sheet_interest: { label: "Wants to talk terms", tone: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" },
@@ -72,6 +82,8 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
   return (
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
       <EmailReportButton kind="sim" id={sessionId} className="justify-end" />
+      {/* G reads the debrief with you; G never speaks for the (fictional) investor. */}
+      <GSpeechBubble message={simLine(dims)} reaction="nod" announce testId="g-sim-complete" />
       {/* ── Outcome + score ── */}
       <Card className="p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row gap-5 sm:items-center">

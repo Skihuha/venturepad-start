@@ -38,7 +38,8 @@ environment variable. Only `GROQ_API_KEY` is set today.
 
 | Feature | Route | Page | Edge Function / data | Shared logic (tested) |
 |---------|-------|------|----------------------|-----------------------|
-| Homepage (public) | `/` | `pages/Index.tsx` | `opportunities`, `networking_events`, `billing_products` (anon read) | |
+| Homepage (public) | `/` | `pages/Index.tsx`, sections in `components/landing/` (Hero, Meet G, Problem, ProductJourney, ProductDemo, Trust, FinalCTA) | `opportunities`, `networking_events`, `billing_products` (anon read), `public_stats` | |
+| G, the fundraising scout (the logo giraffe as guide) | every founder tool, Home, landing | `components/g/` (`GCharacter`, `GAvatar`, `GSpeechBubble`, `GGuidePanel`/Ask G, `GLoading`, `GReaction`, `GContextualHelp`, `GStates`), `styles/g.css`; SVG exports in `public/brand/g/` (`scripts/g/export-svgs.mjs`) | none: guidance only, from real results | copy `content/g-copy.ts`, persona `config/g-persona.ts`, timings `config/g-motion.ts`, `lib/deck-findings.ts`; notes `docs/G_PERSONA.md` |
 | This week (public) | `/this-week` | `pages/ThisWeekPage.tsx` | `lib/this-week.ts` | |
 | Founder DNA (answer as a guest; sign up to reveal, report also emailed once) | `/agent0` | `pages/FounderDnaPage.tsx`, `components/dna/DnaReportView.tsx` | `founder-dna` (v3 reports: stage checklist score, raise verdict + matching open funding calls, investor questions → Simulator brief, `dna_fixes` to-dos on Home, "since last time") | `_shared/dna-core.ts` (`questionsFor(stage)`, `CHECKLIST`, `MONEY_FOR`, `PLAN_TOOLS`, `STAGE_PROOF`) |
 | Home (dashboard) | `/dashboard` | `pages/DashboardPage.tsx`, `components/dashboard/HomeTop.tsx` (next step, readiness score + history, path checklist, package, deadlines, follow-ups, Founder DNA blind spots to fix, workspace; old panels under "More on Home") | cloud-routes, `readiness_history`, `dna_fixes`; readiness = DNA 20 + deck 40 + simulator 40 (`compute_readiness`) | `lib/founder-path.ts` |
@@ -104,6 +105,10 @@ redirect; delete a line there to bring one back.
 - **Secrets** never go in code, commits or logs. Supabase production access from tools
   is read-only; schema changes go through a migration.
 - **Never commit `node_modules`** (it is git-ignored).
+- **G** is always "G" (never V or Vee). Every line G says lives in `content/g-copy.ts`;
+  G speaks once at the start of a task, after a real result, or when "Ask G" is
+  pressed — no timed pop-ups, no promises of a raise. Motion is SVG + CSS only and
+  respects reduced motion.
 - **Icons** come from `@/components/icons` (Flaticon UIcons as inline SVG, credited in the
   homepage footer). To add one, put its name in `scripts/icons/map.py` and rerun `gen.py`.
   No sparkles, lightning bolts, brains, robots or magic wands: pick the icon for what the

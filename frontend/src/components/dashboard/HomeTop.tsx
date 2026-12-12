@@ -8,7 +8,7 @@
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { IntroRequests } from "@/components/investor/FounderInvestorCards";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package, Briefcase, UserCheck, Newspaper } from "@/components/icons";
@@ -20,6 +20,18 @@ import { loadBilling, packageSummary } from "@/lib/billing";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { supabase } from "@/lib/supabase";
 import { InstallPrompt } from "@/components/layout/InstallPrompt";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { AskGButton } from "@/components/g/GGuidePanel";
+import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
+
+// G greets a founder on their first Home visit only (remembered on this device).
+const G_GREETED = "vp-g-greeted";
+function useFirstGreeting() {
+  const [first] = useState(() => { try { return localStorage.getItem(G_GREETED) !== "1"; } catch { return false; } });
+  const [open, setOpen] = useState(first);
+  useEffect(() => { if (first) { try { localStorage.setItem(G_GREETED, "1"); } catch { /* private mode */ } } }, [first]);
+  return { open, close: () => setOpen(false) };
+}
 
 function ScoreLine({ points }: { points: { score: number; at: string }[] }) {
   if (points.length < 2) return null;
@@ -59,9 +71,14 @@ export function HomeTop({ readiness }: { readiness: any }) {
   const label = score >= 75 ? "Investor ready" : score >= 50 ? "Getting there" : score > 0 ? "Early" : "Not measured yet";
   const pkg = billing ? packageSummary(billing) : null;
   const next = path?.next;
+  const greeting = useFirstGreeting();
 
   return (
     <div className="space-y-4 sm:space-y-5" data-testid="home-top">
+      <div className="flex flex-col sm:flex-row sm:items-start gap-2">
+        {greeting.open && <GSpeechBubble message={G_DASHBOARD.firstGreeting} dismissible onDismiss={greeting.close} className="flex-1" testId="g-greeting" />}
+        <AskGButton guide={G_GUIDE.home} className="self-start sm:ml-auto sm:mt-1" />
+      </div>
       {/* 1 ── Your next step */}
       <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
         <div className="min-w-0">
