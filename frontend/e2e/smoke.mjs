@@ -62,7 +62,7 @@ await check("sign-up won't continue until the founder answers", async () => {
   await page.close();
 });
 
-for (const path of ["/events", "/tools", "/privacy", "/this-week"]) {
+for (const path of ["/events", "/tools", "/privacy", "/this-week", "/welcome"]) {
   await check(`${path} opens`, async () => {
     const { page, errors } = await open(path);
     await page.locator("h1, h2").first().waitFor({ timeout: 15_000 });

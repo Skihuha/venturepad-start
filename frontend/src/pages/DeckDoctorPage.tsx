@@ -18,6 +18,7 @@ import { uploadDoc } from "@/lib/vault-api";
 import { firstFinding, groupDeckFindings, type DeckFinding } from "@/lib/deck-findings";
 import { GLoading } from "@/components/g/GLoading";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { GCelebrate } from "@/components/g/GCelebrate";
 import { G_DECK_GROUPS, G_ERRORS, G_LOADING_COPY, G_RESULTS } from "@/content/g-copy";
 import {
   deckDoctor, DeckError, jobLabel, readDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
@@ -356,8 +357,12 @@ function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: Non
   );
   return (
     <section className="space-y-3" aria-label="Findings by priority" data-testid="deck-findings">
-      <GSpeechBubble reaction="look" announce
-        message={first ? G_RESULTS.deckFirstFinding(first.slide, first.slide ? first.detail : first.title + ".") : G_RESULTS.deckNoGaps} />
+      <div className="relative">
+        <GSpeechBubble reaction="look" announce
+          message={first ? G_RESULTS.deckFirstFinding(first.slide, first.slide ? first.detail : first.title + ".") : G_RESULTS.deckNoGaps} />
+        {/* The founder's first deck review on this device is worth a celebration. */}
+        <GCelebrate id="first-deck-review" />
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {order.map((k) => groups[k].length > 0 && (
           <Card key={k} className={cn("p-4 space-y-2 border-l-4", tone[k])} data-testid={`deck-group-${k}`}>

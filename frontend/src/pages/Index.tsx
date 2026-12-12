@@ -22,7 +22,7 @@ import { allowanceList, type Unit } from "@/lib/billing";
 import { useTheme, THEME_LABELS } from "@/lib/theme";
 import { WHATSAPP_CHANNEL, daysLeft, eventDay, fmtDate, loadThisWeek } from "@/lib/this-week";
 import { G_PERSONA } from "@/config/g-persona";
-import { CTA_PRIMARY, CTA_SECONDARY, SECTION, SectionHead, TINTED } from "@/components/landing/landing-ui";
+import { CTA_PRIMARY, CTA_SECONDARY, SECTION, SectionHead, TINTED, useStartHref } from "@/components/landing/landing-ui";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { MeetGSection } from "@/components/landing/MeetGSection";
 import { ProblemSection } from "@/components/landing/ProblemSection";
@@ -99,6 +99,7 @@ export default function Index() {
   const prices = useQuery({ queryKey: ["public-prices"], queryFn: loadPrices, staleTime: 30 * 60_000 });
   const stats = useQuery({ queryKey: ["public-stats"], queryFn: loadStats, staleTime: 10 * 60_000 });
   const [allFaq, setAllFaq] = useState(false);
+  const startHref = useStartHref();
 
   useEffect(() => { trackPerSession("home", "home_visit"); }, []);
 
@@ -320,7 +321,7 @@ export default function Index() {
       {pastHero && (
         <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur px-3 pt-2.5 flex gap-2"
           style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))" }} data-testid="sticky-start">
-          <Link to="/agent0" className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl font-black text-black bg-accent text-sm">Start free <ArrowRight className="h-4 w-4" /></Link>
+          <Link to={startHref} className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl font-black text-black bg-accent text-sm shadow-[0_3px_0_0_hsl(96_45%_36%)] active:translate-y-[2px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow] duration-100">Start free <ArrowRight className="h-4 w-4" /></Link>
           <Link to="/login?signup=1" className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-xl border border-border/70 font-bold text-sm">Sign up</Link>
           <span aria-hidden className="w-12 shrink-0" />
         </div>

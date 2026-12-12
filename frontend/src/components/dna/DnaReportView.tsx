@@ -17,6 +17,7 @@ import { dialPct, MONEY, STAGES, type DnaReport, type PlanTool } from "@/lib/fou
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { GCelebrate } from "@/components/g/GCelebrate";
 import { G_RESULTS } from "@/content/g-copy";
 
 const TOOL: Partial<Record<PlanTool, { label: string; href: string }>> = {
@@ -146,7 +147,11 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       )}
 
       {/* Gee walks in only now, with the real result: blind spots if there are any. */}
-      <GSpeechBubble message={risks.length > 0 ? G_RESULTS.dnaComplete : G_RESULTS.dnaNoRisks} reaction="nod" announce testId="g-dna-complete" />
+      <div className="relative">
+        <GSpeechBubble message={risks.length > 0 ? G_RESULTS.dnaComplete : G_RESULTS.dnaNoRisks} reaction="nod" announce testId="g-dna-complete" />
+        {/* A finished Founder DNA is a real milestone: confetti once per report. */}
+        <GCelebrate id={`dna:${r.session_id}`} />
+      </div>
 
       {/* Receipts */}
       {strengths.length > 0 && (

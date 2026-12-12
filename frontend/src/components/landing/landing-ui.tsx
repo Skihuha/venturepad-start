@@ -1,6 +1,19 @@
 // Shared bits for the homepage sections.
-export const CTA_PRIMARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-black text-base text-black bg-accent hover:bg-accent/90 active:scale-[0.98] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-export const CTA_SECONDARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-bold text-base border-2 border-border/70 bg-background/60 hover:bg-secondary/60 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+import { useAuthStore } from "@/stores/auth-store";
+
+// Chunky, pressable buttons: a darker base under each one, and the button sinks
+// onto it when pressed. Works by touch as well as mouse.
+export const CTA_PRIMARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-black text-base text-black bg-accent hover:brightness-105 shadow-[0_4px_0_0_hsl(96_45%_36%)] active:translate-y-[3px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow,filter] duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+export const CTA_SECONDARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-bold text-base border-2 border-border bg-background hover:bg-secondary/60 shadow-[0_4px_0_0_hsl(var(--border))] active:translate-y-[3px] active:shadow-[0_1px_0_0_hsl(var(--border))] transition-[transform,box-shadow,background-color] duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Gee says hello (/welcome) once per device; signed-in founders and repeat visitors go straight to the check. */
+export const WELCOME_SEEN_KEY = "vp-welcome-seen";
+export function useStartHref(): string {
+  const user = useAuthStore((s) => s.user);
+  let seen = false;
+  try { seen = typeof window !== "undefined" && localStorage.getItem(WELCOME_SEEN_KEY) === "1"; } catch { /* storage blocked */ }
+  return user || seen ? "/agent0" : "/welcome";
+}
 
 export function SectionHead({ kicker, title, sub, id }: { kicker: string; title: string; sub?: string; id?: string }) {
   return (

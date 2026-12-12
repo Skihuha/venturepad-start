@@ -24,7 +24,8 @@ export type FunnelEvent =
   | "welcome_need" | "dna_started" | "dna_done"
   | "tool_open" | "paywall_seen" | "checkout_started" | "paid"
   | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt" | "home_visit"
-  | "report_emailed" | "dna_guest_emailed" | "weekly_optin" | "google_prompt";
+  | "report_emailed" | "dna_guest_emailed" | "weekly_optin" | "google_prompt"
+  | "welcome_open" | "welcome_begin" | "welcome_choice" | "welcome_skip";
 
 export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
   const token = getSessionToken();

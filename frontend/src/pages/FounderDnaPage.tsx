@@ -24,7 +24,7 @@ import { emailReport } from "@/lib/email";
 import { GLoading } from "@/components/g/GLoading";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GAvatar } from "@/components/g/GAvatar";
-import { G_TOOL_INTRO } from "@/content/g-copy";
+import { G_LOADING_COPY, G_TOOL_INTRO } from "@/content/g-copy";
 
 type Screen = "intro" | "quiz" | "teaser" | "gate" | "generating" | "report";
 
@@ -33,7 +33,7 @@ const TONES: Array<{ id: Tone; label: string; sub: string; emoji: string }> = [
   { id: "honest", label: "Honest", sub: "Straight talk, like a good mentor.", emoji: "🎯" },
   { id: "gentle", label: "Gentle", sub: "Kind, encouraging, still useful.", emoji: "🌱" },
 ];
-const LOADING = ["Reading every word you wrote…", "Checking your answers against each other…", "Finding your receipts…", "Deciding how hard to roast you…", "Naming your Founder Type…"];
+const LOADING = G_LOADING_COPY.dnaSteps;
 
 export default function FounderDnaPage() {
   const user = useAuthStore((s) => s.user);

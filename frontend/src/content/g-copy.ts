@@ -16,6 +16,7 @@ import type { ToolSlug } from "@/lib/tools";
 // the five tools (with samples) → pricing → this week → accelerators → FAQ → final call.
 export const G_LANDING = {
   hero: {
+    greeting: "Habari! Welcome.",
     kicker: "Fundraising intelligence for African founders",
     headline: "Fundraising starts long before the pitch.",
     sub: "Get the clarity, preparation and intelligence to approach the right investors.",
@@ -140,16 +141,63 @@ export const G_DECK_GROUPS = {
 } as const;
 
 /** Loading lines. Task-specific, never a fake percentage. */
+// In Gee's voice: a scout who reads, compares and gets things ready. Only ever
+// describes work that is really happening.
 export const G_LOADING_COPY = {
-  generic: "Checking your information.",
-  deckRead: "Reading your slides.",
-  deckReview: "Reviewing your deck.",
-  investors: "Comparing investor criteria.",
-  feedback: "Preparing your feedback.",
-  results: "Organising your results.",
-  dna: "Checking your answers against each other.",
-  vault: "Opening your vault.",
+  generic: "Gee is getting things ready…",
+  deckRead: "Gee is reading your slides…",
+  deckReview: "Gee is reviewing your deck…",
+  investors: "Scouting investors who back startups like yours…",
+  feedback: "Gee is writing up your feedback…",
+  results: "Gee is organising your results…",
+  dna: "Gee is checking your answers against each other…",
+  vault: "Opening your vault…",
   stillWorking: "Still working. This one takes a little longer.",
+  /** Founder DNA report, shown in turn while it builds. */
+  dnaSteps: [
+    "Gee is reading every word you wrote…",
+    "Checking your answers against each other…",
+    "Finding your receipts…",
+    "Deciding how hard to push you…",
+    "Naming your Founder Type…",
+  ],
+};
+
+// ── First visit: Gee introduces itself (/welcome) ───────────────────────────
+// Shown once per device to signed-out visitors who press Start. Always skippable.
+export const G_WELCOME = {
+  hello: {
+    heading: "Hi there! I'm Gee.",
+    lines: [
+      "I'm a giraffe, and I'll be your fundraising scout. From up here I can see a long way ahead.",
+      "I'll help you see where your fundraise stands, fix what investors will catch, practise the hard questions and find the people who back startups like yours.",
+      "Don't worry if you're just getting started. We'll take it one step at a time, and the decisions stay yours.",
+    ],
+    question: "Ready to see where your fundraise stands?",
+    cta: "Let's begin!",
+    skip: "Skip, take me to the free check",
+    artLabel: "Gee, the VenturePrep giraffe, saying hello",
+  },
+  fork: {
+    heading: "First things first… have we met before?",
+    body: "Tell me whether you're new here or coming back, and I'll take you to the right place.",
+    newTitle: "I'm new here!",
+    newBody: "Lovely to meet you. Start with the free Founder DNA check: 14 questions, about 8 minutes, no account needed.",
+    newCta: "Take the free check",
+    newAlt: "Or create an account first",
+    backTitle: "I've been here before!",
+    backBody: "Welcome back. Your fundraising work is waiting for you.",
+    backCta: "Log in",
+    back: "Back",
+  },
+};
+
+// ── Sign-up and log-in screens ───────────────────────────────────────────────
+export const G_AUTH = {
+  signupHeading: "Wonderful! Let's get you started.",
+  signupSpeech: "I'm glad you're here. Your account keeps your Founder DNA, deck reviews and investor matches in one place, so I can help you keep track. It takes about 2 minutes.",
+  loginHeading: "Welcome back!",
+  loginSpeech: "Your fundraising work is waiting. Log in and we'll pick up where you left off.",
 };
 
 export const G_ERRORS = {

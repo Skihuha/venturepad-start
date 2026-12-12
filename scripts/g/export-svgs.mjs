@@ -47,6 +47,8 @@ const files = {
   "g-acknowledging.svg": svg("Gee facing you, acknowledging", giraffe({ head: 5, eyes: "both" })),
   "g-running.svg": svg("Gee running (one frame of the loop)", ground + giraffe({ neck: -3, legs: { fn: 20, ff: -16, rn: -17, rf: 18 }, bob: -1.2 })),
   "g-avatar.svg": svg("Gee (head)", `<circle cx="24.5" cy="33.5" r="13.5" fill="${GREEN}" fill-opacity="0.18"/>${neckArt()}${headArt("side")}`, "11 20 27 27"),
+  // Square app icon (Google sign-in branding, app stores): Gee's head on a soft green tile.
+  "g-app-icon.svg": svg("Gee, the VenturePrep giraffe", `<rect x="11" y="20" width="27" height="27" fill="#eef8e6"/>${neckArt()}${headArt("side")}`, "11 20 27 27"),
   "g-loading.svg": svg("Gee loading (still)", ground + giraffe()),
   "g-reduced-motion.svg": svg("Gee (still, for reduced motion)", ground + giraffe()),
 };

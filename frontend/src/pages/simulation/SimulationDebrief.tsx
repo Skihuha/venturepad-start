@@ -24,6 +24,7 @@ import type { SimReport } from "@/lib/sim-room";
 import AdvisorCrossSell from "@/components/advisor/AdvisorCrossSell";
 import { stageOptions } from "./simulationConstants";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { GCelebrate } from "@/components/g/GCelebrate";
 import { G_RESULTS } from "@/content/g-copy";
 
 /** Gee's line for the debrief, from the scored parts of this meeting (70+ counts as handled well, the same line the score colours use). */
@@ -83,7 +84,11 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
       <EmailReportButton kind="sim" id={sessionId} className="justify-end" />
       {/* Gee reads the debrief with you; Gee never speaks for the (fictional) investor. */}
-      <GSpeechBubble message={simLine(dims)} reaction="nod" announce testId="g-sim-complete" />
+      <div className="relative">
+        <GSpeechBubble message={simLine(dims)} reaction="nod" announce testId="g-sim-complete" />
+        {/* A strong meeting (70 or more) earns a celebration, once per session. */}
+        {report.score >= 70 && sessionId && <GCelebrate id={`sim:${sessionId}`} />}
+      </div>
       {/* ── Outcome + score ── */}
       <Card className="p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row gap-5 sm:items-center">

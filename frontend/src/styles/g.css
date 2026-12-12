@@ -129,3 +129,28 @@
 @media (prefers-reduced-motion: reduce) {
   .g-char, .g-char *, .g-bubble, .g-enter { animation: none !important; transition: none !important; }
 }
+
+/* ── Confetti (GCelebrate): pieces burst out from the top centre, then fall ── */
+.g-confetti { position: absolute; left: 50%; top: 2.5rem; width: 0; height: 0; pointer-events: none; z-index: 30; }
+.g-confetti > i {
+  position: absolute; left: 0; top: 0; border-radius: 2px; opacity: 0;
+  animation: g-confetti 1.7s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes g-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  35% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--r) * 0.5)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + var(--fall))) rotate(var(--r)) scale(1); }
+}
+
+/* ── Gee arrives on /welcome: large first, then settles into the card ── */
+.g-arrive { animation: g-arrive 1.2s var(--g-ease-io, ease-in-out) both; transform-origin: 50% 70%; }
+@keyframes g-arrive {
+  0% { opacity: 0; transform: translateY(40px) scale(1.9); }
+  25%, 55% { opacity: 1; transform: translateY(60px) scale(1.9); }
+  100% { opacity: 1; transform: none; }
+}
+.g-rise { animation: g-rise 0.5s var(--g-ease, ease-out) both; }
+@keyframes g-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .g-confetti, .g-arrive, .g-rise { animation: none !important; }
+}

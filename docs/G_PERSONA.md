@@ -84,6 +84,34 @@ on the left so it never sits behind the headline),
 loaded after the page is up and skipped on phones, reduced motion and data saver.
 The homepage chunk grew ~6 KB gzipped.
 
+**First visit** (`pages/WelcomePage.tsx`, `/welcome`, Dec 2026, modelled on a friend's
+product walkthrough). The homepage Start buttons open it once per device for signed-out
+visitors (`useStartHref` in `landing-ui.tsx`, key `vp-welcome-seen`); everyone else goes
+straight to Founder DNA. Gee arrives large and settles into a card with confetti, says
+who Gee is and asks "Ready to see where your fundraise stands?"; then "have we met
+before?" sends new founders to the free check (or sign-up) and returning ones to log in.
+Skip is always visible. Funnel events: `welcome_open`, `welcome_begin`, `welcome_choice`,
+`welcome_skip`. The sign-up and log-in screens open with a Gee line (`G_AUTH`).
+
+**Celebrations** (`GCelebrate`): CSS confetti, once per achievement per device
+(`vp-celebrated:<id>`), never with reduced motion. Used only for real events: sign-up
+(welcome sheet), a finished Founder DNA (`dna:<session>`), the first deck review, a
+Pitch Simulator score of 70 or more (`sim:<session>`), and saying hello on `/welcome`.
+
+**Homepage touches**: "Habari! Welcome." above the headline, a faint savanna pattern
+(`SavannaPattern`), pressable buttons with a darker base (`CTA_PRIMARY`/`CTA_SECONDARY`),
+and a bouncing "scroll on" arrow on phones (still under reduced motion).
+
+**Google sign-in branding** (no code). To show Gee and "VenturePrep" on Google's own
+sign-in screen: Google Cloud console → APIs & Services → OAuth consent screen (Branding)
+for the OAuth client Supabase uses → App name "VenturePrep", App logo
+`frontend/public/brand/g/gee-app-icon-120.png` (120×120 PNG), support email, the app's
+home page, privacy and terms links, and `ventureprepservices.com` under Authorised
+domains → Save. Google may review a new logo before showing it (days, not hours).
+Google names the domain the sign-in returns to: without Supabase's custom domain add-on
+that is the `….supabase.co` address. `gee-app-icon-512.png` and `g-app-icon.svg` are the
+same icon, larger.
+
 **In the product**
 
 | Screen | G |

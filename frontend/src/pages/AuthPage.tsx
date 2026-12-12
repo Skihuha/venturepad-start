@@ -6,6 +6,8 @@ import { rememberReturnTo, takeReturnTo } from "@/lib/return-to";
 import { EmbeddedBrowserScreen } from "@/components/onboarding/EmbeddedBrowserScreen";
 import { supabase } from "@/lib/supabase";
 import { signInWithGoogle } from "@/lib/google-auth";
+import { GSpeechBubble } from "@/components/g/GSpeechBubble";
+import { G_AUTH } from "@/content/g-copy";
 import { authCallbackUrl } from "@/lib/auth-redirect";
 import { isEmbeddedBrowser, EMBEDDED_BROWSER_MESSAGE } from "@/lib/embedded-browser";
 import { apiClient } from "@/lib/api-client";
@@ -535,13 +537,10 @@ export default function AuthPage() {
             <EmbeddedBrowserScreen onContinue={() => setDismissedInApp(true)} />
           ) : !isSignUp ? (
             <>
-              <div className="text-center mb-8">
-                <h1 className="text-2xl font-extrabold tracking-tight">
-                  Welcome back
-                </h1>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Log in to access your command center.
-                </p>
+              {/* Gee greets returning founders. */}
+              <div className="mb-6">
+                <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.loginHeading}</h1>
+                <GSpeechBubble message={G_AUTH.loginSpeech} className="mt-4" testId="g-auth-login" />
               </div>
 
               <form onSubmit={handleLogin} className="space-y-4">
@@ -594,9 +593,12 @@ export default function AuthPage() {
             {/* ── STEP 0: ROLE ── */}
             {step === 0 && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
-                <div className="text-center mb-6">
-                  <h1 className="text-2xl font-extrabold">I am joining as a...</h1>
-                  <p className="text-sm text-muted-foreground mt-1">This determines your tools and experience.</p>
+                {/* Gee says why the account helps, before the first question. */}
+                <div className="mb-6">
+                  <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.signupHeading}</h1>
+                  <GSpeechBubble message={G_AUTH.signupSpeech} className="mt-4" testId="g-auth-signup" />
+                  <h2 className="mt-6 text-center text-lg font-bold">I am joining as a...</h2>
+                  <p className="text-center text-sm text-muted-foreground mt-1">This determines your tools and experience.</p>
                 </div>
                 <SelectCard selected={data.role === "founder"} onClick={() => set("role", "founder")}
                   icon={TrendingUp} label="Founder"

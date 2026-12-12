@@ -34,6 +34,7 @@ const AppLayout = lazy(() => import("@/components/layout/AppLayout").then((m) =>
 const SHELL_FALLBACK = <div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading…</div>;
 const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
+const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const FounderDnaPage = lazy(() => import("./pages/FounderDnaPage"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
@@ -474,6 +475,8 @@ const App = () => {
             } />
             {/* Supabase confirms email itself (sign-in code / link); the old token page is gone. */}
             <Route path="/verify-email" element={<Navigate to="/auth" replace />} />
+            {/* Gee says hello on a first visit (homepage Start buttons, once per device). */}
+            <Route path="/welcome" element={<Suspense fallback={<PageSkeleton full />}><WelcomePage /></Suspense>} />
             <Route path="/agent0" element={<Agent0LayoutRoute />} />
             <Route path="/solutions/:audience" element={
               <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading solutions...</div>}>

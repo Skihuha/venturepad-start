@@ -86,3 +86,29 @@ describe("speech, reactions and guidance", () => {
     expect(guideForPath("/somewhere-else")).toBe(G_GUIDE.general);
   });
 });
+
+describe("GCelebrate", () => {
+  const motion = (reduce: boolean) => {
+    window.matchMedia = ((q: string) => ({
+      matches: reduce && q.includes("reduce"), media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  };
+  afterEach(() => localStorage.clear());
+
+  it("plays once per achievement on this device", async () => {
+    motion(false);
+    const { GCelebrate } = await import("@/components/g/GCelebrate");
+    const first = render(<GCelebrate id="test-once" />);
+    expect(first.container.querySelector('[data-testid="g-celebrate"]')).not.toBeNull();
+    first.unmount();
+    const again = render(<GCelebrate id="test-once" />);
+    expect(again.container.querySelector('[data-testid="g-celebrate"]')).toBeNull();
+  });
+  it("shows nothing when reduced motion is asked for", async () => {
+    motion(true);
+    const { GCelebrate } = await import("@/components/g/GCelebrate");
+    const { container } = render(<GCelebrate id="test-reduced" />);
+    expect(container.querySelector('[data-testid="g-celebrate"]')).toBeNull();
+  });
+});
