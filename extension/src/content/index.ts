@@ -3,7 +3,7 @@
 // shortcut); never declared in the manifest, so Gee doesn't run on pages by itself.
 // It reads the page and inserts approved text. It never submits anything.
 import { describe, fieldElement, findFields } from "./fields";
-import { insertText } from "./insert";
+import { chooseOptions, insertText, readOptions } from "./insert";
 import { snapshot } from "./reader";
 import type { ContentRequest } from "../shared/messages";
 
@@ -57,15 +57,18 @@ function watch(on: boolean) {
   observer = null;
   if (!on) return;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let last = findFields(document).length;
+  // multi-step forms swap one step's questions for the next, often without changing how
+  // many there are, and often by hiding and showing rather than adding: compare the questions
+  const sig = () => { const f = findFields(document); return { n: f.length, s: f.map((x) => `${x.label}|${x.type}`).join("\n") }; };
+  let last = sig();
   observer = new MutationObserver(() => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
-      const n = findFields(document).length;
-      if (n !== last) { last = n; chrome.runtime.sendMessage({ type: "gee:fields-changed", count: n }).catch(() => watch(false)); }
-    }, 600);
+      const now = sig();
+      if (now.s !== last.s) { last = now; chrome.runtime.sendMessage({ type: "gee:fields-changed", count: now.n }).catch(() => watch(false)); }
+    }, 700);
   });
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden", "aria-hidden", "inert"] });
   // stop watching after 30 minutes even if the panel never says so
   setTimeout(() => watch(false), 30 * 60_000);
 }
@@ -74,6 +77,8 @@ export async function handle(msg: ContentRequest): Promise<unknown> {
   switch (msg.type) {
     case "gee:snapshot": return snapshot(document);
     case "gee:insert": return insertText(fieldElement(msg.field_id), msg.text);
+    case "gee:choose": return chooseOptions(fieldElement(msg.field_id), msg.values);
+    case "gee:options": return readOptions(fieldElement(msg.field_id));
     case "gee:highlight": { const el = fieldElement(msg.field_id); if (el) highlight(el); return { ok: !!el }; }
     case "gee:active": { const a = document.activeElement; return a && a !== document.body ? describe(a) : null; }
     case "gee:pick": return startPick();

@@ -254,8 +254,8 @@ ptest("notices questions added after the page loaded", T, async () => {
   await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
   await panel.getByRole("heading", { name: "Questions (1)" }).waitFor();
   await page.click("#next");
-  await panel.getByText("The form changed.").waitFor({ timeout: 10_000 });
-  await panel.getByRole("button", { name: "Read the questions again" }).click();
+  // read again by itself, no button
+  await panel.getByText("The form moved on, so Gee read the new questions.").waitFor({ timeout: 15_000 });
   await panel.getByRole("heading", { name: "Questions (2)" }).waitFor();
   await panel.getByText("Who are your customers?").waitFor();
 });
@@ -298,11 +298,121 @@ ptest("upload fields are left to the founder; Data Room shares only after confir
   assert.equal(sql(`select is_active from public.dataroom_shares where user_id = ${lit(A.id)}`), "f");
 });
 
+// ── form platforms: Google Forms, Typeform, Airtable, portals, rich text ────
+async function questionsOn(panel) {
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  await panel.getByRole("heading", { name: /Questions \(\d+\)/ }).waitFor({ timeout: 15_000 });
+}
+const card = (panel, text) => panel.locator(".q").filter({ hasText: text });
+
+ptest("Google Forms in a frame: text, choices, checkboxes and dropdown; the next section is read by itself", T, async () => {
+  const { page, panel } = await open(envA, F("gforms-embed.html"));
+  await panel.getByRole("button", { name: "Read the form", exact: true }).click({ timeout: 15_000 });
+  assert.equal(await panel.getByText(/youtube/i).count(), 0, "a video frame isn't offered as a form");
+  await questionsOn(panel);
+  await panel.getByRole("heading", { name: "Questions (5)" }).waitFor();
+  for (const t of ["What problem does your startup solve?", "Describe your traction so far", "What stage is your startup at?", "Which countries do you operate in?", "Sector"]) await card(panel, t).first().waitFor();
+  assert.equal(await card(panel, "What problem does your startup solve?").getByText("Required").count(), 1, "the * makes it required");
+  const gf = page.frames().find((f) => f.url().includes("4181/gforms.html"));
+  await card(panel, "What stage is your startup at?").getByRole("button", { name: "Seed", exact: true }).click();
+  await card(panel, "What stage is your startup at?").getByText("Selected in the form: Seed").waitFor();
+  assert.equal(await gf.locator("[role=radio][aria-label=Seed]").getAttribute("aria-checked"), "true");
+  const c = card(panel, "Which countries do you operate in?");
+  await c.getByLabel("Kenya").check(); await c.getByLabel("Uganda").check();
+  await c.getByRole("button", { name: "Tick these in the form" }).click();
+  await c.getByText(/Selected in the form: Kenya; Uganda/).waitFor();
+  assert.equal(await gf.locator("[role=checkbox][aria-label=Tanzania]").getAttribute("aria-checked"), "false");
+  await card(panel, "Sector").getByRole("button", { name: "Agritech" }).click();
+  await card(panel, "Sector").getByText("Selected in the form: Agritech").waitFor();
+  assert.equal(await gf.locator("#sector .shown").textContent(), "Agritech");
+  // the founder presses Next on the form; Gee reads the new section without being asked
+  await gf.click("#next");
+  await panel.getByText("The form moved on, so Gee read the new questions.").waitFor({ timeout: 15_000 });
+  await card(panel, "What will you do with the grant?").waitFor();
+  assert.equal(await gf.evaluate(() => window.submits), 0);
+});
+
+ptest("Typeform-style one question at a time: each step is read as it appears; choices are selected", T, async () => {
+  const { page, panel } = await open(envA, F("typeform.html"));
+  await questionsOn(panel);
+  await card(panel, "What's your startup's one-line pitch?").waitFor();
+  assert.equal(await panel.getByText(/1→/).count(), 0, "step numbers are dropped from the question");
+  await page.click(".step.active .ok");
+  await card(panel, "How did you hear about us?").waitFor({ timeout: 15_000 });
+  await card(panel, "How did you hear about us?").getByRole("button", { name: "VenturePrep" }).click();
+  await card(panel, "How did you hear about us?").getByText("Selected in the form: VenturePrep").waitFor();
+  await page.click(".step.active .ok");
+  await card(panel, "Tell us about your traction").waitFor({ timeout: 15_000 });
+  assert.equal(await page.evaluate(() => window.submits), 0);
+});
+
+ptest("Airtable-style form: labels without <label>, a word counter, a dropdown that lists options only when opened", T, async () => {
+  const { page, panel } = await open(envA, F("airtable.html"));
+  await questionsOn(panel);
+  await card(panel, "Company description").getByText(/Limit: 300 words/).waitFor();
+  await card(panel, "Revenue model").waitFor();
+  const st = card(panel, "Funding stage");
+  await st.getByRole("button", { name: "Show the options" }).click();
+  await st.getByRole("button", { name: "Seed", exact: true }).click();
+  await st.getByText("Selected in the form: Seed").waitFor();
+  assert.equal(await page.locator("#stage .value").textContent(), "Seed");
+});
+
+ptest("portal fields inside web components (shadow DOM) are found and filled", T, async () => {
+  const { page, panel } = await open(envA, F("shadow.html"));
+  await questionsOn(panel);
+  await panel.getByRole("heading", { name: "Questions (2)" }).waitFor();
+  const q = card(panel, "Explain how your innovation benefits smallholder farmers");
+  await q.getByText("Limit: 1000 characters").waitFor();
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  const box = q.getByLabel("Your answer (edit freely)");
+  await box.waitFor({ timeout: 30_000 });
+  await box.fill("SMS alerts cut pest losses for 1,200 farmers.");
+  await q.getByRole("button", { name: "Insert into the form" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Insert" }).click();
+  await q.getByText("Inserted.", { exact: false }).waitFor();
+  assert.equal(await page.evaluate(() => document.getElementById("gq1").shadowRoot.querySelector("textarea").value), "SMS alerts cut pest losses for 1,200 farmers.");
+});
+
+ptest("rich text editors (TinyMCE in a frame, CKEditor) get the real question and the answer", T, async () => {
+  const { page, panel } = await open(envA, F("richtext.html"));
+  await questionsOn(panel);
+  await panel.getByRole("heading", { name: "Questions (2)" }).waitFor();
+  await card(panel, "Summarise your project").getByText(/Limit: 250 words/).waitFor();
+  assert.equal(await panel.getByText(/Rich Text Area|Editor editing area/).count(), 0, "not the editor's own label");
+  const q = card(panel, "What is your long-term vision?");
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  const box = q.getByLabel("Your answer (edit freely)");
+  await box.waitFor({ timeout: 30_000 });
+  await box.fill("Every smallholder in East Africa warned before pests strike.");
+  await q.getByRole("button", { name: "Insert into the form" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Insert" }).click();
+  await q.getByText("Inserted.", { exact: false }).waitFor();
+  assert.match(await page.locator(".ck-editor__editable").innerText(), /Every smallholder in East Africa/);
+});
+
+ptest("native dropdowns and radio buttons are selected from the panel", T, async () => {
+  const { page, panel } = await open(envA, F("multi.html"));
+  await questionsOn(panel);
+  const opts = await page.locator("#q4 option").allTextContents();
+  const pickSel = opts.find((o) => o.trim() && !/^(select|choose|--)/i.test(o.trim())).trim();
+  await card(panel, "Sector").getByRole("button", { name: pickSel, exact: true }).click();
+  await card(panel, "Sector").getByText(`Selected in the form: ${pickSel}`).waitFor();
+  assert.equal((await page.locator("#q4 option:checked").textContent()).trim(), pickSel);
+  const st = card(panel, "Stage");
+  const seed = st.getByRole("button", { name: /seed/i }).first();
+  await seed.click();
+  await st.getByText(/Selected in the form:/).waitFor();
+  assert.equal(await page.locator("input[name=st][value=seed]").isChecked(), true);
+});
+
 // ── 16.8 frames, site access, page instructions ────────────────────────────
 ptest("a form framed from another site is read only after the founder allows that site, then answered in the frame", T, async () => {
   const { page, panel } = await open(envA, F("iframe.html"));
-  await panel.getByText(/The application form is inside a frame from localhost:4181/).waitFor({ timeout: 15_000 });
-  await panel.getByRole("button", { name: "Read the form from localhost:4181" }).click();
+  await panel.getByText(/The application form on this page comes from localhost:4181/).waitFor({ timeout: 15_000 });
+  await panel.getByRole("button", { name: "Read the form", exact: true }).click();
   await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
   const q = panel.locator(".q").filter({ hasText: "Why should we fund you?" });
   await q.waitFor({ timeout: 15_000 });

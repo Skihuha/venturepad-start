@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Women in Agritech Grant: application</title>
+<style>[role=listbox] .pop{display:none;border:1px solid #ccc;background:#fff}[role=listbox].open .pop{display:block}[role=option],[role=radio],[role=checkbox]{padding:6px;cursor:pointer}</style></head>
+<body><form><div role="list">
+<div id="s1">
+ <div role="listitem"><div><div role="heading" aria-level="3" id="i1">What problem does your startup solve?<span aria-label="Required question"> *</span></div><div id="i2">Keep it short.</div></div>
+  <div><input type="text" class="whsOnd" aria-labelledby="i1" aria-describedby="i2" jsname="YPqjbf"></div></div>
+ <div role="listitem"><div><div role="heading" aria-level="3" id="i5">Describe your traction so far</div></div>
+  <div><textarea class="KHxj8b" aria-labelledby="i5"></textarea></div></div>
+ <div role="listitem"><div><div role="heading" aria-level="3" id="i9">What stage is your startup at?<span aria-label="Required question"> *</span></div></div>
+  <div role="radiogroup" aria-labelledby="i9" id="stage">
+   <div><div role="radio" aria-label="Idea" data-value="Idea" aria-checked="false"><span>Idea</span></div></div>
+   <div><div role="radio" aria-label="Pre-seed" data-value="Pre-seed" aria-checked="false"><span>Pre-seed</span></div></div>
+   <div><div role="radio" aria-label="Seed" data-value="Seed" aria-checked="false"><span>Seed</span></div></div>
+  </div></div>
+ <div role="listitem"><div><div role="heading" aria-level="3" id="i13">Which countries do you operate in?</div></div>
+  <div role="list" id="countries">
+   <div role="listitem"><div role="checkbox" aria-label="Kenya" data-answer-value="Kenya" aria-checked="false">Kenya</div></div>
+   <div role="listitem"><div role="checkbox" aria-label="Uganda" data-answer-value="Uganda" aria-checked="false">Uganda</div></div>
+   <div role="listitem"><div role="checkbox" aria-label="Tanzania" data-answer-value="Tanzania" aria-checked="false">Tanzania</div></div>
+  </div></div>
+ <div role="listitem"><div><div role="heading" aria-level="3" id="i20">Sector</div></div>
+  <div role="listbox" aria-labelledby="i20" id="sector" tabindex="0"><span class="shown">Choose</span>
+   <div class="pop"><div role="option" data-value="" aria-selected="true">Choose</div><div role="option" data-value="Agritech" aria-selected="false">Agritech</div><div role="option" data-value="Fintech" aria-selected="false">Fintech</div><div role="option" data-value="Healthtech" aria-selected="false">Healthtech</div></div>
+  </div></div>
+ <div role="button" id="next" tabindex="0"><span>Next</span></div>
+</div>
+<div id="s2" style="display:none">
+ <div role="listitem"><div><div role="heading" aria-level="3" id="i30">What will you do with the grant?<span aria-label="Required question"> *</span></div></div>
+  <div><textarea aria-labelledby="i30"></textarea></div></div>
+ <div role="button" id="submit" tabindex="0"><span>Submit</span></div>
+</div>
+</div></form>
+<script>
+window.submits = 0;
+document.querySelectorAll("[role=radio]").forEach(r => r.addEventListener("click", () => { r.closest("[role=radiogroup]").querySelectorAll("[role=radio]").forEach(x => x.setAttribute("aria-checked", x === r ? "true" : "false")); }));
+document.querySelectorAll("[role=checkbox]").forEach(c => c.addEventListener("click", () => c.setAttribute("aria-checked", c.getAttribute("aria-checked") === "true" ? "false" : "true")));
+const lb = document.getElementById("sector");
+lb.addEventListener("click", (e) => { const o = e.target.closest("[role=option]"); if (o && lb.classList.contains("open")) { lb.querySelectorAll("[role=option]").forEach(x => x.setAttribute("aria-selected", x === o ? "true" : "false")); lb.querySelector(".shown").textContent = o.textContent; lb.classList.remove("open"); } else lb.classList.add("open"); });
+document.getElementById("next").addEventListener("click", () => { document.getElementById("s1").style.display = "none"; document.getElementById("s2").style.display = ""; });
+document.getElementById("submit").addEventListener("click", () => window.submits++);
+</script></body></html>

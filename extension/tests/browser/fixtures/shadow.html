@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Grants portal: application (signed in)</title></head>
+<body><main><h1>Innovation Grant: Section B</h1><grant-question q="Explain how your innovation benefits smallholder farmers" id="gq1"></grant-question>
+<grant-question q="Describe your team's relevant experience" id="gq2"></grant-question></main>
+<script>
+customElements.define("grant-question", class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: "open" });
+    r.innerHTML = `<div class="slds-form-element"><label class="slds-form-element__label" for="t">${this.getAttribute("q")}</label><div class="slds-form-element__control"><textarea id="t" maxlength="1000"></textarea></div></div>`;
+  }
+});
+</script></body></html>

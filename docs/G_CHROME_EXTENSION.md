@@ -70,9 +70,25 @@ cd extension && npm run package      # dist/ + gee-extension-<version>.zip
 
 To try it in Chrome: chrome://extensions → Developer mode → Load unpacked → `extension/dist`.
 
+## Forms Gee reads
+
+Application forms rarely are a page of plain text boxes. What Gee handles, each with a browser test page modelled on the platform's page structure (`tests/browser/fixtures/`):
+
+| Form | How it's built | What Gee does |
+|------|----------------|---------------|
+| Plain pages, WordPress plugins (Gravity, WPForms, Contact Form 7), Jotform, HubSpot, Microsoft Forms | native inputs, `<label>` or `aria-labelledby` | reads and fills text; selects dropdowns, radios and checkboxes |
+| Google Forms (usually embedded in a frame) | headings linked by `aria-labelledby`; choices drawn as `role=radio`, `role=checkbox`, `role=listbox` | reads every question; the founder taps an option in the panel and Gee selects it; Next sections are read by themselves |
+| Airtable, Fillout, Tally | labels as plain text, word counters, dropdowns that list options only when opened | labels from the question box; "0/300 words" becomes a 300-word limit; "Show the options" opens the list, reads it, closes it |
+| Typeform and other one-question-at-a-time forms | one step visible; steps shown and hidden | each step is read when it appears (the watcher compares the questions, not their number, and notices steps being shown and hidden) |
+| Forms in a frame from another site | cross-origin `<iframe>` | named by platform ("a Google Forms form"); "Read the form" asks Chrome for that one site, then the frame's questions are joined to the page's text and answers go into the frame. Video, maps, captchas, social posts, chat and tiny frames are ignored |
+| Signed-in grant portals (Salesforce Experience Cloud, Submittable, SurveyMonkey Apply, Good Grants, Fluxx) | web components (open shadow DOM), rich text editors, the founder already signed in | finds fields inside shadow roots; TinyMCE (editor in a frame) and CKEditor/Quill get the question from the textarea they replaced and their counters from around the editor |
+
+Gee never presses Next, OK or Submit. When a form moves on, the panel says so and lists the new step's questions. Re-reading costs nothing (no Gee use).
+
 ## Known limits
 
 - **A tab Gee wasn't given.** Chrome hides the tab's address. The panel then asks the founder to click Gee's icon (or press Alt+G) on that page.
-- **Forms inside a frame from another site** (some form builders) aren't read. Gee tells the founder to open the form in its own tab.
+- **Forms inside a frame from another site** are read only after the founder allows that site (Chrome asks once per site). Closed shadow roots (rare) can't be read.
+- **Not tried on the live platforms from here.** The test pages copy each platform's structure; platforms change their markup, so a form that reads badly should be reported with a screenshot.
 - **Rich editors** that ignore `insertText` and rebuild their content may reject insertion. Gee then reports it and offers Copy.
 - **File uploads stay with the founder.** Browsers don't let extensions fill file inputs, and Gee doesn't try. It recommends the right Vault document instead.

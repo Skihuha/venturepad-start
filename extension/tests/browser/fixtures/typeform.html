@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Seed Accelerator application</title>
+<style>.step{display:none}.step.active{display:block}</style></head>
+<body><main data-qa="form">
+<section class="step active" data-qa="question-1"><h2><span data-qa="question-title">1→ What's your startup's one-line pitch?</span></h2>
+ <input type="text" placeholder="Type your answer here..." data-qa="input"><button type="button" class="ok">OK</button></section>
+<section class="step" data-qa="question-2"><h2><span data-qa="question-title">2→ How did you hear about us?</span></h2>
+ <div role="radiogroup" aria-labelledby="q2t"><span id="q2t" style="display:none">How did you hear about us?</span>
+  <div role="radio" aria-checked="false" data-qa="choice">A Twitter post</div><div role="radio" aria-checked="false" data-qa="choice">A friend</div><div role="radio" aria-checked="false" data-qa="choice">VenturePrep</div></div>
+ <button type="button" class="ok">OK</button></section>
+<section class="step" data-qa="question-3"><h2><span data-qa="question-title">3→ Tell us about your traction</span></h2>
+ <textarea placeholder="Type your answer here..." data-qa="textarea"></textarea><button type="button" class="ok">Submit</button></section>
+</main>
+<script>
+window.submits = 0;
+document.querySelectorAll("[role=radio]").forEach(r => r.addEventListener("click", () => r.parentElement.querySelectorAll("[role=radio]").forEach(x => x.setAttribute("aria-checked", x === r ? "true" : "false"))));
+const steps = [...document.querySelectorAll(".step")];
+document.querySelectorAll(".ok").forEach((b, i) => b.addEventListener("click", () => { if (i === steps.length - 1) { window.submits++; return; } steps[i].classList.remove("active"); steps[i + 1].classList.add("active"); }));
+</script></body></html>

@@ -63,3 +63,100 @@ function settle(win: Window): Promise<void> {
     if (typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(() => win.requestAnimationFrame(() => { clearTimeout(t); r(); }));
   });
 }
+
+// ── Choosing options (after the founder taps one in the panel) ──────────────
+// Native selects, radio and checkbox groups, and the ARIA widgets forms draw instead
+// (Google Forms, Typeform, Airtable…). Clicks an option like a person would; never a
+// Next or Submit button.
+
+const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+function matches(text: string, want: string) {
+  const a = key(text), b = key(want);
+  return a === b || (b.length >= 3 && (a.startsWith(b) || a.replace(/[^\p{L}\p{N} ]/gu, "") === b.replace(/[^\p{L}\p{N} ]/gu, "")));
+}
+const label = (el: Element) => (el.getAttribute("aria-label") || (el.closest("label")?.textContent) || el.getAttribute("data-value") || (el as HTMLInputElement).value || el.textContent || "").replace(/\s+/g, " ").trim();
+const isOn = (el: Element) => (el as HTMLInputElement).checked === true || el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-selected") === "true";
+function press(el: Element) {
+  const win = el.ownerDocument.defaultView!;
+  (el as HTMLElement).scrollIntoView?.({ block: "center" });
+  for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup"]) el.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win }));
+  (el as HTMLElement).click();
+}
+const visible = (el: Element) => { const r = (el as HTMLElement).getBoundingClientRect?.(); return !!r && r.width > 0 && r.height > 0; };
+
+export async function chooseOptions(el: Element | null, wanted: string[]): Promise<InsertResult> {
+  if (!el || !el.isConnected) return { ok: false, actual: "", reason: "not_found" };
+  const win = el.ownerDocument.defaultView!;
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const done = (picked: string[]): InsertResult => ({ ok: wanted.every((w) => picked.some((p) => matches(p, w))), actual: picked.join("; "), reason: undefined });
+
+  if (el.tagName === "SELECT") {
+    const sel = el as HTMLSelectElement;
+    const opts = Array.from(sel.options);
+    for (const o of opts) o.selected = sel.multiple ? wanted.some((w) => matches(o.textContent ?? "", w)) : false;
+    if (!sel.multiple) { const o = opts.find((x) => matches(x.textContent ?? "", wanted[0] ?? "")); if (o) { const setter = Object.getOwnPropertyDescriptor(win.HTMLSelectElement.prototype, "value")?.set; setter ? setter.call(sel, o.value) : (sel.value = o.value); } }
+    sel.dispatchEvent(new win.Event("input", { bubbles: true }));
+    sel.dispatchEvent(new win.Event("change", { bubbles: true }));
+    await settle(win);
+    return done(Array.from(sel.selectedOptions).map((o) => o.textContent ?? ""));
+  }
+
+  // native radio / checkbox group: `el` is one member
+  if (el.tagName === "INPUT" && ["radio", "checkbox"].includes((el as HTMLInputElement).type)) {
+    const name = (el as HTMLInputElement).name;
+    const members = name ? Array.from(root.querySelectorAll<HTMLInputElement>(`input[name="${name.replace(/["\\]/g, "\\$&")}"]`)) : [el as HTMLInputElement];
+    for (const m of members) {
+      const want = wanted.some((w) => matches(label(m), w));
+      if (want !== m.checked && (want || m.type === "checkbox")) press(m);
+    }
+    await settle(win);
+    return done(members.filter((m) => m.checked).map(label));
+  }
+
+  // ARIA radiogroup / checkbox list
+  const role = el.getAttribute("role");
+  if (role !== "listbox" && role !== "combobox" && el.querySelector("[role='radio'],[role='checkbox']")) {
+    const items = Array.from(el.querySelectorAll("[role='radio'],[role='checkbox']"));
+    for (const it of items) {
+      const want = wanted.some((w) => matches(label(it), w));
+      if (want !== isOn(it) && (want || it.getAttribute("role") === "checkbox")) { press(it); await settle(win); }
+    }
+    await settle(win);
+    return done(items.filter(isOn).map(label));
+  }
+
+  // ARIA listbox / combobox (Google Forms dropdowns, custom selects): open, pick, check
+  const optionsNow = () => {
+    const ids = `${el.getAttribute("aria-controls") ?? ""} ${el.getAttribute("aria-owns") ?? ""}`.trim().split(/\s+/).filter(Boolean);
+    const lists = ids.map((id) => root.getElementById(id)).filter(Boolean) as Element[];
+    const scoped = [el, ...lists].flatMap((r) => Array.from(r.querySelectorAll("[role='option']")));
+    const anywhere = Array.from(el.ownerDocument.querySelectorAll("[role='option']")).filter(visible);
+    return [...scoped.filter(visible), ...anywhere, ...scoped];
+  };
+  let opt = optionsNow().find((o) => visible(o) && matches(label(o), wanted[0] ?? ""));
+  if (!opt) { press(el); await settle(win); await new Promise((r) => setTimeout(r, 250)); opt = optionsNow().find((o) => matches(label(o), wanted[0] ?? "")); }
+  if (!opt) return { ok: false, actual: "", reason: "not_found" };
+  press(opt);
+  await settle(win);
+  await new Promise((r) => setTimeout(r, 200));
+  const chosen = Array.from(el.querySelectorAll("[role='option'][aria-selected='true']")).map(label);
+  const shown = (el.textContent ?? "").replace(/\s+/g, " ");
+  const ok = chosen.some((c) => matches(c, wanted[0] ?? "")) || shown.toLowerCase().includes(key(wanted[0] ?? ""));
+  return { ok, actual: chosen[0] ?? (ok ? wanted[0] : shown.slice(0, 200)), reason: ok ? undefined : "mismatch" };
+}
+
+/** Options of a dropdown that only lists them once opened: open, read, close. */
+export async function readOptions(el: Element | null): Promise<string[]> {
+  if (!el || !el.isConnected) return [];
+  const win = el.ownerDocument.defaultView!;
+  press(el);
+  await settle(win);
+  await new Promise((r) => setTimeout(r, 250));
+  const seen = new Set<string>();
+  const out = Array.from(el.ownerDocument.querySelectorAll("[role='option']")).filter(visible).map(label)
+    .filter((t) => t && !/^(select|choose|--)/i.test(t) && !seen.has(t) && !!seen.add(t)).slice(0, 50);
+  el.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  el.ownerDocument.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await settle(win);
+  return out;
+}

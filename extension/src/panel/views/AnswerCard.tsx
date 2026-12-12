@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { checkLimits } from "../../../../supabase/functions/_shared/gee/text";
 import { api } from "../../lib/api";
 import { send } from "../../lib/tabs";
-import type { DetectedQuestion, Generated, Insufficient, Warning } from "../../lib/types";
+import type { DetectedQuestion, FieldInfo, Generated, Insufficient, Warning } from "../../lib/types";
 import { Busy, Confirm, ErrorBox, Notice, useAction } from "../ui";
 
 interface InsertResult { ok: boolean; actual: string; reason?: string }
@@ -18,10 +18,11 @@ const INSERT_FAIL: Record<string, string> = {
   mismatch: "The box shows different text from the answer. Check it on the page.",
 };
 
-export function AnswerCard({ q, target, applicationId, opportunityId, canAi, canPremium, onUsed, startOpen }: {
-  q: DetectedQuestion; target: FieldTarget; applicationId?: string; opportunityId?: string;
+export function AnswerCard({ q, pageField, target, applicationId, opportunityId, canAi, canPremium, onUsed, startOpen }: {
+  q: DetectedQuestion; pageField?: FieldInfo; target: FieldTarget; applicationId?: string; opportunityId?: string;
   canAi: boolean; canPremium: boolean; onUsed: () => void; startOpen?: boolean;
 }) {
+  const isChoice = !!pageField && (pageField.type === "radio" || pageField.type === "checkbox" || pageField.tag === "select");
   const [open, setOpen] = useState(!!startOpen);
   const [draft, setDraft] = useState("");
   const [result, setResult] = useState<Generated | null>(null);
@@ -81,11 +82,12 @@ export function AnswerCard({ q, target, applicationId, opportunityId, canAi, can
         {q.vault_ready ? <span className="pill good">Vault has this</span> : <span className="pill warn">Vault is missing {q.missing.map((m) => m.label.toLowerCase()).join(", ")}</span>}
         {q.conflicts.length > 0 && <span className="pill bad">Vault disagrees on {q.conflicts.join(", ")}</span>}
       </div>
-      {!q.can_write && <p className="muted">Gee doesn't write this kind of field (files, emails or contact details). Fill it in yourself.</p>}
+      {isChoice && <ChoicePicker field={pageField!} target={target} />}
+      {!isChoice && !q.can_write && <p className="muted">Gee doesn't write this kind of field (files, emails or contact details). Fill it in yourself.</p>}
 
-      {q.can_write && !open && <button className="btn ghost" onClick={() => setOpen(true)}>Write this answer</button>}
+      {!isChoice && q.can_write && !open && <button className="btn ghost" onClick={() => setOpen(true)}>Write this answer</button>}
 
-      {q.can_write && open && (
+      {!isChoice && q.can_write && open && (
         <div className="col">
           {!result && !gen.busy && (
             <div className="row">
@@ -192,5 +194,42 @@ function AddFacts({ asks, onAdded, canPremium }: { asks: Array<{ key: string; pr
       <button className="btn" disabled={!canPremium || add.busy || !Object.values(values).some((v) => v.trim())}>Save and write the answer</button>
       <ErrorBox error={add.error} />
     </form>
+  );
+}
+
+/** A choice question: the founder taps the option; Gee selects it in the form. Free, no AI. */
+function ChoicePicker({ field, target }: { field: FieldInfo; target: FieldTarget }) {
+  const [options, setOptions] = useState<string[]>(field.options);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [done, setDone] = useState<InsertResult | null>(null);
+  const multi = field.type === "checkbox";
+  const load = useAction(async () => {
+    const o = await send<string[]>(target, { type: "gee:options", field_id: field.field_id });
+    if (!o.length) throw new Error("Gee couldn't see the options. Open the list on the page and choose there.");
+    setOptions(o);
+  });
+  const choose = useAction(async (values: string[]) => {
+    setDone(await send<InsertResult>(target, { type: "gee:choose", field_id: field.field_id, values }));
+  });
+  if (!options.length) return (
+    <div className="col">
+      <button className="btn ghost" disabled={load.busy} onClick={() => load.run()}>{load.busy ? "Opening the list…" : "Show the options"}</button>
+      <ErrorBox error={load.error} />
+    </div>
+  );
+  return (
+    <div className="col">
+      <p className="muted small">{multi ? "Tick what applies, then Gee ticks them in the form." : "Tap your answer and Gee selects it in the form."}</p>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        {options.map((o) => multi
+          ? <label key={o} className="pill choice"><input type="checkbox" checked={ticked.includes(o)} onChange={(e) => setTicked((t) => e.target.checked ? [...t, o] : t.filter((x) => x !== o))} /> {o}</label>
+          : <button key={o} className="btn ghost" disabled={choose.busy} onClick={() => choose.run([o])}>{o}</button>)}
+      </div>
+      {multi && <button className="btn primary" disabled={!ticked.length || choose.busy} onClick={() => choose.run(ticked)}>Tick these in the form</button>}
+      {done && (done.ok
+        ? <Notice tone="good">Selected in the form: {done.actual}. Check it on the page.</Notice>
+        : <Notice tone="warn">Gee couldn't select that{done.actual ? ` (the form shows ${done.actual})` : ""}. Choose it on the page yourself.</Notice>)}
+      <ErrorBox error={choose.error} />
+    </div>
   );
 }

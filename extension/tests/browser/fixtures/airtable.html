@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Impact Fund intake form</title>
+<style>.popover{position:absolute;background:#fff;border:1px solid #ccc}</style></head>
+<body><div class="formContainer"><h1>Impact Fund intake form</h1>
+<div class="sharedFormField"><div class="formFieldLabel"><span>Company description</span><span class="required">*</span></div>
+ <div class="formFieldDescription">0/300 words</div><textarea class="longText"></textarea></div>
+<div class="sharedFormField"><div class="formFieldLabel"><span>Funding stage</span></div>
+ <div role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="pop1" tabindex="0" id="stage" class="select"><span class="value">Select an option</span></div></div>
+<div class="sharedFormField"><div class="formFieldLabel"><span>Revenue model</span></div><input type="text" class="singleLine"></div>
+<button type="button" class="submitButton">Submit</button></div>
+<script>
+const cb = document.getElementById("stage");
+cb.addEventListener("click", () => {
+  let p = document.getElementById("pop1");
+  if (p) { p.remove(); cb.setAttribute("aria-expanded", "false"); return; }
+  p = document.createElement("ul"); p.id = "pop1"; p.setAttribute("role", "listbox"); p.className = "popover";
+  for (const t of ["Pre-seed", "Seed", "Series A"]) { const li = document.createElement("li"); li.setAttribute("role", "option"); li.textContent = t;
+    li.addEventListener("click", (e) => { e.stopPropagation(); cb.querySelector(".value").textContent = t; p.remove(); cb.setAttribute("aria-expanded", "false"); }); p.appendChild(li); }
+  document.body.appendChild(p); cb.setAttribute("aria-expanded", "true");
+});
+</script></body></html>

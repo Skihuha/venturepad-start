@@ -8,6 +8,9 @@ export interface Snapshot {
   iframes: Array<{ origin: string; readable: boolean }>; links_accepted_hint: boolean;
 }
 
+/** Frames that are never the application form: video, maps, captchas, social posts, ads, chat. */
+const NOT_FORMS = /^https?:\/\/([^/]*\.)?(youtube(-nocookie)?\.com|youtu\.be|vimeo\.com|player\.|google\.com\/(maps|recaptcha)|maps\.google|recaptcha|hcaptcha\.com|challenges\.cloudflare\.com|facebook\.com|twitter\.com|x\.com|platform\.twitter|instagram\.com|linkedin\.com\/embed|tiktok\.com|spotify\.com|soundcloud\.com|doubleclick\.net|googlesyndication|googletagmanager|intercom|crisp\.chat|tawk\.to|calendly\.com)/i;
+
 const SKIP = "script,style,noscript,template,svg,canvas,iframe,nav,footer,[role='navigation'],[role='banner'] nav,[aria-hidden='true'],[hidden],.cookie,#cookie-banner,[class*='cookie']";
 
 function rootOf(doc: Document): Element {
@@ -62,6 +65,11 @@ export function snapshot(doc: Document): Snapshot {
   const iframes: Snapshot["iframes"] = [];
   for (const f of Array.from(doc.querySelectorAll("iframe"))) {
     if (!isVisible(f)) continue;
+    const r = f.getBoundingClientRect();
+    // trackers, widgets, captchas (declared size where there's no layout yet)
+    const w = r.width || Number(f.getAttribute("width")) || 0, h = r.height || Number(f.getAttribute("height")) || 0;
+    if (w < 120 || h < 80) continue;
+    if (NOT_FORMS.test(f.src)) continue;
     let origin = "";
     try { origin = new URL(f.src || "about:blank", doc.baseURI).origin; } catch { origin = "unknown"; }
     let inner: Document | null = null;

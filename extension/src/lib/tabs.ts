@@ -70,3 +70,18 @@ export async function frameIdFor(tabId: number, origin: string): Promise<number 
   const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => location.origin }).catch(() => []);
   return res.find((r) => r.frameId !== 0 && r.result === origin)?.frameId ?? null;
 }
+
+/** A friendly name for where an embedded form comes from. */
+export function formPlatform(origin: string): string {
+  const u = (() => { try { return new URL(origin); } catch { return null; } })();
+  const h = u?.hostname ?? origin;
+  const known: Array<[RegExp, string]> = [
+    [/(^|\.)docs\.google\.com$|(^|\.)forms\.gle$/, "Google Forms"], [/(^|\.)airtable\.com$/, "Airtable"], [/(^|\.)typeform\.com$/, "Typeform"],
+    [/(^|\.)jotform\.(com|eu)$|jotform/, "Jotform"], [/(^|\.)forms\.(office|microsoft)\.com$|forms\.cloud\.microsoft/, "Microsoft Forms"],
+    [/(^|\.)tally\.so$/, "Tally"], [/hsforms|hubspot/, "HubSpot"], [/(^|\.)zoho(public)?\.(com|eu|in)$|forms\.zoho/, "Zoho Forms"],
+    [/cognitoforms/, "Cognito Forms"], [/fillout/, "Fillout"], [/surveymonkey/, "SurveyMonkey"], [/wufoo/, "Wufoo"],
+    [/formstack/, "Formstack"], [/paperform/, "Paperform"], [/smartsheet/, "Smartsheet"], [/notion\.(so|site)/, "Notion"],
+    [/kobotoolbox|ee\.kobo/, "KoboToolbox"], [/submittable/, "Submittable"], [/123formbuilder/, "123FormBuilder"],
+  ];
+  return known.find(([re]) => re.test(h))?.[1] ?? u?.host ?? origin;
+}

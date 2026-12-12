@@ -2,7 +2,7 @@
 // opportunity and/or help with its questions.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import { activeTab, frameIdFor, requestFrameAccess, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
+import { activeTab, formPlatform, frameIdFor, requestFrameAccess, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
 import type { Analysis, DetectedQuestion, Me, PageAnalysis, Snapshot } from "../../lib/types";
 import { Busy, ErrorBox, Gee, Notice, useAction } from "../ui";
 import { AnalysisView } from "./Analysis";
@@ -21,6 +21,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
   const [focusField, setFocusField] = useState<string | null>(null);
   const [frame, setFrame] = useState(0);
   const [changed, setChanged] = useState(false);
+  const [stepNote, setStepNote] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const premium = canUsePremium(me.entitlement);
   const ai = canUseAi(me.entitlement);
@@ -143,6 +144,15 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     if (snap && questions) await detect.run(snap);
   };
 
+  // multi-step forms: when the questions on the page change, read them again by
+  // themselves (free: reading and finding questions use no Gee uses)
+  useEffect(() => {
+    if (!changed || read.busy || detect.busy) return;
+    setChanged(false);
+    const hadQuestions = !!questions;
+    reread().then(() => { if (hadQuestions) setStepNote(true); });
+  }, [changed]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pick = useAction(async () => {
     if (!tab?.id) return;
     const f = await send<{ field_id: string } | null>({ tabId: tab.id, frameId: frame }, { type: "gee:pick" });
@@ -199,10 +209,11 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
           {page.info.deadline.passed && <Notice tone="bad">The deadline on this page has passed.</Notice>}
           {page.info.embedded_forms.map((f, i) => {
             const fhost = (() => { try { return new URL(f.origin).host; } catch { return f.origin; } })();
+            const name = formPlatform(f.origin);
             return (
               <Notice key={i} tone="info">
-                The application form is inside a frame from {fhost}. Gee can read it there once you allow {fhost}.
-                <div><button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the form from ${fhost}`}</button></div>
+                The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. Gee can read it once you allow {fhost}.
+                <div><button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the ${name === fhost ? "form" : `${name} form`}`}</button></div>
               </Notice>
             );
           })}
@@ -235,11 +246,11 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             <h2>Questions ({ordered.length})</h2>
             <button className="link" onClick={() => pick.run()}>Choose a box on the page</button>
           </div>
-          {changed && <Notice tone="info">The form changed. <button className="link" onClick={reread}>Read the questions again</button></Notice>}
+          {stepNote && <Notice tone="info">The form moved on, so Gee read the new questions. Press Next on the form yourself when you're ready; Gee never does.</Notice>}
           {ordered.length === 0 && <p className="muted">Gee didn't find any questions to answer here. If the form is on another page or step, open it and press Read again.</p>}
           <ErrorBox error={pick.error} />
           {ordered.map((q) => (
-            <AnswerCard key={`${q.field_id}:${q.question}`} q={q} target={target} applicationId={analysis?.application_id} opportunityId={analysis?.opportunity_id}
+            <AnswerCard key={`${q.field_id}:${q.question}`} q={q} pageField={page?.snap.fields.find((f) => f.field_id === q.field_id)} target={target} applicationId={analysis?.application_id} opportunityId={analysis?.opportunity_id}
               canAi={ai} canPremium={premium} onUsed={onUsed} startOpen={q.field_id === focusField} />
           ))}
           <p className="muted small">Gee never presses submit. When every answer is in, check the form and submit it yourself.</p>

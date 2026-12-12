@@ -36,11 +36,12 @@ describe("reading a page", () => {
   });
 
   it("reports cross-origin frames as unreadable and reads same-origin frames", () => {
-    document.body.innerHTML = `<main><p>Apply below</p><iframe src="https://forms.example.org/f/1"></iframe><iframe id="same"></iframe></main>`;
+    document.body.innerHTML = `<main><p>Apply below</p><iframe src="https://forms.example.org/f/1" width="600" height="400"></iframe><iframe id="same" width="600" height="400"></iframe><iframe src="https://www.youtube.com/embed/x" width="560" height="315"></iframe></main>`;
     const same = document.getElementById("same") as HTMLIFrameElement;
     same.contentDocument!.body.innerHTML = `<label for="x">Why you?</label><textarea id="x"></textarea>`;
     const s = snapshot(document);
     expect(s.iframes).toContainEqual({ origin: "https://forms.example.org", readable: false });
+    expect(s.iframes.some((i) => /youtube/.test(i.origin))).toBe(false); // a video is never the form
     expect(s.fields.map((f) => f.label)).toContain("Why you?");
   });
 

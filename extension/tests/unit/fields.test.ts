@@ -16,7 +16,7 @@ describe("finding questions", () => {
       </form>`);
     const f = findFields(document);
     expect(f.map((x) => x.label)).toEqual([
-      "Describe your product *", "What problem do you solve?", "Who are your customers?", "How much revenue did you make last year?",
+      "Describe your product", "What problem do you solve?", "Who are your customers?", "How much revenue did you make last year?",
     ]);
     expect(f[0].required).toBe(true);
   });

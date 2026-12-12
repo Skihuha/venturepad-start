@@ -221,13 +221,13 @@ await step("dynamic form", async () => {
   await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
   await panel.getByRole("heading", { name: "Questions (1)" }).waitFor();
   await page.click("#next");
-  await panel.getByText("The form changed.").waitFor({ timeout: 10_000 });
+  await panel.getByText("The form moved on, so Gee read the new questions.").waitFor({ timeout: 15_000 });
   await shot("form-changed", panel);
 });
 
 await step("frame", async () => {
   const { panel } = await open(env, F("iframe.html"));
-  await panel.getByText(/The application form is inside a frame from/).waitFor({ timeout: 15_000 });
+  await panel.getByText(/The application form on this page/).waitFor({ timeout: 15_000 });
   await shot("cross-site-frame", panel);
 });
 

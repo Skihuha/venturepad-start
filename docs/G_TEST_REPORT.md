@@ -25,12 +25,12 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
 | Edge Function type checks | `deno check` on every `*/index.ts` | **31 functions, 0 errors** |
 | Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **34 passed, 0 failed** |
 | Extension unit tests (jsdom) | `cd extension && npx vitest run` | **16 passed, 0 failed** |
-| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **14 passed, 0 failed** |
+| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **21 passed, 0 failed** |
 | Extension type check, production build, zip | `npx tsc --noEmit`, `npm run package` | clean; 12 files, 115 KB |
 | Frontend (unchanged by this work) | `tsc -p tsconfig.app.json`, `vite build`, `vitest run` | clean; built; **129 passed** (27 files) |
 | Secret scan | `scripts/check-secrets.sh` | No secrets found |
 
-**Total automated checks: 389, all passing.** That is 150 SQL checks, 182 Deno unit tests, 34 API end-to-end tests, 16 extension unit tests and 14 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
+**Total automated checks: 403, all passing.** That is 150 SQL checks, 182 Deno unit tests, 34 API end-to-end tests, 16 extension unit tests and 21 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
 
 ## Coverage by the brief's categories
 
@@ -106,7 +106,13 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
   - usage and audit rows hold no private content
   - OpenAPI lists all 43 routes
 - Browser:
-  - a form in a cross-origin frame is reported, not read
+  - a form framed from another site is read only after the founder allows that site, then answered inside the frame
+  - Google Forms in a frame: text, ARIA radios, checkboxes and dropdown selected from the panel; a video frame is ignored; the next section is read without a button
+  - Typeform-style steps (one question at a time) are read as each appears; choices selected
+  - Airtable-style labels, a "0/300 words" counter, a dropdown whose options appear only when opened
+  - fields inside web components (shadow DOM) found and filled
+  - TinyMCE (in a frame) and CKEditor get the real question and the answer
+  - native dropdowns and radios selected from the panel
   - a site Gee wasn't given stays unread, and nothing is sent or charged
 - SQL: RLS lets users read only their own rows and write none; RPCs can't be called by users; search stays within one founder's files; retention.
 
