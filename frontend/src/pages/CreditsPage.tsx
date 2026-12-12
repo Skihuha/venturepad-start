@@ -91,11 +91,6 @@ export default function CreditsPage() {
             })}
           </div>
         )}
-        {(data?.credits ?? 0) > 0 && (
-          <p className="text-xs text-muted-foreground mt-3">
-            You also have {data!.credits} old credits. They're used automatically when a package runs out.
-          </p>
-        )}
       </Card>
 
       {/* Packages */}

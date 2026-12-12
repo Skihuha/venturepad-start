@@ -126,7 +126,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
   const [fromProfile, setFromProfile] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  const [left, setLeft] = useState<{ investor: number; credits: number } | null>(null);
+  const [left, setLeft] = useState<{ investor: number } | null>(null);
   const [buyOpen, setBuyOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState<AgentError | null>(null);
@@ -151,7 +151,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
       if (raise) { setCurrency("USD"); setRaiseText(fmtUsd(raise)); }
       setFromProfile(!!(sector || p.stage || p.country));
     })();
-    loadBilling().then((b) => !off && setLeft({ investor: b.left.investor ?? 0, credits: b.credits })).catch(() => { /* shown as unknown */ });
+    loadBilling().then((b) => !off && setLeft({ investor: b.left.investor ?? 0 })).catch(() => { /* shown as unknown */ });
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -171,7 +171,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
   }, [key]);
 
   const toggleKind = (k: InvestorKind) => setCr((c) => ({ ...c, kinds: c.kinds.includes(k) ? c.kinds.filter((x) => x !== k) : [...c.kinds, k] }));
-  const affordable = left ? left.investor + Math.floor(left.credits / 2) : null;
+  const affordable = left ? left.investor : null;
   const paid = preview?.paid ?? (preview ? Math.min(cr.count, preview.strong + preview.good) : cr.count);
   const willPay = affordable !== null ? Math.min(paid, affordable) : paid;
   const free = preview?.free ?? 0;
@@ -199,7 +199,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
         </div>
         {left && (
           <Badge variant="outline" className="text-xs" data-testid="agent-allowance">
-            {left.investor > 0 ? `${left.investor} investor profile${left.investor === 1 ? "" : "s"} left` : left.credits >= 2 ? `${left.credits} credits (2 per investor)` : "No investor profiles left"}
+            {left.investor > 0 ? `${left.investor} investor profile${left.investor === 1 ? "" : "s"} left` : "No investor profiles left"}
           </Badge>
         )}
       </div>
@@ -328,7 +328,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
         </div>
       )}
       <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} preferProduct="week"
-        onPaid={() => { setBuyOpen(false); setError(null); loadBilling().then((b) => setLeft({ investor: b.left.investor ?? 0, credits: b.credits })).catch(() => {}); }} />
+        onPaid={() => { setBuyOpen(false); setError(null); loadBilling().then((b) => setLeft({ investor: b.left.investor ?? 0 })).catch(() => {}); }} />
     </Card>
   );
 }

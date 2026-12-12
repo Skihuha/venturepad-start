@@ -4,27 +4,26 @@
 import { useEffect, useState } from "react";
 import { X, Smartphone } from "@/components/icons";
 import { trackEvent } from "@/lib/funnel";
+import { INSTALL_DISMISSED_KEY, installCardWanted } from "@/lib/install-card";
 
-const KEY = "vp-install-dismissed";
+const KEY = INSTALL_DISMISSED_KEY;
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 // main.tsx keeps the event, which can fire before this screen loads.
 let deferred: BIP | null = null;
 const kept = () => (window as unknown as { __vpInstall?: BIP }).__vpInstall ?? null;
 
-const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as any).standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+
 
 export function InstallPrompt() {
   const [show, setShow] = useState(false);
   const [canPrompt, setCanPrompt] = useState(false);
   useEffect(() => {
-    let dismissed = false;
-    try { dismissed = !!localStorage.getItem(KEY); } catch { /* ignore */ }
-    if (dismissed || standalone() || window.innerWidth >= 1024) return;
+    if (!installCardWanted()) return;
     deferred = deferred ?? kept();
     const ready = () => { setCanPrompt(!!deferred); setShow(!!deferred || isIos()); };
     ready();
-    const on = (e: Event) => { e.preventDefault(); deferred = e as BIP; ready(); };
+    const on = (e: Event) => { if (!installCardWanted()) return; e.preventDefault(); deferred = e as BIP; ready(); };
     window.addEventListener("beforeinstallprompt", on);
     return () => window.removeEventListener("beforeinstallprompt", on);
   }, []);

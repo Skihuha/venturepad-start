@@ -24,6 +24,20 @@ INSERT INTO public.billing_payments (user_id, kind, product_id, amount_kes, refe
 SELECT pg_temp.check((SELECT public.billing_fulfil('vp_test_2', 500, 'KES', 'card', '{}'::jsonb) ->> 'reason') = 'amount_mismatch', 'paying less than the price grants nothing');
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.billing_passes p JOIN public.billing_payments b ON b.id = p.payment_id WHERE b.reference = 'vp_test_2'), 'no package for an underpayment');
 
+-- Packages only: old credits no longer pay for anything.
+DELETE FROM public.billing_passes WHERE user_id = '00000000-0000-0000-0000-0000000000a1';
+INSERT INTO public.user_credits (user_id, balance) VALUES ('00000000-0000-0000-0000-0000000000a1', 50)
+  ON CONFLICT (user_id) DO UPDATE SET balance = 50;
+DO $$ BEGIN
+  BEGIN PERFORM public.sim_spend_credits('00000000-0000-0000-0000-0000000000a1', 'deck_doctor', 8);
+    RAISE EXCEPTION 'FAILED: old credits still pay for a deck review';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'insufficient_credits%' THEN RAISE; END IF;
+    RAISE NOTICE 'ok  old credits do not pay; a package is needed';
+  END;
+END $$;
+SELECT pg_temp.check((SELECT balance = 50 FROM public.user_credits WHERE user_id = '00000000-0000-0000-0000-0000000000a1'), 'a refused use takes no credits');
+
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   BEGIN PERFORM public.billing_reverse('vp_test_2', 'dispute_won', '{}'); RAISE EXCEPTION 'FAILED: users can call billing_reverse';

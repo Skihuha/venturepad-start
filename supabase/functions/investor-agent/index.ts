@@ -3,7 +3,7 @@
 //   preview {criteria}            → counts (strong / good / worth a try), well-known names left
 //                                   out, and warnings about the raise (free; no names).
 //   find {criteria}               → the best strong/good fits we haven't given this founder before.
-//                                   Each uses one "investor" allowance (or 2 old credits); "worth a
+//                                   Each uses one "investor" allowance; "worth a
 //                                   try" ones come free on top. Profiles stay unlocked for good.
 //   enrich {run_id, investor_id}  → reads the investor's own site once: team, quotes on what they
 //                                   invest in, public emails, apply page, cheque; and founders of

@@ -41,8 +41,10 @@ export default function PrivacyPage() {
         <p className="text-sm text-muted-foreground leading-relaxed">
           We use your data to: operate the features you use (analyze a deck you upload, run an investor
           simulation, generate a report); personalize AI coaching to your startup's context; process payments and
-          maintain your credit balance; send transactional email (account, billing, deliverable, and job-status
-          notifications); and, where you've opted in, send product updates. We do not sell your personal data.
+          keep track of your package; send transactional email (account, billing, deliverable, and job-status
+          notifications); and, where you've opted in, send product updates. We use Google Tag Manager and Google Analytics, which
+          set cookies, to see how pages are used (pages visited, device and rough location) so we can improve the
+          product. We do not sell your personal data.
         </p>
       </section>
 

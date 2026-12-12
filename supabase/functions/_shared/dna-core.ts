@@ -333,9 +333,10 @@ const KEYBOARD = ["qwert", "asdf", "zxcv", "hjkl", "uiop", "1234", "abcd"];
 export function junkReason(text: string, opts: { short?: boolean } = {}): string | null {
   const t = (text ?? "").trim();
   const words = t.split(/\s+/).filter(Boolean);
+  // Any answer with a figure in it is a real answer: "KSh 50,000" needs no sentence,
+  // and the same figure may come up twice ("price 100,000, we get 100,000").
+  if (/\d/.test(t) && !/^(1234|12345|123456)\D*$/.test(t)) return null;
   if (opts.short) {
-    // Follow-ups often ask for a number, an amount or a date: "KSh 50,000" is a full answer.
-    if (/\d/.test(t) && t.length <= 80 && !/^(1234|12345|123456)\D*$/.test(t)) return null;
     if (t.length < 4 || words.length < 2) return "Give me the number, or a few words.";
   } else if (t.length < 12 || words.length < 3) return "That's a bit short for me to read anything into. Give me one real sentence.";
   const lower = t.toLowerCase();
