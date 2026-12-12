@@ -11,7 +11,7 @@ step needs the owner's explicit go-ahead.*
 2. every migration plus the database rule tests on a throwaway Postgres
 3. the secret scan
 4. a fresh backup (`db-backup.yml`)
-5. `supabase db push` (applies `20261222090000_gee_extension.sql`)
+5. `supabase db push` (applies `20261223090000_gee_extension.sql`)
 6. `supabase functions deploy` (deploys the new `gee` function)
 
 Vercel rebuilds the website at the same time (unchanged by this work).

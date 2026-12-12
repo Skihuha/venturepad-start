@@ -1,6 +1,6 @@
 # Gee database schema
 
-*Migration `supabase/migrations/20261222090000_gee_extension.sql` (December 2026).
+*Migration `supabase/migrations/20261223090000_gee_extension.sql` (December 2026).
 Additive and safe to run twice. Tested by `supabase/tests/gee_test.sql` (35 checks).*
 
 ## Rules that apply to every Gee table

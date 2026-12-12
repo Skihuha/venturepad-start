@@ -93,7 +93,7 @@ See `G_IMPLEMENTATION_PLAN.md`. In short: migration and SQL tests → cores and 
 
 ## 9. Database changes
 
-One additive migration, `20261222090000_gee_extension.sql`. It adds new `gee_*` tables, RPCs `gee_account_state`, `gee_take`, `gee_search_pages` and `gee_purge_idempotency`, and a `billing_unit` entry for the `gee` features. Nothing existing is dropped or rewritten. Rollback steps are at the top of the file. See `G_DATABASE_SCHEMA.md`.
+One additive migration, `20261223090000_gee_extension.sql`. It adds new `gee_*` tables, RPCs `gee_account_state`, `gee_take`, `gee_search_pages` and `gee_purge_idempotency`, and a `billing_unit` entry for the `gee` features. Nothing existing is dropped or rewritten. Rollback steps are at the top of the file. See `G_DATABASE_SCHEMA.md`.
 
 ## 10. Dependencies and external services
 

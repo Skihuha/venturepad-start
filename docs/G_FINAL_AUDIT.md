@@ -93,7 +93,7 @@ Full detail: `G_SECURITY_AND_PRIVACY.md`.
 |------|-------|
 | API | `supabase/functions/gee/` (43 routes, OpenAPI at `/v1/openapi.json`) |
 | Shared logic | `supabase/functions/_shared/gee/` (text, vault, opportunity, consistency, documents, memory, ai-workflows + tests) |
-| Database | `supabase/migrations/20261222090000_gee_extension.sql`, `supabase/tests/gee_test.sql` |
+| Database | `supabase/migrations/20261223090000_gee_extension.sql`, `supabase/tests/gee_test.sql` |
 | Local stack | `supabase/tests/gee-stack/` (up, down, gateway, mail sink, stand-in model, API e2e suite) |
 | Extension | `extension/` (MV3 side panel, content scripts, build, package, unit and browser tests, fixtures) |
 | CI | `.github/workflows/ci.yml`: new `extension` job (types, unit tests, build, zip) |
