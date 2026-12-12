@@ -101,8 +101,12 @@ Deno.test("a follow-up answer can be just a number", () => {
   assertEquals(junkReason("about twelve traders", { short: true }), null);
   assertEquals(typeof junkReason("1234", { short: true }), "string");
   assertEquals(typeof junkReason("asdf", { short: true }), "string");
-  // main questions still need a real sentence
-  assertEquals(typeof junkReason("KSh 50,000"), "string");
+  // main questions accept figures too, repeated figures included
+  assertEquals(junkReason("KSh 50,000"), null);
+  assertEquals(junkReason("100,000 100,000"), null);
+  assertEquals(junkReason("Price KSh 1000000, we get KSh 1000000"), null);
+  assertEquals(typeof junkReason("1234"), "string");
+  assertEquals(typeof junkReason("asdf qwer"), "string");
 });
 
 Deno.test("follow-ups are told the founder's stage", () => {
