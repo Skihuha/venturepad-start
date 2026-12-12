@@ -61,6 +61,11 @@ for (const [entry, file] of [["src/content/index.ts", "content.js"], ["src/backg
 }
 
 const api = new URL(SUPABASE_URL).origin;
+// Public key that fixes the unpacked extension's ID (algiceeelbknbelopohdhihoeaijhnda), so
+// Google sign-in can return to https://<id>.chromiumapp.org/ (allowed in Supabase Auth's
+// redirect list). Not a secret. The Web Store assigns its own ID: when publishing, take the
+// store's public key from the developer dashboard, put it here and allow that ID's address too.
+const EXTENSION_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvlzHaAPOmnjjk8C7yGtdeB+9DqKNG7HUaNiN9JGLqqPKtGFOG2KbucyYWGouJbvBm12e9qE3WAiXk1bqldOktl43MaSZh1/as3Aixaof3slQszo/8cbA6q4WoJ2Q2e6LgMwmm9/NEXaBqz3OB6NtFM3uCXoEIhZ4K+lWEd3GllrmWlbp3Irjxdpi6gVTqfLREvEKy/IW/6xMjuJqDsphCTd2iffLIALLlwmVsrPKVtMNGx52PV81NNo4lQFlRvXX29AZ1vp3eiM5Vr1WmCVv5QfxPpHb0tBDTqORtONO9IM218TKfzX6ZrG6fGW8pKfpKCOh/kD6ZlY5pHr+oOEfeQIDAQAB";
 const manifest = {
   manifest_version: 3,
   name: test ? "Gee by VenturePrep (test build)" : "Gee by VenturePrep",
@@ -68,11 +73,12 @@ const manifest = {
   version: pkg.version,
   description: "Gee reads funding opportunities with you and writes application answers from your VenturePrep Founder Vault. You approve every word.",
   minimum_chrome_version: "116",
+  key: EXTENSION_KEY,
   icons: { 16: "icons/gee-16.png", 32: "icons/gee-32.png", 48: "icons/gee-48.png", 128: "icons/gee-128.png" },
   action: { default_title: "Open Gee", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
   side_panel: { default_path: "index.html" },
   background: { service_worker: "sw.js" },
-  permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus"],
+  permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity"],
   optional_host_permissions: ["https://*/*", "http://*/*"],
   ...(test ? { host_permissions: ["http://127.0.0.1/*", "http://localhost/*"] } : {}),
   commands: { _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee" } },

@@ -8,7 +8,7 @@ Status as of December 2026. ☐ = still to do, ☑ = done in the code. Items mar
 - ☑ Manifest V3, version 1.0.0, name "Gee by VenturePrep", description ≤132 characters
 - ☑ Icons 16, 32, 48 and 128 (from the Gee app icon)
 - ☑ No remote code: every script is bundled, and the CSP is `script-src 'self'`
-- ☑ Least permissions: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`; site access optional and per site
+- ☑ Least permissions: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`; site access optional and per site
 - ☑ `npm run package` makes `gee-extension-1.0.0.zip` and refuses a test build
 - ☑ No secret keys in the bundle (the build refuses them and scans the output)
 
@@ -33,6 +33,7 @@ Status as of December 2026. ☐ = still to do, ☑ = done in the code. Items mar
   - `sidePanel`: the interface
   - `storage`: the sign-in and settings
   - `contextMenus`: "Write this answer with Gee"
+  - `identity`: "Continue with Google" sign-in
   - optional host access: sites the founder chooses to allow
 - ☐ Data disclosure:
   - collects authentication information, personally identifiable information (name, email) and website content (pages the founder opens Gee on)

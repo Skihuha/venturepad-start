@@ -1,5 +1,5 @@
 // ── Sign-in for the extension ───────────────────────────────────────────────
-// Same VenturePrep accounts (Supabase Auth, email code). Storage:
+// Same VenturePrep accounts (Supabase Auth): Google, or a code sent by email. Storage:
 //   • the Supabase session (1-hour access token + rotating refresh token) lives in
 //     chrome.storage.local: extension-only storage that web pages can't read, kept
 //     across browser restarts so the founder stays signed in. Refresh tokens rotate
@@ -18,7 +18,7 @@ const store = {
 let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient {
   client ??= createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
-    auth: { storage: store, storageKey: "gee.auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "implicit" },
+    auth: { storage: store, storageKey: "gee.auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" },
   });
   return client;
 }
@@ -49,6 +49,50 @@ export async function verifyCode(email: string, code: string): Promise<Session> 
   const { data, error } = await supabase().auth.verifyOtp({ email, token: code, type: "email" });
   if (error || !data.session) throw new Error("That code didn't work. Check it, or ask for a new one.");
   return data.session;
+}
+
+/**
+ * Google: Chrome opens Google's account picker in its own window (chrome.identity), Supabase
+ * sends the founder back to https://<extension-id>.chromiumapp.org/ with a one-time code
+ * (PKCE: tokens never travel in a URL), and the code becomes a session here.
+ * Google sign-in creates an account for an address VenturePrep hasn't seen. Such an account
+ * isn't set up yet (sign-up asks for the founder's details, like the website's
+ * /complete-profile step), so Gee sends it to the website to finish and doesn't keep it.
+ */
+export async function signInWithGoogle(): Promise<Session> {
+  const redirectTo = chrome.identity.getRedirectURL();
+  const { data, error } = await supabase().auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+  });
+  if (error || !data.url) throw new Error("Gee couldn't start Google sign-in. Check your connection and try again.");
+  let back: string | undefined;
+  try { back = await chrome.identity.launchWebAuthFlow({ url: data.url, interactive: true }); }
+  catch { throw new Error("Google sign-in was closed before it finished."); }
+  const u = new URL(back ?? "");
+  const params = new URLSearchParams(u.hash.slice(1));
+  u.searchParams.forEach((v, k) => params.set(k, v));
+  if (params.get("error")) throw new Error("Google sign-in didn't finish. Try again, or use a code by email.");
+  const code = params.get("code");
+  if (!code) throw new Error("Google sign-in didn't finish. Try again, or use a code by email.");
+  const { data: ex, error: exErr } = await supabase().auth.exchangeCodeForSession(code);
+  if (exErr || !ex.session) throw new Error("Google sign-in didn't finish. Try again, or use a code by email.");
+  if (await unfinishedSignup(ex.session)) {
+    await clearLocal();
+    throw new NewAccountError();
+  }
+  return ex.session;
+}
+/** New in the last day and no startup details yet: the website's sign-up isn't finished. */
+async function unfinishedSignup(session: Session): Promise<boolean> {
+  const created = Date.parse(session.user.created_at);
+  if (!Number.isFinite(created) || Date.now() - created > 24 * 3600_000) return false;
+  const { data, error } = await supabase().from("founder_profiles").select("startup_name, sector, stage").eq("user_id", session.user.id).maybeSingle();
+  if (error) return false; // can't tell: let the server's own checks decide
+  return !data || !(data.startup_name && data.sector && data.stage);
+}
+export class NewAccountError extends Error {
+  constructor() { super("This Google account isn't set up on VenturePrep yet. Finish creating your account on VenturePrep (it takes a minute), then sign in to Gee."); }
 }
 
 /** Ends the local sign-in (the server side is ended by POST /auth/logout first). */

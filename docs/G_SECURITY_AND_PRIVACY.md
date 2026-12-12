@@ -14,7 +14,7 @@
 
 ## Identity and access
 
-- **Sign-in.** Supabase Auth email code, with the same VenturePrep accounts. `shouldCreateUser: false`: the extension can't create accounts, so sign-up stays on the website with its required fields.
+- **Sign-in.** The same VenturePrep accounts, two ways. Google: `chrome.identity.launchWebAuthFlow` opens Google's account picker in its own window, Supabase returns a one-time code to `https://<extension-id>.chromiumapp.org/` (PKCE, so no tokens in URLs), and the panel exchanges it for a session. Email: a code (`shouldCreateUser: false`). Google creates an account for an address VenturePrep hasn't seen; if it is under a day old with no startup details, Gee signs it out and sends the founder to the website to finish sign-up with its required fields.
 - **Tokens.** The Supabase session (1-hour access token, rotating refresh token) lives in `chrome.storage.local`, which only extension pages can read. It is never in `localStorage`, and content scripts never read it. The browser test checks the page can't see it.
 - **Gee sessions.** `POST /v1/auth/session` makes a `gee_sessions` row bound to the token's `session_id` claim. Every other call must present that id (`X-Gee-Session`).
   - The founder can see and end sign-ins under Account.
@@ -32,7 +32,7 @@
 
 ## Least privilege in Chrome
 
-- **Permissions.** `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`. No `tabs`, no `<all_urls>`, no host permissions at install.
+- **Permissions.** `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`. No `tabs`, no `<all_urls>`, no host permissions at install.
 - **Page access** comes from `activeTab`: the toolbar click, the right-click menu, or Alt+G on that page. Optionally the founder can allow a specific site with one click (`optional_host_permissions`), and can remove it in Chrome's settings.
 - **CSP for extension pages:**
 

@@ -39,7 +39,8 @@ The right-click menu entry "Write this answer with Gee" appears on any editable 
 
 ## Manifest (production)
 
-- `permissions`: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`
+- `permissions`: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity` (Google sign-in window)
+- `key`: a public key that fixes the unpacked ID to `algiceeelbknbelopohdhihoeaijhnda`, so Google sign-in returns to `https://algiceeelbknbelopohdhihoeaijhnda.chromiumapp.org/` (in Supabase Auth's redirect allow list). The Web Store assigns its own ID: put the store's public key in `scripts/build.mjs` and allow that ID's address too
 - `optional_host_permissions`: `https://*/*`, `http://*/*` (requested per site, only when the founder presses "Allow Gee on …")
 - No `host_permissions`, no declared content scripts, no `tabs`
 - `commands._execute_action`: Alt+G
