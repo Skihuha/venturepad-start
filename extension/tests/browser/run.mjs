@@ -87,6 +87,7 @@ async function open(env, fixture) {
     ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id, page.url());
   assert.ok(tabId, `fixture tab found (${page.url()})`);
   const panel = await env.ctx.newPage();
+  await panel.setViewportSize({ width: 400, height: 900 }); // the side panel's usual width
   panel.on("response", async (r) => { if (r.status() >= 400 && process.env.GEE_DEBUG) console.error("[panel]", r.status(), r.url(), (await r.text().catch(() => "")).slice(0, 300)); });
   panel.on("console", (m) => { if (m.type() === "error" && process.env.GEE_DEBUG) console.error("[panel]", m.text()); });
   await panel.goto(`chrome-extension://${env.extId}/index.html?tab=${tabId}`);
@@ -94,6 +95,11 @@ async function open(env, fixture) {
   return { page, panel };
 }
 let lastPanel = null;
+/** GEE_SCREENSHOTS=<dir> saves the panel at key steps (for docs and review). */
+async function shot(panel, name) {
+  if (!process.env.GEE_SCREENSHOTS) return;
+  await panel.screenshot({ path: join(process.env.GEE_SCREENSHOTS, `${name}.png`), fullPage: true });
+}
 /** A test that prints what the panel showed when it fails. */
 function ptest(name, opts, fn) {
   test(name, opts, async (t) => {
@@ -158,6 +164,7 @@ ptest("an account without a Gee package sees the gate and can't run AI tools", T
   const { panel } = await open(env, F("opportunity.html"));
   await signIn(panel, NOPASS.email);
   await panel.getByText("Gee comes with a VenturePrep package").first().waitFor();
+  await shot(panel, "4-no-package-gate");
   assert.equal(await panel.getByRole("button", { name: /Check this opportunity/ }).count(), 0);
   await panel.getByRole("tab", { name: "Applications" }).click();
   await panel.getByText("My applications").waitFor(); // open routes still work
@@ -173,6 +180,7 @@ ptest("reads an opportunity page and analyses it against the Vault", T, async ()
   await panel.getByText("You look eligible").waitFor();
   await panel.getByText(/Deadline 31 Mar 2027/).waitFor();
   await panel.getByText("Tax compliance certificate").first().waitFor();
+  await shot(panel, "2-analysis");
   const after = Number(sql(`select coalesce((select used->>'gee' from public.billing_passes where user_id = ${lit(A.id)}), '0')`));
   assert.equal(after, before + 1, "exactly one Gee use");
   assert.equal(Number(sql(`select count(*) from public.gee_applications where user_id = ${lit(A.id)}`)), 1);
@@ -198,6 +206,8 @@ ptest("writes an answer, inserts it only after confirmation, never submits", T, 
   await q.getByText("Inserted. Check it on the page.").waitFor();
   assert.equal(await page.locator("#problem").inputValue(), text);
   assert.equal(await page.evaluate(() => window.submits), 0, "the form was not submitted");
+  await q.scrollIntoViewIfNeeded();
+  await shot(panel, "3-answer-inserted");
   assert.equal(Number(sql(`select count(*) from public.gee_answers where user_id = ${lit(A.id)} and inserted_at is not null`)) >= 1, true);
 });
 
@@ -309,7 +319,9 @@ ptest("instructions planted in a page are flagged and invented figures are warne
   await q.getByRole("button", { name: "Write this answer" }).click();
   await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
   await q.getByText("Check before you use it").waitFor({ timeout: 30_000 });
-  await q.getByText(/instructions aimed at Gee/).waitFor();
+  await q.getByText(/instructions aimed at AI tools/).waitFor();
+  await q.scrollIntoViewIfNeeded();
+  await shot(panel, "5-injection-warnings");
   await q.getByText(/9 million|isn't in your Vault|not in your Vault/i).first().waitFor();
 });
 
@@ -332,5 +344,6 @@ ptest("sign out ends the session on the server", { timeout: 60_000 }, async () =
   await panel.getByRole("tab", { name: "Account" }).click();
   await panel.getByRole("button", { name: "Sign out of Gee" }).click();
   await panel.getByRole("heading", { name: "Sign in with your VenturePrep account" }).waitFor();
+  await shot(panel, "1-sign-in");
   assert.equal(Number(sql(`select count(*) from public.gee_sessions where user_id = ${lit(A.id)} and revoked_at is null`)), 0);
 });

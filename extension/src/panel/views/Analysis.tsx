@@ -47,7 +47,7 @@ export function AnalysisView({ a, canPremium }: { a: A; canPremium: boolean }) {
           <span className="pill">Confidence: {a.confidence}</span>
         </div>
         {a.deadline_passed && <Notice tone="bad">The deadline on this page has passed. Check with the funder before spending time on it.</Notice>}
-        {a.page_instructions_ignored && <Notice tone="warn">This page contained instructions aimed at Gee. Gee ignored them and only read the opportunity.</Notice>}
+        {a.page_instructions_ignored && <Notice tone="warn">This page contains instructions aimed at AI tools. Gee's eligibility check and score come from its own rules and your Vault, not from the page; read the summary with care.</Notice>}
       </div>
 
       <div className="card col">

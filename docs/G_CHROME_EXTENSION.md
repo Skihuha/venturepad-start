@@ -1,0 +1,77 @@
+# Gee Chrome extension
+
+*`extension/` (Manifest V3, side panel, TypeScript + React). December 2026.*
+
+![Analysis of a funding page](images/gee/2-analysis.png) ![An answer written from the Vault and inserted](images/gee/3-answer-inserted.png)
+
+*Screenshots from the browser test suite (`GEE_SCREENSHOTS=<dir>`), local fixtures and a test account.*
+
+## What the founder sees
+
+| Screen | What happens |
+|--------|--------------|
+| Sign in | Email → 6-digit code (Supabase Auth, the same VenturePrep account). "Create a VenturePrep account" opens the website's sign-up. Gee can't create accounts. |
+| Access banner | From the server's account state: no package, package ended, package without Gee, uses spent (with a link to VenturePrep packages), or a low-uses warning. Reads and deletions still work. |
+| This page | Reads the tab when the founder opens Gee there. It says whether the page is an opportunity, an application form, both or neither; shows a passed deadline; and flags forms embedded from another site. |
+| Check this opportunity (1 use) | Eligibility (matched, not matched, couldn't check), the fit score with its breakdown and meaning, what would help, Vault conflicts, documents (in Vault, outdated, expired, unreadable, missing), whether links are accepted, and planted instructions ignored. |
+| Questions | Each question shows its limits, whether the Vault covers it, conflicts, and a free reuse of a saved answer. The founder can:<br>• write from the Vault (1 use)<br>• edit, with live character and word counts<br>• see warnings and Vault sources<br>• copy, check again, rewrite with an instruction<br>• insert after confirming<br>• save to their answers<br>"Choose a box on the page" lets them click the field they want; a changed form offers to read the questions again. |
+| Data Room | Tick Vault documents, then make the room. The share dialog has the expiry (7–90 days), an optional password and recipient, downloads off by default, and a required "I want to share these documents". Links can be turned off and views counted. |
+| Applications | Paged list (20 at a time); status, notes and delete. "I submitted this application" asks for confirmation. |
+| Account | Package and uses, Vault facts (conflicts, out of date, not verified), saved answers (delete), sign-ins on other devices (sign out), and sign out of Gee. |
+
+The right-click menu entry "Write this answer with Gee" appears on any editable field. It opens the panel straight on that question.
+
+## Files
+
+| Path | Role |
+|------|------|
+| `src/background/sw.ts` | Panel opens on the toolbar click; right-click menu; remembers the chosen field in `chrome.storage.session` for 5 minutes. |
+| `src/content/fields.ts` | Finds questions: labels (for, wrapping, aria, legend, nearby text), help text and counters, required flags, `maxlength`, select and radio options, file inputs, contenteditable editors. Skips search, password, hidden, disabled, captcha and login fields. Stable ids in an in-memory registry (the page isn't modified). |
+| `src/content/reader.ts` | Visible text with heading and list markers, sections, same-origin frames read, cross-origin frames reported, and the limits the API accepts. |
+| `src/content/insert.ts` | Native value setter plus `input` and `change` (React, Vue, Angular and plain pages); `execCommand('insertText')` for rich editors. Refuses text over `maxlength`, then reads the value back and reports reverted or mismatched values. Never submits. |
+| `src/content/index.ts` | Messages: snapshot, insert, highlight, active field, pick (overlay, Esc), watch (MutationObserver, debounced, stops after 30 minutes). |
+| `src/lib/auth.ts` | Supabase client with `chrome.storage.local` as its storage; code sign-in; local sign-out. |
+| `src/lib/api.ts` | Typed client: timeouts (15 s, 60 s for AI), cancel, request ids, `Idempotency-Key` on AI calls and sharing, one retry for reads, and sign-out on session errors. |
+| `src/lib/tabs.ts` | Active tab, unsupported pages, per-site permission request, on-demand injection. |
+| `src/panel/` | React UI (`App.tsx` shell, `views/*`), VenturePrep colours (navy `#0F1419`, green `#7ED957`), 12 px minimum text, 40 px tap targets, focus rings, `prefers-reduced-motion`. |
+| `scripts/build.mjs` | Vite (panel) + esbuild (content, worker) → `dist/`; writes the manifest; refuses secret keys; scans the output. `--test` → `dist-test/` for the browser tests. |
+| `scripts/package.mjs` | Zips `dist/` for the Web Store; refuses a test build. |
+
+## Manifest (production)
+
+- `permissions`: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`
+- `optional_host_permissions`: `https://*/*`, `http://*/*` (requested per site, only when the founder presses "Allow Gee on …")
+- No `host_permissions`, no declared content scripts, no `tabs`
+- `commands._execute_action`: Alt+G
+- CSP: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src https://bujqxjqwhrisugtipdfn.supabase.co; img-src 'self' data:; style-src 'self'`
+- `minimum_chrome_version`: 116 (side panel `open()`)
+
+The test build differs in only four places:
+
+- its name says "test build"
+- it grants `http://127.0.0.1/*` and `http://localhost/*`, so tests run without permission prompts
+- it points at the local stack
+- it accepts `?tab=<id>` so a test can open the panel as a tab for a given page
+
+## Build and run
+
+```bash
+cd extension && npm ci
+```
+
+```bash
+cd extension && npm run build        # type check + dist/
+```
+
+```bash
+cd extension && npm run package      # dist/ + gee-extension-<version>.zip
+```
+
+To try it in Chrome: chrome://extensions → Developer mode → Load unpacked → `extension/dist`.
+
+## Known limits
+
+- **A tab Gee wasn't given.** Chrome hides the tab's address. The panel then asks the founder to click Gee's icon (or press Alt+G) on that page.
+- **Forms inside a frame from another site** (some form builders) aren't read. Gee tells the founder to open the form in its own tab.
+- **Rich editors** that ignore `insertText` and rebuild their content may reject insertion. Gee then reports it and offers Copy.
+- **File uploads stay with the founder.** Browsers don't let extensions fill file inputs, and Gee doesn't try. It recommends the right Vault document instead.

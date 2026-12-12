@@ -469,7 +469,7 @@ async function generateRun(ctx: Ctx) {
   const usedIds = run.data.used_fact_ids.filter((id) => known.has(id));
   warnings.push(...checkAnswer({ answer, facts, usedFactIds: usedIds, conflicts: rt.conflicts, supportText: supportFor({ snippets: snippetText, amount: opp?.amount_text, deadline: opp?.deadline, question: b.question }) }));
   if (run.data.page_instructions_ignored || injectionSignals(`${b.help}\n${oppText}`).length) {
-    warnings.push({ type: "page_instructions_ignored", message: "The page contained instructions aimed at Gee. Gee ignored them." });
+    warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
   }
   const used = facts.filter((f) => usedIds.includes(f.id));
   await usage(ctx, { operation: "answer_generate", units: 1, status: "ok", pass_id: passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
