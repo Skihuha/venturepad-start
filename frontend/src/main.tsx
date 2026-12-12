@@ -3,6 +3,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { rerouteAuthCallback, rerouteDeepLink } from "./lib/auth-redirect";
 import { watchForNewVersion } from "./lib/app-version";
+import { installCardWanted } from "./lib/install-card";
 
 // Sign-in providers return to "/?auth=callback" (see lib/auth-redirect.ts).
 rerouteAuthCallback();
@@ -10,7 +11,12 @@ rerouteAuthCallback();
 rerouteDeepLink();
 // Long-open tabs move to a new release on their next navigation (lib/app-version.ts).
 watchForNewVersion();
-// Keep Chrome's "install app" offer for Home's "Add to home screen" card (components/layout/InstallPrompt.tsx).
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); (window as unknown as { __vpInstall?: Event }).__vpInstall = e; });
+// Keep Chrome's "install app" offer for Home's "Add to home screen" card (components/layout/InstallPrompt.tsx),
+// but only where that card can show (phones, not closed before); elsewhere Chrome keeps its own offer.
+window.addEventListener("beforeinstallprompt", (e) => {
+  if (!installCardWanted()) return;
+  e.preventDefault();
+  (window as unknown as { __vpInstall?: Event }).__vpInstall = e;
+});
 
 createRoot(document.getElementById("root")!).render(<App />);

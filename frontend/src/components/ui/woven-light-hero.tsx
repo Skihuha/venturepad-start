@@ -83,12 +83,12 @@ export const WovenCanvas = ({ className = "absolute inset-0 z-0 pointer-events-n
     const onMouse = (e: MouseEvent) => setPointer(e.clientX, e.clientY);
     const onTouch = (e: TouchEvent) => { if (e.touches.length) setPointer(e.touches[0].clientX, e.touches[0].clientY); };
 
-    const clock = new THREE.Clock();
+    let t0 = performance.now();   // seconds since start() (THREE.Clock is deprecated)
     let frame = 0;
     let running = false;
 
     const step = () => {
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - t0) / 1000;
       for (let i = 0; i < count; i++) {
         const ix = i * 3, iy = ix + 1, iz = ix + 2;
         const px = positions[ix], py = positions[iy], pz = positions[iz];
@@ -112,7 +112,7 @@ export const WovenCanvas = ({ className = "absolute inset-0 z-0 pointer-events-n
       renderer.render(scene, camera);
     };
     const loop = () => { step(); frame = requestAnimationFrame(loop); };
-    const start = () => { if (!running && !reduceMotion) { running = true; clock.start(); frame = requestAnimationFrame(loop); } };
+    const start = () => { if (!running && !reduceMotion) { running = true; t0 = performance.now(); frame = requestAnimationFrame(loop); } };
     const stop = () => { running = false; cancelAnimationFrame(frame); };
 
     let onScreen = true;
