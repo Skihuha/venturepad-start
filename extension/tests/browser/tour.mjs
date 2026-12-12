@@ -233,7 +233,7 @@ await step("frame", async () => {
 
 await step("no access", async () => {
   const { panel } = await open(env, "http://127.0.0.2:4182/opportunity.html");
-  await panel.getByText("Gee only reads a page when you ask, so it can't see this tab yet.").waitFor({ timeout: 15_000 });
+  await panel.getByText("I can't see this tab yet.").waitFor({ timeout: 15_000 });
   await shot("site-not-allowed", panel);
 });
 

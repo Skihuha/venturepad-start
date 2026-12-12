@@ -307,9 +307,21 @@ ptest("a form in a cross-origin frame is reported, not read", T, async () => {
 ptest("a site Gee hasn't been given stays unread until the founder asks", T, async () => {
   const before = Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`));
   const { panel } = await open(envA, "http://127.0.0.2:4182/opportunity.html");
-  await panel.getByText("Gee only reads a page when you ask, so it can't see this tab yet.").waitFor({ timeout: 15_000 });
+  await panel.getByText("I can't see this tab yet.").waitFor({ timeout: 15_000 });
   assert.equal(await panel.getByText("Green Harvest Grant 2027").count(), 0, "nothing from the page reached the panel");
   assert.equal(Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`)), before);
+});
+
+ptest("the toolbar icon is Gee's own click, so it grants the tab; an open panel reads it again", T, async () => {
+  // Chrome's automatic panel opening doesn't grant activeTab, so Gee handles the click itself
+  assert.equal((await envA.sw.evaluate(() => chrome.sidePanel.getPanelBehavior())).openPanelOnActionClick, false);
+  const { panel } = await open(envA, F("opportunity.html"));
+  await panel.getByText("This looks like a funding opportunity with an application form.").waitFor({ timeout: 15_000 });
+  await panel.getByRole("button", { name: "Help with the questions" }).click();
+  await panel.getByRole("heading", { name: /Questions \(\d+\)/ }).waitFor();
+  await envA.sw.evaluate(() => chrome.storage.session.set({ "gee.clicked": { tabId: null, at: Date.now() } }));
+  await panel.getByRole("heading", { name: /Questions \(\d+\)/ }).waitFor({ state: "detached", timeout: 10_000 });
+  await panel.getByText("This looks like a funding opportunity with an application form.").waitFor({ timeout: 15_000 });
 });
 
 ptest("instructions planted in a page are flagged and invented figures are warned about", T, async () => {

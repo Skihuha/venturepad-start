@@ -43,14 +43,23 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     return snap;
   });
 
-  const refreshTab = useCallback(async () => {
+  const refreshTab = useCallback(async (force = false) => {
     const t = await activeTab();
     setTab((old) => {
-      if (old?.id !== t?.id || old?.url !== t?.url) { reset(); setAccess("checking"); }
+      if (force || old?.id !== t?.id || old?.url !== t?.url) { reset(); setAccess("checking"); }
       return t;
     });
     return t;
   }, []);
+
+  // a toolbar click (or Alt+G) while the panel is open: that tab may be read now
+  useEffect(() => {
+    const onCh = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === "session" && ch["gee.clicked"]?.newValue) refreshTab(true);
+    };
+    chrome.storage.onChanged.addListener(onCh);
+    return () => chrome.storage.onChanged.removeListener(onCh);
+  }, [refreshTab]);
 
   // first open, tab switches and navigations
   useEffect(() => {
@@ -137,8 +146,8 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
   // right-click menu) or that site.
   if (!tab.url) return (
     <main>
-      <Gee>Click my icon in the toolbar (or press Alt+G) while you're on the funding page, and I'll read it with you.</Gee>
-      <Notice tone="info">Gee only reads a page when you ask, so it can't see this tab yet.</Notice>
+      <Gee>I can't see this tab yet. Click my icon in the toolbar (or press Alt+G) on the funding page, and I'll read it straight away.</Gee>
+      <Notice tone="info">Gee only reads a page when you ask. Chrome forgets that permission when the page changes, so after you move to another page, click my icon again.</Notice>
     </main>
   );
   const unsupported = unsupportedReason(tab.url);
