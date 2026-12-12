@@ -1,20 +1,30 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Sign in to VenturePrep</title></head>
-<body style="margin:0;padding:0;background:#f4f4f0;font-family:Georgia,serif;">
-<div style="display:none;max-height:0;overflow:hidden;">Sign in with one click.</div>
-<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#f4f4f0;padding:32px 16px;"><tr><td align="center">
-<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;">
-<tr><td style="background:#0A0A0A;padding:22px 32px;">
-  <span style="font-family:Arial,sans-serif;font-size:18px;font-weight:700;color:#C9A84C;letter-spacing:0.04em;">VenturePrep</span>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="color-scheme" content="light only"/><meta name="supported-color-schemes" content="light"/><title>VenturePrep</title>
+<style>@media (max-width:600px){.vp-pad{padding-left:22px!important;padding-right:22px!important}.vp-h1{font-size:26px!important}.vp-btn{display:block!important;text-align:center!important}}</style></head>
+<body style="margin:0;padding:0;background:#e9eeeb;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your sign-in code is inside. It works once, for 1 hour.&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e9eeeb;"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(15,20,25,0.08);">
+<tr><td align="center" bgcolor="#0F1419" style="background:#0F1419;padding:26px 28px 20px;">
+  <a href="https://ventureprepservices.com" style="text-decoration:none;"><img src="https://ventureprepservices.com/ventureprep-logo-dark.png" width="150" height="91" alt="VenturePrep" style="display:block;border:0;width:150px;height:auto;max-width:150px;color:#7ED957;font-family:Arial,sans-serif;font-size:24px;font-weight:700;"/></a>
 </td></tr>
-<tr><td style="padding:36px 32px;"><h2 style="margin:0 0 6px;font-size:24px;font-weight:700;color:#0A0A0A;font-family:Georgia,serif;">Your sign-in link</h2>
-<p style="margin:0 0 20px;font-size:13px;color:#C9A84C;font-family:Arial,sans-serif;font-weight:700;letter-spacing:0.05em;">— Gee, VenturePrep</p><p style="margin:0 0 24px;font-size:15px;color:#444;font-family:Arial,sans-serif;line-height:1.7;">Click below to sign in to VenturePrep as <strong>{{ .Email }}</strong>. No password needed.</p><div style="background:#fafaf8;border-left:4px solid #C9A84C;padding:14px 18px;border-radius:0 8px 8px 0;margin:0 0 24px;"><p style="margin:0;font-size:13px;color:#555;font-family:Arial,sans-serif;line-height:1.6;">For your security this link expires in 1 hour and works once.</p></div><div style="text-align:center;margin:8px 0 28px;">
-  <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#0A0A0A;color:#C9A84C;text-decoration:none;padding:14px 36px;border-radius:8px;font-size:14px;font-weight:700;font-family:Arial,sans-serif;letter-spacing:0.05em;">Sign in →</a>
-</div>
-<p style="margin:0 0 6px;font-size:12px;color:#888;font-family:Arial,sans-serif;">Button not working? Copy this link into your browser:</p>
-<p style="margin:0;font-size:12px;word-break:break-all;font-family:Arial,sans-serif;"><a href="{{ .ConfirmationURL }}" style="color:#555;">{{ .ConfirmationURL }}</a></p></td></tr>
-<tr><td style="padding:20px 32px;background:#fafaf8;font-family:Arial,sans-serif;font-size:12px;color:#888;line-height:1.6;">
-  You're receiving this because this address was used on VenturePrep. If that wasn't you, you can ignore this email — nothing will change.<br/>
-  <a href="{{ .SiteURL }}" style="color:#888;">VenturePrep</a> · Getting African founders investor-ready
+<tr><td bgcolor="#0F1419" class="vp-pad" style="background:#0F1419;padding:4px 40px 36px;"><h1 class="vp-h1" style="margin:0 0 10px;font-family:Arial,sans-serif;font-size:28px;line-height:1.2;font-weight:700;color:#ffffff;">Your sign-in code</h1>
+   <p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d2ce;">No password needed.</p></td></tr>
+<tr><td height="5" bgcolor="#7ED957" style="background:#7ED957;height:5px;line-height:5px;font-size:0;">&nbsp;</td></tr>
+<tr><td class="vp-pad" style="padding:36px 40px 32px;">
+      <p style="margin:0 0 16px;font-family:Arial,sans-serif;font-size:16px;color:#3a4340;line-height:1.65;">Type this code where you're signing in to VenturePrep or Gee for Chrome, as <strong>{{ .Email }}</strong>.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr>
+  <td align="center" style="background:#f4fbf0;border:2px solid #7ED957;border-radius:14px;padding:18px 12px;">
+    <p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4a8a2e;">Your code</p>
+    <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:0.18em;color:#0F1419;">{{ .Token }}</p>
+  </td></tr></table>
+      <p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:13px;color:#6b7470;line-height:1.6;">It expires in 1 hour and works once. Never share it: VenturePrep will never ask you for it.</p>
+      <p style="margin:26px 0 8px;font-family:Arial,sans-serif;font-size:15px;color:#3a4340;line-height:1.6;">Signing in to the website on this device? You can tap instead:</p>
+      <p style="margin:0 0 22px;"><a href="{{ .ConfirmationURL }}" class="vp-btn" style="display:inline-block;background:#7ED957;color:#0F1419;text-decoration:none;padding:15px 30px;border-radius:10px;font-size:16px;font-weight:700;font-family:Arial,sans-serif;mso-padding-alt:0;">Sign in to VenturePrep &rarr;</a></p>
+      <p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:13px;color:#6b7470;line-height:1.6;">Button not working? Copy this link into your browser:</p>
+  <p style="margin:0;font-family:Arial,sans-serif;font-size:12px;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#5b6561;">{{ .ConfirmationURL }}</a></p></td></tr>
+<tr><td class="vp-pad" bgcolor="#f5f7f6" style="background:#f5f7f6;padding:22px 40px;border-top:1px solid #e6ebe8;font-family:Arial,sans-serif;font-size:12px;color:#7a837f;line-height:1.7;">
+  You're getting this because this address was used on VenturePrep. If that wasn't you, ignore this email: nothing changes until the code or link is used.<br/>
+  <a href="https://ventureprepservices.com" style="color:#7a837f;text-decoration:underline;">ventureprepservices.com</a> &middot; Fundraising preparation for African founders
 </td></tr>
 </table></td></tr></table></body></html>
