@@ -299,9 +299,23 @@ ptest("upload fields are left to the founder; Data Room shares only after confir
 });
 
 // ── 16.8 frames, site access, page instructions ────────────────────────────
-ptest("a form in a cross-origin frame is reported, not read", T, async () => {
-  const { panel } = await open(envA, F("iframe.html"));
-  await panel.getByText(/This form is inside a frame from another site/).waitFor({ timeout: 15_000 });
+ptest("a form framed from another site is read only after the founder allows that site, then answered in the frame", T, async () => {
+  const { page, panel } = await open(envA, F("iframe.html"));
+  await panel.getByText(/The application form is inside a frame from localhost:4181/).waitFor({ timeout: 15_000 });
+  await panel.getByRole("button", { name: "Read the form from localhost:4181" }).click();
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  const q = panel.locator(".q").filter({ hasText: "Why should we fund you?" });
+  await q.waitFor({ timeout: 15_000 });
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  const box = q.getByLabel("Your answer (edit freely)");
+  await box.waitFor({ timeout: 30_000 });
+  await box.fill("Shamba Sense already has 1,200 paying farmers.");
+  await q.getByRole("button", { name: "Insert into the form" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Insert" }).click();
+  await q.getByText("Inserted.", { exact: false }).waitFor();
+  const frame = page.frames().find((f) => f.url().includes("4181/embedded.html"));
+  assert.equal(await frame.locator("#x").inputValue(), "Shamba Sense already has 1,200 paying farmers.");
 });
 
 ptest("a site Gee hasn't been given stays unread until the founder asks", T, async () => {

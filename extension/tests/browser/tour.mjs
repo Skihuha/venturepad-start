@@ -227,7 +227,7 @@ await step("dynamic form", async () => {
 
 await step("frame", async () => {
   const { panel } = await open(env, F("iframe.html"));
-  await panel.getByText(/This form is inside a frame from another site/).waitFor({ timeout: 15_000 });
+  await panel.getByText(/The application form is inside a frame from/).waitFor({ timeout: 15_000 });
   await shot("cross-site-frame", panel);
 });
 

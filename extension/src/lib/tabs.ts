@@ -54,3 +54,19 @@ export async function send<R>(t: { tabId: number; frameId?: number }, msg: Conte
   if (res && typeof res === "object" && "error" in res) throw new Error(String((res as { error: string }).error));
   return res as R;
 }
+
+// ── Forms embedded from another site (Airtable, Typeform, Google Forms…) ────
+// The page can't look inside another site's frame, and neither can Gee until the
+// founder allows that site. Once allowed, Gee reads the frame and joins its questions
+// to the page around it (the call's details usually sit outside the frame).
+
+/** Must be called from a click in the panel (a user gesture). */
+export async function requestFrameAccess(origin: string) {
+  return chrome.permissions.request({ origins: [`${origin}/*`] });
+}
+
+/** The frame on this tab that shows `origin`, once Gee may read that site. */
+export async function frameIdFor(tabId: number, origin: string): Promise<number | null> {
+  const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => location.origin }).catch(() => []);
+  return res.find((r) => r.frameId !== 0 && r.result === origin)?.frameId ?? null;
+}

@@ -2,7 +2,7 @@
 // opportunity and/or help with its questions.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import { activeTab, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
+import { activeTab, frameIdFor, requestFrameAccess, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
 import type { Analysis, DetectedQuestion, Me, PageAnalysis, Snapshot } from "../../lib/types";
 import { Busy, ErrorBox, Gee, Notice, useAction } from "../ui";
 import { AnalysisView } from "./Analysis";
@@ -32,7 +32,9 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     if (!t.id || !t.url || unsupportedReason(t.url)) return;
     let snap: Snapshot;
     try {
-      snap = await send<Snapshot>({ tabId: t.id, frameId }, { type: "gee:snapshot" });
+      snap = await send<Snapshot>({ tabId: t.id, frameId: 0 }, { type: "gee:snapshot" });
+      // a form in a frame: its questions, with the page around it for the details
+      if (frameId !== 0) snap = joinFrame(snap, await send<Snapshot>({ tabId: t.id, frameId }, { type: "gee:snapshot" }));
     } catch (e) {
       if ((e as Error).message === "no_access") { setAccess("needed"); return; }
       throw e;
@@ -99,6 +101,16 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     chrome.storage.onChanged.addListener(onCh);
     return () => chrome.storage.onChanged.removeListener(onCh);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openFrame = useAction(async (origin: string) => {
+    if (!tab?.id) return;
+    const host = (() => { try { return new URL(origin).host; } catch { return origin; } })();
+    if (!(await requestFrameAccess(origin))) throw new Error(`Gee needs your permission to read the form from ${host}.`);
+    const fid = await frameIdFor(tab.id, origin);
+    if (fid === null) throw new Error(`Gee couldn't find the ${host} form on this page. Scroll to it so it loads, then try again.`);
+    setFrame(fid); setQuestions(null); setAnalysis(null);
+    await read.run(tab, fid);
+  });
 
   const allow = useAction(async () => {
     if (!tab?.url) return;
@@ -185,7 +197,16 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             {page.info.kind === "none" && "This page doesn't look like a funding opportunity or an application form."}
           </p>
           {page.info.deadline.passed && <Notice tone="bad">The deadline on this page has passed.</Notice>}
-          {page.info.embedded_forms.map((f, i) => <Notice key={i} tone="info">{f.advice} ({f.origin})</Notice>)}
+          {page.info.embedded_forms.map((f, i) => {
+            const fhost = (() => { try { return new URL(f.origin).host; } catch { return f.origin; } })();
+            return (
+              <Notice key={i} tone="info">
+                The application form is inside a frame from {fhost}. Gee can read it there once you allow {fhost}.
+                <div><button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the form from ${fhost}`}</button></div>
+              </Notice>
+            );
+          })}
+          {openFrame.error ? <Notice tone="bad">{(openFrame.error as Error).message}</Notice> : null}
           <div className="row">
             {page.info.kind !== "none" && !analysis && (
               <button className="btn primary" disabled={!ai || analyse.busy} onClick={() => analyse.run(false)}>Check this opportunity (1 use)</button>
@@ -226,4 +247,19 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
       )}
     </main>
   );
+}
+
+/** The page plus the form in one of its frames. Questions come from the frame only,
+ *  because answers are inserted into that frame. */
+function joinFrame(top: Snapshot, inner: Snapshot): Snapshot {
+  const origin = (() => { try { return new URL(inner.url).origin; } catch { return ""; } })();
+  return {
+    ...top,
+    main_text: `${top.main_text}\n\n${inner.main_text}`.slice(0, 80_000),
+    headings: [...top.headings, ...inner.headings].slice(0, 80),
+    sections: [...top.sections, ...inner.sections].slice(0, 60),
+    fields: inner.fields.map((f) => ({ ...f, frame: f.frame ?? origin })).slice(0, 150),
+    iframes: top.iframes.map((i) => (i.origin === origin ? { ...i, readable: true } : i)),
+    links_accepted_hint: top.links_accepted_hint || inner.links_accepted_hint,
+  };
 }

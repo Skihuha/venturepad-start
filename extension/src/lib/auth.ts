@@ -68,7 +68,12 @@ export async function signInWithGoogle(): Promise<Session> {
   if (error || !data.url) throw new Error("Gee couldn't start Google sign-in. Check your connection and try again.");
   let back: string | undefined;
   try { back = await chrome.identity.launchWebAuthFlow({ url: data.url, interactive: true }); }
-  catch { throw new Error("Google sign-in was closed before it finished."); }
+  catch (e) {
+    const why = String((e as Error)?.message ?? e);
+    if (/did not approve|closed|cancel/i.test(why)) throw new Error("The Google window was closed before sign-in finished. Press Continue with Google to try again.");
+    // Chrome allows one sign-in window per extension; a stuck one blocks the next until Gee restarts
+    throw new Error(`Chrome couldn't open Google sign-in (${why.slice(0, 120)}). Close any open Google sign-in window, reload Gee in chrome://extensions, and try again, or use a code by email.`);
+  }
   const u = new URL(back ?? "");
   const params = new URLSearchParams(u.hash.slice(1));
   u.searchParams.forEach((v, k) => params.set(k, v));
