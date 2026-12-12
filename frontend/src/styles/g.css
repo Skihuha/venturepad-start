@@ -4,20 +4,36 @@
    the head and neck angle; the giraffe is never stretched. */
 
 :root {
-  /* Charcoal body, white eye, brand green for Gee's few accents. */
-  --g-body: 210 9% 19%;
-  --g-eye: 0 0% 100%;
+  /* A real giraffe's colours: golden coat, chestnut patches, cream legs, dark
+     horn tips, hooves and tail tuft. The same in light and dark themes. */
+  --g-coat: 38 72% 74%;
+  --g-cream: 40 70% 91%;
+  --g-patch-a: 24 63% 42%;
+  --g-patch-b: 21 68% 35%;
+  --g-mane: 20 62% 28%;
+  --g-face: 36 66% 70%;
+  --g-muzzle: 38 60% 86%;
+  --g-ear: 26 62% 66%;
+  --g-dark: 20 40% 15%;
+  --g-tail: 30 45% 52%;
+  --g-eye: 20 40% 9%;
   --g-ground: var(--border);
 }
-.dark {
-  /* The logo's own giraffe grey, so Gee reads as the logo's giraffe on dark screens. */
-  --g-body: 0 0% 82%;
-  --g-eye: 210 25% 8%;
-}
 
-.g-char { color: hsl(var(--g-body)); overflow: visible; }
-.g-char .g-fill { fill: currentColor; }
+.g-char { overflow: visible; }
+.g-char .g-coat { fill: hsl(var(--g-coat)); }
+.g-char .g-patch-a { fill: hsl(var(--g-patch-a)); }
+.g-char .g-patch-b { fill: hsl(var(--g-patch-b)); }
+.g-char .g-mane { fill: hsl(var(--g-mane)); }
+.g-char .g-face { fill: hsl(var(--g-face)); }
+.g-char .g-muzzle { fill: hsl(var(--g-muzzle)); }
+.g-char .g-ear { fill: hsl(var(--g-ear)); }
+.g-char .g-dark { fill: hsl(var(--g-dark)); }
+.g-char .g-tail-line { stroke: hsl(var(--g-tail)); }
 .g-char .g-eye { fill: hsl(var(--g-eye)); }
+.g-char .g-eye-glint { fill: #fff; }
+/* The far-side legs sit in shadow, which gives the body depth. */
+.g-char .g-far { filter: brightness(0.84) saturate(1.1); }
 .g-char .g-accent { fill: hsl(var(--accent)); }
 .g-char .g-accent-stroke { stroke: hsl(var(--accent)); }
 .g-char .g-ground-line { stroke: hsl(var(--g-ground)); }
@@ -38,6 +54,7 @@
   transform: translate(calc(var(--g-look-x, 0) * 0.7px), calc(var(--g-look-y, 0) * 0.4px));
 }
 .g-char .g-tail { transform-origin: 0 0; }
+.g-char .g-head-idle { transform-box: fill-box; transform-origin: 50% 88%; }
 .g-char .g-prop { opacity: 0; }
 
 /* ── Poses ── */
@@ -52,9 +69,29 @@
 .g-enter { animation: g-enter var(--g-enter-ms, 500ms) var(--g-ease, ease-out) both; }
 @keyframes g-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* ── Idle (landing only): a blink every few seconds ── */
+/* ── Idle (landing hero only): blinks, looks around, sways, swishes its tail ── */
 .g-anim-idle .g-eyes > * { transform-box: fill-box; transform-origin: 50% 50%; animation: g-blink 6s ease-in-out infinite 2s; }
+.g-anim-idle .g-head-idle { animation: g-look-around 11s var(--g-ease-io, ease-in-out) infinite 1s; }
+.g-anim-idle:not(.g-anim-walk) .g-neck { animation: g-sway 7s var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-idle:not(.g-anim-walk) .g-tail { animation: g-swish 5s var(--g-ease-io, ease-in-out) infinite 1.5s; }
 @keyframes g-blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(0.1); } }
+@keyframes g-look-around {
+  0%, 18%, 100% { transform: rotate(0deg); }
+  26%, 40% { transform: rotate(-9deg); }
+  52%, 64% { transform: rotate(7deg); }
+  74% { transform: rotate(-2deg); }
+}
+@keyframes g-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.2deg); } }
+@keyframes g-swish { 0%, 70%, 100% { transform: rotate(0deg); } 78% { transform: rotate(14deg); } 86% { transform: rotate(-8deg); } 93% { transform: rotate(6deg); } }
+
+/* ── Walking (landing hero): a giraffe paces, both legs on one side together ── */
+.g-anim-walk .g-body { animation: g-bob 0.7s var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-walk .g-neck { animation: g-neck-walk 1.4s var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-walk .g-leg-fn, .g-anim-walk .g-leg-rn { animation: g-pace 1.4s var(--g-ease-io, ease-in-out) infinite; }
+.g-anim-walk .g-leg-ff, .g-anim-walk .g-leg-rf { animation: g-pace 1.4s var(--g-ease-io, ease-in-out) infinite -0.7s; }
+.g-anim-walk .g-tail { animation: g-tail 1.4s var(--g-ease-io, ease-in-out) infinite; }
+@keyframes g-pace { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(11deg); } }
+@keyframes g-neck-walk { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 
 /* ── Running in place (loading) ── */
 .g-anim-run .g-body { animation: g-bob calc(var(--g-run-ms, 900ms) / 2) var(--g-ease-io, ease-in-out) infinite; }

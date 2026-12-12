@@ -126,22 +126,22 @@ export default function Index() {
       <header className={cn("fixed inset-x-0 top-0 z-50 transition-colors", scrolled || menu ? "bg-background/95 backdrop-blur border-b border-border/50" : "bg-transparent")}>
         <div className="max-w-6xl mx-auto h-16 px-4 md:px-6 flex items-center justify-between gap-3">
           <Link to="/" aria-label="VenturePrep home" className="flex items-center min-h-[44px]"><VenturePrepLogo size="md" /></Link>
-          <nav className="hidden md:flex items-center gap-3 text-sm font-semibold text-muted-foreground" aria-label="Sections">
+          <nav className="hidden lg:flex items-center gap-3 whitespace-nowrap text-sm font-semibold text-muted-foreground" aria-label="Sections">
             {nav.map((n) => <a key={n.href} href={n.href} className="inline-flex items-center min-h-[40px] px-2 hover:text-foreground transition-colors">{n.label}</a>)}
           </nav>
           <div className="flex items-center gap-2">
             <button type="button" onClick={toggle} aria-label={`Theme: ${THEME_LABELS[themePref]}`} className="hidden sm:flex h-10 w-10 items-center justify-center rounded-lg border border-border/60 text-muted-foreground hover:text-foreground">
               {theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <Link to="/login" className="hidden sm:inline-flex items-center min-h-[40px] px-4 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
-            <Link to="/login?signup=1" className="inline-flex items-center min-h-[40px] px-4 rounded-lg text-sm font-black text-black bg-accent hover:bg-accent/90" data-testid="nav-signup">Sign up free</Link>
-            <button type="button" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu} className="md:hidden flex h-10 w-10 items-center justify-center rounded-lg border border-border/60" data-testid="home-menu">
+            <Link to="/login" className="hidden sm:inline-flex whitespace-nowrap items-center min-h-[40px] px-4 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
+            <Link to="/login?signup=1" className="inline-flex whitespace-nowrap items-center min-h-[40px] px-4 rounded-lg text-sm font-black text-black bg-accent hover:bg-accent/90" data-testid="nav-signup">Sign up free</Link>
+            <button type="button" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu} className="lg:hidden flex h-10 w-10 items-center justify-center rounded-lg border border-border/60" data-testid="home-menu">
               {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
         {menu && (
-          <div className="md:hidden border-t border-border/50 px-4 pb-4 pt-2 grid gap-1">
+          <div className="lg:hidden border-t border-border/50 px-4 pb-4 pt-2 grid gap-1">
             {nav.map((n) => <a key={n.href} href={n.href} onClick={() => setMenu(false)} className="flex items-center min-h-[48px] px-2 font-semibold">{n.label}</a>)}
             <Link to="/login" className="flex items-center min-h-[48px] px-2 font-semibold">Log in</Link>
             <button type="button" onClick={toggle} className="flex items-center gap-2 min-h-[48px] px-2 font-semibold text-muted-foreground">

@@ -23,4 +23,4 @@ export const G_PATHS = {
 } as const;
 
 /** Eyes: one when Gee looks out towards the horizon, two when facing you. */
-export const G_EYES = { side: { cx: 22.9, cy: 35.8 }, left: { cx: 22.6, cy: 35.8 }, right: { cx: 27.4, cy: 35.8 }, r: 0.95 } as const;
+export const G_EYES = { side: { cx: 22.9, cy: 35.8 }, left: { cx: 22.6, cy: 35.8 }, right: { cx: 27.4, cy: 35.8 }, r: 1.15 } as const;

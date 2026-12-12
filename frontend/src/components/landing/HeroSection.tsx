@@ -1,10 +1,10 @@
-// ── Homepage hero: the headline and the CTA come first; Gee stands beside them ─
+// ── Homepage hero: the headline and the CTA come first; Gee walks beside them ──
 // over the original moving network background.
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTheme } from "@/lib/theme";
 import { ArrowRight, Gift, ShieldCheck } from "@/components/icons";
-import { GCharacter } from "@/components/g/GCharacter";
+import { HeroGee } from "./HeroGee";
 import { G_LANDING } from "@/content/g-copy";
 import { CTA_PRIMARY, CTA_SECONDARY } from "./landing-ui";
 
@@ -39,12 +39,10 @@ export function HeroSection() {
       )}
       <div className="relative max-w-6xl mx-auto grid md:grid-cols-[minmax(0,1fr)_auto] items-end gap-8 lg:gap-16">
         <div className="min-w-0">
-          <div className="flex items-end justify-between gap-3">
+          <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-xs font-semibold text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 text-accent shrink-0" /> {C.kicker}
             </p>
-            {/* Phones: a small, still Gee. */}
-            <GCharacter pose="standing" size="sm" className="md:hidden h-28 -mb-2" title={C.artLabel} />
           </div>
           <h1 id="hero-title" className="mt-5 text-[2.5rem] leading-[1.05] sm:text-6xl lg:text-7xl font-extrabold tracking-tight">
             {C.headline.replace(" the pitch.", "")} <span className="text-accent">the pitch.</span>
@@ -59,10 +57,8 @@ export function HeroSection() {
             <Gift className="h-4 w-4 text-accent shrink-0" /> {C.gift}
           </p>
         </div>
-        {/* Larger screens: full-body Gee looking out to the horizon. Enters once; head follows the mouse a little. */}
-        <div className="hidden md:flex justify-center pr-2 lg:pr-8">
-          <GCharacter pose="standing" size="xl" animation="enter" interactive title={C.artLabel} className="g-anim-idle" />
-        </div>
+        {/* Larger screens: Gee stands, looks around and walks a few steps. Phones: no giraffe here. */}
+        <HeroGee title={C.artLabel} />
       </div>
     </section>
   );

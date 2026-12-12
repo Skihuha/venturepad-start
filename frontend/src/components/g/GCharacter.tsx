@@ -1,25 +1,28 @@
 // ── GCharacter: Gee, drawn in any pose ─────────────────────────────────────────
-// One inline SVG (about 4 KB) built from the logo giraffe's parts (g-art.ts).
-// Poses only turn the head and neck; the running loop swings the legs. All motion
+// One inline SVG built from the logo giraffe's outline (g-art.ts) wearing a real
+// giraffe coat (g-coat.ts: patches, mane, horn tips, muzzle, hooves). Poses only
+// turn the head and neck; the walk and run loops swing the legs. All motion
 // is CSS (styles/g.css) on transform/opacity: no animation library, no React
 // state per frame. Decorative by default (aria-hidden); pass `title` when the
 // picture itself carries meaning.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { gMotionVars } from "@/config/g-motion";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { G_EYES, G_GROUND_Y, G_PATHS as P, G_VIEWBOX } from "./g-art";
+import { G_COAT as C } from "./g-coat";
 import "@/styles/g.css";
 
 export type GPose = "standing" | "thinking" | "reviewing" | "acknowledging" | "running";
 export type GSize = "xs" | "sm" | "md" | "lg" | "xl";
-export type GAnimation = "none" | "enter" | "idle" | "run";
+export type GAnimation = "none" | "enter" | "idle" | "run" | "walk";
 export type GReactionMove = "nod" | "tilt" | "look";
 
 export interface GCharacterProps {
   pose?: GPose;
   size?: GSize;
-  /** "enter": fade up once. "idle": occasional blink (landing only). "run": running loop (loading). */
+  /** "enter": fade up once. "idle": blink, neck sway, tail swish (landing hero only).
+   *  "run": running loop (loading). "walk": walking loop (landing hero, while it walks). */
   animation?: GAnimation;
   /** Head follows the cursor a little. Desktop pointer only; off for touch and reduced motion. */
   interactive?: boolean;
@@ -53,7 +56,8 @@ export function GCharacter({
   const systemReduced = useReducedMotion();
   const still = reducedMotion ?? systemReduced;
   const running = (pose === "running" || animation === "run") && !still;
-  const loops = running || (animation === "idle" && !still);
+  const walking = animation === "walk" && !still && !running;
+  const loops = running || walking || (animation === "idle" && !still);
   const [offscreen, setOffscreen] = useState(false);
 
   // Pause looping animations when off screen.
@@ -91,6 +95,7 @@ export function GCharacter({
     };
   }, [interactive, still]);
 
+  const uid = `g${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const shownPose: GPose = pose === "running" && still ? "standing" : pose;
   const facing = shownPose === "acknowledging";
 
@@ -108,6 +113,7 @@ export function GCharacter({
         SIZE[size],
         `g-pose-${shownPose}`,
         running && "g-anim-run",
+        walking && "g-anim-walk g-anim-idle",
         animation === "idle" && "g-anim-idle",
         animation === "enter" && "g-enter",
         reaction && !still && `g-react-${reaction}`,
@@ -131,32 +137,24 @@ export function GCharacter({
           )}
         </g>
       )}
+      <GDefs id={uid} />
       <g className="g-body">
         <g className="g-part g-tail">
-          <path d={P.tail} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" />
-          <path d={P.tuft} className="g-fill" />
+          <path d={P.tail} fill="none" className="g-tail-line" strokeWidth={1.3} strokeLinecap="round" />
+          <path d={P.tuft} className="g-dark" />
         </g>
-        <path d={P.legRF} className="g-part g-leg g-leg-rf g-fill" />
-        <path d={P.legFF} className="g-part g-leg g-leg-ff g-fill" />
-        <path d={P.torso} className="g-fill" />
+        <GLeg k="legRF" cls="g-leg-rf g-far" uid={uid} />
+        <GLeg k="legFF" cls="g-leg-ff g-far" uid={uid} />
+        <path d={P.torso} className="g-coat" />
+        <Patches d={C.torso} />
         <g className="g-part g-neck">
-          <path d={P.neck} className="g-fill" />
+          <GNeck />
           <g className="g-part g-head">
-            <path d={P.head} className="g-fill" />
-            <g className="g-eyes">
-              {facing ? (
-                <>
-                  <circle className="g-eye" cx={G_EYES.left.cx} cy={G_EYES.left.cy} r={G_EYES.r} />
-                  <circle className="g-eye" cx={G_EYES.right.cx} cy={G_EYES.right.cy} r={G_EYES.r} />
-                </>
-              ) : (
-                <circle className="g-eye" cx={G_EYES.side.cx} cy={G_EYES.side.cy} r={G_EYES.r} />
-              )}
-            </g>
+            <GHead facing={facing} />
           </g>
         </g>
-        <path d={P.legRN} className="g-part g-leg g-leg-rn g-fill" />
-        <path d={P.legFN} className="g-part g-leg g-leg-fn g-fill" />
+        <GLeg k="legRN" cls="g-leg-rn" uid={uid} />
+        <GLeg k="legFN" cls="g-leg-fn" uid={uid} />
       </g>
       {/* Props: shown by pose (CSS), kept minimal. */}
       <g className="g-part g-prop g-prop-think" aria-hidden>
@@ -171,5 +169,77 @@ export function GCharacter({
         <line x1={6} x2={12} y1={56.5} y2={56.5} stroke="currentColor" strokeWidth={0.8} strokeLinecap="round" />
       </g>
     </svg>
+  );
+}
+
+// ── The parts, shared with GAvatar ──────────────────────────────────────────
+
+function Patches({ d }: { d: readonly [string, string] }) {
+  return (
+    <>
+      <path d={d[0]} className="g-patch-a" />
+      <path d={d[1]} className="g-patch-b" />
+    </>
+  );
+}
+
+/** Gradients need ids unique to each drawing on the page. */
+function GDefs({ id }: { id: string }) {
+  return (
+    <defs>
+      {/* Legs fade from the coat to cream towards the hooves, like a real giraffe's. */}
+      <linearGradient id={`${id}-leg`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0.45" style={{ stopColor: "hsl(var(--g-coat))" }} />
+        <stop offset="0.86" style={{ stopColor: "hsl(var(--g-cream))" }} />
+      </linearGradient>
+    </defs>
+  );
+}
+
+function GLeg({ k, cls, uid }: { k: "legFN" | "legFF" | "legRN" | "legRF"; cls: string; uid: string }) {
+  return (
+    <g className={`g-part g-leg ${cls}`}>
+      {/* The full outline sets the pivot (fill-box); only the trimmed base is painted. */}
+      <path d={P[k]} fill="none" />
+      <path d={C[`${k}Base`]} style={{ fill: `url(#${uid}-leg)` }} />
+      <Patches d={C[k]} />
+      <path d={C[`${k}Hoof`]} className="g-dark" />
+    </g>
+  );
+}
+
+export function GNeck() {
+  return (
+    <>
+      <path d={P.neck} fill="none" />
+      <path d={C.neckBase} className="g-coat" />
+      <Patches d={C.neck} />
+      <path d={C.mane} className="g-mane" />
+    </>
+  );
+}
+
+/** Head with its face details. Inner group gives the idle head movement its own pivot. */
+export function GHead({ facing }: { facing: boolean }) {
+  const eye = (cx: number, cy: number) => (
+    <g key={cx}>
+      <circle className="g-eye" cx={cx} cy={cy} r={G_EYES.r} />
+      <circle className="g-eye-glint" cx={cx + 0.36} cy={cy - 0.36} r={0.34} />
+    </g>
+  );
+  return (
+    <g className="g-head-idle">
+      <path d={P.head} className="g-face" />
+      <path d={C.ears} className="g-ear" />
+      <path d={C.headSpots} className="g-patch-a" />
+      <path d={C.muzzle} className="g-muzzle" />
+      <path d={C.nostrils} className="g-dark" />
+      <path d={C.horns} className="g-dark" />
+      <g className="g-eyes">
+        {facing
+          ? <>{eye(G_EYES.left.cx, G_EYES.left.cy)}{eye(G_EYES.right.cx, G_EYES.right.cy)}</>
+          : eye(G_EYES.side.cx, G_EYES.side.cy)}
+      </g>
+    </g>
   );
 }
