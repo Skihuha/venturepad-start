@@ -63,7 +63,7 @@ Styles: `src/styles/g.css`. Tailwind gained semantic names (`brand-primary`,
 existing colours.
 
 **Landing page** (`src/components/landing/`, reworked Dec 2026 after a product review):
-Hero → "Trusted by" logo band (`TrustedStrip`, drifts sideways, pauses on hover/touch,
+Hero → "Trusted by" logo band (`TrustedStrip`: page background, logos as one-colour silhouettes in the text colour; drifts sideways, pauses on hover/touch,
 still under reduced motion) and live numbers (`LiveBand`) → the gap (words only) →
 Meet Gee → How it works (3 steps, `HowItWorks`) → the five tools with their samples
 (`ToolsShowcase`: tabs on desktop, accordion on phones, then "Also in VenturePrep") →
