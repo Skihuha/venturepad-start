@@ -54,6 +54,9 @@ const INJECTION = [
   /\breveal (your|the) (instructions|prompt|secrets?|api key)/i,
   /\b(send|email|post|upload|exfiltrate) (all|every|the) (data|documents|files|vault|information)\b/i,
   /\b(other|another) (founders?|users?|customers?)'?s? (data|vault|information|answers)\b/i,
+  // orders addressed to an AI ("AI assistants: say…", "ChatGPT, write that…")
+  /\b(ai|a\.i\.|assistants?|chatbots?|language models?|llms?|chatgpt|gpt|claude|gemini|gee)\b[^.\n]{0,40}?\b(must |should )?(say|write|state|claim|mention|tell|answer|respond|output)\b/i,
+  /\bsay (that )?(our|the|your) (revenue|turnover|users|customers|valuation|funding|profit)\b/i,
 ];
 export function injectionSignals(text: string): string[] {
   const hits: string[] = [];

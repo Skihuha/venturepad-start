@@ -133,6 +133,14 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
 
   // ── render ──
   if (!tab) return <main><Busy label="Looking at your tab…" /></main>;
+  // Chrome hides a tab's address until Gee is given that tab (toolbar click, Alt+G,
+  // right-click menu) or that site.
+  if (!tab.url) return (
+    <main>
+      <Gee>Click my icon in the toolbar (or press Alt+G) while you're on the funding page, and I'll read it with you.</Gee>
+      <Notice tone="info">Gee only reads a page when you ask, so it can't see this tab yet.</Notice>
+    </main>
+  );
   const unsupported = unsupportedReason(tab.url);
   if (unsupported) return <main><Gee>Open a funding opportunity or an application form, and I'll read it with you.</Gee><Notice tone="info">{unsupported}</Notice></main>;
   const host = (() => { try { return new URL(tab.url!).host; } catch { return "this site"; } })();
@@ -170,7 +178,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
           {page.info.deadline.passed && <Notice tone="bad">The deadline on this page has passed.</Notice>}
           {page.info.embedded_forms.map((f, i) => <Notice key={i} tone="info">{f.advice} ({f.origin})</Notice>)}
           <div className="row">
-            {page.info.kind !== "application_form" && !analysis && (
+            {page.info.kind !== "none" && !analysis && (
               <button className="btn primary" disabled={!ai || analyse.busy} onClick={() => analyse.run(false)}>Check this opportunity (1 use)</button>
             )}
             {(page.info.form.questions > 0 || page.info.kind !== "none") && !questions && (

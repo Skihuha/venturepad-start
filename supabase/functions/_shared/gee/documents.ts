@@ -36,7 +36,9 @@ export function requirementsFromText(text: string): Array<{ type: string; label:
     if (!/\b(attach|upload|submit|provide|include|required|requirements?|documents?|copy of|copies of|must (have|include|provide)|please send|supporting|optional|needed|necessary|accepted)\b/.test(l)) continue;
     for (const d of DOC_TYPES) {
       if (d.words.test(l) && !out.has(d.id)) {
-        out.set(d.id, { type: d.id, label: d.label, evidence: s.trim().slice(0, 300), mandatory: /\b(must|required|mandatory|compulsory)\b/.test(l) && !/\b(optional|if available|where available)\b/.test(l) });
+        out.set(d.id, { type: d.id, label: d.label, evidence: s.trim().slice(0, 300),
+          // a document the page asks for is required unless the page softens it
+          mandatory: !/\b(optional|if available|where available|if you have|if applicable|encouraged|nice to have|may (also )?(upload|attach|include|provide))\b/.test(l) });
       }
     }
   }

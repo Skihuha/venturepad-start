@@ -82,9 +82,18 @@ const manifest = {
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2));
 
-// sanity: no secret-looking strings in the output
+// sanity: no secret values in the output (key values, not words in library comments)
+const leaks = (s) => {
+  const found = [];
+  if (/sb_secret_[A-Za-z0-9_-]{10,}/.test(s)) found.push("sb_secret key");
+  for (const jwt of s.match(/eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/g) ?? []) {
+    try { const role = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString()).role; if (role && role !== "anon") found.push(`${role} JWT`); } catch { /* not a JWT */ }
+  }
+  if (/\bgsk_[A-Za-z0-9]{20,}|\bsk_(live|test)_[A-Za-z0-9]{10,}/.test(s)) found.push("API secret");
+  return found;
+};
 const bad = [];
-const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|html|json)$/.test(f)) { const s = readFileSync(p, "utf8"); if (/service_role|sb_secret_|GROQ_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PAYSTACK_SECRET/.test(s)) bad.push(p); } } };
+const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|html|json|css)$/.test(f)) { const l = leaks(readFileSync(p, "utf8")); if (l.length) bad.push(`${p}: ${l.join(", ")}`); } } };
 walk(out);
-if (bad.length) throw new Error(`Secret-looking text in the build: ${bad.join(", ")}`);
+if (bad.length) throw new Error(`Secret in the build: ${bad.join("; ")}`);
 console.log(`Gee ${pkg.version} built into ${out} (${test ? "test" : "production"}; API ${api})`);

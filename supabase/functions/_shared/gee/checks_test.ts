@@ -56,6 +56,8 @@ Deno.test("requirements are read from the page, with mandatory flags", () => {
   assert(types.includes("tax_compliance"));
   assertEquals(r.find((x) => x.type === "certificate_of_incorporation")?.mandatory, true);
   assertEquals(r.find((x) => x.type === "tax_compliance")?.mandatory, false);
+  assertEquals(r.find((x) => x.type === "pitch_deck")?.mandatory, true, "'Please upload' asks for it");
+  assertEquals(requirementsFromText("You may also attach a pitch deck.")[0]?.mandatory, false);
 });
 
 Deno.test("available, missing, expired, outdated, unreadable and wrong-type documents", () => {

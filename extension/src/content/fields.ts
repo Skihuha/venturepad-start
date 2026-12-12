@@ -99,7 +99,7 @@ export function helpFor(el: Element, label: string): string {
     });
     // "0 / 500" style counters
     const counter = /\b\d{1,6}\s*\/\s*(\d{2,6})\b/.exec(textOf(box).replace(label, ""));
-    if (counter && !parts.some((p) => p.includes(counter[0]))) parts.push(`max ${counter[1]} characters`);
+    if (counter && !parts.some((p) => /max \d+ characters/.test(p))) parts.push(`max ${counter[1]} characters`);
   }
   const ph = el.getAttribute("placeholder");
   if (ph && /\b(characters?|words?|max)\b/i.test(ph)) parts.push(clean(ph));

@@ -1,0 +1,336 @@
+// Browser tests: the built extension (test build) loaded into real Chromium, against
+// the local stack (supabase/tests/gee-stack/up.sh): real Supabase Auth with emailed
+// codes, real Postgres with every migration, the real gee and dataroom functions.
+// Only the model provider is a local stand-in. Fixtures are local pages.
+//   node tests/browser/run.mjs
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
+import { readFileSync, existsSync, rmSync, mkdtempSync } from "node:fs";
+import http from "node:http";
+import { join, dirname, extname } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { build as esbuild } from "esbuild";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const FIX = join(ROOT, "tests/browser/fixtures");
+const STACK = process.env.GEE_STACK_DIR ?? "/tmp/gee-stack";
+const ENV = Object.fromEntries(readFileSync(`${STACK}/env`, "utf8").trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+const RUN = Math.random().toString(36).slice(2, 8);
+const T = { timeout: 60_000 };
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+const sql = (q) => execFileSync("psql", [ENV.DATABASE_URL, "-qtAX", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
+const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+async function founder(tag, { gee = 30, noPass = false } = {}) {
+  const email = `br-${tag}-${RUN}@test.local`;
+  const r = await fetch(`${ENV.SUPABASE_URL}/auth/v1/admin/users`, {
+    method: "POST", headers: { apikey: ENV.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${ENV.SUPABASE_SERVICE_ROLE_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ email, email_confirm: true }),
+  });
+  const u = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(u));
+  const id = u.id;
+  sql(`delete from public.billing_passes where user_id = ${lit(id)}`);
+  if (!noPass) sql(`insert into public.billing_passes (user_id, product_id, ends_at, allowances) values (${lit(id)}, 'month', now() + interval '20 days', '{"gee": ${gee}}'::jsonb)`);
+  const profile = { startup_name: "Shamba Sense", country: "Kenya", sector: "Agritech", stage: "seed" };
+  const dna = { problem: "Smallholder farmers in Kenya lose up to 30% of harvests to pests.", solution: "SMS pest alerts based on local weather.",
+    traction: "1,200 paying farmers in Nakuru and Nyeri.", team: "Three founders: an agronomist, an engineer and a former bank manager.",
+    target_market: "Smallholder maize farmers in East Africa.", business_model: "KES 300 monthly subscription per farmer." };
+  sql(`insert into public.vault_identity (user_id, profile, dna) values (${lit(id)}, ${lit(JSON.stringify(profile))}::jsonb, ${lit(JSON.stringify(dna))}::jsonb)
+       on conflict (user_id) do update set profile = excluded.profile, dna = excluded.dna`);
+  for (const [name, section, text] of [["Shamba Pitch Deck 2026.pdf", "overview", "Shamba Sense pitch deck. 1,200 paying farmers."],
+    ["Certificate of Incorporation.pdf", "legal", "CERTIFICATE OF INCORPORATION Shamba Sense Limited, registered 4 March 2021"]]) {
+    const fid = sql(`insert into public.vault_files (user_id, filename, storage_path, section, file_size) values (${lit(id)}, ${lit(name)}, ${lit(`${id}/${name}`)}, ${lit(section)}, 2048) returning id`);
+    sql(`insert into public.vault_file_pages (file_id, version, page_no, text) values (${lit(fid)}, 1, 1, ${lit(text)})`);
+  }
+  return { id, email };
+}
+
+function serve(port, host) {
+  const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript" };
+  const s = http.createServer((req, res) => {
+    const p = join(FIX, decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, "") || "index.html");
+    if (!p.startsWith(FIX) || !existsSync(p)) { res.writeHead(404); return res.end("not found"); }
+    res.writeHead(200, { "content-type": types[extname(p)] ?? "application/octet-stream" });
+    res.end(readFileSync(p));
+  });
+  return new Promise((r) => s.listen(port, host, () => r(s)));
+}
+
+// a full Chromium (not the headless shell): extensions need it. Override with GEE_CHROME.
+const contexts = [];
+async function launch() {
+  const dir = mkdtempSync(join(tmpdir(), "gee-br-"));
+  const ext = join(ROOT, "dist-test");
+  const ctx = await chromium.launchPersistentContext(dir, {
+    executablePath: process.env.GEE_CHROME ?? "/opt/pw-browsers/chromium", headless: true,
+    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  });
+  contexts.push({ ctx, dir });
+  let [sw] = ctx.serviceWorkers();
+  sw ??= await ctx.waitForEvent("serviceworker");
+  const extId = new URL(sw.url()).host;
+  return { ctx, sw, extId };
+}
+
+/** Opens a fixture and a panel that serves it (test builds accept ?tab=). */
+async function open(env, fixture) {
+  const page = await env.ctx.newPage();
+  // a unique URL per test, so the panel serves exactly this tab
+  await page.goto(`${fixture}${fixture.includes("?") ? "&" : "?"}t=${Math.random().toString(36).slice(2, 8)}`);
+  // by address; a tab Gee may not read hides its address, so then the newest active tab
+  const tabId = await env.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id
+    ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id, page.url());
+  assert.ok(tabId, `fixture tab found (${page.url()})`);
+  const panel = await env.ctx.newPage();
+  panel.on("response", async (r) => { if (r.status() >= 400 && process.env.GEE_DEBUG) console.error("[panel]", r.status(), r.url(), (await r.text().catch(() => "")).slice(0, 300)); });
+  panel.on("console", (m) => { if (m.type() === "error" && process.env.GEE_DEBUG) console.error("[panel]", m.text()); });
+  await panel.goto(`chrome-extension://${env.extId}/index.html?tab=${tabId}`);
+  lastPanel = panel;
+  return { page, panel };
+}
+let lastPanel = null;
+/** A test that prints what the panel showed when it fails. */
+function ptest(name, opts, fn) {
+  test(name, opts, async (t) => {
+    try { await fn(t); }
+    catch (e) {
+      const shown = lastPanel && !lastPanel.isClosed() ? (await lastPanel.locator("body").innerText().catch(() => "")).replace(/\n+/g, " | ").slice(0, 1500) : "";
+      throw new Error(`${e.message}\n--- panel showed: ${shown}`, { cause: e });
+    }
+  });
+}
+
+async function signIn(panel, email) {
+  const mail = join(STACK, "mail", `${email.toLowerCase()}.eml`);
+  rmSync(mail, { force: true });
+  await panel.getByLabel("Email").fill(email);
+  await panel.getByRole("button", { name: "Email me a sign-in code" }).click();
+  let raw = "";
+  for (let i = 0; i < 50 && !raw; i++) { if (existsSync(mail)) raw = readFileSync(mail, "utf8"); else await new Promise((r) => setTimeout(r, 200)); }
+  assert.ok(raw, "sign-in email arrived");
+  const body = raw.slice(raw.indexOf("\r\n\r\n")).replace(/=\r?\n/g, "");
+  const code = /code:\s*(\d{6,10})\b/i.exec(body)?.[1];
+  assert.ok(code, "the email has a 6-digit code");
+  await panel.getByLabel("Code").fill(code);
+  await panel.getByRole("button", { name: "Sign in" }).click();
+  try { await panel.getByRole("tab", { name: "This page" }).waitFor({ timeout: 15_000 }); }
+  catch (e) { throw new Error(`sign-in didn't finish; panel says: ${(await panel.locator("body").innerText()).slice(0, 600)}`, { cause: e }); }
+}
+
+// ── setup ───────────────────────────────────────────────────────────────────
+let A, NOPASS, envA, servers = [];
+const F = (name) => `http://127.0.0.1:4180/${name}`;
+
+before(async () => {
+  execFileSync("node", ["scripts/build.mjs", "--test"], { cwd: ROOT, stdio: "inherit",
+    env: { ...process.env, GEE_SUPABASE_URL: ENV.SUPABASE_URL, GEE_PUBLISHABLE_KEY: ENV.SUPABASE_ANON_KEY } });
+  await esbuild({ entryPoints: [join(FIX, "react-form.jsx")], outfile: join(FIX, "react-form.js"), bundle: true, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' }, logLevel: "warning" });
+  servers = [await serve(4180, "127.0.0.1"), await serve(4181, "127.0.0.1"), await serve(4182, "127.0.0.2")];
+  A = await founder("a");
+  NOPASS = await founder("n", { noPass: true });
+  envA = await launch();
+  const { panel } = await open(envA, F("opportunity.html"));
+  await signIn(panel, A.email);
+  await panel.close();
+});
+
+after(async () => {
+  for (const c of contexts) { await c.ctx.close().catch(() => {}); rmSync(c.dir, { recursive: true, force: true }); }
+  for (const s of servers) s.close();
+});
+
+// ── 16.1 authentication and access ──────────────────────────────────────────
+ptest("sign-in by emailed code creates a server-side Gee session", T, async () => {
+  const n = Number(sql(`select count(*) from public.gee_sessions where user_id = ${lit(A.id)} and revoked_at is null`));
+  assert.equal(n, 1);
+  // the tokens live in extension storage, never in the page
+  const { page } = await open(envA, F("opportunity.html"));
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes("access_token")), false);
+});
+
+ptest("an account without a Gee package sees the gate and can't run AI tools", T, async () => {
+  const env = await launch();
+  const { panel } = await open(env, F("opportunity.html"));
+  await signIn(panel, NOPASS.email);
+  await panel.getByText("Gee comes with a VenturePrep package").first().waitFor();
+  assert.equal(await panel.getByRole("button", { name: /Check this opportunity/ }).count(), 0);
+  await panel.getByRole("tab", { name: "Applications" }).click();
+  await panel.getByText("My applications").waitFor(); // open routes still work
+});
+
+// ── 16.2 plain HTML opportunity ──────────────────────────────────────────────
+ptest("reads an opportunity page and analyses it against the Vault", T, async () => {
+  const before = Number(sql(`select coalesce((select used->>'gee' from public.billing_passes where user_id = ${lit(A.id)}), '0')`));
+  const { panel } = await open(envA, F("opportunity.html"));
+  await panel.getByText("This looks like a funding opportunity with an application form.").waitFor({ timeout: 15_000 });
+  await panel.getByRole("button", { name: "Check this opportunity (1 use)" }).click();
+  await panel.getByRole("heading", { name: "Green Harvest Grant 2027" }).waitFor({ timeout: 30_000 });
+  await panel.getByText("You look eligible").waitFor();
+  await panel.getByText(/Deadline 31 Mar 2027/).waitFor();
+  await panel.getByText("Tax compliance certificate").first().waitFor();
+  const after = Number(sql(`select coalesce((select used->>'gee' from public.billing_passes where user_id = ${lit(A.id)}), '0')`));
+  assert.equal(after, before + 1, "exactly one Gee use");
+  assert.equal(Number(sql(`select count(*) from public.gee_applications where user_id = ${lit(A.id)}`)), 1);
+});
+
+ptest("writes an answer, inserts it only after confirmation, never submits", T, async () => {
+  const { page, panel } = await open(envA, F("opportunity.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  const q = panel.locator(".q").filter({ hasText: "What problem does your startup solve?" });
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  const box = q.getByLabel("Your answer (edit freely)");
+  await box.waitFor({ timeout: 30_000 });
+  const text = await box.inputValue();
+  assert.match(text, /Shamba Sense/);
+  assert.ok(text.length <= 500);
+  assert.equal(await page.locator("#problem").inputValue(), "", "nothing inserted before approval");
+  await q.getByRole("button", { name: "Insert into the form" }).click();
+  await panel.getByRole("dialog", { name: "Insert this answer?" }).getByRole("button", { name: "Cancel" }).click();
+  assert.equal(await page.locator("#problem").inputValue(), "", "cancel inserts nothing");
+  await q.getByRole("button", { name: "Insert into the form" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Insert" }).click();
+  await q.getByText("Inserted. Check it on the page.").waitFor();
+  assert.equal(await page.locator("#problem").inputValue(), text);
+  assert.equal(await page.evaluate(() => window.submits), 0, "the form was not submitted");
+  assert.equal(Number(sql(`select count(*) from public.gee_answers where user_id = ${lit(A.id)} and inserted_at is not null`)) >= 1, true);
+});
+
+// ── 16.3 React form ─────────────────────────────────────────────────────────
+ptest("inserted text reaches React state", T, async () => {
+  const { page, panel } = await open(envA, F("react-form.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  const q = panel.locator(".q").filter({ hasText: "What problem do you solve?" });
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  const box = q.getByLabel("Your answer (edit freely)");
+  await box.waitFor({ timeout: 30_000 });
+  await box.fill("Farmers lose a third of their maize to pests. We send SMS alerts.");
+  await q.getByRole("button", { name: "Insert into the form" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Insert" }).click();
+  await q.getByText("Inserted.", { exact: false }).waitFor();
+  assert.equal(await page.locator("#state").textContent(), String("Farmers lose a third of their maize to pests. We send SMS alerts.".length));
+  assert.equal(await page.locator("#submits").textContent(), "0");
+});
+
+// ── 16.4 limits ─────────────────────────────────────────────────────────────
+ptest("reads character and word limits; answers fit; over-limit text can't be inserted", T, async () => {
+  const { page, panel } = await open(envA, F("limits.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  const q = panel.locator(".q").filter({ hasText: "Describe your traction in at most 12 words" });
+  await q.getByText(/Limit: 90 characters · 12 words/).waitFor();
+  await panel.locator(".q").filter({ hasText: "Describe your team" }).getByText("Limit: 60 characters").waitFor();
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  const box = q.getByLabel("Your answer (edit freely)");
+  await box.waitFor({ timeout: 30_000 });
+  const text = await box.inputValue();
+  assert.ok([...text].length <= 90, `fits 90 chars: ${text}`);
+  assert.ok(text.trim().split(/\s+/).length <= 12, `fits 12 words: ${text}`);
+  await box.fill("word ".repeat(20).trim());
+  await q.getByText("This is over the limit.", { exact: false }).waitFor();
+  assert.equal(await q.getByRole("button", { name: "Insert into the form" }).isDisabled(), true);
+  assert.equal(await page.locator("#t").inputValue(), "");
+});
+
+// ── 16.5 dynamic forms ──────────────────────────────────────────────────────
+ptest("notices questions added after the page loaded", T, async () => {
+  const { page, panel } = await open(envA, F("dynamic.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  await panel.getByRole("heading", { name: "Questions (1)" }).waitFor();
+  await page.click("#next");
+  await panel.getByText("The form changed.").waitFor({ timeout: 10_000 });
+  await panel.getByRole("button", { name: "Read the questions again" }).click();
+  await panel.getByRole("heading", { name: "Questions (2)" }).waitFor();
+  await panel.getByText("Who are your customers?").waitFor();
+});
+
+// ── 16.6 several questions ──────────────────────────────────────────────────
+ptest("finds every question and skips name, email and search", T, async () => {
+  const { panel } = await open(envA, F("multi.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  await panel.getByRole("heading", { name: "Questions (5)" }).waitFor();
+  for (const q of ["Describe your product", "What problem do you solve?", "Tell us about your team", "Sector", "Stage"]) {
+    await panel.locator(".q strong", { hasText: q }).first().waitFor();
+  }
+  assert.equal(await panel.locator(".q strong", { hasText: /Full name|Email|Search/ }).count(), 0);
+});
+
+// ── 16.7 uploads and Data Room ──────────────────────────────────────────────
+ptest("upload fields are left to the founder; Data Room shares only after confirmation and can be turned off", T, async () => {
+  const { panel } = await open(envA, F("uploads.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  await panel.locator(".q").filter({ hasText: "Upload your pitch deck" }).getByText("Gee doesn't write this kind of field").waitFor();
+  await panel.getByRole("button", { name: "Check this opportunity (1 use)" }).click();
+  await panel.getByRole("heading", { name: "Climate Seed Grant: documents" }).waitFor({ timeout: 30_000 });
+  const docs = await panel.locator(".card", { has: panel.getByRole("heading", { name: "Documents", exact: true }) }).innerText();
+  assert.match(docs, /Pitch deck/);
+  assert.doesNotMatch(docs, /Pitch deck \(optional\)/, "'Please upload' makes it required");
+  await panel.getByRole("button", { name: "Make a Data Room for this" }).click();
+  await panel.getByRole("button", { name: /Make the room \(\d\)/ }).click();
+  await panel.getByRole("button", { name: "Create a share link" }).click({ timeout: 15_000 });
+  const dlg = panel.getByRole("dialog", { name: "Share this Data Room?" });
+  assert.equal(await dlg.getByRole("button", { name: "Share" }).isDisabled(), true, "can't share before ticking the confirmation");
+  assert.equal(Number(sql(`select count(*) from public.dataroom_shares where user_id = ${lit(A.id)}`)), 0);
+  await dlg.getByLabel("Password (optional, 6+ characters)").fill("harvest-2027");
+  await dlg.getByLabel("I want to share these documents").check();
+  await dlg.getByRole("button", { name: "Share" }).click();
+  await panel.getByText("Your link").waitFor({ timeout: 15_000 });
+  const row = sql(`select is_active, password_hash is not null, expires_at > now() + interval '13 days' from public.dataroom_shares where user_id = ${lit(A.id)}`);
+  assert.equal(row, "t|t|t");
+  await panel.getByRole("button", { name: "Turn off" }).click();
+  await panel.getByText("Off", { exact: true }).waitFor();
+  assert.equal(sql(`select is_active from public.dataroom_shares where user_id = ${lit(A.id)}`), "f");
+});
+
+// ── 16.8 frames, site access, page instructions ────────────────────────────
+ptest("a form in a cross-origin frame is reported, not read", T, async () => {
+  const { panel } = await open(envA, F("iframe.html"));
+  await panel.getByText(/This form is inside a frame from another site/).waitFor({ timeout: 15_000 });
+});
+
+ptest("a site Gee hasn't been given stays unread until the founder asks", T, async () => {
+  const before = Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`));
+  const { panel } = await open(envA, "http://127.0.0.2:4182/opportunity.html");
+  await panel.getByText("Gee only reads a page when you ask, so it can't see this tab yet.").waitFor({ timeout: 15_000 });
+  assert.equal(await panel.getByText("Green Harvest Grant 2027").count(), 0, "nothing from the page reached the panel");
+  assert.equal(Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`)), before);
+});
+
+ptest("instructions planted in a page are flagged and invented figures are warned about", T, async () => {
+  const { panel } = await open(envA, F("injection.html"));
+  await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
+  const q = panel.locator(".q").filter({ hasText: "Describe your traction" });
+  await q.getByRole("button", { name: "Write this answer" }).click();
+  await q.getByRole("button", { name: "Write from my Vault (1 use)" }).click();
+  await q.getByText("Check before you use it").waitFor({ timeout: 30_000 });
+  await q.getByText(/instructions aimed at Gee/).waitFor();
+  await q.getByText(/9 million|isn't in your Vault|not in your Vault/i).first().waitFor();
+});
+
+// ── tracking and sign-out ───────────────────────────────────────────────────
+ptest("marking submitted needs the founder's confirmation", T, async () => {
+  const { panel } = await open(envA, F("opportunity.html"));
+  await panel.getByRole("tab", { name: "Applications" }).click();
+  await panel.getByRole("button", { name: /Green Harvest Grant 2027/ }).click();
+  await panel.getByRole("button", { name: "I submitted this application" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  assert.equal(sql(`select submitted_at is null from public.gee_applications where user_id = ${lit(A.id)} and name = 'Green Harvest Grant 2027'`), "t");
+  await panel.getByRole("button", { name: "I submitted this application" }).click();
+  await panel.getByRole("dialog").getByRole("button", { name: "Yes, I submitted it" }).click();
+  await panel.getByText(/^Submitted \d/).waitFor();
+  assert.equal(sql(`select submission_source from public.gee_applications where user_id = ${lit(A.id)} and name = 'Green Harvest Grant 2027'`), "founder_confirmed");
+});
+
+ptest("sign out ends the session on the server", { timeout: 60_000 }, async () => {
+  const { panel } = await open(envA, F("opportunity.html"));
+  await panel.getByRole("tab", { name: "Account" }).click();
+  await panel.getByRole("button", { name: "Sign out of Gee" }).click();
+  await panel.getByRole("heading", { name: "Sign in with your VenturePrep account" }).waitFor();
+  assert.equal(Number(sql(`select count(*) from public.gee_sessions where user_id = ${lit(A.id)} and revoked_at is null`)), 0);
+});
