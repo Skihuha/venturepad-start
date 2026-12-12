@@ -11,6 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
 STACK="${GEE_STACK_DIR:-/tmp/gee-stack}"
 PGBIN="${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
+LOCAL_PW=postgres  # throwaway password of the local test database (127.0.0.1 only)
 PGPORT=54329; REST_PORT=54330; AUTH_PORT=54331; FN_PORT=54332; AI_PORT=54333; GW_PORT=54321
 mkdir -p "$STACK/bin" "$STACK/log"
 
@@ -28,7 +29,7 @@ JWT_SECRET=$SECRET
 SUPABASE_URL=http://127.0.0.1:$GW_PORT
 SUPABASE_ANON_KEY=$ANON
 SUPABASE_SERVICE_ROLE_KEY=$SERVICE
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:$PGPORT/postgres
+DATABASE_URL=postgres://postgres:${LOCAL_PW}@127.0.0.1:$PGPORT/postgres
 EOF
 fi
 set -a; . "$STACK/env"; set +a
@@ -49,7 +50,7 @@ PSQL="psql -h 127.0.0.1 -p $PGPORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 if [ "${FRESH:-}" = "1" ]; then
   $PSQL -f "$HERE/prelude.sql"
   # Supabase Auth creates and migrates the auth schema itself
-  ( cd "$STACK/bin" && GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:postgres@127.0.0.1:$PGPORT/postgres" \
+  ( cd "$STACK/bin" && GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:${LOCAL_PW}@127.0.0.1:$PGPORT/postgres" \
       GOTRUE_DB_MIGRATIONS_PATH="$STACK/bin/migrations" API_EXTERNAL_URL="http://127.0.0.1:$GW_PORT/auth/v1" GOTRUE_SITE_URL="http://127.0.0.1:4173" \
       GOTRUE_JWT_SECRET="$JWT_SECRET" ./auth migrate > "$STACK/log/auth-migrate.log" 2>&1 )
   $PSQL -c "GRANT USAGE ON SCHEMA auth TO postgres, service_role; GRANT SELECT, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA auth TO postgres, service_role; GRANT INSERT, UPDATE, DELETE ON auth.users TO postgres;"
@@ -68,14 +69,14 @@ start() { # name, command...
   echo $! > "$STACK/$name.pid"
 }
 
-start auth env GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:postgres@127.0.0.1:$PGPORT/postgres" \
+start auth env GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:${LOCAL_PW}@127.0.0.1:$PGPORT/postgres" \
   GOTRUE_API_HOST=127.0.0.1 PORT=$AUTH_PORT API_EXTERNAL_URL="http://127.0.0.1:$GW_PORT/auth/v1" GOTRUE_SITE_URL="http://127.0.0.1:4173" \
   GOTRUE_URI_ALLOW_LIST="*" GOTRUE_JWT_SECRET="$JWT_SECRET" GOTRUE_JWT_EXP=3600 GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
   GOTRUE_JWT_ADMIN_ROLES=service_role GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_MAILER_AUTOCONFIRM=true GOTRUE_DISABLE_SIGNUP=false \
   GOTRUE_SMTP_HOST=127.0.0.1 GOTRUE_SMTP_PORT=54325 GOTRUE_SMTP_ADMIN_EMAIL=gee@test.local GOTRUE_MAILER_OTP_EXP=600 GOTRUE_SMTP_MAX_FREQUENCY=1s \
   GOTRUE_RATE_LIMIT_EMAIL_SENT=1000 GOTRUE_RATE_LIMIT_VERIFY=1000 GOTRUE_RATE_LIMIT_OTP=1000 GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED=true \
   GOTRUE_DB_MIGRATIONS_PATH="$STACK/bin/migrations" "$STACK/bin/auth"
-start rest env PGRST_DB_URI="postgres://authenticator:postgres@127.0.0.1:$PGPORT/postgres" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon \
+start rest env PGRST_DB_URI="postgres://authenticator:${LOCAL_PW}@127.0.0.1:$PGPORT/postgres" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon \
   PGRST_JWT_SECRET="$JWT_SECRET" PGRST_SERVER_PORT=$REST_PORT PGRST_SERVER_HOST=127.0.0.1 PGRST_DB_EXTRA_SEARCH_PATH=public,extensions "$STACK/bin/postgrest"
 start mail node "$HERE/mailsink.mjs" 54325 "$STACK/mail"
 start ai node "$HERE/fake-ai.mjs" $AI_PORT
