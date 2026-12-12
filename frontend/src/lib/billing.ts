@@ -1,8 +1,8 @@
 // ── Billing: packages, passes and Paystack payments (Supabase) ───────────────
 // A founder buys a package (e.g. Day Access, KES 100) → a pass with allowances
 // (2 deck reviews, 2 investor meetings, 5 investor profiles…) until it ends.
-// Every AI feature takes one use from the pass that ends soonest; old credits
-// still work as a fallback. Payment runs in the `payments` Edge Function.
+// Every AI feature takes one use from the pass that ends soonest (packages only;
+// old credits were retired). Payment runs in the `payments` Edge Function.
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 
@@ -26,7 +26,7 @@ export const FEATURE_UNIT: Record<string, Unit> = {
 
 export interface Product { id: string; name: string; tagline: string | null; price_kes: number; hours: number; allowances: Partial<Record<Unit, number>>; sort: number }
 export interface Pass { id: string; product_id: string; starts_at: string; ends_at: string; allowances: Partial<Record<Unit, number>>; used: Partial<Record<Unit, number>> }
-export interface BillingState { products: Product[]; passes: Pass[]; left: Partial<Record<Unit, number>>; credits: number }
+export interface BillingState { products: Product[]; passes: Pass[]; left: Partial<Record<Unit, number>> }
 
 export function plural(unit: Unit, n: number) { return `${n} ${n === 1 ? UNIT_LABEL[unit].one : UNIT_LABEL[unit].many}`; }
 
@@ -63,7 +63,7 @@ export function remaining(passes: Pass[]): Partial<Record<Unit, number>> {
  * One line for "what do I have": the unit with the most left plus time left
  * on the pass that ends last, e.g. "2 deck reviews left · 3 days left".
  */
-export function packageSummary(b: Pick<BillingState, "passes" | "left" | "credits">, now = Date.now()): { active: boolean; short: string; long: string } {
+export function packageSummary(b: Pick<BillingState, "passes" | "left">, now = Date.now()): { active: boolean; short: string; long: string } {
   const pass = b.passes[b.passes.length - 1];
   if (pass) {
     const items = UNIT_ORDER.filter((u) => (b.left[u] ?? 0) > 0);
@@ -73,20 +73,18 @@ export function packageSummary(b: Pick<BillingState, "passes" | "left" | "credit
     const more = items.length > 1 ? ` +${items.length - 1} more` : "";
     return { active: true, short: time, long: `${first} left${more} · ${time}` };
   }
-  if (b.credits > 0) return { active: true, short: `${b.credits} credits`, long: `${b.credits} credits` };
   return { active: false, short: "Get access", long: "Get access from KES 100" };
 }
 
 export async function loadBilling(): Promise<BillingState> {
   const { data: { user } } = await supabase.auth.getUser();
   const nowIso = new Date().toISOString();
-  const [prods, passes, credits] = await Promise.all([
+  const [prods, passes] = await Promise.all([
     supabase.from("billing_products").select("id, name, tagline, price_kes, hours, allowances, sort").eq("active", true).eq("public", true).order("sort"),
     user ? supabase.from("billing_passes").select("id, product_id, starts_at, ends_at, allowances, used").eq("user_id", user.id).gt("ends_at", nowIso).order("ends_at") : Promise.resolve({ data: [] as Pass[] }),
-    user ? supabase.from("user_credits").select("balance").eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const active = ((passes as any).data ?? []) as Pass[];
-  return { products: ((prods as any).data ?? []) as Product[], passes: active, left: remaining(active), credits: (credits as any).data?.balance ?? 0 };
+  return { products: ((prods as any).data ?? []) as Product[], passes: active, left: remaining(active) };
 }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
