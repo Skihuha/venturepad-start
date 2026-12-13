@@ -46,10 +46,12 @@ export async function readDeck(file: File, userId: string | null, onProgress?: (
   }
   if (file.size > 40 * 1024 * 1024) throw new DeckError("That PDF is over 40 MB. Export it again with smaller images.", "bad_file");
   const pdfjs = await loadPdfJs();
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   let doc;
   try {
-    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    doc = await task.promise;
   } catch {
+    void task.destroy();
     throw new DeckError("We couldn't open that PDF. If it has a password, remove it and export again.", "bad_file");
   }
   const folder = `${userId}/deck-reviews/${crypto.randomUUID()}`;
@@ -86,7 +88,7 @@ export async function readDeck(file: File, userId: string | null, onProgress?: (
       onProgress?.(n, total);
     }
   } finally {
-    await doc.destroy();
+    await task.destroy(); // pdf.js 6: the loading task frees the document and worker
   }
   // A 45-page business plan should still be recognised as one, even past MAX_PAGES.
   for (let n = total + 1; n <= Math.min(doc.numPages, 41); n++) out.push({ n, text: "", words: 0, portrait: false, thumb: null });

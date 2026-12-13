@@ -71,10 +71,10 @@ export async function sha256Hex(file: Blob): Promise<string | null> {
 
 // ── PDF ──────────────────────────────────────────────────────────────────────
 // pdf.js 4.x could not draw function-based gradients (ShadingType 1, used by
-// Chrome's "Save as PDF") and painted them hot pink. 5.x draws them; the legacy
+// Chrome's "Save as PDF") and painted them hot pink. 6.x draws them (5.6–6.2 had a script-execution flaw); the legacy
 // build carries the polyfills older phone browsers need.
 /** Stored on vault_files.render_engine; files drawn by anything older are redrawn. */
-export const RENDER_ENGINE = "pdfjs-5.7.284";
+export const RENDER_ENGINE = "pdfjs-6.5.438";
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 export function loadPdfJs() {
   if (!pdfjsPromise) {
@@ -117,7 +117,8 @@ async function upload(path: string, blob: Blob) {
 async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: number, total: number) => void,
   redraw = false): Promise<ProcessResult> {
   const pdfjs = await loadPdfJs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const doc = await task.promise;
   const total = Math.min(doc.numPages, MAX_RENDER_PAGES);
   const pageRows: Array<Record<string, unknown>> = [];
   try {
@@ -146,7 +147,7 @@ async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: num
       onProgress?.(n, total);
     }
   } finally {
-    await doc.destroy();
+    await task.destroy(); // pdf.js 6: the loading task frees the document and worker
   }
   if (redraw && total !== row.page_count) throw new Error("page count changed");
   for (let i = 0; i < pageRows.length; i += 25) {
