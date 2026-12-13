@@ -193,14 +193,19 @@ export function needsRedraw(d: VaultDoc) {
     && d.render_engine !== RENDER_ENGINE && d.render_engine !== "poppler";
 }
 /** Redraw outdated PDFs one at a time in the background. They stay visible to investors meanwhile. */
-export async function redrawOutdated(docs: VaultDoc[], onDone?: (id: string) => void) {
+export async function redrawOutdated(docs: VaultDoc[], onDone?: (id: string, ok: boolean) => void) {
   for (const d of docs.filter(needsRedraw)) {
+    let ok = false;
     try {
       const { data } = await supabase.storage.from("vault").download(d.storage_path);
-      if (!data) continue;
-      const file = new File([data], d.filename, { type: d.file_type });
-      if (await redrawVaultPdf(file, { id: d.id, user_id: d.user_id, filename: d.filename, version: d.version, kind: d.kind, page_count: d.page_count })) onDone?.(d.id);
-    } catch { /* try again next visit */ }
+      if (data) {
+        const file = new File([data], d.filename, { type: d.file_type });
+        ok = await redrawVaultPdf(file, { id: d.id, user_id: d.user_id, filename: d.filename, version: d.version, kind: d.kind, page_count: d.page_count });
+      }
+    } catch (e) {
+      console.warn("[vault] redraw failed", d.id, e); // tried again on the next visit
+    }
+    onDone?.(d.id, ok);
   }
 }
 

@@ -110,7 +110,7 @@ function downscale(src: HTMLCanvasElement, width: number): HTMLCanvasElement {
 }
 
 async function upload(path: string, blob: Blob) {
-  const { error } = await supabase.storage.from("vault").upload(path, blob, { contentType: blob.type, upsert: true });
+  const { error } = await supabase.storage.from("vault").upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: "300" });
   if (error) throw new Error(error.message);
 }
 

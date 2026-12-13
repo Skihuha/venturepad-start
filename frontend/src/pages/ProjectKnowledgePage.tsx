@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Database, FolderLock, Home, Loader2, MessageSquare, Save, Share2, Files, Fingerprint } from "@/components/icons";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -12,7 +12,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
-import { listDocs, listQuestions, listRooms, listShares, type Room, type Share, type VaultDoc } from "@/lib/vault-api";
+import { listDocs, listQuestions, listRooms, listShares, needsRedraw, redrawOutdated, type Room, type Share, type VaultDoc } from "@/lib/vault-api";
+import { RENDER_ENGINE } from "@/lib/vault-processing";
 import { ShareHome } from "@/components/vault/ShareHome";
 import { DocumentsPanel } from "@/components/vault/DocumentsPanel";
 import { DocWorkspace, type DocTab } from "@/components/vault/DocWorkspace";
@@ -70,6 +71,22 @@ export default function FounderVaultPage() {
     return () => { cancelled = true; };
   }, [toast]);
 
+  // Pages drawn by the old renderer (it painted some gradients pink) are redrawn as soon as the
+  // founder opens Founder Vault, whichever tab: one document at a time, still shared meanwhile.
+  const [redraw, setRedraw] = useState<{ total: number; done: number; failed: number } | null>(null);
+  const redrawStarted = useRef(false);
+  useEffect(() => {
+    if (loading || redrawStarted.current) return;
+    const todo = docs.filter(needsRedraw);
+    if (!todo.length) return;
+    redrawStarted.current = true;
+    setRedraw({ total: todo.length, done: 0, failed: 0 });
+    void redrawOutdated(todo, (id, ok) => {
+      setRedraw((r) => r && { ...r, done: r.done + 1, failed: r.failed + (ok ? 0 : 1) });
+      if (ok) setDocs((l) => l.map((x) => (x.id === id ? { ...x, render_engine: RENDER_ENGINE } : x)));
+    });
+  }, [loading, docs]);
+
   const onSavedShare = (s: Share) => setShares((l) => (l.some((x) => x.id === s.id) ? l.map((x) => (x.id === s.id ? s : x)) : [s, ...l]));
   const shareDoc = (d: VaultDoc) => setShareDlg({ target: { file_id: d.id } });
   const workspaceDoc = workspace ? docs.find((d) => d.id === workspace.id) ?? null : null;
@@ -84,6 +101,21 @@ export default function FounderVaultPage() {
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">Share your deck or data room with investors, and see what they actually read.</p>
         </div>
       </div>
+
+      {redraw && (redraw.done < redraw.total || redraw.failed > 0) && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm space-y-2" role="status">
+          {redraw.done < redraw.total ? (
+            <>
+              <p className="flex items-center gap-2 font-medium"><Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                Sharpening how your documents look to investors: {redraw.done} of {redraw.total} done. Keep this tab open.</p>
+              <div className="h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-amber-500 transition-all" style={{ width: `${Math.round((redraw.done / redraw.total) * 100)}%` }} /></div>
+              <p className="text-xs text-muted-foreground">Some PDFs showed colour gradients wrongly (pink) to investors. Your links keep working while each one is redrawn.</p>
+            </>
+          ) : (
+            <p className="text-xs">{redraw.failed} document{redraw.failed === 1 ? "" : "s"} couldn't be redrawn here. We'll try again next time you open Founder Vault.</p>
+          )}
+        </div>
+      )}
 
       <div className="flex gap-1 border-b border-border/60 overflow-x-auto mobile-scroll-x">
         {tabs.map((t) => (
