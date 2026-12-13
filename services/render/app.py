@@ -37,7 +37,7 @@ ALLOWED_HOST = urlparse(os.environ.get("SUPABASE_URL", "")).hostname or ""
 MAX_BYTES = 100 * 1024 * 1024
 MAX_PAGES = 150
 JOB_TTL_S = 15 * 60
-LG_WIDTH, SM_WIDTH = 1600, 640
+LG_WIDTH, SM_WIDTH = 2400, 640
 OFFICE_EXT = {"ppt", "pptx", "odp", "key", "doc", "docx", "odt", "rtf"}
 WORK = Path(tempfile.gettempdir()) / "vp-render"
 WORK.mkdir(exist_ok=True)
@@ -203,7 +203,7 @@ async def render(body: RenderBody, x_render_secret: str | None = Header(None)) -
     async with httpx.AsyncClient(timeout=60) as client:
         for n in pages:
             png = await asyncio.to_thread(_rasterise, pdf, n, LG_WIDTH, job / f"p{n}")
-            lg, w, h = await asyncio.to_thread(_webp, png, LG_WIDTH, 82)
+            lg, w, h = await asyncio.to_thread(_webp, png, LG_WIDTH, 92)
             sm, _, _ = await asyncio.to_thread(_webp, png, SM_WIDTH, 75)
             await asyncio.gather(_put(client, body.uploads[str(n)]["lg"], lg), _put(client, body.uploads[str(n)]["sm"], sm))
             text = await asyncio.to_thread(_page_text, pdf, n)

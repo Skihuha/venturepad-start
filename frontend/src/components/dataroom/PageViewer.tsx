@@ -118,7 +118,7 @@ export function PageViewer({ who, file, tracker, jumpTo, lite, mark, onPageChang
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const pg = pages[n];
           return (
-            <div key={n} data-n={n} className="relative mx-auto max-w-4xl rounded-lg bg-card shadow-sm border border-border/50 overflow-hidden">
+            <div key={n} data-n={n} className="relative mx-auto max-w-5xl rounded-lg bg-card shadow-sm border border-border/50 overflow-hidden">
               {pg?.url ? (
                 <img
                   src={pg.url}

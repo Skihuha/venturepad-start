@@ -28,9 +28,11 @@ export function kindFor(filename: string): DocKind {
 }
 
 export const MAX_RENDER_PAGES = 150;
-// Phones: smaller page images, so rendering fits in memory and uploads cost less data.
-const PHONE = typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-const LG_WIDTH = PHONE ? 1200 : 1600;
+// Full-size pages are drawn 2400 px wide (sharp on a 4K or Retina laptop and when zoomed on a
+// phone), capped in area so a very tall page still fits in a phone's canvas memory.
+const LG_WIDTH = 2400;
+const LG_MAX_PIXELS = 12_000_000;
+const LG_QUALITY = 0.92;
 const SM_WIDTH = 640;
 const LOW_TEXT = 20; // characters: fewer means a scanned page (no text layer)
 const MAX_SHEETS = 10;
@@ -74,7 +76,7 @@ export async function sha256Hex(file: Blob): Promise<string | null> {
 // Chrome's "Save as PDF") and painted them hot pink. 6.x draws them (5.6–6.2 had a script-execution flaw); the legacy
 // build carries the polyfills older phone browsers need.
 /** Stored on vault_files.render_engine; files drawn by anything older are redrawn. */
-export const RENDER_ENGINE = "pdfjs-6.5.438";
+export const RENDER_ENGINE = "pdfjs-6.5.438-hd";
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 export function loadPdfJs() {
   if (!pdfjsPromise) {
@@ -125,7 +127,8 @@ async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: num
     for (let n = 1; n <= total; n++) {
       const page = await doc.getPage(n);
       const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: LG_WIDTH / base.width });
+      const fit = LG_WIDTH / base.width;
+      const viewport = page.getViewport({ scale: Math.min(fit, Math.sqrt(LG_MAX_PIXELS / (base.width * base.height))) });
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
@@ -133,7 +136,7 @@ async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: num
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-      const [lg, sm] = await Promise.all([canvasToBlob(canvas, 0.82), canvasToBlob(downscale(canvas, SM_WIDTH), 0.75)]);
+      const [lg, sm] = await Promise.all([canvasToBlob(canvas, LG_QUALITY), canvasToBlob(downscale(canvas, SM_WIDTH), 0.75)]);
       await Promise.all([
         upload(pageImagePath(row.user_id, row.id, row.version, n, "lg"), lg),
         upload(pageImagePath(row.user_id, row.id, row.version, n, "sm"), sm),

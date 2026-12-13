@@ -190,7 +190,7 @@ export async function reprocessDoc(doc: VaultDoc, onProgress?: (done: number, to
 /** Ready PDFs whose page images were drawn by an older renderer (pdf.js 4 painted some gradients pink). */
 export function needsRedraw(d: VaultDoc) {
   return d.kind === "pdf" && d.render_status === "ready" && d.page_count > 0
-    && d.render_engine !== RENDER_ENGINE && d.render_engine !== "poppler";
+    && d.render_engine !== RENDER_ENGINE && d.render_engine !== "poppler-hd";
 }
 /** Redraw outdated PDFs one at a time in the background. They stay visible to investors meanwhile. */
 export async function redrawOutdated(docs: VaultDoc[], onDone?: (id: string, ok: boolean) => void) {
