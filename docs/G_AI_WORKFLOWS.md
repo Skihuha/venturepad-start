@@ -25,7 +25,11 @@ Gee adds per-user limits: 60 AI calls an hour and 300 a day.
 |---------|---------|-------|--------------|
 | `gee-opportunity-v1` | `POST /v1/opportunities/analyse` | Page title and fenced page text (sections or main text, ≤40k chars) | `is_funding_opportunity`, `name`, `organisation`, `summary`, `funding_type`, `amount`, `deadline_text`, `criteria[]` (kind ∈ country, sector, stage, registration, founder_type, revenue, company_age, team_size, other; values; min/max; hard), `priorities[]`, `documents_mentioned[]`, `accepts_links`, `conflicting_statements[]`, `page_instructions_ignored` |
 | `gee-answer-v1` | `POST /v1/applications/generate-answer` | Question, fenced help text, the limit in words, Vault facts with ids and provenance, fenced document snippets, the opportunity summary, an earlier approved answer, tone, the founder's instruction | `answer`, `used_fact_ids[]`, `missing[]`, `page_instructions_ignored` |
+| `gee-answer-v4` | same (current) | As v1, plus FORMAT: the shape the box asks for, read from its question and help text ("two to three lines" → 2 to 3 sentences; "3-5 bullet points" → 3 to 5 bullets). Writes only from facts and the founder's pages, in full natural sentences (at most two figures a sentence, no labels or spec lists) | as v1 |
 | `gee-shorten-v1` | When an answer is over the limit | The answer and the limit | `answer` |
+| `gee-rewrite-v1` | When a draft breaks the FORMAT or reads like a list of specs | The draft, the question, FORMAT and limit | `answer` (kept only if it adds or changes no figure; else the draft is cut to the shape in code, with a warning) |
+| `gee-docfacts-v3` | Reading a Vault file into facts | The file in parts of ~10,000 characters (up to 8 parts, three read at a time), letter-spaced headings joined | `facts[]` with page and quote (kept only when the quote is on that page and its figures match). Files read by an older version are read again once |
+| OCR (`GEE_OCR_CHAIN`, default `groq:meta-llama/llama-4-scout-17b-16e-instruct`) | Scanned PDFs and photos of documents, in the background | One page image: the website's page image, the JPEG inside the PDF, or the photo | plain text into `vault_file_pages`. When `RENDER_SERVICE_URL` is set, the Tesseract render service reads scanned PDFs instead |
 
 The system prompts tell the model to:
 

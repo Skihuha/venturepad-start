@@ -33,6 +33,8 @@ It touches no existing rows and **adds Gee to no package**. After deploying, eve
 - ☐ Approve the production deploy of the migration and the `gee` function.
 - ☐ Optional: set Edge Function secrets (Supabase → Edge Functions → Secrets):
   - `GEE_CHAIN` (default: the same Groq chain as other functions)
+  - `GEE_OCR_CHAIN` (vision models that read scanned pages; default Groq Llama 4 Scout, then Maverick)
+  - `RENDER_SERVICE_URL` and `RENDER_SERVICE_SECRET` (the Tesseract render service in `services/render`, also used by the Founder Vault; when set, scanned PDFs are read there instead of by a vision model)
   - `GEE_RATE_PER_MINUTE` (default 60)
   - `SITE_URL` (default `https://ventureprepservices.com`)
 

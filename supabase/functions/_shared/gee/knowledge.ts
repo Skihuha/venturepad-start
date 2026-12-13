@@ -8,6 +8,8 @@
 // material: a generic claim ("our team has deep experience…") the files never made
 // is flagged to the founder instead of slipping into an application.
 
+import { squash } from "./text-clean.ts";
+
 export interface KbPage { file_id: string; title: string; kind: string; page_no: number; text: string }
 export interface Excerpt { file_id: string; title: string; page_no: number; text: string; score: number }
 
@@ -72,6 +74,9 @@ export function rankPages(question: string, help: string, pages: KbPage[], opts:
     const seen = new Set<string>();
     let hits = 0;
     for (const w of ws) if (want.has(w)) { hits++; seen.add(w); }
+    // headings run together ("SIGNEDCUSTOMERS", "UNITECONOMICS") still count
+    const sq = squash(p.text);
+    for (const w of want) if (w.length >= 5 && !seen.has(w) && sq.includes(w)) { hits++; seen.add(w); }
     // distinct matches count most; repeats a little; long pages don't win by length alone
     let score = seen.size * 3 + Math.min(hits, 20) * 0.3;
     if (t.broad && DECK.test(p.kind)) score += p.page_no <= 3 ? 4 : 1;

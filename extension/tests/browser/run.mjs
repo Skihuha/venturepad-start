@@ -498,10 +498,27 @@ ptest("popup: a form embedded from another site gets its own allow button in the
   await pop.setViewportSize({ width: 360, height: 600 });
   lastPanel = pop;
   await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
-  await pop.getByText("The form on this page comes from 127.0.0.2:4182.").waitFor({ timeout: 15_000 });
+  await pop.getByText("The application form on this page comes from 127.0.0.2:4182.").waitFor({ timeout: 15_000 });
   // only the real form: the 1-pixel frame isn't offered
-  assert.equal(await pop.locator('[data-gee="allow-forms"]').innerText(), "Allow Gee in the 127.0.0.2:4182 form");
+  assert.equal(await pop.locator('[data-gee="allow-forms"]').innerText(), "Allow Gee in the form from 127.0.0.2:4182");
   await shot(pop, "6b-popup-embedded-form");
+  await pop.close(); await page.close();
+});
+
+ptest("popup: a form from a site Gee may already enter says Gee is ready in it, before anything is asked", T, async () => {
+  const page = await envA.ctx.newPage();
+  await page.goto(`${F("iframe.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
+  const pop = await envA.ctx.newPage();
+  await pop.setViewportSize({ width: 360, height: 600 });
+  lastPanel = pop;
+  await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
+  await pop.getByText(/The application form on this page comes from localhost:4181\. I'm ready in its answer boxes/).waitFor({ timeout: 15_000 });
+  assert.equal(await pop.locator('[data-gee="allow-forms"]').count(), 0, "no permission to ask for");
+  // and Gee is in that form's boxes
+  const frame = page.frames().find((f) => f.url().includes("4181/embedded.html"));
+  await frame.locator("#x").click();
+  await frame.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 15_000 });
   await pop.close(); await page.close();
 });
 

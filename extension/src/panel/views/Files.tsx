@@ -13,7 +13,7 @@ const SLOTS: Array<{ slot: Exclude<Slot, "other">; label: string; why: string }>
   { slot: "financial_model", label: "Financial model", why: "Optional: revenue, costs, unit economics" },
   { slot: "cap_table", label: "Cap table", why: "Optional: who owns what" },
 ];
-const ACCEPT = ".pdf,.pptx,.docx,.xlsx,.csv,.txt,.md";
+const ACCEPT = ".pdf,.pptx,.docx,.xlsx,.xlsm,.csv,.tsv,.odt,.ods,.odp,.rtf,.html,.htm,.txt,.md,.png,.jpg,.jpeg,.webp";
 
 function status(f: SlotFile): string {
   if (!f.read) return `${f.pages ? `${f.pages} page${f.pages === 1 ? "" : "s"} · ` : ""}Gee reads it when it next writes`;

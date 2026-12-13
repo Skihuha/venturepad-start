@@ -4,7 +4,7 @@
 // in the answer box itself (content/inline.ts), not here.
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
-import { originPattern, unsupportedReason } from "../lib/tabs";
+import { formPlatform, originPattern, unsupportedReason } from "../lib/tabs";
 import { Busy, ErrorBox, Gee, Notice, useAction } from "./ui";
 import { useBoot } from "./boot";
 import { SignIn } from "./views/SignIn";
@@ -79,8 +79,13 @@ const NOT_FORMS = /(^|\.)(youtube(-nocookie)?\.com|vimeo\.com|maps\.google\.com|
 async function formFrames(tabId: number, url: string): Promise<string[]> {
   try {
     const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: () => [...document.querySelectorAll("iframe")]
-      // a form is a sizeable frame; tracking pixels and tiny widgets aren't
-      .filter((f) => { const r = f.getBoundingClientRect(); return r.width >= 250 && r.height >= 150; }).map((f) => f.src).filter(Boolean) });
+      // a form is a sizeable frame (its declared size counts before it has loaded); tracking pixels and widgets aren't
+      .filter((f) => {
+        const r = f.getBoundingClientRect(), cs = getComputedStyle(f);
+        if (cs.display === "none" || cs.visibility === "hidden") return false;
+        const w = r.width || Number(f.getAttribute("width")) || 0, h = r.height || Number(f.getAttribute("height")) || 0;
+        return w >= 120 && h >= 80;
+      }).map((f) => f.src || f.getAttribute("data-src") || "").filter(Boolean) });
     const own = new URL(url).origin;
     const out = new Set<string>();
     for (const src of (r?.result as string[] | undefined) ?? []) {
@@ -101,7 +106,7 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
   const url = tab?.url;
   const blocked = unsupportedReason(url);
   const host = (() => { try { return new URL(url ?? "").host; } catch { return ""; } })();
-  const [st, setSt] = useState<{ on: boolean; all: boolean; paused: boolean; frames: string[] } | null>(null);
+  const [st, setSt] = useState<{ on: boolean; all: boolean; paused: boolean; frames: string[]; ready: string[] } | null>(null);
   const refresh = async () => {
     if (!url || blocked) return;
     const [on, all, v, frames] = await Promise.all([
@@ -110,10 +115,18 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
       chrome.storage.local.get("gee.inline.off"),
       formFrames(tab!.id!, url),
     ]);
-    // embedded forms from other sites (Airtable, Typeform, a portal…) that Gee may not enter yet
-    const missing: string[] = [];
-    for (const o of frames) if (!(await chrome.permissions.contains({ origins: [`${o}/*`] }))) missing.push(o);
-    setSt({ on, all, paused: !!v["gee.inline.off"], frames: missing });
+    // embedded forms from other sites (Airtable, Typeform, a portal…): ready, or one click away
+    const missing: string[] = [], ready: string[] = [];
+    for (const o of frames) ((await chrome.permissions.contains({ origins: [`${o}/*`] })) ? ready : missing).push(o);
+    setSt({ on, all, paused: !!v["gee.inline.off"], frames: missing, ready });
+    // a form allowed at install: make sure Gee is in it now, without touching the page around it
+    if (ready.length && !v["gee.inline.off"]) await injectFrames(ready);
+  };
+  const injectFrames = async (origins: string[]) => {
+    if (!tab?.id) return;
+    const found = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => location.origin }).catch(() => []);
+    const ids = found.filter((r) => r.frameId !== 0 && origins.includes(String(r.result))).map((r) => r.frameId);
+    if (ids.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: ids }, files: ["content.js"] }).catch(() => undefined);
   };
   useEffect(() => { refresh(); }, [url]);
 
@@ -138,24 +151,45 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
 
   const pageAndForms = () => [originPattern(url!), ...(st?.frames ?? []).map((o) => `${o}/*`)];
   const formHosts = (st?.frames ?? []).map((o) => o.replace(/^https?:\/\//, ""));
+  const known = (o: string) => { const n = formPlatform(o); return n === o.replace(/^https?:\/\//, "") || n === new URL(o).hostname ? null : n; };
+  const formName = (o: string) => known(o) ? `the ${known(o)} form` : `the form from ${o.replace(/^https?:\/\//, "")}`;
+  const formIs = (o: string) => known(o) ? `is ${/^[AEIOU]/.test(known(o)!) ? "an" : "a"} ${known(o)} form` : `comes from ${o.replace(/^https?:\/\//, "")}`;
+  const allowForms = useAction(async () => {
+    if (!(await chrome.permissions.request({ origins: st!.frames.map((o) => `${o}/*`) }))) throw new Error("Chrome didn't allow it. You can try again any time.");
+    await chrome.storage.local.remove("gee.inline.off");
+    await injectFrames(st!.frames);
+    await refresh();
+  });
 
   if (!tab) return null;
   if (blocked) return <Notice tone="info">Open an application form in a normal tab, then click Gee. {blocked.startsWith("This is a PDF") ? "To use this PDF, add it under Your files." : ""}</Notice>;
   if (!st) return <Busy label="Checking this site…" />;
   const on = st.on || st.all;
+  // the application form embedded in this page comes first: it is what the founder is here to fill
+  const forms = !st.paused && (st.frames.length > 0 || st.ready.length > 0) ? (
+    <div className="col" data-gee="forms">
+      {st.frames.length > 0 && (
+        <>
+          <p><strong>The application form on this page {formIs(st.frames[0])}{st.frames.length > 1 ? ` (and ${st.frames.length - 1} more)` : ""}.</strong></p>
+          <p className="muted small">Allow Gee there so it can help in that form's answer boxes. Chrome asks once.</p>
+          <button className="btn primary" onClick={() => allowForms.run()} disabled={allowForms.busy} data-gee="allow-forms">Allow Gee in {formName(st.frames[0])}</button>
+        </>
+      )}
+      {st.ready.length > 0 && st.frames.length === 0 && (
+        <Gee>The application form on this page {formIs(st.ready[0])}. I'm ready in its answer boxes: click into a question.</Gee>
+      )}
+    </div>
+  ) : null;
   return (
     <div className="card col" data-gee="site">
+      {forms}
       {st.paused ? (
         <>
           <p><strong>Gee is paused in answer boxes.</strong></p>
           <button className="btn primary" onClick={() => resume.run()} disabled={resume.busy}>Turn Gee back on</button>
         </>
-      ) : on && st.frames.length > 0 ? (
-        <>
-          <p><strong>The form on this page comes from {formHosts.join(" and ")}.</strong></p>
-          <p className="muted small">Allow Gee there too, so it can help in that form's answer boxes. Chrome asks once.</p>
-          <button className="btn primary" onClick={() => turnOn.run(st.frames.map((o) => `${o}/*`))} disabled={turnOn.busy} data-gee="allow-forms">Allow Gee in the {formHosts[0]} form</button>
-        </>
+      ) : forms && !on ? (
+        <button className="link" onClick={() => turnOn.run([originPattern(url!)])} disabled={turnOn.busy} data-gee="turn-on">Also use Gee in other boxes on {host}</button>
       ) : on ? (
         <>
           <Gee>I'm in the answer boxes on {host}. Click into a question and I'll suggest from your files; nothing goes in until you click Insert.</Gee>
@@ -172,7 +206,7 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
           <button className="link" onClick={() => turnOn.run(ALL)} disabled={turnOn.busy}>Turn on for all websites</button>
         </>
       )}
-      <ErrorBox error={turnOn.error ?? turnOff.error ?? resume.error} />
+      <ErrorBox error={allowForms.error ?? turnOn.error ?? turnOff.error ?? resume.error} />
     </div>
   );
 }

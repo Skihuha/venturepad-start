@@ -69,5 +69,5 @@ export interface SlotFile { id: string; title: string; pages: number; version: n
 export interface VaultFiles { slots: Record<"pitch_deck" | "financial_model" | "cap_table", SlotFile | null>; other_files: number; facts_from_documents: number; basis: string | null; gaps: string[]; max_bytes: number; types: string[] }
 export interface Uploaded {
   file: { id: string; title: string; slot: Slot; kind: string | null; pages: number; version: number; already_in_vault: boolean };
-  read: VaultRead["documents_read"][number] | null; note: string | null; message: string; facts_from_documents: number; basis: string | null; gaps: string[];
+  read: VaultRead["documents_read"][number] | null; note: string | null; message: string; reading?: boolean; facts_from_documents: number; basis: string | null; gaps: string[];
 }

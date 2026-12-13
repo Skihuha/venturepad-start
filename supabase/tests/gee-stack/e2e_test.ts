@@ -6,7 +6,7 @@ import { assert, assertEquals, assertNotEquals } from "jsr:@std/assert@1";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import postgres from "npm:postgres@3.4.5";
 import { createHmac } from "node:crypto";
-import { samplePdf, samplePptx, sampleXlsx } from "../../functions/_shared/gee/sample-files.ts";
+import { fakeScanJpeg, samplePdf, samplePptx, sampleScanPdf, sampleXlsx } from "../../functions/_shared/gee/sample-files.ts";
 
 const STACK = Deno.env.get("GEE_STACK_DIR") ?? "/tmp/gee-stack";
 const ENV = Object.fromEntries((await Deno.readTextFile(`${STACK}/env`)).trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
@@ -267,6 +267,14 @@ Deno.test({ name: "opportunity: eligible company, documents matched, transparent
   assertEquals(await geeLeft(A.id), before - 1);
 }});
 
+Deno.test({ name: "opportunity: a question on the form isn't scored as an eligibility rule", ...T, fn: async () => {
+  const text = "# Kisumu Angels 2027\nEarly-stage funding for startups. Grants of up to US$20,000. Apply online.\nEligibility:\n- Startups based in Kenya\n- Location – Where is the company based?\nApplications close on 30 June 2027.";
+  const r = await call(A, "POST", "/opportunities/analyse", { page: page({ url: "https://angels.example.org/kisumu", title: "Kisumu Angels", text }) });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.eligibility.status, "eligible", JSON.stringify(r.body.eligibility));
+  assertEquals(r.body.eligibility.unknown_criteria, []);
+}});
+
 Deno.test({ name: "opportunity: a deck added after a check is seen on the next check (not the cached result)", ...T, fn: async () => {
   const f = await founder("latedeck", { gee: 5 });
   // the founder has only a stage, like a new account with no Founder DNA
@@ -353,7 +361,7 @@ Deno.test({ name: "knowledge base: every file with text is read (website spreads
   // a company registry extract: not a deck or model, still read
   const cr12 = await file("CR12.pdf", "pdf", "ready", ["ThatcherX Limited\nCR12 extract.\nDirectors: Jane Wanjiru CEO (60%), Otieno Mark CTO (40%)."]);
   // a signed letter that was scanned: pages but no text
-  await file("Signed LOI Kenya Power.pdf", "pdf", "ready", ["", ""]);
+  const scan = await file("Signed LOI Kenya Power.pdf", "pdf", "ready", ["", ""]);
 
   const r = await call(f, "POST", "/vault/read", {});
   assertEquals(r.status, 200, JSON.stringify(r.body));
@@ -362,7 +370,11 @@ Deno.test({ name: "knowledge base: every file with text is read (website spreads
   assert((await sql`select count(*)::int n from public.vault_file_pages where file_id = ${model.id}`)[0].n >= 1);
   assert((await sql`select count(*)::int n from public.gee_facts where user_id = ${f.id} and key = 'unit_economics' and deleted_at is null`)[0].n >= 1);
   assert((await sql`select count(*)::int n from public.gee_facts where user_id = ${f.id} and key = 'team' and note like ${"CR12.pdf%"} and deleted_at is null`)[0].n >= 1);
-  assert(r.body.gaps.some((g: string) => /"Signed LOI Kenya Power\.pdf" is a scan/.test(g)), JSON.stringify(r.body.gaps));
+  // Gee tries to read the scan; with no page images and no original to read, it says so
+  assert(r.body.gaps.some((g: string) => /Gee is reading the scanned file "Signed LOI Kenya Power\.pdf"/.test(g)), JSON.stringify(r.body.gaps));
+  await until("OCR attempt", async () => (await sql`select ocr_status from public.vault_files where id = ${scan.id}`)[0].ocr_status === "failed");
+  const after = await call(f, "POST", "/vault/read", {});
+  assert(after.body.gaps.some((g: string) => /"Signed LOI Kenya Power\.pdf" is a scan/.test(g)), JSON.stringify(after.body.gaps));
   void cr12;
 
   // a one-word label with help under it: the amount from the deck, no use spent
@@ -386,6 +398,83 @@ Deno.test({ name: "knowledge base: every file with text is read (website spreads
   // the filler sentence no file backs is pointed out, not hidden
   const w = g.body.verification_warnings.find((x: { type: string }) => x.type === "not_in_vault");
   assert(w && /leading innovative company/.test(w.message), JSON.stringify(g.body));
+}});
+
+async function until<T>(what: string, fn: () => Promise<T | null | undefined | false>, ms = 15_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (v) return v as T;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+Deno.test({ name: "scans: a scanned letter is read with OCR in the background, then its facts are used; a photo added from Gee too", ...T, fn: async () => {
+  const f = await founder("ocr", { gee: 5 });
+  // a scan the website prepared: page images, pages without text
+  const [scan] = await sql`insert into public.vault_files (user_id, filename, storage_path, section, file_size, render_status, version, kind, page_count)
+    values (${f.id}, ${"Kilifi-County-LOI-Signed.pdf"}, ${`${f.id}/loi.pdf`}, ${"legal"}, 9000, ${"ready"}, 1, ${"pdf"}, 2) returning id`;
+  for (const n of [1, 2]) await sql`insert into public.vault_file_pages (file_id, version, page_no, text) values (${scan.id}, 1, ${n}, ${""})`;
+  await Deno.mkdir(`${STACK}/storage/vault/${f.id}/renders/${scan.id}/v1`, { recursive: true });
+  await Deno.writeFile(`${STACK}/storage/vault/${f.id}/renders/${scan.id}/v1/p1-lg`, fakeScanJpeg("LETTER OF INTENT\nKilifi County will buy 40 paying flights a month for county services."));
+  // page 2 has no image from the website: Gee takes the JPEG out of the PDF itself
+  await Deno.writeFile(`${STACK}/storage/vault/${f.id}/loi.pdf`, sampleScanPdf([fakeScanJpeg("unused"), fakeScanJpeg("Signed for Kilifi County by the County Secretary, 20 May 2026.")]));
+
+  const first = await call(f, "POST", "/vault/read", {});
+  assertEquals(first.status, 200, JSON.stringify(first.body));
+  assert(first.body.gaps.some((g: string) => /Gee is reading the scanned file "Kilifi-County-LOI-Signed\.pdf" now/.test(g)), JSON.stringify(first.body.gaps));
+  assert(!first.body.gaps.some((g: string) => /is a scan with no text/.test(g)));
+  const done = await until("OCR", async () => (await sql`select ocr_status from public.vault_files where id = ${scan.id}`)[0].ocr_status === "done");
+  assert(done);
+  const pages = await sql`select page_no, text from public.vault_file_pages where file_id = ${scan.id} order by page_no`;
+  assert(pages[0].text.includes("40 paying flights a month"), pages[0].text);
+  assert(pages[1].text.includes("County Secretary"), pages[1].text);
+  // read like any file now: the letter's traction is a fact, quoted from page 1
+  const again = await call(f, "POST", "/vault/read", {});
+  assertEquals(again.body.documents_read.find((d: { title: string }) => d.title === "Kilifi-County-LOI-Signed.pdf")?.status, "read", JSON.stringify(again.body.documents_read));
+  const fact = (await sql`select note from public.gee_facts where user_id = ${f.id} and key = 'traction' and deleted_at is null`)[0];
+  assert(fact?.note.startsWith("Kilifi-County-LOI-Signed.pdf, page 1"), JSON.stringify(fact));
+  assert((await sql`select count(*)::int n from public.gee_usage where user_id = ${f.id} and operation = 'document_ocr' and status = 'ok'`)[0].n === 1);
+
+  // a photo of a signed page, added from the extension
+  const up = await upload(f, fakeScanJpeg("MEMORANDUM OF UNDERSTANDING\nXenopia signed for 10 paying round trips a month."), "Xenopia MOU photo.jpg");
+  assertEquals(up.status, 201, JSON.stringify(up.body));
+  assertEquals(up.body.reading, true);
+  assert(/scan or a photo, so Gee is reading it now/.test(up.body.message));
+  await until("photo OCR", async () => (await sql`select ocr_status from public.vault_files where id = ${up.body.file.id}`)[0].ocr_status === "done");
+  assert((await sql`select text from public.vault_file_pages where file_id = ${up.body.file.id}`)[0].text.includes("10 paying round trips"));
+  // an old Word file is refused with what to do
+  const old = await upload(f, "x", "plan.doc");
+  assertEquals([old.status, /save it as \.docx/.test(old.body.error)], [415, true]);
+}});
+
+Deno.test({ name: "answers follow the box: one sentence, bullet points; a reader upgrade reads files again once", ...T, fn: async () => {
+  const f = await founder("shape", { gee: 5 });
+  const [row] = await sql`insert into public.vault_files (user_id, filename, storage_path, section, file_size, render_status, version, kind, page_count)
+    values (${f.id}, ${"Kibanda Deck.pdf"}, ${`${f.id}/k.pdf`}, ${"overview"}, 4096, ${"ready"}, 1, ${"pdf"}, 3) returning id`;
+  const pages = ["Kibanda Foods\nFresh produce for kiosks.\nBased in Kisumu, Kenya.", "T R A C T I O N\n85 paying kiosks in Kisumu.\nPricing: KES 300 per crate delivered.", "T E A M\nAchieng Otieno, CEO.\nThe ask\nWe are raising US$150K for cold rooms."];
+  for (const [i, t] of pages.entries()) await sql`insert into public.vault_file_pages (file_id, version, page_no, text) values (${row.id}, 1, ${i + 1}, ${t})`;
+  const r = await call(f, "POST", "/vault/read", {});
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  // the letter-spaced headings don't hide the team or the traction
+  assert(!r.body.gaps.some((g: string) => /describes your team|states traction/.test(g)), JSON.stringify(r.body.gaps));
+
+  const one = await call(f, "POST", "/applications/generate-answer", { question: "What does your startup do?", help: "In one sentence.", field: { tag: "textarea" } });
+  assertEquals(one.status, 200, JSON.stringify(one.body));
+  assertEquals(one.body.generated_answer.split(/(?<=[.!?])\s+/).length, 1, one.body.generated_answer);
+  const bl = await call(f, "POST", "/applications/generate-answer", { question: "Top reasons that we should invest in you", help: "Try to do this in 3-5 bullet points", field: { tag: "textarea" } });
+  assertEquals(bl.status, 200, JSON.stringify(bl.body));
+  const lines = bl.body.generated_answer.split("\n");
+  assert(lines.length >= 1 && lines.length <= 5 && lines.every((l: string) => l.startsWith("- ")), bl.body.generated_answer);
+
+  // a file read by an older reader is read again, once, by the current one
+  await sql`update public.gee_document_reads set prompt_version = 'gee-docfacts-v1' where file_id = ${row.id}`;
+  const count = async () => (await sql`select count(*)::int n from public.gee_usage where user_id = ${f.id} and operation = 'document_read'`)[0].n;
+  const before = await count();
+  await call(f, "POST", "/vault/read", {});
+  await call(f, "POST", "/vault/read", {});
+  assertEquals(await count(), before + 1);
 }});
 
 // ── Files added from the extension ──────────────────────────────────────────

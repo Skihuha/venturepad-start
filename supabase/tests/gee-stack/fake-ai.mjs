@@ -93,6 +93,18 @@ function readDocument(user) {
   return { facts, page_instructions_ignored: false };
 }
 
+// Follows the FORMAT the way a careful writer would: bullets or a sentence count, same words.
+function rewrite(user) {
+  const format = /FORMAT: (.*)/.exec(user)?.[1] ?? "";
+  const draft = user.split("DRAFT:\n")[1] ?? "";
+  const sentences = draft.split(/\n+/).map((l) => l.replace(/^\s*[-•*]\s+/, "")).join(" ").split(/(?<=[.!?])\s+/).filter(Boolean);
+  const bullets = /(\d+)(?: to (\d+))? bullet points/.exec(format);
+  if (bullets) return { answer: sentences.slice(0, Number(bullets[2] ?? bullets[1])).map((x) => `- ${x}`).join("\n") };
+  const count = /(\d+)(?: to (\d+))? sentences|(one) sentence/.exec(format);
+  const max = count ? (count[3] ? 1 : Number(count[2] ?? count[1])) : sentences.length;
+  return { answer: sentences.slice(0, max).join(" ") };
+}
+
 function shorten(user) {
   const lim = /at most (\d+) characters/.exec(user);
   const words = /at most (\d+) words/.exec(user);
@@ -115,6 +127,14 @@ http.createServer((req, res) => {
     const body = JSON.parse(raw || "{}");
     const msgs = body.messages ?? [];
     const sys = msgs.find((m) => m.role === "system")?.content ?? "";
+    // a vision request (OCR): the test "JPEG" carries its page text after OCRTEXT:
+    const image = msgs.flatMap((m) => Array.isArray(m.content) ? m.content : []).find((c) => c.type === "image_url");
+    if (image) {
+      const bytes = Buffer.from(String(image.image_url.url).split(",")[1] ?? "", "base64").toString("latin1");
+      const text = /OCRTEXT:([^\u0000]*)/.exec(bytes)?.[1] ?? "";
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ id: "local", model: body.model, choices: [{ index: 0, message: { role: "assistant", content: text } }] }));
+    }
     const user = msgs.filter((m) => m.role === "user").map((m) => m.content).join("\n");
     const all = sys + user;
     if (all.includes("FAKE_AI_FAIL")) { res.writeHead(503); return res.end("unavailable"); }
@@ -124,6 +144,7 @@ http.createServer((req, res) => {
     else if (sys.startsWith("You write one answer")) content = JSON.stringify(writeAnswer(user));
     else if (sys.startsWith("You read one of a founder's own files")) content = JSON.stringify(readDocument(user));
     else if (sys.startsWith("Shorten the answer")) content = JSON.stringify(shorten(user));
+    else if (sys.startsWith("Rewrite a founder's draft")) content = JSON.stringify(rewrite(user));
     else content = "{}";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ id: "local", model: body.model, choices: [{ index: 0, message: { role: "assistant", content } }] }));

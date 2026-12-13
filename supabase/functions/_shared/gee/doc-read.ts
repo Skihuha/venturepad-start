@@ -12,6 +12,7 @@
 import { classify, type VaultDoc } from "./documents.ts";
 import { numbersIn } from "./consistency.ts";
 import { type Fact, LABELS, parseNumber } from "./vault.ts";
+import { squash, unspace } from "./text-clean.ts";
 
 /** Keys a document can supply. Registration numbers and similar are left to the founder. */
 export const DOC_FACT_KEYS = [
@@ -53,12 +54,31 @@ export function pickDocsToRead(docs: VaultDoc[], already: Set<string>, max = 3, 
 export function docText(doc: ReadableDoc, maxChars = 24_000): string {
   let out = "";
   for (const p of [...doc.pages].sort((a, b) => a.page_no - b.page_no)) {
-    const t = p.text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    const t = unspace(p.text).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
     if (!t) continue;
     const block = `--- Page ${p.page_no} ---\n${t}\n`;
     if (out.length + block.length > maxChars) { out += block.slice(0, Math.max(0, maxChars - out.length)); break; }
     out += block;
   }
+  return out;
+}
+
+/**
+ * The file in parts the model can read carefully: a long deck, a 15-sheet model or a
+ * long contract is read part by part, never cut off after the first part.
+ */
+export function docChunks(doc: ReadableDoc, chunkChars = 10_000, maxChunks = 8): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const p of [...doc.pages].sort((a, b) => a.page_no - b.page_no)) {
+    const t = unspace(p.text).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+    if (!t) continue;
+    const block = `--- Page ${p.page_no} ---\n${t.slice(0, chunkChars)}\n`;
+    if (cur && cur.length + block.length > chunkChars) { out.push(cur); cur = ""; }
+    if (out.length >= maxChunks) break;
+    cur += block;
+  }
+  if (cur && out.length < maxChunks) out.push(cur);
   return out;
 }
 
@@ -70,9 +90,12 @@ export function quoteOnPage(quote: string, pages: DocPage[], page: number | null
   const q = words(quote);
   if (q.length < 2) return null;
   const candidates = page == null ? pages : pages.filter((p) => Math.abs(p.page_no - page) <= 1).sort((a, b) => Math.abs(a.page_no - page) - Math.abs(b.page_no - page));
+  const sq = squash(quote);
   for (const p of candidates) {
-    const text = norm(p.text);
+    const text = norm(unspace(p.text));
     if (text.includes(q.join(" "))) return p;
+    // letter-spaced headings ("T R A C T I O N") and words run together still match
+    if (sq.length >= 12 && squash(p.text).includes(sq)) return p;
     const have = new Set(text.split(" "));
     const found = q.filter((w) => have.has(w)).length;
     if (found / q.length >= 0.85) return p;
@@ -107,7 +130,7 @@ export function verifyExtracted(raw: Proposed[], doc: ReadableDoc): { kept: Kept
     const page = quoteOnPage(quote, doc.pages, typeof f.page === "number" ? f.page : null);
     if (!page || !numbersBacked(value, quote)) { dropped++; continue; }
     const n = perKey.get(key) ?? 0;
-    if ((SINGLE.has(key) && n >= 1) || n >= 3) { dropped++; continue; }
+    if ((SINGLE.has(key) && n >= 1) || n >= 6) { dropped++; continue; }
     perKey.set(key, n + 1);
     kept.push({ key, value: value.slice(0, 1200), value_num: NUMERIC.has(key) ? parseNumber(value) : null, page: page.page_no, quote: quote.slice(0, 400) });
   }
@@ -138,9 +161,17 @@ export interface DocRead { file_id: string; title: string; kind: string; pages: 
  * What Gee can and can't say from what the founder has given it. Plain lines, honest,
  * no scolding: Gee works with what there is and names what's missing.
  */
-export function documentGaps(facts: Fact[], docs: VaultDoc[], scanned: string[] = []): string[] {
+export function documentGaps(facts: Fact[], docs: VaultDoc[], scanned: string[] = [], pageText = "", reading: string[] = []): string[] {
   const kinds = new Set(docs.flatMap((d) => classify(d).types));
-  const has = (k: string) => facts.some((f) => f.key === k);
+  // a topic the files' pages clearly cover isn't "missing", even before it's in the ledger
+  const said = squash(pageText);
+  const onPages: Record<string, RegExp> = {
+    team: /founders?|cofounder|ceo|cto|coo|managingdirector|ourteam|theteam/,
+    traction: /traction|signedcustomers|customerssigned|payingcustomers|pilots?with|letterofintent|memorandumofunderstanding|partnershipagreement|commercialagreement/,
+    customers_count: /traction|signedcustomers/,
+    unit_economics: /uniteconomics|grossmargin|contributionmargin|customeracquisition|lifetimevalue|payback|costperflight|grossprofit|cacltv|ltvcac/,
+  };
+  const has = (k: string) => facts.some((f) => f.key === k) || (!!said && !!onPages[k]?.test(said));
   const out: string[] = [];
   const money = kinds.has("financial_model") || kinds.has("management_accounts") || kinds.has("audited_financials");
   if (!money) {
@@ -153,6 +184,9 @@ export function documentGaps(facts: Fact[], docs: VaultDoc[], scanned: string[] 
   if (!kinds.has("pitch_deck") && !kinds.has("business_plan")) out.push("There's no pitch deck or business plan in your Vault, so Gee only has the details you typed in. Add your deck under Your files: click Gee in your Chrome toolbar.");
   if (!has("team")) out.push("Nothing in your Vault describes your team.");
   if (!has("traction") && !has("customers_count")) out.push("Nothing in your Vault states traction (customers, users or pilots).");
+  if (reading.length) {
+    out.unshift(`Gee is reading ${reading.length === 1 ? `the scanned file "${reading[0]}"` : `${reading.length} scanned files`} now; what ${reading.length === 1 ? "it says" : "they say"} will be used in a minute or two.`);
+  }
   if (scanned.length) {
     out.unshift(`${scanned.length === 1 ? `"${scanned[0]}" is a scan` : `${scanned.length} of your files are scans (e.g. "${scanned[0]}")`} with no text, so Gee can't read ${scanned.length === 1 ? "it" : "them"}. Add a version with text (exported, not scanned), or put the key points in your deck.`);
   }

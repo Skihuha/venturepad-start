@@ -63,3 +63,11 @@ Deno.test("describe your startup: the deck comes before a registry search that s
   const ex = rankPages("Description", "Two to three lines that describe what your startup does.", pages);
   assertEquals(ex[0].file_id, "deck");
 });
+
+Deno.test("a letter-spaced heading still finds its page", () => {
+  const pages = [
+    { file_id: "d", title: "Deck.pdf", kind: "pitch_deck", page_no: 7, text: "TRACTION : SIGNEDCUSTOMERS $201,600 a year signed before our first flight." },
+    { file_id: "d", title: "Deck.pdf", kind: "pitch_deck", page_no: 12, text: "SCALE Add hubs and profit grows." },
+  ];
+  assertEquals(rankPages("What traction do you have?", "", pages)[0].page_no, 7);
+});

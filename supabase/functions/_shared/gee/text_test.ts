@@ -1,5 +1,5 @@
-import { assertEquals } from "jsr:@std/assert@1";
-import { checkLimits, countChars, countUnits, countWords, fitToLimit, limitsFromText, questionKey, resolveLimits } from "./text.ts";
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { bulletLines, forceShape, readsLikeAList, sentencesOf, shapeFromText, shapeProblems, shapeText, checkLimits, countChars, countUnits, countWords, fitToLimit, limitsFromText, questionKey, resolveLimits } from "./text.ts";
 
 Deno.test("characters count spaces and punctuation; emoji is one character but two maxlength units", () => {
   assertEquals(countChars("We sell solar, in Kenya."), 24);
@@ -49,4 +49,36 @@ Deno.test("fitToLimit keeps whole sentences, never cuts a word or number", () =>
 
 Deno.test("questionKey ignores limits and punctuation, so the same question matches", () => {
   assertEquals(questionKey("Describe your product (max 500 characters)"), questionKey("Describe your product?"));
+});
+
+Deno.test("the box's own instructions give the shape of the answer", () => {
+  assertEquals(shapeFromText("Top reasons that we should invest in you\nTry to do this in 3-5 bullet points").bullets, { min: 3, max: 5 });
+  assertEquals(shapeFromText("Description\nTwo to three lines that describe what your startup does.").sentences, { min: 2, max: 3 });
+  assertEquals(shapeFromText("In one sentence, what do you do?").sentences, { min: 1, max: 1 });
+  assertEquals(shapeFromText("Tagline").sentences, { min: 1, max: 1 });
+  assertEquals(shapeFromText("List your milestones as bullet points").bullets, { min: 3, max: 5 });
+  assertEquals(shapeFromText("Describe your team"), { bullets: null, sentences: null, words: null });
+  assertEquals(shapeFromText("What are your key points of difference?").bullets, null);
+  assertEquals(shapeText(shapeFromText("Two to three lines")), "2 to 3 sentences in all (one short paragraph, about 60 words at most). No more.");
+});
+
+Deno.test("shape problems are found and, as a last resort, fixed without inventing anything", () => {
+  const long = "We are ThatcherX, a cargo-drone startup in Kenya. We fly hub to hub. We hold a KCAA licence. Six couriers have signed. We are raising $500K.";
+  assertEquals(sentencesOf(long).length, 5);
+  assertEquals(sentencesOf("It flies at 115.5 km/h, e.g. on 250 km routes. It carries 25 kg.").length, 2);
+  const three = shapeFromText("Two to three lines");
+  assertEquals(shapeProblems(long, three), ["5 sentences, 3 at most"]);
+  assertEquals(forceShape(long, three), "We are ThatcherX, a cargo-drone startup in Kenya. We fly hub to hub. We hold a KCAA licence.");
+  const bullets = shapeFromText("3-5 bullet points");
+  assertEquals(shapeProblems(long, bullets), ["not in bullet points"]);
+  const b = forceShape(long, bullets);
+  assertEquals(bulletLines(b).length, 5);
+  assertEquals(shapeProblems(b, bullets), []);
+  assertEquals(shapeProblems("Intro line\n- one\n- two\n- three", bullets), ["text outside the bullets"]);
+});
+
+Deno.test("a sentence that strings specs together reads like a list; a plain one doesn't", () => {
+  assert(readsLikeAList("Our product is the Cargo X1, a VTOL aircraft that carries up to 25 kg, flies at 115 km/h on routes up to 500 km, and lands without a runway."));
+  assert(readsLikeAList("Traction: six couriers, two hospitals, one county, and more."));
+  assertEquals(readsLikeAList("We fly urgent parcels between Kenyan cities above the traffic. Six courier customers have already signed with us."), false);
 });

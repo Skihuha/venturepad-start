@@ -115,6 +115,17 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     return () => chrome.storage.onChanged.removeListener(onCh);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // forms from sites Chrome already lets Gee into (the form builders allowed at install) need no permission line
+  const [granted, setGranted] = useState<Set<string>>(new Set());
+  const formOrigins = (page?.info.embedded_forms ?? []).map((f) => f.origin).join(",");
+  useEffect(() => {
+    (async () => {
+      const ok = new Set<string>();
+      for (const o of formOrigins.split(",").filter(Boolean)) if (await chrome.permissions.contains({ origins: [`${o}/*`] }).catch(() => false)) ok.add(o);
+      setGranted(ok);
+    })();
+  }, [formOrigins]);
+
   const openFrame = useAction(async (origin: string) => {
     if (!tab?.id) return;
     const host = (() => { try { return new URL(origin).host; } catch { return origin; } })();
@@ -224,7 +235,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             const name = formPlatform(f.origin);
             return (
               <Notice key={i} tone="info">
-                The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. Gee can read it once you allow {fhost}.
+                The application form on this page {name === fhost ? `comes from ${fhost}` : `is ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name} form (${fhost})`}. {granted.has(f.origin) ? "Gee can read it now." : `Gee can read it once you allow ${fhost}.`}
                 <div><button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the ${name === fhost ? "form" : `${name} form`}`}</button></div>
               </Notice>
             );

@@ -1,6 +1,6 @@
 // Reading the founder's own files: only what the file really says is kept.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { docText, documentGaps, factFrom, numbersBacked, pickDocsToRead, quoteOnPage, sourceNote, verifyExtracted } from "./doc-read.ts";
+import { docChunks, docText, documentGaps, factFrom, numbersBacked, pickDocsToRead, quoteOnPage, sourceNote, verifyExtracted } from "./doc-read.ts";
 import { collectFacts, factsForPrompt } from "./vault.ts";
 import { DocFactsSchema, extractJsonObject } from "./ai-workflows.ts";
 
@@ -108,4 +108,29 @@ Deno.test("doc-read: model output shape is validated", () => {
   assert(ok.success);
   assertEquals(ok.data!.facts[0].page, 2);
   assert(!DocFactsSchema.safeParse({ facts: [{ key: "team" }] }).success);
+});
+
+Deno.test("a letter-spaced deck page still backs the quote the reader gives", () => {
+  const pages = [{ page_no: 7, text: "T R A C T I O N : S I G N E D C U S T O M E R S $201,600 a year signed before our first flight. FIT Freight in Time" }];
+  assertEquals(quoteOnPage("TRACTION: SIGNED CUSTOMERS $201,600 a year signed before our first flight", pages, 7)?.page_no, 7);
+  assertEquals(quoteOnPage("TRACTION: SIGNED CUSTOMERS", pages, 7)?.page_no, 7);
+});
+
+Deno.test("a long file is read in parts, all of it, never cut after the first part", () => {
+  const doc = { id: "m", title: "Model.xlsx", version: 1, kind: "financial_model",
+    pages: Array.from({ length: 12 }, (_, i) => ({ page_no: i + 1, text: `Sheet: S${i + 1}\n${"Revenue | 1200 | 2400\n".repeat(200)}` })) };
+  const parts = docChunks(doc);
+  assert(parts.length >= 4 && parts.length <= 8, `${parts.length} parts`);
+  assert(parts.every((p) => p.length <= 10_000));
+  assert(parts[1].startsWith("--- Page"));
+});
+
+Deno.test("gaps: what the pages clearly cover isn't called missing; scans being read are named", () => {
+  const docs = [{ id: "d", filename: "Deck.pdf", description: "Pitch deck" }] as never;
+  const none = documentGaps([], docs);
+  assert(none.some((g) => /describes your team/.test(g)) && none.some((g) => /states traction/.test(g)));
+  const pages = "T E A M Derrick, CEO. Jane, CTO.\nTRACTION: SIGNED CUSTOMERS FIT Freight in Time";
+  const g = documentGaps([], docs, [], pages, ["LOI.pdf"]);
+  assert(!g.some((x) => /describes your team|states traction/.test(x)), JSON.stringify(g));
+  assert(/Gee is reading the scanned file "LOI\.pdf" now/.test(g[0]));
 });

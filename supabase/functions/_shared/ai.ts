@@ -123,7 +123,7 @@ export async function aiChat(
 // if every model fails it throws AiError, and the caller shows a real error.
 export interface ChainResult { text: string; model: string; tried: string[] }
 
-async function callOpenAiCompatible(endpoint: string, key: string, model: string, messages: ChatMessage[],
+async function callOpenAiCompatible(endpoint: string, key: string, model: string, messages: Array<{ role: string; content: unknown }>,
   o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number; groq: boolean }): Promise<string> {
   const body: Record<string, unknown> = { model, messages, max_tokens: o.maxTokens, temperature: o.temperature };
   if (o.json) body.response_format = { type: "json_object" };
@@ -170,6 +170,33 @@ async function callAnthropic(key: string, model: string, messages: ChatMessage[]
     if (e instanceof AiError) throw e;
     throw new AiError(`${model} timed out`, 504);
   } finally { clearTimeout(timer); }
+}
+
+/**
+ * Reads the text in one image (a scanned page) with a vision model. Same chain rules
+ * and daily AI allowance as aiChain; providers without image input are skipped.
+ */
+export async function aiVisionText(chain: string[], prompt: string, imageDataUrl: string,
+  opts: { maxTokens?: number; timeoutMs?: number } = {}): Promise<{ text: string; model: string }> {
+  if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
+  let last: AiError | null = null;
+  for (const entry of chain) {
+    const [provider, ...rest] = entry.split(":");
+    const model = rest.join(":");
+    if (provider !== "groq" && provider !== "lovable") continue;
+    const key = Deno.env.get(KEY_VAR[provider as AiProvider]);
+    if (!key || !model) continue;
+    try {
+      const text = await callOpenAiCompatible(ENDPOINT[provider as AiProvider], key, model,
+        [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: imageDataUrl } }] }],
+        { maxTokens: opts.maxTokens ?? 2000, temperature: 0, json: false, timeoutMs: opts.timeoutMs ?? 60_000, groq: provider === "groq" });
+      return { text, model: entry };
+    } catch (e) {
+      last = e instanceof AiError ? e : new AiError(String(e), 502);
+      console.warn(`[ai] vision ${entry}: ${last.message.slice(0, 200)}`);
+    }
+  }
+  throw last ?? new AiError("No vision model configured", 503);
 }
 
 export async function aiChain(chain: string[], messages: ChatMessage[],

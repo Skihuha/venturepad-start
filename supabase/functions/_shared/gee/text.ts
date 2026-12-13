@@ -116,3 +116,107 @@ export function cleanText(s: unknown, max: number): string {
   // deno-lint-ignore no-control-regex
   return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{3,}/g, "\n\n").slice(0, max).trim();
 }
+
+// ── The shape a box asks for ("two to three lines", "3-5 bullet points") ────
+// Forms put instructions under the question that matter as much as the content.
+// They are read here, given to the writer as a requirement, and checked after.
+
+export interface Shape {
+  bullets: { min: number; max: number } | null;
+  sentences: { min: number; max: number } | null;
+  /** a soft word cap that follows from the sentences asked for (not a stated limit) */
+  words: number | null;
+}
+
+const NUMW: Record<string, number> = { one: 1, a: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, few: 3, couple: 2 };
+const n = (s: string | undefined) => (s == null ? NaN : /^\d+$/.test(s) ? Number(s) : NUMW[s.toLowerCase()] ?? NaN);
+const NW = "(\\d{1,2}|one|a|single|two|three|four|five|six|seven|eight|nine|ten|few|couple)";
+
+export function shapeFromText(text: string): Shape {
+  const t = ` ${(text ?? "").toLowerCase().replace(/[–—]/g, "-")} `;
+  let bullets: Shape["bullets"] = null;
+  let sentences: Shape["sentences"] = null;
+  const range = (unit: string) => new RegExp(`${NW}(?:\\s*(?:-|to|or)\\s*${NW})?(?: of)?\\s+(?:short |brief |concise |key |main )?${unit}`);
+  const b = range("(?:bullet(?:ed)?(?: points?)?|bullets|points)").exec(t);
+  if (b && /bullet/.test(b[0])) {
+    const lo = n(b[1]), hi = n(b[2] ?? b[1]);
+    if (lo > 0 && hi >= lo && hi <= 15) bullets = { min: lo, max: hi };
+  } else if (/\bbullet(?:ed)?\s*(?:points?|list|form)?\b|\bas a list\b|\blist (?:them|up to)\b/.test(t)) {
+    bullets = { min: 3, max: 5 };
+  }
+  const s = range("(?:lines?|sentences?)\\b").exec(t);
+  if (s) {
+    const lo = n(s[1]), hi = n(s[2] ?? s[1]);
+    if (lo > 0 && hi >= lo && hi <= 12) sentences = { min: lo, max: hi };
+  } else if (/\b(one[- ]liner|tagline|one line|in a sentence)\b/.test(t)) sentences = { min: 1, max: 1 };
+  else if (/\bshort paragraph\b|\bbriefly\b|\bin brief\b|\bin a few words\b|\bshort description\b/.test(t)) sentences = { min: 1, max: /few words/.test(t) ? 1 : 3 };
+  // a line in an application box holds a sentence of about 20 to 25 words
+  const words = bullets ? bullets.max * 30 : sentences ? sentences.max * 25 : null;
+  return { bullets, sentences, words };
+}
+
+export function shapeText(s: Shape): string {
+  if (s.bullets) {
+    const c = s.bullets.min === s.bullets.max ? `${s.bullets.max}` : `${s.bullets.min} to ${s.bullets.max}`;
+    return `${c} bullet points ("- " at the start of each), each one complete sentence that makes one point. Nothing before or after the bullets.`;
+  }
+  if (s.sentences) {
+    const c = s.sentences.min === s.sentences.max ? (s.sentences.max === 1 ? "one sentence" : `${s.sentences.max} sentences`) : `${s.sentences.min} to ${s.sentences.max} sentences`;
+    return `${c} in all (one short paragraph, about ${s.sentences.max * 20} words at most). No more.`;
+  }
+  return "";
+}
+
+const BULLET = /^\s*(?:[-•*▪●–]|\d{1,2}[.)])\s+/;
+export function bulletLines(answer: string): string[] {
+  return answer.split(/\n+/).filter((l) => BULLET.test(l));
+}
+/** Sentences, not fooled by decimals (115.5), "e.g." or "km/h". */
+export function sentencesOf(text: string): string[] {
+  return (text ?? "").replace(/\b(e\.g|i\.e|etc|vs|approx|incl|no)\.\s/gi, "$1․ ").split(/(?<=[.!?])\s+(?=[A-Z0-9"“(\[$])|\n+/)
+    .map((x) => x.replace(/․/g, ".").trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
+}
+
+/** What the answer gets wrong about the shape asked for; empty when it fits. */
+export function shapeProblems(answer: string, s: Shape): string[] {
+  const out: string[] = [];
+  if (s.bullets) {
+    const bl = bulletLines(answer);
+    if (!bl.length) out.push("not in bullet points");
+    else if (bl.length > s.bullets.max) out.push(`${bl.length} bullet points, ${s.bullets.max} at most`);
+    else if (bl.length < s.bullets.min) out.push(`${bl.length} bullet points, ${s.bullets.min} at least`);
+    if (bl.length && answer.split(/\n+/).some((l) => l.trim() && !BULLET.test(l) && !/:\s*$/.test(l))) out.push("text outside the bullets");
+  } else if (s.sentences) {
+    const k = sentencesOf(answer).length;
+    if (k > s.sentences.max) out.push(`${k} sentences, ${s.sentences.max} at most`);
+    if (bulletLines(answer).length) out.push("bullet points where sentences were asked for");
+  }
+  return out;
+}
+
+/** Last resort when a rewrite still doesn't fit the shape: cut or split, never invent. */
+export function forceShape(answer: string, s: Shape): string {
+  if (s.bullets) {
+    let items = bulletLines(answer).map((l) => l.replace(BULLET, "").trim());
+    if (!items.length) items = sentencesOf(answer);
+    return items.slice(0, s.bullets.max).map((x) => `- ${x}`).join("\n");
+  }
+  if (s.sentences) {
+    const lines = bulletLines(answer).length ? bulletLines(answer).map((l) => l.replace(BULLET, "").trim()) : sentencesOf(answer);
+    return lines.slice(0, s.sentences.max).map((x) => /[.!?]$/.test(x) ? x : `${x}.`).join(" ");
+  }
+  return answer;
+}
+
+/**
+ * Text that reads like a list of specs rather than something a person wrote: many
+ * figures or comma-strung items in one sentence, semicolon chains, "Label: a, b, c".
+ */
+export function readsLikeAList(answer: string): boolean {
+  if (bulletLines(answer).length) return false;
+  return sentencesOf(answer).some((x) => {
+    const figures = (x.match(/\d[\d,.]*\s*(?:%|k|m|kg|km|km\/h|years?|months?)?/gi) ?? []).length;
+    const commas = (x.match(/,/g) ?? []).length;
+    return figures >= 4 || commas >= 5 || (x.match(/;/g) ?? []).length >= 2 || /^[A-Z][\w ]{2,25}:\s/.test(x) || countWords(x) > 45;
+  });
+}

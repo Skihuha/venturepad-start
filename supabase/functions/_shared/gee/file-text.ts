@@ -5,9 +5,10 @@
 // they are inflated, so a tiny "zip bomb" can't fill the function's memory.
 
 import { unzipSync } from "npm:fflate@0.8.4";
+import { unspace } from "./text-clean.ts";
 
 export interface FilePage { page_no: number; text: string }
-export interface FileText { kind: "pdf" | "slides" | "doc" | "sheet" | "text"; pages: FilePage[]; note?: string }
+export interface FileText { kind: "pdf" | "slides" | "doc" | "sheet" | "text" | "image"; pages: FilePage[]; note?: string }
 
 /** Types Gee takes from the extension: what a founder's deck, model or cap table comes as. */
 export const UPLOAD_TYPES: Record<string, { mime: string; kind: FileText["kind"] }> = {
@@ -16,9 +17,24 @@ export const UPLOAD_TYPES: Record<string, { mime: string; kind: FileText["kind"]
   docx: { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", kind: "doc" },
   xlsx: { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", kind: "sheet" },
   csv: { mime: "text/csv", kind: "sheet" },
+  xlsm: { mime: "application/vnd.ms-excel.sheet.macroEnabled.12", kind: "sheet" },
+  tsv: { mime: "text/tab-separated-values", kind: "sheet" },
+  odt: { mime: "application/vnd.oasis.opendocument.text", kind: "doc" },
+  ods: { mime: "application/vnd.oasis.opendocument.spreadsheet", kind: "sheet" },
+  odp: { mime: "application/vnd.oasis.opendocument.presentation", kind: "slides" },
+  rtf: { mime: "application/rtf", kind: "doc" },
+  html: { mime: "text/html", kind: "text" },
+  htm: { mime: "text/html", kind: "text" },
   txt: { mime: "text/plain", kind: "text" },
   md: { mime: "text/markdown", kind: "text" },
+  // pictures of documents (a photographed letter): no text layer, read with OCR
+  png: { mime: "image/png", kind: "image" },
+  jpg: { mime: "image/jpeg", kind: "image" },
+  jpeg: { mime: "image/jpeg", kind: "image" },
+  webp: { mime: "image/webp", kind: "image" },
 };
+/** Old binary Office files: not read; the founder is asked for the current format. */
+export const LEGACY: Record<string, string> = { doc: "docx", xls: "xlsx", ppt: "pptx" };
 export const UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
 const MAX_PAGES = 80;
 const PAGE_CHARS = 6000;
@@ -35,10 +51,29 @@ export const extOf = (name: string) => (name.split(".").pop() ?? "").toLowerCase
 export async function fileText(bytes: Uint8Array, filename: string): Promise<FileText> {
   const ext = extOf(filename);
   const t = UPLOAD_TYPES[ext];
-  if (!t) throw new FileTextError("unsupported");
+  if (!t) throw new FileTextError(LEGACY[ext] ? "legacy" : "unsupported");
+  const out = await rawText(ext, bytes);
+  return { ...out, pages: out.pages.map((p) => ({ ...p, text: unspace(p.text) })) };
+}
+
+async function rawText(ext: string, bytes: Uint8Array): Promise<FileText> {
+  if (UPLOAD_TYPES[ext].kind === "image") return { kind: "image", pages: [] };
   if (ext === "pdf") return pdfText(bytes);
-  if (ext === "csv") return { kind: "sheet", pages: [{ page_no: 1, text: clip(csvRows(decode(bytes)).slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLS).join(" | ")).join("\n")) }] };
+  if (ext === "csv" || ext === "tsv") {
+    const rows = ext === "tsv" ? decode(bytes).split(/\r?\n/).map((l) => l.split("\t")) : csvRows(decode(bytes));
+    return { kind: "sheet", pages: sheetPages("Sheet 1", rows.slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLS).map((c) => tidyNumber(c.trim())).join(" | ").replace(/( \| )+$/, "")).filter((r) => r.replace(/[ |]/g, "")), 0) };
+  }
   if (ext === "txt" || ext === "md") return { kind: "text", pages: chunk(decode(bytes)) };
+  if (ext === "html" || ext === "htm") return { kind: "text", pages: chunk(htmlText(decode(bytes))) };
+  if (ext === "rtf") return { kind: "doc", pages: chunk(rtfText(decode(bytes))) };
+  if (ext === "odt" || ext === "ods" || ext === "odp") {
+    const files = unzip(bytes, (name) => name === "content.xml");
+    const xml = files["content.xml"];
+    if (!xml) throw new FileTextError("damaged");
+    if (ext === "ods") return { kind: "sheet", pages: odsSheets(xml) };
+    if (ext === "odp") return { kind: "slides", pages: odpSlides(xml) };
+    return { kind: "doc", pages: chunk(odfRuns(xml)) };
+  }
   const files = unzip(bytes, (name) =>
     ext === "pptx" ? /^ppt\/slides\/slide\d+\.xml$/.test(name)
     : ext === "docx" ? name === "word/document.xml"
@@ -46,6 +81,71 @@ export async function fileText(bytes: Uint8Array, filename: string): Promise<Fil
   if (ext === "pptx") return { kind: "slides", pages: slides(files) };
   if (ext === "docx") return { kind: "doc", pages: docx(files) };
   return { kind: "sheet", pages: xlsx(files) };
+}
+
+/** A sheet's rows as pages of about PAGE_CHARS each ("Sheet: name", then "(continued)"). */
+function sheetPages(name: string, rows: string[], start: number): FilePage[] {
+  const out: FilePage[] = [];
+  let cur = `Sheet: ${name}`;
+  for (const r of rows) {
+    if (cur.length + r.length + 1 > PAGE_CHARS && cur.includes("\n")) {
+      out.push({ page_no: start + out.length + 1, text: cur });
+      cur = `Sheet: ${name} (continued)`;
+    }
+    cur += `\n${r.slice(0, PAGE_CHARS - 100)}`;
+  }
+  if (cur.includes("\n")) out.push({ page_no: start + out.length + 1, text: cur });
+  return out;
+}
+
+// ── OpenDocument (LibreOffice, Google Docs exports) ─────────────────────────
+function odfRuns(xml: string): string {
+  return unxml(xml.replace(/<text:tab\/>/g, " ").replace(/<text:s(?:\s+text:c="(\d+)")?\/>/g, " ")
+    .replace(/<text:line-break\/>/g, "\n").replace(/<\/text:(p|h)>/g, "\n").replace(/<[^>]+>/g, ""))
+    .replace(/[ \t]+/g, " ").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function odsSheets(xml: string): FilePage[] {
+  const pages: FilePage[] = [];
+  for (const t of xml.matchAll(/<table:table\b([^>]*)>([\s\S]*?)<\/table:table>/g)) {
+    if (pages.length >= MAX_PAGES) break;
+    const name = unxml(/table:name="([^"]*)"/.exec(t[1])?.[1] ?? `Sheet ${pages.length + 1}`);
+    const rows: string[] = [];
+    for (const r of t[2].matchAll(/<table:table-row\b[^>]*>([\s\S]*?)<\/table:table-row>/g)) {
+      if (rows.length >= MAX_ROWS) break;
+      const cells: string[] = [];
+      for (const c of r[1].matchAll(/<table:(?:covered-)?table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/g)) {
+        const rep = Math.min(Number(/table:number-columns-repeated="(\d+)"/.exec(c[1])?.[1] ?? 1), MAX_COLS);
+        const val = /office:value="([^"]*)"/.exec(c[1])?.[1];
+        const text = val !== undefined && !/office:value-type="(string|date|time)"/.test(c[1]) ? tidyNumber(val) : odfRuns(c[2] ?? "").replace(/\n/g, " ");
+        for (let i = 0; i < rep && cells.length < MAX_COLS; i++) cells.push(text);
+      }
+      const line = cells.join(" | ").replace(/( \| )+$/, "");
+      if (line.replace(/[ |]/g, "")) rows.push(line);
+    }
+    pages.push(...sheetPages(name, rows, pages.length));
+  }
+  return pages.slice(0, MAX_PAGES);
+}
+function odpSlides(xml: string): FilePage[] {
+  return [...xml.matchAll(/<draw:page\b[^>]*>([\s\S]*?)<\/draw:page>/g)].slice(0, MAX_PAGES)
+    .map((m, i) => ({ page_no: i + 1, text: clip(odfRuns(m[1])) }));
+}
+
+// ── RTF and web pages ───────────────────────────────────────────────────────
+export function rtfText(rtf: string): string {
+  let s = rtf.replace(/\{\\\*[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "") // ignorable destinations ({\* ...})
+    .replace(/\{\\(fonttbl|colortbl|stylesheet|info|pict)[\s\S]*?\}\s*(?=\{|\\|$)/g, "");
+  s = s.replace(/\\'([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\u(-?\d+)\??/g, (_, n) => String.fromCharCode((Number(n) + 65536) % 65536))
+    .replace(/\\(par|line|row|page|sect)\b ?/g, "\n").replace(/\\(tab|cell)\b ?/g, " ")
+    .replace(/\\[a-z]+-?\d* ?/gi, "").replace(/\\([{}\\])/g, "$1").replace(/[{}]/g, "");
+  return s.replace(/[ \t]+/g, " ").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+export function htmlText(html: string): string {
+  return unxml(html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|h[1-6]|li|tr|section|article|table)>/gi, "\n")
+    .replace(/<(td|th)\b[^>]*>/gi, " | ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " "))
+    .replace(/[ \t]+/g, " ").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // ── PDF ─────────────────────────────────────────────────────────────────────
@@ -146,7 +246,8 @@ function xlsx(files: Record<string, string>): FilePage[] {
   })).filter((s) => !s.hidden && files[s.file]);
   const list = order.length ? order : Object.keys(files).filter((k) => k.startsWith("xl/worksheets/")).sort((a, b) => num(a) - num(b)).map((f, i) => ({ name: `Sheet ${i + 1}`, file: f, hidden: false }));
   const pages: FilePage[] = [];
-  for (const s of list.slice(0, 20)) {
+  for (const s of list.slice(0, 30)) {
+    if (pages.length >= MAX_PAGES) break;
     const rows: string[] = [];
     for (const r of files[s.file].matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
       if (rows.length >= MAX_ROWS) break;
@@ -168,7 +269,7 @@ function xlsx(files: Record<string, string>): FilePage[] {
       }
       if (cells.some((x) => x)) rows.push(cells.join(" | ").replace(/( \| )+$/, ""));
     }
-    if (rows.length) pages.push({ page_no: pages.length + 1, text: clip(`Sheet: ${s.name}\n${rows.join("\n")}`) });
+    if (rows.length) pages.push(...sheetPages(s.name, rows, pages.length));
   }
   return pages;
 }
@@ -182,9 +283,11 @@ function colIndex(letters: string | undefined): number {
 
 /** Spreadsheets store 0.30000000000000004 and 1234567.8899999999: show what the founder typed. */
 function tidyNumber(s: string): string {
-  if (!/^-?\d+\.\d{6,}(E[+-]?\d+)?$/i.test(s)) return s;
+  if (!/^-?\d+\.\d{4,}(E[+-]?\d+)?$/i.test(s)) return s;
   const n = Number(s);
-  return Number.isFinite(n) ? String(Number(n.toPrecision(12))) : s;
+  if (!Number.isFinite(n)) return s;
+  // a model's 387695.53372 is "387695.53"; a ratio 0.570921620272 is "0.5709"
+  return String(Math.abs(n) >= 1 ? Math.round(n * 100) / 100 : Number(n.toPrecision(4)));
 }
 
 // ── plain text ──────────────────────────────────────────────────────────────

@@ -63,3 +63,39 @@ export function sampleXlsx(sheets: Array<{ name: string; rows: Array<Array<strin
   files["xl/sharedStrings.xml"] = strToU8(`<sst>${shared.map((t) => `<si><t>${esc(t)}</t></si>`).join("")}</sst>`);
   return zipSync(files);
 }
+
+/** A stand-in JPEG that carries its "page text" for the test AI to read back ("OCRTEXT:…"). */
+export function fakeScanJpeg(text: string): Uint8Array {
+  const body = strToU8(`JFIF OCRTEXT:${text}\u0000`);
+  const out = new Uint8Array(body.length + 4);
+  out.set([0xff, 0xd8], 0); out.set(body, 2); out.set([0xff, 0xd9], body.length + 2);
+  return out;
+}
+
+/** A scanned PDF: each page is one JPEG image, no text layer (how scanners save pages). */
+export function sampleScanPdf(jpegs: Uint8Array[]): Uint8Array {
+  const parts: Uint8Array[] = [];
+  const enc = (s: string) => strToU8(s);
+  let len = 0;
+  const offsets: number[] = [];
+  const push = (b: Uint8Array) => { parts.push(b); len += b.length; };
+  const obj = (n: number, body: Uint8Array[]) => { offsets[n] = len; push(enc(`${n} 0 obj\n`)); body.forEach(push); push(enc("\nendobj\n")); };
+  push(enc("%PDF-1.4\n"));
+  const kids = jpegs.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  obj(1, [enc("<< /Type /Catalog /Pages 2 0 R >>")]);
+  obj(2, [enc(`<< /Type /Pages /Kids [${kids}] /Count ${jpegs.length} >>`)]);
+  jpegs.forEach((j, i) => {
+    const page = 3 + i * 3, img = page + 1, content = page + 2;
+    const draw = "q 595 0 0 842 0 0 cm /Im0 Do Q";
+    obj(page, [enc(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${content} 0 R >>`)]);
+    obj(img, [enc(`<< /Type /XObject /Subtype /Image /Width 1240 /Height 1754 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`), j, enc("\nendstream")]);
+    obj(content, [enc(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`)]);
+  });
+  const xref = len;
+  const n = 3 + jpegs.length * 3;
+  push(enc(`xref\n0 ${n}\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+  const out = new Uint8Array(len);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}

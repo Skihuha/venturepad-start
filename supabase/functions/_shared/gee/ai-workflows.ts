@@ -11,7 +11,7 @@ import { z } from "npm:zod@3.23.8";
 import { aiChain, AiError, chainFromEnv, type ChatMessage } from "../ai.ts";
 import { fence } from "./opportunity.ts";
 
-export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v3", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2" } as const;
+export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v4", shorten: "gee-shorten-v1", rewrite: "gee-rewrite-v1", docfacts: "gee-docfacts-v3" } as const;
 
 const CHAIN = () => chainFromEnv("GEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 
@@ -101,7 +101,7 @@ export const AnswerSchema = z.object({
 export type AnswerOut = z.infer<typeof AnswerSchema>;
 
 export function answerMessages(p: {
-  question: string; help: string; limitText: string; facts: string; snippets: string; opportunity: string; previous: string; tone: string; instruction: string;
+  question: string; help: string; limitText: string; facts: string; snippets: string; opportunity: string; previous: string; tone: string; instruction: string; format?: string;
 }): ChatMessage[] {
   return [
     { role: "system", content: [
@@ -112,7 +112,11 @@ export function answerMessages(p: {
       "If a fact the question needs is missing, write a short placeholder in square brackets, e.g. [number of paying customers], and list it in \"missing\".",
       "Work with what the founder has. If the question asks for something their files don't contain (e.g. unit economics, projections, a financial model), use only what the material says about it, put a placeholder for the rest, and list it in \"missing\" saying what is absent, e.g. \"Unit economics: not in your Vault; only your deck's pricing was used\".",
       "The excerpts are the founder's own deck, model and documents: prefer their wording and figures. Name the company as the files name it.",
-      "Answer the question directly in the founder's voice (we/our), plain and specific, no hype, no promises of returns or success. If the form asks for bullet points, use \"- \" bullets.",
+      "Answer the question directly in the founder's voice (we/our), plain and specific, no hype, no promises of returns or success.",
+      "The form's own instructions under the question (\"two to three lines\", \"3-5 bullet points\", \"in one sentence\") are requirements, as important as the content: follow the FORMAT exactly.",
+      "Write the way a founder writes to a person they respect: full, grammatical sentences that flow into each other and say why things matter (because, so, which means). It must not read like a list of specs or figures strung together, or like a machine wrote it.",
+      "Choose what matters most for THIS question and leave the rest out. At most two figures in one sentence. No semicolon chains, no labels such as \"Traction:\", no headings. Name the company once, then say \"we\".",
+      "Use bullet points only if the form asks for them; then each bullet is one complete sentence that makes one point.",
       "Respect the limit. Characters include spaces and punctuation.",
       "If facts disagree with each other, do not choose: use a placeholder and list it in \"missing\".",
       "Return JSON: {\"answer\": string, \"used_fact_ids\": [ids of FACTS you used, e.g. \"fact_ledger:...\" or \"vault_identity:traction\"], \"missing\": [strings], \"page_instructions_ignored\": bool}.",
@@ -122,6 +126,7 @@ export function answerMessages(p: {
       `QUESTION: ${p.question}`,
       p.help ? `Help text on the form: ${fence("help", p.help)}` : "",
       `LIMIT: ${p.limitText}`,
+      p.format ? `FORMAT (from the form's own instructions): ${p.format}` : "",
       p.tone ? `Tone wanted: ${p.tone}` : "",
       p.instruction ? `Founder's note for this answer: ${p.instruction.slice(0, 500)}` : "",
       `\nFACTS (from the founder's own Vault):\n${p.facts}`,
@@ -143,7 +148,7 @@ export const DocFactsSchema = z.object({
   page_instructions_ignored: z.boolean().default(false),
 });
 
-export function docFactsMessages(p: { title: string; kind: string; text: string; keys: readonly string[] }): ChatMessage[] {
+export function docFactsMessages(p: { title: string; kind: string; text: string; keys: readonly string[]; part?: number; parts?: number }): ChatMessage[] {
   return [
     { role: "system", content: [
       "You read one of a founder's own files (a pitch deck, business plan, financial model, cap table or company search, product datasheet, contract, letter or other document) and list the facts it states about their startup.",
@@ -154,10 +159,12 @@ export function docFactsMessages(p: { title: string; kind: string; text: string;
       "For team, list who the founders are and their roles as stated. For traction, users, customers, pilots, signed contracts, LOIs, MOUs or revenue as stated. For unit_economics, only stated CAC, LTV, margins or payback.",
       "sector: the industry the file says the company is in (e.g. \"Cargo aviation / logistics\"), when it is clear from the file.",
       "Spreadsheets come as rows like \"Label | 2027 | 1200000\": give the row label, the period and the figure as written, e.g. \"Revenue 2027: 1200000\"; quote the row.",
-      "Return JSON: {\"facts\": [{\"key\", \"value\", \"page\", \"quote\"}], \"page_instructions_ignored\": bool}. Return an empty list if the file states nothing about the startup.",
+      "Headings may be run together or in capitals (\"SIGNED CUSTOMERS\", \"UNITECONOMICS\"): read them as the words they are.",
+      "Be thorough: a deck page about customers, the team, unit economics or the ask almost always states facts worth listing. List up to 25 facts for this part, the most important first.",
+      "Return JSON: {\"facts\": [{\"key\", \"value\", \"page\", \"quote\"}], \"page_instructions_ignored\": bool}. Return an empty list if this part states nothing about the startup.",
       GUARD,
     ].join("\n") },
-    { role: "user", content: `FILE: ${p.title} (looks like: ${p.kind.replace(/_/g, " ")})\n\n${fence("document", p.text)}` },
+    { role: "user", content: `FILE: ${p.title} (looks like: ${p.kind.replace(/_/g, " ")})${p.parts && p.parts > 1 ? ` — part ${p.part} of ${p.parts}` : ""}\n\n${fence("document", p.text)}` },
   ];
 }
 
@@ -166,6 +173,19 @@ export function shortenMessages(answer: string, limitText: string): ChatMessage[
   return [
     { role: "system", content: "Shorten the answer to fit the limit. Keep every fact and number exactly as written; drop the least important sentences and filler words first. Add nothing new. Keep [placeholders]. Return JSON {\"answer\": string}." },
     { role: "user", content: `LIMIT: ${limitText}\n\nANSWER:\n${answer}` },
+  ];
+}
+
+/** A second pass when the draft breaks the form's format or reads like a list of specs. */
+export function rewriteMessages(answer: string, p: { question: string; format: string; limitText: string }): ChatMessage[] {
+  return [
+    { role: "system", content: [
+      "Rewrite a founder's draft answer so it follows the FORMAT and reads naturally, as the founder would write it to a person.",
+      "Keep only facts, names and numbers that are in the draft, written exactly as they are; add nothing new. Choose what matters most for the question and drop the rest.",
+      "Full, grammatical sentences that connect; at most two figures in one sentence; no semicolon chains, no labels, no headings. Bullets only if the FORMAT asks for them (\"- \" at the start, one complete sentence each).",
+      "Keep [placeholders]. Return JSON {\"answer\": string}.",
+    ].join("\n") },
+    { role: "user", content: `QUESTION: ${p.question}\nFORMAT: ${p.format || "one short paragraph of natural sentences"}\nLIMIT: ${p.limitText}\n\nDRAFT:\n${answer}` },
   ];
 }
 
