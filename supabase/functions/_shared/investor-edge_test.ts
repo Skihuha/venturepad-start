@@ -1,4 +1,4 @@
-import { isJunkInvestor } from "./investor-edge.ts";
+import { feedText, isJunkInvestor, retryDue } from "./investor-edge.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   applyChatbot, baselineKey, cleanDeal, FUNDING_RE, inNames, isAfricaText, parseNames, parseRss, personLevel, type TeamPerson, whoToEmail,
@@ -125,4 +125,24 @@ Deno.test("chatbot check never lifts a claim-only fund over a backer of companie
 Deno.test("placeholders are not firms; real firms with those words are", () => {
   for (const j of ["Existing investors", "existing investors", "Unnamed angel investor", "Strategic investors", "angel investors", "Undisclosed", "other angel investors", "Local investors"]) assert(isJunkInvestor(j), j);
   for (const f of ["International Finance Corporation", "Local Globe", "LocalGlobe", "Strategic Capital Partners Fund", "Other Ventures"]) assert(!isJunkInvestor(f), f);
+});
+
+Deno.test("feeds carry the article text, so a slow site's story can still be read", () => {
+  const xml = `<rss><channel><item><title>Khaime Raises USD 500K Pre-Seed</title><link>https://weetracker.com/2026/11/20/khaime/</link>
+    <pubDate>Fri, 20 Nov 2026 08:00:00 +0000</pubDate><description><![CDATA[Short teaser]]></description>
+    <content:encoded><![CDATA[<p>Kenya&#8217;s Khaime has raised USD 500K led by <strong>Launch Africa Ventures</strong> &#038; others.</p><script>x()</script>]]></content:encoded></item>
+    <item><title>No body</title><link>https://x.test/a</link></item></channel></rss>`;
+  const items = parseRss(xml);
+  assertEquals(items[0].text, "Kenya's Khaime has raised USD 500K led by Launch Africa Ventures & others.");
+  assertEquals(items[1].text, "");
+  assertEquals(feedText("&lt;p&gt;Escaped &amp;amp; HTML&lt;/p&gt;"), "Escaped & HTML");
+});
+
+Deno.test("unreadable articles are retried 3 times, 6 hours apart", () => {
+  const now = new Date("2026-12-13T12:00:00Z").getTime();
+  assert(retryDue({ outcome: "unreadable", tries: 1, tried_at: "2026-12-13T05:00:00Z" }, now));
+  assert(!retryDue({ outcome: "unreadable", tries: 1, tried_at: "2026-12-13T09:00:00Z" }, now));
+  assert(!retryDue({ outcome: "unreadable", tries: 3, tried_at: "2026-12-01T00:00:00Z" }, now));
+  assert(retryDue({ outcome: "unreadable", tries: null, tried_at: null }, now));   // rows from before tries were kept
+  assert(!retryDue({ outcome: "deal", tries: 1, tried_at: null }, now));
 });

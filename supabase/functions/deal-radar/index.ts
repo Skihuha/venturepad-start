@@ -16,11 +16,14 @@ import { isAdminSession } from "../_shared/admin-check.ts";
 import { allow } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
-import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, type FeedItem } from "../_shared/investor-edge.ts";
+import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, type FeedItem } from "../_shared/investor-edge.ts";
 
 const UA = "VenturePrepDealRadar/1.0 (+https://ventureprepservices.com; startup-funding research)";
 const CHAIN = () => chainFromEnv("DEAL_RADAR_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
-const BUDGET_MS = 125_000;
+// One deadline per run, feeds and articles included (Edge Functions stop at 150 s).
+const BUDGET_MS = 105_000;   // + one AI call (≤ 38 s) after the last fetch
+const OUT_OF_TIME = "out of time";
+let deadline = Date.now() + BUDGET_MS;
 
 // Same free public feeds the deal feed has used (africa: false = global source, needs an Africa mention).
 const FEEDS: { url: string; source: string; africa: boolean }[] = [
@@ -39,12 +42,40 @@ const FEEDS: { url: string; source: string; africa: boolean }[] = [
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-async function get(url: string, accept: string, ms = 12_000): Promise<string | null> {
+// Some news sites are slow (weetracker.com often takes 15–40 s, and its host sometimes drops a
+// request: Cloudflare 52x). Wait up to 30 s, and try once more after a failure that isn't the
+// site saying no (4xx).
+async function fetchOnce(url: string, accept: string, wait: number): Promise<{ text: string | null; why: string }> {
+  const ms = Math.min(wait, deadline - Date.now());
+  if (ms < 3_000) return { text: null, why: OUT_OF_TIME };
   try {
     const res = await fetch(url, { headers: { "User-Agent": UA, Accept: accept }, redirect: "follow", signal: AbortSignal.timeout(ms) });
-    if (!res.ok) return null;
-    return (await res.text()).slice(0, 1_500_000);
-  } catch { return null; }
+    if (!res.ok) { await res.body?.cancel(); return { text: null, why: `HTTP ${res.status}` }; }
+    return { text: (await res.text()).slice(0, 1_500_000), why: "" };
+  } catch (e) {
+    return { text: null, why: (e as Error)?.name === "TimeoutError" ? `no answer in ${ms / 1000}s` : String((e as Error)?.message ?? e).slice(0, 120) };
+  }
+}
+async function get(url: string, accept: string, ms = 30_000): Promise<{ text: string | null; why: string }> {
+  const first = await fetchOnce(url, accept, ms);
+  if (first.text !== null || /^HTTP 4/.test(first.why) || first.why === OUT_OF_TIME) return first;
+  if (deadline - Date.now() < 15_000) return first;
+  await new Promise((r) => setTimeout(r, 2_000));
+  const again = await fetchOnce(url, accept, ms);
+  return again.text !== null || again.why === OUT_OF_TIME ? again : { text: null, why: `${first.why}; then ${again.why}` };
+}
+
+/** Of these URLs, the ones already read (or given up on); unreadable ones come back when a retry is due. */
+async function alreadySeen(admin: SupabaseClient, urls: string[]): Promise<{ done: Set<string>; tries: Map<string, number> }> {
+  const done = new Set<string>(), tries = new Map<string, number>();
+  for (let i = 0; i < urls.length; i += 200) {
+    const { data } = await admin.from("deal_radar_seen").select("url, outcome, tries, tried_at").in("url", urls.slice(i, i + 200));
+    for (const r of (data ?? []) as { url: string; outcome: string; tries: number | null; tried_at: string | null }[]) {
+      tries.set(r.url, r.tries ?? 1);
+      if (!retryDue(r)) done.add(r.url);
+    }
+  }
+  return { done, tries };
 }
 
 Deno.serve(async (req) => {
@@ -62,6 +93,7 @@ Deno.serve(async (req) => {
   const limit = Math.min(Math.max(Number(body.limit) || 20, 1), 40);
   // At most 6 runs an hour, whoever starts them (each run makes up to `limit` AI calls).
   if (!(await allow(admin, { key: "deal-radar:run", limit: 6, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
+  deadline = Date.now() + BUDGET_MS;
   try {
     const items = body.action === "backfill" ? await backfillItems(admin, limit) : await newItems(admin, limit);
     return json(await readAll(admin, items));
@@ -76,21 +108,17 @@ type Item = FeedItem & { source: string };
 /** New funding headlines from the feeds that we haven't read yet, newest first. */
 async function newItems(admin: SupabaseClient, limit: number): Promise<Item[]> {
   const found: Item[] = [];
-  for (const f of FEEDS) {
-    const xml = await get(f.url, "application/rss+xml, application/xml, text/xml, */*");
-    if (!xml) continue;
+  // One request per site, all sites at once (a slow feed doesn't hold up the others).
+  const feeds = await Promise.all(FEEDS.map(async (f) => ({ f, ...(await get(f.url, "application/rss+xml, application/xml, text/xml, */*", 25_000)) })));
+  for (const { f, text: xml, why } of feeds) {
+    if (!xml) { console.warn("deal-radar feed", f.source, why); continue; }
     for (const it of parseRss(xml)) {
       if (!FUNDING_RE.test(it.title)) continue;
       if (!f.africa && !isAfricaText(it.title)) continue;
       found.push({ ...it, source: f.source });
     }
   }
-  const urls = [...new Set(found.map((x) => x.link))];
-  const seen = new Set<string>();
-  for (let i = 0; i < urls.length; i += 200) {
-    const { data } = await admin.from("deal_radar_seen").select("url").in("url", urls.slice(i, i + 200));
-    for (const r of data ?? []) seen.add(r.url as string);
-  }
+  const { done: seen } = await alreadySeen(admin, [...new Set(found.map((x) => x.link))]);
   const fresh = found.filter((x, i) => !seen.has(x.link) && found.findIndex((y) => y.link === x.link) === i);
   return fresh.sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? ""))).slice(0, limit);
 }
@@ -103,8 +131,7 @@ async function backfillItems(admin: SupabaseClient, limit: number): Promise<Item
   const out: Item[] = [];
   for (let i = 0; i < rows.length && out.length < limit; i += 200) {
     const batch = rows.slice(i, i + 200);
-    const { data: seen } = await admin.from("deal_radar_seen").select("url").in("url", batch.map((r) => r.source_url));
-    const s = new Set((seen ?? []).map((r) => r.url as string));
+    const { done: s } = await alreadySeen(admin, batch.map((r) => r.source_url));
     for (const r of batch) {
       if (!s.has(r.source_url) && !out.some((x) => x.link === r.source_url)) out.push({ title: "", link: r.source_url, date: r.date_announced, source: r.source_name ?? new URL(r.source_url).hostname });
       if (out.length >= limit) break;
@@ -115,14 +142,22 @@ async function backfillItems(admin: SupabaseClient, limit: number): Promise<Item
 
 async function readAll(admin: SupabaseClient, items: Item[]) {
   const started = Date.now();
-  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, aiDown = false;
+  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, aiDown = false;
+  const { tries } = await alreadySeen(admin, items.map((x) => x.link));
   for (const it of items) {
-    if (Date.now() - started > BUDGET_MS) break;
-    const html = await get(it.link, "text/html");
-    const text = html ? htmlText(html) : "";
+    if (deadline - Date.now() < 20_000) break;   // the rest are read next run
+    const { text: html, why } = await get(it.link, "text/html");
+    if (why === OUT_OF_TIME) break;
+    let text = html ? htmlText(html) : "";
+    // The page didn't load: the feed's own copy of the article is the next best source.
+    if (text.length < 200 && (it.text ?? "").length >= 200) { text = it.text!; fromFeed++; }
     if (text.length < 200) {
       unreadable++;
-      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "unreadable" });
+      const n = (tries.get(it.link) ?? 0) + 1;
+      await admin.from("deal_radar_seen").upsert({
+        url: it.link, source: it.source, outcome: "unreadable", tries: n, tried_at: new Date().toISOString(),
+        detail: (why || (html ? "page has almost no text" : "no page")).slice(0, 200),
+      });
       continue;
     }
     const title = it.title || (html?.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
@@ -141,7 +176,7 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     const d = cleanDeal(raw, `${title}\n${text}`, it.date);
     if (!d) {
       none++;
-      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none" });
+      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: null });
       continue;
     }
     const { data, error } = await admin.rpc("deal_radar_ingest", { _url: it.link, _source: it.source, _p: d });
@@ -152,7 +187,7 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     const r = (data ?? {}) as { deal_id?: string | null; people?: number };
     if (d.kind === "deal") deals++; else funds++;
     people += r.people ?? 0;
-    await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: d.kind, deal_id: r.deal_id ?? null, people: r.people ?? 0 });
+    await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: d.kind, deal_id: r.deal_id ?? null, people: r.people ?? 0, tried_at: new Date().toISOString(), detail: null });
   }
-  return { articles: items.length, deals, funds, people, none, unreadable, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
+  return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
 }

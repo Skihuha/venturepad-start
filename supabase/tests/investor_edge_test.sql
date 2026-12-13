@@ -124,5 +124,11 @@ UPDATE public.investors SET tags = array_append(coalesce(tags, '{}'), 'us-only')
  WHERE source LIKE 'US Treasury CDFI Fund%' AND NOT ('us-only' = ANY (coalesce(tags, '{}')));
 SELECT pg_temp.check((SELECT 'us-only' = ANY (tags) FROM public.investors WHERE slug = 'cdfi-test'), 'US loan funds tagged us-only');
 
+-- ── Unreadable articles keep how often and why ──
+INSERT INTO public.deal_radar_seen (url, source, outcome) VALUES ('https://slow.test/a', 'slow.test', 'unreadable');
+SELECT pg_temp.check((SELECT tries = 1 AND tried_at IS NOT NULL AND detail IS NULL FROM public.deal_radar_seen WHERE url = 'https://slow.test/a'), 'radar: a first try is counted');
+UPDATE public.deal_radar_seen SET tries = 2, detail = 'HTTP 522; then no answer in 30s' WHERE url = 'https://slow.test/a';
+SELECT pg_temp.check((SELECT tries = 2 AND detail LIKE 'HTTP 522%' FROM public.deal_radar_seen WHERE url = 'https://slow.test/a'), 'radar: tries and reason kept');
+
 ROLLBACK;
 \echo 'Investor edge tests passed'

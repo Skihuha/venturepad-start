@@ -129,11 +129,35 @@ export const FUNDING_RE = /\b(raises?|raised|raising|secures?|secured|clos(?:es|
 const AFRICA_WORDS = /\b(africa|african|kenya|nigeria|ghana|egypt|south africa|rwanda|uganda|tanzania|ethiopia|senegal|morocco|tunisia|zambia|zimbabwe|ivory coast|c[oô]te d.ivoire|cameroon|botswana|namibia|mozambique|malawi|mauritius|algeria|angola|benin|togo|burkina|mali|sierra leone|liberia|somalia|sudan|madagascar|congo|gabon|lagos|nairobi|cairo|accra|kigali|johannesburg|cape town|casablanca|dakar|abidjan)\b/i;
 export const isAfricaText = (t: string) => AFRICA_WORDS.test(t);
 
-export interface FeedItem { title: string; link: string; date: string | null }
+export interface FeedItem {
+  title: string; link: string; date: string | null;
+  /** The article's text as the feed carries it (content:encoded, else description); "" when none. */
+  text?: string;
+}
 const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&#8217;|&rsquo;/g, "’").replace(/&#8216;|&lsquo;/g, "‘")
   .replace(/&#8220;|&#8221;|&quot;/g, '"').replace(/&#038;/g, "&").replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]+>/g, "").trim();
 
-/** Items of an RSS feed: title, link, date (YYYY-MM-DD). */
+/** Plain text of a feed item's HTML body (CDATA, tags and entities removed). */
+export function feedText(body: string): string {
+  return body.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')   // escaped HTML (no CDATA)
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
+    .replace(/&#8217;|&rsquo;|&#039;|&apos;/g, "'").replace(/&#8216;|&lsquo;/g, "'").replace(/&#8220;|&#8221;|&ldquo;|&rdquo;/g, '"')
+    .replace(/&#038;|&amp;/g, "&").replace(/&nbsp;|&#160;/g, " ").replace(/&#8211;|&ndash;/g, "–").replace(/&#8212;|&mdash;/g, "—")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ").trim();
+}
+
+/** An article we couldn't read is tried again: up to 3 times, at least 6 hours apart. */
+export const RETRY_TRIES = 3;
+export function retryDue(row: { outcome: string; tries?: number | null; tried_at?: string | null }, now = Date.now()): boolean {
+  if (row.outcome !== "unreadable") return false;
+  if ((row.tries ?? 1) >= RETRY_TRIES) return false;
+  const at = row.tried_at ? new Date(row.tried_at).getTime() : 0;
+  return now - at >= 6 * 3600_000;
+}
+
+/** Items of an RSS feed: title, link, date (YYYY-MM-DD), and the article text the feed carries. */
 export function parseRss(xml: string): FeedItem[] {
   const out: FeedItem[] = [];
   for (const m of xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)) {
@@ -142,7 +166,9 @@ export function parseRss(xml: string): FeedItem[] {
     const link = decode(it.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? "");
     const pub = decode(it.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i)?.[1] ?? "");
     const t = pub ? new Date(pub) : null;
-    if (title && /^https?:\/\//.test(link)) out.push({ title, link, date: t && !isNaN(t.getTime()) ? t.toISOString().slice(0, 10) : null });
+    const body = it.match(/<content:encoded\b[^>]*>([\s\S]*?)<\/content:encoded>/i)?.[1] ?? it.match(/<description\b[^>]*>([\s\S]*?)<\/description>/i)?.[1] ?? "";
+    const text = feedText(body);
+    if (title && /^https?:\/\//.test(link)) out.push({ title, link, date: t && !isNaN(t.getTime()) ? t.toISOString().slice(0, 10) : null, text });
   }
   return out;
 }
