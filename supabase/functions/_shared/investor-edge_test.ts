@@ -1,0 +1,117 @@
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import {
+  applyChatbot, baselineKey, cleanDeal, FUNDING_RE, inNames, isAfricaText, parseNames, parseRss, personLevel, type TeamPerson, whoToEmail,
+} from "./investor-edge.ts";
+
+Deno.test("person levels from job titles", () => {
+  assertEquals(personLevel("Investment Analyst"), "analyst");
+  assertEquals(personLevel("Associate"), "associate");
+  assertEquals(personLevel("Associate Partner"), "partner");
+  assertEquals(personLevel("Principal"), "principal");
+  assertEquals(personLevel("Investment Manager"), "principal");
+  assertEquals(personLevel("Venture Partner"), "venture_partner");
+  assertEquals(personLevel("Managing Partner"), "leader");
+  assertEquals(personLevel("General Partner"), "leader");
+  assertEquals(personLevel("Co-founder & CEO"), "leader");
+  assertEquals(personLevel("Partner"), "partner");
+  assertEquals(personLevel("Scout"), "scout");
+  assertEquals(personLevel(""), "other");
+  assertEquals(personLevel(null), "other");
+});
+
+const person = (p: Partial<TeamPerson>): TeamPerson => ({
+  name: "X Y", title: null, level: "other", email: null, linkedin: null, sectors: [], countries: [], evidence: [], last_seen: null, ...p,
+});
+const NOW = new Date("2026-12-01").getTime();
+
+Deno.test("who to email: an associate in your sector beats the managing partner", () => {
+  const w = whoToEmail([
+    person({ name: "Grace MP", title: "Managing Partner", level: "leader", evidence: [{ kind: "listing", url: "https://a" }] }),
+    person({ name: "Amina Kariuki", title: "Associate", level: "associate", sectors: ["Fintech"], countries: ["KE"],
+      evidence: [{ kind: "deal_quote", url: "https://news/1", date: "2026-09-01", company: "PayCo" }] }),
+  ], ["fintech", "payment"], "KE", NOW)!;
+  assertEquals(w.name, "Amina Kariuki");
+  assert(w.why.startsWith("Associate · spoke for the fund on a deal (latest: PayCo, Sep 2026)"));
+  assert(w.why.includes("your sector"));
+  assertEquals(w.source, "https://news/1");
+});
+
+Deno.test("who to email: only partners → say a warm intro works best", () => {
+  const w = whoToEmail([person({ name: "Grace MP", title: "Managing Partner", level: "leader" })], ["fintech"], "", NOW)!;
+  assert(w.why.includes("warm intro"));
+  assertEquals(whoToEmail([], ["fintech"], "", NOW), null);
+});
+
+Deno.test("chatbot names match give or take Capital / Ventures", () => {
+  const names = parseNames({ investors: ["TLcom Capital", "Partech Africa", { name: "Antler" }, "", 42] });
+  assertEquals(names, ["TLcom Capital", "Partech Africa", "Antler", "42"]);
+  assert(inNames("TLcom", names));
+  assert(inNames("Partech Partners", names));
+  assert(inNames("Antler East Africa", names));
+  assert(!inNames("Ant Capital", names));
+  assert(!inNames("Kepler Fund", names));
+  assertEquals(parseNames("nonsense"), []);
+});
+
+Deno.test("chatbot picks move down unless asked for, and are marked", () => {
+  const ranked = [{ id: "a", score: 70 }, { id: "b", score: 65 }];
+  const names = new Map([["a", "Antler"], ["b", "Quiet Angels Kenya"]]);
+  const out = applyChatbot(ranked, names, ["Antler"], false);
+  assertEquals(out.map((x) => x.id), ["b", "a"]);
+  assertEquals(out.find((x) => x.id === "a")!.chatbot, true);
+  assertEquals(out.find((x) => x.id === "b")!.chatbot, false);
+  assertEquals(applyChatbot(ranked, names, ["Antler"], true).map((x) => x.id), ["a", "b"]);
+  assertEquals(applyChatbot(ranked, names, null, false), ranked);
+  assertEquals(baselineKey({ sector: " Fintech", stage: "seed", country: "", kinds: ["vc", "angels"] }), "fintech|seed|AF|angels,vc");
+});
+
+Deno.test("RSS items, funding headlines and Africa filter", () => {
+  const xml = `<rss><channel><item><title><![CDATA[PayCo raises $2M seed &#8211; led by Quiet Angels]]></title><link>https://news.example/payco</link>
+    <pubDate>Mon, 24 Nov 2026 09:00:00 +0000</pubDate></item><item><title>No link</title></item></channel></rss>`;
+  const items = parseRss(xml);
+  assertEquals(items.length, 1);
+  assertEquals(items[0].link, "https://news.example/payco");
+  assertEquals(items[0].date, "2026-11-24");
+  assert(FUNDING_RE.test(items[0].title));
+  assert(!FUNDING_RE.test("Ten tips for better sleep"));
+  assert(isAfricaText("A Lagos startup"));
+  assert(!isAfricaText("A Berlin startup"));
+});
+
+const ARTICLE = `Nairobi-based PayCo has raised $2 million in a seed round led by Quiet Angels Kenya, with participation from Acacia Fund and existing investors.
+"We back founders who build for the informal economy," said Amina Kariuki, Associate at Quiet Angels Kenya. Separately, Acacia Fund announced the first close of its $40 million Fund II.`;
+
+Deno.test("deal reading keeps only what the article says", () => {
+  const d = cleanDeal({
+    kind: "deal",
+    company: { name: "PayCo", country: "ke", sector: "Fintech", website: "not a url" },
+    round: "Seed", amount_usd: 2000000, date: "2026-11-24",
+    investors: [{ name: "Quiet Angels Kenya", lead: true }, { name: "Acacia Fund" }, { name: "existing investors" }, { name: "Sequoia" }],
+    people: [
+      { name: "Amina Kariuki", title: "Associate", firm: "Quiet Angels Kenya", quote: "We back founders who build for the informal economy" },
+      { name: "John Invented", title: "Partner", firm: "Quiet Angels Kenya", quote: "made up" },
+      { name: "Amina Kariuki", title: "Associate", firm: "Quiet Angels Kenya", quote: null },
+    ],
+    new_fund: { firm: "Acacia Fund", name: "Fund II", amount_usd: 40000000 },
+  }, ARTICLE, "2026-11-20", "2026-12-01")!;
+  assertEquals(d.company, { name: "PayCo", website: null, country: "KE", sector: "Fintech" });
+  assertEquals(d.investors, [{ name: "Quiet Angels Kenya", lead: true }, { name: "Acacia Fund", lead: false }]);
+  assertEquals(d.people.length, 1);
+  assertEquals(d.people[0].quote, "We back founders who build for the informal economy");
+  assertEquals(d.people[0].title, "Associate");
+  assertEquals(d.new_fund, { firm: "Acacia Fund", name: "Fund II", amount_usd: 40000000 });
+  assertEquals(d.date, "2026-11-24");
+});
+
+Deno.test("deal reading: invented quote dropped, future date replaced, no investors = nothing", () => {
+  const d = cleanDeal({
+    kind: "deal", company: { name: "PayCo" }, date: "2030-01-01", investors: [{ name: "Acacia Fund" }],
+    people: [{ name: "Amina Kariuki", title: "Chief Wizard", firm: "Quiet Angels Kenya", quote: "Words she never said at all" }],
+  }, ARTICLE, "2026-11-20", "2026-12-01")!;
+  assertEquals(d.date, "2026-11-20");
+  assertEquals(d.people[0].quote, null);
+  assertEquals(d.people[0].title, null);
+  assertEquals(cleanDeal({ kind: "deal", company: { name: "PayCo" }, investors: [{ name: "Sequoia" }] }, ARTICLE, null), null);
+  assertEquals(cleanDeal({ kind: "none" }, ARTICLE, null), null);
+  assertEquals(cleanDeal({ kind: "fund", new_fund: { firm: "Nobody Capital" } }, ARTICLE, null), null);
+});

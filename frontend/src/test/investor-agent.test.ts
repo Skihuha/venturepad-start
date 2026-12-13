@@ -43,5 +43,9 @@ describe("investor agent helpers", () => {
     expect(withFacts).toContain("strong (free)");
     expect(withFacts).toContain("pitch@x.vc");
     expect(withFacts).toContain("Says it invests in Kenya");
+    const withWho = resultsCsv([{ ...r, chatbot: false, who: { name: "Amina K", title: "Associate", level: "associate", email: null, linkedin: null, why: "Associate · reads decks", source: null } }]);
+    expect(withWho).toContain("Amina K (Associate)");
+    expect(withWho).toContain("Associate · reads decks");
+    expect(withWho.split("\n")[1]).toContain(",yes,");
   });
 });

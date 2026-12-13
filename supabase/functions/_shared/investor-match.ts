@@ -238,7 +238,10 @@ export function scoreCandidate(c: Candidate, cr: Criteria, now = Date.now()): Sc
   let active = 0;
   if (c.last_deal) {
     const months = (now - new Date(c.last_deal).getTime()) / (30.4 * 86400_000);
-    if (months <= 18) { active = 10; evidence.push(`Last deal ${new Date(c.last_deal).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`); }
+    const when = new Date(c.last_deal).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+    // Writing cheques right now counts most: a chatbot can't know this.
+    if (months <= 4) { active = 14; evidence.push(`Invested in the last 4 months (last deal ${when})`); }
+    else if (months <= 18) { active = 10; evidence.push(`Last deal ${when}`); }
     else if (months <= 36) active = 5;
   } else if (c.port_total >= 5) active = 3;
 

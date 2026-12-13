@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { FOOTER_SLOT } from "./email.ts";
-import { dueNudge, followUpDue, followUpEmail, nudgeEmail } from "./nudge-core.ts";
+import { dueNudge, followUpDue, followUpEmail, nudgeEmail, replyCheckEmail } from "./nudge-core.ts";
 
 const now = new Date("2026-12-20T09:00:00Z");
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
@@ -36,4 +36,14 @@ Deno.test("emails escape names and leave room for the mailer's stop-these footer
   const f = followUpEmail("Ann", [{ name: "Joe", organization: "Fund & Co", due: "2026-12-20" }]);
   assertEquals(f.subject, "Follow up with Fund & Co today");
   assert(f.html.includes("Fund &amp; Co"));
+});
+
+Deno.test("reply check email names the investors and links to the list", () => {
+  const one = replyCheckEmail("Amina", [{ name: "Quiet <Angels>", run_id: "abc" }]);
+  assertEquals(one.subject, "Did Quiet <Angels> reply?");
+  assert(one.html.includes("Quiet &lt;Angels&gt;"));
+  assert(one.text.includes(encodeURIComponent("/investor-agent?run=abc")));
+  const two = replyCheckEmail("", [{ name: "A", run_id: null }, { name: "B", run_id: null }]);
+  assertEquals(two.subject, "Did these 2 investors reply?");
+  assert(two.text.includes(encodeURIComponent("/investor-agent")));
 });

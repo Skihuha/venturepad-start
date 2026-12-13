@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, ArrowLeft, BadgeCheck, Building2, CheckCircle2, Copy, Download, ExternalLink, FileEdit, History, Linkedin, Loader2, Mail,
-  Plus, Quote, Search, Target, UserSearch, Users,
+  MessageCircle, Newspaper, Plus, Quote, Search, Target, TrendingUp, UserCheck, UserSearch, Users,
 } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import {
   AgentError, type AgentNote, type AgentResult, type AgentRun, COUNTRIES, countryName, type Criteria, type Drafts, fmtKes, fmtUsd, investorAgent,
   type InvestorKind, KINDS, linkedinSearch, type Outcome, OUTCOMES, parseMoney, type Prep, type Preview, raiseFromProfile, resultsCsv,
-  type RunSummary, SECTORS, STAGES, toCountry, toStage,
+  type Level, LEVEL_LABEL, type RunSummary, SECTORS, STAGES, type TeamPerson, toCountry, toStage, type WhoToEmail,
 } from "@/lib/investor-agent";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GAvatar } from "@/components/g/GAvatar";
@@ -409,6 +409,12 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
         <p>Your <b>{paid.length}</b> best-fit investor{paid.length === 1 ? "" : "s"} for <b>{cr.sector}</b> · {STAGES.find((s) => s.value === cr.stage)?.label} · {countryName(cr.country)}
           {cr.raise_usd ? <> · raising {fmtUsd(cr.raise_usd)}</> : null}{free.length ? <>, plus {free.length} worth a try (free)</> : null}.</p>
         <p className="text-muted-foreground">Ranked by what they've actually funded{cr.include_known ? "" : ", less obvious names first"}. Start with the founders they backed — a warm intro beats a cold email.</p>
+        {run.results.some((r) => r.chatbot != null) && (
+          <p className="text-muted-foreground" data-testid="agent-chatbot-summary">
+            <b className="text-foreground">{run.results.filter((r) => r.chatbot === false).length} of {run.results.filter((r) => r.chatbot != null).length}</b> weren't named
+            when we asked a general AI chatbot the same question.
+          </p>
+        )}
       </Card>
       {paid.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
       {free.length > 0 && <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground pt-2">Worth a try — free</h2>}
@@ -446,8 +452,13 @@ function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
   const quotes = r.facts?.quotes ?? [];
   const publicEmails = (r.facts?.emails ?? []).filter((e) => !r.contacts.some((c) => (c.email ?? "").toLowerCase() === e));
   const apply = r.application_url ?? r.facts?.apply_url ?? null;
-  const named = r.people.filter((p) => !r.contacts.some((c) => c.name.toLowerCase() === p.name.toLowerCase()));
-  const nobody = r.enriched && !r.contacts.length && !r.people.length;
+  const named = r.people.filter((p) => !r.contacts.some((c) => c.name.toLowerCase() === p.name.toLowerCase()) && !(r.team ?? []).some((t) => t.name.toLowerCase() === p.name.toLowerCase()));
+  const team = r.team ?? [];
+  const teamNames = new Set(team.map((t) => t.name.toLowerCase()));
+  const otherTeam = team.filter((t) => t.name.toLowerCase() !== r.who?.name.toLowerCase())
+    .sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level)).slice(0, 5);
+  const nobody = r.enriched && !r.contacts.length && !r.people.length && !team.length;
+  const recent = !!d?.last_deal && Date.now() - new Date(d.last_deal).getTime() < 122 * 86_400_000;
 
   const addToCrm = async () => {
     try {
@@ -471,6 +482,13 @@ function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
             {d?.specialist && <Badge variant="secondary" className="text-xs">Sector specialist</Badge>}
             {d && !d.well_known && d.founders_here === 0 && <Badge variant="secondary" className="text-xs">Less obvious pick</Badge>}
             {d?.well_known && <Badge variant="outline" className="text-xs">Well-known — expect a queue</Badge>}
+            {r.chatbot === false && (
+              <Badge variant="secondary" className="text-xs" title="We asked a general AI chatbot the same question. It didn't name this investor." data-testid="agent-not-chatbot">
+                Not in a chatbot's answer
+              </Badge>
+            )}
+            {recent && <Badge variant="secondary" className="text-xs gap-1"><TrendingUp className="h-3.5 w-3.5" /> Invested in the last 4 months</Badge>}
+            {!!r.fund_news?.length && <Badge variant="secondary" className="text-xs gap-1"><Newspaper className="h-3.5 w-3.5" /> New fund</Badge>}
           </div>
           <div className="text-sm text-muted-foreground">
             {TYPE_LABEL[r.type] ?? "Investor"}{r.hq ? ` · ${r.hq}` : ""}{r.ticket ? ` · Cheque ${r.ticket}` : ""}
@@ -516,11 +534,36 @@ function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
         </div>
       )}
 
+      {!!r.fund_news?.length && (
+        <div className="space-y-1" data-testid="agent-fund-news">
+          <h3 className="text-sm font-semibold flex items-center gap-1.5"><Newspaper className="h-4 w-4" /> New money to invest</h3>
+          {r.fund_news.map((f) => (
+            <p key={f.url} className="text-sm">
+              {f.title}{f.amount ? ` · ${f.amount}` : ""}{f.date ? ` · ${monthYear(f.date)}` : ""}{" "}
+              <a href={f.url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">source</a>
+            </p>
+          ))}
+          <p className="text-xs text-muted-foreground">A fund that just raised is usually looking for new companies.</p>
+        </div>
+      )}
+
+      {r.outcomes && (
+        <div className="rounded-md bg-muted/50 px-3 py-2 text-sm" data-testid="agent-outcomes">
+          <span className="font-semibold inline-flex items-center gap-1.5"><MessageCircle className="h-4 w-4" /> Founders on VenturePrep:</span>{" "}
+          {r.outcomes.replied} of {r.outcomes.founders} got a reply
+          {r.outcomes.median_days != null ? `, usually within ${r.outcomes.median_days} day${r.outcomes.median_days === 1 ? "" : "s"}` : ""}
+          {r.outcomes.meetings ? ` · ${r.outcomes.meetings} got a meeting` : ""}.
+          <span className="text-xs text-muted-foreground"> Pooled, no names.</span>
+        </div>
+      )}
+
       <div className="grid md:grid-cols-2 gap-5">
         {/* Who to talk to */}
         <div className="space-y-2">
           <h3 className="text-sm font-semibold flex items-center gap-1.5"><Users className="h-4 w-4" /> Who to contact</h3>
-          {r.contacts.map((c) => (
+          {r.who && <WhoBlock w={r.who} org={r.name} />}
+          {otherTeam.map((t) => <TeamRow key={`t-${t.name}`} t={t} org={r.name} />)}
+          {r.contacts.filter((c) => !teamNames.has(c.name.toLowerCase())).map((c) => (
             <div key={`c-${c.name}-${c.email ?? ""}`} className="text-sm break-words">
               <span className="font-medium">{c.name}</span>{c.title ? <span className="text-muted-foreground"> · {c.title}</span> : null}
               {c.email && <a href={`mailto:${c.email}`} className="ml-2 inline-flex items-center gap-1 text-primary hover:underline"><Mail className="h-3.5 w-3.5" />{c.email}</a>}
@@ -701,6 +744,41 @@ function PrepView({ p, name, onPractise, practising }: { p: Prep; name: string; 
       <Button size="sm" className="gap-1.5 min-h-[40px]" onClick={onPractise} disabled={practising} data-testid="agent-practise">
         {practising ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />} Practise this meeting in the Simulator
       </Button>
+    </div>
+  );
+}
+
+// Who reads decks first: associates and principals, then venture partners, analysts, partners, leaders.
+const LEVEL_ORDER: Level[] = ["associate", "principal", "venture_partner", "analyst", "scout", "partner", "leader", "other"];
+const EVIDENCE_LABEL: Record<string, string> = { deal_quote: "quoted in deal news", team_page: "their team page", listing: "investor directory", board: "board seat", event: "event speaker" };
+
+function WhoBlock({ w, org }: { w: WhoToEmail; org: string }) {
+  return (
+    <div className="rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1" data-testid="agent-who">
+      <p className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" /> Email first</p>
+      <p className="text-sm"><span className="font-semibold">{w.name}</span>{w.title ? <span className="text-muted-foreground"> · {w.title}</span> : null}</p>
+      <p className="text-xs text-muted-foreground">{w.why}</p>
+      <div className="flex flex-wrap items-center gap-x-3 text-xs">
+        {w.email && <a href={`mailto:${w.email}`} className="inline-flex items-center gap-1 text-primary hover:underline min-h-[32px]"><Mail className="h-3.5 w-3.5" />{w.email}</a>}
+        <a href={w.linkedin ?? linkedinSearch(w.name, org)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline min-h-[32px]">
+          <Linkedin className="h-3.5 w-3.5" />{w.linkedin ? "LinkedIn" : "Find on LinkedIn"}
+        </a>
+        {w.source && /^https?:/.test(w.source) && <a href={w.source} target="_blank" rel="noreferrer" className="text-muted-foreground hover:underline min-h-[32px] inline-flex items-center">({host(w.source)})</a>}
+      </div>
+    </div>
+  );
+}
+
+function TeamRow({ t, org }: { t: TeamPerson; org: string }) {
+  const ev = t.evidence.find((e) => /^https?:/.test(e.url));
+  return (
+    <div className="text-sm flex flex-wrap items-center gap-x-2">
+      <span className="font-medium">{t.name}</span>
+      <span className="text-muted-foreground">· {t.title || LEVEL_LABEL[t.level]}</span>
+      <a href={t.linkedin ?? linkedinSearch(t.name, org)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline text-xs min-h-[32px]">
+        <Linkedin className="h-3.5 w-3.5" />{t.linkedin ? "LinkedIn" : "Find on LinkedIn"}
+      </a>
+      {ev && <a href={ev.url} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline" title="Where we found this person">({EVIDENCE_LABEL[ev.kind] ?? host(ev.url)})</a>}
     </div>
   );
 }

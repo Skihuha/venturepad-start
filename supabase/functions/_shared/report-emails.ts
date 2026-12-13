@@ -184,7 +184,9 @@ export function investorBlock(x: R, n: number, note?: R | null): { html: string;
     s(d.last_deal, 20) && `Last deal: ${new Date(s(d.last_deal, 20)).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`,
     arr<string>(d.coinvestors).length ? `Often invests alongside: ${arr<string>(d.coinvestors).slice(0, 3).join(", ")}` : "",
   ].filter(Boolean);
-  const ppl = arr<R>(x.people).filter((p) => s(p.name, 80));
+  const who = (x.who && typeof x.who === "object" ? x.who : null) as R | null;
+  const whoLine = who && s(who.name, 80) ? `${s(who.name, 80)}${s(who.title, 80) ? ` (${s(who.title, 80)})` : ""}${s(who.email, 120) ? ` <${s(who.email, 120)}>` : ""}` : "";
+  const ppl = arr<R>(x.people).filter((p) => s(p.name, 80) && s(p.name, 80).toLowerCase() !== s(who?.name, 80).toLowerCase());
   const cts = arr<R>(x.contacts).filter((c) => s(c.name, 80) || s(c.email, 120));
   const emails = arr<string>(f.emails).filter((e) => !cts.some((c) => s(c.email, 120).toLowerCase() === e.toLowerCase()));
   const apply = s(x.application_url, 300) || s(f.apply_url, 300);
@@ -205,6 +207,7 @@ ${sec("Why they fit", ul(evidence.map(escapeHtml)))}
 ${stated.length ? `<p style="${SMALL}color:#6b7570;">Their profile also says: ${escapeHtml(stated.join("; "))}</p>` : ""}
 ${sec("In their own words", quotes.map((q) => `<p style="${SMALL}font-style:italic;border-left:3px solid #7ED957;padding-left:10px;">“${escapeHtml(q.text)}”${q.source ? ` <span style="font-style:normal;">(${link(q.source, "source")})</span>` : ""}</p>`).join(""))}
 ${sec("How they invest", ul(how.map(escapeHtml)))}
+${whoLine ? sec("Email first", `<p style="${SMALL}"><b>${escapeHtml(whoLine)}</b><br>${escapeHtml(s(who!.why, 400))}</p>`) : ""}
 ${sec("Who to contact", ul([
   ...ppl.map((p) => `<b>${escapeHtml(s(p.name, 80))}</b>${s(p.role, 80) ? ` · ${escapeHtml(s(p.role, 80))}` : ""}${s(p.linkedin, 200) ? ` · ${link(s(p.linkedin, 200), "LinkedIn")}` : ""}`),
   ...cts.map((c) => `<b>${escapeHtml(s(c.name, 80))}</b>${s(c.title, 80) ? ` · ${escapeHtml(s(c.title, 80))}` : ""}${s(c.email, 120) ? ` · ${link(`mailto:${s(c.email, 120)}`, s(c.email, 120))}` : ""}`),
@@ -224,6 +227,7 @@ ${prep && arr(prep.questions).length ? sec("They will likely ask", ul(arr<string
     t("Why they fit", evidence), stated.length ? `Their profile also says: ${stated.join("; ")}` : "",
     t("In their own words", quotes.map((q) => `"${q.text}"${q.source ? ` (${q.source})` : ""}`)),
     t("How they invest", how),
+    whoLine ? `Email first: ${whoLine} — ${s(who!.why, 400)}` : "",
     t("Who to contact", [...people(x), ...contactsOf(x), ...emails.map((e) => `Public email: ${e}`), apply ? `Pitch / apply: ${ensure(apply)}` : "", s(x.website, 300) ? `Website: ${s(x.website, 300)}` : ""].filter(Boolean)),
     t("Ask for an intro — founders they backed", foundersOf(x).filter((l) => !l.endsWith(": "))),
     t("Recent deals", deals),
