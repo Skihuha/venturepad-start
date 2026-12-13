@@ -2,7 +2,7 @@ import { cloudMe } from "@/lib/cloud-me";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
 import { trackEvent } from "@/lib/funnel";
-import { rememberReturnTo, takeReturnTo } from "@/lib/return-to";
+import { forgetReturnTo } from "@/lib/return-to";
 import { EmbeddedBrowserScreen } from "@/components/onboarding/EmbeddedBrowserScreen";
 import { supabase } from "@/lib/supabase";
 import { signInWithGoogle } from "@/lib/google-auth";
@@ -111,13 +111,10 @@ export default function AuthPage() {
   const location = useLocation();
   const { toast } = useToast();
 
-  // Remember where a signed-out visitor was heading (ProtectedRoute's state.from,
-  // or ?next=) so sign-in — including the Google redirect — returns them there.
-  useEffect(() => {
-    const from = (location.state as any)?.from;
-    const path = from ? `${from.pathname || ""}${from.search || ""}` : searchParams.get("next");
-    if (path) rememberReturnTo(path);
-  }, [location.state, searchParams]);
+  // A sign-in is a fresh session: it always opens on the home screen, never on
+  // the page someone was on when they were signed out. Drop any path an older
+  // build saved for "return after sign-in".
+  useEffect(() => { forgetReturnTo(); }, []);
 
   // ── Shared signup data ─────────────────────────────────────────────────────
   const [data, setData] = useState({
@@ -334,11 +331,9 @@ export default function AuthPage() {
     }
 
     const fromAgent0 = searchParams.get("from") === "agent0";
-    const returnTo = takeReturnTo();
     trackEvent("login_done", { role });
 
-    if (returnTo && role !== "admin") navigate(returnTo);
-    else if (role === "admin") navigate("/admin/dashboard");
+    if (role === "admin") navigate("/admin/dashboard");
     else if (role === "advisor") navigate("/advisor/panel");
     else if (role === "investor") navigate("/investor/dashboard");
     else if (fromAgent0) navigate("/agent0");

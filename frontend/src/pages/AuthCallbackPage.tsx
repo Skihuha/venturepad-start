@@ -15,7 +15,6 @@ import { cloudMe } from "@/lib/cloud-me";
  * No exchangeCodeForSession() needed — that's PKCE only.
  */
 import { useEffect, useState } from "react";
-import { takeReturnTo } from "@/lib/return-to";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
@@ -110,7 +109,7 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it
         }
-        navigate(takeReturnTo() || "/dashboard", { replace: true });
+        navigate("/dashboard", { replace: true });
       }
     };
 

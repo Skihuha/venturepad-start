@@ -215,7 +215,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
 
   const goToSignIn = () => {
     setOpen(false);
-    navigate("/login", { state: { from: location } });
+    navigate("/login");
   };
 
   if (HIDDEN_ON.some((re) => re.test(location.pathname))) return null;

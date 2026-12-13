@@ -53,9 +53,8 @@ export function useIdleLogout() {
   useEffect(() => {
     if (!isAuthenticated) return;
     loggingOut.current = false;
-    const now = Date.now();
-    lastLocalWrite.current = now;
-    writeLastActivity(now);
+    lastLocalWrite.current = 0;
+    let cancelled = false;
 
     const doLogout = async () => {
       if (loggingOut.current) return;
@@ -74,6 +73,7 @@ export function useIdleLogout() {
     };
 
     const check = () => {
+      if (!lastLocalWrite.current) return; // startup check above hasn't finished
       if (Date.now() - readLastActivity(lastLocalWrite.current) >= IDLE_TIMEOUT_MS) void doLogout();
     };
 
@@ -88,11 +88,24 @@ export function useIdleLogout() {
       if (document.visibilityState === "visible") check();
     };
 
+    // A session restored from storage (browser closed and reopened) is only
+    // resumed if this site saw activity, or a sign-in, within the idle window.
+    // Otherwise it is ended now, so coming back later means signing in afresh.
+    void supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return;
+      const signedIn = Date.parse(data.session?.user?.last_sign_in_at ?? "") || 0;
+      const last = Math.max(readLastActivity(0), signedIn);
+      if (Date.now() - last >= IDLE_TIMEOUT_MS) { void doLogout(); return; }
+      lastLocalWrite.current = Date.now();
+      writeLastActivity(lastLocalWrite.current);
+    }).catch(() => { /* the interval check still runs */ });
+
     const interval = setInterval(check, CHECK_EVERY_MS);
     ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true }));
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
+      cancelled = true;
       clearInterval(interval);
       ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, onActivity));
       document.removeEventListener("visibilitychange", onVisible);
