@@ -51,6 +51,7 @@ export function AnalysisView({ a, canPremium }: { a: A; canPremium: boolean }) {
           <span className="pill">Confidence: {a.confidence}</span>
         </div>
         {a.vault_coverage?.thin && a.vault_coverage.message && <Notice tone="warn">{a.vault_coverage.message}</Notice>}
+        {!a.vault_coverage?.thin && a.vault_coverage?.basis && <p className="muted small">{a.vault_coverage.basis}</p>}
         {a.deadline_passed && <Notice tone="bad">The deadline on this page has passed. Check with the funder before spending time on it.</Notice>}
         {a.page_instructions_ignored && <Notice tone="warn">This page contains instructions aimed at AI tools. Gee's eligibility check and score come from its own rules and your Vault, not from the page; read the summary with care.</Notice>}
       </div>
@@ -68,8 +69,8 @@ export function AnalysisView({ a, canPremium }: { a: A; canPremium: boolean }) {
             <ul className="plain">
               {a.sources.map((s, i) => s.type === "page"
                 ? <li key={i}>This page{s.url ? <span className="muted"> ({hostOf(s.url)})</span> : null}</li>
-                : <li key={i}>Your Vault: {s.label ?? "a fact"}{s.verification && s.verification !== "verified" ? <span className="muted"> (not verified)</span> : null}</li>)}
-              {a.vault_coverage && <li className="muted">{a.vault_coverage.facts} Vault fact{a.vault_coverage.facts === 1 ? "" : "s"} and {a.vault_coverage.documents} document{a.vault_coverage.documents === 1 ? "" : "s"} were available.</li>}
+                : <li key={i}>{s.label ?? "A fact"}{s.from ? <span className="muted"> · from {s.from}</span> : null}{s.verification && s.verification !== "verified" ? <span className="muted"> (not verified)</span> : null}</li>)}
+              {a.vault_coverage && <li className="muted">{a.vault_coverage.facts} Vault fact{a.vault_coverage.facts === 1 ? "" : "s"}{a.vault_coverage.from_documents ? ` (${a.vault_coverage.from_documents} read from your files)` : ""} and {a.vault_coverage.documents} document{a.vault_coverage.documents === 1 ? "" : "s"} were available.</li>}
             </ul>
           </details>
         )}

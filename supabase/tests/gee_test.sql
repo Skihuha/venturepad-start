@@ -100,6 +100,22 @@ INSERT INTO public.vault_file_pages (file_id, version, page_no, text) VALUES
 SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_search_pages('00000000-0000-0000-0000-00000000ee01', 'irrigation', 5)), 'search finds only the founder''s own pages');
 SELECT pg_temp.check((SELECT bool_and(file_id = '00000000-0000-0000-0000-00000000ef01') FROM public.gee_search_pages('00000000-0000-0000-0000-00000000ee01', 'irrigation', 5)), 'never another founder''s file');
 
+-- ── reading the founder's own files: server-only writes, own rows only ───────
+INSERT INTO public.gee_document_reads (file_id, version, user_id, status, kind, pages, facts) VALUES
+  ('00000000-0000-0000-0000-00000000ef01', 1, '00000000-0000-0000-0000-00000000ee01', 'read', 'pitch_deck', 1, 3),
+  ('00000000-0000-0000-0000-00000000ef02', 1, '00000000-0000-0000-0000-00000000ee02', 'read', 'pitch_deck', 1, 2);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000ee01","role":"authenticated"}', true);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000ee01', true);
+SELECT pg_temp.check((SELECT count(*) = 1 AND bool_and(file_id = '00000000-0000-0000-0000-00000000ef01') FROM public.gee_document_reads), 'a founder sees only which of their own files Gee read');
+DO $$ BEGIN
+  BEGIN UPDATE public.gee_document_reads SET facts = 99 WHERE true; RAISE EXCEPTION 'FAILED: browser changed a read record';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot change what Gee read'; END;
+END $$;
+RESET ROLE;
+DELETE FROM public.vault_files WHERE id = '00000000-0000-0000-0000-00000000ef02';
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.gee_document_reads WHERE file_id = '00000000-0000-0000-0000-00000000ef02'), 'deleting a file deletes the record of reading it');
+
 -- ── billing_unit keeps every earlier mapping ─────────────────────────────────
 SELECT pg_temp.check(public.billing_unit('deck_doctor') = 'deck' AND public.billing_unit('simulation') = 'meeting' AND public.billing_unit('investor') = 'investor'
   AND public.billing_unit('agent0') = 'dna' AND public.billing_unit('gee_answer') = 'gee', 'billing units unchanged, Gee added');

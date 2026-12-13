@@ -11,7 +11,9 @@ import { assess, cleanSnapshot, confidenceOf, type Criterion, findAmounts, findD
 import { checkAnswer, supportFor, type Warning } from "../_shared/gee/consistency.ts";
 import { attachmentMode, classify, recommend, requirementsFromText, type VaultDoc, DOC_TYPES } from "../_shared/gee/documents.ts";
 import { type MemoryRow, rankMemory } from "../_shared/gee/memory.ts";
-import { AiError, AnswerSchema, answerMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../_shared/gee/ai-workflows.ts";
+import { DOC_FACT_KEYS, type DocRead, docText, documentGaps, factFrom, pickDocsToRead, sourceNote, verifyExtracted } from "../_shared/gee/doc-read.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
+import { AiError, AnswerSchema, answerMessages, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../_shared/gee/ai-workflows.ts";
 
 const SITE = () => (Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "");
 
@@ -46,7 +48,7 @@ function sensibleAmount(a: string | null | undefined): string | null {
 
 async function loadDocs(ctx: Ctx): Promise<VaultDoc[]> {
   const { data, error } = await ctx.admin.from("vault_files")
-    .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status")
+    .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status,version,page_count")
     .eq("user_id", ctx.uid).order("updated_at", { ascending: false }).limit(300);
   dbFail(ctx, "docs.files", error);
   const files = (data ?? []) as VaultDoc[];
@@ -59,6 +61,92 @@ async function loadDocs(ctx: Ctx): Promise<VaultDoc[]> {
     if (!cur || p.version > cur.version) first.set(p.file_id, { version: p.version, text: p.text });
   }
   return files.map((f) => ({ ...f, first_page_text: first.get(f.id)?.text ?? null }));
+}
+
+// ── Reading the founder's own files ─────────────────────────────────────────
+// A deck (or plan, or financial model) is read in full once per version; what it
+// states goes into the fact ledger with file, page and quote. Reading is free for
+// the founder (it isn't an answer) but capped per day, and a failure never blocks
+// the check or answer that asked for it.
+const READ_RETRY_MS = 6 * 3600_000;
+
+async function saveRead(ctx: Ctx, row: Row) {
+  const { error } = await ctx.admin.from("gee_document_reads").upsert(row, { onConflict: "file_id,version" });
+  if (error) console.warn(JSON.stringify({ rid: ctx.rid, where: "docreads.save", msg: error.message }));
+}
+
+async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2): Promise<DocRead[]> {
+  if (!docs.length) return [];
+  const { data: rows, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.uid);
+  dbFail(ctx, "docreads.list", error);
+  const reads = new Map<string, Row>();
+  for (const r of rows ?? []) {
+    const d = docs.find((x) => x.id === r.file_id);
+    if (d && Number(r.version) === Number(d.version ?? 1)) reads.set(r.file_id, r);
+  }
+  const done = new Set([...reads.values()].filter((r) => r.status !== "failed" || Date.now() - Date.parse(r.read_at) < READ_RETRY_MS).map((r) => String(r.file_id)));
+  const todo = pickDocsToRead(docs, done, max);
+  if (todo.length && await allow(ctx.admin, daily("gee_docread", ctx.uid, 20))) {
+    await Promise.all(todo.map(async ({ doc, kind }) => {
+      const version = Number(doc.version ?? 1);
+      const title = doc.display_name || doc.filename;
+      const { data: pages, error: pe } = await ctx.admin.from("vault_file_pages").select("page_no,text").eq("file_id", doc.id).eq("version", version).order("page_no").limit(80);
+      dbFail(ctx, "docreads.pages", pe);
+      const readable = { id: doc.id, title, version, kind, pages: (pages ?? []).map((p: Row) => ({ page_no: Number(p.page_no), text: String(p.text ?? "") })) };
+      const text = docText(readable);
+      const base = { file_id: doc.id, version, user_id: ctx.uid, kind, pages: readable.pages.length, read_at: new Date().toISOString() };
+      if (text.replace(/--- Page \d+ ---/g, "").trim().length < 40) {
+        await saveRead(ctx, { ...base, status: "empty", facts: 0 });
+        reads.set(doc.id, { ...base, status: "empty", facts: 0 });
+        return;
+      }
+      try {
+        const run = await runJson(DocFactsSchema, docFactsMessages({ title, kind, text, keys: DOC_FACT_KEYS }), PROMPT_VERSIONS.docfacts, { maxTokens: 3000, temperature: 0.1, timeoutMs: 30_000 });
+        const { kept, dropped } = verifyExtracted(run.data.facts, readable);
+        // the new version replaces what Gee read from older versions of this file
+        const { error: de } = await ctx.admin.from("gee_facts").update({ deleted_at: new Date().toISOString() })
+          .eq("user_id", ctx.uid).eq("document_id", doc.id).eq("source", "document").is("deleted_at", null);
+        dbFail(ctx, "docreads.retire", de);
+        if (kept.length) {
+          const { error: ie } = await ctx.admin.from("gee_facts").insert(kept.map((f) => ({
+            user_id: ctx.uid, key: f.key, value_text: f.value, value_num: f.value_num, source: "document", verification: "ai_extracted",
+            document_id: doc.id, note: sourceNote(title, f.page, f.quote),
+          })));
+          dbFail(ctx, "docreads.insert", ie);
+        }
+        const row = { ...base, status: "read", facts: kept.length, dropped, model: run.model, prompt_version: run.prompt_version };
+        await saveRead(ctx, row);
+        reads.set(doc.id, row);
+        await usage(ctx, { operation: "document_read", units: 0, status: "ok", model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
+        await audit(ctx, "document_read", "vault_file", doc.id, { version, kept: kept.length, dropped });
+      } catch (e) {
+        console.warn(JSON.stringify({ rid: ctx.rid, where: "docreads.ai", msg: String((e as Error)?.message ?? e).slice(0, 200) }));
+        await saveRead(ctx, { ...base, status: "failed", facts: 0 });
+        reads.set(doc.id, { ...base, status: "failed", facts: 0 });
+        await usage(ctx, { operation: "document_read", units: 0, status: "failed" });
+      }
+    }));
+  }
+  return docs.filter((d) => reads.has(d.id)).map((d) => {
+    const r = reads.get(d.id)!;
+    return { file_id: d.id, title: d.display_name || d.filename, kind: String(r.kind ?? ""), pages: Number(r.pages ?? 0), facts: Number(r.facts ?? 0), status: String(r.status) };
+  });
+}
+
+/** What Gee is working from: the files it read, and what they don't cover. */
+function coverage(facts: Fact[], docs: VaultDoc[], read: DocRead[]) {
+  const fromDocs = facts.filter((f) => f.source === "document").length;
+  const typed = facts.length - fromDocs;
+  const thin = facts.length < 4;
+  const known = [...new Set(facts.map((f) => f.label))];
+  const deck = read.find((r) => r.status === "read" && r.kind === "pitch_deck");
+  const basis = read.filter((r) => r.status === "read").length
+    ? `Gee read ${read.filter((r) => r.status === "read").map((r) => `"${r.title}" (${r.pages} page${r.pages === 1 ? "" : "s"})`).join(" and ")}${deck && typed < 4 ? " and is using it as the baseline" : ""}.`
+    : null;
+  const message = thin
+    ? `Gee knows very little about your startup${known.length ? ` (only: ${known.slice(0, 4).join(", ").toLowerCase()})` : ""}, so this rests on ${facts.length === 1 ? "one fact" : `${facts.length} facts`}. Add your pitch deck to your Founder Vault or take Founder DNA, then check again.`
+    : null;
+  return { facts: facts.length, from_documents: fromDocs, documents: docs.length, documents_read: read, thin, known, basis, gaps: documentGaps(facts, docs), message };
 }
 
 async function ownedApplication(ctx: Ctx, id: string | undefined): Promise<Row | null> {
@@ -210,8 +298,10 @@ async function analyseOpportunityRun(ctx: Ctx) {
   if (signals.score < 2 && p.fields.filter(isQuestion).length === 0) {
     return { status: "no_opportunity", message: "This page doesn't look like a funding opportunity or an application form.", signals };
   }
-  const facts = await loadFacts(ctx);
   const docs = await loadDocs(ctx);
+  // a deck or plan Gee hasn't read yet is read first, so the check uses what it says
+  const docReads = await readVaultDocs(ctx, docs);
+  const facts = await loadFacts(ctx);
   // the Vault's files count too: a document added since the last check changes the answer
   const fHash = await sha(`${await factsHash(facts)}|${docs.map((d) => `${d.id}:${d.updated_at}:${d.render_status ?? ""}`).join(",")}`);
   const pageHash = await sha(text);
@@ -254,15 +344,9 @@ async function analyseOpportunityRun(ctx: Ctx) {
   // a score built on one or two facts must say so, not look certain
   const thin = facts.length < 4;
   const confidence = thin ? "low" : confidenceOf({ textLength: text.length, criteria: criteria.length, unknown: unknownN, conflicting: r.conflicting_statements.length, injection: injection.length + (r.page_instructions_ignored ? 1 : 0) });
-  const known = facts.map((f) => f.label).slice(0, 6);
-  const vaultCoverage = {
-    facts: facts.length, documents: docs.length, thin,
-    known,
-    message: thin
-      ? `Gee knows very little about your startup${known.length ? ` (only: ${known.join(", ")})` : ""}, so this score rests on ${facts.length === 1 ? "one fact" : `${facts.length} facts`}. Add your startup's details to your Founder Vault or take Founder DNA, then check again.`
-      : null,
-  };
+  const vaultCoverage = coverage(facts, docs, docReads);
   if (thin) fit.fit_assessment.recommendations = [vaultCoverage.message!, ...fit.fit_assessment.recommendations];
+  else if (vaultCoverage.gaps.length) fit.fit_assessment.recommendations = [...fit.fit_assessment.recommendations, ...vaultCoverage.gaps];
   const missingInfo = [...new Set(fit.eligibility.unknown_criteria.flatMap((u) => u.kind === "other" ? [] : [u.reason]))];
 
   const name = (r.name || p.title || "Funding opportunity").slice(0, 300);
@@ -306,7 +390,7 @@ async function analyseOpportunityRun(ctx: Ctx) {
     vault_conflicts: findConflicts(facts),
     page_instructions_ignored: injection.length > 0 || r.page_instructions_ignored,
     sources: [{ type: "page", url: p.url, read_at: new Date().toISOString() }, ...facts.filter((f) => fit.eligibility.matched_criteria.concat(fit.eligibility.unmatched_criteria).some((c) => c.fact_ids.includes(f.id)))
-      .map((f) => ({ type: "vault", fact_id: f.id, label: f.label, origin: f.origin, verification: f.verification }))],
+      .map((f) => ({ type: "vault", fact_id: f.id, label: f.label, origin: f.origin, verification: f.verification, from: factFrom(f) }))],
     confidence,
     vault_coverage: vaultCoverage,
     model: read.model, prompt_version: read.prompt_version,
@@ -388,13 +472,17 @@ export function generateAnswer(ctx: Ctx) {
 async function generateRun(ctx: Ctx) {
   const b = parse(S.GenerateBody, ctx.body);
   const app = await ownedApplication(ctx, b.application_id);
-  const opp = await ownedOpportunity(ctx, b.opportunity_id ?? app?.opportunity_id ?? undefined);
+  const opp = await ownedOpportunity(ctx, b.opportunity_id ?? app?.opportunity_id ?? undefined) ?? await opportunityAt(ctx, b.page_url);
   const fromText = resolveLimits(b.field.maxlength ?? null, `${b.question}\n${b.help}`);
   const limits = {
     char_limit: b.field.char_limit ?? fromText.char_limit, word_limit: b.field.word_limit ?? fromText.word_limit, maxlength: b.field.maxlength ?? null,
   };
+  const docs = await loadDocs(ctx);
+  const docReads = await readVaultDocs(ctx, docs);
   const facts = await loadFacts(ctx);
   const cats = categorise(b.question);
+  const cover = coverage(facts, docs, docReads);
+  const gaps = gapsFor(cats, cover.gaps);
   const rt = retrieve(b.question, facts, cats);
   const memory = await rankMemory(b.question, cats, await memoryRows(ctx), (keys) => factsHash(facts, keys));
 
@@ -408,7 +496,7 @@ async function generateRun(ctx: Ctx) {
       questionId = q?.id ?? null;
       await ctx.admin.from("gee_applications").update({ last_activity_at: new Date().toISOString(), ...(["discovered", "analysing", "eligible", "considering"].includes(app.status) ? { status: "in_progress" } : {}) }).eq("id", app.id).eq("user_id", ctx.uid);
     }
-    const sources = extra.used.map((f) => ({ fact_id: f.id, key: f.key, label: f.label, value: f.value.slice(0, 200), origin: f.origin, verification: f.verification, updated_at: f.updated_at, outdated: f.outdated }));
+    const sources = extra.used.map((f) => ({ fact_id: f.id, key: f.key, label: f.label, value: f.value.slice(0, 200), origin: f.origin, verification: f.verification, updated_at: f.updated_at, outdated: f.outdated, from: factFrom(f) }));
     const { data: row, error } = await ctx.admin.from("gee_answers").insert({
       user_id: ctx.uid, application_id: app?.id ?? null, question_id: questionId, kind, answer, char_count: lc.character_count, word_count: lc.word_count,
       vault_sources: sources, warnings: extra.warnings, model: extra.model, prompt_version: extra.pv,
@@ -422,6 +510,7 @@ async function generateRun(ctx: Ctx) {
       counting_rule: "Characters include spaces, punctuation and line breaks.",
       vault_sources: sources, missing_information: extra.missing, verification_warnings: extra.warnings,
       memory_suggestions: memory.filter((m) => m.id !== extra.memoryId).slice(0, 2).map((m) => ({ id: m.id, question: m.question, similarity: m.similarity, outdated: m.outdated })),
+      basis: cover.basis, gaps,
       requires_founder_review: true,
     };
   };
@@ -442,7 +531,7 @@ async function generateRun(ctx: Ctx) {
 
   // 2. Nothing in the Vault for this question: ask the founder instead of writing filler.
   const snippetsQ = b.question.replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter((w) => w.length > 3).slice(0, 12).join(" or ");
-  const { data: snippets } = snippetsQ ? await ctx.admin.rpc("gee_search_pages", { _user: ctx.uid, _q: snippetsQ, _limit: 4 }) : { data: [] };
+  const { data: snippets } = snippetsQ ? await ctx.admin.rpc("gee_search_pages", { _user: ctx.uid, _q: snippetsQ, _limit: 6 }) : { data: [] };
   const topical = rt.facts.filter((f) => !["company_name", "country", "sector", "stage"].includes(f.key));
   if (!topical.length && !(snippets ?? []).length && !memory.length && !chosen) {
     return {
@@ -450,6 +539,7 @@ async function generateRun(ctx: Ctx) {
       message: "Your Vault doesn't have what this question asks for yet. Add it and Gee will write the answer from it.",
       missing_information: rt.missing.length ? rt.missing : cats.map((c) => ({ key: c, label: c.replace(/_/g, " ") })),
       ask_founder: rt.missing.map((m) => ({ key: m.key, prompt: `What is your ${m.label.toLowerCase()}?` })),
+      basis: cover.basis, gaps,
       requires_founder_review: true,
     };
   }
@@ -457,7 +547,7 @@ async function generateRun(ctx: Ctx) {
   // 3. Write it.
   const passId = await take(ctx, "gee_answer");
   const reuse = chosen ?? (memory[0] && memory[0].similarity >= 0.6 && !memory[0].outdated ? memory[0] : undefined);
-  const snippetText = (snippets ?? []).map((s: Row) => `From "${s.title}" page ${s.page_no}: ${s.snippet}`).join("\n\n").slice(0, 5000);
+  const snippetText = (snippets ?? []).map((s: Row) => `From "${s.title}" page ${s.page_no}: ${s.snippet}`).join("\n\n").slice(0, 8000);
   const oppText = opp ? [`${opp.name}${opp.organisation ? ` by ${opp.organisation}` : ""}`, opp.requirements?.summary, opp.requirements?.priorities?.length ? `Priorities: ${opp.requirements.priorities.join("; ")}` : "", opp.amount_text ? `Amount: ${opp.amount_text}` : ""].filter(Boolean).join("\n") : "";
   const lt = limitText(limits);
   let run, shortened = false;
@@ -494,6 +584,96 @@ async function generateRun(ctx: Ctx) {
   await usage(ctx, { operation: "answer_generate", units: 1, status: "ok", pass_id: passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
   await audit(ctx, "answer_generate", "gee_application", app?.id ?? null, { chars: answer.length, warnings: warnings.length, shortened });
   return respond(answer, "generated", { used, warnings, model: run.model, pv: run.prompt_version, missing: [...new Set([...run.data.missing, ...rt.missing.map((m) => m.label)])] });
+}
+
+/** The gaps worth saying for this question: money gaps for money questions, and so on. */
+const MONEY = new Set(["financial_performance", "revenue", "expenditure", "projections", "unit_economics", "funding_requirements", "use_of_funds", "business_model"]);
+function gapsFor(cats: string[], gaps: string[]): string[] {
+  return gaps.filter((g) =>
+    /financial model|unit economics/i.test(g) ? cats.some((c) => MONEY.has(c))
+      : /team/i.test(g) ? cats.includes("team")
+      : /traction/i.test(g) ? cats.some((c) => ["traction", "customers"].includes(c))
+      : true);
+}
+
+/** The funder Gee already checked on this page, if any (forms often sit on the same address). */
+async function opportunityAt(ctx: Ctx, pageUrl: string | undefined): Promise<Row | null> {
+  const key = pageUrl ? urlKey(pageUrl) : null;
+  if (!key) return null;
+  const { data } = await ctx.admin.from("gee_opportunities").select("*").eq("user_id", ctx.uid).eq("url_key", key).is("deleted_at", null).maybeSingle();
+  return data ?? null;
+}
+
+// ── Suggest: what Gee offers for one field right away (no AI, no use) ───────
+// Short identity fields get the Vault's value (from the founder's profile, Vault or
+// deck). If two sources disagree, both are offered and the founder picks. Long
+// questions get a saved answer that still fits, if there is one; otherwise the card
+// offers to draft (1 use). Nothing is inserted until the founder clicks.
+const DIRECT: Array<{ key: string; words: RegExp }> = [
+  { key: "company_name", words: /\b(company|startup|business|organi[sz]ation|venture|brand)('s)? name\b|\bname of (your|the) (company|startup|business|organi[sz]ation|venture)\b|^(company|startup|business)$/ },
+  { key: "website", words: /\bwebsite\b|\bweb ?site url\b|\bcompany (url|link)\b/ },
+  { key: "founder_name", words: /^(your )?(full )?name$|\bfounder('s)? (full )?name\b|\bname of (the )?founder\b|\bcontact (person|name)\b/ },
+  { key: "country", words: /\bcountry\b(?!.*\b(expand|plan|target))/ },
+  { key: "sector", words: /\bsector\b|\bindustry\b|\bvertical\b/ },
+  { key: "stage", words: /\bstage\b/ },
+  { key: "funding_ask_usd", words: /\bhow much (are you|do you|funding)\b.*\b(rais|seek|need|request)|\bamount (you are )?(raising|seeking|requested)\b|\bfunding (ask|amount|required)\b/ },
+  { key: "customers_count", words: /\bhow many (paying )?(customers|users|clients)\b|\bnumber of (paying )?(customers|users|clients)\b/ },
+  { key: "employees", words: /\bhow many (employees|staff|people)\b|\bnumber of (employees|staff)\b|\bteam size\b/ },
+];
+
+export async function suggest(ctx: Ctx) {
+  const b = parse(S.SuggestBody, ctx.body);
+  const q = b.question.toLowerCase().replace(/[*:?]+/g, " ").replace(/\s+/g, " ").trim();
+  const type = questionType(b.question, { tag: b.field.tag, type: b.field.type, options: b.field.options });
+  const facts = await loadFacts(ctx);
+  const docs = await loadDocs(ctx);
+  const cats = categorise(b.question);
+  const rt = retrieve(b.question, facts, cats);
+  const short = b.field.tag !== "textarea" && !["long_text"].includes(type) || q.length < 40;
+  let direct: { key: string; label: string; values: Array<{ value: string; from: string; fact_id: string }> } | null = null;
+  const hit = short ? DIRECT.find((d) => d.words.test(q)) : undefined;
+  if (hit) {
+    const list = facts.filter((f) => f.key === hit.key);
+    const seen = new Map<string, { value: string; from: string; fact_id: string }>();
+    for (const f of list) {
+      const k = f.value.toLowerCase().replace(/[\s_-]+/g, "");
+      if (!seen.has(k)) seen.set(k, { value: f.value.slice(0, 400), from: factFrom(f), fact_id: f.id });
+    }
+    // a name said longer in one place ("ThatcherX" and "ThatcherX roofing deck") is one name: keep the short one
+    let values = [...seen.values()];
+    if (["company_name", "website", "founder_name"].includes(hit.key)) {
+      const n = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      values = values.filter((v) => !values.some((o) => o !== v && n(o.value).length < n(v.value).length && n(v.value).includes(n(o.value))));
+    }
+    if (values.length) direct = { key: hit.key, label: LABELS[hit.key] ?? hit.key, values: values.slice(0, 3) };
+  }
+  const memory = await rankMemory(b.question, cats, await memoryRows(ctx), (keys) => factsHash(facts, keys));
+  const best = memory.find((m) => !m.outdated && m.similarity >= 0.6);
+  const reads = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
+  const readList: DocRead[] = (reads.data ?? []).filter((r: Row) => docs.some((d) => d.id === r.file_id && Number(d.version ?? 1) === Number(r.version)))
+    .map((r: Row) => ({ file_id: r.file_id, title: (() => { const d = docs.find((x) => x.id === r.file_id)!; return d.display_name || d.filename; })(), kind: r.kind ?? "", pages: r.pages, facts: r.facts, status: r.status }));
+  const cover = coverage(facts, docs, readList);
+  const topical = rt.facts.filter((f) => !["company_name", "country", "sector", "stage"].includes(f.key));
+  // a file Gee hasn't read yet will be read when it drafts, so it can still write
+  const unread = pickDocsToRead(docs, new Set(readList.filter((r) => r.status !== "failed").map((r) => r.file_id)), 3).length > 0;
+  return {
+    question: b.question, type,
+    direct,
+    saved: best ? { id: best.id, question: best.question, answer: best.answer, similarity: best.similarity } : null,
+    can_draft: !["file", "email", "contact"].includes(type) && (topical.length > 0 || unread || !!best || cover.from_documents > 0),
+    missing: rt.missing.map((m) => m.label),
+    conflicts: rt.conflicts.map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })),
+    basis: cover.basis, gaps: gapsFor(cats, cover.gaps), unread_files: unread,
+  };
+}
+
+/** Reads the founder's deck, plan or financial model now (free; once per file version). */
+export async function readVault(ctx: Ctx) {
+  const docs = await loadDocs(ctx);
+  const read = await readVaultDocs(ctx, docs, 3);
+  const facts = await loadFacts(ctx);
+  const cover = coverage(facts, docs, read);
+  return { documents_read: read, facts_from_documents: cover.from_documents, basis: cover.basis, gaps: cover.gaps, conflicts: findConflicts(facts).map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })) };
 }
 
 export async function validateAnswer(ctx: Ctx) {
@@ -816,7 +996,7 @@ export async function usageHistory(ctx: Ctx) {
 // ── Vault facts (add what's missing, see conflicts) ─────────────────────────
 export async function listFacts(ctx: Ctx) {
   const facts = await loadFacts(ctx);
-  return { facts, conflicts: findConflicts(facts), outdated: facts.filter((f) => f.outdated).map((f) => f.id), vault_url: `${SITE()}/project?tab=identity` };
+  return { facts: facts.map((f) => ({ ...f, from: factFrom(f) })), conflicts: findConflicts(facts), outdated: facts.filter((f) => f.outdated).map((f) => f.id), vault_url: `${SITE()}/project?tab=identity` };
 }
 export async function addFact(ctx: Ctx) {
   const b = parse(S.FactBody, ctx.body);

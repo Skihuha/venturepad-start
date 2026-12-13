@@ -46,7 +46,7 @@ export function requirementsFromText(text: string): Array<{ type: string; label:
 }
 
 export interface VaultDoc { id: string; filename: string; display_name?: string | null; description?: string | null; section?: string | null; category?: string | null;
-  file_type?: string | null; created_at?: string | null; updated_at?: string | null; first_page_text?: string | null; render_status?: string | null; ocr_status?: string | null; file_size?: number | null }
+  file_type?: string | null; created_at?: string | null; updated_at?: string | null; first_page_text?: string | null; render_status?: string | null; ocr_status?: string | null; file_size?: number | null; version?: number | null; page_count?: number | null }
 
 export interface ClassifiedDoc { id: string; title: string; types: string[]; dated: string | null; valid_until: string | null; problems: string[] }
 

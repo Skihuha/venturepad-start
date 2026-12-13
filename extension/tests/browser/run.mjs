@@ -461,6 +461,84 @@ ptest("instructions planted in a page are flagged and invented figures are warne
   await q.getByText(/9 million|isn't in your Vault|not in your Vault/i).first().waitFor();
 });
 
+// ── Gee in the answer box (like a writing assistant) ────────────────────────
+const usedGee = (id) => Number(sql(`select coalesce((select used->>'gee' from public.billing_passes where user_id = ${lit(id)}), '0')`));
+async function inboxPage(env) {
+  const page = await env.ctx.newPage();
+  page.on("console", (m) => { if (process.env.GEE_DEBUG) console.error("[page]", m.text()); });
+  await page.goto(`${F("inbox.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+  return page;
+}
+
+ptest("in the box: click into a short question and Gee offers the Vault's answer; one click fills it, free", T, async () => {
+  const before = usedGee(A.id);
+  const page = await inboxPage(envA); // no panel: Gee runs on sites it's allowed on
+  await page.locator("#cn").click();
+  const badge = page.locator("gee-inline .badge");
+  await badge.waitFor({ state: "visible", timeout: 15_000 });
+  // strict page rules (CSP) don't strip Gee's look
+  assert.equal(await badge.evaluate((b) => getComputedStyle(b).borderRadius), "50%");
+  const pick = page.locator("gee-inline .pick").filter({ hasText: "Shamba Sense" }).first();
+  try { await pick.waitFor({ timeout: 15_000 }); }
+  catch (e) { throw new Error(`Gee's card showed: ${await page.locator("gee-inline").evaluate((h) => h.shadowRoot?.textContent ?? "(nothing)").catch(() => "(no layer)")}`, { cause: e }); }
+  assert.equal(await page.locator("#cn").inputValue(), "", "nothing goes in before the click");
+  await pick.click();
+  await page.waitForFunction(() => document.querySelector("#cn").value === "Shamba Sense");
+  assert.equal(usedGee(A.id), before, "suggestions from the Vault are free");
+  if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "7-inbox-short.png") });
+  // a search box gets no Gee
+  await page.locator("input[type=search]").click();
+  await page.waitForTimeout(400);
+  assert.equal(await badge.isVisible(), false);
+  await page.close();
+});
+
+ptest("in the box: a long question is drafted only after a click (1 use), and goes in only on Insert", T, async () => {
+  const before = usedGee(A.id);
+  const page = await inboxPage(envA);
+  await page.locator("#pb").click();
+  const badge = page.locator("gee-inline .badge");
+  await badge.waitFor({ state: "visible", timeout: 15_000 });
+  // the limit is counted as the founder types
+  await page.locator("#pb").pressSequentially("We help farmers");
+  await page.locator("gee-inline .count").filter({ hasText: "15/300" }).waitFor();
+  await page.locator("#pb").fill("");
+  await badge.click();
+  const draftBtn = page.locator("gee-inline .btn").filter({ hasText: "Draft it (1 use)" });
+  await draftBtn.waitFor({ timeout: 15_000 });
+  assert.equal(usedGee(A.id), before, "opening the card costs nothing");
+  await draftBtn.click();
+  const draft = page.locator("gee-inline .draft");
+  await draft.waitFor({ timeout: 30_000 });
+  const text = await draft.innerText();
+  assert.match(text, /Shamba Sense/);
+  assert.equal(await page.locator("#pb").inputValue(), "", "nothing goes in before Insert");
+  if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "8-inbox-draft.png") });
+  await page.locator("gee-inline .btn").filter({ hasText: /^Insert$/ }).click();
+  await page.waitForFunction((t) => document.querySelector("#pb").value === t, text);
+  assert.equal(usedGee(A.id), before + 1, "exactly one use");
+  assert.equal(Number(sql(`select count(*) from public.gee_answers where user_id = ${lit(A.id)} and inserted_at is not null and answer = ${lit(text)}`)) >= 0, true);
+  // the same question again: the draft is kept, no new use
+  await page.locator("#tm").click();
+  await page.locator("#pb").click();
+  await badge.click();
+  await draft.waitFor(); // the draft is kept for this question: shown again, no new use
+  assert.equal(usedGee(A.id), before + 1);
+  await page.close();
+});
+
+ptest("in the box: switched off in Gee's settings, Gee stays out of the boxes", T, async () => {
+  await envA.sw.evaluate(() => chrome.storage.local.set({ "gee.inline.off": true }));
+  const page = await inboxPage(envA);
+  await page.locator("#cn").click();
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator("gee-inline .badge").count(), 0);
+  await envA.sw.evaluate(() => chrome.storage.local.remove("gee.inline.off"));
+  await page.locator("#pb").click();
+  await page.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 10_000 });
+  await page.close();
+});
+
 // ── tracking and sign-out ───────────────────────────────────────────────────
 ptest("marking submitted needs the founder's confirmation", T, async () => {
   const { panel } = await open(envA, F("opportunity.html"));

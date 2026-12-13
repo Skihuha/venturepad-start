@@ -47,7 +47,7 @@ It touches no existing rows and **adds Gee to no package**. After deploying, eve
 ```bash
 curl -s https://bujqxjqwhrisugtipdfn.supabase.co/functions/v1/gee/v1/health
 ```
-Expect `{"ok":true}`. `…/v1/openapi.json` should list 43 routes. A call without a token gets 401.
+Expect `{"ok":true}`. `…/v1/openapi.json` should list 45 routes. A call without a token gets 401.
 
 ### 4. Turn Gee on for a staff account first
 Through an admin RPC or the SQL editor, as the owner decides. Give one staff account a pass whose `allowances` include `"gee": 20`. Then load `extension/dist` unpacked and do the manual checks in `G_TEST_REPORT.md`.

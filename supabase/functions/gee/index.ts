@@ -50,6 +50,7 @@ export const ROUTES: Route[] = [
 
   r("POST", "/v1/applications/detect", "premium", H.detect, "Application questions on a page, with limits and Vault readiness", { body: "DetectBody" }),
   r("POST", "/v1/applications/generate-answer", "metered", H.generateAnswer, "Write one answer from the Vault (1 Gee use; reusing a saved answer is free)", { body: "GenerateBody", ai: true }),
+  r("POST", "/v1/applications/suggest", "premium", H.suggest, "What Gee can offer for one field right away (a Vault fact or a saved answer; no AI, no use)", { body: "SuggestBody" }),
   r("POST", "/v1/applications/validate-answer", "premium", H.validateAnswer, "Exact counts, limits and Vault consistency of any answer", { body: "ValidateBody" }),
   r("POST", "/v1/applications/insert-log", "open", H.insertLog, "Record that the founder inserted an answer (never submits)", { body: "InsertLogBody" }),
   r("GET", "/v1/applications/history", "open", H.applicationHistory, "Applications (paged; ?status=)"),
@@ -80,6 +81,7 @@ export const ROUTES: Route[] = [
   r("GET", "/v1/usage", "open", H.usageSummary, "Uses left and the last 30 days"),
   r("GET", "/v1/usage/history", "open", H.usageHistory, "Gee calls (paged)"),
 
+  r("POST", "/v1/vault/read", "premium", H.readVault, "Read the founder's deck, plan or financial model into facts (no use; once per file version)"),
   r("GET", "/v1/vault/facts", "open", H.listFacts, "Vault facts with provenance, conflicts and outdated flags"),
   r("POST", "/v1/vault/facts", "premium", H.addFact, "Add a fact the founder supplies (dated, unverified)", { body: "FactBody" }),
   r("DELETE", "/v1/vault/facts/{id}", "open", H.deleteFact, "Delete a fact the founder added"),
@@ -159,8 +161,9 @@ export async function handle(req: Request): Promise<Response> {
       throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits` });
     }
 
-    // 5. how often
-    if (!(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
+    // 5. how often (signing out always works: ending a session must never be refused)
+    const signingOut = route.method === "POST" && route.path === "/v1/auth/logout";
+    if (!signingOut && !(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
     if (route.ai && !(await allow(admin, { key: `hour:gee-ai:${uid}`, limit: AI_PER_HOUR, windowS: 3600 }, daily("gee-ai", uid, AI_PER_DAY)))) {
       throw new ApiError(429, "rate_limited", "You've reached Gee's hourly or daily writing limit. Try again later.");
     }

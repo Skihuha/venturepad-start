@@ -19,6 +19,7 @@ export interface Fact {
   as_of: string | null;       // date the figure describes, when known
   updated_at: string | null;  // when it was last entered/changed
   document_id: string | null;
+  note: string | null;        // where a ledger fact came from, e.g. 'Deck.pdf, page 4: "..."'
   outdated: boolean;
 }
 
@@ -30,7 +31,7 @@ export const LABELS: Record<string, string> = {
   problem: "Problem", solution: "Solution", product: "Product", business_model: "Business model", target_market: "Target market",
   target_customer: "Target customer", market_size: "Market size", competition: "Competition",
   traction: "Traction", customers_count: "Number of customers", revenue_monthly: "Monthly revenue", revenue_annual: "Annual revenue",
-  expenditure_monthly: "Monthly expenditure", projections: "Financial projections", profitability: "Profitability",
+  expenditure_monthly: "Monthly expenditure", unit_economics: "Unit economics", projections: "Financial projections", profitability: "Profitability",
   team: "Team", employees: "Number of employees", women_led: "Women-led", youth_led: "Youth-led",
   impact: "Impact", funding_raised: "Funding raised to date", funding_ask_usd: "Amount being raised (US$)", use_of_funds: "Use of funds",
 };
@@ -80,7 +81,7 @@ function make(key: string, value: string, origin: Fact["origin"], extra: Partial
     id: extra.id ?? `${origin}:${key}`, key, label: LABELS[key] ?? key.replace(/_/g, " "), value: v.slice(0, 4000),
     num: extra.num ?? (STALE_DAYS[key] || /_usd$|_count$|^employees$/.test(key) ? parseNumber(v) : null),
     source: extra.source ?? "founder", verification: extra.verification ?? "unverified", origin,
-    as_of: extra.as_of ?? null, updated_at: extra.updated_at ?? null, document_id: extra.document_id ?? null, outdated: false,
+    as_of: extra.as_of ?? null, updated_at: extra.updated_at ?? null, document_id: extra.document_id ?? null, note: extra.note ?? null, outdated: false,
   };
   const limit = STALE_DAYS[key];
   const age = daysSince(f.as_of ?? f.updated_at, now);
@@ -131,7 +132,7 @@ export function collectFacts(input: { identity?: Row | null; profile?: Row | nul
     if (r.deleted_at) continue;
     add(make(String(r.key), str(r.value_text), "fact_ledger", {
       id: String(r.id), num: r.value_num != null ? Number(r.value_num) : undefined, source: r.source, verification: r.verification,
-      as_of: r.as_of ?? null, updated_at: r.updated_at ?? r.created_at ?? null, document_id: r.document_id ?? null,
+      as_of: r.as_of ?? null, updated_at: r.updated_at ?? r.created_at ?? null, document_id: r.document_id ?? null, note: r.note ?? null,
     }, now));
   }
   return dedupe(out);
@@ -197,10 +198,11 @@ export const CATEGORIES: Record<string, { label: string; keys: string[]; words: 
   legal_structure: { label: "Legal structure", keys: ["legal_structure", "incorporation_country"], words: /\blegal (structure|form|entity)|\b(limited company|ltd|llc|sole proprietor|partnership|ngo|cbo)\b|\bentity type\b/ },
   registration: { label: "Registration", keys: ["registration_number", "incorporation_date", "incorporation_country"], words: /\bregist(ered|ration)\b|\bincorporat|\bkra pin\b|\btax (id|number|pin)\b|\bdate (of|founded)\b|\bwhen (was|were) .* (founded|started)|\byear (founded|of establishment)/ },
   ownership: { label: "Ownership", keys: ["ownership", "women_led", "youth_led", "founder_type"], words: /\bown(ed|ership|ers?)\b|\bshareholder|\bequity (split|structure)|\bcap table|\bwomen[- ]led|\byouth[- ]led|\bfemale founder/ },
-  financial_performance: { label: "Financial performance", keys: ["revenue_monthly", "revenue_annual", "expenditure_monthly", "profitability"], words: /\bfinancial (performance|position|status|statements?)|\bprofit|\bbreak[- ]?even|\bburn rate|\brunway/ },
+  unit_economics: { label: "Unit economics", keys: ["unit_economics", "business_model", "revenue_monthly"], words: /\bunit economics|\bcac\b|\bltv\b|customer acquisition cost|lifetime value|\b(gross|contribution) margin|\bpayback\b|\bmargins?\b/ },
+  financial_performance: { label: "Financial performance", keys: ["revenue_monthly", "revenue_annual", "expenditure_monthly", "profitability", "unit_economics"], words: /\bfinancial (performance|position|status|statements?)|\bprofit|\bbreak[- ]?even|\bburn rate|\brunway/ },
   revenue: { label: "Revenue", keys: ["revenue_monthly", "revenue_annual"], words: /\brevenue|\bturnover|\bsales\b|\bincome\b|\bmrr\b|\barr\b/ },
   expenditure: { label: "Expenditure", keys: ["expenditure_monthly"], words: /\bexpend|\bcosts?\b|\bspend(ing)?\b|\bopex\b|\bburn\b/ },
-  projections: { label: "Financial projections", keys: ["projections"], words: /\bproject(ions|ed)\b|\bforecast|\bnext (\d+|three|five) years?\b|\bfuture revenue/ },
+  projections: { label: "Financial projections", keys: ["projections", "unit_economics"], words: /\bproject(ions|ed)\b|\bforecast|\bnext (\d+|three|five) years?\b|\bfuture revenue/ },
   product: { label: "Product", keys: ["solution", "product"], words: /\bproduct|\bservice offering|\bwhat do(es)? (you|your company) (do|offer|sell)|\btechnology\b|\bplatform\b|\binnovation\b/ },
   problem: { label: "Problem", keys: ["problem"], words: /\bproblem|\bpain point|\bchallenge (you|your)|\bneed (you|your) (address|solve)/ },
   solution: { label: "Solution", keys: ["solution", "product"], words: /\bsolution|\bhow (do|does) (you|your) (solve|address)|\bvalue proposition/ },
@@ -271,7 +273,8 @@ export function factsForPrompt(facts: Fact[]): string {
   if (!facts.length) return "(none)";
   return facts.map((f) => {
     const flags = [f.verification === "verified" ? "verified" : f.verification === "ai_extracted" ? "AI-extracted, unconfirmed" : "founder-provided",
-      f.outdated ? "may be out of date" : null, f.as_of ? `as of ${f.as_of}` : null].filter(Boolean).join("; ");
+      f.outdated ? "may be out of date" : null, f.as_of ? `as of ${f.as_of}` : null,
+      f.source === "document" && f.note ? `from ${f.note.split(":")[0]}` : null].filter(Boolean).join("; ");
     return `[${f.id}] ${f.label}: ${f.value.slice(0, 1200)} (${flags})`;
   }).join("\n");
 }

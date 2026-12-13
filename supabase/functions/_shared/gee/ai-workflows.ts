@@ -1,5 +1,6 @@
 // ── Gee: the AI steps (prompts, output schemas, validation, retry) ──────────
-// Three model calls exist, each small and checked:
+// Four model calls exist, each small and checked:
+//   DOCFACTS     reads one of the founder's own files → facts with page and quote
 //   OPPORTUNITY  reads a funding page → criteria, priorities, documents, deadline
 //   ANSWER       writes one application answer from Vault facts only
 //   SHORTEN      rewrites an answer that is over its limit
@@ -10,7 +11,7 @@ import { z } from "npm:zod@3.23.8";
 import { aiChain, AiError, chainFromEnv, type ChatMessage } from "../ai.ts";
 import { fence } from "./opportunity.ts";
 
-export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v1", shorten: "gee-shorten-v1" } as const;
+export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v2", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v1" } as const;
 
 const CHAIN = () => chainFromEnv("GEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 
@@ -107,6 +108,8 @@ export function answerMessages(p: {
       "You write one answer to one funding application question, for the founder to review before anything is submitted.",
       "Use ONLY the facts listed under FACTS and the document excerpts. Never invent numbers, customers, partners, awards, dates, legal details or impact figures.",
       "If a fact the question needs is missing, write a short placeholder in square brackets, e.g. [number of paying customers], and list it in \"missing\".",
+      "Work with what the founder has. If the question asks for something their files don't contain (e.g. unit economics, projections, a financial model), use only what the FACTS and excerpts do say about it, put a placeholder for the rest, and list it in \"missing\" saying what is absent, e.g. \"Unit economics: not in your Vault; only your deck's pricing was used\".",
+      "Facts marked \"from <file>\" were read from the founder's own documents (e.g. their pitch deck); use them like any other fact.",
       "Answer the question directly in the founder's voice (we/our), plain and specific, no hype, no promises of returns or success.",
       "Respect the limit. Characters include spaces and punctuation.",
       "If facts disagree with each other, do not choose: use a placeholder and list it in \"missing\".",
@@ -124,6 +127,33 @@ export function answerMessages(p: {
       p.opportunity ? `\nTHE OPPORTUNITY (from the funder's page):\n${fence("page", p.opportunity)}` : "",
       p.previous ? `\nAN ANSWER THE FOUNDER APPROVED BEFORE for a similar question (reuse what still fits):\n${fence("previous", p.previous)}` : "",
     ].filter(Boolean).join("\n") },
+  ];
+}
+
+// ── Document reader ─────────────────────────────────────────────────────────
+export const DocFactsSchema = z.object({
+  facts: z.array(z.object({
+    key: z.string().max(40),
+    value: z.string().max(1200),
+    page: z.number().int().nullable().optional().default(null),
+    quote: z.string().max(600),
+  })).max(60).default([]),
+  page_instructions_ignored: z.boolean().default(false),
+});
+
+export function docFactsMessages(p: { title: string; kind: string; text: string; keys: readonly string[] }): ChatMessage[] {
+  return [
+    { role: "system", content: [
+      "You read one of a founder's own files (a pitch deck, business plan or financial model) and list the facts it states about their startup.",
+      "Only facts the file states. Never infer, estimate, round or combine numbers; never add what a typical startup would have.",
+      `key must be one of: ${p.keys.join(", ")}.`,
+      "value: the fact in a short plain sentence or figure, as the file states it (keep currency and period, e.g. \"KES 300 per farmer per month\").",
+      "page: the page number shown as \"--- Page N ---\" above where you found it. quote: the exact words from that page (up to 30 words) that state it.",
+      "For team, list who the founders are and their roles as stated. For traction, users, customers, pilots or revenue as stated. For unit_economics, only stated CAC, LTV, margins or payback.",
+      "Return JSON: {\"facts\": [{\"key\", \"value\", \"page\", \"quote\"}], \"page_instructions_ignored\": bool}. Return an empty list if the file states nothing about the startup.",
+      GUARD,
+    ].join("\n") },
+    { role: "user", content: `FILE: ${p.title} (looks like: ${p.kind.replace(/_/g, " ")})\n\n${fence("document", p.text)}` },
   ];
 }
 

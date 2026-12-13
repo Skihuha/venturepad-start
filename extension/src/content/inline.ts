@@ -1,0 +1,383 @@
+// ── Gee in the answer box ───────────────────────────────────────────────────
+// Like a writing assistant: click into an application question and a small Gee
+// badge sits in the box's bottom-right corner. Gee suggests right there:
+//   • short questions (company name, website, country, amount...) get the value
+//     from the founder's Vault or deck at once, free; two disagreeing values are
+//     both offered and the founder picks;
+//   • long questions get a saved answer that still fits (free), or a "Draft"
+//     button (1 Gee use, never spent without that click);
+//   • while typing, the badge counts characters or words against the limit.
+// Nothing goes into the page until the founder clicks Insert. Gee never submits.
+//
+// The UI lives in a closed shadow root on its own layer (position: fixed), so the
+// page can't read Gee's suggestions or restyle them, and Gee never changes the
+// page's own elements except to insert the text the founder chose. Calls to
+// VenturePrep go through the service worker; this script holds no tokens.
+import { describe } from "./fields";
+import { insertText } from "./insert";
+import type { InlineReply, InlineRequest } from "../shared/messages";
+
+declare const __GEE_FACE_SVG__: string;
+declare const __GEE_FACE_CSS__: string;
+declare const __GEE_TEST__: boolean;
+
+const TEXT_TYPES = new Set(["", "text", "url", "number"]);
+const MIN_W = 120;
+const MIN_H = 16;
+
+type Target = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
+interface Limits { chars: number | null; words: number | null }
+interface FieldCtx { el: Target; question: string; help: string; limits: Limits; long: boolean; tag: string; type: string; maxlength: number | null; options: string[] }
+
+let host: HTMLElement | null = null;
+let root: ShadowRoot | null = null;
+let badge: HTMLButtonElement | null = null;
+let counter: HTMLSpanElement | null = null;
+let card: HTMLDivElement | null = null;
+let current: FieldCtx | null = null;
+let raf = 0;
+let enabled = true;
+const suggestions = new Map<string, InlineReply>(); // per question, for this page
+const drafts = new Map<string, InlineReply>();
+
+// ── which boxes ─────────────────────────────────────────────────────────────
+function editable(el: Element | null): Target | null {
+  if (!el || el.nodeType !== 1) return null;
+  const h = el as HTMLElement;
+  if (h.closest("gee-inline")) return null;
+  if (h.tagName === "TEXTAREA") return h as HTMLTextAreaElement;
+  if (h.tagName === "INPUT") {
+    const i = h as HTMLInputElement;
+    if (!TEXT_TYPES.has(i.type) || i.readOnly || i.disabled) return null;
+    if (/search|captcha|otp|password|coupon/i.test(`${i.name} ${i.id} ${i.autocomplete} ${i.placeholder}`) || i.closest("[role=search],form[role=search]")) return null;
+    return i;
+  }
+  const ed = h.closest("[contenteditable=''],[contenteditable='true'],[role='textbox']") as HTMLElement | null;
+  return ed && ed.isContentEditable !== false ? ed : null;
+}
+
+function limitsOf(text: string, maxlength: number | null): Limits {
+  const t = text.toLowerCase().replace(/,(?=\d{3})/g, "");
+  const words = /(?:max(?:imum)?|up to|no more than|not exceed(?:ing)?|limit(?:ed)? to|at most|under)?\s*(\d{1,5})\s*words?/.exec(t);
+  const chars = /(\d{2,6})\s*(?:characters?|chars?)/.exec(t);
+  return { words: words ? Number(words[1]) : null, chars: chars ? Number(chars[1]) : maxlength };
+}
+
+function contextFor(el: Target): FieldCtx | null {
+  const d = describe(el);
+  if (!d || !d.label || d.label.length < 2) return null;
+  const long = el.tagName === "TEXTAREA" || (el as HTMLElement).isContentEditable || el.getBoundingClientRect().height > 60;
+  return { el, question: d.label, help: d.help ?? "", limits: limitsOf(`${d.label}\n${d.help ?? ""}`, d.maxlength), long, tag: d.tag, type: d.type, maxlength: d.maxlength, options: d.options };
+}
+
+const valueOf = (el: Target) => ("value" in el && typeof (el as HTMLInputElement).value === "string" ? (el as HTMLInputElement).value : (el as HTMLElement).innerText ?? "");
+const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+const countChars = (s: string) => [...s].length;
+
+// ── the layer ───────────────────────────────────────────────────────────────
+const CSS = `
+:host { all: initial; }
+* { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.badge { position: fixed; z-index: 2147483646; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  background: #fff; box-shadow: 0 1px 4px rgba(15,20,25,.28); display: grid; place-items: center; transition: transform .12s; }
+.badge:hover, .badge:focus-visible { transform: scale(1.08); outline: 2px solid #2F7D32; outline-offset: 2px; }
+.badge svg { width: 80%; height: 80%; }
+.badge .dot { position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%; background: #2F7D32; border: 2px solid #fff; display: none; }
+.badge.has .dot { display: block; }
+.badge.busy svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .badge, .badge.busy svg { transition: none; animation: none; } }
+.count { position: fixed; z-index: 2147483646; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: #EEF5EE; color: #1B4D1E; pointer-events: none; }
+.count.over { background: #FDECEC; color: #9B1C1C; font-weight: 600; }
+.card { position: fixed; z-index: 2147483647; width: 340px; max-width: calc(100vw - 16px); background: #fff; color: #0F1419; border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(15,20,25,.22); border: 1px solid #E3E8E3; font-size: 14px; line-height: 1.45; overflow: hidden; }
+.head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid #EEF1EE; font-weight: 600; }
+.head svg { width: 22px; height: 22px; flex: none; }
+.head .x { margin-left: auto; width: 32px; height: 32px; border: 0; background: none; font-size: 20px; cursor: pointer; border-radius: 8px; color: #555; }
+.head .x:hover { background: #F2F4F2; }
+.body { padding: 10px 12px; max-height: 300px; overflow: auto; }
+.draft { white-space: pre-wrap; background: #F7FAF7; border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
+.muted { color: #5B6470; font-size: 12px; margin: 4px 0; }
+.note { font-size: 12px; background: #FFF7E6; color: #6B4A00; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.warn { font-size: 12px; background: #FDECEC; color: #8A1C1C; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.pick { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; min-height: 40px; border: 1px solid #DCE5DC; background: #fff; border-radius: 8px; padding: 6px 10px; margin: 0 0 6px; cursor: pointer; font-size: 14px; }
+.pick:hover, .pick:focus-visible { border-color: #2F7D32; background: #F3FAF3; outline: none; }
+.pick small { display: block; color: #5B6470; font-size: 12px; }
+.row { display: flex; gap: 8px; padding: 0 12px 12px; flex-wrap: wrap; }
+.btn { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #2F7D32; background: #2F7D32; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn.ghost { background: #fff; color: #2F7D32; }
+.btn:disabled { opacity: .5; cursor: default; }
+a { color: #2F7D32; }
+`;
+
+function ensureLayer() {
+  if (host?.isConnected) return;
+  host = document.createElement("gee-inline");
+  // CSSOM, not a style attribute or <style> tag: pages' style rules (CSP) allow it
+  host.style.cssText = "all: initial; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483646;";
+  // closed: the page can't reach in and read Gee's suggestions (test builds open it for the browser tests)
+  root = host.attachShadow({ mode: __GEE_TEST__ ? "open" : "closed" });
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS + __GEE_FACE_CSS__);
+    root.adoptedStyleSheets = [sheet];
+  } catch {
+    const style = document.createElement("style");
+    style.textContent = CSS + __GEE_FACE_CSS__;
+    root.append(style);
+  }
+  badge = document.createElement("button");
+  badge.className = "badge";
+  badge.type = "button";
+  badge.setAttribute("aria-label", "Gee: help with this answer");
+  badge.title = "Gee: help with this answer";
+  badge.innerHTML = `${__GEE_FACE_SVG__}<span class="dot"></span>`;
+  badge.addEventListener("mousedown", (e) => e.preventDefault()); // keep the box focused
+  badge.addEventListener("click", () => { if (current) openCard(current); });
+  counter = document.createElement("span");
+  counter.className = "count";
+  root.append(badge, counter);
+  document.documentElement.append(host);
+}
+
+function hideAll() {
+  if (badge) badge.style.display = "none";
+  if (counter) counter.style.display = "none";
+  closeCard();
+}
+
+function place() {
+  raf = 0;
+  if (!current || !badge || !counter) return;
+  const el = current.el;
+  if (!el.isConnected) { current = null; hideAll(); return; }
+  const r = el.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const visible = r.width >= MIN_W && r.height >= MIN_H && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+  if (!visible) { badge.style.display = "none"; counter.style.display = "none"; return; }
+  const size = !current.long && r.height < 34 ? 24 : 30; // smaller on thin one-line boxes
+  badge.style.width = badge.style.height = `${size}px`;
+  // bottom-right inside the box; single-line boxes: centred on the right
+  const top = current.long ? r.bottom - size - 6 : r.top + (r.height - size) / 2;
+  const left = r.right - size - 6;
+  badge.style.display = "grid";
+  badge.style.top = `${Math.max(2, Math.min(vh - size - 2, top))}px`;
+  badge.style.left = `${Math.max(2, Math.min(vw - size - 2, left))}px`;
+  const lim = current.limits;
+  if (lim.chars || lim.words) {
+    const v = valueOf(el);
+    const used = lim.words ? countWords(v) : countChars(v);
+    const max = (lim.words ?? lim.chars)!;
+    counter.textContent = `${used}/${max}${lim.words ? " words" : ""}`;
+    counter.classList.toggle("over", used > max);
+    counter.style.display = "block";
+    counter.style.top = `${Math.max(2, (current.long ? r.bottom - 24 : r.bottom + 2))}px`;
+    counter.style.left = `${Math.max(2, left - (current.long ? counter.offsetWidth + 6 : counter.offsetWidth - size))}px`;
+  } else counter.style.display = "none";
+  if (card) placeCard(r);
+}
+const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
+
+function placeCard(r: DOMRect) {
+  if (!card) return;
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const w = Math.min(340, vw - 16);
+  const h = card.offsetHeight || 220;
+  const below = r.bottom + 8 + h <= vh || r.top < h + 8;
+  card.style.top = `${Math.max(8, below ? r.bottom + 8 : r.top - h - 8)}px`;
+  card.style.left = `${Math.max(8, Math.min(vw - w - 8, r.right - w))}px`;
+}
+
+// ── talking to Gee (through the service worker) ─────────────────────────────
+function ask(msg: InlineRequest): Promise<InlineReply> {
+  return chrome.runtime.sendMessage(msg).then((r) => (r ?? { kind: "error", message: "Gee didn't answer. Try again." }) as InlineReply,
+    () => ({ kind: "error", message: "Gee was updated or restarted. Reload this page to use it here." }) as InlineReply);
+}
+const key = (f: FieldCtx) => `${f.question}\u0000${f.help.slice(0, 200)}`;
+const req = (f: FieldCtx) => ({ question: f.question, help: f.help, page_url: location.href,
+  field: { tag: f.tag, type: f.type, maxlength: f.maxlength, char_limit: f.limits.chars, word_limit: f.limits.words, options: f.options.slice(0, 50) } });
+
+async function prefetch(f: FieldCtx) {
+  const k = key(f);
+  if (!suggestions.has(k)) {
+    const r = await ask({ type: "gee:inline:suggest", ...req(f) });
+    suggestions.set(k, r);
+  }
+  const s = suggestions.get(k)!;
+  if (current === f && badge) badge.classList.toggle("has", s.kind === "suggest" && (!!s.direct || !!s.saved));
+  // a short, empty box with a value Gee knows: show it right away, like a typing suggestion
+  if (current === f && s.kind === "suggest" && s.direct && !f.long && !valueOf(f.el).trim() && !card) openCard(f);
+}
+
+// ── the card ────────────────────────────────────────────────────────────────
+function closeCard() { card?.remove(); card = null; }
+
+function esc(s: string) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)); }
+
+function shell(title: string): HTMLDivElement {
+  closeCard();
+  card = document.createElement("div");
+  card.className = "card";
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-label", "Gee's suggestion");
+  card.innerHTML = `<div class="head">${__GEE_FACE_SVG__}<span>${esc(title)}</span><button class="x" type="button" aria-label="Close">×</button></div><div class="body" aria-live="polite"></div><div class="row"></div>`;
+  card.querySelector(".x")!.addEventListener("click", () => { closeCard(); current?.el.focus(); });
+  card.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) e.preventDefault(); });
+  root!.append(card);
+  return card;
+}
+
+function render(f: FieldCtx, s: InlineReply) {
+  const c = shell("Gee");
+  const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
+  const btn = (label: string, on: () => void, ghost = false) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = `btn${ghost ? " ghost" : ""}`; b.textContent = label;
+    b.addEventListener("click", on);
+    row.append(b);
+    return b;
+  };
+  const line = (cls: string, text: string) => { const p = document.createElement("p"); p.className = cls; p.textContent = text; body.append(p); };
+
+  if (s.kind === "signed_out") {
+    line("", "Sign in to Gee to get suggestions here.");
+    line("muted", "Click the Gee icon in your Chrome toolbar, then sign in.");
+    btn("Open Gee", () => ask({ type: "gee:inline:open-panel" }).then((r) => { if (r.kind === "error") line("muted", r.message); }));
+  } else if (s.kind === "error") {
+    line("warn", s.message);
+    btn("Try again", () => { suggestions.delete(key(f)); openCard(f); }, true);
+  } else if (s.kind === "suggest") {
+    const empty = !valueOf(f.el).trim();
+    if (s.direct) {
+      line("muted", s.direct.values.length > 1 ? `Your files give different answers for ${s.direct.label.toLowerCase()}. Pick the right one (and fix the other in your Vault):` : `From your Vault:`);
+      for (const v of s.direct.values) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "pick";
+        b.innerHTML = `<span>${esc(v.value)}<small>${esc(v.from)}</small></span>`;
+        b.addEventListener("click", () => insert(f, v.value, null));
+        body.append(b);
+      }
+    }
+    if (s.saved) {
+      line("muted", "An answer you approved before for a similar question:");
+      const p = document.createElement("p"); p.className = "draft"; p.textContent = s.saved.answer; body.append(p);
+      btn(empty ? "Insert" : "Replace my text", () => insert(f, s.saved!.answer, null));
+    }
+    if (!s.direct && !s.saved) {
+      if (s.can_draft) line("", f.long ? "Gee can draft this answer from your Vault for you to edit." : "Gee can fill this from your Vault.");
+      else line("", s.missing.length ? `Your Vault doesn't have this yet (${s.missing.join(", ").toLowerCase()}). Add it to your Founder Vault and Gee will use it.` : "Your Vault doesn't cover this question yet.");
+    }
+    if (s.basis) line("muted", s.basis);
+    for (const g of s.gaps) line("note", g);
+    if (s.can_draft && f.long) btn(drafts.has(key(f)) ? "Show my draft" : "Draft it (1 use)", () => draft(f), !!(s.direct || s.saved));
+  } else if (s.kind === "draft") {
+    const p = document.createElement("p"); p.className = "draft"; p.textContent = s.answer; body.append(p);
+    const lim = f.limits;
+    const n = lim.words ? `${s.word_count} words${lim.words ? ` of ${lim.words}` : ""}` : `${s.character_count} characters${lim.chars ? ` of ${lim.chars}` : ""}`;
+    line("muted", `${n}. Read it through: it's your answer.`);
+    if (s.from.length) line("muted", `Used: ${s.from.slice(0, 4).join("; ")}`);
+    if (s.missing.length) line("note", `Not in your Vault, so left in [brackets]: ${s.missing.slice(0, 4).join("; ")}`);
+    for (const g of s.gaps) line("note", g);
+    for (const w of s.warnings.slice(0, 3)) line("warn", w);
+    btn(valueOf(f.el).trim() ? "Replace my text" : "Insert", () => insert(f, s.answer, s.answer_id));
+    btn("Redo (1 use)", () => { drafts.delete(key(f)); draft(f, true); }, true);
+  } else if (s.kind === "insufficient") {
+    line("", s.message);
+    if (s.missing.length) line("muted", `Missing: ${s.missing.join(", ")}`);
+    for (const g of s.gaps) line("note", g);
+  }
+  const r = f.el.getBoundingClientRect();
+  placeCard(r);
+}
+
+async function openCard(f: FieldCtx) {
+  const k = key(f);
+  if (drafts.has(k)) return render(f, drafts.get(k)!);
+  const c = shell("Gee");
+  c.querySelector(".body")!.innerHTML = `<p class="muted">Gee is looking in your Vault…</p>`;
+  placeCard(f.el.getBoundingClientRect());
+  if (!suggestions.has(k)) suggestions.set(k, await ask({ type: "gee:inline:suggest", ...req(f) }));
+  if (current === f) render(f, suggestions.get(k)!);
+}
+
+async function draft(f: FieldCtx, again = false) {
+  const k = key(f);
+  if (!again && drafts.has(k)) return render(f, drafts.get(k)!);
+  const c = shell("Gee");
+  c.querySelector(".body")!.innerHTML = `<p class="muted">Gee is writing from your Vault and files… (up to a minute the first time, while it reads your deck)</p>`;
+  placeCard(f.el.getBoundingClientRect());
+  badge?.classList.add("busy");
+  const r = await ask({ type: "gee:inline:draft", ...req(f) });
+  badge?.classList.remove("busy");
+  if (r.kind === "draft") drafts.set(k, r);
+  if (current === f) render(f, r);
+}
+
+async function insert(f: FieldCtx, text: string, answerId: string | null) {
+  closeCard();
+  const res = await insertText(f.el, text);
+  if (!res.ok) {
+    const c = shell("Gee");
+    c.querySelector(".body")!.innerHTML = `<p class="warn">${res.reason === "too_long" ? "That's longer than this box allows. Shorten it first." : "This page didn't take the text. Copy it and paste it in yourself."}</p><p class="draft"></p>`;
+    c.querySelector(".draft")!.textContent = text;
+    placeCard(f.el.getBoundingClientRect());
+  }
+  ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: res.ok }).catch(() => undefined);
+  schedule();
+}
+
+// ── following focus ─────────────────────────────────────────────────────────
+function onFocus(e: FocusEvent) {
+  const path = e.composedPath();
+  if (host && path.includes(host)) return;
+  track(editable((path[0] as Element) ?? (e.target as Element)));
+}
+
+function track(el: Target | null) {
+  if (!enabled || !el) return;
+  if (current?.el === el) { schedule(); return; }
+  const f = contextFor(el);
+  if (!f) return;
+  ensureLayer();
+  closeCard();
+  current = f;
+  badge?.classList.remove("has");
+  schedule();
+  void prefetch(f);
+}
+
+function onBlur() {
+  // keep the badge while focus moves into Gee's own card; hide it once focus is elsewhere
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (!current) return;
+    if (a === current.el || (host && a === host) || (a && current.el.contains(a))) return;
+    current = null;
+    hideAll();
+  }, 150);
+}
+
+function onKey(e: KeyboardEvent) {
+  if (e.key === "Escape" && card) { closeCard(); e.stopPropagation(); }
+  // Alt+Shift+G: open Gee's card for this box from the keyboard
+  if (e.key.toLowerCase() === "g" && e.altKey && e.shiftKey && current) { e.preventDefault(); openCard(current); }
+}
+
+export function startInline() {
+  if ((window as unknown as { __geeInline?: boolean }).__geeInline) return;
+  (window as unknown as { __geeInline?: boolean }).__geeInline = true;
+  chrome.storage?.local?.get("gee.inline.off").then((v) => { enabled = !v["gee.inline.off"]; }).catch(() => undefined);
+  chrome.storage?.onChanged?.addListener((ch, area) => {
+    if (area === "local" && "gee.inline.off" in ch) { enabled = !ch["gee.inline.off"].newValue; if (!enabled) { current = null; hideAll(); } }
+  });
+  document.addEventListener("focusin", onFocus, true);
+  document.addEventListener("focusout", onBlur, true);
+  document.addEventListener("input", schedule, true);
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("pointerdown", (e) => { if (card && host && !e.composedPath().includes(host) && !(current && e.composedPath().includes(current.el))) closeCard(); }, true);
+  window.addEventListener("scroll", schedule, true);
+  window.addEventListener("resize", schedule);
+  // a box already focused when Gee arrives (e.g. the founder clicked Gee's icon while typing)
+  const a = document.activeElement;
+  if (a && a !== document.body) track(editable(a));
+}

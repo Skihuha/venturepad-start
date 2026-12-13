@@ -1,10 +1,13 @@
 // ── Gee content script ──────────────────────────────────────────────────────
-// Injected only when the founder asks (side panel button, right-click menu, or
-// shortcut); never declared in the manifest, so Gee doesn't run on pages by itself.
-// It reads the page and inserts approved text. It never submits anything.
+// Runs where the founder asked: on a tab they opened Gee on (side panel, right-click
+// menu, shortcut), and on sites they allowed Gee on (registered by the service
+// worker). Never declared for all sites in the manifest. It reads the page, shows
+// Gee in the answer box the founder clicks into (inline.ts), and inserts text only
+// when the founder clicks. It never submits anything.
 import { describe, fieldElement, findFields } from "./fields";
 import { chooseOptions, insertText, readOptions } from "./insert";
 import { snapshot } from "./reader";
+import { startInline } from "./inline";
 import type { ContentRequest } from "../shared/messages";
 
 declare global { interface Window { __geeContent?: boolean; __gee?: unknown } }
@@ -96,6 +99,7 @@ if (!window.__geeContent) {
       return true;
     });
   }
+  startInline();
   // test builds expose the same functions to Playwright fixtures; production builds don't
   if (__GEE_TEST__) window.__gee = { handle };
 }

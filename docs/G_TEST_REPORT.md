@@ -20,17 +20,17 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
 
 | Suite | Command | Result |
 |-------|---------|--------|
-| Database rules, all files (fresh database) | `psql … < supabase/tests/*_test.sql` (CI: `supabase/tests/run.sh`) | **150 checks, 0 failed**: admin 22, billing 10, data 14, dna 10, **gee 35**, investor_agent 12, rate_limit 5, rls 27, storage 3 |
-| Edge Function unit tests (all shared code) | `deno test … _shared/` | **182 passed, 0 failed** (Gee's own: 38) |
+| Database rules, all files (fresh database) | `psql … < supabase/tests/*_test.sql` (CI: `supabase/tests/run.sh`) | **153 checks, 0 failed**: admin 22, billing 10, data 14, dna 10, **gee 38**, investor_agent 12, rate_limit 5, rls 27, storage 3 |
+| Edge Function unit tests (all shared code) | `deno test … _shared/` | **192 passed, 0 failed** (Gee's own: 48) |
 | Edge Function type checks | `deno check` on every `*/index.ts` | **31 functions, 0 errors** |
-| Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **35 passed, 0 failed** |
+| Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **37 passed, 0 failed** |
 | Extension unit tests (jsdom) | `cd extension && npx vitest run` | **16 passed, 0 failed** |
-| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **21 passed, 0 failed** |
-| Extension type check, production build, zip | `npx tsc --noEmit`, `npm run package` | clean; 12 files, 115 KB |
+| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **24 passed, 0 failed** |
+| Extension type check, production build, zip | `npx tsc --noEmit`, `npm run package` | clean; 12 files, 162 KB |
 | Frontend (unchanged by this work) | `tsc -p tsconfig.app.json`, `vite build`, `vitest run` | clean; built; **129 passed** (27 files) |
 | Secret scan | `scripts/check-secrets.sh` | No secrets found |
 
-**Total automated checks: 404, all passing.** That is 150 SQL checks, 182 Deno unit tests, 35 API end-to-end tests, 16 extension unit tests and 21 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
+**Total automated checks: 422, all passing.** That is 153 SQL checks, 192 Deno unit tests, 37 API end-to-end tests, 16 extension unit tests and 24 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
 
 ## Coverage by the brief's categories
 
@@ -104,7 +104,7 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
   - every route that takes an id returns 404 for another founder's ids
   - a burst over the per-minute limit gets 429
   - usage and audit rows hold no private content
-  - OpenAPI lists all 43 routes
+  - OpenAPI lists all 45 routes
 - Browser:
   - a form framed from another site is read only after the founder allows that site, then answered inside the frame
   - Google Forms in a frame: text, ARIA radios, checkboxes and dropdown selected from the panel; a video frame is ignored; the next section is read without a button
@@ -164,3 +164,11 @@ cd extension && npm ci && npx vitest run && node --test --test-concurrency=1 tes
 ```bash
 supabase/tests/gee-stack/down.sh
 ```
+
+## Reading the founder's files and Gee in the answer box (1.0.6)
+
+- Deno unit tests (`_shared/gee/doc_read_test.ts`, 10): a fact is kept only when its quote is on that page (or the next) of the file and every figure in it is in the quote; invented quotes, changed numbers and unknown keys are dropped; one value per file for single facts; decks are read first; facts carry "file, page N" to the founder and the model; gaps are named (no financial model, no unit economics).
+- API end-to-end: a founder with only a sign-up profile (company name "paystack") and a 5-page deck: Gee reads the deck once (free, same version not re-read), keeps 6 facts and drops the stand-in model's invented revenue, says it uses the deck as the baseline, shows the profile/deck name conflict, offers both names for a "Company name" box and the deck's country for "Country of operation" (free), and writes a unit-economics answer from the deck's pricing that says there is no financial model. Also: hitting the per-minute limit never blocks signing out.
+- SQL: founders see only their own read records, can't change them, and deleting a file deletes its record.
+- Browser (real Chromium, page with strict CSP, no side panel open): clicking a short question shows Gee's badge and the Vault's value, inserted on one click, free; a search box gets no badge; a long question is drafted only after "Draft it (1 use)", goes in only on Insert, is counted against its limit while typing, and the same question shows the kept draft without a new use; switching Gee off in settings keeps it out of the boxes.
+

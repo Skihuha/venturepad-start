@@ -44,7 +44,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
     setMissing(null); setInserted(null); setSaved(false);
     const r = await api.generate({
       question: q.question, help: q.help ?? "", field, application_id: applicationId, opportunity_id: opportunityId,
-      reuse_memory_id: opts.reuse, instruction: opts.instruction || undefined,
+      reuse_memory_id: opts.reuse, instruction: opts.instruction || undefined, page_url: (await chrome.tabs.get(target.tabId).catch(() => null))?.url,
     }, abort.current.signal);
     onUsed();
     if (r.status === "insufficient_information") { setMissing(r); return; }
@@ -131,11 +131,12 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
               {result.missing_information.length > 0 && (
                 <p className="muted">Not in your Vault, so Gee left it out: {result.missing_information.join("; ")}.</p>
               )}
+              {(result.gaps ?? []).map((g, i) => <Notice key={i} tone="info">{g}</Notice>)}
               {result.vault_sources.length > 0 && (
                 <details>
                   <summary className="muted" style={{ cursor: "pointer", minHeight: 32 }}>From your Vault ({result.vault_sources.length})</summary>
                   <ul className="plain">{result.vault_sources.map((s) => (
-                    <li key={s.fact_id}>{s.label}: {s.value}{s.outdated ? " (may be out of date)" : ""}{s.verification !== "verified" ? " · not verified" : ""}</li>
+                    <li key={s.fact_id}>{s.label}: {s.value}{s.from ? ` · from ${s.from}` : ""}{s.outdated ? " (may be out of date)" : ""}{s.verification !== "verified" ? " · not verified" : ""}</li>
                   ))}</ul>
                 </details>
               )}

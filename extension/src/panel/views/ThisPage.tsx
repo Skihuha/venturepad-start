@@ -2,7 +2,7 @@
 // opportunity and/or help with its questions.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import { activeTab, formPlatform, frameIdFor, requestFrameAccess, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
+import { activeTab, formPlatform, frameIdFor, hasSiteAccess, requestFrameAccess, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
 import type { Analysis, DetectedQuestion, Me, PageAnalysis, Snapshot } from "../../lib/types";
 import { Busy, ErrorBox, Gee, Notice, useAction } from "../ui";
 import { AnalysisView } from "./Analysis";
@@ -83,6 +83,18 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     if (!tab?.url || unsupportedReason(tab.url) || access !== "checking" || page || read.busy || !premium) return;
     read.run(tab);
   }, [tab, access, page, premium]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Gee reads the founder's deck/plan/financial model ahead of time (free, once per
+  // file version), so the first answer in a box doesn't wait for it
+  useEffect(() => {
+    if (!premium) return;
+    (async () => {
+      const last = (await chrome.storage.session.get("gee.vault-read"))["gee.vault-read"] as number | undefined;
+      if (last && Date.now() - last < 30 * 60_000) return; // at most every 30 minutes
+      await chrome.storage.session.set({ "gee.vault-read": Date.now() });
+      await api.readVault().catch(() => undefined);
+    })();
+  }, [premium]);
 
   // "Write this answer with Gee" from the right-click menu
   useEffect(() => {
@@ -169,7 +181,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
   if (!tab.url) return (
     <main>
       <Gee>I can't see this tab yet. Click my icon in the toolbar (or press Alt+G) on the funding page, and I'll read it straight away.</Gee>
-      <Notice tone="info">Gee only reads a page when you ask. Chrome forgets that permission when the page changes, so after you move to another page, click my icon again.</Notice>
+      <Notice tone="info">Gee only reads a page when you ask, or on sites you chose to keep Gee on. Chrome forgets a one-time permission when the page changes, so after you move to another page, click my icon again.</Notice>
     </main>
   );
   const unsupported = unsupportedReason(tab.url);
@@ -232,6 +244,8 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
         </div>
       )}
 
+      {page && premium && (page.info.form.questions > 0 || page.info.embedded_forms.length > 0) && tab.url && <InBox url={tab.url} host={host} />}
+
       {analysis?.status === "no_opportunity" && <Notice tone="info">{analysis.message}</Notice>}
       {analysis?.status === "analysed" && (
         <>
@@ -257,6 +271,29 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
         </div>
       )}
     </main>
+  );
+}
+
+/** Gee in the answer boxes: works on this page now; "keep" makes it come back on every visit. */
+function InBox({ url, host }: { url: string; host: string }) {
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => { hasSiteAccess(url).then(setKept).catch(() => setKept(false)); }, [url]);
+  const keep = useAction(async () => {
+    if (!(await requestSiteAccess(url))) throw new Error(`Chrome didn't allow it. You can try again any time.`);
+    setKept(true);
+  });
+  return (
+    <div className="card col">
+      <Gee>Click into any question on the page and I'll be right there in the box: your details from your Vault and deck, or a draft to edit. Nothing goes in until you click Insert.</Gee>
+      {kept === false && (
+        <>
+          <button className="btn" onClick={() => keep.run()} disabled={keep.busy}>Keep Gee in the answer boxes on {host}</button>
+          <p className="muted small">Without this, Gee is in the boxes on this page only, until you leave it.</p>
+        </>
+      )}
+      {kept && <p className="muted small">Gee is in the answer boxes on {host} every time you visit. Turn this off in Account.</p>}
+      <ErrorBox error={keep.error} />
+    </div>
   );
 }
 

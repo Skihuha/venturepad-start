@@ -286,6 +286,54 @@ Deno.test({ name: "opportunity: a deck added after a check is seen on the next c
   assertEquals(second.body.required_documents.find((d: { requirement: string }) => d.requirement === "pitch_deck").status, "available");
 }});
 
+Deno.test({ name: "deck only: Gee reads the deck in full, keeps only what it says, and is honest about the rest", ...T, fn: async () => {
+  const f = await founder("deckonly", { gee: 5 });
+  // sign-up left a different company name; the founder never filled the Vault forms
+  await sql`insert into public.founder_profiles (user_id, startup_name, stage) values (${f.id}, 'paystack', 'seed')`;
+  const [row] = await sql`insert into public.vault_files (user_id, filename, storage_path, section, file_size, render_status, version)
+    values (${f.id}, ${"ThatcherX Pre-Seed Deck V1.pdf"}, ${`${f.id}/tx.pdf`}, ${"other"}, 4096, ${"ready"}, 1) returning id`;
+  const pages = ["ThatcherX\nRoofing that lasts.\nBased in Nairobi, Kenya.", "Traction\n420 paying households since March 2026.",
+    "Business model\nPricing: KES 2,500 per roof inspection plus 12% on materials.", "The ask\nWe are raising US$250K to reach Nakuru.", "Team\nJane Wanjiru, CEO. Otieno Mark, CTO."];
+  for (const [i, t] of pages.entries()) await sql`insert into public.vault_file_pages (file_id, version, page_no, text) values (${row.id}, 1, ${i + 1}, ${t})`;
+
+  const r = await call(f, "POST", "/vault/read", {});
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.documents_read[0].status, "read");
+  assert(r.body.facts_from_documents >= 5, JSON.stringify(r.body));
+  assert(/ThatcherX Pre-Seed Deck V1\.pdf" \(5 pages\) and is using it as the baseline/.test(r.body.basis), r.body.basis);
+  assert(r.body.gaps.some((g: string) => /no financial model/.test(g)));
+  // the profile and the deck disagree on the name: shown, never settled silently
+  assert(r.body.conflicts.some((c: { label: string; values: string[] }) => c.label === "Company name" && c.values.includes("paystack") && c.values.includes("ThatcherX")));
+  // the made-up figure (its quote isn't in the deck) was dropped
+  const ledger = await sql`select key, value_text, note from public.gee_facts where user_id = ${f.id} and deleted_at is null`;
+  assert(!ledger.some((x) => x.key === "revenue_annual"));
+  assert(ledger.find((x) => x.key === "funding_ask_usd")!.note.includes("page 4"));
+  // reading again does nothing (same version) and costs nothing
+  const again = await call(f, "POST", "/vault/read", {});
+  assertEquals((await sql`select count(*)::int n from public.gee_usage where user_id = ${f.id} and operation = 'document_read'`)[0].n, 1);
+  assertEquals(again.body.documents_read[0].facts, r.body.documents_read[0].facts);
+
+  // suggest (free): a short name field gets both names to choose from; country comes from the deck
+  const before = await geeLeft(f.id);
+  const name = await call(f, "POST", "/applications/suggest", { question: "Company name *", field: { tag: "input", type: "text" } });
+  assertEquals(name.status, 200, JSON.stringify(name.body));
+  assertEquals(name.body.direct.values.map((v: { value: string }) => v.value).sort(), ["ThatcherX", "paystack"]);
+  assert(name.body.direct.values.find((v: { value: string }) => v.value === "ThatcherX").from.includes("page 1"));
+  const country = await call(f, "POST", "/applications/suggest", { question: "Country of operation", field: { tag: "input" } });
+  assert(country.body.direct.values.some((v: { value: string; from: string }) => v.value === "Kenya" && /page 1/.test(v.from)), JSON.stringify(country.body));
+  const long = await call(f, "POST", "/applications/suggest", { question: "Describe your traction to date", field: { tag: "textarea" } });
+  assertEquals([long.body.direct, long.body.can_draft], [null, true]);
+  assertEquals(await geeLeft(f.id), before);
+
+  // an answer about unit economics: written from the deck, and says the model is missing
+  const ue = await call(f, "POST", "/applications/generate-answer", { question: "Explain your unit economics (CAC, LTV, margins)", field: { tag: "textarea", char_limit: 600 } });
+  assertEquals(ue.status, 200, JSON.stringify(ue.body));
+  assertEquals(ue.body.status, "ready");
+  assert(ue.body.gaps.some((g: string) => /no financial model/.test(g)), JSON.stringify(ue.body.gaps));
+  assert(ue.body.vault_sources.some((s: { from: string }) => /ThatcherX Pre-Seed Deck V1\.pdf, page \d/.test(s.from)), JSON.stringify(ue.body.vault_sources));
+  assert(ue.body.generated_answer.includes("KES 2,500"));
+}});
+
 Deno.test({ name: "opportunity: ineligible company is told why", ...T, fn: async () => {
   const r = await call(A, "POST", "/opportunities/analyse", { page: page({ title: "Lagos Fintech Fund", text: GRANT().replace("Startups based in East Africa (Kenya, Uganda, Tanzania, Rwanda)", "Startups based in Nigeria or Ghana only") }) });
   assertEquals(r.body.eligibility.status, "not_eligible");
@@ -601,11 +649,21 @@ Deno.test({ name: "usage and audit are recorded without private content", ...T, 
   assert(audit.every((a) => !/Shamba|farmers|harvest-2027/i.test(a.meta)), "audit holds ids and counts only");
 }});
 
+Deno.test({ name: "limits: too many requests are refused, but signing out always works", ...T, fn: async () => {
+  const f = await founder("ratelimit", { gee: 1 });
+  let refused = 0;
+  for (let i = 0; i < 160 && !refused; i++) if ((await call(f, "GET", "/auth/me")).status === 429) refused++; // the local stack allows 150 a minute
+  assertEquals(refused, 1, "the per-minute limit applies");
+  const out = await call(f, "POST", "/auth/logout", {});
+  assertEquals(out.status, 200, JSON.stringify(out.body));
+  assertEquals((await sql`select revoked_reason from public.gee_sessions where user_id = ${f.id}`)[0].revoked_reason, "logout");
+}});
+
 Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   const r = await fetch(`${API}/openapi.json`);
   const spec = await r.json();
   const n = Object.values(spec.paths).reduce((k: number, p) => k + Object.keys(p as object).length, 0);
-  assertEquals(n, 43);
+  assertEquals(n, 45);
   assert(spec.components.schemas.GenerateBody);
   await sql.end();
 }});

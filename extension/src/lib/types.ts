@@ -21,8 +21,8 @@ export interface Analysis {
   attachments: { mode: string; accepts_links: boolean | null; data_room_link_suitable: boolean };
   conflicting_statements: string[]; vault_conflicts: Array<{ key: string; label: string; values: Array<{ value: string }> }>;
   page_instructions_ignored: boolean; confidence: "low" | "medium" | "high";
-  sources?: Array<{ type: "page" | "vault"; url?: string; fact_id?: string; label?: string; origin?: string; verification?: string }>;
-  vault_coverage?: { facts: number; documents: number; thin: boolean; known: string[]; message: string | null };
+  sources?: Array<{ type: "page" | "vault"; url?: string; fact_id?: string; label?: string; origin?: string; verification?: string; from?: string }>;
+  vault_coverage?: { facts: number; from_documents?: number; documents: number; documents_read?: VaultRead["documents_read"]; thin: boolean; known: string[]; basis?: string | null; gaps?: string[]; message: string | null };
 }
 
 export interface FieldLimits { tag?: string; type?: string; maxlength?: number | null; char_limit?: number | null; word_limit?: number | null }
@@ -33,16 +33,24 @@ export interface DetectedQuestion {
   can_write: boolean; memory_matches: Array<{ id: string; similarity: number; outdated: boolean }>;
 }
 export interface Detection { questions: DetectedQuestion[]; total: number; embedded_forms: string[] }
-export interface GenerateRequest { question: string; help?: string; field: FieldLimits; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string }
+export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string }
 export interface Warning { type: string; message: string; detail?: string }
 export interface Generated {
   status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string;
   character_limit: number | null; word_limit: number | null; maxlength: number | null; character_count: number; word_count: number; within_limit: boolean;
-  counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean }>;
+  counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean; from?: string }>;
   missing_information: string[]; verification_warnings: Warning[]; memory_suggestions: Array<{ id: string; question: string; similarity: number; outdated: boolean }>;
+  basis?: string | null; gaps?: string[];
   requires_founder_review: true;
 }
-export interface Insufficient { status: "insufficient_information"; message: string; missing_information: Array<{ key: string; label: string }>; ask_founder: Array<{ key: string; prompt: string }> }
+export interface Insufficient { status: "insufficient_information"; message: string; missing_information: Array<{ key: string; label: string }>; ask_founder: Array<{ key: string; prompt: string }>; basis?: string | null; gaps?: string[] }
+export interface Suggestion {
+  question: string; type: string;
+  direct: { key: string; label: string; values: Array<{ value: string; from: string; fact_id: string }> } | null;
+  saved: { id: string; question: string; answer: string; similarity: number } | null;
+  can_draft: boolean; missing: string[]; conflicts: Array<{ label: string; values: string[] }>; basis: string | null; gaps: string[]; unread_files: boolean;
+}
+export interface VaultRead { documents_read: Array<{ file_id: string; title: string; kind: string; pages: number; facts: number; status: string }>; facts_from_documents: number; basis: string | null; gaps: string[]; conflicts: Array<{ label: string; values: string[] }> }
 export interface Validation { character_count: number; character_count_utf16: number; word_count: number; character_limit: number | null; word_limit: number | null; maxlength: number | null; within_limit: boolean; verification_warnings: Warning[] }
 
 export interface Paged<R> { items: R[]; page: number; limit: number; has_more: boolean }
@@ -54,4 +62,4 @@ export interface Recommendations { recommendations: Recommendation[]; summary: {
 export interface ClassifiedDoc { id: string; title: string; types: string[]; dated: string | null; valid_until: string | null; problems: string[] }
 export interface Room { id: string; name: string; documents: Array<{ file_id: string; title: string }>; links: Array<{ id: string; url: string; state: "active" | "revoked" | "expired"; expires_at: string | null; allow_download: boolean; has_password: boolean; total_views: number }> }
 export interface ShareResult { share_id: string; url: string; expires_at: string; allow_download: boolean; has_password: boolean; note: string }
-export interface FactsView { facts: Array<{ id: string; key: string; label: string; value: string; origin: string; verification: string; outdated: boolean; updated_at: string | null }>; conflicts: Array<{ key: string; label: string; values: Array<{ value: string; origin: string }> }>; vault_url: string }
+export interface FactsView { facts: Array<{ id: string; key: string; label: string; value: string; origin: string; verification: string; outdated: boolean; updated_at: string | null; from?: string }>; conflicts: Array<{ key: string; label: string; values: Array<{ value: string; origin: string }> }>; vault_url: string }

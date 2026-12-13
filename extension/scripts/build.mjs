@@ -26,6 +26,15 @@ function ownBackend() {
   return { url, key };
 }
 
+function geeFace() {
+  const svg = readFileSync(join(root, "../frontend/public/brand/g/g-avatar.svg"), "utf8");
+  const css = svg.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  const clean = svg.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<title>[\s\S]*?<\/title>/, "")
+    .replace(/ role="img"/, "").replace(/ aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"');
+  if (/<script|on\w+=|href="(?!#)/i.test(clean)) throw new Error("Gee's face SVG has something that doesn't belong in a page");
+  return { __GEE_FACE_SVG__: JSON.stringify(clean), __GEE_FACE_CSS__: JSON.stringify(css) };
+}
+
 const own = test ? null : ownBackend();
 const SUPABASE_URL = process.env.GEE_SUPABASE_URL ?? own?.url;
 const KEY = process.env.GEE_PUBLISHABLE_KEY ?? own?.key;
@@ -43,6 +52,9 @@ const define = {
   __GEE_SITE_URL__: JSON.stringify(SITE),
   __GEE_VERSION__: JSON.stringify(pkg.version),
   __GEE_TEST__: JSON.stringify(test),
+  // Gee's head for the in-box badge, as inline SVG (pages never load anything from the
+  // extension, and strict page rules on images and inline styles don't hide it)
+  ...geeFace(),
 };
 
 rmSync(out, { recursive: true, force: true });

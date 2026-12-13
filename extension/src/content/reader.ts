@@ -1,5 +1,5 @@
 // ── Reading a page: text, sections, fields, frames ─────────────────────────
-// Runs only when the founder asks (the content script is injected on demand).
+// Runs where the founder opened Gee, or on a site they allowed Gee on; the snapshot is taken only when the panel asks.
 import { clean, findFields, type FieldInfo, isVisible } from "./fields";
 
 export interface Snapshot {

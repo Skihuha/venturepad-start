@@ -33,6 +33,8 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         <button className="btn ghost" onClick={() => openSite("/credits")}>Packages on VenturePrep</button>
       </div>
 
+      <InBoxSettings />
+
       <div className="card col">
         <div className="spread"><h3>Your Vault facts</h3><button className="link" onClick={() => loadFacts.run()}>{facts ? "Refresh" : "Show"}</button></div>
         {loadFacts.busy && <Busy label="Loading…" />}
@@ -41,7 +43,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
           <>
             {facts.conflicts.map((c) => <p key={c.key} className="small" style={{ color: "var(--red)" }}>Different values for {c.label.toLowerCase()}: {c.values.map((v) => v.value).join(" vs ")}</p>)}
             <ul className="plain">{facts.facts.slice(0, 40).map((f) => (
-              <li key={f.id}>{f.label}: {f.value.slice(0, 120)}<span className="muted small">{f.outdated ? " · may be out of date" : ""}{f.verification !== "verified" ? " · not verified" : ""}</span></li>
+              <li key={f.id}>{f.label}: {f.value.slice(0, 120)}<span className="muted small">{f.from ? ` · from ${f.from}` : ""}{f.outdated ? " · may be out of date" : ""}{f.verification !== "verified" ? " · not verified" : ""}</span></li>
             ))}</ul>
             <button className="btn ghost" onClick={() => openSite("/project")}>Edit in Founder Vault</button>
           </>
@@ -83,5 +85,40 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         </Confirm>
       )}
     </main>
+  );
+}
+
+/** Gee in the answer boxes: on/off, and the sites where it comes back by itself. */
+function InBoxSettings() {
+  const [on, setOn] = useState(true);
+  const [sites, setSites] = useState<string[]>([]);
+  const load = async () => {
+    const v = await chrome.storage.local.get("gee.inline.off");
+    setOn(!v["gee.inline.off"]);
+    const { origins = [] } = await chrome.permissions.getAll();
+    setSites(origins.filter((o) => /^https?:\/\//.test(o)));
+  };
+  useEffect(() => { load(); }, []);
+  const toggle = async () => {
+    if (on) await chrome.storage.local.set({ "gee.inline.off": true }); else await chrome.storage.local.remove("gee.inline.off");
+    setOn(!on);
+  };
+  const drop = async (o: string) => { await chrome.permissions.remove({ origins: [o] }); await load(); };
+  const label = (o: string) => (o === "https://*/*" || o === "http://*/*" ? "All websites" : o.replace(/^https?:\/\//, "").replace(/\/\*$/, ""));
+  return (
+    <div className="card col">
+      <h3>Gee in answer boxes</h3>
+      <label className="row small" style={{ alignItems: "center", minHeight: 40 }}>
+        <input type="checkbox" checked={on} onChange={toggle} style={{ width: 20, height: 20 }} /> Show Gee when I click into an application question
+      </label>
+      {sites.length > 0 ? (
+        <>
+          <p className="muted small">Gee comes back by itself on:</p>
+          {sites.map((o) => (
+            <div key={o} className="spread"><span className="small">{label(o)}</span><button className="btn ghost" onClick={() => drop(o)}>Remove</button></div>
+          ))}
+        </>
+      ) : <p className="muted small">Gee appears in the boxes of a page when you open Gee on it. On a form's page, choose "Keep Gee in the answer boxes" to have it come back by itself.</p>}
+    </div>
   );
 }

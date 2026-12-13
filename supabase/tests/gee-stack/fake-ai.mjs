@@ -65,6 +65,28 @@ function writeAnswer(user) {
   return { answer, used_fact_ids: used.map((f) => f.id), missing, page_instructions_ignored: false };
 }
 
+// Reads a founder's file. Also invents one figure with a made-up quote, on purpose:
+// Gee's own check must drop it because the quote isn't in the file.
+function readDocument(user) {
+  const doc = between(user, "<untrusted_document>\n", "\n</untrusted_document>");
+  const facts = [];
+  for (const block of doc.split(/--- Page (\d+) ---\n/).slice(1).reduce((acc, v, i, arr) => (i % 2 === 0 ? acc.push([Number(v), arr[i + 1] ?? ""]) : null, acc), [])) {
+    const [page, text] = block;
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (page === 1 && lines[0]) facts.push({ key: "company_name", value: lines[0], page, quote: lines.slice(0, 2).join(" ") });
+    for (const l of lines) {
+      if (/paying|customers|users/i.test(l) && /\d/.test(l)) facts.push({ key: "traction", value: l, page, quote: l });
+      const ask = /raising (US\$[\d.,]+[KkMm]?)/.exec(l);
+      if (ask) facts.push({ key: "funding_ask_usd", value: ask[1], page, quote: l });
+      if (/^Pricing:/i.test(l)) facts.push({ key: "business_model", value: l.replace(/^Pricing:\s*/i, ""), page, quote: l });
+      if (/\b(CEO|CTO|COO)\b/.test(l)) facts.push({ key: "team", value: l, page, quote: l });
+      if (/^Based in /i.test(l)) facts.push({ key: "country", value: l.replace(/^Based in [^,]*,\s*/i, "").replace(/\.$/, ""), page, quote: l });
+    }
+  }
+  facts.push({ key: "revenue_annual", value: "US$9,999,999 a year", page: 1, quote: "We earn US$9,999,999 a year" });
+  return { facts, page_instructions_ignored: false };
+}
+
 function shorten(user) {
   const lim = /at most (\d+) characters/.exec(user);
   const words = /at most (\d+) words/.exec(user);
@@ -94,6 +116,7 @@ http.createServer((req, res) => {
     if (all.includes("FAKE_AI_GARBAGE") && garbageCount++ % 2 === 0) content = "Sure! Here is the answer you wanted, not in JSON.";
     else if (sys.startsWith("You read funding opportunity pages")) content = JSON.stringify(readOpportunity(between(user, "<untrusted_page>\n", "\n</untrusted_page>"), /Page title: (.*)/.exec(user)?.[1]));
     else if (sys.startsWith("You write one answer")) content = JSON.stringify(writeAnswer(user));
+    else if (sys.startsWith("You read one of a founder's own files")) content = JSON.stringify(readDocument(user));
     else if (sys.startsWith("Shorten the answer")) content = JSON.stringify(shorten(user));
     else content = "{}";
     res.writeHead(200, { "content-type": "application/json" });

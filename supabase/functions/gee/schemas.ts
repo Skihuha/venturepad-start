@@ -40,7 +40,10 @@ export const GenerateBody = z.object({
   tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain"),
   instruction: s(500).default(""),
   reuse_memory_id: uuid.optional(),
+  // the page the form is on: links the answer to the funder Gee already checked there
+  page_url: s(2000).optional(),
 });
+export const SuggestBody = z.object({ question: s(2000).min(2), help: s(1000).default(""), field: FieldLimits.default({}), page_url: s(2000).optional() });
 export const ValidateBody = z.object({ answer: z.string().max(20000), question: s(2000).default(""), help: s(1000).default(""), field: FieldLimits.default({}) });
 export const InsertLogBody = z.object({
   answer_id: uuid.optional(), application_id: uuid.optional(), field_id: s(100).optional(),

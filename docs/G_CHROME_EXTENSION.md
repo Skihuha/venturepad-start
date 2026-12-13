@@ -15,6 +15,8 @@
 | This page | Reads the tab when the founder opens Gee there. It says whether the page is an opportunity, an application form, both or neither; shows a passed deadline; and flags forms embedded from another site. |
 | Check this opportunity (1 use) | Eligibility (matched, not matched, couldn't check), the fit score with its breakdown and meaning, what would help, Vault conflicts, documents (in Vault, outdated, expired, unreadable, missing), whether links are accepted, and planted instructions ignored. |
 | Questions | Each question shows its limits, whether the Vault covers it, conflicts, and a free reuse of a saved answer. The founder can:<br>• write from the Vault (1 use)<br>• edit, with live character and word counts<br>• see warnings and Vault sources<br>• copy, check again, rewrite with an instruction<br>• insert after confirming<br>• save to their answers<br>"Choose a box on the page" lets them click the field they want; a changed form offers to read the questions again. |
+| In the answer box | Click into an application question on the page and Gee's badge sits in the box's corner (like a writing assistant). Short questions (company name, website, country, sector, stage, amount, customers, team size) get the value from the Vault, profile or deck straight away; if two sources disagree, both are offered with where each came from. Long questions get a saved answer that still fits, or "Draft it (1 use)"; the draft shows what it used and what's missing, and goes in only on Insert. A live counter shows characters or words against the limit. Free unless the founder presses Draft or Redo. Alt+Shift+G opens it from the keyboard; Esc closes it. |
+| Your files | Gee reads the founder's pitch deck, business plan or financial model in full (once per file version, free) and uses what they state as facts, each marked "file, page N". With only a deck, the deck is the baseline, and Gee says plainly what's missing (e.g. no financial model, so money questions use only the deck's figures). |
 | Data Room | Tick Vault documents, then make the room. The share dialog has the expiry (7–90 days), an optional password and recipient, downloads off by default, and a required "I want to share these documents". Links can be turned off and views counted. |
 | Applications | Paged list (20 at a time); status, notes and delete. "I submitted this application" asks for confirmation. |
 | Account | Package and uses, Vault facts (conflicts, out of date, not verified), saved answers (delete), sign-ins on other devices (sign out), and sign out of Gee. |
@@ -69,6 +71,18 @@ cd extension && npm run package      # dist/ + gee-extension-<version>.zip
 ```
 
 To try it in Chrome: chrome://extensions → Developer mode → Load unpacked → `extension/dist`.
+
+## Gee in the answer box: how it works
+
+Modelled on how writing assistants such as Grammarly behave (their user guide: the logo appears in the lower-right corner of the field you click into, a card opens beside it, one click accepts; their engineers describe drawing UI over the page rather than changing the field). Grammarly's extension package couldn't be downloaded from this sandbox, so this follows their public description, not their code.
+
+| Part | How |
+|------|-----|
+| When it runs | On a tab where the founder opened Gee (activeTab), and on sites they allowed with "Keep Gee in the answer boxes on <site>" (an optional host permission; the service worker registers `content.js` for those origins with `chrome.scripting.registerContentScripts`, all frames). Never on all sites unless the founder allows all sites. Off switch in Account. |
+| Which boxes | Text inputs, textareas, contenteditable and ARIA textboxes with a readable label; not search, password, captcha, one-time-code, read-only or tiny boxes. |
+| Drawing | One `<gee-inline>` element with a closed shadow root on a fixed layer: the page can't read or restyle Gee's suggestions, and the page's own elements are never changed except by Insert. Styles are a constructed stylesheet and the badge is inline SVG, so strict Content-Security-Policy pages (no inline styles, no data: images) still show Gee. Position follows scroll, resize and typing (requestAnimationFrame). Respects reduced motion. |
+| Calls | The content script holds no token. It asks the service worker (`gee:inline:*` messages, own extension only), which calls `POST /v1/applications/suggest` (free, no AI) and `POST /v1/applications/generate-answer` (1 use, only on Draft/Redo) with the founder's sign-in. |
+| Inserting | The same `insertText` as the panel (native setter + input/change events, rich-editor aware), then an insert log. Never submits. |
 
 ## Forms Gee reads
 

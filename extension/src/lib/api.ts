@@ -67,6 +67,8 @@ export const api = {
   analyse: (page: T.Snapshot, force: boolean, signal?: AbortSignal) => request<T.Analysis>("POST", "/opportunities/analyse", { page, force }, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
   detect: (page: T.Snapshot, application_id?: string) => request<T.Detection>("POST", "/applications/detect", { page, application_id }, { timeoutMs: 20_000 }),
   generate: (b: T.GenerateRequest, signal?: AbortSignal) => request<T.Generated | T.Insufficient>("POST", "/applications/generate-answer", b, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
+  suggest: (b: { question: string; help?: string; field: T.FieldLimits & { options?: string[] }; page_url?: string }) => request<T.Suggestion>("POST", "/applications/suggest", b, { timeoutMs: 20_000 }),
+  readVault: () => request<T.VaultRead>("POST", "/vault/read", {}, { timeoutMs: AI }),
   validate: (b: { answer: string; question: string; help?: string; field: T.FieldLimits }, signal?: AbortSignal) => request<T.Validation>("POST", "/applications/validate-answer", b, { signal }),
   insertLog: (b: { answer_id?: string; application_id?: string; field_id?: string; answer_text: string; matched: boolean }) => request<{ ok: true }>("POST", "/applications/insert-log", b),
   history: (page = 1, status?: string) => request<T.Paged<T.ApplicationRow>>("GET", `/applications/history?page=${page}${status ? `&status=${status}` : ""}`),
