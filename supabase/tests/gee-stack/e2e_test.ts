@@ -266,6 +266,26 @@ Deno.test({ name: "opportunity: eligible company, documents matched, transparent
   assertEquals(await geeLeft(A.id), before - 1);
 }});
 
+Deno.test({ name: "opportunity: a deck added after a check is seen on the next check (not the cached result)", ...T, fn: async () => {
+  const f = await founder("latedeck", { gee: 5 });
+  // the founder has only a stage, like a new account with no Founder DNA
+  await sql`insert into public.vault_identity (user_id, profile, dna) values (${f.id}, ${sql.json({ stage: "seed" })}, ${sql.json({})})`;
+  const pg = page({ url: "https://angels.example.org/apply", title: "Angel Network Application", text: GRANT() });
+  const first = await call(f, "POST", "/opportunities/analyse", { page: pg });
+  assertEquals(first.status, 200, JSON.stringify(first.body));
+  assertEquals(first.body.confidence, "low");
+  assertEquals(first.body.vault_coverage.thin, true);
+  assert(/knows very little/i.test(first.body.fit_assessment.recommendations[0]));
+  assertEquals(first.body.required_documents.find((d: { requirement: string }) => d.requirement === "pitch_deck").status, "missing");
+  // the founder uploads a deck, then checks again within minutes
+  const [row] = await sql`insert into public.vault_files (user_id, filename, storage_path, section, file_size)
+    values (${f.id}, ${"Startup Pre-Seed Deck V1.pdf"}, ${`${f.id}/deck.pdf`}, ${"other"}, 2048) returning id`;
+  await sql`insert into public.vault_file_pages (file_id, version, page_no, text) values (${row.id}, 1, 1, ${"Our pre-seed deck"})`;
+  const second = await call(f, "POST", "/opportunities/analyse", { page: pg });
+  assertEquals(second.body.cached ?? false, false);
+  assertEquals(second.body.required_documents.find((d: { requirement: string }) => d.requirement === "pitch_deck").status, "available");
+}});
+
 Deno.test({ name: "opportunity: ineligible company is told why", ...T, fn: async () => {
   const r = await call(A, "POST", "/opportunities/analyse", { page: page({ title: "Lagos Fintech Fund", text: GRANT().replace("Startups based in East Africa (Kenya, Uganda, Tanzania, Rwanda)", "Startups based in Nigeria or Ghana only") }) });
   assertEquals(r.body.eligibility.status, "not_eligible");

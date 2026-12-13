@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { CHECKLIST, FOLDERS, ROOM_STAGES, checklistFor, completeness, type RoomStage } from "@/lib/dataroom-checklists";
@@ -188,7 +189,11 @@ function Contents({ room, items, docs, setDocs, reload }: {
   const inRoom = new Set(items.map((i) => i.file_id));
 
   const attach = async (fileId: string, target: { key: string | null; folder: string }) => {
-    try { await addRoomItem(room.id, fileId, target.folder, target.key, items.length); await reload(); }
+    try {
+      await addRoomItem(room.id, fileId, target.folder, target.key, items.length); await reload();
+      const d = docs.find((x) => x.id === fileId);
+      toast({ title: "Added to the room", description: d ? docTitle(d) : undefined });
+    }
     catch (e) { toast({ variant: "destructive", title: "Couldn't add it", description: errMsg(e) }); }
   };
   const detach = async (fileId: string) => {
@@ -234,7 +239,7 @@ function Contents({ room, items, docs, setDocs, reload }: {
                   ) : (
                     <div className="flex gap-1 shrink-0">
                       <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => uploadInto({ key: c.key, folder })} disabled={uploader.busy}><Upload className="h-3 w-3 mr-1" /> Upload</Button>
-                      {docs.length > 0 && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setPicking({ key: c.key, folder })}>From vault</Button>}
+                      {docs.length > 0 && <Button size="sm" variant="ghost" className="h-10 text-xs" onClick={() => setPicking({ key: c.key, folder })}>From vault</Button>}
                     </div>
                   )}
                 </div>
@@ -255,21 +260,25 @@ function Contents({ room, items, docs, setDocs, reload }: {
         </div>
       </div>
 
-      {picking && (
-        <Card className="p-3 space-y-2 fixed inset-x-3 bottom-3 sm:static z-40 max-h-[60vh] overflow-y-auto shadow-xl sm:shadow-none">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Pick from your vault{picking.key ? `: ${CHECKLIST.find((c) => c.key === picking.key)?.label}` : ""}</p>
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setPicking(null)}><X className="h-4 w-4" /></Button>
+      {/* a dialog, so the list shows wherever the button was pressed (it used to open at the
+          bottom of the room, off screen, and the button seemed to do nothing) */}
+      <Dialog open={!!picking} onOpenChange={(o) => { if (!o) setPicking(null); }}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add from your Vault{picking?.key ? `: ${CHECKLIST.find((c) => c.key === picking.key)?.label}` : ""}</DialogTitle>
+            <DialogDescription>Pick a document you've already uploaded. It stays in your Vault; the room only shows it.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {docs.filter((d) => !inRoom.has(d.id)).map((d) => (
+              <button key={d.id} onClick={() => { const t = picking; setPicking(null); if (t) void attach(d.id, t); }}
+                className="w-full min-h-[44px] flex items-center gap-2 rounded-md border border-border/60 p-2 text-left text-sm hover:border-primary/30">
+                <DocIcon doc={d} className="h-4 w-4 shrink-0" /> <span className="truncate">{docTitle(d)}</span>
+              </button>
+            ))}
+            {docs.every((d) => inRoom.has(d.id)) && <p className="text-sm text-muted-foreground">Everything in your Vault is already in this room.</p>}
           </div>
-          {docs.filter((d) => !inRoom.has(d.id)).map((d) => (
-            <button key={d.id} onClick={() => { void attach(d.id, picking); setPicking(null); }}
-              className="w-full flex items-center gap-2 rounded-md border border-border/60 p-2 text-left text-sm hover:border-primary/30">
-              <DocIcon doc={d} className="h-4 w-4" /> <span className="truncate">{docTitle(d)}</span>
-            </button>
-          ))}
-          {docs.every((d) => inRoom.has(d.id)) && <p className="text-xs text-muted-foreground">Everything in your vault is already in this room.</p>}
-        </Card>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

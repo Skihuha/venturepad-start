@@ -38,6 +38,12 @@ async function loadFacts(ctx: Ctx): Promise<Fact[]> {
   return collectFacts({ identity: id.data, profile: prof.data, ledger: led.data ?? [] });
 }
 
+/** An amount worth showing: has a non-zero figure and is more than a stray character or two. */
+function sensibleAmount(a: string | null | undefined): string | null {
+  const t = (a ?? "").trim();
+  return t.length >= 3 && /[1-9]/.test(t) ? t : null;
+}
+
 async function loadDocs(ctx: Ctx): Promise<VaultDoc[]> {
   const { data, error } = await ctx.admin.from("vault_files")
     .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status")
@@ -205,7 +211,9 @@ async function analyseOpportunityRun(ctx: Ctx) {
     return { status: "no_opportunity", message: "This page doesn't look like a funding opportunity or an application form.", signals };
   }
   const facts = await loadFacts(ctx);
-  const fHash = await factsHash(facts);
+  const docs = await loadDocs(ctx);
+  // the Vault's files count too: a document added since the last check changes the answer
+  const fHash = await sha(`${await factsHash(facts)}|${docs.map((d) => `${d.id}:${d.updated_at}:${d.render_status ?? ""}`).join(",")}`);
   const pageHash = await sha(text);
 
   // Same page, same Vault, analysed in the last day: reuse it, no charge.
@@ -237,18 +245,28 @@ async function analyseOpportunityRun(ctx: Ctx) {
   const reqText = requirementsFromText(text);
   const reqAi = requirementsFromText(r.documents_mentioned.map((d) => `Required: ${d}.`).join("\n"));
   const requirements = [...reqText, ...reqAi.filter((a) => !reqText.some((t) => t.type === a.type))];
-  const docs = await loadDocs(ctx);
   const recs = recommend(requirements, docs, ctx.today);
   const att = attachmentMode(p.fields, text);
   const acceptsLinks = r.accepts_links ?? (att.links ? true : null);
   const criteria: Criterion[] = r.criteria.map((c) => ({ kind: c.kind, text: c.text, values: c.values, min: c.min ?? null, max: c.max ?? null, hard: c.hard }));
   const fit = assess(criteria, r.priorities, facts, { required: recs.length, available: recs.filter((x) => x.status === "available").length }, ctx.today);
   const unknownN = fit.eligibility.unknown_criteria.length;
-  const confidence = confidenceOf({ textLength: text.length, criteria: criteria.length, unknown: unknownN, conflicting: r.conflicting_statements.length, injection: injection.length + (r.page_instructions_ignored ? 1 : 0) });
+  // a score built on one or two facts must say so, not look certain
+  const thin = facts.length < 4;
+  const confidence = thin ? "low" : confidenceOf({ textLength: text.length, criteria: criteria.length, unknown: unknownN, conflicting: r.conflicting_statements.length, injection: injection.length + (r.page_instructions_ignored ? 1 : 0) });
+  const known = facts.map((f) => f.label).slice(0, 6);
+  const vaultCoverage = {
+    facts: facts.length, documents: docs.length, thin,
+    known,
+    message: thin
+      ? `Gee knows very little about your startup${known.length ? ` (only: ${known.join(", ")})` : ""}, so this score rests on ${facts.length === 1 ? "one fact" : `${facts.length} facts`}. Add your startup's details to your Founder Vault or take Founder DNA, then check again.`
+      : null,
+  };
+  if (thin) fit.fit_assessment.recommendations = [vaultCoverage.message!, ...fit.fit_assessment.recommendations];
   const missingInfo = [...new Set(fit.eligibility.unknown_criteria.flatMap((u) => u.kind === "other" ? [] : [u.reason]))];
 
   const name = (r.name || p.title || "Funding opportunity").slice(0, 300);
-  const reqJson = { page_hash: pageHash, criteria, priorities: r.priorities, documents: requirements, accepts_links: acceptsLinks, summary: r.summary, funding_type: r.funding_type, amount: r.amount ?? findAmounts(text)[0] ?? null };
+  const reqJson = { page_hash: pageHash, criteria, priorities: r.priorities, documents: requirements, accepts_links: acceptsLinks, summary: r.summary, funding_type: r.funding_type, amount: sensibleAmount(r.amount) ?? sensibleAmount(findAmounts(text)[0]) ?? null };
   const { data: opp, error: oe } = await ctx.admin.from("gee_opportunities").upsert({
     user_id: ctx.uid, url: p.url, url_key: key, name, organisation: r.organisation, deadline, amount_text: reqJson.amount, requirements: reqJson, deleted_at: null,
   }, { onConflict: "user_id,url_key" }).select("id").single();
@@ -290,6 +308,7 @@ async function analyseOpportunityRun(ctx: Ctx) {
     sources: [{ type: "page", url: p.url, read_at: new Date().toISOString() }, ...facts.filter((f) => fit.eligibility.matched_criteria.concat(fit.eligibility.unmatched_criteria).some((c) => c.fact_ids.includes(f.id)))
       .map((f) => ({ type: "vault", fact_id: f.id, label: f.label, origin: f.origin, verification: f.verification }))],
     confidence,
+    vault_coverage: vaultCoverage,
     model: read.model, prompt_version: read.prompt_version,
   };
   const { error: se } = await ctx.admin.from("gee_assessments").insert({

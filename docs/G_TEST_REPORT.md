@@ -23,14 +23,14 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
 | Database rules, all files (fresh database) | `psql … < supabase/tests/*_test.sql` (CI: `supabase/tests/run.sh`) | **150 checks, 0 failed**: admin 22, billing 10, data 14, dna 10, **gee 35**, investor_agent 12, rate_limit 5, rls 27, storage 3 |
 | Edge Function unit tests (all shared code) | `deno test … _shared/` | **182 passed, 0 failed** (Gee's own: 38) |
 | Edge Function type checks | `deno check` on every `*/index.ts` | **31 functions, 0 errors** |
-| Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **34 passed, 0 failed** |
+| Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **35 passed, 0 failed** |
 | Extension unit tests (jsdom) | `cd extension && npx vitest run` | **16 passed, 0 failed** |
 | Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **21 passed, 0 failed** |
 | Extension type check, production build, zip | `npx tsc --noEmit`, `npm run package` | clean; 12 files, 115 KB |
 | Frontend (unchanged by this work) | `tsc -p tsconfig.app.json`, `vite build`, `vitest run` | clean; built; **129 passed** (27 files) |
 | Secret scan | `scripts/check-secrets.sh` | No secrets found |
 
-**Total automated checks: 403, all passing.** That is 150 SQL checks, 182 Deno unit tests, 34 API end-to-end tests, 16 extension unit tests and 21 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
+**Total automated checks: 404, all passing.** That is 150 SQL checks, 182 Deno unit tests, 35 API end-to-end tests, 16 extension unit tests and 21 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
 
 ## Coverage by the brief's categories
 

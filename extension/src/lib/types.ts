@@ -21,6 +21,8 @@ export interface Analysis {
   attachments: { mode: string; accepts_links: boolean | null; data_room_link_suitable: boolean };
   conflicting_statements: string[]; vault_conflicts: Array<{ key: string; label: string; values: Array<{ value: string }> }>;
   page_instructions_ignored: boolean; confidence: "low" | "medium" | "high";
+  sources?: Array<{ type: "page" | "vault"; url?: string; fact_id?: string; label?: string; origin?: string; verification?: string }>;
+  vault_coverage?: { facts: number; documents: number; thin: boolean; known: string[]; message: string | null };
 }
 
 export interface FieldLimits { tag?: string; type?: string; maxlength?: number | null; char_limit?: number | null; word_limit?: number | null }
