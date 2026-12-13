@@ -652,6 +652,12 @@ async function room(admin: SupabaseClient, body: Body) {
   return json({ room: await roomPayload(admin, v.share, v.c) });
 }
 
+function bust(url: string | null | undefined, stamp: unknown): string | null {
+  if (!url) return null;
+  const t = Date.parse(String(stamp ?? ""));
+  return Number.isFinite(t) ? `${url}${url.includes("?") ? "&" : "?"}r=${t}` : url;
+}
+
 async function pages(admin: SupabaseClient, body: Body) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
@@ -676,7 +682,9 @@ async function pages(admin: SupabaseClient, body: Body) {
     version: f.version,
     page_count: f.page_count,
     expires_in: PAGE_URL_TTL_S,
-    pages: nums.map((n, i) => ({ n, url: signed?.[i]?.signedUrl ?? null, voice: voiceUrls.get(n) ?? null })),
+    // Redrawn pages keep their path, so a CDN could still serve the old copy for up to an hour:
+    // the file's last change goes in the URL, and a redraw always gets a fresh fetch.
+    pages: nums.map((n, i) => ({ n, url: bust(signed?.[i]?.signedUrl, f.updated_at), voice: voiceUrls.get(n) ?? null })),
   });
 }
 
