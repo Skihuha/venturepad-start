@@ -70,3 +70,23 @@ export function followUpEmail(firstName: string, investors: { name: string; orga
     investors.map((i) => `- ${i.organization || i.name}`).join("\n") + `\n\nYour investor tracker: ${link}\n\n— Gee, VenturePrep`;
   return { subject, html, text };
 }
+
+/** "Did they reply?" — a week after the founder marked investors as contacted. One tap
+ *  on the list records the answer; pooled (anonymously) it tells other founders who replies. */
+export function replyCheckEmail(firstName: string, investors: { name: string; run_id: string | null }[]): RenderedEmail {
+  const name = escapeHtml(firstName || "there");
+  const subject = investors.length === 1 ? `Did ${investors[0].name} reply?` : `Did these ${investors.length} investors reply?`;
+  const runId = investors.find((i) => i.run_id)?.run_id ?? null;
+  const link = appLink(runId ? `/investor-agent?run=${encodeURIComponent(runId)}` : "/investor-agent");
+  const items = investors.map((i) => `<li style="margin:0 0 8px;"><strong>${escapeHtml(i.name)}</strong></li>`).join("");
+  const html = baseHtml(`
+    <h2 style="${H}">Hi ${name}, did they reply?</h2>
+    <p style="${P}">A week ago you marked these investors as contacted:</p>
+    <ul style="padding-left:18px;${P}">${items}</ul>
+    <p style="${P}">Tap <strong>Replied</strong>, <strong>Meeting</strong> or <strong>Passed</strong> on each one. If there's no answer yet, a short, polite follow-up now is normal.</p>
+    <p><a href="${link}" style="${BTN}">Update your list</a></p>
+    <p style="${P}font-size:13px;color:#555;">Answers are pooled without names, so founders can see which investors reply. Your startup is never shown.</p>`, subject);
+  const text = `Hi ${firstName || "there"}, a week ago you marked these investors as contacted:\n\n` +
+    investors.map((i) => `- ${i.name}`).join("\n") + `\n\nDid they reply? Update your list: ${link}\n\n— Gee, VenturePrep`;
+  return { subject, html, text };
+}

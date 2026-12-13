@@ -5,6 +5,10 @@
 //   find {criteria}               → the best strong/good fits we haven't given this founder before.
 //                                   Each uses one "investor" allowance; "worth a
 //                                   try" ones come free on top. Profiles stay unlocked for good.
+//   Every list also carries: whether a plain AI chatbot would have named each investor
+//   (chatbot check, cached 7 days), the fund's deal team and who to email first
+//   (investor_team, filled by deal-radar and site reads), new funds (fund_news), and
+//   pooled founder outcomes once 5+ founders contacted an investor.
 //   enrich {run_id, investor_id}  → reads the investor's own site once: team, quotes on what they
 //                                   invest in, public emails, apply page, cheque; and founders of
 //                                   their portfolio companies. Only what is really on the page is
@@ -30,6 +34,9 @@ import {
   AFRICA, AGNOSTIC, type AgentStage, type Candidate, COUNTRY_LABEL, type Criteria, dedupeByName, type FounderContext, fitWarnings,
   type InvestorKind, isPaid, type Person, rank, regionOf, type Scored, sectorTerms, type SiteFacts, stageTerms, typesFor,
 } from "../_shared/investor-match.ts";
+import {
+  applyChatbot, baselineKey, baselinePrompt, parseNames, type TeamPerson, whoToEmail, type WhoToEmail,
+} from "../_shared/investor-edge.ts";
 import {
   cleanDrafts, cleanPrep, draftPrompt, type FounderFacts, introVia, type InvestorFacts, OUTCOME_STAGE, OUTCOMES, prepPrompt, topCoinvestors,
 } from "../_shared/agent-core.ts";
@@ -182,6 +189,29 @@ async function founderOf(admin: SupabaseClient, uid: string): Promise<Founder> {
   };
 }
 
+// ── The chatbot check ──────────────────────────────────────────────────────
+// The founder's question, asked of a plain chatbot (no data of ours), cached 7 days per
+// question. null = couldn't check this time (the list is still given, just not marked).
+async function chatbotNames(admin: SupabaseClient, uid: string, cr: Criteria): Promise<string[] | null> {
+  const key = baselineKey(cr);
+  const week = new Date(Date.now() - 7 * 86400_000).toISOString();
+  const { data: hit } = await admin.from("investor_chatbot_baseline").select("names").eq("key", key).gt("created_at", week).maybeSingle();
+  if (hit?.names?.length) return hit.names as string[];
+  if (!(await allow(admin, { key: `hour:investor-agent-chatbot:${uid}`, limit: 10, windowS: 3600 }))) return null;
+  try {
+    const p = baselinePrompt(cr, COUNTRY_LABEL[cr.country] ?? cr.country);
+    const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
+      { maxTokens: 700, temperature: 0, json: true, timeoutMs: 20_000, maxWaitS: 4 });
+    const names = parseNames(parseJson(out.text));
+    if (!names.length) return null;
+    await admin.from("investor_chatbot_baseline").upsert({ key, names, created_at: new Date().toISOString() });
+    return names;
+  } catch (e) {
+    console.warn("investor-agent chatbot check", String(e));
+    return null;
+  }
+}
+
 // ── preview ────────────────────────────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
 async function preview(admin: SupabaseClient, uid: string, b: any) {
@@ -209,7 +239,9 @@ async function find(admin: SupabaseClient, uid: string, b: any) {
   const cr = readCriteria(b.criteria);
   const seen = await delivered(admin, uid);
   const cands = await candidates(admin, cr, seen, uid);
-  const ranked = rank(cands, cr);
+  // What a plain chatbot would name for the same question: marked, and moved down unless asked for.
+  const chatbot = await chatbotNames(admin, uid, cr);
+  const ranked = applyChatbot(rank(cands, cr), new Map(cands.map((c) => [c.id, c.name])), chatbot, !!cr.include_known);
   const best = ranked.filter(isPaid).slice(0, cr.count);
   const extras = ranked.filter((x) => !isPaid(x)).slice(0, FREE_EXTRAS);
   if (!best.length && !extras.length) throw new HttpError(404, "We couldn't find investors that fit yet. Try a broader sector, “anywhere in Africa”, or more investor types. You have not been charged.", "no_match");
@@ -230,7 +262,8 @@ async function find(admin: SupabaseClient, uid: string, b: any) {
 
   const all = [...paid, ...extras];
   const ids = all.map((p) => p.id);
-  const results = await buildResults(admin, all, cr, cands, new Set(extras.map((x) => x.id)));
+  const results = (await buildResults(admin, all, cr, cands, new Set(extras.map((x) => x.id))))
+    .map((r) => ({ ...r, chatbot: chatbot ? !!(all.find((x) => x.id === r.id) as { chatbot?: boolean } | undefined)?.chatbot : null }));
   const { data: run, error } = await admin.from("investor_agent_runs")
     .insert({ user_id: uid, criteria: cr, investor_ids: ids, results, charged: paid.length }).select("id, created_at").single();
   if (error || !run) {
@@ -240,8 +273,9 @@ async function find(admin: SupabaseClient, uid: string, b: any) {
   // Paid profiles stay open for good.
   if (paid.length) await admin.from("billing_unlocks").insert(paid.map((p) => ({ user_id: uid, investor_key: p.id, source: "agent", expires_at: "2099-12-31T00:00:00Z" })));
   return {
-    id: run.id, created_at: run.created_at, criteria: cr, results: await withEnrichment(admin, results),
+    id: run.id, created_at: run.created_at, criteria: cr, results: await withEnrichment(admin, results, cr),
     asked: cr.count, delivered: paid.length, free: extras.length, short: paid.length < best.length,
+    chatbot_checked: !!chatbot,
   };
 }
 
@@ -258,6 +292,13 @@ interface Result {
   deals: { company: string; stage: string | null; amount: string | null; date: string | null; source: string | null }[];
   contacts: { name: string; title: string | null; email: string | null; source: string | null }[];
   people?: Person[]; founders?: { company: string; people: Person[] }[]; facts?: SiteFacts | null; enriched?: boolean;
+  /** true = a plain AI chatbot named them too; false = it didn't; null/absent = not checked. */
+  chatbot?: boolean | null;
+  /** The fund's people we can show, and the one to email first. */
+  team?: TeamPerson[]; who?: WhoToEmail | null;
+  fund_news?: { title: string; amount: string | null; date: string | null; url: string }[];
+  /** Pooled, anonymous: shown only when 5+ founders contacted them. */
+  outcomes?: { founders: number; replied: number; meetings: number; median_days: number | null } | null;
 }
 
 const usd = (n: number | null) => n == null ? null : n >= 1e6 ? `US$${+(n / 1e6).toFixed(1)}M` : `US$${Math.round(n / 1e3)}k`;
@@ -316,14 +357,34 @@ async function buildResults(admin: SupabaseClient, scored: Scored[], cr: Criteri
 }
 
 // ── Enrichment: one read of their site (cached) + portfolio founders ──────
-async function withEnrichment(admin: SupabaseClient, results: Result[]): Promise<Result[]> {
+async function withEnrichment(admin: SupabaseClient, results: Result[], cr: Criteria | null): Promise<Result[]> {
   const ids = results.map((r) => r.id);
   const cos = results.flatMap((r) => r.portfolio.map((p) => p.id));
   const fresh = new Date(Date.now() - CACHE_DAYS * 86400_000).toISOString();
-  const [ie, ce] = await Promise.all([
+  const since = new Date(Date.now() - 730 * 86400_000).toISOString().slice(0, 10);
+  const [ie, ce, tm, fn, oc] = await Promise.all([
     admin.from("investor_enrichment").select("investor_id, people, facts, facts_at").in("investor_id", ids),
     cos.length ? admin.from("company_enrichment").select("company_id, founders").in("company_id", cos).gt("fetched_at", fresh) : Promise.resolve({ data: [] }),
+    admin.from("investor_team").select("investor_id, name, title, level, email, linkedin, sectors, countries, evidence, last_seen").in("investor_id", ids).limit(400),
+    admin.from("fund_news").select("investor_id, title, amount_usd, url, announced_on").in("investor_id", ids).gte("announced_on", since).order("announced_on", { ascending: false }),
+    admin.rpc("investor_outcome_stats", { _ids: ids }),
   ]);
+  const terms = cr ? sectorTerms(cr.sector) : [];
+  const team = new Map<string, TeamPerson[]>();
+  for (const t of (tm.data ?? []) as Any[]) {
+    const list = team.get(t.investor_id) ?? [];
+    list.push({ name: t.name, title: t.title, level: t.level, email: t.email, linkedin: t.linkedin, sectors: t.sectors ?? [], countries: t.countries ?? [], evidence: t.evidence ?? [], last_seen: t.last_seen });
+    team.set(t.investor_id, list);
+  }
+  const news = new Map<string, Result["fund_news"]>();
+  for (const f of (fn.data ?? []) as Any[]) {
+    const list = news.get(f.investor_id) ?? [];
+    if (list.length < 2) list.push({ title: f.title, amount: usd(f.amount_usd == null ? null : Number(f.amount_usd)), date: f.announced_on, url: f.url });
+    news.set(f.investor_id, list);
+  }
+  const stats = new Map<string, Result["outcomes"]>(((oc.data ?? []) as Any[]).map((o) => [o.investor_id, {
+    founders: o.founders, replied: o.replied, meetings: o.meetings, median_days: o.median_days == null ? null : Number(o.median_days),
+  }]));
   const rows = new Map<string, Any>(((ie.data ?? []) as Any[]).map((x) => [x.investor_id, x]));
   const cf = new Map<string, Person[]>((((ce as Any).data ?? []) as Any[]).map((x) => [x.company_id, x.founders as Person[]]));
   return results.map((r) => {
@@ -333,6 +394,10 @@ async function withEnrichment(admin: SupabaseClient, results: Result[]): Promise
       people: e?.people?.length ? e.people : r.people ?? [],
       facts: e?.facts ?? r.facts ?? null,
       founders: r.portfolio.filter((p) => (cf.get(p.id) ?? []).length).map((p) => ({ company: p.name, people: cf.get(p.id)! })),
+      team: team.get(r.id) ?? [],
+      who: whoToEmail(team.get(r.id) ?? [], terms, cr?.country ?? ""),
+      fund_news: news.get(r.id) ?? [],
+      outcomes: stats.get(r.id) ?? null,
     };
   });
 }
@@ -358,6 +423,13 @@ async function readInvestorSite(admin: SupabaseClient, id: string, name: string,
   const row = { people: x.people, facts: x.facts, facts_at: now, sources: x.facts.sources, fetched_at: now };
   if (had) await admin.from("investor_enrichment").update(row).eq("investor_id", id);
   else await admin.from("investor_enrichment").insert({ investor_id: id, ...row });
+  // Everyone named on their own team pages joins the fund's deal team, with the page as proof.
+  for (const p of x.people) {
+    await admin.rpc("investor_team_add", {
+      _investor: id, _name: p.name, _title: p.role || null, _email: null, _linkedin: p.linkedin && /linkedin\.com\/in\//i.test(p.linkedin) ? p.linkedin : null,
+      _evidence: { kind: "team_page", url: p.source || x.facts.sources[0] || website || "" }, _sectors: [], _countries: [],
+    });
+  }
   return x;
 }
 
@@ -385,7 +457,7 @@ async function enrich(admin: SupabaseClient, uid: string, b: any) {
     else failed++;
   }
   if (failed) await logError("investor-agent", "enrich: site or AI unavailable", { investor: r.name, failed }, uid);
-  const [out] = await withEnrichment(admin, [r]);
+  const [out] = await withEnrichment(admin, [r], run.criteria);
   // Keep what we found in the saved list, so it re-opens and emails in full.
   await admin.from("investor_agent_runs").update({ results: run.results.map((x) => (x.id === invId ? { ...out, enriched: undefined } : x)) }).eq("id", run.id);
   return { ...out, enriched: failed === 0, retry: failed > 0 };
@@ -401,7 +473,8 @@ async function aiLimit(admin: SupabaseClient, uid: string, kind: string) {
 
 function investorFactsOf(r: Result): InvestorFacts {
   const relevant = r.portfolio.filter((p) => p.relevant).map((p) => p.name).slice(0, 5);
-  const person = r.people?.[0] ?? null;
+  const who = r.who ?? null;
+  const person = who ? { name: who.name, role: who.title ?? "" } : r.people?.[0] ?? null;
   const contact = r.contacts.find((c) => c.name && c.name !== "Public email");
   return {
     name: r.name, type: r.type, hq: r.hq, ticket: r.ticket, evidence: r.evidence ?? r.reasons, quotes: (r.facts?.quotes ?? []).map((q) => q.text).slice(0, 3),
@@ -421,7 +494,7 @@ async function saveNote(admin: SupabaseClient, uid: string, investorId: string, 
 // deno-lint-ignore no-explicit-any
 async function draft(admin: SupabaseClient, uid: string, b: any) {
   const run = await ownRun(admin, uid, String(b.run_id ?? ""));
-  const [r] = await withEnrichment(admin, [resultIn(run, String(b.investor_id ?? ""))]);
+  const [r] = await withEnrichment(admin, [resultIn(run, String(b.investor_id ?? ""))], run.criteria);
   await aiLimit(admin, uid, "agent_draft");
   const me = await founderOf(admin, uid);
   const p = draftPrompt(me.facts, investorFactsOf(r));
@@ -435,7 +508,7 @@ async function draft(admin: SupabaseClient, uid: string, b: any) {
 // deno-lint-ignore no-explicit-any
 async function prep(admin: SupabaseClient, uid: string, b: any) {
   const run = await ownRun(admin, uid, String(b.run_id ?? ""));
-  const [r] = await withEnrichment(admin, [resultIn(run, String(b.investor_id ?? ""))]);
+  const [r] = await withEnrichment(admin, [resultIn(run, String(b.investor_id ?? ""))], run.criteria);
   await aiLimit(admin, uid, "agent_prep");
   const me = await founderOf(admin, uid);
   const warnings = fitWarnings(run.criteria, me.ctx).filter((w) => !w.startsWith("Your Founder DNA"));
@@ -499,7 +572,7 @@ async function getRun(admin: SupabaseClient, uid: string, id: string) {
   if (!UUID.test(id)) throw new HttpError(404, "We couldn't find that list.");
   const { data: run } = await admin.from("investor_agent_runs").select("id, user_id, criteria, results, charged, created_at").eq("id", id).maybeSingle();
   if (!run || run.user_id !== uid) throw new HttpError(404, "We couldn't find that list.");
-  return { id: run.id, criteria: run.criteria, created_at: run.created_at, delivered: run.charged, results: await withEnrichment(admin, run.results as Result[]) };
+  return { id: run.id, criteria: run.criteria, created_at: run.created_at, delivered: run.charged, results: await withEnrichment(admin, run.results as Result[], run.criteria as Criteria) };
 }
 
 // ── Data drive: fill directory gaps from investors' own sites ──────────────

@@ -38,8 +38,32 @@ export interface AgentResult {
   people: Person[]; founders: { company: string; people: Person[] }[]; enriched: boolean;
   /** the website or the AI couldn't be reached just now: nothing was saved, try again */
   retry?: boolean;
+  /** true = a plain AI chatbot asked the same question named them too; false = it didn't; null/absent = not checked. */
+  chatbot?: boolean | null;
+  /** The fund's people we can show (with the pages that prove it), and the one to email first. */
+  team?: TeamPerson[];
+  who?: WhoToEmail | null;
+  /** New funds or closes in the last two years: money to deploy now. */
+  fund_news?: { title: string; amount: string | null; date: string | null; url: string }[];
+  /** Pooled and anonymous; only when 5+ founders on VenturePrep contacted them. */
+  outcomes?: { founders: number; replied: number; meetings: number; median_days: number | null } | null;
 }
-export interface AgentRun { id: string; created_at: string; criteria: Criteria; results: AgentResult[]; delivered: number; asked?: number; short?: boolean; free?: number }
+export type Level = "analyst" | "associate" | "principal" | "venture_partner" | "partner" | "leader" | "scout" | "other";
+export interface TeamEvidence { kind: "deal_quote" | "team_page" | "listing" | "board" | "event"; url: string; quote?: string; date?: string; company?: string }
+export interface TeamPerson {
+  name: string; title: string | null; level: Level; email: string | null; linkedin: string | null;
+  sectors: string[]; countries: string[]; evidence: TeamEvidence[]; last_seen: string | null;
+}
+export interface WhoToEmail { name: string; title: string | null; level: Level; email: string | null; linkedin: string | null; why: string; source: string | null }
+export const LEVEL_LABEL: Record<Level, string> = {
+  analyst: "Analyst", associate: "Associate", principal: "Principal / investment manager", venture_partner: "Venture partner",
+  partner: "Partner", leader: "Managing partner / founder", scout: "Scout", other: "Team",
+};
+export interface AgentRun {
+  id: string; created_at: string; criteria: Criteria; results: AgentResult[]; delivered: number; asked?: number; short?: boolean; free?: number;
+  /** The chatbot check ran for this list. */
+  chatbot_checked?: boolean;
+}
 export interface RunSummary { id: string; criteria: Criteria; charged: number; created_at: string; names: string[] }
 export interface Preview {
   total: number; strong: number; good: number; possible: number; already_given: number;
@@ -166,10 +190,12 @@ export function raiseFromProfile(target_raise_usd: unknown, funding_target: unkn
 // ── Export ────────────────────────────────────────────────────────────────
 const cell = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function resultsCsv(rs: AgentResult[]): string {
-  const head = ["Investor", "Type", "Fit", "Why they fit", "What they say", "In their own words", "Ticket", "Website", "Apply", "Key people", "Contacts (email)", "Public emails", "Relevant portfolio", "Portfolio founders"];
+  const head = ["Investor", "Type", "Fit", "Why they fit", "What they say", "In their own words", "Ticket", "Website", "Apply", "Email first", "Why them", "Not in a chatbot's answer", "Key people", "Contacts (email)", "Public emails", "Relevant portfolio", "Portfolio founders"];
   const rows = rs.map((r) => [
     r.name, r.type, `${r.strength}${r.free ? " (free)" : ""}`, (r.evidence ?? r.reasons).join("; "), (r.stated ?? []).join("; "),
     (r.facts?.quotes ?? []).map((q) => `"${q.text}"`).join(" "), r.ticket ?? "", r.website ?? "", r.application_url ?? r.facts?.apply_url ?? "",
+    r.who ? `${r.who.name}${r.who.title ? ` (${r.who.title})` : ""}${r.who.email ? ` <${r.who.email}>` : ""}` : "", r.who?.why ?? "",
+    r.chatbot === false ? "yes" : r.chatbot === true ? "no" : "",
     r.people.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}${p.linkedin ? ` ${p.linkedin}` : ""}`).join("; "),
     r.contacts.map((c) => `${c.name}${c.title ? ` (${c.title})` : ""}${c.email ? ` <${c.email}>` : ""}`).join("; "),
     (r.facts?.emails ?? []).join("; "),

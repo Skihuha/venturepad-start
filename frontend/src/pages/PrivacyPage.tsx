@@ -60,6 +60,19 @@ export default function PrivacyPage() {
         </p>
       </section>
 
+      <section className="space-y-3" id="investor-people">
+        <h2 className="font-sans text-lg font-semibold">3a. People who work at investors</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Investor Match shows founders who works at an investment firm and who to write to first. We use public,
+          work-related information only: name, job title, employer, a work email the firm publishes, and what the
+          person said in published news. Each item links to the public page it came from (the firm's own website,
+          press articles about investments, investor directories). We do not scrape LinkedIn and we never guess
+          email addresses. If you work at an investor and want to be left out, email{" "}
+          <a href="mailto:skihuha@gmail.com?subject=Remove%20me%20from%20Investor%20Match" className="underline">skihuha@gmail.com</a>{" "}
+          with your name and firm: we remove you within 7 days and keep you out of future updates.
+        </p>
+      </section>
+
       <section className="space-y-3">
         <h2 className="font-sans text-lg font-semibold">4. Other service providers we use</h2>
         <ul className="text-sm text-muted-foreground leading-relaxed list-disc list-inside space-y-1.5">

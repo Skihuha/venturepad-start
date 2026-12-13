@@ -3,12 +3,13 @@
 //   followup  investors in the tracker whose follow-up date has come
 //   day2      new founders who haven't finished Founder DNA yet
 //   dormant   founders quiet for 14–60 days, with their next step
+//   reply     "did they reply?" a week after marking investors as contacted (Investor Match)
 // People who turned reminders off (email_prefs.nudges = false) get none. Every send
 // goes through sendLogged (email_log); a failed send is not marked, so it retries.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
-import { dueNudge, followUpDue, followUpEmail, nudgeEmail } from "../_shared/nudge-core.ts";
+import { dueNudge, followUpDue, followUpEmail, nudgeEmail, replyCheckEmail } from "../_shared/nudge-core.ts";
 import { nairobiDayOf } from "../_shared/tz.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -61,6 +62,31 @@ Deno.serve(async (req) => {
       await admin.from("nudge_log").insert({ user_id: userId, kind: "followup" });
       sent++;
     } catch (e) { failed++; console.error("founder-nudges followup", userId, (e as Error).message); }
+  }
+
+  // ── Did they reply? (Investor Match outcomes, a week after "contacted") ──
+  const { data: rc, error: rcErr } = await admin.rpc("reply_check_candidates");
+  if (rcErr) console.error("founder-nudges reply check", rcErr.message);
+  const waiting = new Map<string, { name: string; rows: any[] }>();
+  for (const r of (rc ?? []) as any[]) {
+    if (off.has(r.user_id)) continue;
+    const e = waiting.get(r.user_id) ?? { name: r.full_name, rows: [] as any[] };
+    e.rows.push(r);
+    waiting.set(r.user_id, e);
+  }
+  for (const [userId, { name, rows }] of waiting) {
+    const email = await emailOf(userId);
+    if (!email) continue;
+    try {
+      const r = await sendLogged(admin, {
+        to: email, userId, template: "nudge_reply_check", category: "reminders", dedupeKey: `reply:${userId}:${today}`,
+        email: replyCheckEmail(first(name), rows.slice(0, 10).map((x) => ({ name: x.investor_name, run_id: x.run_id }))),
+      });
+      if (r.status !== "sent") { if (r.status === "failed") failed++; continue; }
+      await admin.from("investor_agent_notes").update({ reply_asked_on: today }).in("id", rows.map((x) => x.note_id));
+      await admin.from("nudge_log").insert({ user_id: userId, kind: "reply" });
+      sent++;
+    } catch (e) { failed++; console.error("founder-nudges reply", userId, (e as Error).message); }
   }
 
   // ── Lifecycle (day 2, quiet for a while) ──

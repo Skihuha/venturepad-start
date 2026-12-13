@@ -97,3 +97,6 @@ verify_jwt = false
 
 [functions.gee]
 verify_jwt = false
+
+[functions.deal-radar]
+verify_jwt = false

@@ -150,3 +150,17 @@ Deno.test("deep dive: emails, apply links, tickets, stages", () => {
   assertEquals(stagesIn("We invest at pre-seed and seed, sometimes Series A"), ["Pre-Seed", "Seed", "Series A"]);
   assertEquals(stagesIn("pre-seed only"), ["Pre-Seed"]);
 });
+
+Deno.test("a deal in the last 4 months counts more than an older one", () => {
+  const cr: Criteria = { sector: "Fintech", stage: "seed", country: "KE", raise_usd: null, kinds: [], count: 5 };
+  const now = new Date("2026-12-01").getTime();
+  const c = { id: "r", slug: "r", name: "Recent Angels", investor_type: "angel_network", entity_kind: null, website: null, application_url: null, hq_country: "KE",
+    countries_focus: ["KE"], sectors_focus: ["Fintech"], stages_focus: ["Seed"], ticket_min_usd: null, ticket_max_usd: null, is_impact: null,
+    port_total: 3, port_sector: 2, port_country: 2, port_africa: 3, deals_total: 1, deals_stage: 1, avg_round_usd: null, contacts: 0,
+    sector_examples: null, country_examples: null };
+  const recent = scoreCandidate({ ...c, last_deal: "2026-10-01" }, cr, now)!;
+  const older = scoreCandidate({ ...c, last_deal: "2026-01-01" }, cr, now)!;
+  assert(recent.score > older.score);
+  assert(recent.evidence.some((e) => e.startsWith("Invested in the last 4 months")));
+  assert(older.evidence.some((e) => e.startsWith("Last deal")));
+});
