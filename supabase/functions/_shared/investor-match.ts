@@ -15,6 +15,8 @@ export interface Criteria {
   count: 5 | 10;
   /** false (default) = less obvious first: at most one well-known name in the list. */
   include_known?: boolean;
+  /** How far back a deal counts as recent (2, 3 or 5 years; default 3). */
+  years?: number;
 }
 
 // Free-text sectors in the data vary ("Fintech", "financial services", "FinTech"...).
@@ -46,6 +48,68 @@ export function sectorTerms(sector: string): string[] {
 }
 
 export const AGNOSTIC = ["sector agnostic", "agnostic", "generalist", "technology", "tech", "all sectors", "multi-sector"];
+
+// ── Similar companies: what counts as "your sector" and "a sector next to yours" ──
+// Matched against a company's sector tags, or its description when it has no tags.
+// Word starts only (\b), so "deliver better care" is not logistics.
+const PEERS: Record<string, { core: string; near: string; label: string }> = {
+  fintech: { core: "fintech|financ|payment|bank|lend|loan|credit|insur|remittance|wallet|savings|wealth|crypto|blockchain|microfinance|money transfer",
+    near: "e-?commerce|marketplace|retail|payroll|accounting|erp|saas|proptech|mortgage", label: "commerce, payroll and business software" },
+  healthtech: { core: "health|medic|clinic|hospital|pharma|patient|diagnos|telemedic|vaccin|biotech|maternal|drug|nurs|doctor|wellness",
+    near: "insur|nutrition|life ?science|laborator|fitness|sanitation|water", label: "health insurance, nutrition and life sciences" },
+  edtech: { core: "edtech|educat|learn|school|tutor|universit|student|skills?\\b|training",
+    near: "hr\\b|human resource|recruit|talent|jobs?\\b|hiring|content|media", label: "jobs, talent and content" },
+  agritech: { core: "agri|farm|crop|livestock|dairy|poultry|aquacult|fisher|irrigat|fertili|agtech|food",
+    near: "cold[- ]chain|supply[- ]chain|rural|grocer|clean energy|solar|water", label: "food supply chains, rural services and energy" },
+  logistics: { core: "logistic|freight|truck|haulage|last[- ]mile|courier|parcel|deliver(?:y|ies)\\b|supply[- ]chain|cargo|shipping|warehous|fleet|cold[- ]chain",
+    near: "mobility|transport|ride[- ]?hail|e-?commerce|marketplace|retail|distribution|fmcg|motorcycle|boda|electric vehicle", label: "mobility, e-commerce and distribution" },
+  "e-commerce": { core: "e-?commerce|commerce|retail|marketplace|shop|fmcg|grocer|fashion|consumer goods",
+    near: "logistic|deliver(?:y|ies)\\b|last[- ]mile|payment|social|creator", label: "delivery, payments and social selling" },
+  climate: { core: "climate|energy|solar|renewable|clean|carbon|water|waste|recycl|circular|batter|off[- ]grid",
+    near: "agri|mobility|electric vehicle|e-?mobility|construction|housing", label: "farming, e-mobility and building" },
+  saas: { core: "saas|software|enterprise|b2b|cloud|developer|erp|api\\b",
+    near: "artificial intelligence|ai\\b|data|analytics|fintech|hr\\b", label: "AI, data and fintech" },
+  ai: { core: "artificial intelligence|ai\\b|machine learning|data|analytics|computer vision|nlp\\b",
+    near: "saas|software|developer|cloud", label: "software and cloud" },
+  proptech: { core: "proptech|real estate|property|housing|construction|rent|mortgage",
+    near: "fintech|lend|climate|building", label: "lending and green building" },
+  media: { core: "media|entertainment|creator|content|music|gaming|film|stream|news",
+    near: "edtech|advert|marketing|social", label: "learning, advertising and social" },
+  hardware: { core: "hardware|iot\\b|robot|manufactur|deep ?tech|semiconductor|drone|device",
+    near: "climate|energy|mobility|agri", label: "energy, mobility and farming" },
+  mobility: { core: "mobility|electric vehicle|ev\\b|e-?mobility|transport|ride[- ]?hail|motorcycle|boda|vehicle|e-?bike",
+    near: "logistic|deliver(?:y|ies)\\b|fleet|energy|batter", label: "logistics, fleets and batteries" },
+  hr: { core: "hr\\b|human resource|talent|recruit|jobs?\\b|hiring|payroll|workforce|gig\\b",
+    near: "edtech|skills?\\b|saas", label: "skills and business software" },
+  telecom: { core: "telecom|connectivity|internet|broadband|isp\\b",
+    near: "fintech|media|saas", label: "fintech, media and software" },
+  legal: { core: "legal|regtech|compliance|govtech|law\\b",
+    near: "fintech|saas", label: "fintech and software" },
+};
+const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Patterns (JavaScript flavour) for companies in the founder's sector, and in nearby ones. */
+export function peerTerms(sector: string): { key: string | null; core: string; near: string; label: string } {
+  const s = sector.toLowerCase().trim();
+  const hit = Object.entries(SECTOR_TERMS).find(([k, terms]) => s.includes(k) || terms.some((t) => s.includes(t.trim())));
+  const own = s.split(/[\/,&]| and /).map((x) => x.trim()).filter((x) => x.length >= 3).map(escRe);
+  const p = hit ? PEERS[hit[0]] : undefined;
+  const core = [...new Set([...(p ? [p.core] : []), ...own])].join("|") || escRe(s);
+  return { key: hit?.[0] ?? null, core: `\\b(?:${core})`, near: p ? `\\b(?:${p.near})` : "", label: p?.label ?? "" };
+}
+/** The same pattern for Postgres (its word boundary is \y). */
+export const pgRe = (re: string) => re.replace(/\\b/g, "\\y");
+
+const COUNTRY_WORDS: Record<string, string> = {
+  KE: "kenya|nairobi|mombasa", NG: "nigeria|lagos|abuja", ZA: "south africa|johannesburg|cape town|durban", EG: "egypt|cairo|alexandria",
+  GH: "ghana|accra|kumasi", RW: "rwanda|kigali", UG: "uganda|kampala", TZ: "tanzania|dar es salaam|zanzibar", ET: "ethiopia|addis ababa",
+  SN: "senegal|dakar", MA: "morocco|moroccan|casablanca|rabat", TN: "tunisia|tunis", CI: "ivory coast|c[oô]te d.ivoire|abidjan",
+  ZM: "zambia|lusaka", ZW: "zimbabwe|harare", CM: "cameroon|douala|yaound", BW: "botswana|gaborone", NA: "namibia|windhoek",
+  MZ: "mozambique|maputo", MW: "malawi|lilongwe", MU: "mauritius", DZ: "algeria|algiers", BJ: "benin|cotonou", TG: "togo|lom[eé]",
+};
+/** Words that place an untagged company in a country (from its description). */
+export const countryRe = (code: string) => COUNTRY_WORDS[code] ? `\\b(?:${COUNTRY_WORDS[code]})` : "";
+export const AFRICA_RE = `\\b(?:africa|${Object.values(COUNTRY_WORDS).join("|")})`;
 
 const STAGE_TERMS: Record<AgentStage, string[]> = {
   pre_seed: ["pre-seed", "pre_seed", "preseed", "pre seed", "early stage", "early", "startup", "idea", "angel"],
@@ -119,7 +183,32 @@ export interface Candidate {
   confirmed?: boolean;
   /** The fund said it is not taking pitches right now. */
   open_to_pitches?: boolean | null;
+  /** Companies like the founder's they backed (portfolio or a round on record), in Africa. */
+  peer_n?: number;
+  /** ...of which a round on record falls in the last `years` years. */
+  peer_recent?: number;
+  /** ...of which in the founder's country. */
+  peer_local?: number;
+  /** ...in the founder's country with a round in the last `years` years. */
+  peer_recent_local?: number;
+  /** African companies in a sector next to the founder's. */
+  near_n?: number;
+  /** The companies themselves, best first (same sector, then nearby). */
+  peers?: Peer[] | null;
 }
+
+export interface Peer {
+  name: string; country: string | null;
+  /** Date of their latest round with this investor on record (YYYY-MM-DD), null when only on a portfolio page. */
+  date: string | null;
+  lead: boolean; source: string | null;
+  /** true = a nearby sector, not the founder's own. */
+  near: boolean;
+}
+
+/** 1 = backed companies like yours recently (or 2+ in your country); 2 = backed companies like yours;
+ *  3 = backed companies in a sector next to yours; 4 = only says so. */
+export type Tier = 1 | 2 | 3 | 4;
 
 export interface Scored {
   id: string; score: number; strength: "strong" | "good" | "possible";
@@ -133,6 +222,9 @@ export interface Scored {
   well_known: boolean;
   /** Sector specialist (a large share of their portfolio is in the founder's sector). */
   specialist: boolean;
+  tier: Tier;
+  /** Companies like the founder's they backed (shown as "why they fit"). */
+  peers: Peer[];
 }
 
 const lc = (a: string[] | null) => (a ?? []).map((x) => x.toLowerCase());
@@ -169,6 +261,17 @@ export function dedupeByName<T>(xs: T[], name: (x: T) => string): T[] {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Apr 2025" from "2025-04-21" (fixed names, not the server's locale). */
+export const monthYear = (d: string | null) => {
+  const m = /^(\d{4})-(\d{2})/.exec(d ?? "");
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : null;
+};
+/** "Lori Systems (Kenya, Apr 2025, led the round)". */
+export function peerLine(p: Peer): string {
+  const bits = [p.country ? COUNTRY_LABEL[p.country] ?? p.country : null, monthYear(p.date), p.lead ? "led the round" : null].filter(Boolean);
+  return bits.length ? `${p.name} (${bits.join(", ")})` : p.name;
+}
 const STAGE_NAME: Record<AgentStage, string> = { pre_seed: "pre-seed", seed: "seed", series_a: "Series A", growth: "growth" };
 
 export function scoreCandidate(c: Candidate, cr: Criteria, now = Date.now()): Scored | null {
@@ -186,14 +289,45 @@ export function scoreCandidate(c: Candidate, cr: Criteria, now = Date.now()): Sc
   const countryEx = dedupeByName(c.country_examples ?? [], (x) => x).slice(0, 3);
   const confirmed = (x: string) => c.confirmed ? evidence.push(`Confirmed by the fund: ${x}`) : stated.push(`Says it ${x}`);
 
-  // Sector: what they've backed counts more than what they say.
-  let sector = statedSector ? 14 : agnostic ? 6 : 0;
-  sector += Math.min(c.port_sector, 4) * 6;
-  if (c.port_sector > 0) evidence.push(`Backed ${plural(c.port_sector, `${cr.sector} company`, `${cr.sector} companies`)}${sectorEx.length ? ` (${sectorEx.join(", ")})` : ""}`);
+  // Sector: what they have DONE decides the order. Backers of companies like the founder's come
+  // first (the newer the round, the better); then backers of nearby sectors; then funds that only
+  // say they invest in the sector.
+  const years = cr.years ?? 3;
+  const peers = c.peers ?? [];
+  const same = peers.filter((p) => !p.near);
+  const nearby = peers.filter((p) => p.near);
+  const peerN = c.peer_n ?? c.port_sector;
+  const recent = c.peer_recent ?? 0;
+  const local = c.peer_local ?? c.port_country;
+  const nearN = c.near_n ?? 0;
+  // Top tier: a recent round like yours in your country (or anywhere in Africa when no country
+  // was picked), or two or more companies like yours in your country.
+  const recentLocal = c.peer_recent_local ?? (local > 0 ? recent : 0);
+  const tier: Tier = peerN > 0 && ((cr.country ? recentLocal > 0 : recent > 0) || local >= 2) ? 1 : peerN > 0 ? 2
+    : nearN > 0 || c.port_sector > 0 || (c.confirmed && statedSector) ? 3 : 4;
+  if (tier === 4 && !statedSector && !agnostic) return null;
+  let sector = tier === 1 ? 36 + Math.min(peerN, 4) * 3 + Math.min(recent, 3) * 2
+    : tier === 2 ? 26 + Math.min(peerN, 4) * 3
+    : tier === 3 ? 14 + Math.min(nearN, 3) * 2
+    : statedSector ? 10 : 4;
+  if (statedSector && tier < 4) sector += 4;
+  // Companies like yours in your own country count most: that's who they meet.
+  if (tier <= 2 && cr.country) sector += Math.min(local, 3) * 8;
+  if (same.length) {
+    evidence.push(`Backed ${plural(peerN, `${cr.sector} company`, `${cr.sector} companies`)} like yours: ${same.slice(0, 3).map(peerLine).join("; ")}`);
+    if (recent > 0) evidence.push(`${recent === peerN ? (recent === 1 ? "That round was" : "All of these rounds were") : `${recent} of these rounds were`} in the last ${years} years`);
+    if (local > 0 && cr.country) evidence.push(`${local} of them ${local === 1 ? "is" : "are"} in ${countryName}`);
+  } else if (peerN > 0 || c.port_sector > 0) {
+    evidence.push(`Backed ${plural(c.port_sector || peerN, `${cr.sector} company`, `${cr.sector} companies`)}${sectorEx.length ? ` (${sectorEx.join(", ")})` : ""}`);
+  }
+  if (tier === 3 && nearby.length) {
+    const label = peerTerms(cr.sector).label;
+    evidence.push(`Backs sectors next to yours${label ? ` (${label})` : ""}: ${nearby.slice(0, 3).map(peerLine).join("; ")}`);
+  }
   if (statedSector) confirmed(`invests in ${cr.sector}`);
-  else if (agnostic && !c.port_sector) stated.push("Says it invests across sectors");
-  if (sector === 0) return null;
-  sector = Math.min(sector, 36);
+  else if (agnostic && tier === 4) stated.push("Says it invests across sectors");
+  if (tier === 4) stated.push(`No ${cr.sector} company, or one in a nearby sector, on record`);
+  sector = Math.min(sector, 60);
   // Specialists beat generalists: most of what they back is in your sector.
   const specialist = c.port_total >= 2 && c.port_sector >= 2 && c.port_sector / c.port_total >= 0.3;
   if (specialist) { sector += 6; evidence.push(`Specialist: ${c.port_sector} of their ${c.port_total} companies are in ${cr.sector}`); }
@@ -205,12 +339,12 @@ export function scoreCandidate(c: Candidate, cr: Criteria, now = Date.now()): Sc
   if (cr.country && focus.includes(cr.country)) { geo += 14; confirmed(`invests in ${countryName}`); }
   else if (region.some((r) => focus.includes(r))) { geo += 10; confirmed(`covers ${region[0].replace("_", " ").toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase())}`); }
   else if (focus.includes("AFRICA") || focus.some((x) => AFRICA.includes(x))) { geo += 7; confirmed("invests in Africa"); }
-  if (c.port_country > 0) { geo += Math.min(c.port_country, 3) * 5; evidence.push(`${plural(c.port_country, "portfolio company", "portfolio companies")} in ${cr.country ? countryName : "Africa"}${countryEx.length ? ` (${countryEx.join(", ")})` : ""}`); }
+  if (c.port_country > 0) { geo += Math.min(c.port_country, 3) * 5; if (!same.length) evidence.push(`${plural(c.port_country, "portfolio company", "portfolio companies")} in ${cr.country ? countryName : "Africa"}${countryEx.length ? ` (${countryEx.join(", ")})` : ""}`); }
   else if (c.port_africa > 0) { geo += 5; evidence.push(plural(c.port_africa, "African portfolio company", "African portfolio companies")); }
   if (c.hq_country && c.hq_country === cr.country) { geo += 4; evidence.push(`Based in ${countryName}`); }
   else if (c.hq_country && AFRICA.includes(c.hq_country)) geo += 2;
   if (geo === 0) return null;   // no sign they invest where the founder is
-  geo = Math.min(geo, 32);
+  geo = Math.min(geo, 24);
 
   // Stage.
   const sT = stageTerms(cr.stage);
@@ -252,15 +386,28 @@ export function scoreCandidate(c: Candidate, cr: Criteria, now = Date.now()): Sc
   const well_known = isWellKnown(c);
   const crowd = well_known && !cr.include_known ? -12 : 0;
 
-  const score = Math.max(0, Math.min(100, sector + geo + stage + cheque + active + reach + crowd));
-  // A fit is "strong" or "good" only with something they have actually done.
-  const strength = evidence.length && score >= 55 ? "strong" : evidence.length && score >= 38 ? "good" : "possible";
-  return { id: c.id, score, strength, reasons: [...evidence, ...stated].slice(0, 6), evidence: evidence.slice(0, 6), stated: stated.slice(0, 4), well_known, specialist };
+  // Scaled so the strongest fits stay under 100 and still differ from each other.
+  const score = Math.max(0, Math.min(100, Math.round((sector + geo + stage + cheque + active + reach + crowd) * 0.85)));
+  // One investment on record and none like yours: a founder would spot that it's a guess.
+  const thin = c.port_total + c.deals_total <= 1 && tier >= 3 && !c.confirmed;
+  if (c.port_total + c.deals_total === 1 && tier >= 3) stated.push("Only one investment on record");
+  // Paid fits need companies like yours (or next to yours) they actually backed.
+  const strength: Scored["strength"] = tier === 4 || thin ? "possible"
+    : tier === 1 ? (score >= 45 ? "strong" : "good")
+    : tier === 2 ? (score >= 50 ? "strong" : "good")
+    : score >= 36 ? "good" : "possible";
+  return {
+    id: c.id, score, strength, reasons: [...evidence, ...stated].slice(0, 7), evidence: evidence.slice(0, 7), stated: stated.slice(0, 4),
+    well_known, specialist, tier, peers: peers.slice(0, 6),
+  };
 }
+
+/** Backers of companies like yours first, then the score. */
+export const byTier = (a: { tier?: number; score: number }, b: { tier?: number; score: number }) => (a.tier ?? 4) - (b.tier ?? 4) || b.score - a.score;
 
 /** Best first. Unless the founder asks for them, at most one well-known name sits in the first `count`. */
 export function rank(cands: Candidate[], cr: Criteria): Scored[] {
-  const all = cands.map((c) => scoreCandidate(c, cr)).filter((x): x is Scored => !!x).sort((a, b) => b.score - a.score);
+  const all = cands.map((c) => scoreCandidate(c, cr)).filter((x): x is Scored => !!x).sort(byTier);
   if (cr.include_known) return all;
   const top: Scored[] = [], later: Scored[] = [];
   let known = 0;

@@ -9,7 +9,20 @@ export interface Criteria {
   sector: string; stage: AgentStage; country: string; raise_usd: number | null; kinds: InvestorKind[]; count: 5 | 10;
   /** false = less obvious first (at most one well-known name). */
   include_known?: boolean;
+  /** How far back a round counts as recent: 2, 3 (default) or 5 years. */
+  years?: number;
 }
+/** A company like the founder's that this investor backed (a round on record, or their portfolio page). */
+export interface Peer { name: string; country: string | null; date: string | null; lead: boolean; source: string | null; near: boolean }
+/** One company in the founder's sector (or next to it) that raised lately, and who backed it. */
+export interface SectorMapRow {
+  company: string; country: string | null; near: boolean; local: boolean; date: string | null; round: string | null;
+  amount: string | null; source: string | null;
+  /** Empty in the free preview; in_list = in one of your lists. */
+  investors: { id: string; name: string; lead: boolean; in_list?: boolean }[];
+  investor_count: number;
+}
+export const YEARS = [2, 3, 5] as const;
 export interface Person { name: string; role: string; linkedin: string | null; source: string }
 export interface SiteFacts {
   quotes: { text: string; source: string }[]; emails: string[]; apply_url: string | null;
@@ -24,6 +37,10 @@ export interface AgentResult {
   id: string; slug: string; name: string; type: string; website: string | null; application_url: string | null;
   hq: string | null; countries: string[]; sectors: string[]; stages: string[]; ticket: string | null;
   score: number; strength: "strong" | "good" | "possible"; reasons: string[];
+  /** 1 backed companies like yours lately, 2 backed them before, 3 sectors next to yours, 4 only says so. */
+  tier?: 1 | 2 | 3 | 4;
+  /** The companies like yours (or next to yours) they backed. */
+  peers?: Peer[];
   /** What they have actually done (older lists have only `reasons`). */
   evidence?: string[];
   /** What their profile says. */
@@ -63,6 +80,8 @@ export interface AgentRun {
   id: string; created_at: string; criteria: Criteria; results: AgentResult[]; delivered: number; asked?: number; short?: boolean; free?: number;
   /** The chatbot check ran for this list. */
   chatbot_checked?: boolean;
+  /** Companies like yours that raised lately, and every investor in those rounds. */
+  sector_map?: SectorMapRow[];
 }
 export interface RunSummary { id: string; criteria: Criteria; charged: number; created_at: string; names: string[] }
 export interface Preview {
@@ -73,6 +92,10 @@ export interface Preview {
   free?: number;
   well_known_left_out?: string[];
   warnings?: string[];
+  /** Companies like yours that raised lately (no investor names before the list). */
+  sector_map?: SectorMapRow[];
+  /** Investors who backed companies like yours. */
+  backers?: number;
 }
 export interface Drafts { subject: string; email: string; intro_ask: string | null; linkedin: string }
 export interface Prep { questions: string[]; angle: string; avoid: string; gaps: string[]; warnings: string[] }
@@ -188,14 +211,27 @@ export function raiseFromProfile(target_raise_usd: unknown, funding_target: unkn
 }
 
 // ── Export ────────────────────────────────────────────────────────────────
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Apr 2025" from "2025-04-21". */
+export const monthYearOf = (d: string | null | undefined) => {
+  const m = /^(\d{4})-(\d{2})/.exec(d ?? "");
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : null;
+};
+/** "Lori Systems (Kenya, Apr 2025, led the round)". */
+export function peerText(p: Pick<Peer, "name" | "country" | "date" | "lead">): string {
+  const bits = [p.country ? countryName(p.country) : null, monthYearOf(p.date), p.lead ? "led the round" : null].filter(Boolean);
+  return bits.length ? `${p.name} (${bits.join(", ")})` : p.name;
+}
+
 const cell = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function resultsCsv(rs: AgentResult[]): string {
-  const head = ["Investor", "Type", "Fit", "Why they fit", "What they say", "In their own words", "Ticket", "Website", "Apply", "Email first", "Why them", "Not in a chatbot's answer", "Key people", "Contacts (email)", "Public emails", "Relevant portfolio", "Portfolio founders"];
+  const head = ["Investor", "Type", "Fit", "Why they fit", "What they say", "In their own words", "Ticket", "Website", "Apply", "Email first", "Why them", "Not in a chatbot's answer", "Companies like yours they backed", "Key people", "Contacts (email)", "Public emails", "Relevant portfolio", "Portfolio founders"];
   const rows = rs.map((r) => [
     r.name, r.type, `${r.strength}${r.free ? " (free)" : ""}`, (r.evidence ?? r.reasons).join("; "), (r.stated ?? []).join("; "),
     (r.facts?.quotes ?? []).map((q) => `"${q.text}"`).join(" "), r.ticket ?? "", r.website ?? "", r.application_url ?? r.facts?.apply_url ?? "",
     r.who ? `${r.who.name}${r.who.title ? ` (${r.who.title})` : ""}${r.who.email ? ` <${r.who.email}>` : ""}` : "", r.who?.why ?? "",
     r.chatbot === false ? "yes" : r.chatbot === true ? "no" : "",
+    (r.peers ?? []).map((p) => `${peerText(p)}${p.near ? " [nearby sector]" : ""}`).join("; "),
     r.people.map((p) => `${p.name}${p.role ? ` (${p.role})` : ""}${p.linkedin ? ` ${p.linkedin}` : ""}`).join("; "),
     r.contacts.map((c) => `${c.name}${c.title ? ` (${c.title})` : ""}${c.email ? ` <${c.email}>` : ""}`).join("; "),
     (r.facts?.emails ?? []).join("; "),

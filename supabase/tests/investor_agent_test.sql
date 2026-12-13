@@ -40,11 +40,11 @@ INSERT INTO public.intro_requests (investor_user_id, founder_user_id, note) VALU
 
 -- Candidates: "PayKe" and "PayKe Ltd" are one company
 SELECT pg_temp.check((SELECT port_total = 2 AND port_sector = 1 FROM public.investor_agent_candidates(
-  '{%fintech%}', '{}', '{%seed%}', 'KE', '{KE}', '{KE,NG}', '{vc}', '{}')
+  '{%fintech%}', '{}', '{%seed%}', 'KE', '{KE}', '{KE,NG}', '{vc}', '{}', '\y(?:fintech|payment)', '', '\y(?:kenya)', '\y(?:africa|kenya)', '2023-01-01')
   WHERE id = '00000000-0000-0000-0000-00000000aa01'), 'candidates count a company listed twice once');
 UPDATE public.investors SET open_to_pitches = false WHERE id = '00000000-0000-0000-0000-00000000aa01';
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.investor_agent_candidates(
-  '{%fintech%}', '{}', '{%seed%}', 'KE', '{KE}', '{KE,NG}', '{vc}', '{}') WHERE id = '00000000-0000-0000-0000-00000000aa01'), 'a fund closed to pitches is never suggested');
+  '{%fintech%}', '{}', '{%seed%}', 'KE', '{KE}', '{KE,NG}', '{vc}', '{}', '\y(?:fintech|payment)', '', '\y(?:kenya)', '\y(?:africa|kenya)', '2023-01-01') WHERE id = '00000000-0000-0000-0000-00000000aa01'), 'a fund closed to pitches is never suggested');
 
 -- Market Signals counts every opted-in founder, whatever their readiness
 INSERT INTO public.founder_profiles (user_id, full_name, sector, stage, visible_to_investors) VALUES
@@ -58,7 +58,9 @@ SELECT pg_temp.refused($$INSERT INTO public.investor_agent_notes (user_id, inves
 SELECT pg_temp.refused($$UPDATE public.investor_agent_notes SET status = 'meeting' RETURNING id$$, 'the browser cannot change an outcome');
 SELECT pg_temp.check((SELECT count(*) = 1 FROM public.intro_requests), 'a founder sees intro requests sent to them');
 SELECT pg_temp.refused($$UPDATE public.intro_requests SET status = 'accepted' RETURNING id$$, 'the browser cannot accept a request directly');
-SELECT pg_temp.refused($$SELECT * FROM public.investor_agent_candidates('{}', '{}', '{}', '', '{}', '{}', '{vc}', '{}')$$, 'the browser cannot call the candidate search');
+SELECT pg_temp.refused($$SELECT * FROM public.investor_agent_candidates('{}', '{}', '{}', '', '{}', '{}', '{vc}', '{}', '', '', '', '', NULL)$$, 'the browser cannot call the candidate search');
+SELECT pg_temp.refused($$SELECT * FROM public.investor_sector_map('x', '', '', '', '{}', '{}', '', '2020-01-01')$$, 'the browser cannot call the sector map');
+SELECT pg_temp.refused($$SELECT * FROM public.investor_company_pairs()$$, 'the browser cannot list investor-company pairs');
 SELECT pg_temp.refused($$SELECT * FROM public.investor_data_queue(5)$$, 'the browser cannot read the data-drive queue');
 SELECT pg_temp.check((SELECT founders >= 1 FROM public.investor_ready_founders() WHERE sector = 'Fintech' AND stage = 'mvp'), 'opted-in founders are counted without a readiness bar');
 

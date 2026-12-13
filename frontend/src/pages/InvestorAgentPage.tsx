@@ -33,6 +33,7 @@ import {
   AgentError, type AgentNote, type AgentResult, type AgentRun, COUNTRIES, countryName, type Criteria, type Drafts, fmtKes, fmtUsd, investorAgent,
   type InvestorKind, KINDS, linkedinSearch, type Outcome, OUTCOMES, parseMoney, type Prep, type Preview, raiseFromProfile, resultsCsv,
   type Level, LEVEL_LABEL, type RunSummary, SECTORS, STAGES, type TeamPerson, toCountry, toStage, type WhoToEmail,
+  monthYearOf, type Peer, peerText, type SectorMapRow, YEARS,
 } from "@/lib/investor-agent";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GAvatar } from "@/components/g/GAvatar";
@@ -120,7 +121,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const rate = useKesPerUsd();
-  const [cr, setCr] = useState<Criteria>({ sector: "", stage: "seed", country: "", raise_usd: null, kinds: [], count: 5, include_known: false });
+  const [cr, setCr] = useState<Criteria>({ sector: "", stage: "seed", country: "", raise_usd: null, kinds: [], count: 5, include_known: false, years: 3 });
   const [raiseText, setRaiseText] = useState("");
   const [currency, setCurrency] = useState<"KES" | "USD">("USD");
   const [fromProfile, setFromProfile] = useState(false);
@@ -277,6 +278,16 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
               </button>
             ))}
           </div>
+          <span className="text-sm font-medium block pt-2">Recent deals means the last</span>
+          <div className="flex gap-2" role="group" aria-label="How far back a deal counts as recent">
+            {YEARS.map((y) => (
+              <button key={y} type="button" onClick={() => setCr({ ...cr, years: y })} data-testid={`agent-years-${y}`}
+                className={cn("rounded-lg border px-4 min-h-[44px] text-sm font-medium transition", (cr.years ?? 3) === y ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
+                {y} years
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground">Investors in companies like yours that raised in this time come first.</span>
         </div>
         <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer" data-testid="agent-less-obvious">
           <Switch checked={!cr.include_known} onCheckedChange={(on) => setCr({ ...cr, include_known: !on })} aria-label="Less obvious first" className="mt-0.5" />
@@ -300,6 +311,7 @@ function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
             : preview ? (preview.total
               ? <>
                   <p><b>{preview.strong + preview.good}</b> strong or good fits (<b>{preview.strong}</b> strong), backed by what they've funded{preview.possible ? <>, plus {preview.possible} worth a try</> : null}.</p>
+                  <MapTeaser preview={preview} cr={cr} />
                   {!!preview.well_known_left_out?.length && (
                     <p className="text-xs text-muted-foreground">Moved down: {preview.well_known_left_out.join(", ")} — most founders already pitch them.{" "}
                       <button type="button" className="underline text-primary min-h-[32px]" onClick={() => setCr({ ...cr, include_known: true })}>Include them</button></p>
@@ -408,7 +420,7 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
       <Card className="p-4 text-sm space-y-1">
         <p>Your <b>{paid.length}</b> best-fit investor{paid.length === 1 ? "" : "s"} for <b>{cr.sector}</b> · {STAGES.find((s) => s.value === cr.stage)?.label} · {countryName(cr.country)}
           {cr.raise_usd ? <> · raising {fmtUsd(cr.raise_usd)}</> : null}{free.length ? <>, plus {free.length} worth a try (free)</> : null}.</p>
-        <p className="text-muted-foreground">Ranked by what they've actually funded{cr.include_known ? "" : ", less obvious names first"}. Start with the founders they backed — a warm intro beats a cold email.</p>
+        <p className="text-muted-foreground">Ranked by what they've actually funded: investors in companies like yours come first{cr.include_known ? "" : ", less obvious names first"}. Start with the founders they backed — a warm intro beats a cold email.</p>
         {run.results.some((r) => r.chatbot != null) && (
           <p className="text-muted-foreground" data-testid="agent-chatbot-summary">
             <b className="text-foreground">{run.results.filter((r) => r.chatbot === false).length} of {run.results.filter((r) => r.chatbot != null).length}</b> weren't named
@@ -416,7 +428,13 @@ function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () => void;
           </p>
         )}
       </Card>
-      {paid.map((r, i) => <InvestorCard key={r.id} r={r} n={i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
+      {!!run.sector_map?.length && <SectorMap rows={run.sector_map} cr={cr} />}
+      {paid.map((r, i) => (
+        <div key={r.id} className="space-y-4">
+          {groupTitle(r, paid[i - 1], cr) && <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground pt-2" data-testid="agent-group">{groupTitle(r, paid[i - 1], cr)}</h2>}
+          <InvestorCard r={r} n={i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />
+        </div>
+      ))}
       {free.length > 0 && <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground pt-2">Worth a try — free</h2>}
       {free.map((r, i) => <InvestorCard key={r.id} r={r} n={paid.length + i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
       <RaisingLikeYouTeaser sector={cr.sector} country={cr.country} />
@@ -448,7 +466,10 @@ function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
   const founderOf = useMemo(() => new Map(r.founders.map((f) => [f.company, f.people])), [r.founders]);
   const s = STRENGTH[r.strength];
   const d = r.depth;
-  const evidence = r.evidence ?? r.reasons;
+  const peers = (r.peers ?? []).filter((p) => !p.near);
+  const nearby = (r.peers ?? []).filter((p) => p.near);
+  // The "Backed N … like yours: …" line is shown as its own block below, with links.
+  const evidence = (r.evidence ?? r.reasons).filter((x) => !(peers.length && / like yours: /.test(x)) && !(nearby.length && /^Backs sectors next to yours/.test(x)));
   const quotes = r.facts?.quotes ?? [];
   const publicEmails = (r.facts?.emails ?? []).filter((e) => !r.contacts.some((c) => (c.email ?? "").toLowerCase() === e));
   const apply = r.application_url ?? r.facts?.apply_url ?? null;
@@ -480,6 +501,8 @@ function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
           <div className="flex flex-wrap gap-1.5">
             {d?.confirmed && <Badge variant="secondary" className="text-xs gap-1"><BadgeCheck className="h-3.5 w-3.5" /> Confirmed by the fund</Badge>}
             {d?.specialist && <Badge variant="secondary" className="text-xs">Sector specialist</Badge>}
+            {(r.tier === 1 || r.tier === 2) && <Badge variant="secondary" className="text-xs gap-1 bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100" data-testid="agent-backer">
+              <Building2 className="h-3.5 w-3.5" /> Backed companies like yours</Badge>}
             {d && !d.well_known && d.founders_here === 0 && <Badge variant="secondary" className="text-xs">Less obvious pick</Badge>}
             {d?.well_known && <Badge variant="outline" className="text-xs">Well-known — expect a queue</Badge>}
             {r.chatbot === false && (
@@ -501,13 +524,18 @@ function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
         </div>
       </div>
 
+      {(peers.length > 0 || (nearby.length > 0 && r.tier === 3)) && (
+        <PeerBlock peers={peers.length ? peers : nearby} near={!peers.length} />
+      )}
+
       <div>
         <h3 className="text-sm font-semibold mb-1">Why they fit you</h3>
         {evidence.length ? (
           <ul className="space-y-1">
             {evidence.map((x) => <li key={x} className="text-sm flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />{x}</li>)}
           </ul>
-        ) : <p className="text-sm text-muted-foreground">No deals or portfolio on record yet — this one is based on what their profile says.</p>}
+        ) : peers.length || nearby.length ? null
+          : <p className="text-sm text-muted-foreground">No deals or portfolio on record yet — this one is based on what their profile says.</p>}
         {!!r.stated?.length && <p className="text-xs text-muted-foreground mt-1.5">Their profile also says: {r.stated.map((x) => x.replace(/^Says it /, "")).join(" · ")}</p>}
       </div>
 
@@ -792,5 +820,94 @@ function PersonRow({ p, org, indent }: { p: AgentResult["people"][number]; org: 
       </a>
       <a href={p.source} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline" title="Where we found this name">({host(p.source)})</a>
     </div>
+  );
+}
+
+// ── Companies like yours ───────────────────────────────────────────────────
+function groupTitle(r: AgentResult, prev: AgentResult | undefined, cr: Criteria): string | null {
+  const g = (x: AgentResult) => x.tier == null ? 0 : x.tier <= 2 ? 1 : x.tier === 3 ? 3 : 4;
+  if (prev && g(prev) === g(r)) return null;
+  if (g(r) === 1) return `Backed ${cr.sector} companies like yours`;
+  if (g(r) === 3) return "Backed sectors next to yours";
+  if (g(r) === 4) return `Say they invest in ${cr.sector}`;
+  return null;
+}
+
+function PeerBlock({ peers, near }: { peers: Peer[]; near: boolean }) {
+  return (
+    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30 p-3 space-y-1.5" data-testid="agent-peers">
+      <h3 className="text-sm font-semibold flex items-center gap-1.5"><Building2 className="h-4 w-4" /> {near ? "Companies they backed in sectors next to yours" : "Companies like yours they backed"}</h3>
+      <ul className="space-y-1">
+        {peers.slice(0, 5).map((p) => (
+          <li key={p.name} className="text-sm flex flex-wrap items-baseline gap-x-2">
+            <span>{peerText(p)}</span>
+            {p.source && <a href={p.source} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline min-h-[24px]">{p.date ? "the round" : "their portfolio"} ({host(p.source)})</a>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Free, before the list: the companies like yours that raised lately (names of investors come with the list). */
+function MapTeaser({ preview, cr }: { preview: Preview; cr: Criteria }) {
+  const same = (preview.sector_map ?? []).filter((m) => !m.near);
+  const backers = preview.backers ?? 0;
+  if (!same.length && !backers) return null;
+  const years = cr.years ?? 3;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="agent-map-teaser">
+      {same.length > 0 && <>{same.length} {cr.sector} compan{same.length === 1 ? "y" : "ies"} like yours raised in the last {years} years ({same.slice(0, 4).map((m) => m.company).join(", ")}{same.length > 4 ? "…" : ""}). </>}
+      {backers > 0 && <><b className="text-foreground">{backers}</b> investor{backers === 1 ? " has" : "s have"} backed companies like yours — they come first in your list.</>}
+    </p>
+  );
+}
+
+function SectorMap({ rows, cr }: { rows: SectorMapRow[]; cr: Criteria }) {
+  const [all, setAll] = useState(false);
+  const same = rows.filter((m) => !m.near);
+  const near = rows.filter((m) => m.near);
+  const years = cr.years ?? 3;
+  const where = cr.country ? countryName(cr.country) : "Africa";
+  const Row = ({ m }: { m: SectorMapRow }) => (
+    <li className="py-2 border-t first:border-t-0 space-y-1">
+      <div className="text-sm flex flex-wrap items-baseline gap-x-2">
+        <b>{m.company}</b>
+        <span className="text-muted-foreground">{[m.country ? countryName(m.country) : null, m.round, m.amount, monthYearOf(m.date)].filter(Boolean).join(" · ")}</span>
+        {m.source && <a href={m.source} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline">source</a>}
+      </div>
+      {m.investors.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {m.investors.map((i) => (
+            <span key={i.id} className={cn("rounded-full border px-2 py-0.5 text-xs", i.in_list ? "border-primary bg-primary/10 font-medium" : "bg-background")}>
+              {i.name}{i.lead ? " · led" : ""}
+            </span>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+  const shownSame = all ? same : same.slice(0, 5);
+  return (
+    <Card className="p-4 space-y-2" data-testid="agent-sector-map">
+      <h2 className="font-semibold flex items-center gap-1.5"><TrendingUp className="h-4 w-4" /> Who backs {cr.sector} now</h2>
+      <p className="text-sm text-muted-foreground">
+        Companies like yours that raised in the last {years} years{cr.country ? `, ${where} first` : ""}, and every investor in those rounds.
+        Highlighted names are in your lists. These investors have already said yes to {cr.sector} — that's why they come first.
+      </p>
+      {same.length ? <ul>{shownSame.map((m) => <Row key={m.company} m={m} />)}</ul>
+        : <p className="text-sm">We have no {cr.sector} rounds in {where} from the last {years} years yet. Try 5 years, or "anywhere in Africa".</p>}
+      {all && near.length > 0 && (
+        <>
+          <h3 className="text-sm font-semibold pt-2">Sectors next to yours</h3>
+          <ul>{near.map((m) => <Row key={m.company} m={m} />)}</ul>
+        </>
+      )}
+      {(same.length > 5 || near.length > 0) && (
+        <Button variant="ghost" size="sm" className="min-h-[40px] -ml-2" onClick={() => setAll(!all)} data-testid="agent-map-more">
+          {all ? "Show less" : `Show all${near.length ? ` (and ${near.length} in sectors next to yours)` : ""}`}
+        </Button>
+      )}
+    </Card>
   );
 }

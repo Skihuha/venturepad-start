@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtKes, parseMoney, parseUsd, raiseFromProfile, resultsCsv, toCountry, toStage, type AgentResult } from "@/lib/investor-agent";
+import { fmtKes, monthYearOf, parseMoney, parseUsd, peerText, raiseFromProfile, resultsCsv, toCountry, toStage, type AgentResult } from "@/lib/investor-agent";
 
 describe("investor agent helpers", () => {
   it("reads raise amounts", () => {
@@ -47,5 +47,23 @@ describe("investor agent helpers", () => {
     expect(withWho).toContain("Amina K (Associate)");
     expect(withWho).toContain("Associate · reads decks");
     expect(withWho.split("\n")[1]).toContain(",yes,");
+  });
+});
+
+describe("companies like yours", () => {
+  it("writes peers like a person would", () => {
+    expect(monthYearOf("2025-04-21")).toBe("Apr 2025");
+    expect(monthYearOf(null)).toBeNull();
+    expect(peerText({ name: "Lori Systems", country: "KE", date: "2025-04-21", lead: true })).toBe("Lori Systems (Kenya, Apr 2025, led the round)");
+    expect(peerText({ name: "Sendy", country: null, date: null, lead: false })).toBe("Sendy");
+  });
+  it("puts them in the spreadsheet", () => {
+    const r = { name: "FP Capital", type: "vc", strength: "strong", reasons: [], ticket: null, website: null, application_url: null,
+      people: [], contacts: [], portfolio: [], founders: [],
+      peers: [{ name: "Lori Systems", country: "KE", date: "2025-04-21", lead: false, source: null, near: false },
+        { name: "Boda Co", country: "KE", date: null, lead: false, source: null, near: true }] } as unknown as AgentResult;
+    const csv = resultsCsv([r]);
+    expect(csv.split("\n")[0]).toContain("Companies like yours they backed");
+    expect(csv).toContain("Lori Systems (Kenya, Apr 2025); Boda Co (Kenya) [nearby sector]");
   });
 });

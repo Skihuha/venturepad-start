@@ -116,12 +116,12 @@ export function inNames(name: string, names: string[]): boolean {
 }
 
 /** Marks what the chatbot would have named and, unless asked for, moves those down. */
-export function applyChatbot<T extends { id: string; score: number }>(ranked: T[], nameOf: Map<string, string>, chatbot: string[] | null, includeKnown: boolean): (T & { chatbot?: boolean })[] {
+export function applyChatbot<T extends { id: string; score: number; tier?: number }>(ranked: T[], nameOf: Map<string, string>, chatbot: string[] | null, includeKnown: boolean): (T & { chatbot?: boolean })[] {
   if (!chatbot?.length) return ranked;
   return ranked.map((r) => {
     const hit = inNames(nameOf.get(r.id) ?? "", chatbot);
     return { ...r, chatbot: hit, score: hit && !includeKnown ? Math.max(0, r.score - 10) : r.score };
-  }).sort((a, b) => b.score - a.score);
+  }).sort((a, b) => (a.tier ?? 4) - (b.tier ?? 4) || b.score - a.score);   // backers of companies like yours stay first
 }
 
 // ── Reading funding news ─────────────────────────────────────────────────────
@@ -167,7 +167,11 @@ Rules: "deal" = a startup raised money; "fund" = an investor announced a new fun
 Copy names exactly as written. List every investor named, not only the lead. People: only staff of investors, never the startup's founders.
 Never guess: leave out anything the article doesn't say. Convert other currencies to US dollars only if the article gives the dollar amount; else null.`;
 
-const JUNK_INVESTOR = /^(?:(?:undisclosed|unnamed|existing|other|several|various|local|international)\b.*|angel investors?|angels|investors?|strategic investors?|family offices?|high net worth|individuals?|the (company|startup|founders?)|its founders?|government|n\/a|none)$/i;
+// "Existing investors", "unnamed angel investor", "local angels": not a firm. "International Finance
+// Corporation" or "Local Globe" are firms, so the prefix words need an investor word after them.
+const JUNK_INVESTOR = /^(?:(?:undisclosed|unnamed|existing|other|several|various|local|international|strategic|individual|private|anonymous)(?:\s+(?:angel|venture|equity|institutional|individual|private|new|existing))*\s+(?:investors?|angels?|backers?|shareholders?|vcs?)|undisclosed|angel investors?|angels|investors?|family offices?|high net worth( individuals?)?|individuals?|the (?:company|startup|founders?)|its founders?|government|n\/a|none)$/i;
+/** A placeholder ("existing investors"), not a firm. */
+export const isJunkInvestor = (name: string) => JUNK_INVESTOR.test(name.replace(/\s+/g, " ").trim());
 const s = (x: unknown, max = 200) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const lower = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const flat = (x: string) => lower(x).replace(/[^a-z0-9]+/g, " ").trim();

@@ -33,9 +33,10 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import {
   AFRICA, AGNOSTIC, type AgentStage, type Candidate, COUNTRY_LABEL, type Criteria, dedupeByName, type FounderContext, fitWarnings,
   type InvestorKind, isPaid, type Person, rank, regionOf, type Scored, sectorTerms, type SiteFacts, stageTerms, typesFor,
+  AFRICA_RE, countryRe, type Peer, peerTerms, pgRe,
 } from "../_shared/investor-match.ts";
 import {
-  applyChatbot, baselineKey, baselinePrompt, parseNames, type TeamPerson, whoToEmail, type WhoToEmail,
+  applyChatbot, baselineKey, baselinePrompt, isJunkInvestor, parseNames, type TeamPerson, whoToEmail, type WhoToEmail,
 } from "../_shared/investor-edge.ts";
 import {
   cleanDrafts, cleanPrep, draftPrompt, type FounderFacts, introVia, type InvestorFacts, OUTCOME_STAGE, OUTCOMES, prepPrompt, topCoinvestors,
@@ -116,24 +117,36 @@ function readCriteria(raw: unknown): Criteria {
   return {
     sector, stage, country, raise_usd: Number.isFinite(raise) && raise > 0 ? Math.min(raise, 1e9) : null, kinds,
     count: Number(r.count) === 10 ? 10 : 5, include_known: r.include_known === true,
+    years: [2, 3, 5].includes(Number(r.years)) ? Number(r.years) : 3,
   };
 }
 
 const like = (terms: string[]) => [...new Set(terms.map((t) => `%${t.toLowerCase().trim()}%`))];
 const num = (x: unknown) => (x == null ? null : Number(x));
 
+/** What the database needs to place companies for this search (sector, nearby sectors, country, since when). */
+function placeArgs(cr: Criteria) {
+  const t = peerTerms(cr.sector);
+  const since = new Date(Date.now() - (cr.years ?? 3) * 365.25 * 86400_000).toISOString().slice(0, 10);
+  return {
+    _core: pgRe(t.core), _near: t.near ? pgRe(t.near) : "", _country: cr.country, _country_re: cr.country ? pgRe(countryRe(cr.country)) : "",
+    _geo: cr.country ? [cr.country, ...regionOf(cr.country), "AFRICA"] : ["AFRICA"], _africa: AFRICA, _africa_re: pgRe(AFRICA_RE), _since: since,
+  };
+}
+
 async function candidates(admin: SupabaseClient, cr: Criteria, exclude: string[], uid: string): Promise<Candidate[]> {
-  const geo = cr.country ? [cr.country, ...regionOf(cr.country), "AFRICA"] : ["AFRICA"];
+  const place = placeArgs(cr);
   const [{ data, error }, popular] = await Promise.all([
     admin.rpc("investor_agent_candidates", {
-      _sector: like(sectorTerms(cr.sector)), _agnostic: like(AGNOSTIC), _stage: like(stageTerms(cr.stage)), _country: cr.country,
-      _geo: geo, _africa: AFRICA, _types: typesFor(cr.kinds), _exclude: exclude,
+      _sector: like(sectorTerms(cr.sector)), _agnostic: like(AGNOSTIC), _stage: like(stageTerms(cr.stage)),
+      _types: typesFor(cr.kinds), _exclude: exclude, ...place,
     }),
     recentlyGiven(admin, uid),
   ]);
   if (error) throw new Error(`candidates: ${error.message}`);
-  return (data ?? []).map((c: Candidate) => ({
-    ...c, ticket_min_usd: num(c.ticket_min_usd), ticket_max_usd: num(c.ticket_max_usd), avg_round_usd: num(c.avg_round_usd),
+  // "Strategic investors" and the like are placeholders from old deal records, not firms.
+  return (data ?? []).filter((c: Candidate) => !isJunkInvestor(c.name)).map((c: Candidate) => ({
+    ...c, peers: Array.isArray(c.peers) ? c.peers as Peer[] : [], ticket_min_usd: num(c.ticket_min_usd), ticket_max_usd: num(c.ticket_max_usd), avg_round_usd: num(c.avg_round_usd),
     delivered_recent: popular.get(c.id) ?? 0,
   }));
 }
@@ -150,6 +163,30 @@ async function recentlyGiven(admin: SupabaseClient, uid: string): Promise<Map<st
     }
   }
   return new Map([...users].map(([k, v]) => [k, v.size]));
+}
+
+// ── The founder's sector: who raised lately, and who backed them ──────────
+interface MapRow {
+  company: string; country: string | null; near: boolean; local: boolean; date: string | null; round: string | null;
+  amount: string | null; source: string | null;
+  /** Every investor in those rounds; in_list = in this founder's results. Empty in the free preview. */
+  investors: { id: string; name: string; lead: boolean; in_list?: boolean }[];
+  investor_count: number;
+}
+async function sectorMap(admin: SupabaseClient, cr: Criteria, listed: Set<string> | null): Promise<MapRow[]> {
+  const { data, error } = await admin.rpc("investor_sector_map", placeArgs(cr));
+  if (error) { console.warn("investor-agent sector map", error.message); return []; }
+  // deno-lint-ignore no-explicit-any
+  return ((data ?? []) as any[]).map((r) => ({
+    company: r.company, country: r.country, near: !!r.near, local: !!r.local, date: r.last_round, round: r.round,
+    amount: usd(r.amount_usd == null ? null : Number(r.amount_usd)), source: r.source,
+    investors: listed
+      ? ((r.investors ?? []) as { id: string; name: string; lead: boolean }[]).filter((i) => !isJunkInvestor(i.name))
+        .map((i) => ({ ...i, in_list: listed.has(i.id) }))
+        .sort((a, b) => Number(b.in_list) - Number(a.in_list) || Number(b.lead) - Number(a.lead) || a.name.localeCompare(b.name))
+      : [],
+    investor_count: ((r.investors ?? []) as { name: string }[]).filter((i) => !isJunkInvestor(i.name)).length,
+  }));
 }
 
 async function delivered(admin: SupabaseClient, uid: string): Promise<string[]> {
@@ -216,7 +253,7 @@ async function chatbotNames(admin: SupabaseClient, uid: string, cr: Criteria): P
 // deno-lint-ignore no-explicit-any
 async function preview(admin: SupabaseClient, uid: string, b: any) {
   const cr = readCriteria(b.criteria);
-  const [seen, me] = await Promise.all([delivered(admin, uid), founderOf(admin, uid)]);
+  const [seen, me, map] = await Promise.all([delivered(admin, uid), founderOf(admin, uid), sectorMap(admin, cr, null)]);
   const cands = await candidates(admin, cr, seen, uid);
   const ranked = rank(cands, cr);
   const by = (s: string) => ranked.filter((x) => x.strength === s).length;
@@ -230,6 +267,8 @@ async function preview(admin: SupabaseClient, uid: string, b: any) {
     total: ranked.length, strong: by("strong"), good: by("good"), possible: by("possible"), paid: Math.min(paid.length, cr.count),
     free: Math.min(FREE_EXTRAS, ranked.length - paid.length), already_given: seen.length,
     well_known_left_out: pushed.filter(Boolean).slice(0, 4), warnings: fitWarnings(cr, me.ctx),
+    // Free: the companies like yours that raised lately (investor names come with the list).
+    sector_map: map, backers: ranked.filter((x) => x.tier === 1 || x.tier === 2).length,
   };
 }
 
@@ -275,7 +314,7 @@ async function find(admin: SupabaseClient, uid: string, b: any) {
   return {
     id: run.id, created_at: run.created_at, criteria: cr, results: await withEnrichment(admin, results, cr),
     asked: cr.count, delivered: paid.length, free: extras.length, short: paid.length < best.length,
-    chatbot_checked: !!chatbot,
+    chatbot_checked: !!chatbot, sector_map: await sectorMap(admin, cr, new Set([...ids, ...seen])),
   };
 }
 
@@ -287,7 +326,9 @@ interface Depth {
 interface Result {
   id: string; slug: string; name: string; type: string; website: string | null; application_url: string | null;
   hq: string | null; countries: string[]; sectors: string[]; stages: string[]; ticket: string | null;
-  score: number; strength: string; reasons: string[]; evidence: string[]; stated: string[]; free?: boolean; depth: Depth;
+  score: number; strength: string; reasons: string[];
+  /** 1 backed companies like yours lately, 2 backed them before, 3 nearby sectors, 4 only says so. */
+  tier?: number; peers?: Peer[]; evidence: string[]; stated: string[]; free?: boolean; depth: Depth;
   portfolio: { id: string; name: string; website: string | null; country: string | null; sectors: string[]; relevant: boolean }[];
   deals: { company: string; stage: string | null; amount: string | null; date: string | null; source: string | null }[];
   contacts: { name: string; title: string | null; email: string | null; source: string | null }[];
@@ -344,7 +385,7 @@ async function buildResults(admin: SupabaseClient, scored: Scored[], cr: Criteri
       id: s.id, slug: i.slug, name: i.name, type: i.investor_type, website: i.website, application_url: i.application_url,
       hq: i.hq_country ? COUNTRY_LABEL[i.hq_country] ?? i.hq_country : null, countries: (i.countries_focus ?? []).slice(0, 8),
       sectors: (i.sectors_focus ?? []).slice(0, 8), stages: (i.stages_focus ?? []).slice(0, 5), ticket,
-      score: s.score, strength: s.strength, reasons: s.reasons, evidence: s.evidence, stated: s.stated, free: free.has(s.id) || undefined,
+      score: s.score, strength: s.strength, tier: s.tier, peers: s.peers, reasons: s.reasons, evidence: s.evidence, stated: s.stated, free: free.has(s.id) || undefined,
       depth: {
         portfolio_total: c?.port_total ?? 0, sector_count: c?.port_sector ?? 0, africa_count: c?.port_africa ?? 0,
         deals_total: c?.deals_total ?? 0, leads: c?.leads ?? 0, typical_round: usd(c?.avg_round_usd ?? null), last_deal: c?.last_deal ?? null,
@@ -572,7 +613,12 @@ async function getRun(admin: SupabaseClient, uid: string, id: string) {
   if (!UUID.test(id)) throw new HttpError(404, "We couldn't find that list.");
   const { data: run } = await admin.from("investor_agent_runs").select("id, user_id, criteria, results, charged, created_at").eq("id", id).maybeSingle();
   if (!run || run.user_id !== uid) throw new HttpError(404, "We couldn't find that list.");
-  return { id: run.id, criteria: run.criteria, created_at: run.created_at, delivered: run.charged, results: await withEnrichment(admin, run.results as Result[], run.criteria as Criteria) };
+  const cr = run.criteria as Criteria;
+  const [results, map] = await Promise.all([
+    withEnrichment(admin, run.results as Result[], cr),
+    cr?.sector ? sectorMap(admin, cr, new Set(await delivered(admin, uid))) : Promise.resolve([]),
+  ]);
+  return { id: run.id, criteria: run.criteria, created_at: run.created_at, delivered: run.charged, results, sector_map: map };
 }
 
 // ── Data drive: fill directory gaps from investors' own sites ──────────────

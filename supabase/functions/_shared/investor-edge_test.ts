@@ -1,3 +1,4 @@
+import { isJunkInvestor } from "./investor-edge.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   applyChatbot, baselineKey, cleanDeal, FUNDING_RE, inNames, isAfricaText, parseNames, parseRss, personLevel, type TeamPerson, whoToEmail,
@@ -114,4 +115,14 @@ Deno.test("deal reading: invented quote dropped, future date replaced, no invest
   assertEquals(cleanDeal({ kind: "deal", company: { name: "PayCo" }, investors: [{ name: "Sequoia" }] }, ARTICLE, null), null);
   assertEquals(cleanDeal({ kind: "none" }, ARTICLE, null), null);
   assertEquals(cleanDeal({ kind: "fund", new_fund: { firm: "Nobody Capital" } }, ARTICLE, null), null);
+});
+
+Deno.test("chatbot check never lifts a claim-only fund over a backer of companies like yours", () => {
+  const out = applyChatbot([{ id: "a", score: 40, tier: 1 }, { id: "b", score: 80, tier: 4 }], new Map([["a", "Delta40"], ["b", "Big Fund"]]), ["Delta40"], false);
+  assertEquals(out.map((x) => x.id), ["a", "b"]);
+});
+
+Deno.test("placeholders are not firms; real firms with those words are", () => {
+  for (const j of ["Existing investors", "existing investors", "Unnamed angel investor", "Strategic investors", "angel investors", "Undisclosed", "other angel investors", "Local investors"]) assert(isJunkInvestor(j), j);
+  for (const f of ["International Finance Corporation", "Local Globe", "LocalGlobe", "Strategic Capital Partners Fund", "Other Ventures"]) assert(!isJunkInvestor(f), f);
 });
