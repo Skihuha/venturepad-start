@@ -149,6 +149,22 @@ SELECT pg_temp.refused($$SELECT public.billing_take(auth.uid(), 'investor')$$, '
 SELECT pg_temp.refused($$INSERT INTO public.user_roles (user_id, role) VALUES (auth.uid(), 'admin')$$, 'founder cannot make self admin');
 SELECT pg_temp.refused($$SELECT public.admin_set_user_role(auth.uid(), 'admin')$$, 'founder cannot call admin_set_user_role');
 
+-- ── Investor contacts in listings are not readable from the browser ─────────
+RESET ROLE;
+INSERT INTO public.investor_listings (name, organization, contact_name, contact_email, status, ai_verified)
+VALUES ('Test Partner', 'Test Fund', 'Test Person', 'partner@fund.test', 'open', true);
+SET LOCAL ROLE anon;
+SELECT pg_temp.act_as(NULL);
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.investor_listings), 'visitors cannot read investor listings');
+SELECT pg_temp.refused($$SELECT * FROM public.simulation_personas(5)$$, 'visitors cannot call simulation_personas');
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.investor_listings), 'founders cannot read investor listings (contact emails)');
+SELECT pg_temp.check((SELECT count(*) >= 1 FROM public.simulation_personas(5) WHERE organization = 'Test Fund'), 'founders get simulator personas');
+SELECT pg_temp.check(NOT EXISTS (SELECT 1 FROM public.simulation_personas(5) p
+  WHERE to_jsonb(p) ?| array['contact_email', 'linkedin_url', 'phone']), 'simulation_personas returns no contact details');
+
 RESET ROLE;
 ROLLBACK;
 \echo 'All database rule tests passed'

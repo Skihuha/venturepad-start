@@ -107,13 +107,10 @@ export const PERSONA_STAGE_ALIASES: Record<string, string[]> = {
 };
 export async function simulationPersonas({ url }: Ctx) {
   const stage = url.searchParams.get("stage");
-  const { data, error } = await supabase
-    .from("investor_listings")
-    .select("id, name, organization, contact_name, description, amount_display, sector_focus_json, geography_focus, stage_focus, portfolio_companies, ai_verified, created_at")
-    .eq("status", "open")
-    .order("ai_verified", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .limit(50);
+  // The listings table itself is admin-only (it holds contact emails).
+  const { data, error } = await supabase.rpc("simulation_personas" as never, { _limit: 50 } as never) as {
+    data: Record<string, unknown>[] | null; error: unknown;
+  };
   if (error || !data?.length) {
     // database unreachable: the built-in personas keep the simulator usable
     if (stage && stage !== "all") {
