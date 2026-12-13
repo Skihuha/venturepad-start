@@ -33,15 +33,18 @@ export interface DocPage { page_no: number; text: string }
 export interface ReadableDoc { id: string; title: string; version: number; kind: string; pages: DocPage[] }
 
 /** The files to read, best first: decks, plans and money files that have text. */
-export function pickDocsToRead(docs: VaultDoc[], already: Set<string>, max = 3): Array<{ doc: VaultDoc; kind: string }> {
+export function pickDocsToRead(docs: VaultDoc[], already: Set<string>, max = 3, hasText?: Set<string>): Array<{ doc: VaultDoc; kind: string }> {
   const out: Array<{ doc: VaultDoc; kind: string; rank: number }> = [];
   for (const d of docs) {
     if (already.has(d.id)) continue;
-    if (d.render_status && ["processing", "failed", "unsupported"].includes(d.render_status)) continue;
+    // with the text index known, any file with text is worth reading (a datasheet, a CR12, a
+    // contract); without it, only files whose prepared pages can be trusted
+    if (hasText) { if (!hasText.has(d.id) || d.render_status === "processing") continue; }
+    else if (d.render_status && ["processing", "failed", "unsupported"].includes(d.render_status)) continue;
     const types = classify(d).types;
-    const kind = READ_ORDER.find((k) => types.includes(k));
-    if (!kind) continue;
-    out.push({ doc: d, kind, rank: READ_ORDER.indexOf(kind) });
+    const known = READ_ORDER.find((k) => types.includes(k));
+    if (!known && !hasText) continue;
+    out.push({ doc: d, kind: known ?? types[0] ?? "document", rank: known ? READ_ORDER.indexOf(known) : READ_ORDER.length + (types.length ? 0 : 1) });
   }
   return out.sort((a, b) => a.rank - b.rank).slice(0, max).map(({ doc, kind }) => ({ doc, kind }));
 }
@@ -135,7 +138,7 @@ export interface DocRead { file_id: string; title: string; kind: string; pages: 
  * What Gee can and can't say from what the founder has given it. Plain lines, honest,
  * no scolding: Gee works with what there is and names what's missing.
  */
-export function documentGaps(facts: Fact[], docs: VaultDoc[]): string[] {
+export function documentGaps(facts: Fact[], docs: VaultDoc[], scanned: string[] = []): string[] {
   const kinds = new Set(docs.flatMap((d) => classify(d).types));
   const has = (k: string) => facts.some((f) => f.key === k);
   const out: string[] = [];
@@ -150,7 +153,10 @@ export function documentGaps(facts: Fact[], docs: VaultDoc[]): string[] {
   if (!kinds.has("pitch_deck") && !kinds.has("business_plan")) out.push("There's no pitch deck or business plan in your Vault, so Gee only has the details you typed in. Add your deck under Your files: click Gee in your Chrome toolbar.");
   if (!has("team")) out.push("Nothing in your Vault describes your team.");
   if (!has("traction") && !has("customers_count")) out.push("Nothing in your Vault states traction (customers, users or pilots).");
-  return out.slice(0, 4);
+  if (scanned.length) {
+    out.unshift(`${scanned.length === 1 ? `"${scanned[0]}" is a scan` : `${scanned.length} of your files are scans (e.g. "${scanned[0]}")`} with no text, so Gee can't read ${scanned.length === 1 ? "it" : "them"}. Add a version with text (exported, not scanned), or put the key points in your deck.`);
+  }
+  return out.slice(0, 5);
 }
 
 export const KEY_LABELS: Record<string, string> = { ...LABELS, unit_economics: "Unit economics" };

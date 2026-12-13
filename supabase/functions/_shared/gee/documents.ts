@@ -14,7 +14,7 @@ export const DOC_TYPES: DocType[] = [
   { id: "audited_financials", label: "Audited financial statements", words: /audited (financial|accounts|statements)|financial statements|annual (accounts|report)\b/, staleMonths: 18 },
   { id: "management_accounts", label: "Management accounts", words: /management accounts|income statement|profit (and|&) loss|\bp ?& ?l\b|balance sheet|cash ?flow statement/, staleMonths: 6 },
   { id: "bank_statements", label: "Bank statements", words: /bank statements?/, staleMonths: 3 },
-  { id: "financial_model", label: "Financial model / projections", words: /financial (model|projections?|forecast)|projections?|forecast|\bbudget\b/ },
+  { id: "financial_model", label: "Financial model / projections", words: /financial (model|projections?|forecast)|projections?|forecast|\bbudget\b|(^|[^a-z])(fin|hub|business|revenue|operating|unit)?[_ -]?model([^a-z][^\n]*)?\.(xlsx|xls|ods|csv)\b/ },
   { id: "pitch_deck", label: "Pitch deck", words: /pitch ?deck|\bdeck\b|investor presentation|slides?/ },
   { id: "business_plan", label: "Business plan", words: /business plan|executive summary|one[- ]pager|company profile/ },
   { id: "cap_table", label: "Cap table", words: /cap(italisation|italization)? table|\bcap ?table\b/ },
@@ -46,7 +46,7 @@ export function requirementsFromText(text: string): Array<{ type: string; label:
 }
 
 export interface VaultDoc { id: string; filename: string; display_name?: string | null; description?: string | null; section?: string | null; category?: string | null;
-  file_type?: string | null; created_at?: string | null; updated_at?: string | null; first_page_text?: string | null; render_status?: string | null; ocr_status?: string | null; file_size?: number | null; version?: number | null; page_count?: number | null; kind?: string | null }
+  file_type?: string | null; created_at?: string | null; updated_at?: string | null; first_page_text?: string | null; render_status?: string | null; ocr_status?: string | null; file_size?: number | null; version?: number | null; page_count?: number | null; kind?: string | null; storage_path?: string | null }
 
 export interface ClassifiedDoc { id: string; title: string; types: string[]; dated: string | null; valid_until: string | null; problems: string[] }
 

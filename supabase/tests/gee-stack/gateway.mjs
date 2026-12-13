@@ -32,7 +32,8 @@ function storage(req, res) {
     if (req.method === "GET") {
       const file = `${storeDir}/${rest}`;
       if (!fs.existsSync(file)) return send(404, { statusCode: "404", error: "not_found", message: "Object not found" });
-      res.writeHead(200, { "content-type": fs.readFileSync(`${file}.type`, "utf8") || "application/octet-stream" });
+      const type = fs.existsSync(`${file}.type`) ? fs.readFileSync(`${file}.type`, "utf8") : "";
+      res.writeHead(200, { "content-type": type || "application/octet-stream" });
       return res.end(fs.readFileSync(file));
     }
     send(405, { message: "method" });

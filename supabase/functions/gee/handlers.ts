@@ -13,6 +13,7 @@ import { attachmentMode, classify, recommend, requirementsFromText, type VaultDo
 import { type MemoryRow, rankMemory } from "../_shared/gee/memory.ts";
 import { DOC_FACT_KEYS, type DocRead, docText, documentGaps, factFrom, pickDocsToRead, sourceNote, verifyExtracted } from "../_shared/gee/doc-read.ts";
 import { extOf, fileText, FileTextError, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "../_shared/gee/file-text.ts";
+import { excerptText, type KbPage, rankPages, unsupportedSentences } from "../_shared/gee/knowledge.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { AiError, AnswerSchema, answerMessages, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../_shared/gee/ai-workflows.ts";
 
@@ -49,7 +50,7 @@ function sensibleAmount(a: string | null | undefined): string | null {
 
 async function loadDocs(ctx: Ctx): Promise<VaultDoc[]> {
   const { data, error } = await ctx.admin.from("vault_files")
-    .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status,version,page_count,kind")
+    .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status,version,page_count,kind,storage_path")
     .eq("user_id", ctx.uid).order("updated_at", { ascending: false }).limit(300);
   dbFail(ctx, "docs.files", error);
   const files = (data ?? []) as VaultDoc[];
@@ -76,7 +77,7 @@ async function saveRead(ctx: Ctx, row: Row) {
   if (error) console.warn(JSON.stringify({ rid: ctx.rid, where: "docreads.save", msg: error.message }));
 }
 
-async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2): Promise<DocRead[]> {
+async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2, hasText?: Set<string>): Promise<DocRead[]> {
   if (!docs.length) return [];
   const { data: rows, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.uid);
   dbFail(ctx, "docreads.list", error);
@@ -86,8 +87,8 @@ async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2): Promise<DocRe
     if (d && Number(r.version) === Number(d.version ?? 1)) reads.set(r.file_id, r);
   }
   const done = new Set([...reads.values()].filter((r) => r.status !== "failed" || Date.now() - Date.parse(r.read_at) < READ_RETRY_MS).map((r) => String(r.file_id)));
-  const todo = pickDocsToRead(docs, done, max);
-  if (todo.length && await allow(ctx.admin, daily("gee_docread", ctx.uid, 20))) {
+  const todo = pickDocsToRead(docs, done, max, hasText);
+  if (todo.length && await allow(ctx.admin, daily("gee_docread", ctx.uid, 30))) {
     await Promise.all(todo.map(async ({ doc, kind }) => {
       const version = Number(doc.version ?? 1);
       const title = doc.display_name || doc.filename;
@@ -134,20 +135,122 @@ async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2): Promise<DocRe
   });
 }
 
+// ── The knowledge base: every Vault file's text, page by page ───────────────
+const TEXT_KINDS = new Set(["pdf", "slides", "doc", "sheet", "text"]);
+const kindOf = (d: VaultDoc) => classify(d).types[0] ?? "document";
+
+/** All the founder's page text (current versions), capped so one request stays small. */
+async function loadPages(ctx: Ctx, docs: VaultDoc[]): Promise<KbPage[]> {
+  if (!docs.length) return [];
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const { data, error } = await ctx.admin.from("vault_file_pages").select("file_id,version,page_no,text")
+    .in("file_id", docs.map((d) => d.id)).order("page_no").limit(600);
+  dbFail(ctx, "kb.pages", error);
+  const out: KbPage[] = [];
+  for (const p of data ?? []) {
+    const d = byId.get(p.file_id);
+    if (!d || Number(p.version) !== Number(d.version ?? 1)) continue;
+    out.push({ file_id: d.id, title: d.display_name || d.filename, kind: kindOf(d), page_no: Number(p.page_no), text: String(p.text ?? "") });
+  }
+  return out;
+}
+
+/**
+ * Files the website couldn't prepare (a spreadsheet whose preview failed, Word and
+ * PowerPoint files without the render service) have no page text: the server reads
+ * the original from storage. A file with no text at all (a scan) is recorded as
+ * "empty" so it isn't tried again for that version.
+ */
+async function indexVaultDocs(ctx: Ctx, docs: VaultDoc[], pages: KbPage[], reads: Map<string, Row>, max = 2): Promise<number> {
+  const withText = new Set(pages.filter((p) => p.text.trim().length >= 20).map((p) => p.file_id));
+  const todo = docs.filter((d) => !withText.has(d.id) && TEXT_KINDS.has(String(d.kind ?? "")) && UPLOAD_TYPES[extOf(d.filename)]
+    && d.storage_path && Number(d.file_size ?? 0) <= UPLOAD_MAX_BYTES && d.render_status !== "processing" && !reads.has(d.id)).slice(0, max);
+  let added = 0;
+  for (const d of todo) {
+    const version = Number(d.version ?? 1);
+    const base = { file_id: d.id, version, user_id: ctx.uid, kind: kindOf(d), read_at: new Date().toISOString() };
+    try {
+      const { data: blob, error } = await ctx.admin.storage.from("vault").download(String(d.storage_path));
+      if (error || !blob) throw new Error(error?.message ?? "no file");
+      const text = await fileText(new Uint8Array(await blob.arrayBuffer()), d.filename);
+      const real = text.pages.filter((p) => p.text.trim().length >= 20);
+      if (!real.length) {
+        const row = { ...base, status: "empty", pages: text.pages.length, facts: 0 };
+        await saveRead(ctx, row); reads.set(d.id, row);
+        continue;
+      }
+      const { error: pe } = await ctx.admin.from("vault_file_pages").upsert(text.pages.map((p) => ({ file_id: d.id, version, page_no: p.page_no, text: p.text })), { onConflict: "file_id,version,page_no" });
+      dbFail(ctx, "kb.index", pe);
+      for (const p of text.pages) pages.push({ file_id: d.id, title: d.display_name || d.filename, kind: base.kind, page_no: p.page_no, text: p.text });
+      added++;
+    } catch (e) {
+      console.warn(JSON.stringify({ rid: ctx.rid, where: "kb.index", msg: String((e as Error)?.message ?? e).slice(0, 200) }));
+      const row = { ...base, status: e instanceof FileTextError ? "empty" : "failed", pages: 0, facts: 0 };
+      await saveRead(ctx, row); reads.set(d.id, row);
+    }
+  }
+  return added;
+}
+
+async function readRows(ctx: Ctx, docs: VaultDoc[]): Promise<Map<string, Row>> {
+  const { data, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.uid);
+  dbFail(ctx, "docreads.list", error);
+  const m = new Map<string, Row>();
+  for (const r of data ?? []) { const d = docs.find((x) => x.id === r.file_id); if (d && Number(r.version) === Number(d.version ?? 1)) m.set(r.file_id, r); }
+  return m;
+}
+
+/** Everything Gee knows from the founder's files: indexes and reads what's new (capped), then the pages. */
+async function knowledge(ctx: Ctx, docs: VaultDoc[], maxRead = 2) {
+  const pages = await loadPages(ctx, docs);
+  const before = await readRows(ctx, docs);
+  await indexVaultDocs(ctx, docs, pages, before, maxRead);
+  const hasText = new Set(pages.filter((p) => p.text.trim().length >= 20).map((p) => p.file_id));
+  const reads = await readVaultDocs(ctx, docs, maxRead, hasText);
+  const after = await readRows(ctx, docs);
+  const scanned = docs.filter((d) => !hasText.has(d.id) && (after.get(d.id)?.status === "empty" || (d.kind === "pdf" && d.render_status === "ready" && Number(d.page_count ?? 0) > 0)))
+    .map((d) => d.display_name || d.filename);
+  const all: DocRead[] = docs.filter((d) => after.has(d.id)).map((d) => {
+    const r = after.get(d.id)!;
+    return { file_id: d.id, title: d.display_name || d.filename, kind: String(r.kind ?? ""), pages: Number(r.pages ?? 0), facts: Number(r.facts ?? 0), status: String(r.status) };
+  });
+  return { pages, reads: reads.length ? mergeReads(all, reads) : all, scanned, hasText };
+}
+const mergeReads = (all: DocRead[], fresh: DocRead[]) => all.map((a) => fresh.find((f) => f.file_id === a.file_id) ?? a);
+
+/**
+ * The sign-up profile and the founder's files describe different companies (e.g. a
+ * placeholder name typed at sign-up): the files win for writing, and the founder is told.
+ */
+function profileClash(facts: Fact[]): { drop: Set<string>; note: string | null } {
+  const norm = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const docName = facts.find((f) => f.key === "company_name" && f.source === "document");
+  const profName = facts.find((f) => f.key === "company_name" && f.origin === "founder_profile");
+  if (!docName || !profName) return { drop: new Set(), note: null };
+  const a = norm(docName.value), b = norm(profName.value);
+  if (!a || !b || a.includes(b) || b.includes(a)) return { drop: new Set(), note: null };
+  const prof = facts.filter((f) => f.origin === "founder_profile");
+  const sector = prof.find((f) => f.key === "sector")?.value;
+  return {
+    drop: new Set(prof.map((f) => f.id)),
+    note: `Your VenturePrep profile says "${profName.value}"${sector ? ` (${sector})` : ""}, but your files are about ${docName.value}. Gee wrote from your files. Update your profile on VenturePrep so they agree.`,
+  };
+}
+
 /** What Gee is working from: the files it read, and what they don't cover. */
-function coverage(facts: Fact[], docs: VaultDoc[], read: DocRead[]) {
+function coverage(facts: Fact[], docs: VaultDoc[], read: DocRead[], scanned: string[] = []) {
   const fromDocs = facts.filter((f) => f.source === "document").length;
   const typed = facts.length - fromDocs;
   const thin = facts.length < 4;
   const known = [...new Set(facts.map((f) => f.label))];
   const deck = read.find((r) => r.status === "read" && r.kind === "pitch_deck");
   const basis = read.filter((r) => r.status === "read").length
-    ? `Gee read ${read.filter((r) => r.status === "read").map((r) => `"${r.title}" (${r.pages} page${r.pages === 1 ? "" : "s"})`).join(" and ")}${deck && typed < 4 ? " and is using it as the baseline" : ""}.`
+    ? `Gee read ${read.filter((r) => r.status === "read").map((r) => `"${r.title}" (${r.pages} page${r.pages === 1 ? "" : "s"})`).reduce((acc, t, i, all) => acc + (i === 0 ? "" : i === all.length - 1 ? " and " : ", ") + t, "")}${deck && typed < 4 ? " and is using it as the baseline" : ""}.`
     : null;
   const message = thin
     ? `Gee knows very little about your startup${known.length ? ` (only: ${known.slice(0, 4).join(", ").toLowerCase()})` : ""}, so this rests on ${facts.length === 1 ? "one fact" : `${facts.length} facts`}. Add your pitch deck to your Founder Vault or take Founder DNA, then check again.`
     : null;
-  return { facts: facts.length, from_documents: fromDocs, documents: docs.length, documents_read: read, thin, known, basis, gaps: documentGaps(facts, docs), message };
+  return { facts: facts.length, from_documents: fromDocs, documents: docs.length, documents_read: read, thin, known, basis, gaps: documentGaps(facts, docs, scanned), message };
 }
 
 async function ownedApplication(ctx: Ctx, id: string | undefined): Promise<Row | null> {
@@ -301,10 +404,13 @@ async function analyseOpportunityRun(ctx: Ctx) {
   }
   const docs = await loadDocs(ctx);
   // a deck or plan Gee hasn't read yet is read first, so the check uses what it says
-  const docReads = await readVaultDocs(ctx, docs);
+  const kb = await knowledge(ctx, docs);
+  const docReads = kb.reads;
   const facts = await loadFacts(ctx);
-  // the Vault's files count too: a document added since the last check changes the answer
-  const fHash = await sha(`${await factsHash(facts)}|${docs.map((d) => `${d.id}:${d.updated_at}:${d.render_status ?? ""}`).join(",")}`);
+  // the Vault's files count too: a document added since the last check changes the answer.
+  // Facts Gee itself read from those files are left out, so Gee reading another file on
+  // the next visit doesn't make the same check cost again.
+  const fHash = await sha(`${await factsHash(facts.filter((f) => f.source !== "document"))}|${docs.map((d) => `${d.id}:${d.updated_at}:${d.render_status ?? ""}`).join(",")}`);
   const pageHash = await sha(text);
 
   // Same page, same Vault, analysed in the last day: reuse it, no charge.
@@ -345,7 +451,7 @@ async function analyseOpportunityRun(ctx: Ctx) {
   // a score built on one or two facts must say so, not look certain
   const thin = facts.length < 4;
   const confidence = thin ? "low" : confidenceOf({ textLength: text.length, criteria: criteria.length, unknown: unknownN, conflicting: r.conflicting_statements.length, injection: injection.length + (r.page_instructions_ignored ? 1 : 0) });
-  const vaultCoverage = coverage(facts, docs, docReads);
+  const vaultCoverage = coverage(facts, docs, docReads, kb.scanned);
   if (thin) fit.fit_assessment.recommendations = [vaultCoverage.message!, ...fit.fit_assessment.recommendations];
   else if (vaultCoverage.gaps.length) fit.fit_assessment.recommendations = [...fit.fit_assessment.recommendations, ...vaultCoverage.gaps];
   const missingInfo = [...new Set(fit.eligibility.unknown_criteria.flatMap((u) => u.kind === "other" ? [] : [u.reason]))];
@@ -479,13 +585,17 @@ async function generateRun(ctx: Ctx) {
     char_limit: b.field.char_limit ?? fromText.char_limit, word_limit: b.field.word_limit ?? fromText.word_limit, maxlength: b.field.maxlength ?? null,
   };
   const docs = await loadDocs(ctx);
-  const docReads = await readVaultDocs(ctx, docs);
-  const facts = await loadFacts(ctx);
-  const cats = categorise(b.question);
-  const cover = coverage(facts, docs, docReads);
-  const gaps = gapsFor(cats, cover.gaps);
-  const rt = retrieve(b.question, facts, cats);
+  const kb = await knowledge(ctx, docs);
+  const allFacts = await loadFacts(ctx);
+  const cats = categorise(`${b.question} ${b.help.slice(0, 300)}`);
+  const cover = coverage(allFacts, docs, kb.reads, kb.scanned);
+  const clash = profileClash(allFacts);
+  // the profile describes another company: write from the files only
+  const facts = clash.drop.size ? allFacts.filter((f) => !clash.drop.has(f.id)) : allFacts;
+  const gaps = [...(clash.note ? [clash.note] : []), ...gapsFor(cats, cover.gaps)];
+  const rt = retrieve(`${b.question} ${b.help.slice(0, 300)}`, facts, cats);
   const memory = await rankMemory(b.question, cats, await memoryRows(ctx), (keys) => factsHash(facts, keys));
+  let excerptsUsed: Array<{ title: string; page_no: number }> = [];
 
   const respond = async (answer: string, kind: "generated" | "reused", extra: { used: Fact[]; warnings: Warning[]; model: string | null; pv: string | null; missing: string[]; memoryId?: string }) => {
     const lc = checkLimits(answer, limits);
@@ -511,7 +621,7 @@ async function generateRun(ctx: Ctx) {
       counting_rule: "Characters include spaces, punctuation and line breaks.",
       vault_sources: sources, missing_information: extra.missing, verification_warnings: extra.warnings,
       memory_suggestions: memory.filter((m) => m.id !== extra.memoryId).slice(0, 2).map((m) => ({ id: m.id, question: m.question, similarity: m.similarity, outdated: m.outdated })),
-      basis: cover.basis, gaps,
+      basis: cover.basis, gaps, pages_used: excerptsUsed.map((e) => `${e.title}, page ${e.page_no}`),
       requires_founder_review: true,
     };
   };
@@ -531,10 +641,10 @@ async function generateRun(ctx: Ctx) {
   }
 
   // 2. Nothing in the Vault for this question: ask the founder instead of writing filler.
-  const snippetsQ = b.question.replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter((w) => w.length > 3).slice(0, 12).join(" or ");
-  const { data: snippets } = snippetsQ ? await ctx.admin.rpc("gee_search_pages", { _user: ctx.uid, _q: snippetsQ, _limit: 6 }) : { data: [] };
+  const excerpts = rankPages(b.question, b.help, kb.pages);
   const topical = rt.facts.filter((f) => !["company_name", "country", "sector", "stage"].includes(f.key));
-  if (!topical.length && !(snippets ?? []).length && !memory.length && !chosen) {
+  const closeMemory = memory.some((m) => m.similarity >= 0.6 && !m.outdated);
+  if (!topical.length && !excerpts.length && !closeMemory && !chosen) {
     return {
       status: "insufficient_information", question: b.question,
       message: "Your Vault doesn't have what this question asks for yet. Add it and Gee will write the answer from it.",
@@ -548,9 +658,12 @@ async function generateRun(ctx: Ctx) {
   // 3. Write it.
   const passId = await take(ctx, "gee_answer");
   const reuse = chosen ?? (memory[0] && memory[0].similarity >= 0.6 && !memory[0].outdated ? memory[0] : undefined);
-  const snippetText = (snippets ?? []).map((s: Row) => `From "${s.title}" page ${s.page_no}: ${s.snippet}`).join("\n\n").slice(0, 8000);
+  const snippetText = excerptText(excerpts);
+  excerptsUsed = excerpts;
   const oppText = opp ? [`${opp.name}${opp.organisation ? ` by ${opp.organisation}` : ""}`, opp.requirements?.summary, opp.requirements?.priorities?.length ? `Priorities: ${opp.requirements.priorities.join("; ")}` : "", opp.amount_text ? `Amount: ${opp.amount_text}` : ""].filter(Boolean).join("\n") : "";
-  const lt = limitText(limits);
+  // a one-line box ("Raising", "Location") wants the figure or phrase, not a paragraph
+  const oneLine = b.field.tag === "input" || ["text", "number"].includes(String(b.field.type ?? "")) && b.field.tag !== "textarea";
+  const lt = oneLine && !limits.char_limit && !limits.word_limit ? "a one-line box: give just the figure or phrase (a few words, at most one short sentence)" : limitText(limits);
   let run, shortened = false;
   try {
     run = await runJson(AnswerSchema, answerMessages({
@@ -578,6 +691,11 @@ async function generateRun(ctx: Ctx) {
   const known = new Set(facts.map((f) => f.id));
   const usedIds = run.data.used_fact_ids.filter((id) => known.has(id));
   warnings.push(...checkAnswer({ answer, facts, usedFactIds: usedIds, conflicts: rt.conflicts, supportText: supportFor({ snippets: snippetText, amount: opp?.amount_text, deadline: opp?.deadline, question: b.question }) }));
+  // sentences the files and facts don't back (generic filler) are shown, never hidden
+  const unbacked = unsupportedSentences(answer, [factsForPrompt(rt.facts), snippetText, oppText, b.question, b.help, reuse?.answer ?? ""].join("\n"));
+  if (unbacked.length) {
+    warnings.push({ type: "not_in_vault", message: `Gee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
+  }
   if (run.data.page_instructions_ignored || injectionSignals(`${b.help}\n${oppText}`).length) {
     warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
   }
@@ -614,9 +732,10 @@ const DIRECT: Array<{ key: string; words: RegExp }> = [
   { key: "company_name", words: /\b(company|startup|business|organi[sz]ation|venture|brand)('s)? name\b|\bname of (your|the) (company|startup|business|organi[sz]ation|venture)\b|^(company|startup|business)$/ },
   { key: "website", words: /\bwebsite\b|\bweb ?site url\b|\bcompany (url|link)\b/ },
   { key: "founder_name", words: /^(your )?(full )?name$|\bfounder('s)? (full )?name\b|\bname of (the )?founder\b|\bcontact (person|name)\b/ },
-  { key: "country", words: /\bcountry\b(?!.*\b(expand|plan|target))/ },
+  { key: "country", words: /\bcountry\b(?!.*\b(expand|plan|target))|^location\b|\bwhere is (the|your) (company|startup|business) based\b/ },
   { key: "sector", words: /\bsector\b|\bindustry\b|\bvertical\b/ },
   { key: "stage", words: /\bstage\b/ },
+  { key: "funding_raised", words: /\braised to date\b|\bhow much (money )?have you raised\b|\b(total )?funding raised\b/ },
   { key: "funding_ask_usd", words: /\bhow much (are you|do you|funding)\b.*\b(rais|seek|need|request)|\bamount (you are )?(raising|seeking|requested)\b|\bfunding (ask|amount|required)\b/ },
   { key: "customers_count", words: /\bhow many (paying )?(customers|users|clients)\b|\bnumber of (paying )?(customers|users|clients)\b/ },
   { key: "employees", words: /\bhow many (employees|staff|people)\b|\bnumber of (employees|staff)\b|\bteam size\b/ },
@@ -624,13 +743,16 @@ const DIRECT: Array<{ key: string; words: RegExp }> = [
 
 export async function suggest(ctx: Ctx) {
   const b = parse(S.SuggestBody, ctx.body);
-  const q = b.question.toLowerCase().replace(/[*:?]+/g, " ").replace(/\s+/g, " ").trim();
+  // the label is often one word ("Raising"); the help under it says what's asked
+  const q = `${b.question} ${(b.help ?? "").slice(0, 300)}`.toLowerCase().replace(/[*:?]+/g, " ").replace(/\s+/g, " ").trim();
   const type = questionType(b.question, { tag: b.field.tag, type: b.field.type, options: b.field.options });
   const facts = await loadFacts(ctx);
   const docs = await loadDocs(ctx);
-  const cats = categorise(b.question);
-  const rt = retrieve(b.question, facts, cats);
-  const short = b.field.tag !== "textarea" && !["long_text"].includes(type) || q.length < 40;
+  const cats = categorise(q);
+  const rt = retrieve(q, facts, cats);
+  const pages = await loadPages(ctx, docs);
+  const excerpts = rankPages(b.question, b.help ?? "", pages, { maxPages: 3, maxChars: 3000 });
+  const short = b.field.tag !== "textarea" && !["long_text"].includes(type) || b.question.length < 40 && b.field.tag !== "textarea";
   let direct: { key: string; label: string; values: Array<{ value: string; from: string; fact_id: string }> } | null = null;
   const hit = short ? DIRECT.find((d) => d.words.test(q)) : undefined;
   if (hit) {
@@ -661,7 +783,8 @@ export async function suggest(ctx: Ctx) {
     question: b.question, type,
     direct,
     saved: best ? { id: best.id, question: best.question, answer: best.answer, similarity: best.similarity } : null,
-    can_draft: !["file", "email", "contact"].includes(type) && (topical.length > 0 || unread || !!best || cover.from_documents > 0),
+    can_draft: !["file", "email", "contact"].includes(type) && (topical.length > 0 || unread || !!best || excerpts.length > 0),
+    pages: excerpts.map((e) => `${e.title}, page ${e.page_no}`),
     missing: rt.missing.map((m) => m.label),
     conflicts: rt.conflicts.map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })),
     basis: cover.basis, gaps: gapsFor(cats, cover.gaps), unread_files: unread,
@@ -671,9 +794,10 @@ export async function suggest(ctx: Ctx) {
 /** Reads the founder's deck, plan or financial model now (free; once per file version). */
 export async function readVault(ctx: Ctx) {
   const docs = await loadDocs(ctx);
-  const read = await readVaultDocs(ctx, docs, 3);
+  const kb = await knowledge(ctx, docs, 4);
+  const read = kb.reads;
   const facts = await loadFacts(ctx);
-  const cover = coverage(facts, docs, read);
+  const cover = coverage(facts, docs, read, kb.scanned);
   return { documents_read: read, facts_from_documents: cover.from_documents, basis: cover.basis, gaps: cover.gaps, conflicts: findConflicts(facts).map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })) };
 }
 
@@ -759,7 +883,7 @@ export async function uploadVaultFile(ctx: Ctx) {
 
   const docs = await loadDocs(ctx);
   const doc = docs.find((d) => d.id === fileId)!;
-  const read = await readVaultDocs(ctx, [doc], 1);
+  const read = await readVaultDocs(ctx, [doc], 1, Number(doc.page_count ?? 0) > 0 ? new Set([doc.id]) : undefined);
   const all = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
   const reads: DocRead[] = (all.data ?? []).filter((r: Row) => docs.some((d) => d.id === r.file_id && Number(d.version ?? 1) === Number(r.version)))
     .map((r: Row) => { const d = docs.find((x) => x.id === r.file_id)!; return { file_id: r.file_id, title: d.display_name || d.filename, kind: r.kind ?? "", pages: r.pages, facts: r.facts, status: r.status }; });

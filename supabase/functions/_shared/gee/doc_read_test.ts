@@ -67,6 +67,19 @@ Deno.test("doc-read: decks first, unreadable and already-read files skipped", ()
   assertEquals(pickDocsToRead(docs, new Set(["e"])).map((x) => [x.doc.id, x.kind]), [["c", "pitch_deck"], ["b", "financial_model"]]);
 });
 
+Deno.test("doc-read: with the text index, every file with text is read (known kinds first); files without text aren't", () => {
+  const docs = [
+    { id: "s", filename: "Cargo X1 Datasheet.pdf", render_status: "ready" },
+    { id: "m", filename: "Hub_Model_v5.xlsx", render_status: "failed" }, // the website couldn't prepare it; the server read its text
+    { id: "c", filename: "Company Search CR12.pdf", render_status: "ready" },
+    { id: "l", filename: "Kilifi LOI signed.pdf", render_status: "ready" }, // a scan: no text
+    { id: "d", filename: "Pitch Deck.pdf", render_status: "ready" },
+  ];
+  const got = pickDocsToRead(docs, new Set(), 10, new Set(["s", "m", "c", "d"])).map((x) => [x.doc.id, x.kind]);
+  assertEquals(got.slice(0, 2), [["d", "pitch_deck"], ["m", "financial_model"]]);
+  assertEquals(got.map((x) => x[0]).sort(), ["c", "d", "m", "s"]);
+});
+
 Deno.test("doc-read: the file text is paged and capped", () => {
   const t = docText(DECK);
   assert(t.startsWith("--- Page 1 ---\nThatcherX"));

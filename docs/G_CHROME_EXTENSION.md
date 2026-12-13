@@ -47,8 +47,9 @@ The right-click menu entry "Write this answer with Gee" appears on any editable 
 
 - `permissions`: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity` (Google sign-in window)
 - `key`: a public key that fixes the unpacked ID to `algiceeelbknbelopohdhihoeaijhnda`, so Google sign-in returns to `https://algiceeelbknbelopohdhihoeaijhnda.chromiumapp.org/` (in Supabase Auth's redirect allow list). The Web Store assigns its own ID: put the store's public key in `scripts/build.mjs` and allow that ID's address too
-- `optional_host_permissions`: `https://*/*`, `http://*/*` (requested per site, only when the founder presses "Allow Gee on …")
-- No `host_permissions`, no declared content scripts, no `tabs`
+- `host_permissions` and a declared content script (all frames) for the common form builders only: `airtable.com`, `*.typeform.com`, `docs.google.com/forms`, `forms.office.com`, `forms.cloud.microsoft`, `form.jotform.com`, `tally.so`, `*.fillout.com`, `forms.zohopublic.com`, `*.paperform.co`. Chrome lists these when Gee is added, so forms embedded from them work without a further prompt (1.0.9)
+- `optional_host_permissions`: `https://*/*`, `http://*/*` (requested per site, only when the founder presses "Allow Gee on …" in the popup or panel)
+- No `tabs`
 - `action.default_popup`: `popup.html`
 - `commands._execute_action`: Alt+G (opens the popup)
 - CSP: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src https://bujqxjqwhrisugtipdfn.supabase.co; img-src 'self' data:; style-src 'self'`
@@ -89,6 +90,16 @@ Modelled on how writing assistants such as Grammarly behave (their user guide: t
 | Calls | The content script holds no token. It asks the service worker (`gee:inline:*` messages, own extension only), which calls `POST /v1/applications/suggest` (free, no AI) and `POST /v1/applications/generate-answer` (1 use, only on Draft/Redo) with the founder's sign-in. |
 | Inserting | The same `insertText` as the panel (native setter + input/change events, rich-editor aware), then an insert log. Never submits. |
 
+## What Gee writes from (its knowledge of the founder, 1.0.9)
+
+Like a writing assistant that works from your own documents, Gee keeps a searchable copy of the text of every file in the founder's Founder Vault, and answers from it:
+
+- **Every file with text is read**, not only the deck, plan and model: a CR12, a data sheet, contracts. A file the website couldn't preview (a spreadsheet whose preview failed, Word or PowerPoint) is read from storage on the server (`fileText`) and its pages kept in `vault_file_pages`. Facts are taken once per file version (`gee_document_reads`), each with "file, page N: quote".
+- **Each question searches the pages** (`_shared/gee/knowledge.ts`, `rankPages`): words from the question and the help text under it, with synonyms by topic; broad questions ("Description") lean on the deck's first pages. The best pages go to the writer as DOCUMENT EXCERPTS, beside the checked facts, and the answer lists them (`pages_used`). The card in the box says which pages it would use before the founder spends a use.
+- **Nothing beyond the files.** The writer is told to use only the facts and excerpts. After writing, each sentence is checked against them (`unsupportedSentences`); one they don't back is shown as "Gee couldn't find this in your files" (`not_in_vault`), never inserted silently.
+- **Files win over a stale profile.** When the deck names another company than the sign-up profile (for example a placeholder typed at sign-up), Gee leaves the profile's name, sector and stage out and says so in the answer's gaps.
+- **Scans are named.** A PDF with pages but no text (a scanned, signed letter) is listed: "… is a scan with no text, so Gee can't read it". There is no OCR yet.
+
 ## Forms Gee reads
 
 Application forms rarely are a page of plain text boxes. What Gee handles, each with a browser test page modelled on the platform's page structure (`tests/browser/fixtures/`):
@@ -107,7 +118,7 @@ Gee never presses Next, OK or Submit. When a form moves on, the panel says so an
 ## Known limits
 
 - **A tab Gee wasn't given.** Chrome hides the tab's address. The panel then asks the founder to click Gee's icon (or press Alt+G) on that page.
-- **Forms inside a frame from another site** are read only after the founder allows that site (Chrome asks once per site). Closed shadow roots (rare) can't be read.
+- **Forms inside a frame from another site** are read only after the founder allows that site (Chrome asks once per site), except the form builders granted at install. The popup lists a form embedded from a site Gee hasn't been given ("The form on this page comes from …") with its own Allow button, as the panel does. Chrome can't grant every site silently: that needs the founder's click. Closed shadow roots (rare) can't be read.
 - **Not tried on the live platforms from here.** The test pages copy each platform's structure; platforms change their markup, so a form that reads badly should be reported with a screenshot.
 - **Rich editors** that ignore `insertText` and rebuild their content may reject insertion. Gee then reports it and offers Copy.
 - **File uploads stay with the founder.** Browsers don't let extensions fill file inputs, and Gee doesn't try. It recommends the right Vault document instead.

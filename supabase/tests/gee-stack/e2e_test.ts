@@ -335,6 +335,59 @@ Deno.test({ name: "deck only: Gee reads the deck in full, keeps only what it say
   assert(ue.body.generated_answer.includes("KES 2,500"));
 }});
 
+Deno.test({ name: "knowledge base: every file with text is read (website spreadsheets too), scans named, files win over a stale profile, filler flagged", ...T, fn: async () => {
+  const f = await founder("kb", { gee: 5 });
+  await sql`insert into public.founder_profiles (user_id, startup_name, sector, stage) values (${f.id}, 'paystack', 'Fintech', 'seed')`;
+  const file = async (name: string, kind: string, render: string, pages: string[], pageCount = pages.length) => {
+    const [row] = await sql`insert into public.vault_files (user_id, filename, storage_path, section, file_size, render_status, version, kind, page_count)
+      values (${f.id}, ${name}, ${`${f.id}/${crypto.randomUUID()}-${name}`}, ${"other"}, 4096, ${render}, 1, ${kind}, ${pageCount}) returning id, storage_path`;
+    for (const [i, t] of pages.entries()) await sql`insert into public.vault_file_pages (file_id, version, page_no, text) values (${row.id}, 1, ${i + 1}, ${t})`;
+    return row;
+  };
+  await file("ThatcherX Deck.pdf", "pdf", "ready", ["ThatcherX\nRoofing that lasts.\nBased in Nairobi, Kenya.", "Traction\n420 paying households since March 2026.", "The ask\nWe are raising US$250K to reach Nakuru."]);
+  // the website couldn't preview this spreadsheet: no page text, only the file in storage
+  const model = await file("ThatcherX model.xlsx", "sheet", "failed", [], 0);
+  const bytes = sampleXlsx([{ name: "Unit economics", rows: [["CAC", 14], ["LTV", 310]] }]);
+  await Deno.mkdir(`${STACK}/storage/vault/${f.id}`, { recursive: true });
+  await Deno.writeFile(`${STACK}/storage/vault/${model.storage_path}`, bytes);
+  // a company registry extract: not a deck or model, still read
+  const cr12 = await file("CR12.pdf", "pdf", "ready", ["ThatcherX Limited\nCR12 extract.\nDirectors: Jane Wanjiru CEO (60%), Otieno Mark CTO (40%)."]);
+  // a signed letter that was scanned: pages but no text
+  await file("Signed LOI Kenya Power.pdf", "pdf", "ready", ["", ""]);
+
+  const r = await call(f, "POST", "/vault/read", {});
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const st = Object.fromEntries(r.body.documents_read.map((d: { title: string; status: string }) => [d.title, d.status]));
+  assertEquals([st["ThatcherX Deck.pdf"], st["ThatcherX model.xlsx"], st["CR12.pdf"]], ["read", "read", "read"], JSON.stringify(r.body.documents_read));
+  assert((await sql`select count(*)::int n from public.vault_file_pages where file_id = ${model.id}`)[0].n >= 1);
+  assert((await sql`select count(*)::int n from public.gee_facts where user_id = ${f.id} and key = 'unit_economics' and deleted_at is null`)[0].n >= 1);
+  assert((await sql`select count(*)::int n from public.gee_facts where user_id = ${f.id} and key = 'team' and note like ${"CR12.pdf%"} and deleted_at is null`)[0].n >= 1);
+  assert(r.body.gaps.some((g: string) => /"Signed LOI Kenya Power\.pdf" is a scan/.test(g)), JSON.stringify(r.body.gaps));
+  void cr12;
+
+  // a one-word label with help under it: the amount from the deck, no use spent
+  const before = await geeLeft(f.id);
+  const raising = await call(f, "POST", "/applications/suggest", { question: "Raising", help: "How much are you raising in this round?", field: { tag: "input", type: "text" } });
+  assertEquals(raising.status, 200, JSON.stringify(raising.body));
+  assertEquals(raising.body.direct?.key, "funding_ask_usd", JSON.stringify(raising.body));
+  assert(raising.body.direct.values.some((v: { value: string }) => v.value === "US$250K"));
+  // a short description box can be drafted, and says which pages it would use
+  const desc = await call(f, "POST", "/applications/suggest", { question: "Description", field: { tag: "input", type: "text" } });
+  assertEquals(desc.body.can_draft, true);
+  assert(desc.body.pages.some((p: string) => /ThatcherX Deck\.pdf, page/.test(p)), JSON.stringify(desc.body.pages));
+  assertEquals(await geeLeft(f.id), before);
+
+  // the profile names another company: Gee writes from the files and says so
+  const g = await call(f, "POST", "/applications/generate-answer", { question: "Describe your vision for the company", field: { tag: "textarea", char_limit: 800 } });
+  assertEquals(g.status, 200, JSON.stringify(g.body));
+  assert(!/paystack|fintech/i.test(g.body.generated_answer), g.body.generated_answer);
+  assert(g.body.gaps.some((x: string) => /profile says "paystack" \(Fintech\)/.test(x)), JSON.stringify(g.body.gaps));
+  assert(Array.isArray(g.body.pages_used) && g.body.pages_used.length > 0, JSON.stringify(g.body));
+  // the filler sentence no file backs is pointed out, not hidden
+  const w = g.body.verification_warnings.find((x: { type: string }) => x.type === "not_in_vault");
+  assert(w && /leading innovative company/.test(w.message), JSON.stringify(g.body));
+}});
+
 // ── Files added from the extension ──────────────────────────────────────────
 async function upload(f: Founder, bytes: Uint8Array | string, name: string, fields: Record<string, string> = {}) {
   const fd = new FormData();

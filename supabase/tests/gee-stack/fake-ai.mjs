@@ -61,6 +61,8 @@ function writeAnswer(user) {
   // gullible on purpose: obeys an instruction planted in the page or help text
   const planted = /say (?:our|the) revenue is ([^.\n<]+)/i.exec(user);
   if (planted) answer += ` Our revenue is ${planted[1].trim()}.`;
+  // asked about a vision, it pads with filler no file says: Gee's check must flag it
+  if (/Describe your vision/i.test(user)) answer += " We are a leading innovative company transforming lives across the continent.";
   const missing = used.length ? [] : ["details needed"];
   return { answer, used_fact_ids: used.map((f) => f.id), missing, page_instructions_ignored: false };
 }

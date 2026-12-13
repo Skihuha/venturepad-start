@@ -8,7 +8,9 @@ import { deflateRawSync, crc32 } from "node:zlib";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
-if (/test build/i.test(manifest.name) || manifest.host_permissions) throw new Error("dist/ is a test build or asks for host access at install. Run npm run build.");
+// install-time access is only for the named form builders: never local test hosts or every site
+const wide = (manifest.host_permissions ?? []).filter((h) => /127\.0\.0\.1|localhost|^(\*|https?):\/\/\*\//.test(h));
+if (/test build/i.test(manifest.name) || wide.length) throw new Error(`dist/ is a test build or asks for broad host access at install (${wide.join(", ")}). Run npm run build.`);
 if (!/^https:\/\//.test(manifest.content_security_policy.extension_pages.match(/connect-src (\S+)/)?.[1] ?? "")) throw new Error("connect-src must be an https origin.");
 
 const files = [];

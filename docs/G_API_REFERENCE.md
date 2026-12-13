@@ -128,8 +128,10 @@ Or `{ "status": "no_opportunity", "message": "…You weren't charged." }`.
   "counting_rule": "Characters include spaces, punctuation and line breaks.",
   "vault_sources": [{ "fact_id": "…", "label": "Traction", "value": "…", "verification": "unverified", "outdated": false }],
   "missing_information": [], "verification_warnings": [{ "type": "unsupported_figure", "message": "…" }],
-  "memory_suggestions": [], "requires_founder_review": true }
+  "memory_suggestions": [], "pages_used": ["Deck.pdf, page 2"], "gaps": ["…"], "requires_founder_review": true }
 ```
+
+`verification_warnings` can include `not_in_vault` (a sentence the founder's files and facts don't back). `pages_used` lists the file pages given to the writer. `POST /v1/applications/suggest` also returns `pages` (the pages Gee would write from) and takes `help` (the text under the label, used for one-word labels like "Raising").
 
 Or `{ "status": "insufficient_information", "missing_information": [...], "ask_founder": [...] }` (not charged).
 

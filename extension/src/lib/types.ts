@@ -40,7 +40,7 @@ export interface Generated {
   character_limit: number | null; word_limit: number | null; maxlength: number | null; character_count: number; word_count: number; within_limit: boolean;
   counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean; from?: string }>;
   missing_information: string[]; verification_warnings: Warning[]; memory_suggestions: Array<{ id: string; question: string; similarity: number; outdated: boolean }>;
-  basis?: string | null; gaps?: string[];
+  basis?: string | null; gaps?: string[]; pages_used?: string[];
   requires_founder_review: true;
 }
 export interface Insufficient { status: "insufficient_information"; message: string; missing_information: Array<{ key: string; label: string }>; ask_founder: Array<{ key: string; prompt: string }>; basis?: string | null; gaps?: string[] }
@@ -48,7 +48,7 @@ export interface Suggestion {
   question: string; type: string;
   direct: { key: string; label: string; values: Array<{ value: string; from: string; fact_id: string }> } | null;
   saved: { id: string; question: string; answer: string; similarity: number } | null;
-  can_draft: boolean; missing: string[]; conflicts: Array<{ label: string; values: string[] }>; basis: string | null; gaps: string[]; unread_files: boolean;
+  can_draft: boolean; missing: string[]; conflicts: Array<{ label: string; values: string[] }>; basis: string | null; gaps: string[]; unread_files: boolean; pages?: string[];
 }
 export interface VaultRead { documents_read: Array<{ file_id: string; title: string; kind: string; pages: number; facts: number; status: string }>; facts_from_documents: number; basis: string | null; gaps: string[]; conflicts: Array<{ label: string; values: string[] }> }
 export interface Validation { character_count: number; character_count_utf16: number; word_count: number; character_limit: number | null; word_limit: number | null; maxlength: number | null; within_limit: boolean; verification_warnings: Warning[] }
