@@ -25,12 +25,12 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
 | Edge Function type checks | `deno check` on every `*/index.ts` | **31 functions, 0 errors** |
 | Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **38 passed, 0 failed** |
 | Extension unit tests (jsdom) | `cd extension && npx vitest run` | **16 passed, 0 failed** |
-| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **25 passed, 0 failed** |
+| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **26 passed, 0 failed** |
 | Extension type check, production build, zip | `npx tsc --noEmit`, `npm run package` | clean; 12 files, 162 KB |
 | Frontend (unchanged by this work) | `tsc -p tsconfig.app.json`, `vite build`, `vitest run` | clean; built; **129 passed** (27 files) |
 | Secret scan | `scripts/check-secrets.sh` | No secrets found |
 
-**Total automated checks: 431, all passing.** That is 153 SQL checks, 199 Deno unit tests, 38 API end-to-end tests, 16 extension unit tests and 25 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
+**Total automated checks: 432, all passing.** That is 153 SQL checks, 199 Deno unit tests, 38 API end-to-end tests, 16 extension unit tests and 26 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
 
 ## Coverage by the brief's categories
 
@@ -178,3 +178,7 @@ supabase/tests/gee-stack/down.sh
 - Deno unit tests (`_shared/gee/file_text_test.ts`, 7): text from a PDF page by page; a damaged PDF refused; PowerPoint slides in order (slide 10 after slide 9) with entities decoded; Word page breaks; Excel visible sheets only, shared strings and numbers with float noise tidied; a zip bomb (30 MB that compresses to a few KB) refused before it is inflated; CSV quoting and semicolons; long text cut into pages.
 - API end-to-end: without a package the upload is refused (402) before the file is looked at; a 3-page deck PDF is stored in the `vault` bucket and `vault_files` (section, "Pitch deck", kind, page text), read at once, free, with "file, page N" on its facts; the same file again isn't stored twice; an Excel model removes the "no financial model" gap and supplies unit economics; `GET /v1/vault/files` shows the three slots; a PowerPoint replacing the deck becomes version 2 and retires what Gee read from version 1; wrong type 415, damaged file 422, JSON instead of a file 415, another founder's file 404, unknown slot 400. The local stack gained a small Storage stand-in (`gateway.mjs`).
 - Browser (real Chromium): the toolbar icon opens the popup, never the panel; the popup says Gee is in this site's answer boxes, shows the deck as Gee's base, adds a CSV financial model through the real file chooser and shows it read, at no Gee use; "Open the full Gee panel" hands the panel this tab; without a package Add is disabled with the reason. The suite now closes each test's pages after it.
+
+## Updating Gee while pages are open (1.0.8)
+
+After an update, Chrome leaves the old copy of Gee in pages that were already open, cut off from the extension; in 1.0.7 that copy's card stuck on "Gee is looking in your Vault…". Now the cut-off copy removes itself (and its card says "Gee was updated. Reload this page"), the updated Gee is put into open tabs of allowed sites at once, and a new copy tells any old one to step aside. Browser test: the in-box copy leaves on "gee:retire", stays out, and a new injection works straight away (26 browser tests; the existing draft test timed out once in four full runs).

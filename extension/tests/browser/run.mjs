@@ -535,6 +535,30 @@ ptest("in the box: click into a short question and Gee offers the Vault's answer
   await page.close();
 });
 
+ptest("in the box: after an update the old copy steps aside and the new one takes over the open page", T, async () => {
+  const page = await inboxPage(envA);
+  await page.locator("#cn").click();
+  await page.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 15_000 });
+  // what a newer Gee announces when it arrives in the page: this copy leaves, badge and all
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("gee:retire")));
+  assert.equal(await page.locator("gee-inline").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.focus("#tm");
+  await page.focus("#cn");
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator("gee-inline").count(), 0, "a retired copy stays out");
+  // the new copy (what the worker injects into open tabs after an update) works at once
+  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
+  await envA.sw.evaluate((id) => chrome.scripting.executeScript({ target: { tabId: id, allFrames: true }, files: ["content.js"] }), tabId);
+  await page.keyboard.press("Escape");
+  await page.focus("#tm");
+  await page.focus("#cn");
+  await page.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 15_000 });
+  await page.locator("gee-inline .pick").filter({ hasText: "Shamba Sense" }).first().waitFor({ timeout: 15_000 });
+  assert.equal(await page.locator("gee-inline").count(), 1);
+  await page.close();
+});
+
 ptest("in the box: a long question is drafted only after a click (1 use), and goes in only on Insert", T, async () => {
   const before = usedGee(A.id);
   const page = await inboxPage(envA);

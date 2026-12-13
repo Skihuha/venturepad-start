@@ -68,7 +68,7 @@ function watch(on: boolean) {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       const now = sig();
-      if (now.s !== last.s) { last = now; chrome.runtime.sendMessage({ type: "gee:fields-changed", count: now.n }).catch(() => watch(false)); }
+      if (now.s !== last.s) { last = now; try { chrome.runtime.sendMessage({ type: "gee:fields-changed", count: now.n }).catch(() => watch(false)); } catch { watch(false); } }
     }, 700);
   });
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden", "aria-hidden", "inert"] });
@@ -99,7 +99,8 @@ if (!window.__geeContent) {
       return true;
     });
   }
-  startInline();
   // test builds expose the same functions to Playwright fixtures; production builds don't
   if (__GEE_TEST__) window.__gee = { handle };
 }
+// on its own guard: a copy that stepped aside ("gee:retire") comes back when injected again
+startInline();

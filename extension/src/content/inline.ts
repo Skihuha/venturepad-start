@@ -189,8 +189,14 @@ function placeCard(r: DOMRect) {
 }
 
 // ── talking to Gee (through the service worker) ─────────────────────────────
+const STALE: InlineReply = { kind: "error", message: "Gee was updated. Reload this page to use the new Gee here." };
+/** After an update or reload of the extension, a copy left in an open page is cut off from it. */
+const cutOff = () => { try { return !chrome.runtime?.id; } catch { return true; } };
 function ask(msg: InlineRequest): Promise<InlineReply> {
-  return chrome.runtime.sendMessage(msg).then((r) => (r ?? { kind: "error", message: "Gee didn't answer. Try again." }) as InlineReply,
+  if (cutOff()) { setTimeout(stop, 4000); return Promise.resolve(STALE); }
+  let sent: Promise<unknown>;
+  try { sent = chrome.runtime.sendMessage(msg); } catch { setTimeout(stop, 4000); return Promise.resolve(STALE); }
+  return sent.then((r) => (r ?? { kind: "error", message: "Gee didn't answer. Try again." }) as InlineReply,
     () => ({ kind: "error", message: "Gee was updated or restarted. Reload this page to use it here." }) as InlineReply);
 }
 const key = (f: FieldCtx) => `${f.question}\u0000${f.help.slice(0, 200)}`;
@@ -363,20 +369,46 @@ function onKey(e: KeyboardEvent) {
   if (e.key.toLowerCase() === "g" && e.altKey && e.shiftKey && current) { e.preventDefault(); openCard(current); }
 }
 
+const onStorage = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {
+  if (area === "local" && "gee.inline.off" in ch) { enabled = !ch["gee.inline.off"].newValue; if (!enabled) { current = null; hideAll(); } }
+};
+const onDown = (e: PointerEvent) => { if (card && host && !e.composedPath().includes(host) && !(current && e.composedPath().includes(current.el))) closeCard(); };
+const onFocusGuarded = (e: FocusEvent) => { if (cutOff()) { stop(); return; } onFocus(e); };
+const onResize = () => schedule();
+
+/** Takes this copy of Gee out of the page: its listeners and its badge. */
+function stop() {
+  document.removeEventListener("focusin", onFocusGuarded, true);
+  document.removeEventListener("focusout", onBlur, true);
+  document.removeEventListener("input", schedule, true);
+  document.removeEventListener("keydown", onKey, true);
+  document.removeEventListener("pointerdown", onDown, true);
+  document.removeEventListener("gee:retire", stop);
+  window.removeEventListener("scroll", schedule, true);
+  window.removeEventListener("resize", onResize);
+  try { chrome.storage?.onChanged?.removeListener(onStorage); } catch { /* cut off already */ }
+  host?.remove();
+  host = null;
+  current = null;
+  (window as unknown as { __geeInline?: boolean }).__geeInline = false;
+}
+
 export function startInline() {
   if ((window as unknown as { __geeInline?: boolean }).__geeInline) return;
   (window as unknown as { __geeInline?: boolean }).__geeInline = true;
+  // a copy from before an update (a separate script world) steps aside, and its badge goes
+  document.dispatchEvent(new CustomEvent("gee:retire"));
+  document.querySelectorAll("gee-inline").forEach((n) => n.remove());
+  document.addEventListener("gee:retire", stop);
   chrome.storage?.local?.get("gee.inline.off").then((v) => { enabled = !v["gee.inline.off"]; }).catch(() => undefined);
-  chrome.storage?.onChanged?.addListener((ch, area) => {
-    if (area === "local" && "gee.inline.off" in ch) { enabled = !ch["gee.inline.off"].newValue; if (!enabled) { current = null; hideAll(); } }
-  });
-  document.addEventListener("focusin", onFocus, true);
+  chrome.storage?.onChanged?.addListener(onStorage);
+  document.addEventListener("focusin", onFocusGuarded, true);
   document.addEventListener("focusout", onBlur, true);
   document.addEventListener("input", schedule, true);
   document.addEventListener("keydown", onKey, true);
-  document.addEventListener("pointerdown", (e) => { if (card && host && !e.composedPath().includes(host) && !(current && e.composedPath().includes(current.el))) closeCard(); }, true);
+  document.addEventListener("pointerdown", onDown, true);
   window.addEventListener("scroll", schedule, true);
-  window.addEventListener("resize", schedule);
+  window.addEventListener("resize", onResize);
   // a box already focused when Gee arrives (e.g. the founder clicked Gee's icon while typing)
   const a = document.activeElement;
   if (a && a !== document.body) track(editable(a));

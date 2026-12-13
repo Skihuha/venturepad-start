@@ -62,7 +62,19 @@ async function syncInline() {
 }
 chrome.permissions.onAdded.addListener(() => { syncInline(); });
 chrome.permissions.onRemoved.addListener(() => { syncInline(); });
-chrome.runtime.onInstalled.addListener(() => { syncInline(); });
+chrome.runtime.onInstalled.addListener(async () => {
+  await syncInline();
+  // After an install or update, Chrome doesn't put the new Gee into pages already open,
+  // and the old copy there is cut off. Put the new one into open tabs of allowed sites now.
+  const { origins = [] } = await chrome.permissions.getAll();
+  const matches = origins.filter((o) => /^https?:\/\//.test(o));
+  if (!matches.length) return;
+  const tabs = await chrome.tabs.query({ url: matches }).catch(() => [] as chrome.tabs.Tab[]);
+  for (const t of tabs) {
+    if (t.id === undefined || t.discarded) continue;
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ["content.js"] }).catch(() => undefined);
+  }
+});
 chrome.runtime.onStartup.addListener(() => { syncInline(); });
 
 const plain = (e: unknown): InlineReply => {

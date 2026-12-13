@@ -112,3 +112,4 @@ Gee never presses Next, OK or Submit. When a form moves on, the panel says so an
 - **Rich editors** that ignore `insertText` and rebuild their content may reject insertion. Gee then reports it and offers Copy.
 - **File uploads stay with the founder.** Browsers don't let extensions fill file inputs, and Gee doesn't try. It recommends the right Vault document instead.
 - **Files added from Gee** are text-read on the server, but their investor page images (for data rooms) are made on the website: the Vault there offers "Prepare again" for them. Scanned PDFs (no text layer) give Gee nothing to read; Gee says so. Old `.ppt`, `.doc` and `.xls` files aren't read: save them as `.pptx`, `.docx`, `.xlsx` or PDF.
+- **Updates and open pages.** After Gee updates, the new version is put into open tabs of allowed sites; a page open on another site needs a reload before Gee appears there.
