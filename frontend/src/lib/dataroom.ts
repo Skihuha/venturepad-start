@@ -12,7 +12,19 @@ export interface Branding {
   description?: string | null;
 }
 
+/** The welcome screen. Private links (password, NDA, verified email) get only the welcome text. */
+export interface Cover {
+  welcome: string;
+  description: string | null;
+  round: Room["round"];
+  folders: Array<{ name: string; count: number; items: string[] }>;
+  total_files: number | null;
+  video: { embed_url: string | null; url: string | null; type: string | null } | null;
+  ask_email: boolean;
+}
+
 export interface RoomGates {
+  cover: Cover | null;
   startup_name: string;
   title: string;
   investor_name?: string | null;
@@ -74,6 +86,11 @@ export interface Room {
   allow_comments?: boolean;
   purpose?: "investor" | "advisor";
   can_invite?: boolean;
+  /** Folder names in reading order. */
+  folders?: string[];
+  cover?: Cover | null;
+  /** The founder's own "View as investor": nothing is recorded. */
+  preview?: boolean;
   round?: Partial<Record<"amount" | "currency" | "instrument" | "valuation" | "min_ticket" | "committed" | "close_date" | "lead" | "use_of_funds", string>> | null;
   verified?: {
     provider: string; account_label: string | null; period_start: string; period_end: string; verified_at: string;
@@ -161,10 +178,12 @@ export const viewerSession = {
 };
 
 type V = { token: string; vt: string };
-export type EventKind = "voice_play" | "video_play" | "link_open" | "update_read";
+export type EventKind = "voice_play" | "video_play" | "link_open" | "update_read" | "folder_open";
 
 export const dataroom = {
-  open: (token: string) => call<RoomGates>({ action: "open", token }),
+  open: (token: string, preview = false) => call<RoomGates>({ action: "open", token, preview }),
+  /** Founder only (their sign-in is sent): the room as investors see it, without being counted. */
+  preview: (token: string) => call<{ viewer_token: string; room: Room }>({ action: "preview", token }),
   sendCode: (token: string, email: string) => call<{ sent: boolean }>({ action: "send_code", token, email }),
   access: (token: string, a: { name?: string; email?: string; code?: string; password?: string; accept_nda?: boolean }) =>
     call<{ viewer_token: string; remember_token?: string; returning?: boolean; room: Room }>({ action: "access", token, ...a }),
@@ -187,7 +206,8 @@ export const dataroom = {
   questions: ({ token, vt }: V) => call<{ questions: Question[] }>({ action: "questions", token, viewer_token: vt }),
   fx: ({ token, vt }: V) => call<{ base: string; rates: Record<string, number>; fetched_at: string; source: string }>(
     { action: "fx", token, viewer_token: vt }),
-  event: ({ token, vt }: V, kind: EventKind, file_id?: string | null) => beacon({ action: "event", token, viewer_token: vt, kind, file_id }),
+  event: ({ token, vt }: V, kind: EventKind, file_id?: string | null, folder?: string) =>
+    beacon({ action: "event", token, viewer_token: vt, kind, file_id, folder }),
   track: ({ token, vt }: V, items: TrackItem[], unloading = false) => {
     if (!items.length) return;
     if (unloading) beacon({ action: "track", token, viewer_token: vt, items });
@@ -278,4 +298,30 @@ export class PageTracker {
 export function prefersLite(): boolean {
   const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   return !!c && (c.saveData === true || ["slow-2g", "2g", "3g"].includes(c.effectiveType ?? ""));
+}
+
+// ── What this investor has already opened, on this device ────────────────────
+// Ticks on opened files and "New" on files added since their last visit. Kept in
+// the browser only: it works without an email and tells the founder nothing extra.
+export interface SeenState { files: string[]; lastVisit: string | null }
+const seenKey = (token: string) => `dataroom:seen:${token}`;
+export const seen = {
+  load(token: string): SeenState {
+    return safe(() => {
+      const raw = JSON.parse(localStorage.getItem(seenKey(token)) || "null");
+      return { files: Array.isArray(raw?.files) ? raw.files.filter((x: unknown) => typeof x === "string").slice(-500) : [], lastVisit: typeof raw?.lastVisit === "string" ? raw.lastVisit : null };
+    }, { files: [], lastVisit: null });
+  },
+  save(token: string, st: SeenState) { safe(() => localStorage.setItem(seenKey(token), JSON.stringify(st)), undefined); },
+};
+
+/** Uploaded since the investor's last visit (never on a first visit). */
+export function isNewSince(f: Pick<RoomFile, "created_at">, lastVisit: string | null): boolean {
+  return !!lastVisit && Date.parse(f.created_at) > Date.parse(lastVisit);
+}
+/** Seen entries are "id@version": opened at all, and opened at this version. */
+export const seenEntry = (f: Pick<RoomFile, "id" | "version">) => `${f.id}@${f.version}`;
+export function seenStatus(f: Pick<RoomFile, "id" | "version">, files: string[]): "opened" | "updated" | null {
+  if (files.includes(seenEntry(f))) return "opened";
+  return files.some((x) => x.startsWith(`${f.id}@`)) ? "updated" : null;
 }

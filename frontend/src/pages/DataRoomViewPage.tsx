@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { appUrl, dataroomTokenFrom } from "@/lib/auth-redirect";
-import { Building2, FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye, Download, Shield, AlertCircle, BarChart2, Users, Globe, TrendingUp, ShieldCheck, Star, Film, Image as ImageIcon, X, KeyRound, Mail, Link2, ExternalLink, MessageSquare, Search, Feather, Newspaper, ArrowLeft, UsersRound, Hourglass, Package } from "@/components/icons";
+import { FileText, FileSpreadsheet, FolderOpen, Lock, CheckCircle2, Loader2, Eye, Download, Shield, AlertCircle, Star, Film, Image as ImageIcon, X, KeyRound, Mail, Link2, ExternalLink, MessageSquare, Search, Feather, Newspaper, ArrowLeft, UsersRound, Hourglass, Info, Banknote, ChevronDown } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,26 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
-  dataroom, viewerSession, RoomError, PageTracker, prefersLite,
-  type Room, type RoomFile, type RoomGates, type Branding, type SearchHit, type RoomUpdate,
+  dataroom, viewerSession, RoomError, PageTracker, prefersLite, seen, seenEntry, seenStatus, isNewSince,
+  type Room, type RoomFile, type RoomGates, type Branding, type SearchHit, type RoomUpdate, type SeenState,
 } from "@/lib/dataroom";
+import { CoverHero, FolderRow, SeenMark, isPitchFolder, isTractionFolder, roundBits, tileStyle, tint } from "@/components/dataroom/Welcome";
+import { useAuthStore } from "@/stores/auth-store";
 import { PageViewer, Watermark } from "@/components/dataroom/PageViewer";
 import { SheetViewer } from "@/components/dataroom/SheetViewer";
 import { QaPanel, type QaContext } from "@/components/dataroom/QaPanel";
 import { InviteDialog, RoundCardView, TrackingNotice, VerifiedRevenueView } from "@/components/dataroom/RoomExtras";
-
-// ── Section config (whole-vault links group by section; rooms by folder) ──────
-
-const SECTIONS: Record<string, { label: string; icon: typeof Building2 }> = {
-  overview:   { label: "Company Overview", icon: Building2 },
-  financials: { label: "Financials",       icon: BarChart2 },
-  legal:      { label: "Legal",            icon: ShieldCheck },
-  team:       { label: "Team",             icon: Users },
-  product:    { label: "Product",          icon: Package },
-  market:     { label: "Market",           icon: Globe },
-  traction:   { label: "Traction",         icon: TrendingUp },
-  other:      { label: "Other",            icon: FolderOpen },
-};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -69,6 +58,10 @@ export default function DataRoomViewPage() {
   const params = useParams<{ token: string }>();
   const { search } = useLocation();
   const token = params.token ?? dataroomTokenFrom(search) ?? "";
+  // "View as investor" from Founder Vault: the founder's own sign-in, nothing recorded.
+  const wantsPreview = new URLSearchParams(search).get("preview") === "1";
+  const signedIn = useAuthStore((s) => s.isAuthenticated);
+  const authLoading = useAuthStore((s) => s.isLoading);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
   const [gates, setGates] = useState<RoomGates | null>(null);
@@ -90,8 +83,22 @@ export default function DataRoomViewPage() {
 
   useEffect(() => {
     if (!token) return;
+    if (wantsPreview && authLoading) return; // wait to know who this is
     let cancelled = false;
     (async () => {
+      if (wantsPreview && signedIn) {
+        try {
+          const [{ viewer_token, room: r }, g] = await Promise.all([dataroom.preview(token), dataroom.open(token, true)]);
+          if (cancelled) return;
+          setViewerToken(viewer_token);
+          setRoom(r);
+          if (g.cover) { setGates(g); setPhase("gate"); } else setPhase("room");
+          return;
+        } catch (e) {
+          if (!cancelled) fail(e);
+          return;
+        }
+      }
       // Returning in the same tab: reuse the server-signed viewer token.
       const stored = viewerSession.get(token);
       if (stored) {
@@ -119,8 +126,8 @@ export default function DataRoomViewPage() {
       try {
         const g = await dataroom.open(token);
         if (cancelled) return;
-        // No gates switched on: go straight in, we don't ask for anything.
-        if (!g.require_email && !g.verify_email && !g.has_password && !g.requires_nda) {
+        // A single shared deck with no gates opens straight on the deck. Rooms open on their welcome.
+        if (!g.cover && !g.require_email && !g.verify_email && !g.has_password && !g.requires_nda) {
           const { viewer_token, remember_token, room: r } = await dataroom.access(token, {});
           if (!cancelled) enterRoom(viewer_token, r, remember_token);
           return;
@@ -132,12 +139,15 @@ export default function DataRoomViewPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [token, enterRoom]);
+  }, [token, enterRoom, wantsPreview, signedIn, authLoading]);
+
+  // Going from the welcome screen into the room starts at the top ("Start here"), not where the cover was scrolled to.
+  useEffect(() => { if (phase === "room") window.scrollTo(0, 0); }, [phase]);
 
   // Total time in the room: sent when the tab is hidden or closed (the server keeps the latest value).
   const openedAt = useRef<number>(0);
   useEffect(() => {
-    if (phase !== "room" || !viewerToken) return;
+    if (phase !== "room" || !viewerToken || room?.preview) return;
     openedAt.current = Date.now();
     const send = () => dataroom.leave(token, viewerToken, (Date.now() - openedAt.current) / 1000);
     const onVis = () => { if (document.visibilityState === "hidden") send(); };
@@ -147,7 +157,7 @@ export default function DataRoomViewPage() {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pagehide", send);
     };
-  }, [phase, viewerToken, token]);
+  }, [phase, viewerToken, token, room?.preview]);
 
   if (phase === "loading") {
     return <Centered><Loader2 className="h-8 w-8 animate-spin text-primary" /></Centered>;
@@ -166,7 +176,9 @@ export default function DataRoomViewPage() {
   }
 
   if (phase === "gate" && gates) {
-    return <GateForm token={token} gates={gates} onEnter={enterRoom} onFatal={fail} />;
+    // Preview: the founder sees the welcome exactly as investors do, then goes in without being counted.
+    const previewEnter = room && viewerToken ? () => setPhase("room") : undefined;
+    return <GateForm token={token} gates={gates} onEnter={enterRoom} onFatal={fail} previewEnter={previewEnter} />;
   }
 
   if (!room || !viewerToken) return null;
@@ -175,9 +187,10 @@ export default function DataRoomViewPage() {
 
 // ── Gate: only asks for what the founder switched on ──────────────────────────
 
-function GateForm({ token, gates, onEnter, onFatal }: {
+function GateForm({ token, gates, onEnter, onFatal, previewEnter }: {
   token: string; gates: RoomGates;
   onEnter: (vt: string, r: Room, remember?: string) => void; onFatal: (e: unknown) => void;
+  previewEnter?: () => void;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -189,6 +202,8 @@ function GateForm({ token, gates, onEnter, onFatal }: {
   const [formError, setFormError] = useState<string | null>(null);
   const accent = validAccent(gates.branding);
   const needsEmail = gates.require_email || gates.verify_email;
+  // Rooms can ask for an email without requiring it: investors may skip it.
+  const optionalEmail = !needsEmail && !!gates.cover?.ask_email;
   const awaitingCode = gates.verify_email && codeSentTo !== email.trim().toLowerCase();
 
   const canSubmit =
@@ -201,6 +216,7 @@ function GateForm({ token, gates, onEnter, onFatal }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (previewEnter) { previewEnter(); return; }
     if (!canSubmit) return;
     setBusy(true);
     setFormError(null);
@@ -228,6 +244,87 @@ function GateForm({ token, gates, onEnter, onFatal }: {
     }
   };
 
+  const fields = (
+    <div className="space-y-3">
+      {(needsEmail || optionalEmail) && (
+        <div>
+          <Label htmlFor="dr-email" className="flex items-center gap-1">
+            <Mail className="h-3 w-3" /> Your email{optionalEmail && <span className="font-normal text-muted-foreground">(optional)</span>}
+          </Label>
+          <Input id="dr-email" type="email" autoComplete="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)}
+            placeholder="you@fund.com" className="h-11" />
+          {gates.restricted && <p className="text-xs text-muted-foreground mt-1">Use the email address this link was sent to.</p>}
+          {optionalEmail && <p className="text-xs text-muted-foreground mt-1">So the founder knows who to follow up with. Leave it empty to go straight in.</p>}
+        </div>
+      )}
+      {gates.verify_email && !awaitingCode && (
+        <div>
+          <Label htmlFor="dr-code">6-digit code</Label>
+          <Input id="dr-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} className="h-11"
+            onChange={e => setCode(e.target.value.replace(/\D/g, ""))} placeholder="Check your inbox" />
+          <p className="text-xs text-muted-foreground mt-1">
+            We emailed a code to {codeSentTo}.{" "}
+            <button type="button" className="underline min-h-[40px]" onClick={() => setCodeSentTo(null)}>Send a new one</button>
+          </p>
+        </div>
+      )}
+      {gates.requires_nda && (
+        <div>
+          <Label htmlFor="dr-name">Your full name</Label>
+          <Input id="dr-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Name to sign the NDA" className="h-11" />
+        </div>
+      )}
+      {gates.has_password && (
+        <div>
+          <Label htmlFor="dr-pw" className="flex items-center gap-1"><KeyRound className="h-3 w-3" /> Password</Label>
+          <Input id="dr-pw" type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} className="h-11" />
+        </div>
+      )}
+      {gates.requires_nda && (
+        <label className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/40 rounded-lg p-3 cursor-pointer">
+          <input type="checkbox" className="mt-0.5 h-4 w-4" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
+          <span><span className="font-semibold text-foreground">Non-disclosure agreement. </span>{gates.nda_text}</span>
+        </label>
+      )}
+    </div>
+  );
+  const enterLabel = awaitingCode ? "Email me a code" : gates.requires_nda ? "Agree & enter" : "Enter data room";
+  const privacy = (
+    <p className="text-xs text-center text-muted-foreground leading-relaxed">
+      The founder can see which pages you view and for how long{needsEmail || optionalEmail ? ", and your email if you give it" : ""}. Nobody else can.{" "}
+      <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a>
+    </p>
+  );
+
+  // ── Rooms: a welcome cover first ──
+  if (gates.cover) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="h-1.5 w-full" style={{ background: accent ?? "hsl(var(--primary))" }} />
+        {previewEnter && <PreviewBanner />}
+        <div className="relative">
+          <div className="absolute inset-x-0 top-0 h-56 pointer-events-none"
+            style={{ background: `linear-gradient(180deg, ${tint(accent, "1a") ?? "hsl(var(--primary) / 0.08)"} 0%, transparent 100%)` }} />
+          <form onSubmit={submit} className="relative max-w-xl mx-auto px-5 pt-10 pb-12 space-y-8">
+            <CoverHero cover={gates.cover} name={gates.startup_name} title={gates.title} logoUrl={gates.branding?.logo_url ?? null}
+              accent={accent} investorName={gates.investor_name} />
+            <div className="space-y-4 rounded-2xl border border-border/60 bg-card p-5">
+              {fields}
+              {formError && <p className="text-sm text-destructive">{formError}</p>}
+              <Button type="submit" size="lg" className="w-full h-12 text-base font-bold" disabled={busy || (!previewEnter && !canSubmit)}
+                style={accent ? { background: accent, color: "#fff" } : undefined}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : awaitingCode ? <Mail className="h-4 w-4 mr-2" /> : <FolderOpen className="h-4 w-4 mr-2" />}
+                {enterLabel}
+              </Button>
+              {privacy}
+            </div>
+            <p className="text-xs text-center text-muted-foreground/70">Shared securely with VenturePrep</p>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Centered accent={accent}>
       <Card className="w-full max-w-md p-8">
@@ -247,60 +344,24 @@ function GateForm({ token, gates, onEnter, onFatal }: {
               The founder asked for the following before you open it.
             </p>
           </div>
-
-          <div className="space-y-3">
-            {needsEmail && (
-              <div>
-                <Label htmlFor="dr-email" className="flex items-center gap-1"><Mail className="h-3 w-3" /> Email address</Label>
-                <Input id="dr-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@fund.com" />
-                {gates.restricted && <p className="text-xs text-muted-foreground mt-1">Use the email address this link was sent to.</p>}
-              </div>
-            )}
-            {gates.verify_email && !awaitingCode && (
-              <div>
-                <Label htmlFor="dr-code">6-digit code</Label>
-                <Input id="dr-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-                  onChange={e => setCode(e.target.value.replace(/\D/g, ""))} placeholder="Check your inbox" />
-                <p className="text-xs text-muted-foreground mt-1">
-                  We emailed a code to {codeSentTo}.{" "}
-                  <button type="button" className="underline" onClick={() => setCodeSentTo(null)}>Send a new one</button>
-                </p>
-              </div>
-            )}
-            {gates.requires_nda && (
-              <div>
-                <Label htmlFor="dr-name">Your full name</Label>
-                <Input id="dr-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Name to sign the NDA" />
-              </div>
-            )}
-            {gates.has_password && (
-              <div>
-                <Label htmlFor="dr-pw" className="flex items-center gap-1"><KeyRound className="h-3 w-3" /> Password</Label>
-                <Input id="dr-pw" type="password" autoComplete="off" value={password} onChange={e => setPassword(e.target.value)} />
-              </div>
-            )}
-          </div>
-
-          {gates.requires_nda && (
-            <label className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/40 rounded-lg p-3 cursor-pointer">
-              <input type="checkbox" className="mt-0.5" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
-              <span><span className="font-semibold text-foreground">Non-disclosure agreement. </span>{gates.nda_text}</span>
-            </label>
-          )}
-
+          {fields}
           {formError && <p className="text-sm text-destructive">{formError}</p>}
-
-          <Button type="submit" className="w-full" disabled={busy || !canSubmit} style={accent ? { background: accent } : undefined}>
+          <Button type="submit" className="w-full h-11" disabled={busy || !canSubmit} style={accent ? { background: accent } : undefined}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : awaitingCode ? <Mail className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
             {awaitingCode ? "Email me a code" : gates.requires_nda ? "Agree & open" : "Open"}
           </Button>
-          <p className="text-xs text-center text-muted-foreground leading-relaxed">
-            The founder can see which pages you view and for how long{needsEmail ? ", and your email" : ""}. Nobody else can.{" "}
-            <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a>
-          </p>
+          {privacy}
         </form>
       </Card>
     </Centered>
+  );
+}
+
+function PreviewBanner() {
+  return (
+    <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-sm">
+      <span className="font-semibold">Preview.</span> This is what investors see. Nothing you do here is recorded or sent to you.
+    </div>
   );
 }
 
@@ -324,17 +385,42 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
   const [lite, setLite] = useState(prefersLite);
   const [qaOpen, setQaOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("docs");
-  const [group, setGroup] = useState("all");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [roundOpen, setRoundOpen] = useState(false);
+  const [openFolders, setOpenFolders] = useState<Set<string>>(() => new Set());
+  // What this investor already opened here (this device), and when they were last here.
+  const [seenState, setSeenState] = useState<SeenState>(() => seen.load(token));
+  const lastVisit = useRef(seenState.lastVisit);
+  useEffect(() => {
+    if (room.preview) return;
+    seen.save(token, { files: seen.load(token).files, lastVisit: new Date().toISOString() });
+  }, [token, room.preview]);
 
   const accent = validAccent(room.branding);
   const openFile = room.files.find((f) => f.id === openId) ?? null;
   const mark = [room.viewer.email || room.viewer.name, room.startup_name, "Confidential"].filter(Boolean).join(" · ");
-  const groupOf = useCallback((f: RoomFile) => (room.kind === "room" ? f.folder || "Other" : f.section || "other"), [room.kind]);
-  const groupLabel = (g: string) => (room.kind === "room" ? g : SECTIONS[g]?.label ?? g);
-  const groups = [...new Set(room.files.map(groupOf))];
-  const shown = group === "all" ? room.files : room.files.filter((f) => groupOf(f) === group);
-  const featured = group === "all" ? room.files.filter((f) => f.is_featured) : [];
+  const folderOf = (f: RoomFile) => f.folder || "Other";
+  const folders = room.folders?.length ? room.folders : [...new Set(room.files.map(folderOf))];
+  const filesIn = (name: string) => room.files.filter((f) => folderOf(f) === name);
+  // "Start here": what the founder starred, else the deck (first file of the Pitch folder).
+  const starred = room.files.filter((f) => f.is_featured);
+  const pitch = folders.find(isPitchFolder);
+  const startHere = starred.length ? starred.slice(0, 3) : pitch ? filesIn(pitch).slice(0, 1) : [];
+  const tractionFolder = folders.find(isTractionFolder);
+  const bits = roundBits(room.round ?? null);
+  const fileState = (f: RoomFile) => ({ status: seenStatus(f, seenState.files), isNew: isNewSince(f, lastVisit.current) });
+  const toggleFolder = (name: string) => {
+    setOpenFolders((cur) => {
+      const next = new Set(cur);
+      if (next.has(name)) next.delete(name);
+      else {
+        next.add(name);
+        if (!room.preview) dataroom.event(who, "folder_open", null, name);
+      }
+      return next;
+    });
+  };
 
   const onJump = useCallback((fileId: string, p: number) => {
     if (!room.files.some((f) => f.id === fileId)) return;
@@ -346,7 +432,16 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
 
   // On phones the questions panel is a bottom sheet over the content: get it out of the way when moving around.
   const smallScreen = () => window.matchMedia("(max-width: 639px)").matches;
-  const open = (f: RoomFile) => { setOpenId(f.id); setJump(null); setPage(null); if (smallScreen()) setQaOpen(false); };
+  const open = (f: RoomFile) => {
+    setOpenId(f.id); setJump(null); setPage(null); if (smallScreen()) setQaOpen(false);
+    if (!room.preview) {
+      setSeenState((st) => {
+        const next = { ...st, files: [...st.files.filter((x) => !x.startsWith(`${f.id}@`)), seenEntry(f)] };
+        seen.save(token, { files: next.files, lastVisit: seen.load(token).lastVisit });
+        return next;
+      });
+    }
+  };
   const close = () => { setOpenId(null); setPage(null); if (smallScreen()) setQaOpen(false); };
 
   const qaContext: QaContext | null = openFile
@@ -372,7 +467,18 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
             {room.startup_name}{openFile ? ` · ${fileMeta(openFile)}` : ` · ${room.total_files} document${room.total_files !== 1 ? "s" : ""}`}
           </p>
         </div>
-        {room.files.some((f) => f.preview === "pages" || f.preview === "sheet") && <SearchBox who={who} onJump={onJump} />}
+        {room.files.length >= 8 && room.files.some((f) => f.preview === "pages" || f.preview === "sheet") && <SearchBox who={who} onJump={onJump} />}
+        {!openFile && room.updates.length > 0 && (
+          <Button size="sm" variant={tab === "updates" ? "secondary" : "ghost"} className="h-9 gap-1" onClick={() => setTab((t) => (t === "updates" ? "docs" : "updates"))}>
+            <Newspaper className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Updates</span>
+            <span className="text-xs tabular-nums">{room.updates.length}</span>
+          </Button>
+        )}
+        {!openFile && room.cover && (
+          <Button size="sm" variant="ghost" className="h-9 gap-1" onClick={() => setAboutOpen(true)} title="The founder's welcome">
+            <Info className="h-3.5 w-3.5" /> <span className="hidden sm:inline">About</span>
+          </Button>
+        )}
         {openFile?.preview === "pages" && (
           <Button size="sm" variant={lite ? "secondary" : "ghost"} className="h-8 gap-1 hidden sm:inline-flex" onClick={() => setLite((l) => !l)}
             title="Smaller images for slow or expensive data">
@@ -424,74 +530,91 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
     );
   }
 
+  const fileCard = (f: RoomFile) => {
+    const st = fileState(f);
+    return <FileCard key={f.id} file={f} onOpen={() => open(f)} status={st.status} isNew={st.isNew} />;
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      {room.preview && <PreviewBanner />}
       {header}
       <div className="flex-1 flex min-h-0">
         <div className="flex-1 min-w-0">
-          <div className="max-w-6xl mx-auto px-4 py-6 space-y-5">
-            {(room.branding?.welcome || room.branding?.description) && (
-              <Card className="p-4 text-sm space-y-1" style={accent ? { borderColor: `${accent}55` } : undefined}>
-                {room.branding.welcome && <p className="whitespace-pre-line">{room.branding.welcome}</p>}
-                {room.branding.description && <p className="text-muted-foreground whitespace-pre-line">{room.branding.description}</p>}
-              </Card>
-            )}
-
-            {(room.round || room.verified) && (
-              <div className={cn("grid gap-3", room.round && room.verified ? "md:grid-cols-2" : "")}>
-                {room.round && <RoundCardView round={room.round} accent={accent} />}
-                {room.verified && <VerifiedRevenueView v={room.verified} />}
+          <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+            {tab === "updates" ? (
+              <div className="space-y-4">
+                <Button variant="ghost" size="sm" className="h-10 gap-1 -ml-2" onClick={() => setTab("docs")}><ArrowLeft className="h-4 w-4" /> Documents</Button>
+                <Updates updates={room.updates} />
               </div>
-            )}
-
-            {room.updates.length > 0 && (
-              <div className="flex gap-1 border-b border-border/60">
-                {(["docs", "updates"] as Tab[]).map((t) => (
-                  <button key={t} onClick={() => setTab(t)}
-                    className={cn("px-3 py-2 text-sm font-medium border-b-2 -mb-px", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
-                    style={tab === t && accent ? { borderColor: accent } : undefined}>
-                    {t === "docs" ? "Documents" : <span className="flex items-center gap-1"><Newspaper className="h-3.5 w-3.5" /> Updates ({room.updates.length})</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {tab === "updates" ? <Updates updates={room.updates} /> : (
-              <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-6">
-                {groups.length > 1 ? (
-                  <div className="space-y-1">
-                    <GroupButton active={group === "all"} onClick={() => setGroup("all")} icon={FolderOpen} label="All documents" count={room.files.length} />
-                    {groups.map((g) => (
-                      <GroupButton key={g} active={group === g} onClick={() => setGroup(g)}
-                        icon={room.kind === "room" ? FolderOpen : SECTIONS[g]?.icon ?? FolderOpen}
-                        label={groupLabel(g)} count={room.files.filter((f) => groupOf(f) === g).length} />
-                    ))}
-                  </div>
-                ) : <div className="hidden lg:block" />}
-
-                <div className="space-y-4">
-                  {featured.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                        <Star className="h-3 w-3 text-yellow-500" /> Start here
-                      </p>
-                      {featured.map((f) => <FileCard key={f.id} file={f} onOpen={() => open(f)} />)}
-                    </div>
-                  )}
-                  <div className="space-y-2">
-                    {featured.length > 0 && shown.length > featured.length && (
-                      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Everything else</p>
+            ) : (
+              <>
+                {(startHere.length > 0 || bits.length > 0) && (
+                  <section className="space-y-2" aria-label="Start here">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
+                      <Star className="h-3.5 w-3.5 text-yellow-500" /> Start here
+                    </p>
+                    {startHere.map((f) => {
+                      const st = fileState(f);
+                      return (
+                        <button key={f.id} type="button" onClick={() => open(f)}
+                          className="w-full text-left flex items-center gap-4 p-4 rounded-2xl border-2 bg-card hover:shadow-md transition-shadow min-h-[72px]"
+                          style={{ borderColor: accent ?? "hsl(var(--primary) / 0.4)" }}>
+                          <span className={cn("h-12 w-12 rounded-xl flex items-center justify-center shrink-0", accent ? "" : "bg-primary/10")}
+                            style={tileStyle(accent)}>{fileIcon(f)}</span>
+                          <span className="flex-1 min-w-0">
+                            <span className="flex items-center gap-2">
+                              <span className="font-bold truncate">{f.display_name || f.filename}</span>
+                              <SeenMark status={st.status} isNew={st.isNew} />
+                            </span>
+                            <span className="block text-xs text-muted-foreground mt-0.5">{fileMeta(f)}{f.description ? ` · ${f.description}` : ""}</span>
+                          </span>
+                          <span className="text-sm font-semibold shrink-0 hidden sm:inline underline underline-offset-4 decoration-2" style={accent ? { textDecorationColor: accent } : undefined}>
+                            {st.status === "opened" ? "Open again" : "Open"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {bits.length > 0 && (
+                      <div className="rounded-2xl border border-border/60 bg-card">
+                        <button type="button" onClick={() => setRoundOpen((o) => !o)} aria-expanded={roundOpen}
+                          className="w-full flex items-center gap-2 px-4 py-3 min-h-[48px] text-left text-sm">
+                          <Banknote className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="flex-1 min-w-0 truncate"><span className="font-semibold">{bits[0]}</span>{bits.length > 1 ? ` · ${bits.slice(1).join(" · ")}` : ""}</span>
+                          <span className="text-xs text-muted-foreground shrink-0">{roundOpen ? "Hide" : "Round details"}</span>
+                          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform motion-reduce:transition-none", roundOpen && "rotate-180")} />
+                        </button>
+                        {roundOpen && room.round && <div className="px-3 pb-3"><RoundCardView round={room.round} accent={accent} /></div>}
+                      </div>
                     )}
-                    {shown.filter((f) => !featured.includes(f)).map((f) => <FileCard key={f.id} file={f} onOpen={() => open(f)} />)}
-                  </div>
-                  {shown.length === 0 && (
+                  </section>
+                )}
+
+                <section className="space-y-2" aria-label="Folders">
+                  {folders.length > 1 && (
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Folders · tap one to open it</p>
+                  )}
+                  {folders.map((name) => {
+                    const inFolder = filesIn(name);
+                    const withRevenue = !!room.verified && name === tractionFolder;
+                    return (
+                      <FolderRow key={name} name={name} files={inFolder} accent={accent} extra={withRevenue ? 1 : 0}
+                        open={openFolders.has(name) || folders.length === 1} onToggle={() => toggleFolder(name)}
+                        newCount={inFolder.filter((f) => isNewSince(f, lastVisit.current)).length}>
+                        {withRevenue && room.verified && <VerifiedRevenueView v={room.verified} />}
+                        {inFolder.map(fileCard)}
+                      </FolderRow>
+                    );
+                  })}
+                  {room.verified && !tractionFolder && <VerifiedRevenueView v={room.verified} />}
+                  {room.files.length === 0 && (
                     <div className="flex flex-col items-center justify-center py-16 text-center">
                       <FolderOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
                       <p className="text-muted-foreground">No documents here yet</p>
                     </div>
                   )}
-                </div>
-              </div>
+                </section>
+              </>
             )}
           </div>
           <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/60 space-y-1 px-4">
@@ -501,35 +624,38 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
         </div>
         {qa}
       </div>
-      <TrackingNotice token={token} />
+      {aboutOpen && room.cover && (
+        <div className="fixed inset-0 z-40 bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setAboutOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="About this data room"
+            className="w-full sm:max-w-xl max-h-[90vh] overflow-y-auto bg-background rounded-t-2xl sm:rounded-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end -mb-2">
+              <Button size="icon" variant="ghost" className="h-10 w-10" onClick={() => setAboutOpen(false)} aria-label="Close"><X className="h-4 w-4" /></Button>
+            </div>
+            <CoverHero cover={room.cover} name={room.startup_name} title={room.title} logoUrl={room.branding?.logo_url ?? null} accent={accent} />
+            <Button className="w-full h-11" onClick={() => setAboutOpen(false)} style={accent ? { background: accent, color: "#fff" } : undefined}>Back to the documents</Button>
+          </div>
+        </div>
+      )}
+      {!room.preview && <TrackingNotice token={token} />}
       {inviteOpen && <InviteDialog who={who} onClose={() => setInviteOpen(false)} />}
     </div>
   );
 }
 
-function GroupButton({ active, onClick, icon: Icon, label, count }: {
-  active: boolean; onClick: () => void; icon: typeof FolderOpen; label: string; count: number;
+function FileCard({ file, onOpen, status = null, isNew = false }: {
+  file: RoomFile; onOpen: () => void; status?: "opened" | "updated" | null; isNew?: boolean;
 }) {
   return (
-    <button onClick={onClick}
-      className={cn("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left",
-        active ? "bg-primary/10 text-primary" : "hover:bg-muted/60 text-muted-foreground")}>
-      <Icon className="h-4 w-4 shrink-0" /> <span className="truncate">{label}</span>
-      <span className="ml-auto text-xs opacity-60">{count}</span>
-    </button>
-  );
-}
-
-function FileCard({ file, onOpen }: { file: RoomFile; onOpen: () => void }) {
-  return (
     <button type="button" onClick={onOpen}
-      className="w-full text-left flex items-start gap-3 p-4 rounded-xl border border-border/60 hover:border-primary/20 hover:bg-primary/[0.02] transition-colors group">
+      className="w-full text-left flex items-start gap-3 p-3.5 min-h-[56px] rounded-xl border border-border/60 bg-background hover:border-primary/30 hover:bg-primary/[0.02] transition-colors group">
       <div className="mt-0.5 flex-shrink-0">{fileIcon(file)}</div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <p className="font-medium text-sm truncate">{file.display_name || file.filename}</p>
           {file.is_featured && <Star className="h-3 w-3 text-yellow-500 fill-yellow-500 flex-shrink-0" />}
           {file.version > 1 && <Badge variant="outline" className="text-xs px-1 py-0">v{file.version}</Badge>}
+          <span className="ml-auto"><SeenMark status={status} isNew={isNew} /></span>
         </div>
         {file.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{file.description}</p>}
         <p className="text-xs text-muted-foreground/60 mt-1">

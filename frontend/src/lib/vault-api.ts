@@ -51,7 +51,13 @@ export interface RoundCard {
 }
 export interface Room {
   id: string; name: string; stage: RoomStage; description: string | null;
-  branding: { accent?: string; logo_path?: string; welcome?: string }; created_at: string; updated_at: string;
+  branding: {
+    accent?: string; logo_path?: string; welcome?: string;
+    /** Welcome video: a YouTube/Loom/Vimeo link, or a video in the vault. */
+    video_url?: string; video_file_id?: string;
+    /** Folder order the founder chose; unnamed folders follow the standard order. */
+    folder_order?: string[];
+  }; created_at: string; updated_at: string;
   round?: RoundCard; show_verified?: boolean;
 }
 export interface RoomItem { room_id: string; file_id: string; folder: string; position: number; checklist_key: string | null }
@@ -65,6 +71,8 @@ export interface Share {
   notify_founder: boolean; created_at: string;
   ai_review: boolean; parent_share_id: string | null; invited_by: string | null; followed_up_at: string | null;
   purpose: "investor" | "advisor"; allow_comments: boolean;
+  /** Optional email box on the welcome screen (require_email / verify_email make it compulsory). */
+  ask_email: boolean;
 }
 export interface ShareInput {
   label?: string; investor_name?: string; investor_email?: string; investor_firm?: string;
@@ -73,6 +81,9 @@ export interface ShareInput {
   allow_domains?: string[]; block_domains?: string[]; crm_entry_id?: string | null; crm_autopilot?: boolean;
   enable_qa?: boolean; enable_ai_qa?: boolean; notify_founder?: boolean; is_active?: boolean;
   ai_review?: boolean; purpose?: "investor" | "advisor"; allow_comments?: boolean; followed_up_at?: string | null;
+  ask_email?: boolean;
+  /** Whole-vault links: sections. Room links: folder names. Empty = everything. */
+  visible_sections?: string[];
 }
 export interface Question {
   id: string; share_id: string; viewer_name: string | null; viewer_email: string | null; file_id: string | null;
@@ -362,11 +373,11 @@ export async function uploadBrandLogo(roomId: string, file: File): Promise<strin
 
 // ── Links ────────────────────────────────────────────────────────────────────
 // password_hash is write-only from here: the database bcrypt-hashes it on write.
-const SHARE_COLS = "id,token,label,investor_name,investor_email,investor_firm,requires_nda,require_email,verify_email,allow_download,has_password,is_active,expires_at,total_views,last_viewed_at,visible_sections,allowed_file_ids,file_id,room_id,allow_domains,block_domains,crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder,created_at,ai_review,parent_share_id,invited_by,followed_up_at,purpose,allow_comments";
+const SHARE_COLS = "id,token,label,investor_name,investor_email,investor_firm,requires_nda,require_email,verify_email,allow_download,has_password,is_active,expires_at,total_views,last_viewed_at,visible_sections,allowed_file_ids,file_id,room_id,allow_domains,block_domains,crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder,created_at,ai_review,parent_share_id,invited_by,followed_up_at,purpose,allow_comments,ask_email";
 const SHARE_FIELDS: (keyof ShareInput)[] = ["label", "investor_name", "investor_email", "investor_firm", "requires_nda",
   "require_email", "verify_email", "allow_download", "expires_at", "file_id", "room_id", "allow_domains", "block_domains",
   "crm_entry_id", "crm_autopilot", "enable_qa", "enable_ai_qa", "notify_founder", "is_active", "ai_review", "purpose",
-  "allow_comments", "followed_up_at"];
+  "allow_comments", "followed_up_at", "ask_email", "visible_sections"];
 function shareRow(input: ShareInput): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   for (const k of SHARE_FIELDS) if (k in input && input[k] !== undefined) row[k] = input[k];
@@ -397,8 +408,42 @@ export async function updateShare(id: string, input: ShareInput): Promise<Share>
 export async function deleteShare(id: string) { check(await db("dataroom_shares").delete().eq("id", id)); }
 // "/?d=<token>", not "/dataroom/<token>": the host answers deep links with "Not Found" (lib/auth-redirect.ts).
 export const shareUrl = (token: string) => dataroomUrl(token);
+/** "View as investor": the founder's own preview of a link (nothing is recorded). */
+export const previewUrl = (token: string) => `${dataroomUrl(token)}&preview=1`;
+
+// ── Folder order (same rules as the server's orderFolders) ───────────────────
+const FOLDER_RANKS: Array<[RegExp, number]> = [
+  [/pitch|overview|deck|one[- ]?pager|summary/i, 0], [/traction|customer|metric|kpi|growth/i, 1],
+  [/financ|model|revenue|money|budget/i, 2], [/team|founder|people|hiring/i, 3], [/product|tech|demo/i, 4],
+  [/market|competit|industry/i, 5], [/legal|company|corporate|incorporation|cap ?table|contract|ip\b/i, 7], [/^other$/i, 8],
+];
+const folderRank = (n: string) => FOLDER_RANKS.find(([re]) => re.test(n))?.[1] ?? 6;
+export function orderFolders(names: string[], own: string[] = []): string[] {
+  const pos = (n: string) => { const i = own.indexOf(n); return i === -1 ? Infinity : i; };
+  return [...new Set(names)].sort((a, b) => (pos(a) - pos(b)) || (folderRank(a) - folderRank(b)) || a.localeCompare(b));
+}
 
 // ── Activity ─────────────────────────────────────────────────────────────────
+/** For one link: who reached the welcome screen, who went in, and which folders they opened. */
+export interface FolderActivity { covers: number; entered: number; withEmail: number; folders: Array<{ name: string; visits: number }> }
+export async function folderActivity(shareId: string): Promise<FolderActivity> {
+  const rows = (check(await db("dataroom_views").select("event,visit_id,folder,viewer_email")
+    .eq("share_id", shareId).in("event", ["cover_view", "room_open", "folder_open"]).order("created_at", { ascending: false }).limit(2000)) ?? []) as
+    Array<{ event: string; visit_id: string | null; folder: string | null; viewer_email: string | null }>;
+  const opens = rows.filter((r) => r.event === "room_open");
+  const byFolder = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (r.event !== "folder_open" || !r.folder) continue;
+    if (!byFolder.has(r.folder)) byFolder.set(r.folder, new Set());
+    byFolder.get(r.folder)!.add(r.visit_id ?? "");
+  }
+  return {
+    covers: rows.filter((r) => r.event === "cover_view").length,
+    entered: opens.length,
+    withEmail: opens.filter((r) => r.viewer_email).length,
+    folders: [...byFolder].map(([name, v]) => ({ name, visits: v.size })),
+  };
+}
 export interface ViewEvent {
   id: string; share_id: string; visit_id: string | null; file_id: string | null; viewer_name: string | null;
   viewer_email: string | null; event: string; duration_seconds: number | null; created_at: string;

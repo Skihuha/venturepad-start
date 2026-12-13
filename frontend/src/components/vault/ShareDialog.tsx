@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  createShare, updateShare, listAdvisorJobs, listCrm, sendLinkToAdvisor, shareUrl, vaultStatus,
+  createShare, updateShare, listAdvisorJobs, listCrm, listRoomItems, orderFolders, sendLinkToAdvisor, shareUrl, vaultStatus,
   type AdvisorJob, type CrmEntry, type Room, type Share, type ShareInput, type VaultDoc,
 } from "@/lib/vault-api";
 import { ToggleRow, docTitle, errMsg } from "./common";
@@ -23,14 +23,15 @@ const emptyForm = {
   password: "", expires_at: "", allow_domains: "", block_domains: "",
   enable_qa: true, enable_ai_qa: false, notify_founder: true, crm_entry_id: "", crm_autopilot: true,
   ai_review: false, purpose: "investor" as "investor" | "advisor", allow_comments: false, advisor_job: "",
+  ask_email: true, folders: [] as string[],
 };
 type Form = typeof emptyForm;
 
 // Three ready-made levels so a first-time founder doesn't face ten switches; "Customise" shows them all.
 type Preset = "quick" | "standard" | "confidential" | "advisor";
 const PRESETS: Record<Preset, { label: string; hint: string; icon: typeof Rocket; apply: (f: Form, emailReady: boolean) => Form }> = {
-  quick: { label: "Quick", hint: "No gates. Best for a first, cold send.", icon: Rocket,
-    apply: (f) => ({ ...f, purpose: "investor", require_email: false, verify_email: false, requires_nda: false, allow_download: false,
+  quick: { label: "Quick", hint: "No gates; email optional. Best for a first, cold send.", icon: Rocket,
+    apply: (f) => ({ ...f, purpose: "investor", require_email: false, verify_email: false, ask_email: true, requires_nda: false, allow_download: false,
       enable_qa: true, enable_ai_qa: false, ai_review: false, allow_comments: false }) },
   standard: { label: "Standard", hint: "Asks for their email. AI drafts answers you approve.", icon: Shield,
     apply: (f) => ({ ...f, purpose: "investor", require_email: true, verify_email: false, requires_nda: false, allow_download: false,
@@ -83,12 +84,26 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
         enable_qa: share.enable_qa, enable_ai_qa: share.enable_ai_qa, notify_founder: share.notify_founder,
         crm_entry_id: share.crm_entry_id ?? "", crm_autopilot: share.crm_autopilot,
         ai_review: share.ai_review, purpose: share.purpose, allow_comments: share.allow_comments, advisor_job: "",
+        ask_email: share.ask_email !== false, folders: share.room_id ? share.visible_sections ?? [] : [],
       });
     } else setForm(emptyForm);
     listCrm().then(setCrm).catch(() => setCrm([]));
   }, [open, share]);
 
   const t = share ? (share.file_id ? { file_id: share.file_id } : share.room_id ? { room_id: share.room_id } : { vault: true as const }) : target;
+  // A room link can show only some folders (e.g. an angel gets Pitch and Traction; diligence gets everything).
+  const roomId = t && "room_id" in t ? t.room_id : null;
+  const roomForLink = roomId ? rooms.find((r) => r.id === roomId) : undefined;
+  const [roomFolders, setRoomFolders] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open || !roomId) { setRoomFolders([]); return; }
+    listRoomItems(roomId).then((items) => setRoomFolders(orderFolders(items.map((i) => i.folder || "Other"), roomForLink?.branding?.folder_order ?? [])))
+      .catch(() => setRoomFolders([]));
+  }, [open, roomId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const emailMode = form.verify_email ? "verified" : form.require_email ? "required" : form.ask_email ? "optional" : "off";
+  const setEmailMode = (m: string) => setForm((f) => ({
+    ...f, ask_email: m !== "off", require_email: m === "required" || m === "verified", verify_email: m === "verified" && emailReady,
+  }));
   const targetName = !t ? "" : "file_id" in t ? docTitle(docs.find((d) => d.id === t.file_id) ?? { display_name: "Document", filename: "" })
     : "room_id" in t ? rooms.find((r) => r.id === t.room_id)?.name ?? "Data room" : "Whole vault";
 
@@ -126,7 +141,10 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
         ai_review: form.enable_qa && form.enable_ai_qa && form.ai_review,
         purpose: form.purpose,
         allow_comments: form.allow_comments,
+        ask_email: form.ask_email,
       };
+      // Every folder ticked = no limit, so folders added later show up too.
+      if (roomId) input.visible_sections = form.folders.length && form.folders.length < roomFolders.length ? form.folders : [];
       if (form.password) input.password = form.password;
       if (!share) {
         if ("file_id" in t) input.file_id = t.file_id;
@@ -233,12 +251,44 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
             )}
             {(!preset || share) && (<>
             <div className="rounded-lg border border-border/60 px-3 divide-y divide-border/50">
-              <ToggleRow label="Ask for their email" hint="Off by default. Some investors won't open links that ask."
-                checked={form.require_email || form.verify_email} onChange={(v) => setForm((f) => ({ ...f, require_email: v, verify_email: v ? f.verify_email : false }))} />
-              {(form.require_email || form.verify_email) && (
-                <ToggleRow label="Verify it with a code"
-                  hint={emailReady ? "We email a 6-digit code before they can open it." : "Not available yet: VenturePrep's email sender is still being set up. Until then we only ask for the email."}
-                  checked={form.verify_email && emailReady} disabled={!emailReady} onChange={(v) => set("verify_email", v)} />
+              <div className="py-3 space-y-1.5">
+                <Label htmlFor="email-mode" className="text-sm font-medium">Their email on the welcome screen</Label>
+                <select id="email-mode" value={emailMode} onChange={(e) => setEmailMode(e.target.value)}
+                  className="w-full h-10 rounded-md border border-input bg-background px-2 text-sm">
+                  <option value="optional">Ask, but let them skip it (recommended)</option>
+                  <option value="required">Required</option>
+                  <option value="verified" disabled={!emailReady}>Required and checked with a code{emailReady ? "" : " (not available yet)"}</option>
+                  <option value="off">Don't ask</option>
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  {emailMode === "optional" ? "Most investors open it straight away; the ones who type their email tell you who to follow up with."
+                    : emailMode === "required" ? "Some investors won't open links that insist on an email."
+                    : emailMode === "verified" ? "We email a 6-digit code before they can open it. Best for diligence."
+                    : "Nobody is asked. You still see what anonymous visitors read."}
+                  {t && "file_id" in t ? " A single deck opens straight on the deck, so “optional” has no effect on this link." : ""}
+                </p>
+              </div>
+              {roomId && roomFolders.length > 1 && (
+                <div className="py-3 space-y-2">
+                  <p className="text-sm font-medium">Folders this link shows</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    {roomFolders.map((name) => {
+                      const all = form.folders.length === 0;
+                      const on = all || form.folders.includes(name);
+                      return (
+                        <label key={name} className="flex items-center gap-2 text-sm min-h-[40px] cursor-pointer">
+                          <input type="checkbox" className="h-4 w-4" checked={on} onChange={(e) => setForm((f) => {
+                            const cur = f.folders.length === 0 ? roomFolders : f.folders;
+                            const next = e.target.checked ? [...new Set([...cur, name])] : cur.filter((x) => x !== name);
+                            return { ...f, folders: next.length === roomFolders.length ? [] : next.length ? next : cur };
+                          })} />
+                          {name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">An angel may only need the pitch and traction; a fund doing diligence gets everything. At least one folder stays on.</p>
+                </div>
               )}
               <ToggleRow label="Require an NDA" hint="They type their name and accept before opening." checked={form.requires_nda} onChange={(v) => set("requires_nda", v)} />
               <ToggleRow label="Allow downloads" hint="Off: they can read but not save the files." checked={form.allow_download} onChange={(v) => set("allow_download", v)} />

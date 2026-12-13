@@ -1,6 +1,6 @@
 // ── Data rooms: a checklist-driven builder instead of an empty folder ────────
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, FolderOpen, Loader2, Palette, Plus, Share2, Trash2, Upload, X, Newspaper, Send, ShieldAlert, Banknote, Eye } from "@/components/icons";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, FolderOpen, Loader2, Palette, Plus, Share2, Trash2, Upload, X, Newspaper, Send, ShieldAlert, Banknote, Eye, ChevronDown, ChevronUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,8 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { CHECKLIST, FOLDERS, ROOM_STAGES, checklistFor, completeness, type RoomStage } from "@/lib/dataroom-checklists";
 import {
-  addRoomItem, createRoom, deleteRoom, deleteUpdate, intel, listRoomItems, listUpdates, removeRoomItem, saveUpdate,
-  updateRoom, updateRoomItem, uploadBrandLogo, VAULT_ACCEPT,
+  addRoomItem, createRoom, deleteRoom, deleteUpdate, intel, listRoomItems, listShares, listUpdates, orderFolders, previewUrl,
+  removeRoomItem, saveUpdate, updateRoom, updateRoomItem, uploadBrandLogo, VAULT_ACCEPT,
   type Room, type RoomItem, type Update, type VaultDoc,
 } from "@/lib/vault-api";
 import { DocIcon, docTitle, errMsg, fmtDate } from "./common";
@@ -118,6 +118,13 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
     try { onChanged(await updateRoom(room.id, patch)); } catch (e) { toast({ variant: "destructive", title: "Couldn't save", description: errMsg(e) }); }
   };
 
+  // "View as investor" uses the newest working link to this room (it shows exactly what that link shows).
+  const [previewToken, setPreviewToken] = useState<string | null>(null);
+  useEffect(() => {
+    listShares().then((all) => setPreviewToken(all.find((x) => x.room_id === room.id && x.is_active && !x.parent_share_id)?.token ?? null))
+      .catch(() => setPreviewToken(null));
+  }, [room.id]);
+
   const remove = async () => {
     if (!confirm(`Delete "${room.name}"? Its documents stay in your vault, but links to this room stop working.`)) return;
     try { await deleteRoom(room.id); onDeleted(); } catch (e) { toast({ variant: "destructive", title: errMsg(e) }); }
@@ -133,6 +140,11 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
           {ROOM_STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
         <div className="flex gap-2 ml-auto">
+          <Button size="sm" variant="outline" disabled={!previewToken}
+            title={previewToken ? "See the welcome screen and folders exactly as investors do. Nothing is recorded." : "Share the room once to preview it as an investor."}
+            onClick={() => previewToken && window.open(previewUrl(previewToken), "_blank", "noopener")}>
+            <Eye className="h-4 w-4 mr-1.5" /> View as investor
+          </Button>
           <Button size="sm" onClick={onShare} disabled={!present.length}><Share2 className="h-4 w-4 mr-1.5" /> Share room</Button>
           <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={remove} aria-label="Delete room"><Trash2 className="h-4 w-4" /></Button>
         </div>
@@ -169,7 +181,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
         <TabsContent value="round"><RoundPanel room={room} onSave={patchRoom} /></TabsContent>
         <TabsContent value="checks"><Checks room={room} docs={docs} items={present} /></TabsContent>
         <TabsContent value="updates"><Updates room={room} /></TabsContent>
-        <TabsContent value="brand"><Brand room={room} onSave={patchRoom} /></TabsContent>
+        <TabsContent value="brand"><Brand room={room} onSave={patchRoom} docs={docs} folders={[...new Set(present.map((i) => i.folder || "Other"))]} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -404,44 +416,105 @@ function Updates({ room }: { room: Room }) {
   );
 }
 
-// ── Branding ────────────────────────────────────────────────────────────────
-function Brand({ room, onSave }: { room: Room; onSave: (p: Partial<Pick<Room, "description" | "branding">>) => Promise<void> }) {
+// ── Branding, welcome and folder order ──────────────────────────────────────
+function Brand({ room, onSave, docs, folders }: {
+  room: Room; onSave: (p: Partial<Pick<Room, "description" | "branding">>) => Promise<void>; docs: VaultDoc[]; folders: string[];
+}) {
   const { toast } = useToast();
   const [accent, setAccent] = useState(room.branding?.accent || "#C9A84C");
   const [welcome, setWelcome] = useState(room.branding?.welcome || "");
   const [description, setDescription] = useState(room.description || "");
   const [logoPath, setLogoPath] = useState(room.branding?.logo_path || "");
+  const [videoUrl, setVideoUrl] = useState(room.branding?.video_url || "");
+  const [videoFile, setVideoFile] = useState(room.branding?.video_file_id || "");
+  const [order, setOrder] = useState<string[]>(() => orderFolders(folders, room.branding?.folder_order ?? []));
+  useEffect(() => { setOrder((cur) => orderFolders(folders, cur)); }, [folders.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const videos = docs.filter((d) => d.kind === "video");
+  const videoLinkOk = !videoUrl.trim() || /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be|loom\.com|vimeo\.com)\//i.test(videoUrl.trim());
 
   const upload = async (f: File) => {
     try { setLogoPath(await uploadBrandLogo(room.id, f)); toast({ title: "Logo uploaded. Save to apply." }); }
     catch (e) { toast({ variant: "destructive", title: errMsg(e) }); }
   };
+  const move = (i: number, d: -1 | 1) => setOrder((cur) => {
+    const next = [...cur]; const j = i + d;
+    if (j < 0 || j >= next.length) return cur;
+    [next[i], next[j]] = [next[j], next[i]];
+    return next;
+  });
   const save = async () => {
+    if (!videoLinkOk) { toast({ variant: "destructive", title: "Use a YouTube, Loom or Vimeo link for the video" }); return; }
     setBusy(true);
-    await onSave({ description: description.trim() || null, branding: { accent, welcome: welcome.trim() || undefined, logo_path: logoPath || undefined } });
+    const url = videoUrl.trim() ? (/^https?:\/\//i.test(videoUrl.trim()) ? videoUrl.trim() : `https://${videoUrl.trim()}`) : undefined;
+    await onSave({
+      description: description.trim() || null,
+      branding: {
+        accent, welcome: welcome.trim() || undefined, logo_path: logoPath || undefined,
+        video_url: url, video_file_id: !url && videoFile ? videoFile : undefined,
+        folder_order: order.length ? order : undefined,
+      },
+    });
     setBusy(false);
     toast({ title: "Saved" });
   };
   return (
-    <div className="space-y-3 pt-2 max-w-lg">
+    <div className="space-y-5 pt-2 max-w-lg">
       <div className="flex items-center gap-3">
         <Label className="text-xs w-24">Accent colour</Label>
-        <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-9 w-14 rounded border border-input bg-background" />
+        <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-10 w-14 rounded border border-input bg-background" />
         <span className="text-xs text-muted-foreground">{accent}</span>
       </div>
       <div className="flex items-center gap-3">
         <Label className="text-xs w-24">Logo</Label>
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-        <Button size="sm" variant="outline" onClick={() => input.current?.click()}><Upload className="h-3.5 w-3.5 mr-1" /> {logoPath ? "Replace" : "Upload"}</Button>
-        {logoPath && <Button size="sm" variant="ghost" onClick={() => setLogoPath("")}>Remove</Button>}
+        <Button size="sm" variant="outline" className="h-10" onClick={() => input.current?.click()}><Upload className="h-3.5 w-3.5 mr-1" /> {logoPath ? "Replace" : "Upload"}</Button>
+        {logoPath && <Button size="sm" variant="ghost" className="h-10" onClick={() => setLogoPath("")}>Remove</Button>}
       </div>
-      <div><Label className="text-xs">Welcome message</Label>
-        <Textarea rows={3} value={welcome} maxLength={600} onChange={(e) => setWelcome(e.target.value)} placeholder="Thanks for taking a look. Start with the deck, then the model. Ask me anything with the Ask button." /></div>
-      <div><Label className="text-xs">About this room</Label>
-        <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Raising $1.5M seed. Closing March 2027." /></div>
-      <Button onClick={save} disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Save</Button>
+
+      <div className="space-y-1">
+        <Label className="text-xs">Welcome message</Label>
+        <Textarea rows={3} value={welcome} maxLength={600} onChange={(e) => setWelcome(e.target.value)}
+          placeholder="Thanks for taking a look. Start with the deck, then the model. Ask me anything with the Ask button." />
+        <p className="text-xs text-muted-foreground">Investors see this first. Leave it empty and we write a short welcome from your company profile and this room: your name, sector, country, stage, round and folders. Nothing is made up.</p>
+      </div>
+      <div className="space-y-1">
+        <Label className="text-xs">About this room</Label>
+        <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Raising $1.5M seed. Closing March 2027." />
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-xs">Welcome video (optional)</Label>
+        <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="YouTube, Loom or Vimeo link" className="h-10" />
+        {!videoLinkOk && <p className="text-xs text-destructive">Use a YouTube, Loom or Vimeo link.</p>}
+        {videos.length > 0 && !videoUrl.trim() && (
+          <select value={videoFile} onChange={(e) => setVideoFile(e.target.value)} className="w-full h-10 rounded-md border border-input bg-background px-2 text-sm">
+            <option value="">Or pick a video from your vault…</option>
+            {videos.map((v) => <option key={v.id} value={v.id}>{docTitle(v)}</option>)}
+          </select>
+        )}
+        <p className="text-xs text-muted-foreground">A minute from you on camera, shown on the welcome screen. No video, nothing shows.</p>
+      </div>
+
+      {order.length > 1 && (
+        <div className="space-y-2">
+          <Label className="text-xs">Folder order</Label>
+          <div className="rounded-lg border border-border/60 divide-y divide-border/50">
+            {order.map((name, i) => (
+              <div key={name} className="flex items-center gap-2 px-3 min-h-[44px]">
+                <span className="text-xs text-muted-foreground tabular-nums w-4">{i + 1}</span>
+                <span className="text-sm flex-1 truncate">{name}</span>
+                <Button size="icon" variant="ghost" className="h-10 w-10" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${name} up`}><ChevronUp className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-10 w-10" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${name} down`}><ChevronDown className="h-4 w-4" /></Button>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Investors see folders in this order, all closed, with your deck under “Start here”. The default puts the pitch first and legal last.</p>
+        </div>
+      )}
+
+      <Button onClick={save} disabled={busy} className="h-10">{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Save</Button>
     </div>
   );
 }

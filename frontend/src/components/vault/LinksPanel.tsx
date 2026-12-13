@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Copy, Download, Eye, FileSignature, Link2, Loader2, MessageSquare, Pencil, Power, Share2, Trash2, Users,
-  Clock, TrendingDown, Dumbbell, UsersRound,
+  Clock, TrendingDown, Dumbbell, UsersRound, FolderOpen,
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  deleteShare, linkStats, listAgreements, listEvents, listQuestions, pageStatsFor, shareUrl, updateShare, visitsFor,
+  deleteShare, folderActivity, linkStats, listAgreements, listEvents, listQuestions, listRoomItems, orderFolders, pageStatsFor,
+  previewUrl, shareUrl, updateShare, visitsFor, type FolderActivity,
   type LinkStats, type PageAgg, type Question, type Room, type Share, type VaultDoc, type ViewEvent, type Visit,
 } from "@/lib/vault-api";
 import { biggestDropoff, fmtDuration, funnel, heatScore, pageStatsFromAgg, type Heat } from "@/lib/dataroom-metrics";
@@ -169,6 +170,10 @@ function LinkDetail({ share, shares, docs, rooms, activity, onBack, onSelect, on
         </div>
         <div className="flex gap-1 flex-wrap">
           <Button size="sm" variant="outline" onClick={onCopy}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
+          <Button size="sm" variant="ghost" onClick={() => window.open(previewUrl(share.token), "_blank", "noopener")}
+            title="Open it exactly as this investor sees it. Nothing is recorded.">
+            <Eye className="h-3.5 w-3.5 mr-1" /> View as investor
+          </Button>
           <Button size="sm" variant="ghost" onClick={onEdit}><Pencil className="h-3.5 w-3.5 mr-1" /> Settings</Button>
           <Button size="sm" variant="ghost" onClick={onToggle}><Power className="h-3.5 w-3.5 mr-1" /> {share.is_active ? "Turn off" : "Turn on"}</Button>
           <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={onDelete} aria-label="Delete link"><Trash2 className="h-4 w-4" /></Button>
@@ -207,6 +212,8 @@ function LinkDetail({ share, shares, docs, rooms, activity, onBack, onSelect, on
               })}
             </Card>
           )}
+
+          {!share.file_id && <FolderCard share={share} rooms={rooms} tick={tick} />}
 
           {pages === null ? <div className="py-4 flex justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>
             : readDocs.map((d) => <PageChart key={d.id} doc={d} rows={pages} />)}
@@ -266,6 +273,60 @@ function LinkDetail({ share, shares, docs, rooms, activity, onBack, onSelect, on
         </>
       )}
     </div>
+  );
+}
+
+// ── Welcome screen and folders: did they go in, and what did they look at? ──
+function FolderCard({ share, rooms, tick }: { share: Share; rooms: Room[]; tick: number }) {
+  const [act, setAct] = useState<FolderActivity | null>(null);
+  const [all, setAll] = useState<string[]>([]);
+  useEffect(() => {
+    folderActivity(share.id).then(setAct).catch(() => setAct(null));
+    if (share.room_id) {
+      const own = rooms.find((r) => r.id === share.room_id)?.branding?.folder_order ?? [];
+      listRoomItems(share.room_id).then((items) => {
+        const names = orderFolders(items.map((i) => i.folder || "Other"), own);
+        const only = share.visible_sections ?? [];
+        setAll(only.length ? names.filter((n) => only.includes(n)) : names);
+      }).catch(() => setAll([]));
+    }
+  }, [share.id, share.room_id, share.visible_sections, rooms, tick]);
+  if (!act || (act.covers === 0 && act.entered === 0)) return null;
+  const opened = new Map(act.folders.map((f) => [f.name, f.visits]));
+  const names = all.length ? all : orderFolders(act.folders.map((f) => f.name));
+  const skipped = names.filter((n) => !opened.has(n));
+  return (
+    <Card className="p-4 space-y-3">
+      <p className="text-sm font-semibold flex items-center gap-1.5"><FolderOpen className="h-4 w-4" /> Welcome screen and folders</p>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-bold tabular-nums">{act.covers}</p><p className="text-xs text-muted-foreground">saw the welcome</p></div>
+        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-bold tabular-nums">{act.entered}</p><p className="text-xs text-muted-foreground">went in</p></div>
+        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-bold tabular-nums">{act.withEmail}</p><p className="text-xs text-muted-foreground">left their email</p></div>
+      </div>
+      {act.covers > 0 && act.entered < act.covers && (
+        <p className="text-xs text-muted-foreground">
+          {act.covers - Math.min(act.entered, act.covers)} visit{act.covers - act.entered === 1 ? "" : "s"} stopped at the welcome screen. A shorter welcome or the email set to “let them skip it” can help.
+        </p>
+      )}
+      {names.length > 0 && act.entered > 0 && (
+        <div className="space-y-1">
+          {names.map((n) => {
+            const v = opened.get(n) ?? 0;
+            const pct = act.entered ? Math.min(100, Math.round((v / act.entered) * 100)) : 0;
+            return (
+              <div key={n} className="flex items-center gap-2 text-xs">
+                <span className="w-36 truncate">{n}</span>
+                <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div>
+                <span className="w-20 text-right tabular-nums text-muted-foreground">{v ? `${v} visit${v === 1 ? "" : "s"}` : "not opened"}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {skipped.length > 0 && act.entered > 0 && (
+        <p className="text-xs text-muted-foreground">Nobody has opened {skipped.join(", ")} yet.</p>
+      )}
+    </Card>
   );
 }
 

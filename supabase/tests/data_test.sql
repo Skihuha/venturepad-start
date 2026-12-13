@@ -65,6 +65,24 @@ SELECT pg_temp.check((SELECT count(*) = 1 FROM public.agent0_sessions WHERE id I
 SELECT pg_temp.check((SELECT count(*) = 1 FROM public.page_visits WHERE path = '/retention-test'), 'page views older than 12 months are deleted');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.refused($$SELECT public.run_data_retention()$$, 'members cannot run the retention job');
+-- ── Data room welcome: optional email by default, folder events, owners only ──
+RESET ROLE;
+INSERT INTO public.dataroom_shares (id, user_id, token) VALUES
+  ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000f1', 'welcometesttoken0001');
+SELECT pg_temp.check((SELECT ask_email FROM public.dataroom_shares WHERE id = '00000000-0000-0000-0000-00000000d001'),
+  'new links ask for an optional email by default');
+INSERT INTO public.dataroom_views (share_id, event, files_viewed, folder) VALUES
+  ('00000000-0000-0000-0000-00000000d001', 'folder_open', '[]', 'Traction & Customers'),
+  ('00000000-0000-0000-0000-00000000d001', 'cover_view', '[]', NULL);
+SELECT pg_temp.refused($$INSERT INTO public.dataroom_views (share_id, event, files_viewed, folder)
+  VALUES ('00000000-0000-0000-0000-00000000d001', 'folder_open', '[]', repeat('x', 121))$$, 'folder names are capped');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
+SELECT pg_temp.check((SELECT count(*) = 2 FROM public.dataroom_views WHERE share_id = '00000000-0000-0000-0000-00000000d001'),
+  'the founder sees folder opens and welcome views on their link');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000f2');
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.dataroom_views WHERE share_id = '00000000-0000-0000-0000-00000000d001'),
+  'another founder sees none of it');
 RESET ROLE;
 ROLLBACK;
 \echo 'Data and privacy tests passed'

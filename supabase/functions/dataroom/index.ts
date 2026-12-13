@@ -19,6 +19,11 @@
 //   leave     {…, seconds}            → time spent, stored on the visit
 //   invite    {…, name?, email}       → "share with my team": a tracked link of their own for a colleague
 //   comment   {…, body, file_id?, page_no?} → private page comment for the founder (advisor review links)
+//   preview   {token} + the founder's sign-in → a viewer token for "View as investor": no gates,
+//             nothing tracked, no notifications, questions off
+// `open` also returns the welcome cover: the founder's welcome (or one built from the room's
+// own facts), and, unless the link is private (password, NDA, verified or limited email),
+// the round, the folders inside and the welcome video.
 // `access` also returns a remember token (30 days). Sending it back as {remember} skips the
 // email/code step on that device; password changes and new NDA requirements still apply.
 // A viewer token is an HMAC-signed claim set {share, visit, name, email, password
@@ -30,7 +35,7 @@ import { appLink, baseHtml, button, dataroomLink, escapeHtml, P_STYLE, siteUrl }
 import { sendLogged } from "../_shared/mailer.ts";
 import {
   BOT_UA, EMAIL_RE, emailAllowed, emailDomain, classifyViewer, previewKind, embedUrl, orQuery, snippet,
-  rankBank, parseAiAnswer, FX_CURRENCIES,
+  rankBank, parseAiAnswer, FX_CURRENCIES, autoWelcome, orderFolders, SECTION_LABELS,
 } from "../_shared/dataroom-core.ts";
 
 const CORS = {
@@ -57,7 +62,7 @@ const NDA_TEXT =
 const SHARE_COLS =
   "id,user_id,token,label,investor_name,investor_email,investor_firm,requires_nda,require_email,verify_email,allow_download," +
   "password_hash,is_active,expires_at,visible_sections,allowed_file_ids,file_id,room_id,allow_domains,block_domains," +
-  "crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder,ai_review,parent_share_id,invited_by,purpose,allow_comments";
+  "crm_entry_id,crm_autopilot,enable_qa,enable_ai_qa,notify_founder,ai_review,parent_share_id,invited_by,purpose,allow_comments,ask_email";
 const FILE_COLS =
   "id,filename,display_name,description,file_type,file_size,section,is_featured,created_at,updated_at,storage_path," +
   "kind,version,render_status,page_count,external_url,sheet_meta";
@@ -70,6 +75,7 @@ type Share = {
   room_id: string | null; allow_domains: string[] | null; block_domains: string[] | null; crm_entry_id: string | null;
   crm_autopilot: boolean; enable_qa: boolean; enable_ai_qa: boolean; notify_founder: boolean;
   ai_review: boolean; parent_share_id: string | null; invited_by: string | null; purpose: string; allow_comments: boolean;
+  ask_email: boolean;
 };
 type VaultFile = {
   id: string; filename: string; display_name: string | null; description: string | null; file_type: string;
@@ -78,7 +84,8 @@ type VaultFile = {
   external_url: string | null; sheet_meta: unknown; folder?: string; position?: number;
 };
 // k = "r" marks a remember token: it can only be exchanged for a new visit, never used as a viewer token.
-type Claims = { s: string; v: string; n?: string; e?: string; pv: string; nda: boolean; exp: number; k?: "r" };
+// pr = the founder's own preview ("View as investor"): gates skipped, nothing recorded.
+type Claims = { s: string; v: string; n?: string; e?: string; pv: string; nda: boolean; exp: number; k?: "r"; pr?: boolean };
 type Body = Record<string, unknown>;
 
 // ── Signing ──────────────────────────────────────────────────────────────────
@@ -157,8 +164,8 @@ async function loadShare(admin: SupabaseClient, token: unknown): Promise<Share |
 
 async function claimsFor(share: Share, viewerToken: unknown): Promise<Claims | Response> {
   const c = await readClaims(viewerToken);
-  if (!c || c.k || c.s !== share.id || c.pv !== passwordVersion(share) || (share.requires_nda && !c.nda) ||
-      (asksEmail(share) && !c.e)) {
+  if (!c || c.k || c.s !== share.id || (!c.pr && (c.pv !== passwordVersion(share) || (share.requires_nda && !c.nda) ||
+      (asksEmail(share) && !c.e)))) {
     return err("Please open the link again.", "gate_required", 401);
   }
   return c;
@@ -189,8 +196,11 @@ async function visibleFiles(admin: SupabaseClient, share: Share): Promise<VaultF
     const { data, error } = await admin.from("vault_files").select(FILE_COLS).in("id", ids).eq("user_id", share.user_id);
     if (error) throw error;
     const meta = new Map((items ?? []).map((i) => [i.file_id as string, i]));
+    // A room link can be limited to some folders (visible_sections holds folder names).
+    const only = asList(share.visible_sections);
     return ((data ?? []) as unknown as VaultFile[])
       .map((f) => ({ ...f, folder: (meta.get(f.id)?.folder as string) || "Other", position: (meta.get(f.id)?.position as number) ?? 0 }))
+      .filter((f) => !only.length || only.includes(f.folder!))
       .sort((a, b) => (a.position! - b.position!) || a.created_at.localeCompare(b.created_at));
   }
   const { data, error } = await admin.from("vault_files").select(FILE_COLS).eq("user_id", share.user_id)
@@ -200,7 +210,7 @@ async function visibleFiles(admin: SupabaseClient, share: Share): Promise<VaultF
   const secs = asList(share.visible_sections);
   return ((data ?? []) as unknown as VaultFile[])
     .filter((f) => (!ids.length || ids.includes(f.id)) && (!secs.length || secs.includes(f.section || "other")))
-    .map((f) => ({ ...f, folder: f.section || "other" }));
+    .map((f) => ({ ...f, folder: SECTION_LABELS[f.section || "other"] ?? "Other" }));
 }
 async function visibleFile(admin: SupabaseClient, share: Share, fileId: unknown): Promise<VaultFile | null> {
   if (!isUuid(fileId)) return null;
@@ -216,9 +226,9 @@ async function startupName(admin: SupabaseClient, userId: string): Promise<strin
 
 async function roomInfo(admin: SupabaseClient, share: Share) {
   if (!share.room_id) return null;
-  const { data } = await admin.from("dataroom_rooms").select("id,name,description,branding,round,show_verified").eq("id", share.room_id).maybeSingle();
+  const { data } = await admin.from("dataroom_rooms").select("id,name,description,branding,round,show_verified,stage").eq("id", share.room_id).maybeSingle();
   if (!data) return null;
-  const b = (data.branding ?? {}) as { accent?: string; logo_path?: string; welcome?: string };
+  const b = (data.branding ?? {}) as { accent?: string; logo_path?: string; welcome?: string; video_url?: string; video_file_id?: string; folder_order?: unknown };
   let logo_url: string | null = null;
   if (b.logo_path && b.logo_path.startsWith(`${share.user_id}/branding/`)) {
     const { data: s } = await admin.storage.from("vault").createSignedUrl(b.logo_path, 3600);
@@ -227,7 +237,65 @@ async function roomInfo(admin: SupabaseClient, share: Share) {
   const accent = typeof b.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(b.accent) ? b.accent : null;
   return {
     name: data.name as string, description: data.description as string | null, accent, logo_url, welcome: b.welcome?.slice(0, 600) || null,
-    round: cleanRound(data.round), show_verified: data.show_verified !== false,
+    round: cleanRound(data.round), show_verified: data.show_verified !== false, stage: data.stage as string | null,
+    video_url: typeof b.video_url === "string" ? b.video_url.slice(0, 500) : null,
+    video_file_id: isUuid(b.video_file_id) ? b.video_file_id : null,
+    folder_order: Array.isArray(b.folder_order) ? asList(b.folder_order).slice(0, 30) : null,
+  };
+}
+
+type RoomInfo = NonNullable<Awaited<ReturnType<typeof roomInfo>>>;
+
+/** Links that keep their contents to people who passed a real check. */
+const isPrivate = (s: Share) => !!s.password_hash || s.requires_nda || verifies(s) || (s.allow_domains?.length ?? 0) > 0;
+
+/** The founder's welcome video: a YouTube/Loom/Vimeo link, or a video in their vault. */
+async function welcomeVideo(admin: SupabaseClient, share: Share, room: RoomInfo | null) {
+  if (!room) return null;
+  if (room.video_url) {
+    const embed = embedUrl(room.video_url);
+    if (embed) return { embed_url: embed, url: null, type: null };
+  }
+  if (room.video_file_id) {
+    const { data: f } = await admin.from("vault_files").select("storage_path,file_type,kind").eq("id", room.video_file_id)
+      .eq("user_id", share.user_id).maybeSingle();
+    if (f && f.kind === "video") {
+      const { data: s } = await admin.storage.from("vault").createSignedUrl(f.storage_path as string, VIDEO_URL_TTL_S);
+      if (s?.signedUrl) return { embed_url: null, url: s.signedUrl, type: f.file_type as string };
+    }
+  }
+  return null;
+}
+
+/** Folders in reading order, with what's inside each (names only). */
+function folderList(files: VaultFile[], order: string[] | null) {
+  const names = orderFolders(files.map((f) => f.folder || "Other"), order);
+  return names.map((name) => {
+    const inside = files.filter((f) => (f.folder || "Other") === name);
+    return { name, count: inside.length, items: inside.slice(0, 3).map((f) => f.display_name || f.filename) };
+  });
+}
+
+/** The welcome screen. `full` = the link isn't private, or the viewer is already inside. */
+async function coverFor(admin: SupabaseClient, share: Share, files: VaultFile[], room: RoomInfo | null, startup: string, full: boolean) {
+  if (share.file_id) return null; // a single shared deck opens straight on the deck
+  const folders = folderList(files, room?.folder_order ?? null);
+  let welcome = room?.welcome || "";
+  if (!welcome) {
+    const { data: p } = await admin.from("founder_profiles").select("sector,country").eq("user_id", share.user_id).limit(1).maybeSingle();
+    welcome = autoWelcome({
+      startup, sector: p?.sector as string | null, country: p?.country as string | null, stage: room?.stage ?? null,
+      round: full ? room?.round ?? null : null, folders: full ? folders.map((f) => f.name) : [],
+    });
+  }
+  return {
+    welcome,
+    description: room?.description || null,
+    round: full ? room?.round ?? null : null,
+    folders: full ? folders : [],
+    total_files: full ? files.length : null,
+    video: full ? await welcomeVideo(admin, share, room) : null,
+    ask_email: share.ask_email !== false,
   };
 }
 
@@ -260,7 +328,10 @@ async function titleFor(admin: SupabaseClient, share: Share): Promise<string> {
 
 async function roomPayload(admin: SupabaseClient, share: Share, c: Claims) {
   const [files, room, startup] = await Promise.all([visibleFiles(admin, share), roomInfo(admin, share), startupName(admin, share.user_id)]);
-  const verified = room?.show_verified ? await verifiedRevenue(admin, share.user_id) : null;
+  const [verified, cover] = await Promise.all([
+    room?.show_verified ? verifiedRevenue(admin, share.user_id) : Promise.resolve(null),
+    coverFor(admin, share, files, room, startup, true),
+  ]);
   let updates: unknown[] = [];
   if (share.room_id) {
     const { data } = await admin.from("dataroom_updates").select("id,title,body,kpis,published_at")
@@ -308,6 +379,9 @@ async function roomPayload(admin: SupabaseClient, share: Share, c: Claims) {
       sheet_meta: f.kind === "sheet" ? f.sheet_meta : null,
     })),
     total_files: files.length,
+    folders: folderList(files, room?.folder_order ?? null).map((f) => f.name),
+    cover,
+    preview: !!c.pr,
     updates,
   };
 }
@@ -401,11 +475,18 @@ async function afterVisit(admin: SupabaseClient, share: Share, c: Claims, title:
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────────
-async function open(admin: SupabaseClient, body: Body) {
+async function open(admin: SupabaseClient, req: Request, body: Body, isBot: boolean) {
   const share = await loadShare(admin, body.token);
   if (share instanceof Response) return share;
-  const [startup, title, room] = await Promise.all([startupName(admin, share.user_id), titleFor(admin, share), roomInfo(admin, share)]);
+  const [startup, title, room, files] = await Promise.all([
+    startupName(admin, share.user_id), titleFor(admin, share), roomInfo(admin, share), visibleFiles(admin, share)]);
+  const cover = await coverFor(admin, share, files, room, startup, !isPrivate(share));
+  // Seeing the welcome screen without going in is the room's bounce: count it (no visit yet).
+  if (cover && !isBot && body.preview !== true) {
+    await logEvent(admin, { share_id: share.id, event: "cover_view", files_viewed: [], user_agent: clean(req.headers.get("user-agent"), 400) || null });
+  }
   return json({
+    cover,
     startup_name: startup,
     title,
     investor_name: share.investor_name,
@@ -551,6 +632,20 @@ async function access(admin: SupabaseClient, req: Request, body: Body, isBot: bo
   return json({ viewer_token: await signClaims(claims), remember_token: remember, returning: !!remembered, room });
 }
 
+/** "View as investor": the founder sees exactly what the link shows, without being counted. */
+async function preview(admin: SupabaseClient, req: Request, body: Body) {
+  const share = await loadShare(admin, body.token);
+  if (share instanceof Response) return share;
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: u } = jwt ? await admin.auth.getUser(jwt) : { data: null };
+  if (!u?.user || u.user.id !== share.user_id) return err("Only the founder who made this link can preview it.", "bad_request", 403);
+  const claims: Claims = {
+    s: share.id, v: crypto.randomUUID(), pv: passwordVersion(share), nda: share.requires_nda,
+    exp: Math.floor(Date.now() / 1000) + 2 * 3600, pr: true,
+  };
+  return json({ viewer_token: await signClaims(claims), room: await roomPayload(admin, share, claims) });
+}
+
 async function room(admin: SupabaseClient, body: Body) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
@@ -593,7 +688,7 @@ async function sheet(admin: SupabaseClient, req: Request, body: Body, isBot: boo
   const { data, error } = await admin.storage.from("vault")
     .createSignedUrl(`${v.share.user_id}/renders/${f.id}/v${f.version}/sheet.json`, SIGNED_URL_TTL_S);
   if (error || !data?.signedUrl) return err("This spreadsheet is unavailable right now.", "unavailable", 503);
-  if (!isBot) {
+  if (!isBot && !v.c.pr) {
     await logEvent(admin, { share_id: v.share.id, visit_id: v.c.v, file_id: f.id, files_viewed: [f.id],
       viewer_name: v.c.n || null, viewer_email: v.c.e || null, user_agent: clean(req.headers.get("user-agent"), 400) || null, event: "file_view" });
   }
@@ -606,6 +701,7 @@ async function file(admin: SupabaseClient, req: Request, body: Body, isBot: bool
   const { share, c } = v;
   const f = await visibleFile(admin, share, body.file_id);
   if (!f) return err("Document not found.", "not_found", 404);
+  isBot = isBot || !!c.pr; // the founder's preview is never counted
   const base = { share_id: share.id, visit_id: c.v, file_id: f.id, files_viewed: [f.id], viewer_name: c.n || null,
     viewer_email: c.e || null, user_agent: clean(req.headers.get("user-agent"), 400) || null };
 
@@ -645,7 +741,7 @@ async function file(admin: SupabaseClient, req: Request, body: Body, isBot: bool
 async function track(admin: SupabaseClient, body: Body, isBot: boolean) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
-  if (isBot || !Array.isArray(body.items)) return json({ ok: true });
+  if (isBot || v.c.pr || !Array.isArray(body.items)) return json({ ok: true });
   const files = new Map((await visibleFiles(admin, v.share)).map((f) => [f.id, f]));
   const items = (body.items as Array<Record<string, unknown>>).slice(0, 200).filter((i) => {
     const f = files.get(String(i.f));
@@ -685,6 +781,7 @@ async function ask(admin: SupabaseClient, body: Body) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
   const { share, c } = v;
+  if (c.pr) return err("Questions are off in preview. Investors with the link can ask.", "bad_request", 403);
   const kind = body.kind === "comment" ? "comment" : "question";
   if (kind === "comment" && !share.allow_comments) return err("Comments are turned off for this link.", "bad_request", 403);
   if (kind === "question" && !share.enable_qa) return err("Questions are turned off for this link.", "bad_request", 403);
@@ -840,15 +937,25 @@ async function fx(admin: SupabaseClient, body: Body) {
   return json({ base: "USD", rates, fetched_at: fetchedAt, source: "open.er-api.com" });
 }
 
-const EVENT_KINDS = new Set(["voice_play", "video_play", "link_open", "update_read"]);
+const EVENT_KINDS = new Set(["voice_play", "video_play", "link_open", "update_read", "folder_open"]);
 async function event(admin: SupabaseClient, req: Request, body: Body, isBot: boolean) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
   const kind = String(body.kind);
   if (!EVENT_KINDS.has(kind)) return err("Unknown event", "bad_request", 400);
-  if (isBot) return json({ ok: true });
-  const fileId = isUuid(body.file_id) && (await visibleFile(admin, v.share, body.file_id)) ? body.file_id : null;
-  await logEvent(admin, { share_id: v.share.id, visit_id: v.c.v, file_id: fileId, files_viewed: fileId ? [fileId] : [],
+  if (isBot || v.c.pr) return json({ ok: true });
+  const files = await visibleFiles(admin, v.share);
+  const fileId = isUuid(body.file_id) && files.some((f) => f.id === body.file_id) ? body.file_id : null;
+  let folder: string | null = null;
+  if (kind === "folder_open") {
+    folder = clean(body.folder, 120);
+    if (!folder || !files.some((f) => (f.folder || "Other") === folder)) return err("Unknown folder", "bad_request", 400);
+    // Once per folder per visit is enough to know what they looked at.
+    const { count } = await admin.from("dataroom_views").select("id", { count: "exact", head: true })
+      .eq("share_id", v.share.id).eq("visit_id", v.c.v).eq("event", "folder_open").eq("folder", folder);
+    if ((count ?? 0) > 0) return json({ ok: true });
+  }
+  await logEvent(admin, { share_id: v.share.id, visit_id: v.c.v, file_id: fileId, files_viewed: fileId ? [fileId] : [], folder,
     viewer_name: v.c.n || null, viewer_email: v.c.e || null, user_agent: clean(req.headers.get("user-agent"), 400) || null, event: kind });
   return json({ ok: true });
 }
@@ -856,6 +963,7 @@ async function event(admin: SupabaseClient, req: Request, body: Body, isBot: boo
 async function leave(admin: SupabaseClient, body: Body) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
+  if (v.c.pr) return json({ ok: true });
   const seconds = Math.max(0, Math.min(6 * 3600, Math.round(Number(body.seconds) || 0)));
   await admin.from("dataroom_views").update({ duration_seconds: seconds })
     .eq("share_id", v.share.id).eq("visit_id", v.c.v).eq("event", "room_open");
@@ -869,6 +977,7 @@ async function invite(admin: SupabaseClient, body: Body) {
   const v = await viewer(admin, body);
   if (v instanceof Response) return v;
   const { share, c } = v;
+  if (c.pr) return err("Sharing is off in preview.", "bad_request", 403);
   if (share.purpose !== "investor" || !c.e) {
     return err("Open the link with your email address to share it with your team.", "bad_request", 403);
   }
@@ -940,7 +1049,8 @@ Deno.serve(async (req) => {
     if (raw.length > 32_768) return err("Request too large", "bad_request", 413);
     const body = (raw ? JSON.parse(raw) : {}) as Body;
     switch (body.action) {
-      case "open": return await open(admin, body);
+      case "open": return await open(admin, req, body, isBot);
+      case "preview": return await preview(admin, req, body);
       case "send_code": return await sendCode(admin, body);
       case "access": return await access(admin, req, body, isBot);
       case "room": return await room(admin, body);

@@ -92,3 +92,40 @@ Deno.test("previewKind reads converted PowerPoint page by page", () => {
   assertEquals(c.previewKind({ kind: "slides", file_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", render_status: "ready", page_count: 9 }), "pages");
   assertEquals(c.previewKind({ kind: "slides", file_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", render_status: "unsupported", page_count: 0 }), null);
 });
+
+// ── Folders and the automatic welcome ────────────────────────────────────────
+import { autoWelcome, folderRank, orderFolders } from "./dataroom-core.ts";
+
+Deno.test("folders follow the investor reading order", () => {
+  const names = ["Company & Legal", "Other", "Team", "Pitch", "Financials", "Market", "Traction & Customers", "Product & Tech", "Press"];
+  assertEquals(orderFolders(names), ["Pitch", "Traction & Customers", "Financials", "Team", "Product & Tech", "Market", "Press", "Company & Legal", "Other"]);
+});
+
+Deno.test("a founder's own folder order wins", () => {
+  assertEquals(orderFolders(["Pitch", "Team", "Financials"], ["Team", "Pitch"]), ["Team", "Pitch", "Financials"]);
+  assertEquals(orderFolders(["Pitch", "Team"], "junk"), ["Pitch", "Team"]);
+});
+
+Deno.test("folder words", () => {
+  assertEquals(folderRank("Traction & Customers").word, "traction");
+  assertEquals(folderRank("Company & Legal").word, "legal");
+  assertEquals(folderRank("Press").rank, 6);
+});
+
+Deno.test("welcome from room facts only", () => {
+  assertEquals(autoWelcome({
+    startup: "ThatcherX", sector: "Logistics", country: "Kenya", stage: "pre_seed",
+    round: { amount: "500k", currency: "USD", instrument: "SAFE" },
+    folders: ["Pitch", "Traction & Customers", "Financials", "Company & Legal"],
+  }), "Welcome to ThatcherX's pre-seed data room. ThatcherX is a logistics company based in Kenya. " +
+    "We're raising USD 500k on a SAFE. Start with the pitch, then open the folders you need: traction, financials and legal.");
+});
+
+Deno.test("welcome leaves out what it doesn't know", () => {
+  assertEquals(autoWelcome({ startup: "" }), "Welcome to this data room.");
+  assertEquals(autoWelcome({ startup: "Acme", sector: "E-commerce", folders: ["Pitch"] }),
+    "Welcome to Acme's data room. Acme is an e-commerce company. Start with the pitch.");
+  assertEquals(autoWelcome({ startup: "Acme", round: { amount: "$1.5M" }, folders: ["Team"] }),
+    "Welcome to Acme's data room. We're raising $1.5M. Open the folders you need: team.");
+  assertEquals(autoWelcome({ startup: "Acme", sector: "Hardware / IoT" }), "Welcome to Acme's data room. Acme is a hardware / IoT company.");
+});

@@ -184,3 +184,92 @@ export function googleExport(raw: string): { url: string; ext: "pdf" | "xlsx"; f
   if (u.hostname === "drive.google.com") return { url: `https://drive.google.com/uc?export=download&id=${id}`, ext: "pdf", fallbackName: "Document", section: "other", source: raw };
   return null;
 }
+
+// ── Folders: the order investors read in ─────────────────────────────────────
+// Pitch first, then proof (traction, money), then people and product, legal last.
+// Folders a founder named themselves go between Market and Legal.
+const FOLDER_RANKS: Array<[RegExp, number, string]> = [
+  [/pitch|overview|deck|one[- ]?pager|summary/i, 0, "pitch"],
+  [/traction|customer|metric|kpi|growth/i, 1, "traction"],
+  [/financ|model|revenue|money|budget/i, 2, "financials"],
+  [/team|founder|people|hiring/i, 3, "team"],
+  [/product|tech|demo/i, 4, "product"],
+  [/market|competit|industry/i, 5, "market"],
+  [/legal|company|corporate|incorporation|cap ?table|contract|ip\b/i, 7, "legal"],
+  [/^other$/i, 8, "other documents"],
+];
+const CUSTOM_RANK = 6;
+
+/** Rank and a short lower-case word for a folder name ("Traction & Customers" → [1, "traction"]). */
+export function folderRank(name: string): { rank: number; word: string } {
+  for (const [re, rank, word] of FOLDER_RANKS) if (re.test(name)) return { rank, word };
+  return { rank: CUSTOM_RANK, word: name.trim().toLowerCase() };
+}
+
+/**
+ * Folder names in reading order. A founder's own order (if any) wins for the
+ * folders it names; the rest follow in the standard order.
+ */
+export function orderFolders(names: string[], custom: unknown = null): string[] {
+  const own = Array.isArray(custom) ? custom.filter((x): x is string => typeof x === "string") : [];
+  const unique = [...new Set(names)];
+  const pos = (n: string) => { const i = own.indexOf(n); return i === -1 ? Infinity : i; };
+  return unique.sort((a, b) => {
+    const pa = pos(a), pb = pos(b);
+    if (pa !== pb) return pa - pb;
+    const ra = folderRank(a).rank, rb = folderRank(b).rank;
+    return ra - rb || a.localeCompare(b);
+  });
+}
+
+/** Whole-vault links group by section key; investors see these names. */
+export const SECTION_LABELS: Record<string, string> = {
+  overview: "Pitch", traction: "Traction", financials: "Financials", team: "Team",
+  product: "Product", market: "Market", legal: "Legal", other: "Other",
+};
+
+// ── Welcome text when the founder didn't write one ───────────────────────────
+// Built only from facts the founder entered: name, sector, country, the room's
+// stage, the round card and the folders. Nothing is guessed.
+export interface WelcomeFacts {
+  startup: string;
+  sector?: string | null;
+  country?: string | null;
+  stage?: string | null; // room stage: pre_seed | seed | series_a
+  round?: { amount?: string; currency?: string; instrument?: string } | null;
+  folders?: string[];
+}
+const STAGE_WORDS: Record<string, string> = { pre_seed: "pre-seed", seed: "seed", series_a: "Series A" };
+/** "Logistics" → "logistics", "E-commerce" → "e-commerce"; acronyms and brand casing ("AI", "SaaS") stay. */
+const lowerFirst = (s: string) => (/^[A-Z][a-z]*(-[a-z]+)*\b/.test(s) && !/^[A-Z][a-z]*[A-Z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const article = (w: string) => (/^[aeiou]/i.test(w) ? "an" : "a");
+const listWords = (ws: string[]) => ws.length <= 1 ? ws.join("") : `${ws.slice(0, -1).join(", ")} and ${ws[ws.length - 1]}`;
+
+export function autoWelcome(f: WelcomeFacts): string {
+  const name = f.startup.trim();
+  const stage = f.stage ? STAGE_WORDS[f.stage] : undefined;
+  const lines: string[] = [];
+  lines.push(name
+    ? `Welcome to ${name}'s ${stage ? `${stage} ` : ""}data room.`
+    : `Welcome to this ${stage ? `${stage} ` : ""}data room.`);
+  const sector = f.sector?.trim() ? lowerFirst(f.sector.trim()) : "";
+  const country = f.country?.trim() || "";
+  if (name && (sector || country)) {
+    const what = sector ? `${article(sector)} ${sector} company` : "a company";
+    lines.push(`${name} is ${what}${country ? ` based in ${country}` : ""}.`);
+  }
+  const amount = f.round?.amount?.trim();
+  if (amount) {
+    const cur = f.round?.currency?.trim();
+    const money = cur && !amount.toUpperCase().includes(cur.toUpperCase()) && !/^[^\d\s]/.test(amount) ? `${cur} ${amount}` : amount;
+    const inst = f.round?.instrument?.trim();
+    lines.push(`We're raising ${money}${inst ? ` on ${article(inst)} ${inst}` : ""}.`);
+  }
+  const folders = (f.folders ?? []).map((n) => folderRank(n));
+  const hasPitch = folders.some((x) => x.rank === 0);
+  const rest = [...new Set(folders.filter((x) => x.rank !== 0).map((x) => x.word))];
+  if (hasPitch && rest.length) lines.push(`Start with the pitch, then open the folders you need: ${listWords(rest)}.`);
+  else if (hasPitch) lines.push("Start with the pitch.");
+  else if (rest.length) lines.push(`Open the folders you need: ${listWords(rest)}.`);
+  return lines.join(" ");
+}
