@@ -33,7 +33,7 @@
 ## Least privilege in Chrome
 
 - **Permissions.** `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`. No `tabs`, no `<all_urls>`, no host permissions at install.
-- **Page access** comes from `activeTab`: the toolbar click, the right-click menu, or Alt+G on that page. Optionally the founder can allow a specific site with one click (`optional_host_permissions`), and can remove it in Chrome's settings.
+- **Page access** comes from `activeTab`: the toolbar click, the right-click menu, or Alt+G on that page. Optionally the founder can allow a specific site with one click (`optional_host_permissions`), and can remove it in Chrome's settings. From 1.0.9 Gee also asks at install for the common form builders only (Airtable, Typeform, Google Forms, Microsoft Forms, Jotform, Tally, Fillout, Zoho Forms, Paperform), so application forms embedded from them work without another prompt; Chrome lists these sites when Gee is added. Gee reads them only to help in their answer boxes, and never submits.
 - **CSP for extension pages:**
 
   ```

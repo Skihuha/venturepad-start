@@ -182,3 +182,9 @@ supabase/tests/gee-stack/down.sh
 ## Updating Gee while pages are open (1.0.8)
 
 After an update, Chrome leaves the old copy of Gee in pages that were already open, cut off from the extension; in 1.0.7 that copy's card stuck on "Gee is looking in your Vault…". Now the cut-off copy removes itself (and its card says "Gee was updated. Reload this page"), the updated Gee is put into open tabs of allowed sites at once, and a new copy tells any old one to step aside. Browser test: the in-box copy leaves on "gee:retire", stays out, and a new injection works straight away (26 browser tests; the existing draft test timed out once in four full runs).
+
+## Writing from all the founder's files; forms in the popup (1.0.9)
+
+- Deno unit tests (`_shared/gee/knowledge_test.ts`, 7): the traction page ranks above the team page for a traction question; help text decides a one-word label; a broad question leans on the deck's opening pages over a registry extract; excerpts stay inside their size cap; filler sentences are flagged and placeholders aren't; plus `pickDocsToRead` reads any file with text.
+- API end-to-end (39): a website spreadsheet with no page text is read from storage and gives unit economics; a CR12 is read and gives the team; a scanned letter is named in the gaps; "Raising" with help text gets the deck's amount, free; "Description" can be drafted and names its pages; a profile that names another company is left out and the founder is told; a filler sentence gets `not_in_vault`. An opportunity check isn't charged again because Gee read another file in between.
+- Browser (28): the popup offers "Allow Gee in the 127.0.0.2:4182 form" for a form framed from a site Gee hasn't been given (and ignores a 1-pixel frame); a short box with no ready answer offers "Write it (1 use)" and names the pages, at no use until clicked.

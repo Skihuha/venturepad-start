@@ -73,6 +73,23 @@ function Popup() {
   );
 }
 
+const NOT_FORMS = /(^|\.)(youtube(-nocookie)?\.com|vimeo\.com|maps\.google\.com|doubleclick\.net|facebook\.com|twitter\.com|x\.com|linkedin\.com|instagram\.com|tiktok\.com|spotify\.com|soundcloud\.com|loom\.com|calendly\.com|recaptcha\.net|hcaptcha\.com|stripe\.com|paypal\.com|intercom\.io|hubspot\.com|zendesk\.com|tawk\.to|crisp\.chat)$/;
+
+/** Origins of forms embedded in the page from other sites (the popup's click lets Gee look at the page). */
+async function formFrames(tabId: number, url: string): Promise<string[]> {
+  try {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: () => [...document.querySelectorAll("iframe")]
+      // a form is a sizeable frame; tracking pixels and tiny widgets aren't
+      .filter((f) => { const r = f.getBoundingClientRect(); return r.width >= 250 && r.height >= 150; }).map((f) => f.src).filter(Boolean) });
+    const own = new URL(url).origin;
+    const out = new Set<string>();
+    for (const src of (r?.result as string[] | undefined) ?? []) {
+      try { const u = new URL(src); if (/^https?:$/.test(u.protocol) && u.origin !== own && !NOT_FORMS.test(u.hostname)) out.add(u.origin); } catch { /* not a URL */ }
+    }
+    return [...out].slice(0, 4);
+  } catch { return []; }
+}
+
 function plan(me: Me): string {
   const e = me.entitlement;
   if (e.state === "active") return `${e.package?.name ?? "Package"}${e.uses ? ` · ${e.uses.remaining} Gee ${e.uses.remaining === 1 ? "use" : "uses"} left` : ""}`;
@@ -84,15 +101,19 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
   const url = tab?.url;
   const blocked = unsupportedReason(url);
   const host = (() => { try { return new URL(url ?? "").host; } catch { return ""; } })();
-  const [st, setSt] = useState<{ on: boolean; all: boolean; paused: boolean } | null>(null);
+  const [st, setSt] = useState<{ on: boolean; all: boolean; paused: boolean; frames: string[] } | null>(null);
   const refresh = async () => {
     if (!url || blocked) return;
-    const [on, all, v] = await Promise.all([
+    const [on, all, v, frames] = await Promise.all([
       chrome.permissions.contains({ origins: [originPattern(url)] }),
       chrome.permissions.contains({ origins: [ALL[0]] }),
       chrome.storage.local.get("gee.inline.off"),
+      formFrames(tab!.id!, url),
     ]);
-    setSt({ on, all, paused: !!v["gee.inline.off"] });
+    // embedded forms from other sites (Airtable, Typeform, a portal…) that Gee may not enter yet
+    const missing: string[] = [];
+    for (const o of frames) if (!(await chrome.permissions.contains({ origins: [`${o}/*`] }))) missing.push(o);
+    setSt({ on, all, paused: !!v["gee.inline.off"], frames: missing });
   };
   useEffect(() => { refresh(); }, [url]);
 
@@ -115,6 +136,9 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
   });
   const resume = useAction(async () => { await chrome.storage.local.remove("gee.inline.off"); await inject(); await refresh(); });
 
+  const pageAndForms = () => [originPattern(url!), ...(st?.frames ?? []).map((o) => `${o}/*`)];
+  const formHosts = (st?.frames ?? []).map((o) => o.replace(/^https?:\/\//, ""));
+
   if (!tab) return null;
   if (blocked) return <Notice tone="info">Open an application form in a normal tab, then click Gee. {blocked.startsWith("This is a PDF") ? "To use this PDF, add it under Your files." : ""}</Notice>;
   if (!st) return <Busy label="Checking this site…" />;
@@ -125,6 +149,12 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
         <>
           <p><strong>Gee is paused in answer boxes.</strong></p>
           <button className="btn primary" onClick={() => resume.run()} disabled={resume.busy}>Turn Gee back on</button>
+        </>
+      ) : on && st.frames.length > 0 ? (
+        <>
+          <p><strong>The form on this page comes from {formHosts.join(" and ")}.</strong></p>
+          <p className="muted small">Allow Gee there too, so it can help in that form's answer boxes. Chrome asks once.</p>
+          <button className="btn primary" onClick={() => turnOn.run(st.frames.map((o) => `${o}/*`))} disabled={turnOn.busy} data-gee="allow-forms">Allow Gee in the {formHosts[0]} form</button>
         </>
       ) : on ? (
         <>
@@ -137,8 +167,8 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
       ) : (
         <>
           <p><strong>Use Gee on {host}?</strong></p>
-          <p className="muted small">Gee will appear in the answer boxes here: your company details from your files, or a draft to edit. Chrome asks you to allow it once.</p>
-          <button className="btn primary" onClick={() => turnOn.run([originPattern(url!)])} disabled={turnOn.busy} data-gee="turn-on">Turn on Gee for {host}</button>
+          <p className="muted small">Gee will appear in the answer boxes here{formHosts.length ? ` and in the form from ${formHosts.join(" and ")}` : ""}: your company details from your files, or a draft to edit. Chrome asks you to allow it once.</p>
+          <button className="btn primary" onClick={() => turnOn.run(pageAndForms())} disabled={turnOn.busy} data-gee="turn-on">Turn on Gee for {host}</button>
           <button className="link" onClick={() => turnOn.run(ALL)} disabled={turnOn.busy}>Turn on for all websites</button>
         </>
       )}

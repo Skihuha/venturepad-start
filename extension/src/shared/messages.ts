@@ -27,6 +27,6 @@ export type InlineReply =
   | { kind: "error"; message: string }
   | { kind: "ok" }
   | { kind: "suggest"; direct: { key: string; label: string; values: Array<{ value: string; from: string }> } | null; saved: { id: string; answer: string } | null;
-      can_draft: boolean; missing: string[]; basis: string | null; gaps: string[] }
-  | { kind: "draft"; answer_id: string; answer: string; character_count: number; word_count: number; from: string[]; missing: string[]; gaps: string[]; warnings: string[] }
+      can_draft: boolean; missing: string[]; basis: string | null; gaps: string[]; pages: string[] }
+  | { kind: "draft"; answer_id: string; answer: string; character_count: number; word_count: number; from: string[]; pages: string[]; missing: string[]; gaps: string[]; warnings: string[] }
   | { kind: "insufficient"; message: string; missing: string[]; gaps: string[] };

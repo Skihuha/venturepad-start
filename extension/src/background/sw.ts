@@ -86,13 +86,13 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
   switch (msg.type) {
     case "gee:inline:suggest": {
       const s = await api.suggest({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url });
-      return { kind: "suggest", direct: s.direct, saved: s.saved ? { id: s.saved.id, answer: s.saved.answer } : null, can_draft: s.can_draft, missing: s.missing, basis: s.basis, gaps: s.gaps };
+      return { kind: "suggest", direct: s.direct, saved: s.saved ? { id: s.saved.id, answer: s.saved.answer } : null, can_draft: s.can_draft, missing: s.missing, basis: s.basis, gaps: s.gaps, pages: s.pages ?? [] };
     }
     case "gee:inline:draft": {
       const r = await api.generate({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url }) as Generated | Insufficient;
       if (r.status === "insufficient_information") return { kind: "insufficient", message: r.message, missing: r.missing_information.map((m) => m.label), gaps: r.gaps ?? [] };
       const from = [...new Set(r.vault_sources.map((v) => (v.from ? `${v.label} (${v.from})` : v.label)))];
-      return { kind: "draft", answer_id: r.answer_id, answer: r.generated_answer, character_count: r.character_count, word_count: r.word_count, from,
+      return { kind: "draft", answer_id: r.answer_id, answer: r.generated_answer, character_count: r.character_count, word_count: r.word_count, from, pages: r.pages_used ?? [],
         missing: r.missing_information, gaps: r.gaps ?? [], warnings: r.verification_warnings.map((w) => w.message) };
     }
     case "gee:inline:inserted":

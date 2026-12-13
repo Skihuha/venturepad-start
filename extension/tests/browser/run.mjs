@@ -490,6 +490,21 @@ ptest("popup: Gee is on for this site, the deck is Gee's base, a financial model
   await pop.close(); await page.close();
 });
 
+ptest("popup: a form embedded from another site gets its own allow button in the popup", T, async () => {
+  const page = await envA.ctx.newPage();
+  await page.goto(`${F("form-elsewhere.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
+  const pop = await envA.ctx.newPage();
+  await pop.setViewportSize({ width: 360, height: 600 });
+  lastPanel = pop;
+  await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
+  await pop.getByText("The form on this page comes from 127.0.0.2:4182.").waitFor({ timeout: 15_000 });
+  // only the real form: the 1-pixel frame isn't offered
+  assert.equal(await pop.locator('[data-gee="allow-forms"]').innerText(), "Allow Gee in the 127.0.0.2:4182 form");
+  await shot(pop, "6b-popup-embedded-form");
+  await pop.close(); await page.close();
+});
+
 ptest("instructions planted in a page are flagged and invented figures are warned about", T, async () => {
   const { panel } = await open(envA, F("injection.html"));
   await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
@@ -590,6 +605,21 @@ ptest("in the box: a long question is drafted only after a click (1 use), and go
   await badge.click();
   await draft.waitFor(); // the draft is kept for this question: shown again, no new use
   assert.equal(usedGee(A.id), before + 1);
+  await page.close();
+});
+
+ptest("in the box: a short box Gee has no ready answer for can still be written from the files (1 use)", T, async () => {
+  const before = usedGee(A.id);
+  const page = await inboxPage(envA);
+  await page.locator("#ds").click();
+  const badge = page.locator("gee-inline .badge");
+  await badge.waitFor({ state: "visible", timeout: 15_000 });
+  await badge.click();
+  const write = page.locator("gee-inline .btn").filter({ hasText: "Write it (1 use)" });
+  await write.waitFor({ timeout: 15_000 });
+  await page.locator("gee-inline").getByText(/Gee would write from: .*page \d/).waitFor();
+  assert.equal(usedGee(A.id), before, "opening the card costs nothing");
+  assert.equal(await page.locator("#ds").inputValue(), "");
   await page.close();
 });
 

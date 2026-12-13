@@ -270,18 +270,21 @@ function render(f: FieldCtx, s: InlineReply) {
       btn(empty ? "Insert" : "Replace my text", () => insert(f, s.saved!.answer, null));
     }
     if (!s.direct && !s.saved) {
-      if (s.can_draft) line("", f.long ? "Gee can draft this answer from your Vault for you to edit." : "Gee can fill this from your Vault.");
+      if (s.can_draft) line("", f.long ? "Gee can draft this answer from your files for you to edit." : "Gee can write this from your files.");
       else line("", s.missing.length ? `Your Vault doesn't have this yet (${s.missing.join(", ").toLowerCase()}). Add it to your Founder Vault and Gee will use it.` : "Your Vault doesn't cover this question yet.");
     }
-    if (s.basis) line("muted", s.basis);
-    for (const g of s.gaps) line("note", g);
-    if (s.can_draft && f.long) btn(drafts.has(key(f)) ? "Show my draft" : "Draft it (1 use)", () => draft(f), !!(s.direct || s.saved));
+    if (s.can_draft && s.pages.length && !s.direct) line("muted", `Gee would write from: ${s.pages.join("; ")}`);
+    else if (s.basis) line("muted", s.basis);
+    for (const g of s.gaps.slice(0, 2)) line("note", g);
+    // short boxes too: "Raising" or "Post-money valuation" can need a sentence from the deck
+    if (s.can_draft && (f.long || (!s.direct && !s.saved))) btn(drafts.has(key(f)) ? "Show my draft" : f.long ? "Draft it (1 use)" : "Write it (1 use)", () => draft(f), !!(s.direct || s.saved));
   } else if (s.kind === "draft") {
     const p = document.createElement("p"); p.className = "draft"; p.textContent = s.answer; body.append(p);
     const lim = f.limits;
     const n = lim.words ? `${s.word_count} words${lim.words ? ` of ${lim.words}` : ""}` : `${s.character_count} characters${lim.chars ? ` of ${lim.chars}` : ""}`;
     line("muted", `${n}. Read it through: it's your answer.`);
-    if (s.from.length) line("muted", `Used: ${s.from.slice(0, 4).join("; ")}`);
+    if (s.pages.length) line("muted", `From your files: ${s.pages.slice(0, 4).join("; ")}`);
+    else if (s.from.length) line("muted", `Used: ${s.from.slice(0, 4).join("; ")}`);
     if (s.missing.length) line("note", `Not in your Vault, so left in [brackets]: ${s.missing.slice(0, 4).join("; ")}`);
     for (const g of s.gaps) line("note", g);
     for (const w of s.warnings.slice(0, 3)) line("warn", w);

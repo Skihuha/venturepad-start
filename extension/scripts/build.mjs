@@ -79,6 +79,13 @@ const api = new URL(SUPABASE_URL).origin;
 // redirect list). Not a secret. The Web Store assigns its own ID: when publishing, take the
 // store's public key from the developer dashboard, put it here and allow that ID's address too.
 const EXTENSION_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvlzHaAPOmnjjk8C7yGtdeB+9DqKNG7HUaNiN9JGLqqPKtGFOG2KbucyYWGouJbvBm12e9qE3WAiXk1bqldOktl43MaSZh1/as3Aixaof3slQszo/8cbA6q4WoJ2Q2e6LgMwmm9/NEXaBqz3OB6NtFM3uCXoEIhZ4K+lWEd3GllrmWlbp3Irjxdpi6gVTqfLREvEKy/IW/6xMjuJqDsphCTd2iffLIALLlwmVsrPKVtMNGx52PV81NNo4lQFlRvXX29AZ1vp3eiM5Vr1WmCVv5QfxPpHb0tBDTqORtONO9IM218TKfzX6ZrG6fGW8pKfpKCOh/kD6ZlY5pHr+oOEfeQIDAQAB";
+// Form builders funders use: Gee is in their answer boxes from install (Chrome lists these
+// sites when Gee is added), including when the form is embedded in a funder's own page.
+// Any other site is the founder's choice, one click in Gee's popup.
+const FORM_SITES = [
+  "https://airtable.com/*", "https://*.typeform.com/*", "https://docs.google.com/forms/*", "https://forms.office.com/*", "https://forms.cloud.microsoft/*",
+  "https://form.jotform.com/*", "https://tally.so/*", "https://*.fillout.com/*", "https://forms.zohopublic.com/*", "https://*.paperform.co/*",
+];
 const manifest = {
   manifest_version: 3,
   name: test ? "Gee by VenturePrep (test build)" : "Gee by VenturePrep",
@@ -93,7 +100,8 @@ const manifest = {
   background: { service_worker: "sw.js" },
   permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity"],
   optional_host_permissions: ["https://*/*", "http://*/*"],
-  ...(test ? { host_permissions: ["http://127.0.0.1/*", "http://localhost/*"] } : {}),
+  host_permissions: [...FORM_SITES, ...(test ? ["http://127.0.0.1/*", "http://localhost/*"] : [])],
+  content_scripts: [{ matches: FORM_SITES, js: ["content.js"], all_frames: true, run_at: "document_idle" }],
   commands: { _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee's popup" } },
   content_security_policy: {
     extension_pages: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src ${api}; img-src 'self' data:; style-src 'self'`,

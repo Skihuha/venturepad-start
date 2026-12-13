@@ -5,7 +5,7 @@
 
 import type { Conflict, Fact } from "./vault.ts";
 
-export interface Warning { type: "unsupported_figure" | "missing_information" | "conflicting_facts" | "outdated_fact" | "unverified_fact" | "overclaim" | "trimmed" | "over_limit" | "page_instructions_ignored"; message: string; detail?: string }
+export interface Warning { type: "unsupported_figure" | "missing_information" | "conflicting_facts" | "outdated_fact" | "unverified_fact" | "overclaim" | "trimmed" | "over_limit" | "page_instructions_ignored" | "not_in_vault"; message: string; detail?: string }
 
 /** Numbers as written in text, normalised to plain values (5k → 5000, 1.2m → 1200000, 30% → 30). */
 export function numbersIn(text: string): Array<{ raw: string; value: number; percent: boolean }> {
