@@ -6,7 +6,7 @@ import { dataroomUrl } from "@/lib/auth-redirect";
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 import {
-  kindFor, processVaultFile, sha256Hex, deleteVaultObjects, voicePath, pageImagePath, sheetDataPath,
+  kindFor, processVaultFile, redrawVaultPdf, RENDER_ENGINE, sha256Hex, deleteVaultObjects, voicePath, pageImagePath, sheetDataPath,
   type DocKind, type ProcessResult,
 } from "@/lib/vault-processing";
 import type { RoomStage } from "@/lib/dataroom-checklists";
@@ -36,6 +36,8 @@ export interface VaultDoc {
   render_status: "none" | "processing" | "ready" | "failed" | "unsupported"; render_error: string | null;
   page_count: number; external_url: string | null; sheet_meta: Array<{ name: string; rows: number; cols: number }> | null;
   source: string; render_started_at?: string | null; low_text_pages?: number; ocr_status?: "none" | "running" | "done" | "failed";
+  /** Which renderer drew the page images; null = before this was recorded. */
+  render_engine?: string | null;
 }
 /** A render that has said "processing" for 10+ minutes was abandoned (tab closed, phone locked). */
 export function isStale(d: Pick<VaultDoc, "render_status" | "render_started_at" | "updated_at">, now = Date.now()) {
@@ -172,6 +174,23 @@ export async function reprocessDoc(doc: VaultDoc, onProgress?: (done: number, to
   if (error || !data) throw new VaultError("Couldn't fetch the original file.");
   const file = new File([data], doc.filename, { type: doc.file_type });
   return processVaultFile(file, { id: doc.id, user_id: doc.user_id, filename: doc.filename, version: doc.version, kind: doc.kind }, onProgress);
+}
+
+/** Ready PDFs whose page images were drawn by an older renderer (pdf.js 4 painted some gradients pink). */
+export function needsRedraw(d: VaultDoc) {
+  return d.kind === "pdf" && d.render_status === "ready" && d.page_count > 0
+    && d.render_engine !== RENDER_ENGINE && d.render_engine !== "poppler";
+}
+/** Redraw outdated PDFs one at a time in the background. They stay visible to investors meanwhile. */
+export async function redrawOutdated(docs: VaultDoc[], onDone?: (id: string) => void) {
+  for (const d of docs.filter(needsRedraw)) {
+    try {
+      const { data } = await supabase.storage.from("vault").download(d.storage_path);
+      if (!data) continue;
+      const file = new File([data], d.filename, { type: d.file_type });
+      if (await redrawVaultPdf(file, { id: d.id, user_id: d.user_id, filename: d.filename, version: d.version, kind: d.kind, page_count: d.page_count })) onDone?.(d.id);
+    } catch { /* try again next visit */ }
+  }
 }
 
 // ── Where documents get prepared: this browser, or the render service ──────────

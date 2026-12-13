@@ -1,4 +1,5 @@
 // ── The founder's documents: upload, prepare for investors, manage ───────────
+import { RENDER_ENGINE } from "@/lib/vault-processing";
 import { useEffect, useRef, useState } from "react";
 import { Upload, Link2, Loader2, MoreHorizontal, Share2, Rocket, Mic, Trash2, Pencil, RefreshCw, Star, GitCompare, FolderOpen, Presentation, CheckCircle2, AlertCircle, ScanText, Fingerprint } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  addLink, deleteDoc, docsByIds, importGoogle, intel, isStale, readScannedPages, reprocessDoc, updateDoc, uploadDoc,
+  addLink, deleteDoc, docsByIds, importGoogle, intel, isStale, needsRedraw, readScannedPages, redrawOutdated, reprocessDoc, updateDoc, uploadDoc,
   validateUpload, vaultStatus, VAULT_ACCEPT, type VaultDoc,
 } from "@/lib/vault-api";
 import { DocIcon, EmptyState, RenderBadge, SECTIONS, docMeta, docTitle, errMsg } from "./common";
@@ -86,6 +87,15 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
   useEffect(() => { void vaultStatus().then((s) => setServer(s.render_service)); }, []);
   const upsert = (d: VaultDoc) => setDocs((list) => (list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? d : x)) : [d, ...list]));
   const uploader = useUploader(upsert);
+
+  // Pages drawn by the old renderer (it painted some gradients pink) are redrawn
+  // quietly, once per visit; the documents stay shared while it happens.
+  const redrawn = useRef(false);
+  useEffect(() => {
+    if (loading || redrawn.current || !docs.some(needsRedraw)) return;
+    redrawn.current = true;
+    void redrawOutdated(docs, (id) => setDocs((l) => l.map((x) => (x.id === id ? { ...x, render_engine: RENDER_ENGINE } : x))));
+  }, [loading, docs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Documents being prepared on the server (or having scanned pages read) update themselves.
   const pending = docs.filter((d) => (d.render_status === "processing" && !isStale(d)) || d.ocr_status === "running").map((d) => d.id).join(",");

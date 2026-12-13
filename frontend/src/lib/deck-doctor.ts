@@ -48,7 +48,7 @@ export async function readDeck(file: File, userId: string | null, onProgress?: (
   const pdfjs = await loadPdfJs();
   let doc;
   try {
-    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   } catch {
     throw new DeckError("We couldn't open that PDF. If it has a password, remove it and export again.", "bad_file");
   }

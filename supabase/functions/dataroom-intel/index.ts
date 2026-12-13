@@ -694,7 +694,7 @@ async function continueRender(admin: SupabaseClient, fileId: string, force: bool
       await save({ page_count: to });
     }
     await admin.from("vault_files").update({
-      render_status: "ready", page_count: job.total, low_text_pages: job.low, render_job: null,
+      render_status: "ready", render_engine: "poppler", page_count: job.total, low_text_pages: job.low, render_job: null,
       ocr_status: job.ocr_any ? "done" : "none",
       render_error: job.source_pages > MAX_PAGES ? `Only the first ${MAX_PAGES} pages are shown to investors.` : null,
     }).eq("id", d.id);

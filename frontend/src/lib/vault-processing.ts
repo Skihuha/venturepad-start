@@ -52,6 +52,7 @@ export interface VaultFileRow {
   filename: string;
   version: number;
   kind: DocKind;
+  page_count?: number;
 }
 
 export interface ProcessResult { status: "ready" | "unsupported" | "failed"; pages: number; message?: string; lowText?: number }
@@ -69,12 +70,17 @@ export async function sha256Hex(file: Blob): Promise<string | null> {
 }
 
 // ── PDF ──────────────────────────────────────────────────────────────────────
+// pdf.js 4.x could not draw function-based gradients (ShadingType 1, used by
+// Chrome's "Save as PDF") and painted them hot pink. 5.x draws them; the legacy
+// build carries the polyfills older phone browsers need.
+/** Stored on vault_files.render_engine; files drawn by anything older are redrawn. */
+export const RENDER_ENGINE = "pdfjs-5.7.284";
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 export function loadPdfJs() {
   if (!pdfjsPromise) {
     pdfjsPromise = Promise.all([
-      import("pdfjs-dist"),
-      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+      import("pdfjs-dist/legacy/build/pdf.mjs") as Promise<typeof import("pdfjs-dist")>,
+      import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
     ]).then(([lib, worker]) => {
       lib.GlobalWorkerOptions.workerSrc = worker.default;
       return lib;
@@ -108,9 +114,10 @@ async function upload(path: string, blob: Blob) {
   if (error) throw new Error(error.message);
 }
 
-async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: number, total: number) => void): Promise<ProcessResult> {
+async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: number, total: number) => void,
+  redraw = false): Promise<ProcessResult> {
   const pdfjs = await loadPdfJs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const total = Math.min(doc.numPages, MAX_RENDER_PAGES);
   const pageRows: Array<Record<string, unknown>> = [];
   try {
@@ -124,15 +131,16 @@ async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: num
       const ctx = canvas.getContext("2d")!;
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport }).promise;
+      await page.render({ canvas, canvasContext: ctx, viewport }).promise;
       const [lg, sm] = await Promise.all([canvasToBlob(canvas, 0.82), canvasToBlob(downscale(canvas, SM_WIDTH), 0.75)]);
       await Promise.all([
         upload(pageImagePath(row.user_id, row.id, row.version, n, "lg"), lg),
         upload(pageImagePath(row.user_id, row.id, row.version, n, "sm"), sm),
       ]);
-      const tc = await page.getTextContent();
+      const tc = redraw ? { items: [] } : await page.getTextContent();
       const text = tc.items.map((it) => ("str" in it ? it.str : "")).join(" ").replace(/\s+/g, " ").trim().slice(0, 20000);
-      pageRows.push({ file_id: row.id, version: row.version, page_no: n, width: canvas.width, height: canvas.height, text });
+      // A redraw keeps each page's text (it may come from reading a scan); only the size is refreshed.
+      pageRows.push({ file_id: row.id, version: row.version, page_no: n, width: canvas.width, height: canvas.height, ...(redraw ? {} : { text }) });
       page.cleanup();
       canvas.width = canvas.height = 0; // release memory on phones
       onProgress?.(n, total);
@@ -140,6 +148,7 @@ async function processPdf(file: Blob, row: VaultFileRow, onProgress?: (done: num
   } finally {
     await doc.destroy();
   }
+  if (redraw && total !== row.page_count) throw new Error("page count changed");
   for (let i = 0; i < pageRows.length; i += 25) {
     const { error } = await supabase.from("vault_file_pages" as never).upsert(pageRows.slice(i, i + 25) as never);
     if (error) throw new Error(error.message);
@@ -266,8 +275,28 @@ export async function processVaultFile(file: File, row: VaultFileRow,
     result = { status: "unsupported", pages: 0 };
   }
   await setStatus({ render_status: result.status, render_error: result.message ?? null, page_count: result.pages,
-    ...(row.kind === "pdf" ? { low_text_pages: result.lowText ?? 0, ocr_status: "none" } : {}) });
+    ...(row.kind === "pdf" ? { low_text_pages: result.lowText ?? 0, ocr_status: "none",
+      render_engine: result.status === "ready" ? RENDER_ENGINE : null } : {}) });
   return result;
+}
+
+/**
+ * Draw a ready PDF's page images again with the current renderer, in place.
+ * The document stays "ready" throughout, so investors keep seeing it; page
+ * text, page count and reading status are left alone. On failure nothing
+ * else changes and the next visit tries again.
+ */
+export async function redrawVaultPdf(file: File, row: VaultFileRow): Promise<boolean> {
+  renderStarted();
+  try {
+    await processPdf(file, row, undefined, true);
+  } catch {
+    return false;
+  } finally {
+    renderEnded();
+  }
+  const { error } = await supabase.from("vault_files" as never).update({ render_engine: RENDER_ENGINE } as never).eq("id", row.id);
+  return !error;
 }
 
 /** Remove everything stored for a document: original, every version, page images, sheet data, voice notes. */
