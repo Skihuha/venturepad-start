@@ -3,6 +3,8 @@ import { api } from "../../lib/api";
 import { VERSION } from "../../lib/config";
 import type { FactsView, Me, MemoryMatch, SessionRow } from "../../lib/types";
 import { Busy, Confirm, ErrorBox, fmtDate, openSite, useAction } from "../ui";
+import { YourFiles } from "./Files";
+import { canUsePremium } from "./Gate";
 
 const STATE_LABEL: Record<string, string> = {
   active: "Gee is on", allowance_used: "All Gee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include Gee", suspended: "Suspended",
@@ -33,6 +35,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         <button className="btn ghost" onClick={() => openSite("/credits")}>Packages on VenturePrep</button>
       </div>
 
+      <YourFiles canUpload={canUsePremium(me.entitlement)} />
       <InBoxSettings />
 
       <div className="card col">

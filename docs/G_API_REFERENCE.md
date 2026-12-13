@@ -72,6 +72,10 @@ VenturePrep Edge Functions use). Database and model errors are never passed thro
 | DELETE | `/v1/tracking/{id}` | open |  | Delete a tracked application |
 | GET | `/v1/usage` | open |  | Uses left and the last 30 days |
 | GET | `/v1/usage/history` | open |  | Gee calls (paged) |
+| POST | `/v1/applications/suggest` | premium | SuggestBody | What Gee can offer for one field right away (a Vault fact or a saved answer; no AI, no use) |
+| GET | `/v1/vault/files` | open |  | The founder's pitch deck, financial model and cap table, with what Gee read from each |
+| POST | `/v1/vault/upload` | premium | multipart: `file`, `slot`, `replace_id` | Add a pitch deck, financial model or cap table to the Founder Vault and read it at once (no use). PDF, PPTX, DOCX, XLSX, CSV, TXT, MD up to 20 MB; 20 a day. 201 new, 200 already in the Vault; 415 wrong type, 422 unreadable (password, damaged) |
+| POST | `/v1/vault/read` | premium |  | Read the founder's deck, plan or financial model into facts (no use; once per file version) |
 | GET | `/v1/vault/facts` | open |  | Vault facts with provenance, conflicts and outdated flags |
 | POST | `/v1/vault/facts` | premium | FactBody | Add a fact the founder supplies (dated, unverified) |
 | DELETE | `/v1/vault/facts/{id}` | open |  | Delete a fact the founder added |

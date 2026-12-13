@@ -6,6 +6,7 @@ import { assert, assertEquals, assertNotEquals } from "jsr:@std/assert@1";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import postgres from "npm:postgres@3.4.5";
 import { createHmac } from "node:crypto";
+import { samplePdf, samplePptx, sampleXlsx } from "../../functions/_shared/gee/sample-files.ts";
 
 const STACK = Deno.env.get("GEE_STACK_DIR") ?? "/tmp/gee-stack";
 const ENV = Object.fromEntries((await Deno.readTextFile(`${STACK}/env`)).trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
@@ -334,6 +335,78 @@ Deno.test({ name: "deck only: Gee reads the deck in full, keeps only what it say
   assert(ue.body.generated_answer.includes("KES 2,500"));
 }});
 
+// ── Files added from the extension ──────────────────────────────────────────
+async function upload(f: Founder, bytes: Uint8Array | string, name: string, fields: Record<string, string> = {}) {
+  const fd = new FormData();
+  fd.append("file", new File([typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes], name));
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const r = await fetch(`${API}/vault/upload`, { method: "POST", headers: { authorization: `Bearer ${f.token}`, "x-gee-session": f.session }, body: fd });
+  return { status: r.status, body: await r.json() };
+}
+
+Deno.test({ name: "upload: a founder adds their deck and model from the extension; Gee reads them at once", ...T, fn: async () => {
+  // no package: refused before the file is even looked at
+  const none = await founder("upnone", { noPass: true });
+  const refused = await upload(none, samplePdf(["Deck"]), "deck.pdf", { slot: "pitch_deck" });
+  assertEquals([refused.status, refused.body.code], [402, "subscription_required"]);
+  assertEquals((await sql`select count(*)::int n from public.vault_files where user_id = ${none.id}`)[0].n, 0);
+
+  const f = await founder("upload", { gee: 5 });
+  const deck = samplePdf(["Kibanda Foods\nFresh produce for kiosks.\nBased in Kisumu, Kenya.", "Traction\n85 paying kiosks in Kisumu.", "The ask\nWe are raising US$150K for cold rooms."]);
+  const r = await upload(f, deck, "Kibanda deck v3.pdf", { slot: "pitch_deck" });
+  assertEquals(r.status, 201, JSON.stringify(r.body));
+  assertEquals([r.body.file.slot, r.body.file.pages, r.body.file.already_in_vault, r.body.read.status], ["pitch_deck", 3, false, "read"]);
+  assert(r.body.read.facts >= 3, JSON.stringify(r.body));
+  assert(/Kibanda deck v3\.pdf" \(3 pages\)/.test(r.body.basis), r.body.basis);
+  assert(r.body.gaps.some((g: string) => /no financial model/.test(g)));
+  // kept in the Founder Vault like a website upload: same bucket, table and page text
+  const [row] = await sql`select storage_path, description, section, kind, render_status, page_count, sha256, file_type from public.vault_files where id = ${r.body.file.id} and user_id = ${f.id}`;
+  assertEquals([row.description, row.section, row.kind, row.render_status, row.page_count, row.file_type], ["Pitch deck", "overview", "pdf", "none", 3, "application/pdf"]);
+  assert(row.storage_path.startsWith(`${f.id}/`));
+  assertEquals(new Uint8Array(await Deno.readFile(`${STACK}/storage/vault/${row.storage_path}`)), deck);
+  assertEquals((await sql`select count(*)::int n from public.vault_file_pages where file_id = ${r.body.file.id}`)[0].n, 3);
+  const funding = (await sql`select note from public.gee_facts where user_id = ${f.id} and key = 'funding_ask_usd' and deleted_at is null`)[0];
+  assert(funding.note.includes("Kibanda deck v3.pdf, page 3"));
+  // it cost no Gee use
+  assertEquals(await geeLeft(f.id), 5);
+
+  // the same file again: nothing stored twice
+  const again = await upload(f, deck, "copy of deck.pdf", { slot: "pitch_deck" });
+  assertEquals([again.status, again.body.file.already_in_vault, again.body.file.id], [200, true, r.body.file.id]);
+  assertEquals((await sql`select count(*)::int n from public.vault_files where user_id = ${f.id}`)[0].n, 1);
+
+  // a financial model: the "no financial model" line goes away
+  const model = sampleXlsx([{ name: "P&L", rows: [["Year", "Revenue"], ["Revenue 2027", 240000]] }, { name: "Unit economics", rows: [["CAC", 9], ["LTV", 120]] }]);
+  const m = await upload(f, model, "Kibanda model.xlsx", { slot: "financial_model" });
+  assertEquals(m.status, 201, JSON.stringify(m.body));
+  assertEquals([m.body.file.pages, m.body.read.status], [2, "read"]);
+  assert(!m.body.gaps.some((g: string) => /no financial model/.test(g)), JSON.stringify(m.body.gaps));
+  assert((await sql`select count(*)::int n from public.gee_facts where user_id = ${f.id} and key = 'unit_economics' and deleted_at is null`)[0].n >= 1);
+
+  // the file list the extension shows
+  const files = await call(f, "GET", "/vault/files");
+  assertEquals(files.status, 200, JSON.stringify(files.body));
+  assertEquals([files.body.slots.pitch_deck.id, files.body.slots.financial_model.id, files.body.slots.cap_table], [r.body.file.id, m.body.file.id, null]);
+  assertEquals(files.body.slots.pitch_deck.read.status, "read");
+
+  // a new version of the deck (as slides) replaces what Gee read from the old one
+  const v2 = await upload(f, samplePptx(["Kibanda Foods", "Traction\n140 paying kiosks in Kisumu and Siaya."]), "Kibanda deck v4.pptx", { slot: "pitch_deck", replace_id: r.body.file.id });
+  assertEquals(v2.status, 201, JSON.stringify(v2.body));
+  assertEquals([v2.body.file.id, v2.body.file.version, v2.body.read.status], [r.body.file.id, 2, "read"]);
+  const traction = await sql`select value_text from public.gee_facts where user_id = ${f.id} and key = 'traction' and source = 'document' and deleted_at is null`;
+  assertEquals(traction.map((x) => x.value_text), ["140 paying kiosks in Kisumu and Siaya."]);
+  assertEquals((await sql`select version, filename from public.vault_file_versions where file_id = ${r.body.file.id}`).map((x) => [x.version, x.filename]), [[1, "Kibanda deck v3.pdf"]]);
+
+  // wrong type, damaged file, not multipart, another founder's file
+  assertEquals((await upload(f, "MZ", "setup.exe")).status, 415);
+  const bad = await upload(f, "%PDF-1.4 broken", "broken.pdf");
+  assertEquals([bad.status, bad.body.code], [422, "unreadable_file"]);
+  assertEquals((await call(f, "POST", "/vault/upload", { file: "x" })).body.code, "multipart_required");
+  const other = await founder("upother", { gee: 5 });
+  assertEquals((await upload(other, samplePdf(["Mine"]), "mine.pdf", { replace_id: r.body.file.id })).status, 404);
+  assertEquals((await upload(other, samplePdf(["Mine"]), "mine.pdf", { slot: "everything" })).status, 400);
+}});
+
 Deno.test({ name: "opportunity: ineligible company is told why", ...T, fn: async () => {
   const r = await call(A, "POST", "/opportunities/analyse", { page: page({ title: "Lagos Fintech Fund", text: GRANT().replace("Startups based in East Africa (Kenya, Uganda, Tanzania, Rwanda)", "Startups based in Nigeria or Ghana only") }) });
   assertEquals(r.body.eligibility.status, "not_eligible");
@@ -383,7 +456,8 @@ Deno.test({ name: "opportunity: AI failure → 503 and the use is given back; ma
 Deno.test({ name: "opportunity: validation, unknown routes, wrong methods", ...T, fn: async () => {
   assertEquals((await call(A, "POST", "/opportunities/analyse", { page: { url: "javascript:alert(1)" } })).body.code, "invalid_request");
   assertEquals((await call(A, "POST", "/opportunities/analyse", "not json")).status, 400);
-  assertEquals((await call(A, "GET", "/nope")).status, 404);
+  const nope = await call(A, "GET", "/nope");
+  assertEquals([nope.status, nope.body.code], [404, "no_route"]);
   assertEquals((await call(A, "DELETE", "/opportunities")).status, 405);
   const list = await call(A, "GET", "/opportunities?limit=2");
   assertEquals(list.body.items.length, 2);
@@ -663,7 +737,7 @@ Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   const r = await fetch(`${API}/openapi.json`);
   const spec = await r.json();
   const n = Object.values(spec.paths).reduce((k: number, p) => k + Object.keys(p as object).length, 0);
-  assertEquals(n, 45);
+  assertEquals(n, 47);
   assert(spec.components.schemas.GenerateBody);
   await sql.end();
 }});

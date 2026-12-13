@@ -63,3 +63,11 @@ export interface ClassifiedDoc { id: string; title: string; types: string[]; dat
 export interface Room { id: string; name: string; documents: Array<{ file_id: string; title: string }>; links: Array<{ id: string; url: string; state: "active" | "revoked" | "expired"; expires_at: string | null; allow_download: boolean; has_password: boolean; total_views: number }> }
 export interface ShareResult { share_id: string; url: string; expires_at: string; allow_download: boolean; has_password: boolean; note: string }
 export interface FactsView { facts: Array<{ id: string; key: string; label: string; value: string; origin: string; verification: string; outdated: boolean; updated_at: string | null; from?: string }>; conflicts: Array<{ key: string; label: string; values: Array<{ value: string; origin: string }> }>; vault_url: string }
+
+export type Slot = "pitch_deck" | "financial_model" | "cap_table" | "other";
+export interface SlotFile { id: string; title: string; pages: number; version: number; updated_at: string | null; read: { status: string; facts: number } | null }
+export interface VaultFiles { slots: Record<"pitch_deck" | "financial_model" | "cap_table", SlotFile | null>; other_files: number; facts_from_documents: number; basis: string | null; gaps: string[]; max_bytes: number; types: string[] }
+export interface Uploaded {
+  file: { id: string; title: string; slot: Slot; kind: string | null; pages: number; version: number; already_in_vault: boolean };
+  read: VaultRead["documents_read"][number] | null; note: string | null; message: string; facts_from_documents: number; basis: string | null; gaps: string[];
+}

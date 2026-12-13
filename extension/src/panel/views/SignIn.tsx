@@ -1,20 +1,41 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NewAccountError, sendCode, signInWithGoogle, verifyCode } from "../../lib/auth";
 import { Gee, Notice, openSite, useAction } from "../ui";
 
-export function SignIn({ onSignedIn, reason }: { onSignedIn: () => Promise<void>; reason?: string | null }) {
+/** Google in the worker: Chrome's sign-in window would close the toolbar popup. */
+async function googleViaWorker() {
+  const r = await chrome.runtime.sendMessage({ type: "gee:signin:google" }) as { ok?: boolean; error?: string; unfinished?: boolean } | undefined;
+  if (r?.unfinished) throw new NewAccountError();
+  if (!r?.ok) throw new Error(r?.error ?? "Google sign-in didn't finish. Try again, or use a code by email.");
+}
+
+const PENDING = "gee.signin"; // the email a code was sent to, so the popup can be closed while the founder checks their email
+
+export function SignIn({ onSignedIn, reason, viaWorker, compact }: { onSignedIn: () => Promise<void>; reason?: string | null; viaWorker?: boolean; compact?: boolean }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const send = useAction(async () => { await sendCode(email.trim().toLowerCase()); setSent(true); });
-  const verify = useAction(async () => { await verifyCode(email.trim().toLowerCase(), code.trim()); await onSignedIn(); });
-  const google = useAction(async () => { await signInWithGoogle(); await onSignedIn(); });
+  useEffect(() => {
+    chrome.storage.session.get(PENDING).then((v) => {
+      const p = v[PENDING] as { email: string; at: number } | undefined;
+      if (p && Date.now() - p.at < 10 * 60_000) { setEmail(p.email); setSent(true); }
+    }).catch(() => undefined);
+  }, []);
+  const send = useAction(async () => {
+    const e = email.trim().toLowerCase();
+    await sendCode(e);
+    await chrome.storage.session.set({ [PENDING]: { email: e, at: Date.now() } }).catch(() => undefined);
+    setSent(true);
+  });
+  const verify = useAction(async () => { await verifyCode(email.trim().toLowerCase(), code.trim()); await chrome.storage.session.remove(PENDING).catch(() => undefined); await onSignedIn(); });
+  const google = useAction(async () => { if (viaWorker) await googleViaWorker(); else await signInWithGoogle(); await onSignedIn(); });
   const unfinished = google.error instanceof NewAccountError;
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   return (
     <main>
-      <Gee>Hi, I'm Gee. I read funding pages with you and write answers from your Founder Vault. You check every word before anything goes in a form.</Gee>
+      {!compact && <Gee>Hi, I'm Gee. I read funding pages with you and write answers from your Founder Vault. You check every word before anything goes in a form.</Gee>}
+      {compact && <p className="muted">Sign in, then Gee appears in application answer boxes with suggestions from your pitch deck.</p>}
       {reason && <Notice tone="warn">{reason}</Notice>}
       <div className="card col">
         <h2>Sign in with your VenturePrep account</h2>
@@ -48,15 +69,16 @@ export function SignIn({ onSignedIn, reason }: { onSignedIn: () => Promise<void>
             </label>
             <button className="btn primary block" disabled={code.length < 6 || verify.busy}>{verify.busy ? "Checking…" : "Sign in"}</button>
             {verify.error ? <Notice tone="bad">{(verify.error as Error).message}</Notice> : null}
-            <button type="button" className="link" onClick={() => { setSent(false); setCode(""); }}>Use a different email</button>
+            <button type="button" className="link" onClick={() => { setSent(false); setCode(""); chrome.storage.session.remove(PENDING).catch(() => undefined); }}>Use a different email</button>
           </form>
         )}
       </div>
-      <div className="card col">
+      {!compact && <div className="card col">
         <h3>New to VenturePrep?</h3>
         <p className="muted">Gee uses your VenturePrep account and Founder Vault. Create the account on VenturePrep, then sign in here.</p>
         <button className="btn ghost" onClick={() => openSite("/auth?signup=1")}>Create a VenturePrep account</button>
-      </div>
+      </div>}
+      {compact && <button className="link" onClick={() => openSite("/auth?signup=1")}>New to VenturePrep? Create an account</button>}
       <p className="muted small">Gee never submits forms for you, and never shares a document until you confirm. <button className="link" onClick={() => openSite("/privacy")}>Privacy</button></p>
     </main>
   );

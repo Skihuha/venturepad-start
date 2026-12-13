@@ -2,7 +2,7 @@
 import { zodToJsonSchema } from "npm:zod-to-json-schema@3.23.5";
 import * as S from "./schemas.ts";
 
-interface RouteLike { method: string; path: string; access: string; summary: string; body?: string; noSession?: boolean }
+interface RouteLike { method: string; path: string; access: string; summary: string; body?: string; noSession?: boolean; upload?: boolean }
 
 const ACCESS_NOTE: Record<string, string> = {
   open: "Signed-in founder; works whatever their package (history, deletes, revoking links).",
@@ -28,6 +28,10 @@ export function openapi(routes: RouteLike[]) {
       "x-access": rt.access,
       security: [{ bearer: [] }],
       parameters: [...params, ...headers, ...idem],
+      ...(rt.upload ? { requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: {
+        file: { type: "string", format: "binary", description: "PDF, PPTX, DOCX, XLSX, CSV, TXT or MD; up to 20 MB" },
+        slot: { type: "string", enum: ["pitch_deck", "financial_model", "cap_table", "other"] },
+        replace_id: { type: "string", format: "uuid", description: "Vault file this is a new version of" } } } } } } } : {}),
       ...(rt.body ? { requestBody: { required: true, content: { "application/json": { schema: { $ref: `#/components/schemas/${rt.body}` } } } } } : {}),
       responses: {
         "200": { description: "OK" },

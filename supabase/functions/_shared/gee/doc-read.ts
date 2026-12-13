@@ -27,7 +27,7 @@ const SINGLE = new Set(["company_name", "website", "country", "stage", "sector",
 const NUMERIC = new Set(["customers_count", "revenue_monthly", "revenue_annual", "expenditure_monthly", "employees", "funding_raised", "funding_ask_usd"]);
 
 /** Kinds of file worth reading in full, best first. */
-const READ_ORDER = ["pitch_deck", "business_plan", "financial_model", "management_accounts", "audited_financials", "impact_report", "team_cvs"];
+const READ_ORDER = ["pitch_deck", "business_plan", "financial_model", "management_accounts", "audited_financials", "cap_table", "impact_report", "team_cvs"];
 
 export interface DocPage { page_no: number; text: string }
 export interface ReadableDoc { id: string; title: string; version: number; kind: string; pages: DocPage[] }
@@ -147,7 +147,7 @@ export function documentGaps(facts: Fact[], docs: VaultDoc[]): string[] {
   } else if (!has("unit_economics")) {
     out.push("Your files don't state unit economics (what one customer costs and earns), so Gee won't write any.");
   }
-  if (!kinds.has("pitch_deck") && !kinds.has("business_plan")) out.push("There's no pitch deck or business plan in your Vault, so Gee only has the details you typed in.");
+  if (!kinds.has("pitch_deck") && !kinds.has("business_plan")) out.push("There's no pitch deck or business plan in your Vault, so Gee only has the details you typed in. Add your deck under Your files: click Gee in your Chrome toolbar.");
   if (!has("team")) out.push("Nothing in your Vault describes your team.");
   if (!has("traction") && !has("customers_count")) out.push("Nothing in your Vault states traction (customers, users or pilots).");
   return out.slice(0, 4);

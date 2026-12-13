@@ -73,6 +73,10 @@ function readDocument(user) {
   for (const block of doc.split(/--- Page (\d+) ---\n/).slice(1).reduce((acc, v, i, arr) => (i % 2 === 0 ? acc.push([Number(v), arr[i + 1] ?? ""]) : null, acc), [])) {
     const [page, text] = block;
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (/^Sheet: /.test(lines[0] ?? "")) { // a spreadsheet: only figures rows, no company name
+      for (const l of lines) { const m = /^(Revenue|CAC|LTV)\b.*?\| ([\d.]+)/.exec(l); if (m) facts.push({ key: m[1] === "Revenue" ? "projections" : "unit_economics", value: l, page, quote: l }); }
+      continue;
+    }
     if (page === 1 && lines[0]) facts.push({ key: "company_name", value: lines[0], page, quote: lines.slice(0, 2).join(" ") });
     for (const l of lines) {
       if (/paying|customers|users/i.test(l) && /\d/.test(l)) facts.push({ key: "traction", value: l, page, quote: l });

@@ -31,7 +31,7 @@ a document without an explicit confirmation.
 | Side panel | `extension/src/panel/` | React 18, no remote code. Talks only to the `gee` API and Supabase Auth (CSP `connect-src` is the project origin). |
 | Service worker | `extension/src/background/sw.ts` | Opens the panel on the toolbar click; "Write this answer with Gee" on editable fields. Holds no tokens and makes no API calls. |
 | Content script | `extension/src/content/` | Not declared in the manifest. Injected only after the founder acts (toolbar click, right-click menu, Alt+G, or a site the founder allowed). Reads visible text, questions and limits; inserts approved text; never submits. |
-| API | `supabase/functions/gee/` | One Edge Function, 45 routes under `/v1`, plus `/v1/openapi.json` and `/v1/health`. `verify_jwt = false`: it checks the user itself. |
+| API | `supabase/functions/gee/` | One Edge Function, 47 routes under `/v1`, plus `/v1/openapi.json` and `/v1/health`. `verify_jwt = false`: it checks the user itself. |
 | Shared logic | `supabase/functions/_shared/gee/` | Counting, Vault facts, opportunity reading and scoring, consistency checks, documents, memory, AI workflows. Unit tested. |
 | Database | `supabase/migrations/20261223090000_gee_extension.sql` | 11 `gee_*` tables, 4 RPCs, nightly retention. Reuses billing passes, Vault files and data rooms. |
 | Data Room viewer | existing `dataroom` function, `/?d=<token>` | Unchanged; enforces revoked and expired links and passwords. |

@@ -21,16 +21,16 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
 | Suite | Command | Result |
 |-------|---------|--------|
 | Database rules, all files (fresh database) | `psql … < supabase/tests/*_test.sql` (CI: `supabase/tests/run.sh`) | **153 checks, 0 failed**: admin 22, billing 10, data 14, dna 10, **gee 38**, investor_agent 12, rate_limit 5, rls 27, storage 3 |
-| Edge Function unit tests (all shared code) | `deno test … _shared/` | **192 passed, 0 failed** (Gee's own: 48) |
+| Edge Function unit tests (all shared code) | `deno test … _shared/` | **199 passed, 0 failed** (Gee's own: 55) |
 | Edge Function type checks | `deno check` on every `*/index.ts` | **31 functions, 0 errors** |
-| Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **37 passed, 0 failed** |
+| Gee API end-to-end (real auth, database, functions) | `deno test … supabase/tests/gee-stack/e2e_test.ts` | **38 passed, 0 failed** |
 | Extension unit tests (jsdom) | `cd extension && npx vitest run` | **16 passed, 0 failed** |
-| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **24 passed, 0 failed** |
+| Extension in real Chromium against the stack | `cd extension && node --test tests/browser/run.mjs` | **25 passed, 0 failed** |
 | Extension type check, production build, zip | `npx tsc --noEmit`, `npm run package` | clean; 12 files, 162 KB |
 | Frontend (unchanged by this work) | `tsc -p tsconfig.app.json`, `vite build`, `vitest run` | clean; built; **129 passed** (27 files) |
 | Secret scan | `scripts/check-secrets.sh` | No secrets found |
 
-**Total automated checks: 422, all passing.** That is 153 SQL checks, 192 Deno unit tests, 37 API end-to-end tests, 16 extension unit tests and 24 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
+**Total automated checks: 431, all passing.** That is 153 SQL checks, 199 Deno unit tests, 38 API end-to-end tests, 16 extension unit tests and 25 browser tests. The 129 frontend tests and 31 type checks are not included in that total.
 
 ## Coverage by the brief's categories
 
@@ -104,7 +104,7 @@ Every number below is from that run. Nothing was skipped, and no test was weaken
   - every route that takes an id returns 404 for another founder's ids
   - a burst over the per-minute limit gets 429
   - usage and audit rows hold no private content
-  - OpenAPI lists all 45 routes
+  - OpenAPI lists all 47 routes
 - Browser:
   - a form framed from another site is read only after the founder allows that site, then answered inside the frame
   - Google Forms in a frame: text, ARIA radios, checkboxes and dropdown selected from the panel; a video frame is ignored; the next section is read without a button
@@ -172,3 +172,9 @@ supabase/tests/gee-stack/down.sh
 - SQL: founders see only their own read records, can't change them, and deleting a file deletes its record.
 - Browser (real Chromium, page with strict CSP, no side panel open): clicking a short question shows Gee's badge and the Vault's value, inserted on one click, free; a search box gets no badge; a long question is drafted only after "Draft it (1 use)", goes in only on Insert, is counted against its limit while typing, and the same question shows the kept draft without a new use; switching Gee off in settings keeps it out of the boxes.
 
+
+## The toolbar popup and adding files from Gee (1.0.7)
+
+- Deno unit tests (`_shared/gee/file_text_test.ts`, 7): text from a PDF page by page; a damaged PDF refused; PowerPoint slides in order (slide 10 after slide 9) with entities decoded; Word page breaks; Excel visible sheets only, shared strings and numbers with float noise tidied; a zip bomb (30 MB that compresses to a few KB) refused before it is inflated; CSV quoting and semicolons; long text cut into pages.
+- API end-to-end: without a package the upload is refused (402) before the file is looked at; a 3-page deck PDF is stored in the `vault` bucket and `vault_files` (section, "Pitch deck", kind, page text), read at once, free, with "file, page N" on its facts; the same file again isn't stored twice; an Excel model removes the "no financial model" gap and supplies unit economics; `GET /v1/vault/files` shows the three slots; a PowerPoint replacing the deck becomes version 2 and retires what Gee read from version 1; wrong type 415, damaged file 422, JSON instead of a file 415, another founder's file 404, unknown slot 400. The local stack gained a small Storage stand-in (`gateway.mjs`).
+- Browser (real Chromium): the toolbar icon opens the popup, never the panel; the popup says Gee is in this site's answer boxes, shows the deck as Gee's base, adds a CSV financial model through the real file chooser and shows it read, at no Gee use; "Open the full Gee panel" hands the panel this tab; without a package Add is disabled with the reason. The suite now closes each test's pages after it.

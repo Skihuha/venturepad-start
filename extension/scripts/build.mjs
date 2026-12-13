@@ -60,11 +60,12 @@ const define = {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-// side panel (React)
+// popup and side panel (React)
 await vite({
   configFile: false, logLevel: "warn", root: join(root, "src/panel"), base: "./", publicDir: join(root, "public"),
   plugins: [react()], define, mode: test ? "test" : "production",
-  build: { outDir: out, emptyOutDir: false, sourcemap: false, target: "chrome116", minify: !test, assetsInlineLimit: 0, modulePreload: false },
+  build: { outDir: out, emptyOutDir: false, sourcemap: false, target: "chrome116", minify: !test, assetsInlineLimit: 0, modulePreload: false,
+    rollupOptions: { input: { index: join(root, "src/panel/index.html"), popup: join(root, "src/panel/popup.html") } } },
 });
 
 // content script and service worker (single files, no imports)
@@ -87,13 +88,13 @@ const manifest = {
   minimum_chrome_version: "116",
   key: EXTENSION_KEY,
   icons: { 16: "icons/gee-16.png", 32: "icons/gee-32.png", 48: "icons/gee-48.png", 128: "icons/gee-128.png" },
-  action: { default_title: "Open Gee", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
+  action: { default_title: "Gee", default_popup: "popup.html", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
   side_panel: { default_path: "index.html" },
   background: { service_worker: "sw.js" },
   permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity"],
   optional_host_permissions: ["https://*/*", "http://*/*"],
   ...(test ? { host_permissions: ["http://127.0.0.1/*", "http://localhost/*"] } : {}),
-  commands: { _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee" } },
+  commands: { _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee's popup" } },
   content_security_policy: {
     extension_pages: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src ${api}; img-src 'self' data:; style-src 'self'`,
   },

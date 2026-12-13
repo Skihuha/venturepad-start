@@ -2,7 +2,7 @@
 // Every query is scoped to ctx.uid (the verified user). Ids from the browser are
 // only ever used together with that scope, so another founder's id finds nothing.
 
-import { ApiError, audit, type Ctx, dbFail, idempotent, notFound, paged, paging, type Row, usage, uuidParam } from "./http.ts";
+import { ApiError, audit, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "./http.ts";
 import * as S from "./schemas.ts";
 import { entitlementView } from "../_shared/gee/entitlement.ts";
 import { checkLimits, fitToLimit, questionKey, resolveLimits } from "../_shared/gee/text.ts";
@@ -12,6 +12,7 @@ import { checkAnswer, supportFor, type Warning } from "../_shared/gee/consistenc
 import { attachmentMode, classify, recommend, requirementsFromText, type VaultDoc, DOC_TYPES } from "../_shared/gee/documents.ts";
 import { type MemoryRow, rankMemory } from "../_shared/gee/memory.ts";
 import { DOC_FACT_KEYS, type DocRead, docText, documentGaps, factFrom, pickDocsToRead, sourceNote, verifyExtracted } from "../_shared/gee/doc-read.ts";
+import { extOf, fileText, FileTextError, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "../_shared/gee/file-text.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { AiError, AnswerSchema, answerMessages, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../_shared/gee/ai-workflows.ts";
 
@@ -48,7 +49,7 @@ function sensibleAmount(a: string | null | undefined): string | null {
 
 async function loadDocs(ctx: Ctx): Promise<VaultDoc[]> {
   const { data, error } = await ctx.admin.from("vault_files")
-    .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status,version,page_count")
+    .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status,version,page_count,kind")
     .eq("user_id", ctx.uid).order("updated_at", { ascending: false }).limit(300);
   dbFail(ctx, "docs.files", error);
   const files = (data ?? []) as VaultDoc[];
@@ -674,6 +675,134 @@ export async function readVault(ctx: Ctx) {
   const facts = await loadFacts(ctx);
   const cover = coverage(facts, docs, read);
   return { documents_read: read, facts_from_documents: cover.from_documents, basis: cover.basis, gaps: cover.gaps, conflicts: findConflicts(facts).map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })) };
+}
+
+// ── Adding a file from the extension ────────────────────────────────────────
+// The founder picks a pitch deck, financial model or cap table in the extension. The
+// server checks it, keeps it in the Founder Vault (same bucket and table as the
+// website, so it shows there too), stores its text page by page and reads it into
+// facts at once. Investor page images are made later on the website ("Prepare again").
+const SLOTS: Record<string, { label: string; section: string }> = {
+  pitch_deck: { label: "Pitch deck", section: "overview" },
+  financial_model: { label: "Financial model", section: "financials" },
+  cap_table: { label: "Cap table", section: "legal" },
+  other: { label: "Other", section: "other" },
+};
+const UNREADABLE: Record<string, string> = {
+  password: "This PDF is password-protected. Save a copy without a password and add that.",
+  damaged: "Gee couldn't open this file. It may be damaged; try saving it again as PDF.",
+  too_big: "This file unpacks to more than Gee can read. Save it as PDF and add that.",
+  unsupported: "Add a PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), CSV or text file.",
+};
+
+export async function uploadVaultFile(ctx: Ctx) {
+  const form = ctx.body as FormData;
+  const file = form?.get?.("file");
+  if (!(file instanceof File)) throw new ApiError(400, "invalid_request", "file: choose a file to add.");
+  const slot = String(form.get("slot") ?? "other");
+  if (!SLOTS[slot]) throw new ApiError(400, "invalid_request", "slot: use pitch_deck, financial_model, cap_table or other.");
+  const replaceId = form.get("replace_id") ? uuidParam(String(form.get("replace_id")), "That file") : null;
+  const name = (file.name || "file").replace(/[\u0000-\u001f]/g, "").slice(-150);
+  const ext = extOf(name);
+  const type = UPLOAD_TYPES[ext];
+  if (!type) throw new ApiError(415, "unsupported_type", UNREADABLE.unsupported);
+  if (!file.size) throw new ApiError(400, "empty_file", "This file is empty.");
+  if (file.size > UPLOAD_MAX_BYTES) throw new ApiError(413, "too_large", "Files can be up to 20 MB here. Add bigger files on the VenturePrep website.");
+  if (!(await allow(ctx.admin, daily("gee_upload", ctx.uid, 20)))) throw new ApiError(429, "rate_limited", "You've added 20 files today. Add more tomorrow, or on the VenturePrep website.");
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+  // the same file again: nothing to store, just make sure it has been read
+  const { data: dup, error: de } = await ctx.admin.from("vault_files").select("id").eq("user_id", ctx.uid).eq("sha256", sha).limit(1);
+  dbFail(ctx, "upload.dup", de);
+  let fileId: string | null = dup?.[0]?.id ?? null;
+  const already = !!fileId;
+  let note: string | undefined;
+  if (!fileId) {
+    let text;
+    try { text = await fileText(bytes, name); } catch (e) {
+      if (e instanceof FileTextError) throw new ApiError(422, "unreadable_file", UNREADABLE[e.message] ?? UNREADABLE.damaged);
+      throw e;
+    }
+    note = text.note;
+    const old = replaceId ? await ctx.admin.from("vault_files").select("id,version,storage_path,filename,file_type,file_size,page_count").eq("id", replaceId).eq("user_id", ctx.uid).maybeSingle() : null;
+    if (old?.error) dbFail(ctx, "upload.old", old.error);
+    if (replaceId && !old?.data) throw notFound("That file");
+    const path = `${ctx.uid}/${crypto.randomUUID()}-${name.replace(/[^\w.\-]/g, "_")}`;
+    const up = await ctx.admin.storage.from("vault").upload(path, bytes, { contentType: type.mime, upsert: false });
+    if (up.error) throw new Error(`storage: ${up.error.message}`);
+    const kind = { pdf: "pdf", slides: "slides", doc: "doc", sheet: "sheet", text: "text" }[type.kind];
+    const meta = { storage_path: path, filename: name, file_type: type.mime, file_size: file.size, kind, sha256: sha, render_status: "none", page_count: text.pages.length };
+    let version = 1;
+    if (old?.data) {
+      const o = old.data;
+      const { error: ve } = await ctx.admin.from("vault_file_versions").upsert({ file_id: o.id, version: o.version, storage_path: o.storage_path, filename: o.filename,
+        file_type: o.file_type, file_size: o.file_size, page_count: o.page_count, change_summary: "New version added from Gee" });
+      dbFail(ctx, "upload.version", ve);
+      version = Number(o.version) + 1;
+      const { error: ue } = await ctx.admin.from("vault_files").update({ ...meta, version, updated_at: new Date().toISOString() }).eq("id", o.id).eq("user_id", ctx.uid);
+      if (ue) { await ctx.admin.storage.from("vault").remove([path]); dbFail(ctx, "upload.update", ue); }
+      fileId = o.id;
+    } else {
+      const { data: ins, error: ie } = await ctx.admin.from("vault_files").insert({ ...meta, user_id: ctx.uid, category: "general", section: SLOTS[slot].section,
+        description: slot === "other" ? null : SLOTS[slot].label, version }).select("id").single();
+      if (ie) { await ctx.admin.storage.from("vault").remove([path]); dbFail(ctx, "upload.insert", ie); }
+      fileId = ins!.id;
+    }
+    if (text.pages.length) {
+      const { error: pe } = await ctx.admin.from("vault_file_pages").upsert(text.pages.map((p) => ({ file_id: fileId, version, page_no: p.page_no, text: p.text })), { onConflict: "file_id,version,page_no" });
+      dbFail(ctx, "upload.pages", pe);
+    }
+    await audit(ctx, "vault_upload", "vault_file", fileId, { slot, kind, version, pages: text.pages.length, bytes: file.size });
+  }
+
+  const docs = await loadDocs(ctx);
+  const doc = docs.find((d) => d.id === fileId)!;
+  const read = await readVaultDocs(ctx, [doc], 1);
+  const all = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
+  const reads: DocRead[] = (all.data ?? []).filter((r: Row) => docs.some((d) => d.id === r.file_id && Number(d.version ?? 1) === Number(r.version)))
+    .map((r: Row) => { const d = docs.find((x) => x.id === r.file_id)!; return { file_id: r.file_id, title: d.display_name || d.filename, kind: r.kind ?? "", pages: r.pages, facts: r.facts, status: r.status }; });
+  const facts = await loadFacts(ctx);
+  const cover = coverage(facts, docs, reads);
+  const mine = read[0] ?? reads.find((r) => r.file_id === fileId) ?? null;
+  return new Reply(already ? 200 : 201, {
+    file: { id: fileId, title: doc.display_name || doc.filename, slot, kind: doc.kind ?? null, pages: Number(doc.page_count ?? 0), version: Number(doc.version ?? 1), already_in_vault: already },
+    read: mine, note: note ?? null,
+    message: !mine ? "Gee stored this file but will read it later (today's reading limit is reached)."
+      : mine.status === "empty" ? "Gee found almost no text in this file. If it's scanned, export it again as a PDF with text."
+      : mine.status === "failed" ? "Gee couldn't read this file just now. It will try again later."
+      : `Gee read ${mine.pages} page${mine.pages === 1 ? "" : "s"} and found ${mine.facts} fact${mine.facts === 1 ? "" : "s"}.`,
+    facts_from_documents: cover.from_documents, basis: cover.basis, gaps: cover.gaps,
+  });
+}
+
+/** The founder's key files, by slot, for the extension's file list. */
+export async function vaultFiles(ctx: Ctx) {
+  const docs = await loadDocs(ctx);
+  const { data: rr, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
+  dbFail(ctx, "files.reads", error);
+  const readOf = (d: VaultDoc) => (rr ?? []).find((r: Row) => r.file_id === d.id && Number(r.version) === Number(d.version ?? 1)) ?? null;
+  const types = (d: VaultDoc) => classify(d).types;
+  const pick = (t: string) => docs.find((d) => types(d).includes(t)) ?? null;
+  const view = (d: VaultDoc | null) => {
+    if (!d) return null;
+    const r = readOf(d);
+    return { id: d.id, title: d.display_name || d.filename, pages: Number(d.page_count ?? 0), version: Number(d.version ?? 1), updated_at: d.updated_at ?? d.created_at ?? null,
+      read: r ? { status: String(r.status), facts: Number(r.facts ?? 0) } : null };
+  };
+  const reads: DocRead[] = docs.filter((d) => readOf(d)).map((d) => { const r = readOf(d)!; return { file_id: d.id, title: d.display_name || d.filename, kind: String(r.kind ?? ""), pages: Number(r.pages ?? 0), facts: Number(r.facts ?? 0), status: String(r.status) }; });
+  const facts = await loadFacts(ctx);
+  const cover = coverage(facts, docs, reads);
+  return {
+    slots: {
+      pitch_deck: view(pick("pitch_deck") ?? pick("business_plan")),
+      financial_model: view(pick("financial_model") ?? pick("management_accounts") ?? pick("audited_financials")),
+      cap_table: view(pick("cap_table") ?? pick("cr12")),
+    },
+    other_files: docs.length, facts_from_documents: cover.from_documents, basis: cover.basis, gaps: cover.gaps,
+    max_bytes: UPLOAD_MAX_BYTES, types: Object.keys(UPLOAD_TYPES),
+  };
 }
 
 export async function validateAnswer(ctx: Ctx) {

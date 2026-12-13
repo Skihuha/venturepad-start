@@ -2,7 +2,8 @@
 # A local Supabase-shaped stack without Docker, for Gee's end-to-end tests:
 #   Postgres (local binaries) + every migration, Supabase Auth (GoTrue), PostgREST,
 #   the `gee` and `dataroom` Edge Functions under Deno, a stand-in AI provider, and a
-#   gateway on :54321 that routes /auth/v1, /rest/v1 and /functions/v1 like Supabase.
+#   gateway on :54321 that routes /auth/v1, /rest/v1 and /functions/v1 like Supabase
+#   (plus a small stand-in for Storage uploads).
 # Usage: supabase/tests/gee-stack/up.sh      (prints the env file path when ready)
 #        supabase/tests/gee-stack/down.sh
 # Needs: postgres 15/16 binaries on PATH or in /usr/lib/postgresql/*/bin, deno, node, curl.

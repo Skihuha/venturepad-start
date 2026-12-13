@@ -25,14 +25,16 @@ async function request<R>(method: string, path: string, body?: unknown, o: Opts 
   const timer = setTimeout(() => ctrl.abort(new DOMException("timeout", "TimeoutError")), o.timeoutMs ?? 15_000);
   o.signal?.addEventListener("abort", () => ctrl.abort(o.signal!.reason));
   const headers: Record<string, string> = {
-    authorization: `Bearer ${session.access_token}`, "content-type": "application/json",
+    authorization: `Bearer ${session.access_token}`,
     "x-request-id": crypto.randomUUID(), "x-client-info": `gee-extension/${VERSION}`,
   };
+  const form = body instanceof FormData;
+  if (!form) headers["content-type"] = "application/json";
   if (!o.noSession && sid) headers["x-gee-session"] = sid;
   if (o.idempotencyKey) headers["idempotency-key"] = o.idempotencyKey;
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body), signal: ctrl.signal });
   } catch (e) {
     clearTimeout(timer);
     if (o.signal?.aborted) throw new ApiError(0, "cancelled", "Cancelled.");
@@ -44,7 +46,10 @@ async function request<R>(method: string, path: string, body?: unknown, o: Opts 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 503 && method === "GET" && attempt === 0) return request(method, path, body, o, 1);
-    const err = new ApiError(res.status, data.code ?? "error", data.error ?? "Something went wrong.", data);
+    // an extension newer than the server (the update isn't live yet): say so plainly
+    const message = data.code === "no_route" || (res.status === 404 && data.error === "Unknown endpoint.")
+      ? "This part of Gee isn't live on VenturePrep's server yet. It will work once the update is out." : data.error ?? "Something went wrong.";
+    const err = new ApiError(res.status, data.code ?? "error", message, data);
     if (SESSION_CODES.has(err.code) || err.code === "account_suspended") {
       await setGeeSessionId(null);
       onSignedOut?.(err.code === "account_suspended" ? err.message : err.code === "session_revoked" ? "You were signed out of Gee." : "Your sign-in expired. Sign in again.");
@@ -68,6 +73,14 @@ export const api = {
   detect: (page: T.Snapshot, application_id?: string) => request<T.Detection>("POST", "/applications/detect", { page, application_id }, { timeoutMs: 20_000 }),
   generate: (b: T.GenerateRequest, signal?: AbortSignal) => request<T.Generated | T.Insufficient>("POST", "/applications/generate-answer", b, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
   suggest: (b: { question: string; help?: string; field: T.FieldLimits & { options?: string[] }; page_url?: string }) => request<T.Suggestion>("POST", "/applications/suggest", b, { timeoutMs: 20_000 }),
+  vaultFiles: () => request<T.VaultFiles>("GET", "/vault/files"),
+  upload: (file: File, slot: T.Slot, replaceId?: string) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("slot", slot);
+    if (replaceId) fd.append("replace_id", replaceId);
+    return request<T.Uploaded>("POST", "/vault/upload", fd, { timeoutMs: 120_000 });
+  },
   readVault: () => request<T.VaultRead>("POST", "/vault/read", {}, { timeoutMs: AI }),
   validate: (b: { answer: string; question: string; help?: string; field: T.FieldLimits }, signal?: AbortSignal) => request<T.Validation>("POST", "/applications/validate-answer", b, { signal }),
   insertLog: (b: { answer_id?: string; application_id?: string; field_id?: string; answer_text: string; matched: boolean }) => request<{ ok: true }>("POST", "/applications/insert-log", b),

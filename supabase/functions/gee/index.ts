@@ -19,9 +19,10 @@ import { nairobiDay } from "../_shared/tz.ts";
 import { ApiError, CORS, type Ctx, json, Reply } from "./http.ts";
 import * as H from "./handlers.ts";
 import { openapi } from "./openapi.ts";
+import { UPLOAD_MAX_BYTES } from "../_shared/gee/file-text.ts";
 
 type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
-export interface Route { method: string; path: string; re: RegExp; access: Access; handler: Handler; summary: string; body?: string; noSession?: boolean; ai?: boolean }
+export interface Route { method: string; path: string; re: RegExp; access: Access; handler: Handler; summary: string; body?: string; noSession?: boolean; ai?: boolean; upload?: boolean }
 
 const ID = "([0-9a-fA-F-]{36})";
 const r = (method: string, path: string, access: Access, handler: Handler, summary: string, extra: Partial<Route> = {}): Route => ({
@@ -81,6 +82,8 @@ export const ROUTES: Route[] = [
   r("GET", "/v1/usage", "open", H.usageSummary, "Uses left and the last 30 days"),
   r("GET", "/v1/usage/history", "open", H.usageHistory, "Gee calls (paged)"),
 
+  r("POST", "/v1/vault/upload", "premium", H.uploadVaultFile, "Add a pitch deck, financial model or cap table to the Founder Vault and read it (multipart: file, slot, replace_id; no use)", { upload: true }),
+  r("GET", "/v1/vault/files", "open", H.vaultFiles, "The founder's pitch deck, financial model and cap table, with what Gee read from each"),
   r("POST", "/v1/vault/read", "premium", H.readVault, "Read the founder's deck, plan or financial model into facts (no use; once per file version)"),
   r("GET", "/v1/vault/facts", "open", H.listFacts, "Vault facts with provenance, conflicts and outdated flags"),
   r("POST", "/v1/vault/facts", "premium", H.addFact, "Add a fact the founder supplies (dated, unverified)", { body: "FactBody" }),
@@ -115,7 +118,7 @@ export async function handle(req: Request): Promise<Response> {
     if (req.method === "GET" && (path === "/v1/openapi.json" || path === "/v1")) return json(openapi(ROUTES), 200, rid);
     if (req.method === "GET" && path === "/v1/health") return json({ ok: true }, 200, rid);
     const candidates = ROUTES.filter((x) => x.re.test(path));
-    if (!candidates.length) throw new ApiError(404, "no_route", "Unknown endpoint.");
+    if (!candidates.length) throw new ApiError(404, "no_route", "This version of Gee needs a newer server. It will work once VenturePrep's update is live.");
     const route = candidates.find((x) => x.method === req.method);
     if (!route) throw new ApiError(405, "method_not_allowed", `Use ${candidates.map((x) => x.method).join(" or ")}.`);
     routeName = `${route.method} ${route.path}`;
@@ -169,7 +172,14 @@ export async function handle(req: Request): Promise<Response> {
     }
 
     let body: unknown = undefined;
-    if (["POST", "PUT", "PATCH"].includes(req.method)) {
+    if (route.upload) {
+      // a file: multipart only, size known up front (the handler checks type and content)
+      const type = req.headers.get("content-type") ?? "";
+      const size = Number(req.headers.get("content-length") ?? NaN);
+      if (!/^multipart\/form-data;/i.test(type)) throw new ApiError(415, "multipart_required", "Send the file as multipart/form-data.");
+      if (!Number.isFinite(size) || size > UPLOAD_MAX_BYTES + 64 * 1024) throw new ApiError(413, "too_large", "Files can be up to 20 MB here. Add bigger files on the VenturePrep website.");
+      try { body = await req.formData(); } catch { throw new ApiError(400, "invalid_upload", "The file didn't arrive whole. Try again."); }
+    } else if (["POST", "PUT", "PATCH"].includes(req.method)) {
       const raw = await req.text();
       if (raw.length > 400_000) throw new ApiError(413, "too_large", "That page is too large for Gee to read.");
       try { body = raw ? JSON.parse(raw) : {}; } catch { throw new ApiError(400, "invalid_json", "The request body isn't valid JSON."); }

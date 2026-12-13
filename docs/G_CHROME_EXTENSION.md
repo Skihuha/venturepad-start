@@ -1,6 +1,6 @@
 # Gee Chrome extension
 
-*`extension/` (Manifest V3, side panel, TypeScript + React). December 2026.*
+*`extension/` (Manifest V3: toolbar popup, in-box helper, optional side panel; TypeScript + React). December 2026.*
 
 ![Analysis of a funding page](images/gee/2-analysis.png) ![An answer written from the Vault and inserted](images/gee/3-answer-inserted.png)
 
@@ -10,6 +10,9 @@
 
 | Screen | What happens |
 |--------|--------------|
+| Toolbar popup (the default) | The Gee icon (or Alt+G) opens a small popup, not the panel. It shows the package and uses left; one switch for Gee in the answer boxes of the site the founder is on (Chrome asks once; "all websites" is offered too), which also puts Gee into the open page straight away; **Your files**; "Open the full Gee panel"; and sign out. Signed out, it signs in by email code (the code survives the popup closing while the founder checks their email) or Google (run by the service worker, because Chrome's sign-in window closes popups). |
+| Your files (add from Gee) | Three slots: **pitch deck** (needed: Gee's base), **financial model** and **cap table** (optional). Add or Replace uploads the file to the server (`POST /v1/vault/upload`), which needs a package with Gee. The server keeps it in the founder's Founder Vault (same bucket and table as the website, so it shows there too), extracts its text page by page (PDF, PowerPoint, Word, Excel, CSV, text; up to 20 MB) and reads it into facts at once, free. Replace makes a new version, and what Gee read from the old one is retired. On Mac, Linux and ChromeOS a file dialog can close a popup, so there Add opens Gee in its own small window first. The same card is in the panel's Account tab. |
+| Side panel (optional) | Opens only from "Open the full Gee panel" or the right-click menu, and closes with ✕. It holds the full tools below. |
 | Sign in | Email → 6-digit code (Supabase Auth, the same VenturePrep account). "Create a VenturePrep account" opens the website's sign-up. Gee can't create accounts. |
 | Access banner | From the server's account state: no package, package ended, package without Gee, uses spent (with a link to VenturePrep packages), or a low-uses warning. Reads and deletions still work. |
 | This page | Reads the tab when the founder opens Gee there. It says whether the page is an opportunity, an application form, both or neither; shows a passed deadline; and flags forms embedded from another site. |
@@ -27,7 +30,8 @@ The right-click menu entry "Write this answer with Gee" appears on any editable 
 
 | Path | Role |
 |------|------|
-| `src/background/sw.ts` | Panel opens on the toolbar click; right-click menu; remembers the chosen field in `chrome.storage.session` for 5 minutes. |
+| `src/panel/popup.tsx` | The toolbar popup (default way in): this site's switch, Your files (`views/Files.tsx`), open the panel, sign out. `boot.ts` is the shared start-up (sign-in → Gee session → server's account state). |
+| `src/background/sw.ts` | Keeps the panel from opening on the toolbar click (the popup opens instead); Google sign-in for the popup; right-click menu; remembers the chosen field in `chrome.storage.session` for 5 minutes. |
 | `src/content/fields.ts` | Finds questions: labels (for, wrapping, aria, legend, nearby text), help text and counters, required flags, `maxlength`, select and radio options, file inputs, contenteditable editors. Skips search, password, hidden, disabled, captcha and login fields. Stable ids in an in-memory registry (the page isn't modified). |
 | `src/content/reader.ts` | Visible text with heading and list markers, sections, same-origin frames read, cross-origin frames reported, and the limits the API accepts. |
 | `src/content/insert.ts` | Native value setter plus `input` and `change` (React, Vue, Angular and plain pages); `execCommand('insertText')` for rich editors. Refuses text over `maxlength`, then reads the value back and reports reverted or mismatched values. Never submits. |
@@ -45,7 +49,8 @@ The right-click menu entry "Write this answer with Gee" appears on any editable 
 - `key`: a public key that fixes the unpacked ID to `algiceeelbknbelopohdhihoeaijhnda`, so Google sign-in returns to `https://algiceeelbknbelopohdhihoeaijhnda.chromiumapp.org/` (in Supabase Auth's redirect allow list). The Web Store assigns its own ID: put the store's public key in `scripts/build.mjs` and allow that ID's address too
 - `optional_host_permissions`: `https://*/*`, `http://*/*` (requested per site, only when the founder presses "Allow Gee on …")
 - No `host_permissions`, no declared content scripts, no `tabs`
-- `commands._execute_action`: Alt+G
+- `action.default_popup`: `popup.html`
+- `commands._execute_action`: Alt+G (opens the popup)
 - CSP: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src https://bujqxjqwhrisugtipdfn.supabase.co; img-src 'self' data:; style-src 'self'`
 - `minimum_chrome_version`: 116 (side panel `open()`)
 
@@ -106,3 +111,4 @@ Gee never presses Next, OK or Submit. When a form moves on, the panel says so an
 - **Not tried on the live platforms from here.** The test pages copy each platform's structure; platforms change their markup, so a form that reads badly should be reported with a screenshot.
 - **Rich editors** that ignore `insertText` and rebuild their content may reject insertion. Gee then reports it and offers Copy.
 - **File uploads stay with the founder.** Browsers don't let extensions fill file inputs, and Gee doesn't try. It recommends the right Vault document instead.
+- **Files added from Gee** are text-read on the server, but their investor page images (for data rooms) are made on the website: the Vault there offers "Prepare again" for them. Scanned PDFs (no text layer) give Gee nothing to read; Gee says so. Old `.ppt`, `.doc` and `.xls` files aren't read: save them as `.pptx`, `.docx`, `.xlsx` or PDF.

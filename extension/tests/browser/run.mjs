@@ -103,6 +103,10 @@ async function shot(panel, name) {
 /** A test that prints what the panel showed when it fails. */
 function ptest(name, opts, fn) {
   test(name, opts, async (t) => {
+    // pages this test opens are closed after it: an open panel re-reads its page on every
+    // tab change, and panels piling up from earlier tests would spend the per-minute limit
+    const had = new Set(contexts.flatMap((c) => c.ctx.pages()));
+    t.after(async () => { for (const c of contexts) for (const p of c.ctx.pages()) if (!had.has(p)) await p.close().catch(() => {}); });
     try { await fn(t); }
     catch (e) {
       const shown = lastPanel && !lastPanel.isClosed() ? (await lastPanel.locator("body").innerText().catch(() => "")).replace(/\n+/g, " | ").slice(0, 1500) : "";
@@ -168,6 +172,12 @@ ptest("an account without a Gee package sees the gate and can't run AI tools", T
   assert.equal(await panel.getByRole("button", { name: /Check this opportunity/ }).count(), 0);
   await panel.getByRole("tab", { name: "Applications" }).click();
   await panel.getByText("My applications").waitFor(); // open routes still work
+  // the popup: files can't be added without a package (the server refuses too)
+  const pop = await env.ctx.newPage();
+  await pop.goto(`chrome-extension://${env.extId}/popup.html?window=1`);
+  await pop.getByRole("button", { name: "Add financial model" }).waitFor({ timeout: 15_000 });
+  assert.equal(await pop.getByRole("button", { name: "Add financial model" }).isDisabled(), true);
+  await pop.getByText("Adding files from Gee comes with a VenturePrep package").waitFor();
 });
 
 // ── 16.2 plain HTML opportunity ──────────────────────────────────────────────
@@ -436,9 +446,9 @@ ptest("a site Gee hasn't been given stays unread until the founder asks", T, asy
   assert.equal(Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`)), before);
 });
 
-ptest("the toolbar icon is Gee's own click, so it grants the tab; an open panel reads it again", T, async () => {
-  // Chrome's automatic panel opening doesn't grant activeTab, so Gee handles the click itself
+ptest("the toolbar icon opens the popup, never the panel; an open panel reads the tab again when asked", T, async () => {
   assert.equal((await envA.sw.evaluate(() => chrome.sidePanel.getPanelBehavior())).openPanelOnActionClick, false);
+  assert.equal(await envA.sw.evaluate(() => chrome.action.getPopup({})), `chrome-extension://${envA.extId}/popup.html`);
   const { panel } = await open(envA, F("opportunity.html"));
   await panel.getByText("This looks like a funding opportunity with an application form.").waitFor({ timeout: 15_000 });
   await panel.getByRole("button", { name: "Help with the questions" }).click();
@@ -446,6 +456,38 @@ ptest("the toolbar icon is Gee's own click, so it grants the tab; an open panel 
   await envA.sw.evaluate(() => chrome.storage.session.set({ "gee.clicked": { tabId: null, at: Date.now() } }));
   await panel.getByRole("heading", { name: /Questions \(\d+\)/ }).waitFor({ state: "detached", timeout: 10_000 });
   await panel.getByText("This looks like a funding opportunity with an application form.").waitFor({ timeout: 15_000 });
+});
+
+// ── the toolbar popup: Gee on this site, the founder's files ────────────────
+ptest("popup: Gee is on for this site, the deck is Gee's base, a financial model is added and read at once", T, async () => {
+  const page = await envA.ctx.newPage();
+  await page.goto(`${F("inbox.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
+  const pop = await envA.ctx.newPage();
+  await pop.setViewportSize({ width: 360, height: 600 });
+  lastPanel = pop;
+  await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
+  // the test build may use 127.0.0.1, so Gee is already in the boxes here
+  await pop.getByText("I'm in the answer boxes on 127.0.0.1:4180").waitFor({ timeout: 15_000 });
+  const deck = pop.locator('li[data-slot="pitch_deck"]');
+  await deck.getByText("Shamba Pitch Deck 2026.pdf").waitFor();
+  await deck.getByRole("button", { name: "Replace pitch deck" }).waitFor();
+  const before = usedGee(A.id);
+  const [chooser] = await Promise.all([pop.waitForEvent("filechooser"), pop.getByRole("button", { name: "Add financial model" }).click()]);
+  await chooser.setFiles({ name: "Shamba financial model.csv", mimeType: "text/csv", buffer: Buffer.from("Line,2027\nRevenue,240000\nCAC,9\nLTV,120\n") });
+  await pop.getByText(/Gee read 1 page and found \d+ facts?\./).waitFor({ timeout: 30_000 });
+  await pop.locator('li[data-slot="financial_model"]').getByText("Shamba financial model.csv").waitFor();
+  await pop.locator('li[data-slot="financial_model"]').getByText(/Read · \d+ facts? found/).waitFor();
+  await shot(pop, "6-popup-files");
+  assert.equal(usedGee(A.id), before, "adding a file costs no Gee use");
+  const row = sql(`select section || '|' || description || '|' || kind from public.vault_files where user_id = ${lit(A.id)} and filename = 'Shamba financial model.csv'`);
+  assert.equal(row, "financials|Financial model|sheet");
+  // the full panel only when asked: the button tells the panel which tab to read
+  await envA.sw.evaluate(() => chrome.storage.session.remove("gee.clicked"));
+  await pop.getByRole("button", { name: "Open the full Gee panel" }).click();
+  const clicked = await envA.sw.evaluate(async () => (await chrome.storage.session.get("gee.clicked"))["gee.clicked"]);
+  assert.equal(clicked?.tabId, tabId);
+  await pop.close(); await page.close();
 });
 
 ptest("instructions planted in a page are flagged and invented figures are warned about", T, async () => {

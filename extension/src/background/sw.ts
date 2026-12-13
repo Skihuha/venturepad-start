@@ -5,23 +5,16 @@
 // the page never sees a token: it asks here, and this worker uses the founder's
 // sign-in from extension storage).
 import { api, ApiError } from "../lib/api";
+import { NewAccountError, signInWithGoogle } from "../lib/auth";
 import type { Generated, Insufficient } from "../lib/types";
 import type { InlineReply, InlineRequest } from "../shared/messages";
 
 const MENU_ID = "gee-write-answer";
 
-// Gee opens its own panel on the toolbar click (and Alt+G). Letting Chrome open it
-// (openPanelOnActionClick) doesn't grant activeTab, so Gee couldn't read the page the
-// founder clicked on. Handled here, the click both opens the panel and grants the tab.
+// The toolbar icon (and Alt+G) opens Gee's small popup (popup.html): Gee on this
+// site, the founder's files, and "Open the full Gee panel" for anyone who wants it.
+// The side panel never opens by itself.
 const ownClick = () => chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => undefined);
-
-chrome.action.onClicked.addListener((tab) => {
-  if (tab.windowId === undefined) return;
-  // Opening the panel must happen inside the click (a user gesture), before any await.
-  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);
-  // tells an open panel this tab may now be read
-  chrome.storage.session.set({ "gee.clicked": { tabId: tab.id ?? null, at: Date.now() } }).catch(() => undefined);
-});
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   await ownClick();
@@ -97,6 +90,14 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       return { kind: "error", message: "Unknown request." };
   }
 }
+
+// Google sign-in started from the popup: Chrome's sign-in window closes the popup, so
+// the worker runs it and stores the session; the popup (or the next one) picks it up.
+chrome.runtime.onMessage.addListener((msg: { type?: string }, sender, send) => {
+  if (msg?.type !== "gee:signin:google" || sender.id !== chrome.runtime.id || sender.tab || !sender.url?.startsWith(chrome.runtime.getURL(""))) return false;
+  signInWithGoogle().then(() => send({ ok: true }), (e) => send(e instanceof NewAccountError ? { unfinished: true } : { error: String((e as Error)?.message ?? e) }));
+  return true;
+});
 
 chrome.runtime.onMessage.addListener((msg: InlineRequest, sender, send) => {
   if (!msg || typeof msg.type !== "string" || !msg.type.startsWith("gee:inline:") || sender.id !== chrome.runtime.id || !sender.tab) return false;
