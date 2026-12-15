@@ -91,3 +91,15 @@ Deno.test("formatCheck: a wordy landscape deck is still a deck (warned)", () => 
   assertEquals(r.warnings.some((w) => w.includes("average 220 words")), true);
   assertEquals(r.walls.length, 16);
 });
+
+Deno.test("the Simulator's brief takes the verdict, strong slides and top changes from a Deck Doctor review", async () => {
+  const { deckBriefFromReview } = await import("./deck-core.ts");
+  const b = deckBriefFromReview({
+    health: 64,
+    cards: [{ n: 1, verdict: "works", headline: "Farmers lose 30% to pests" }, { n: 2, verdict: "fix", headline: "Market" }],
+    deck: { verdict: "Strong problem, weak traction proof.", top_changes: [{ slide: 4, change: "Show paying customers", why: "x" }], consistency: [{ what: "Revenue differs on slides 3 and 9", slides: [3, 9], fix: "y" }] },
+  });
+  assertEquals(b.deck_concerns, ["Show paying customers", "Inconsistent: Revenue differs on slides 3 and 9"]);
+  assertEquals(b.deck_summary, "Strong problem, weak traction proof. Strongest slides: Farmers lose 30% to pests. Deck health 64/100.");
+  assertEquals(deckBriefFromReview(null), { deck_summary: undefined, deck_concerns: undefined });
+});

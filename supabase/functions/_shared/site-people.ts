@@ -3,6 +3,7 @@
 // the text names, and keeps only names that really appear in the text
 // (verifyPeople). Shared by investor-agent and crm-ai.
 import { aiChain } from "./ai.ts";
+import { fence, injectionSignals, UNTRUSTED_GUARD } from "./untrusted.ts";
 import { parseJson } from "./deal-core.ts";
 import {
   applyLinks, htmlText, pageLinks, parseTicket, type Person, type SiteFacts, siteEmails, stagesIn, teamPages, verifyPeople, verifyQuotes,
@@ -23,7 +24,8 @@ export async function fetchPage(u: string, ms = 7000): Promise<{ html: string; u
 const PEOPLE_SYSTEM = `You read text copied from an organisation's website and list the people named on it who work there.
 Answer with JSON only: {"people":[{"name":"Full Name","role":"their title","linkedin":"url or null"}]}.
 Copy names exactly as written. Only people the text says work at the organisation (partners, founders, directors, team).
-Never add anyone who is not in the text. If nobody is named, return {"people":[]}.`;
+Never add anyone who is not in the text. If nobody is named, return {"people":[]}.
+${UNTRUSTED_GUARD}`;
 
 /** People who work at an organisation, read from its website (home + team/about pages). */
 /** `ok` is false when the site couldn't be read or the AI never answered — such a result
@@ -41,12 +43,14 @@ export async function peopleFrom(website: string | null, org: string, focus: "te
   for (const p of pages.slice(1).concat(pages[0])) {
     const text = htmlText(p.html);
     if (text.length < 80) continue;
+    // a page that talks to AI tools isn't read by one: its people would be untrustworthy
+    if (injectionSignals(text).length) { console.warn("site-people: page skipped, instructions aimed at AI", p.url); continue; }
     const links = pageLinks(p.html, p.url);
     const want = focus === "team" ? "the investment team: partners, managing directors, principals, founders of the firm" : "the founders, co-founders and CEO of the company";
     try {
       const r = await aiChain(chain, [
         { role: "system", content: PEOPLE_SYSTEM },
-        { role: "user", content: `Organisation: ${org}\nPage: ${p.url}\nList ${want}.\nLinkedIn links on the page:\n${links.filter((l) => /linkedin\.com\/in\//i.test(l)).slice(0, 40).join("\n") || "(none)"}\n\nPage text:\n"""\n${text.slice(0, 9000)}\n"""` },
+        { role: "user", content: `Organisation: ${org}\nPage: ${p.url}\nList ${want}.\nLinkedIn links on the page:\n${links.filter((l) => /linkedin\.com\/in\//i.test(l)).slice(0, 40).join("\n") || "(none)"}\n\nPage text:\n${fence("page", text.slice(0, 9000))}` },
       ], { maxTokens: 700, temperature: 0, json: true, timeoutMs: 15_000, maxWaitS: 5 });
       answered++;
       const found = verifyPeople(parseJson(r.text), text, links, p.url, focus === "team" ? 6 : 3)
@@ -67,7 +71,8 @@ const SITE_SYSTEM = `You read text copied from an investor's website. Answer wit
 {"people":[{"name":"Full Name","role":"their title","linkedin":"url or null"}],"quotes":["exact sentence", ...]}
 people: only people the text says work at the firm (partners, managing directors, principals, founders of the firm, investment team). Copy names exactly.
 quotes: up to 4 sentences copied WORD FOR WORD that say what they invest in, what they look for, their cheque size or stage, or how to pitch them.
-Never rephrase, summarise or add anything that is not in the text. Use [] when there is nothing.`;
+Never rephrase, summarise or add anything that is not in the text. Use [] when there is nothing.
+${UNTRUSTED_GUARD}`;
 
 const INVEST_RE = /\b(invest|ticket|cheque|check size|we back|we fund|funding|stage)\b/i;
 
@@ -102,11 +107,12 @@ export async function investorSite(website: string | null, org: string, chain: s
       for (const st of stagesIn(sentence)) if (!facts.stages.includes(st)) facts.stages.push(st);
     }
     if (people.length >= 6 && facts.quotes.length >= 4) continue;
+    if (injectionSignals(text).length) { console.warn("site-people: page skipped, instructions aimed at AI", p.url); continue; }
     const pageLinksHere = pageLinks(p.html, p.url);
     try {
       const r = await aiChain(chain, [
         { role: "system", content: SITE_SYSTEM },
-        { role: "user", content: `Investor: ${org}\nPage: ${p.url}\nLinkedIn links on the page:\n${pageLinksHere.filter((l) => /linkedin\.com\/in\//i.test(l)).slice(0, 30).join("\n") || "(none)"}\n\nPage text:\n"""\n${text.slice(0, 7000)}\n"""` },
+        { role: "user", content: `Investor: ${org}\nPage: ${p.url}\nLinkedIn links on the page:\n${pageLinksHere.filter((l) => /linkedin\.com\/in\//i.test(l)).slice(0, 30).join("\n") || "(none)"}\n\nPage text:\n${fence("page", text.slice(0, 7000))}` },
       ], { maxTokens: 900, temperature: 0, json: true, timeoutMs: 15_000, maxWaitS: 8 });
       answered++;
       const raw = parseJson(r.text);

@@ -9,6 +9,7 @@
 //   practice_turn   {practice_id, message}         the investor's reply (max 14 founder turns).
 //   practice_end    {practice_id}                  coaching debrief (saved).
 // One use of the package (or old credits) is taken up front and refunded if the AI can't answer.
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { aiChat, AiError } from "../_shared/ai.ts";
@@ -71,6 +72,10 @@ async function ownDeal(admin: SupabaseClient, userId: string, id: unknown) {
 
 /** Charge, run, refund on failure. */
 async function charged<T>(admin: SupabaseClient, userId: string, feature: string, cost: number, run: () => Promise<T>): Promise<T> {
+  // credits slow people down; these stop a script looping on a large balance
+  if (!(await allow(admin, { key: `hour:deal-room:${userId}`, limit: 20, windowS: 3600 }, daily("deal-room", userId, 60)))) {
+    throw new HttpError(429, "You've run a lot of checks in a short time. Try again in an hour.", "rate_limited");
+  }
   const { error } = await admin.rpc("sim_spend_credits", { _user: userId, _feature: feature, _cost: cost });
   if (error) {
     if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "You've used what your package includes for this. Get Day Access (KES 100) or a Deal Pack on the Packages page.", "insufficient_credits");

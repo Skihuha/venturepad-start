@@ -1,4 +1,5 @@
 // ── Investor edge: what a general AI chatbot can't give a founder ────────────
+import { fence, UNTRUSTED_GUARD } from "./untrusted.ts";
 // Pure functions (tested in investor-edge_test.ts), shared by investor-agent and
 // deal-radar:
 //   • people levels and "who to email" inside a fund (the deal team, not the logo)
@@ -205,7 +206,7 @@ const flat = (x: string) => lower(x).replace(/[^a-z0-9]+/g, " ").trim();
 const inText = (needle: string, hay: string) => needle.length >= 2 && ` ${flat(hay)} `.includes(` ${flat(needle)} `);
 
 export function dealPrompt(title: string, text: string): { system: string; user: string } {
-  return { system: DEAL_SYSTEM, user: `Headline: ${title}\n\nArticle:\n"""\n${text.slice(0, 12000)}\n"""` };
+  return { system: `${DEAL_SYSTEM}\n${UNTRUSTED_GUARD}`, user: `Headline: ${fence("headline", title.slice(0, 300))}\n\nArticle:\n${fence("article", text.slice(0, 12000))}` };
 }
 
 /** Keeps only what the article really says. null = nothing usable. */
@@ -243,7 +244,10 @@ export function cleanDeal(raw: unknown, articleText: string, fallbackDate: strin
     if (!name || !inText(name, text) || !investors.length) return null;
     const country = /^[A-Z]{2}$/.test(s(r.company?.country).toUpperCase()) ? s(r.company?.country).toUpperCase() : null;
     const web = s(r.company?.website, 200);
-    company = { name, website: /^https?:\/\/[^\s]+\.[a-z]{2,}/i.test(web) ? web : null, country, sector: s(r.company?.sector, 40) || null };
+    // a website only when the article names it (a planted link must not reach the shared graph)
+    const webHost = (() => { try { return new URL(web).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+    const webOk = /^https?:\/\/[^\s]+\.[a-z]{2,}/i.test(web) && !!webHost && lower(text).includes(lower(webHost));
+    company = { name, website: webOk ? web : null, country, sector: s(r.company?.sector, 40) || null };
   }
   let new_fund: DealExtract["new_fund"] = null;
   const nf = r.new_fund;

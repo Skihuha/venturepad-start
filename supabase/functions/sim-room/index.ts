@@ -13,8 +13,10 @@
 //   history    {session_id} → transcript + state (to resume a meeting).
 //   memory     {} → focus areas from the founder's last meetings (lobby).
 //   transcribe multipart {file} → speech to text (Groq Whisper).
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
+import { deckBriefFromReview } from "../_shared/deck-core.ts";
 import { AiError } from "../_shared/ai.ts";
 import {
   type Brief, type Persona, type SimState, type Stage, type Difficulty, type TranscriptLine, type FounderTurnNote,
@@ -103,7 +105,15 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     hardest_objection: f.hardest_objection || undefined,
     financials: fin || undefined,
   };
-  const { data: deck } = await admin.from("deck_analyses").select("analysis_data").eq("founder_id", f.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  // The latest Deck Doctor review (deck_reviews). deck_analyses is the retired Python
+  // API's table, read only for founders who have no Deck Doctor review yet.
+  const { data: review } = await admin.from("deck_reviews").select("result").eq("user_id", f.user_id).eq("status", "done")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const fromReview = review?.result ? deckBriefFromReview(review.result) : {};
+  const { data: deck } = fromReview.deck_summary || fromReview.deck_concerns ? { data: null }
+    : await admin.from("deck_analyses").select("analysis_data").eq("founder_id", f.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  brief.deck_summary = fromReview.deck_summary;
+  brief.deck_concerns = fromReview.deck_concerns;
   const ds = deck?.analysis_data?.deck_summary;
   if (ds) {
     const s = (v: unknown) => (typeof v === "string" ? v : Array.isArray(v) ? v.join("; ") : "");
@@ -176,6 +186,9 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
   const mode = b.mode === "real" ? "real" : "coach";
   const briefMode = b.brief_mode === "cold" ? "cold" : "read";
   if (!b.persona_id) throw new HttpError(400, "Choose an investor first");
+  if (!(await allow(admin, { key: `hour:sim-start:${userId}`, limit: 10, windowS: 3600 }, daily("sim-start", userId, 30)))) {
+    throw new HttpError(429, "You've started a lot of meetings today. Take a break and come back later.", "rate_limited");
+  }
 
   const f = await founderRow(admin, userId);
   const personas = [await loadPersona(admin, String(b.persona_id))];
@@ -226,6 +239,9 @@ async function turn(admin: SupabaseClient, userId: string, b: any) {
   const content = typeof b.content === "string" ? b.content.trim().slice(0, MAX_ANSWER) : "";
   const timedOut = !!b.timed_out;
   if (!content && !timedOut) throw new HttpError(400, "Type an answer first");
+  if (!(await allow(admin, { key: `min:sim-turn:${userId}`, limit: 20, windowS: 60 }, daily("sim-turn", userId, 600)))) {
+    throw new HttpError(429, "Slow down a little: wait a minute before your next answer.", "rate_limited");
+  }
   const { s, state } = await loadSession(admin, userId, b.session_id);
   if (s.status !== "active" || state.phase === "done") throw new HttpError(409, "This meeting has ended", "ended");
 

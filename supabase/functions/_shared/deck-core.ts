@@ -241,3 +241,19 @@ export function compareVersions(before: SlideCard[], after: SlideCard[]): Array<
   }
   return out;
 }
+
+// ── For the Pitch Simulator: what the latest Deck Doctor review says ────────
+/** The investor's brief from a deck review: the verdict, strong slides, and the top changes as concerns to probe. */
+export function deckBriefFromReview(result: unknown): { deck_summary?: string; deck_concerns?: string[] } {
+  const r = (result && typeof result === "object" ? result : {}) as Record<string, any>;
+  const deck = (r.deck ?? {}) as Partial<DeckLevel>;
+  const cards = (Array.isArray(r.cards) ? r.cards : []) as SlideCard[];
+  const strong = cards.filter((c) => c?.verdict === "works" && c.headline).map((c) => c.headline as string).slice(0, 3);
+  const summary = [typeof deck.verdict === "string" ? deck.verdict : "", strong.length ? `Strongest slides: ${strong.join("; ")}.` : "",
+    typeof r.health === "number" ? `Deck health ${r.health}/100.` : ""].filter(Boolean).join(" ").slice(0, 600);
+  const concerns = [
+    ...(Array.isArray(deck.top_changes) ? deck.top_changes : []).map((t) => t?.change).filter((x): x is string => typeof x === "string" && !!x),
+    ...(Array.isArray(deck.consistency) ? deck.consistency : []).map((c) => c?.what ? `Inconsistent: ${c.what}` : "").filter(Boolean),
+  ].slice(0, 3);
+  return { deck_summary: summary || undefined, deck_concerns: concerns.length ? concerns : undefined };
+}
