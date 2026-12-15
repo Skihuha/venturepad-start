@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import AgentUsageCard from "@/components/admin/AgentUsageCard";
 
 const STEPS: { event: string; label: string }[] = [
   { event: "home_visit", label: "Visited the homepage" },
@@ -113,6 +114,8 @@ export default function AdminFunnelPage() {
         <h2 className="font-bold">Gee</h2>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
       </Card>
+
+      <AgentUsageCard days={days} />
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-feedback">
         <h2 className="font-bold">Was this useful? (last 200 answers)</h2>

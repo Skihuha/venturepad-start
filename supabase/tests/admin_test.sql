@@ -92,5 +92,21 @@ SELECT pg_temp.check((public.health_snapshot()->>'errors_24h')::int = 1 AND (pub
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.refused($$SELECT public.health_snapshot()$$, 'members cannot read the health snapshot');
 RESET ROLE;
+-- Usage and cost per agent: service role writes, admins read totals, members read nothing.
+INSERT INTO public.ai_calls (agent, user_id, model, ok, tokens_in, tokens_out, ms, cost_usd) VALUES
+  ('deck-doctor', '00000000-0000-0000-0000-0000000000a1', 'groq:m', true, 1000, 200, 900, 0.0005),
+  ('deck-doctor', NULL, 'groq:m', false, NULL, NULL, 300, NULL);
+INSERT INTO public.ai_usage (user_id, kind) VALUES ('00000000-0000-0000-0000-0000000000a1', 'investor-agent');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+SELECT pg_temp.refused($$SELECT * FROM public.admin_agent_usage(30)$$, 'members cannot read agent usage');
+SELECT pg_temp.refused($$SELECT * FROM public.ai_calls$$, 'members cannot read the AI call log');
+SELECT pg_temp.refused($$INSERT INTO public.ai_calls (agent, model, ok) VALUES ('x', 'y', true)$$, 'members cannot write the AI call log');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000d4', 'aal2');
+SELECT pg_temp.check((SELECT calls = 2 AND failed = 1 AND tokens = 1200 AND cost_usd = 0.0005 AND priced_calls = 1
+  FROM public.admin_agent_usage(30) WHERE agent = 'deck-doctor'), 'admin sees calls, failures, tokens and cost per agent');
+SELECT pg_temp.check((SELECT uses = 1 AND calls = 0 FROM public.admin_agent_usage(30) WHERE agent = 'investor-agent'), 'charged uses appear next to calls');
+SELECT pg_temp.check((SELECT sum(calls) = 2 FROM public.admin_agent_usage_daily(30, 'deck-doctor')), 'admin sees calls per day');
+RESET ROLE;
 ROLLBACK;
 \echo 'Admin safety tests passed'

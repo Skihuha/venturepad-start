@@ -8,6 +8,7 @@
 
 import { aiBudgetOk } from "./rate-limit.ts";
 import { logError } from "./error-log.ts";
+import { recordCall, usageFrom, type CallUsage } from "./ai-usage.ts";
 
 export type AiProvider = "groq" | "lovable";
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
@@ -51,7 +52,7 @@ export class AiError extends Error {
  */
 export async function aiChat(
   messages: ChatMessage[],
-  opts: { stream?: boolean; model?: string; maxTokens?: number; temperature?: number; provider?: string | null; timeoutMs?: number } = {},
+  opts: { stream?: boolean; model?: string; maxTokens?: number; temperature?: number; provider?: string | null; timeoutMs?: number; agent?: string; user?: string | null } = {},
 ): Promise<{ text?: string; response?: Response; provider: AiProvider; model: string }> {
   const picked = pickProvider(opts.provider);
   if (!picked) throw new AiError("No AI key configured (set GROQ_API_KEY)", 503);
@@ -67,6 +68,7 @@ export async function aiChat(
       .filter((e, i, a) => a.indexOf(e) === i);
     const r = await runChain(chain, messages, {
       maxTokens: opts.maxTokens ?? 700, temperature: opts.temperature ?? 0.4, json: false, timeoutMs: opts.timeoutMs ?? 30_000,
+      agent: opts.agent, user: opts.user,
     });
     const [p, ...rest] = r.model.split(":");
     return { text: r.text, provider: p as AiProvider, model: rest.join(":") };
@@ -105,8 +107,10 @@ export async function aiChat(
     throw new AiError(`AI provider error (${res.status})`, 502);
   }
   if (opts.stream) {
-    // Caller consumes the stream; the timer only guarded the connection.
+    // Caller consumes the stream; the timer only guarded the connection. Streamed
+    // replies report no token counts here, so only the call and its start time are logged.
     clearTimeout(timer);
+    recordCall({ agent: opts.agent, user: opts.user, model: `${provider}:${model}`, ok: true, ms: 0, tokensIn: null, tokensOut: null });
     return { response: res, provider, model };
   }
   const data = await res.json();
@@ -124,7 +128,7 @@ export async function aiChat(
 export interface ChainResult { text: string; model: string; tried: string[] }
 
 async function callOpenAiCompatible(endpoint: string, key: string, model: string, messages: ChatMessage[],
-  o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number; groq: boolean }): Promise<string> {
+  o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number; groq: boolean }): Promise<{ text: string } & CallUsage> {
   const body: Record<string, unknown> = { model, messages, max_tokens: o.maxTokens, temperature: o.temperature };
   if (o.json) body.response_format = { type: "json_object" };
   if (o.groq && model.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
@@ -142,7 +146,7 @@ async function callOpenAiCompatible(endpoint: string, key: string, model: string
       throw new AiError(`${model} ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status, retry);
     }
     const data = await res.json();
-    return String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    return { text: String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(), ...usageFrom(data) };
   } catch (e) {
     if (e instanceof AiError) throw e;
     throw new AiError(`${model} timed out`, 504);
@@ -150,7 +154,7 @@ async function callOpenAiCompatible(endpoint: string, key: string, model: string
 }
 
 async function callAnthropic(key: string, model: string, messages: ChatMessage[],
-  o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number }): Promise<string> {
+  o: { maxTokens: number; temperature: number; json: boolean; timeoutMs: number }): Promise<{ text: string } & CallUsage> {
   const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
   const turns = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }));
   if (!turns.length || turns[0].role !== "user") turns.unshift({ role: "user", content: "(meeting starts)" });
@@ -165,21 +169,24 @@ async function callAnthropic(key: string, model: string, messages: ChatMessage[]
     });
     if (!res.ok) throw new AiError(`${model} ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
     const data = await res.json();
-    return (data?.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
+    return { text: (data?.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim(), ...usageFrom(data) };
   } catch (e) {
     if (e instanceof AiError) throw e;
     throw new AiError(`${model} timed out`, 504);
   } finally { clearTimeout(timer); }
 }
 
+/** agent: defaults to the Edge Function's name; user: the person the call is for (usage log). */
+export interface ChainOpts { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number; agent?: string; user?: string | null }
+
 export async function aiChain(chain: string[], messages: ChatMessage[],
-  opts: { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number } = {}): Promise<ChainResult> {
+  opts: ChainOpts = {}): Promise<ChainResult> {
   if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
   return runChain(chain, messages, opts);
 }
 
 async function runChain(chain: string[], messages: ChatMessage[],
-  opts: { maxTokens?: number; temperature?: number; json?: boolean; timeoutMs?: number; maxWaitS?: number }): Promise<ChainResult> {
+  opts: ChainOpts): Promise<ChainResult> {
   const o = { maxTokens: opts.maxTokens ?? 400, temperature: opts.temperature ?? 0.6, json: !!opts.json, timeoutMs: opts.timeoutMs ?? 20_000 };
   const tried: string[] = [];
   let last: AiError | null = null;
@@ -192,15 +199,19 @@ async function runChain(chain: string[], messages: ChatMessage[],
     if (!key || !model) continue;
     tried.push(entry);
     for (let attempt = 0; attempt < 2; attempt++) {
+      const t0 = Date.now();
       try {
-        const text = provider === "anthropic"
+        const r = provider === "anthropic"
           ? await callAnthropic(key, model, messages, o)
           : await callOpenAiCompatible(ENDPOINT[provider as AiProvider], key, model, messages, { ...o, groq: provider === "groq" });
+        recordCall({ agent: opts.agent, user: opts.user, model: entry, ok: !!r.text, ms: Date.now() - t0, tokensIn: r.tokensIn, tokensOut: r.tokensOut });
+        const text = r.text;
         if (text) return { text, model: entry, tried };
         last = new AiError(`${entry} returned nothing`, 502);
         break;
       } catch (e) {
         last = e instanceof AiError ? e : new AiError(String(e), 502);
+        recordCall({ agent: opts.agent, user: opts.user, model: entry, ok: false, ms: Date.now() - t0, status: last.status, tokensIn: null, tokensOut: null });
         console.warn(`[aiChain] ${entry} failed: ${last.message}`);
         // A short rate-limit pause is worth waiting out once; anything else moves to the next model.
         const wait = last.status === 429 ? Math.min(last.retryAfter || 0, opts.maxWaitS ?? 6) : 0;
