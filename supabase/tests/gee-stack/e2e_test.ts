@@ -786,11 +786,64 @@ Deno.test({ name: "limits: too many requests are refused, but signing out always
   assertEquals((await sql`select revoked_reason from public.gee_sessions where user_id = ${f.id}`)[0].revoked_reason, "logout");
 }});
 
+Deno.test({ name: "funder check: a known funder's form, another form on the same builder, and the founder's own pages", ...T, fn: async () => {
+  const f = await founder("funder", { gee: 3 });
+  const host = `grants-${run}.example.org`;
+  const [opp] = await sql`insert into public.opportunities (slug, title, organization, type, source_url, application_url, status, is_rolling)
+    values (${`test-seed-${run}`}, 'Test Seed Grant', 'Test Foundation', 'grant', ${`https://${host}/seed`}, ${`https://airtable.com/app${run}/shrReal`}, 'needs_review', true) returning id`;
+  const known = await call(f, "POST", "/page/funder", { page_url: `https://airtable.com/app${run}/shrReal?prefill_x=1` });
+  assertEquals(known.status, 200, JSON.stringify(known.body));
+  assertEquals(known.body.funder.status, "known");
+  const fake = await call(f, "POST", "/page/funder", { page_url: `https://airtable.com/appEvil${run}/shrFake` });
+  assertEquals(fake.body.funder.status, "unknown");
+  const embedded = await call(f, "POST", "/page/funder", { page_url: "https://docs.google.com/forms/d/e/x/viewform", top_url: `https://${host}/apply` });
+  assertEquals(embedded.body.funder.status, "known");
+  const s = await call(f, "POST", "/applications/suggest", { question: "Company name", field: { tag: "input", type: "text" }, page_url: `https://${host}/apply` });
+  assertEquals(s.body.funder?.status, "known");
+  await sql`delete from public.opportunities where id = ${opp.id}`;
+}});
+
+Deno.test({ name: "idempotency: two copies of one request at the same moment run once", ...T, fn: async () => {
+  const f = await founder("idem-race", { gee: 5 });
+  await seedVault(f, "A");
+  const key = `race-${run}-key`;
+  const body = { question: "Describe the problem you solve", field: { word_limit: 120 } };
+  const [a, b] = await Promise.all([1, 2].map(() => call(f, "POST", "/applications/generate-answer", body, { headers: { "idempotency-key": key } })));
+  const codes = [a.status, b.status].sort();
+  assert(codes[0] === 200 && (codes[1] === 200 || codes[1] === 409), `got ${codes}`);
+  assertEquals(await geeLeft(f.id), 4, "charged once");
+  const again = await call(f, "POST", "/applications/generate-answer", body, { headers: { "idempotency-key": key } });
+  assertEquals(again.status, 200);
+  assertEquals(await geeLeft(f.id), 4, "a replay isn't charged");
+}});
+
+Deno.test({ name: "extension reports: errors and allowed events are recorded; other event names refused", ...T, fn: async () => {
+  const f = await founder("reports", { gee: 1 });
+  const e = await call(f, "POST", "/client/error", { where: "panel", code: "uncaught", message: "TypeError: x is undefined" }, { headers: { "x-client-info": "gee-extension/1.1.0" } });
+  assertEquals(e.status, 200, JSON.stringify(e.body));
+  const logged = await sql`select message from public.error_logs where user_id = ${f.id} and feature = 'gee-extension'`;
+  assert(logged.length === 1 && logged[0].message.includes("panel: uncaught"));
+  assertEquals((await call(f, "POST", "/client/event", { name: "gee_popup_opened" })).status, 200);
+  assertEquals((await call(f, "POST", "/client/event", { name: "made_up_event" })).status, 400);
+  const ev = await sql`select event from public.funnel_events where user_id = ${f.id} order by id`;
+  assertEquals(ev.map((x) => x.event), ["gee_signed_in", "gee_popup_opened"]);
+}});
+
+Deno.test({ name: "CORS: our origins and extensions are allowed, other sites aren't", ...T, fn: async () => {
+  const ok = await fetch(`${API}/health`, { headers: { origin: "chrome-extension://algiceeelbknbelopohdhihoeaijhnda" } });
+  assertEquals(ok.headers.get("access-control-allow-origin"), "chrome-extension://algiceeelbknbelopohdhihoeaijhnda");
+  await ok.body?.cancel();
+  const bad = await fetch(`${API}/health`, { headers: { origin: "https://evil.example" } });
+  assertEquals(bad.headers.get("access-control-allow-origin"), null);
+  await bad.body?.cancel();
+}});
+
 Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   const r = await fetch(`${API}/openapi.json`);
   const spec = await r.json();
   const n = Object.values(spec.paths).reduce((k: number, p) => k + Object.keys(p as object).length, 0);
-  assertEquals(n, 47);
+  const { ROUTES } = await import("../../functions/gee/index.ts");
+  assertEquals(n, ROUTES.length);
   assert(spec.components.schemas.GenerateBody);
   await sql.end();
 }});

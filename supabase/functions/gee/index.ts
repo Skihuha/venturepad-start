@@ -111,7 +111,7 @@ function claims(jwt: string): Record<string, unknown> {
   } catch { return {}; }
 }
 
-export async function handle(req: Request): Promise<Response> {
+async function route(req: Request): Promise<Response> {
   const rid = requestId(req);
   const t0 = Date.now();
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CORS, "x-request-id": rid } });
@@ -214,4 +214,7 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(withCors(handle));
+/** The function as served: routes, with the origin rule (_shared/cors.ts) on every response. */
+export const handle = withCors(route);
+
+if (import.meta.main) Deno.serve(handle);

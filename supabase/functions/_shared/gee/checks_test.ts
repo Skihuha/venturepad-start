@@ -125,3 +125,11 @@ Deno.test("model output: fenced JSON parses; malformed output is rejected; unkno
   assertEquals(o.criteria[0].kind, "other");
   assertEquals(o.criteria[0].hard, true);
 });
+
+Deno.test("questions asked in other words still match a saved answer", async () => {
+  const { similarity } = await import("./memory.ts");
+  assert(similarity("What problem does your startup solve?", "Describe the challenge your company addresses") >= 0.34);
+  assert(similarity("How will you use the funds?", "How do you plan to spend the funding?") >= 0.34);
+  assert(similarity("How many paying customers do you have?", "Number of paying clients") >= 0.34);
+  assert(similarity("What problem does your startup solve?", "Who is on your team?") < 0.34);
+});
