@@ -13,6 +13,7 @@ import { allow, daily } from "../_shared/rate-limit.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { aiChat, AiError } from "../_shared/ai.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   cleanExtracted, counterPrompt, DEBRIEF_PROMPT, EXTRACT_SYSTEM, extractPrompt, investorSystem, parseJson, type Ask,
 } from "../_shared/deal-core.ts";
@@ -23,7 +24,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const COST = { review: 8, review_again: 4, counter: 1, practice: 4 };
 const MAX_TEXT = 60_000;

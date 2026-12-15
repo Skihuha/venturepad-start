@@ -16,7 +16,8 @@ import { allowanceItems, sendWelcome } from "../_shared/welcome.ts";
 import { type Call, callsEmail, type Deal, type EventRow, nextStepFor, noticeEmail, packageEmail, rankCalls, weeklyEmail, type WeeklyData } from "../_shared/digest-core.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 
-const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+import { withErrorCode } from "../_shared/respond.ts";
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(b, status)), { status, headers: { "Content-Type": "application/json" } });
 const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
 const DAY = 86_400_000;
 /** Resend's free plan allows 100 emails a day; keep each run well under it. */

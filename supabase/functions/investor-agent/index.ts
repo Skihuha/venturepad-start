@@ -32,6 +32,7 @@ import { allow, daily } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   AFRICA, AGNOSTIC, type AgentStage, type Candidate, COUNTRY_LABEL, type Criteria, dedupeByName, type FounderContext, fitWarnings,
   type InvestorKind, isPaid, type Person, rank, regionOf, type Scored, sectorTerms, type SiteFacts, stageTerms, typesFor,
@@ -50,7 +51,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
 const CREDITS_EACH = 2;                 // old credits per investor when there's no package

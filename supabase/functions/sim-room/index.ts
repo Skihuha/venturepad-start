@@ -25,13 +25,14 @@ import {
 } from "../_shared/sim-engine.ts";
 import { characterName, fundDescriptor, scrubNames } from "../_shared/persona-character.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const SIM_COST = 6;
 const STAGES: Stage[] = ["pre_seed", "seed", "series_a", "series_b"];
 const DIFFS: Difficulty[] = ["easy", "medium", "hard", "brutal"];

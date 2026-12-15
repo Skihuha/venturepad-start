@@ -263,6 +263,6 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(summary), { headers: { "content-type": "application/json" } });
   } catch (e) {
     console.error("[events-feed]", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ error: (e as Error).message, code: "server_error" }), { status: 500, headers: { "content-type": "application/json" } });
   }
 });

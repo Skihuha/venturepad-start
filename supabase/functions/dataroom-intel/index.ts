@@ -30,13 +30,14 @@ import { sendLogged } from "../_shared/mailer.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 
 // AI budget per founder per hour, in units: heavy reads cost more than light ones, so one

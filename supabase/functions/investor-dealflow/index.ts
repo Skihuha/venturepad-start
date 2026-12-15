@@ -19,13 +19,14 @@ import { logError } from "../_shared/error-log.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 import { domainMatches, type FounderCard, INTROS_PER_WEEK, rankFounders, stageLabel, type Thesis } from "../_shared/dealflow-core.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 // deno-lint-ignore no-explicit-any
 type Any = any;

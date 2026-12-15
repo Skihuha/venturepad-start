@@ -12,8 +12,9 @@ import { sendLogged } from "../_shared/mailer.ts";
 import { dueNudge, followUpDue, followUpEmail, nudgeEmail, replyCheckEmail } from "../_shared/nudge-core.ts";
 import { nairobiDayOf } from "../_shared/tz.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { "Content-Type": "application/json" } });
 
 // Same order as the Home path checklist (frontend lib/founder-path.ts).
 const PATH: { key: string; label: string; href: string }[] = [

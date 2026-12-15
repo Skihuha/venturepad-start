@@ -14,6 +14,7 @@ import { loadFounderContext } from "../_shared/founder-context.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   cleanCard, cleanDeck, compareVersions, sameDeck, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
   structureMap, unspace, wordCount, type DeckLevel, type Job, type PageFacts, type SlideCard, type Stage,
@@ -25,7 +26,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
 const COST = 8;

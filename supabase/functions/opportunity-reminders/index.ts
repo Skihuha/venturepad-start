@@ -11,8 +11,9 @@ import { sendLogged } from "../_shared/mailer.ts";
 import { type CallInfo, dueReminder, type Kind, reminderEmail } from "../_shared/reminder-core.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);

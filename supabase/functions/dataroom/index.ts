@@ -33,6 +33,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { appLink, baseHtml, button, dataroomLink, escapeHtml, P_STYLE, siteUrl } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   BOT_UA, EMAIL_RE, emailAllowed, emailDomain, classifyViewer, previewKind, embedUrl, orQuery, snippet,
   rankBank, parseAiAnswer, FX_CURRENCIES, autoWelcome, orderFolders, SECTION_LABELS,
@@ -44,7 +45,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const err = (error: string, code: string, status: number) => json({ error, code }, status);
 
 const TOKEN_TTL_S = 12 * 60 * 60;

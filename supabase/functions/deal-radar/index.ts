@@ -19,6 +19,7 @@ import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, type FeedItem } from "../_shared/investor-edge.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const UA = "VenturePrepDealRadar/1.0 (+https://ventureprepservices.com; startup-funding research)";
 const CHAIN = () => chainFromEnv("DEAL_RADAR_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 // One deadline per run, feeds and articles included (Edge Functions stop at 150 s).
@@ -41,7 +42,7 @@ const FEEDS: { url: string; source: string; africa: boolean }[] = [
   { url: "https://news.crunchbase.com/feed/", source: "news.crunchbase.com", africa: false },
 ];
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { "Content-Type": "application/json" } });
 
 // Some news sites are slow (weetracker.com often takes 15–40 s, and its host sometimes drops a
 // request: Cloudflare 52x). Wait up to 30 s, and try once more after a failure that isn't the

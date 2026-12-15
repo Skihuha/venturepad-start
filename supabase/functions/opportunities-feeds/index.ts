@@ -409,7 +409,7 @@ Deno.serve(async (req) => {
       console.log("opportunities-feeds sme", JSON.stringify({ ...out, published: out.published.length, review: out.review.length, republished: out.republished.length }));
       return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
     } catch (e) {
-      return new Response(JSON.stringify({ error: (e as Error).message }), { status: 502, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: (e as Error).message, code: "upstream_error" }), { status: 502, headers: { "Content-Type": "application/json" } });
     }
   }
   const today = nairobiDay();

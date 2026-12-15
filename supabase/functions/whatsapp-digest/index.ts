@@ -14,6 +14,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   daysBetween, type Ev, eventDay, eligibleEvents, eligibleOpps, nairobiDay, type Opp, pick, postText, rankOpps, slotFor, weekLink,
 } from "../_shared/wa-digest.ts";
@@ -24,7 +25,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 
 const SITE = () => (Deno.env.get("SITE_URL") || "https://ventureprep.app").replace(/\/+$/, "");

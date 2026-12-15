@@ -17,6 +17,7 @@ import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import { rankCalls, type Call } from "../_shared/digest-core.ts";
 import { nairobiDay } from "../_shared/tz.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   applyNudges, checklistScore, cleanAi, dialsFrom, DNA_SYSTEM, followupPrompt, junkReason, localSpecificity, MONEY, QUESTIONS, questionsFor,
   readiness, reportPrompt, STAGES, typeById, typeFor, type CheckResult, type DnaAi, type RaiseVerdict, type Stage, type Tone,
@@ -28,7 +29,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
 const RETAKE_COST = 5;

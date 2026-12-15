@@ -7,13 +7,14 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import { buildPanel, canChangeStatus, statusNotice, type PanelJob } from "../_shared/advisor-panel-core.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const JOB_COLS = "id, advisor_id, founder_id, user_id, status, payment_status, service_type, description, price_usd, turnaround_tier, deadline, created_at, revision_count";
 

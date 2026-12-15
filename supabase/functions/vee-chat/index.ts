@@ -17,6 +17,7 @@ import { allow, daily } from "../_shared/rate-limit.ts";
 import { contextForPrompt, loadFounderContext } from "../_shared/founder-context.ts";
 import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
@@ -29,7 +30,7 @@ const HISTORY_WINDOW = 20;
 const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"]);
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const SYSTEM_PROMPT = `You are Gee, the AI co-founder inside VenturePrep — a platform that gets African founders investor-ready.
 Be direct, warm and specific. Keep answers under 180 words unless the founder asks for depth. Use short paragraphs or bullets.

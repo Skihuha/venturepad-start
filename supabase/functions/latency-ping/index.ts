@@ -9,6 +9,7 @@ import { aiChat, AiError } from "../_shared/ai.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -16,7 +17,7 @@ const CORS = {
   "Access-Control-Expose-Headers": "X-Model",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 const PROMPT = [
   { role: "system", content: "You are a VC in a pitch meeting. Be brief." },

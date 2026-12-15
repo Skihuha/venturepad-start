@@ -367,7 +367,7 @@ Deno.serve(async (req) => {
     for (const t of targets) await admin.from("graph_crawl_state").upsert({ entity_type: "investor", entity_id: t.entity_id, status: "running" });
   } else {
     const { data, error } = await admin.rpc("graph_claim_crawl", { _n: n });
-    if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+    if (error) return new Response(JSON.stringify({ error: error.message, code: "server_error" }), { status: 500 });
     targets = data as Target[];
   }
 
