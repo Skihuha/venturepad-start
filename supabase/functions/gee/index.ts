@@ -16,11 +16,14 @@ import { accountState, type Access, decide, type DbAccountState } from "../_shar
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
 import { nairobiDay } from "../_shared/tz.ts";
-import { ApiError, CORS, type Ctx, json, Reply } from "./http.ts";
+import { ApiError, clientVersion, compareVersions, CORS, type Ctx, json, Reply, versionInfo } from "./http.ts";
 import * as H from "./handlers.ts";
 import { openapi } from "./openapi.ts";
+import { withCors } from "../_shared/cors.ts";
 import { UPLOAD_MAX_BYTES } from "../_shared/gee/file-text.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("gee");
 type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
 export interface Route { method: string; path: string; re: RegExp; access: Access; handler: Handler; summary: string; body?: string; noSession?: boolean; ai?: boolean; upload?: boolean }
 
@@ -38,11 +41,15 @@ export const ROUTES: Route[] = [
   r("GET", "/v1/auth/sessions", "open", H.listSessions, "Extension sign-ins on this account"),
   r("POST", "/v1/auth/sessions/{id}/revoke", "open", H.revokeSession, "End one extension sign-in"),
 
+  r("POST", "/v1/client/error", "open", H.clientError, "Report an error from the extension (codes and ids only, never page text)", { body: "ClientErrorBody" }),
+  r("POST", "/v1/client/event", "open", H.clientEvent, "Record a product event from the extension (allowed names only)", { body: "ClientEventBody" }),
+
   r("GET", "/v1/entitlements", "open", H.entitlements, "Gee access from the founder's VenturePrep package"),
   r("GET", "/v1/subscription/status", "open", H.entitlements, "Same as /v1/entitlements"),
   r("POST", "/v1/subscription/portal", "open", H.portal, "Where to buy or renew a package (VenturePrep packages page)"),
 
   r("POST", "/v1/page/analyse", "premium", H.pageAnalyse, "Classify a page: opportunity, application form, both or neither (no AI)", { body: "PageBody" }),
+  r("POST", "/v1/page/funder", "open", H.pageFunder, "Where inserted text goes, and whether VenturePrep knows that funder (no AI)", { body: "FunderBody" }),
   r("POST", "/v1/page/extract", "premium", H.pageExtract, "Deadline, amounts, document requirements, form summary (no AI)", { body: "PageBody" }),
 
   r("POST", "/v1/opportunities/analyse", "metered", H.analyseOpportunity, "Read an opportunity and assess it against the Vault (1 Gee use)", { body: "AnalyseBody", ai: true }),
@@ -87,6 +94,13 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/vault/read", "premium", H.readVault, "Read the founder's deck, plan or financial model into facts (no use; once per file version)"),
   r("GET", "/v1/vault/facts", "open", H.listFacts, "Vault facts with provenance, conflicts and outdated flags"),
   r("POST", "/v1/vault/facts", "premium", H.addFact, "Add a fact the founder supplies (dated, unverified)", { body: "FactBody" }),
+  r("GET", "/v1/team", "open", H.teamView, "Your Gee team: members you invited, or the founder whose Vault you write from"),
+  r("POST", "/v1/team/invite", "premium", H.teamInvite, "Invite a co-founder: a one-time code, valid 7 days", { body: "TeamInviteBody" }),
+  r("POST", "/v1/team/join", "open", H.teamJoin, "Join a founder's Gee team with their code", { body: "TeamJoinBody" }),
+  r("POST", "/v1/team/{id}/remove", "open", H.teamRemove, "Remove a member, cancel an invite, or leave a team"),
+  r("POST", "/v1/investor/at-page", "premium", H.investorAtPage, "Is this page a fund in VenturePrep's records? Focus, cheque, deal team, fit", { body: "InvestorAtPageBody" }),
+  r("POST", "/v1/investor/outreach", "metered", H.investorOutreach, "Draft a first email to this fund from the Vault (1 Gee use)", { body: "OutreachBody", ai: true }),
+  r("POST", "/v1/investor/track", "premium", H.investorTrack, "Add this fund to the Investor tracker", { body: "InvestorTrackBody" }),
   r("DELETE", "/v1/vault/facts/{id}", "open", H.deleteFact, "Delete a fact the founder added"),
 ];
 
@@ -106,7 +120,7 @@ function claims(jwt: string): Record<string, unknown> {
   } catch { return {}; }
 }
 
-export async function handle(req: Request): Promise<Response> {
+async function route(req: Request): Promise<Response> {
   const rid = requestId(req);
   const t0 = Date.now();
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...CORS, "x-request-id": rid } });
@@ -122,6 +136,14 @@ export async function handle(req: Request): Promise<Response> {
     const route = candidates.find((x) => x.method === req.method);
     if (!route) throw new ApiError(405, "method_not_allowed", `Use ${candidates.map((x) => x.method).join(" or ")}.`);
     routeName = `${route.method} ${route.path}`;
+
+    // 0. an extension older than the server supports (a known bug, an API change) is asked to update;
+    //    signing out and error reports always work
+    const ver = clientVersion(req.headers.get("x-client-info"));
+    const min = versionInfo().min_version;
+    if (ver && min && compareVersions(ver, min) < 0 && !["/v1/auth/logout", "/v1/client/error"].includes(route.path)) {
+      throw new ApiError(426, "update_required", "Please update Gee: this version is too old for VenturePrep's server. Chrome updates extensions by itself within a few hours, or update it now in chrome://extensions.", versionInfo());
+    }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -164,9 +186,11 @@ export async function handle(req: Request): Promise<Response> {
       throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits` });
     }
 
-    // 5. how often (signing out always works: ending a session must never be refused)
+    // 5. how often (signing out always works: ending a session must never be refused; error
+    // and event reports have their own hourly limits and must never use up the founder's minute)
     const signingOut = route.method === "POST" && route.path === "/v1/auth/logout";
-    if (!signingOut && !(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
+    const report = route.method === "POST" && route.path.startsWith("/v1/client/");
+    if (!signingOut && !report && !(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
     if (route.ai && !(await allow(admin, { key: `hour:gee-ai:${uid}`, limit: AI_PER_HOUR, windowS: 3600 }, daily("gee-ai", uid, AI_PER_DAY)))) {
       throw new ApiError(429, "rate_limited", "You've reached Gee's hourly or daily writing limit. Try again later.");
     }
@@ -184,7 +208,14 @@ export async function handle(req: Request): Promise<Response> {
       if (raw.length > 400_000) throw new ApiError(413, "too_large", "That page is too large for Gee to read.");
       try { body = raw ? JSON.parse(raw) : {}; } catch { throw new ApiError(400, "invalid_json", "The request body isn't valid JSON."); }
     }
-    const ctx: Ctx = { req, rid, admin, uid, email: u.user.email ?? null, jwt, authSessionId, session, db, state, params: path.match(route.re)!.slice(1), query: url.searchParams, body, today: nairobiDay() };
+    // a team member writes from the team owner's Vault (read-only), with their own uses
+    const { data: tm } = await admin.from("gee_team").select("owner_id").eq("member_id", uid).not("accepted_at", "is", null).is("revoked_at", null).maybeSingle();
+    let team: Ctx["team"] = null;
+    if (tm?.owner_id) {
+      const { data: op } = await admin.from("profiles").select("full_name").eq("id", tm.owner_id).maybeSingle();
+      team = { owner_id: tm.owner_id, owner_name: op?.full_name ?? null };
+    }
+    const ctx: Ctx = { req, rid, admin, uid, vaultUid: team?.owner_id ?? uid, team, email: u.user.email ?? null, jwt, authSessionId, session, db, state, params: path.match(route.re)!.slice(1), query: url.searchParams, body, today: nairobiDay() };
     const out = await route.handler(ctx);
     const res = out instanceof Reply ? out : new Reply(200, out);
     console.log(JSON.stringify({ rid, route: routeName, uid, status: res.status, ms: Date.now() - t0 }));
@@ -200,5 +231,8 @@ export async function handle(req: Request): Promise<Response> {
     return json({ error: "Something went wrong on our side. Try again in a moment.", code: "server_error", request_id: rid }, 500, rid);
   }
 }
+
+/** The function as served: routes, with the origin rule (_shared/cors.ts) on every response. */
+export const handle = withCors(route);
 
 if (import.meta.main) Deno.serve(handle);

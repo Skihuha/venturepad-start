@@ -19,12 +19,14 @@ const T = { sanitizeOps: false, sanitizeResources: false };
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 interface Founder { id: string; email: string; client: SupabaseClient; token: string; refresh: string; session: string }
-async function founder(tag: string, opts: { gee?: number; passDays?: number; noPass?: boolean; product?: string } = {}): Promise<Founder> {
+async function founder(tag: string, opts: { gee?: number; passDays?: number; noPass?: boolean; product?: string; freeLeft?: number } = {}): Promise<Founder> {
   const email = `${tag}-${run}@test.local`;
   const { data, error } = await admin.auth.admin.createUser({ email, password: "correct-horse-9", email_confirm: true });
   if (error) throw error;
   const id = data.user!.id;
   await sql`delete from public.billing_passes where user_id = ${id}`; // drop the welcome gift: known state
+  // free uses spent unless a test asks for some: tests of packages see only the package
+  await sql`insert into public.gee_free_uses (user_id, used) values (${id}, greatest(public.gee_free_allowance() - ${opts.freeLeft ?? 0}, 0))`;
   if (!opts.noPass) {
     await sql`insert into public.billing_passes (user_id, product_id, ends_at, allowances)
       values (${id}, ${opts.product ?? "month"}, now() + make_interval(days => ${opts.passDays ?? 20}), ${sql.json(opts.gee != null ? { gee: opts.gee } : { deck: 2 })})`;
@@ -208,9 +210,10 @@ Deno.test({ name: "subscription: every account state at the backend", ...T, fn: 
     assertEquals((await call(f, "GET", "/applications/history")).status, 200, "history stays readable");
     assertEquals((await call(f, "GET", "/auth/status")).status, 200);
   }
-  // premium (no AI) works when uses are used up, not when there's no Gee package
+  // premium (no AI) is free for every signed-in founder
   assertEquals((await call(used, "POST", "/page/analyse", { page: p })).status, 200);
-  assertEquals((await call(expired, "POST", "/page/analyse", { page: p })).body.code, "subscription_expired");
+  assertEquals((await call(expired, "POST", "/page/analyse", { page: p })).status, 200);
+  assertEquals((await call(none, "POST", "/page/analyse", { page: p })).status, 200);
   // "cancelled but paid": packages never renew, so an active one simply works until ends_at
   assertEquals((await call(A, "GET", "/entitlements")).body.state, "active");
 }});
@@ -220,7 +223,20 @@ Deno.test({ name: "subscription: a package ending while the extension is open ta
   const p = page({ title: "Grant", text: GRANT() });
   assertEquals((await call(f, "POST", "/page/analyse", { page: p })).status, 200);
   await sql`update public.billing_passes set ends_at = now() - interval '1 second' where user_id = ${f.id}`;
-  assertEquals((await call(f, "POST", "/page/analyse", { page: p })).body.code, "subscription_expired");
+  assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p })).body.code, "subscription_expired");
+}});
+
+Deno.test({ name: "subscription: free uses let a founder without a package try Gee", ...T, fn: async () => {
+  const f = await founder("free", { noPass: true, freeLeft: 2 });
+  const me = await call(f, "GET", "/auth/me");
+  assertEquals([me.body.entitlement.state, me.body.entitlement.free.remaining], ["free", 2]);
+  const p = (n: number) => page({ title: `Grant ${n}`, url: `https://funder.example.org/free-${run}-${n}`, text: GRANT(`round ${n}`) });
+  assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p(1) })).status, 200);
+  assertEquals((await call(f, "GET", "/entitlements")).body.free.remaining, 1);
+  assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p(2) })).status, 200);
+  const r = await call(f, "POST", "/opportunities/analyse", { page: p(3) });
+  assertEquals([r.status, r.body.code], [402, "subscription_required"]);
+  assertEquals((await sql`select count(*)::int n from public.billing_usage where user_id = ${f.id} and unit = 'gee_free'`)[0].n, 2);
 }});
 
 Deno.test({ name: "subscription: browser claims can't bypass the backend", ...T, fn: async () => {
@@ -398,11 +414,9 @@ async function upload(f: Founder, bytes: Uint8Array | string, name: string, fiel
 }
 
 Deno.test({ name: "upload: a founder adds their deck and model from the extension; Gee reads them at once", ...T, fn: async () => {
-  // no package: refused before the file is even looked at
+  // adding files is a free basic: works without a package
   const none = await founder("upnone", { noPass: true });
-  const refused = await upload(none, samplePdf(["Deck"]), "deck.pdf", { slot: "pitch_deck" });
-  assertEquals([refused.status, refused.body.code], [402, "subscription_required"]);
-  assertEquals((await sql`select count(*)::int n from public.vault_files where user_id = ${none.id}`)[0].n, 0);
+  assertEquals((await upload(none, samplePdf(["Deck"]), "deck.pdf", { slot: "pitch_deck" })).status, 201);
 
   const f = await founder("upload", { gee: 5 });
   const deck = samplePdf(["Kibanda Foods\nFresh produce for kiosks.\nBased in Kisumu, Kenya.", "Traction\n85 paying kiosks in Kisumu.", "The ask\nWe are raising US$150K for cold rooms."]);
@@ -786,11 +800,145 @@ Deno.test({ name: "limits: too many requests are refused, but signing out always
   assertEquals((await sql`select revoked_reason from public.gee_sessions where user_id = ${f.id}`)[0].revoked_reason, "logout");
 }});
 
+Deno.test({ name: "funder check: a known funder's form, another form on the same builder, and the founder's own pages", ...T, fn: async () => {
+  const f = await founder("funder", { gee: 3 });
+  const host = `grants-${run}.example.org`;
+  const [opp] = await sql`insert into public.opportunities (slug, title, organization, type, source_url, application_url, status, is_rolling)
+    values (${`test-seed-${run}`}, 'Test Seed Grant', 'Test Foundation', 'grant', ${`https://${host}/seed`}, ${`https://airtable.com/app${run}/shrReal`}, 'needs_review', true) returning id`;
+  const known = await call(f, "POST", "/page/funder", { page_url: `https://airtable.com/app${run}/shrReal?prefill_x=1` });
+  assertEquals(known.status, 200, JSON.stringify(known.body));
+  assertEquals(known.body.funder.status, "known");
+  const fake = await call(f, "POST", "/page/funder", { page_url: `https://airtable.com/appEvil${run}/shrFake` });
+  assertEquals(fake.body.funder.status, "unknown");
+  const embedded = await call(f, "POST", "/page/funder", { page_url: "https://docs.google.com/forms/d/e/x/viewform", top_url: `https://${host}/apply` });
+  assertEquals(embedded.body.funder.status, "known");
+  const s = await call(f, "POST", "/applications/suggest", { question: "Company name", field: { tag: "input", type: "text" }, page_url: `https://${host}/apply` });
+  assertEquals(s.body.funder?.status, "known");
+  await sql`delete from public.opportunities where id = ${opp.id}`;
+}});
+
+Deno.test({ name: "idempotency: two copies of one request at the same moment run once", ...T, fn: async () => {
+  const f = await founder("idem-race", { gee: 5 });
+  await seedVault(f, "A");
+  const key = `race-${run}-key`;
+  const body = { question: "Describe the problem you solve", field: { word_limit: 120 } };
+  const [a, b] = await Promise.all([1, 2].map(() => call(f, "POST", "/applications/generate-answer", body, { headers: { "idempotency-key": key } })));
+  const codes = [a.status, b.status].sort();
+  assert(codes[0] === 200 && (codes[1] === 200 || codes[1] === 409), `got ${codes}`);
+  assertEquals(await geeLeft(f.id), 4, "charged once");
+  const again = await call(f, "POST", "/applications/generate-answer", body, { headers: { "idempotency-key": key } });
+  assertEquals(again.status, 200);
+  assertEquals(await geeLeft(f.id), 4, "a replay isn't charged");
+}});
+
+Deno.test({ name: "extension reports: errors and allowed events are recorded; other event names refused", ...T, fn: async () => {
+  const f = await founder("reports", { gee: 1 });
+  const e = await call(f, "POST", "/client/error", { where: "panel", code: "uncaught", message: "TypeError: x is undefined" }, { headers: { "x-client-info": "gee-extension/1.1.0" } });
+  assertEquals(e.status, 200, JSON.stringify(e.body));
+  const logged = await sql`select message from public.error_logs where user_id = ${f.id} and feature = 'gee-extension'`;
+  assert(logged.length === 1 && logged[0].message.includes("panel: uncaught"));
+  assertEquals((await call(f, "POST", "/client/event", { name: "gee_popup_opened" })).status, 200);
+  assertEquals((await call(f, "POST", "/client/event", { name: "made_up_event" })).status, 400);
+  const ev = await sql`select event from public.funnel_events where user_id = ${f.id} order by id`;
+  assertEquals(ev.map((x) => x.event), ["gee_signed_in", "gee_popup_opened"]);
+}});
+
+Deno.test({ name: "CORS: our origins and extensions are allowed, other sites aren't", ...T, fn: async () => {
+  const ok = await fetch(`${API}/health`, { headers: { origin: "chrome-extension://algiceeelbknbelopohdhihoeaijhnda" } });
+  assertEquals(ok.headers.get("access-control-allow-origin"), "chrome-extension://algiceeelbknbelopohdhihoeaijhnda");
+  await ok.body?.cancel();
+  const bad = await fetch(`${API}/health`, { headers: { origin: "https://evil.example" } });
+  assertEquals(bad.headers.get("access-control-allow-origin"), null);
+  await bad.body?.cancel();
+}});
+
+// ── Investor outreach mode ──────────────────────────────────────────────────
+Deno.test({ name: "investor outreach: a fund's own site is recognised, an email is drafted from the Vault, the fund goes to the tracker once", ...T, fn: async () => {
+  const slug = `kilimo-ventures-${run}`;
+  const [inv] = await sql`insert into public.investors (slug, name, investor_type, website, sectors_focus, stages_focus, countries_focus, ticket_display, source, is_active)
+    values (${slug}, ${`Kilimo Ventures ${run}`}, 'vc', ${`https://www.kilimo-${run}.example.com`}, '{Agritech}', '{seed}', '{Kenya}', 'US$100K–500K', 'manual', true) returning id, name`;
+  await sql`insert into public.investor_team (investor_id, name, name_key, title, level, evidence) values (${inv.id}, 'Wanjiru Kamau', 'wanjiru kamau', 'Partner', 'partner', ${sql.json([{ kind: "team_page", url: `https://www.kilimo-${run}.example.com/team` }])})`;
+  // a page on a subdomain of the fund's site
+  const at = await call(A, "POST", "/investor/at-page", { page_url: `https://apply.kilimo-${run}.example.com/founders` });
+  assertEquals(at.status, 200, JSON.stringify(at.body));
+  assertEquals(at.body.investor.id, inv.id);
+  assertEquals(at.body.team[0].source, `https://www.kilimo-${run}.example.com/team`);
+  assertEquals((await call(A, "POST", "/investor/at-page", { page_url: "https://docs.google.com/forms/d/e/x/viewform" })).body.investor, null, "form builders are never a fund");
+  assertEquals((await call(A, "POST", "/investor/at-page", { page_url: "https://unknown-fund.example.org" })).body.investor, null);
+
+  const before = await geeLeft(A.id);
+  const d = await call(A, "POST", "/investor/outreach", { investor_id: inv.id, to: "Wanjiru" });
+  assertEquals(d.status, 200, JSON.stringify(d.body));
+  assertEquals(d.body.status, "ready");
+  assert(d.body.body.includes("Kilimo Ventures"), d.body.body);
+  assertEquals(await geeLeft(A.id), before - 1, "one Gee use");
+
+  // the tracker needs a founder profile
+  const t0 = await call(A, "POST", "/investor/track", { investor_id: inv.id });
+  if (t0.status === 409) {
+    assertEquals(t0.body.code, "profile_required");
+    await sql`insert into public.founder_profiles (user_id, sector, stage, country) values (${A.id}, 'Agritech', 'seed', 'Kenya')`;
+  }
+  const t1 = await call(A, "POST", "/investor/track", { investor_id: inv.id, contact: "Wanjiru Kamau" });
+  assertEquals(t1.status, 200, JSON.stringify(t1.body));
+  const t2 = await call(A, "POST", "/investor/track", { investor_id: inv.id });
+  assertEquals([t2.body.already, t2.body.id], [true, t1.body.id], "added once");
+  const again = await call(A, "POST", "/investor/at-page", { page_url: `https://kilimo-${run}.example.com` });
+  assertEquals(again.body.in_tracker, true);
+  assertEquals(again.body.fit, { sector: true, stage: true, country: true });
+  // another founder can't see A's tracker
+  assertEquals((await call(B, "POST", "/investor/at-page", { page_url: `https://kilimo-${run}.example.com` })).body.in_tracker, false);
+}});
+
+// ── Team seat ───────────────────────────────────────────────────────────────
+Deno.test({ name: "team seat: a co-founder joins with a one-time code, writes from the owner's Vault, can't change it", ...T, fn: async () => {
+  const owner = await founder("towner", { gee: 5 });
+  await seedVault(owner, "A");
+  const mate = await founder("tmate", { gee: 5 });
+  const other = await founder("tother", { gee: 5 });
+  // before joining, the co-founder's Vault is empty
+  const before = await call(mate, "POST", "/applications/generate-answer", { question: "How many paying farmers do you have?" });
+  assertEquals(before.body.status, "insufficient_information");
+
+  const inv = await call(owner, "POST", "/team/invite", { label: "Brian" });
+  assertEquals(inv.status, 200, JSON.stringify(inv.body));
+  assert(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(inv.body.code));
+  assertEquals((await sql`select count(*)::int n from public.gee_team where code_hash = ${inv.body.code}`)[0].n, 0, "only the hash is stored");
+  assertEquals((await call(owner, "POST", "/team/join", { code: inv.body.code })).body.code, "own_code");
+  const j = await call(mate, "POST", "/team/join", { code: inv.body.code.toLowerCase() });
+  assertEquals(j.status, 200, JSON.stringify(j.body));
+  assertEquals((await call(other, "POST", "/team/join", { code: inv.body.code })).body.code, "invalid_code", "a code works once");
+
+  const me = await call(mate, "GET", "/auth/me");
+  assertEquals(me.body.team.role, "member");
+  const left = await geeLeft(mate.id), ownerLeft = await geeLeft(owner.id);
+  const a = await call(mate, "POST", "/applications/generate-answer", { question: "How many paying farmers do you have?" });
+  assertEquals(a.body.status, "ready", JSON.stringify(a.body));
+  assert(a.body.generated_answer.includes("1,200"), a.body.generated_answer);
+  assertEquals([await geeLeft(mate.id), await geeLeft(owner.id)], [left - 1, ownerLeft], "the member's own uses pay");
+  // the answer is the member's; the owner's history doesn't list it
+  assertEquals((await sql`select user_id from public.gee_answers where id = ${a.body.answer_id}`)[0].user_id, mate.id);
+  // read-only
+  assertEquals((await call(mate, "POST", "/vault/facts", { key: "traction", value: "9,999 farmers" })).body.code, "team_member_read_only");
+  assertEquals((await call(mate, "POST", "/team/invite", {})).body.code, "team_member");
+
+  const view = await call(owner, "GET", "/team");
+  assertEquals([view.body.role, view.body.members.length, view.body.members[0].status], ["owner", 1, "member"]);
+  // the owner removes the member: back to their own (empty) Vault
+  assertEquals((await call(owner, "POST", `/team/${view.body.members[0].id}/remove`, {})).status, 200);
+  assertEquals((await call(mate, "POST", "/applications/generate-answer", { question: "How many paying farmers do you have?" })).body.status, "insufficient_information");
+  // a stranger can't remove someone else's entry
+  const inv2 = await call(owner, "POST", "/team/invite", {});
+  assertEquals((await call(other, "POST", `/team/${inv2.body.id}/remove`, {})).status, 404);
+}});
+
 Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   const r = await fetch(`${API}/openapi.json`);
   const spec = await r.json();
   const n = Object.values(spec.paths).reduce((k: number, p) => k + Object.keys(p as object).length, 0);
-  assertEquals(n, 47);
+  const { ROUTES } = await import("../../functions/gee/index.ts");
+  assertEquals(n, ROUTES.length);
   assert(spec.components.schemas.GenerateBody);
   await sql.end();
 }});
+

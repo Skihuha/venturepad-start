@@ -13,6 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { EmailReportButton } from "@/components/email/EmailReportButton";
+import { ShareWithAdvisor } from "@/components/advisor/ShareWithAdvisor";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Link, useNavigate } from "react-router-dom";
@@ -83,6 +84,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
   return (
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
       <EmailReportButton kind="sim" id={sessionId} className="justify-end" />
+      {sessionId && <div className="flex justify-end"><ShareWithAdvisor kind="sim" reportId={sessionId} /></div>}
       {/* Gee reads the debrief with you; Gee never speaks for the (fictional) investor. */}
       <div className="relative">
         <GSpeechBubble message={simLine(dims)} reaction="nod" announce testId="g-sim-complete" />

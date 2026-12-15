@@ -4,6 +4,7 @@
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
+//   4b. Gee checked for you: what Gee's background checks found (GeeChecks)
 //   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
@@ -23,6 +24,7 @@ import { InstallPrompt } from "@/components/layout/InstallPrompt";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { AskGButton } from "@/components/g/GGuidePanel";
 import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
+import { GeeChecks } from "./GeeChecks";
 
 // Gee greets a founder on their first Home visit only (remembered on this device).
 const G_GREETED = "vp-g-greeted";
@@ -174,7 +176,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
           </Card>
 
           <Card className="p-4" data-testid="home-deadlines">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Saved funding deadlines</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Your funding deadlines</p>
             {path?.deadlines.length ? path.deadlines.map((d) => (
               <a key={d.id} href={d.href} target={d.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer"
                 className="flex items-center justify-between gap-2 min-h-10 text-sm hover:text-accent">
@@ -185,7 +187,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
               </a>
             )) : (
               <p className="text-sm text-muted-foreground mt-1">
-                Save a funding call and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
+                Save a funding call, or track an application with Gee, and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
                 <Link to="/opportunities" className="text-accent font-bold">Find funding calls</Link>
               </p>
             )}
@@ -215,6 +217,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
         </div>
       </div>
 
+      <GeeChecks />
       <IntroRequests />
       <DnaFixes />
 

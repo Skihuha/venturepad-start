@@ -29,6 +29,8 @@ export interface DeckResult {
   health?: number;
   required?: string[];
   previous_health?: number | null;
+  /** The server matched this upload to an earlier review of the same deck. */
+  matched_previous?: boolean;
   compare?: Array<{ job: string; label: string; before: string; after: string; better: boolean | null }> | null;
 }
 export interface DeckReviewRow {

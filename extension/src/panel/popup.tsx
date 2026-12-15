@@ -8,10 +8,15 @@ import { originPattern, unsupportedReason } from "../lib/tabs";
 import { Busy, ErrorBox, Gee, Notice, useAction } from "./ui";
 import { useBoot } from "./boot";
 import { SignIn } from "./views/SignIn";
-import { AccessBanner, canUsePremium } from "./views/Gate";
+import { AccessBanner, canUseAi, canUsePremium, UpdateBanner } from "./views/Gate";
+import { InvestorCard } from "./views/InvestorCard";
 import { YourFiles } from "./views/Files";
 import type { Me } from "../lib/types";
 import "./styles.css";
+import { reportCrashes } from "../lib/telemetry";
+import { trackEvent } from "../lib/api";
+
+reportCrashes("popup");
 
 const params = new URLSearchParams(location.search);
 /** Opened as Gee's own small window (choosing a file there never closes it). */
@@ -28,9 +33,18 @@ async function currentTab(): Promise<chrome.tabs.Tab | null> {
 }
 
 function Popup() {
-  const { boot, load, signOut } = useBoot();
+  const { boot, load, signOut, updateRequired } = useBoot();
   const [tab, setTab] = useState<chrome.tabs.Tab | null>(null);
   useEffect(() => { currentTab().then(setTab); }, []);
+  const ready = boot.kind === "ready";
+  useEffect(() => {
+    if (!ready) return;
+    trackEvent("gee_popup_opened");
+    // the first time a founder opens Gee after installing
+    chrome.storage.local.get("gee.first_open").then((v) => {
+      if (!v["gee.first_open"]) { chrome.storage.local.set({ "gee.first_open": Date.now() }); trackEvent("gee_first_open"); }
+    }).catch(() => undefined);
+  }, [ready]);
 
   const openPanel = () => {
     // inside the click (a user gesture), before any await
@@ -53,8 +67,10 @@ function Popup() {
       {boot.kind === "error" && <main><ErrorBox error={boot.error} onRetry={load} /><button className="link" onClick={signOut}>Sign out</button></main>}
       {boot.kind === "ready" && (
         <>
+          <UpdateBanner me={boot.me} required={updateRequired} />
           {boot.me.entitlement.state !== "active" && <AccessBanner ent={boot.me.entitlement} />}
           <main>
+            <InvestorCard url={tab?.url} canAi={canUseAi(boot.me.entitlement)} />
             <ThisSite tab={tab} />
             <YourFiles compact canUpload={canUsePremium(boot.me.entitlement)}
               pickInWindow={SAFE_PICKER ? undefined : () => {
@@ -93,6 +109,7 @@ async function formFrames(tabId: number, url: string): Promise<string[]> {
 function plan(me: Me): string {
   const e = me.entitlement;
   if (e.state === "active") return `${e.package?.name ?? "Package"}${e.uses ? ` · ${e.uses.remaining} Gee ${e.uses.remaining === 1 ? "use" : "uses"} left` : ""}`;
+  if (e.state === "free" && e.free) return `Free · ${e.free.remaining} Gee ${e.free.remaining === 1 ? "answer" : "answers"} left`;
   return me.user.email ?? "by VenturePrep";
 }
 

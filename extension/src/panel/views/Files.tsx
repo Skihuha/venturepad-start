@@ -1,8 +1,9 @@
 // ── Your files: the deck, model and cap table Gee writes from ───────────────
 // Added here, a file goes to the founder's Founder Vault on VenturePrep (private to
 // them) and Gee reads it at once. The pitch deck is the base; the model and cap table
-// make money and ownership answers exact. Uploading needs a package with Gee: the
-// server decides, this view only shows its answer.
+// make money and ownership answers exact. Uploading is free for signed-in founders;
+// the server decides, this view only shows its answer. An empty Vault gets a
+// first-run card: without files Gee has nothing true to write from.
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import type { Slot, SlotFile, Uploaded, VaultFiles } from "../../lib/types";
@@ -58,8 +59,17 @@ export function YourFiles({ canUpload, pickInWindow, compact }: { canUpload: boo
     } catch (e) { setUpErr(e); } finally { setBusy(null); if (input.current) input.current.value = ""; }
   };
 
+  const empty = !!list && !list.slots.pitch_deck && !list.slots.financial_model && !list.slots.cap_table && list.other_files === 0;
   return (
     <div className="card col" data-gee="files">
+      {empty && (
+        <div className="col" data-gee="first-run">
+          <h3>Start here: add your pitch deck</h3>
+          <p className="small">Gee writes only from your own files, so it never makes up numbers. With your deck added, Gee can draft most application answers. It takes about a minute.</p>
+          <button className="btn primary" disabled={!canUpload || !!busy} onClick={() => choose("pitch_deck")}>Add your pitch deck</button>
+          <p className="muted small">No deck yet? <button className="link" onClick={() => openSite("/project")}>Fill in your Founder Vault on VenturePrep</button> instead.</p>
+        </div>
+      )}
       <div className="spread"><h3>Your files</h3>{list && list.facts_from_documents > 0 && <span className="pill">{list.facts_from_documents} facts from files</span>}</div>
       {!compact && <p className="muted small">Gee writes from these. A pitch deck is enough to start; add the others when you have them.</p>}
       <input ref={input} type="file" accept={ACCEPT} hidden aria-hidden="true" tabIndex={-1} onChange={(e) => upload(e.target.files?.[0])} data-gee="file-input" />
@@ -93,7 +103,7 @@ export function YourFiles({ canUpload, pickInWindow, compact }: { canUpload: boo
           {list.gaps.slice(0, compact ? 1 : 3).map((g) => <p key={g}>{g}</p>)}
         </div>
       )}
-      {!canUpload && <p className="muted small">Adding files from Gee comes with a VenturePrep package that includes Gee. <button className="link" onClick={() => openSite("/credits")}>See packages</button></p>}
+      {!canUpload && <p className="muted small">This account can't add files right now. <button className="link" onClick={() => openSite("/account/settings")}>Account</button></p>}
       <p className="muted small">PDF, PowerPoint, Word, Excel or CSV, up to 20 MB. Files are kept in your Founder Vault, private to you. <button className="link" onClick={() => openSite("/project")}>Open Vault</button></p>
     </div>
   );

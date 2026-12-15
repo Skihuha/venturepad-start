@@ -1,0 +1,55 @@
+# ── Gee quality eval: real funding pages, real model, nightly ────────────────
+# Runs supabase/tests/gee-eval against a throwaway local stack (no production data).
+# Needs the GROQ_API_KEY_EVAL secret and pages in supabase/tests/gee-eval/cases.json;
+# skips itself until both exist. Spend is capped per run (GEE_EVAL_MAX_CALLS).
+name: Gee quality eval
+
+on:
+  schedule:
+    - cron: "17 1 * * *"   # 04:17 Nairobi
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_EVAL }}
+      GEE_REAL_AI: "1"
+      GEE_EVAL_MAX_CALLS: "150"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anything to run?
+        id: ready
+        run: |
+          N=$(python3 -c "import json; print(len(json.load(open('supabase/tests/gee-eval/cases.json'))['cases']))")
+          if [ -z "$GROQ_API_KEY" ] || [ "$N" = "0" ]; then echo "::notice::Gee eval skipped (secret GROQ_API_KEY_EVAL or cases missing)."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: denoland/setup-deno@v2
+        if: steps.ready.outputs.run == 'true'
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.run == 'true'
+        with:
+          node-version: "22"
+      - name: Postgres binaries
+        if: steps.ready.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y postgresql-16 || sudo apt-get install -y postgresql
+      - name: Start the local stack (real model)
+        if: steps.ready.outputs.run == 'true'
+        run: supabase/tests/gee-stack/up.sh
+      - name: Build Gee's page reader
+        if: steps.ready.outputs.run == 'true'
+        working-directory: extension
+        run: npm ci --no-audit --no-fund && npm run build:test
+      - name: Playwright
+        if: steps.ready.outputs.run == 'true'
+        run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Eval
+        if: steps.ready.outputs.run == 'true'
+        run: node supabase/tests/gee-eval/eval.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.ready.outputs.run == 'true'
+        with:
+          name: gee-eval-report
+          path: supabase/tests/gee-eval/out/

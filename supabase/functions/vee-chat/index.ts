@@ -11,9 +11,15 @@
 // - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
+import { contextForPrompt, loadFounderContext } from "../_shared/founder-context.ts";
+import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("vee-chat");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
@@ -26,7 +32,7 @@ const HISTORY_WINDOW = 20;
 const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "groq:openai/gpt-oss-20b"]);
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const SYSTEM_PROMPT = `You are Gee, the AI co-founder inside VenturePrep — a platform that gets African founders investor-ready.
 Be direct, warm and specific. Keep answers under 180 words unless the founder asks for depth. Use short paragraphs or bullets.
@@ -49,7 +55,7 @@ Rules:
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -130,10 +136,17 @@ Deno.serve(async (req) => {
       `${o.title} — ${o.organization} [${o.type}] ${o.deadline ? `deadline ${o.deadline}` : "rolling"}${o.amount_display ? `, ${o.amount_display}` : ""}`).join("; ") || "none listed"}.`,
     `Investors active in the founder's country in the last 12 months: ${activeInvestors.join(", ") || "none on record"}.`,
   ].join("\n");
+  // what every agent knows about this founder: Vault facts with sources, DNA, deck review, practice
+  let founder = "";
+  try {
+    founder = contextForPrompt(await loadFounderContext(admin, user.id), { maxChars: 3500 });
+  } catch (e) {
+    console.warn("vee-chat founder context", (e as Error).message);
+  }
 
   // ── LLM ───────────────────────────────────────────────────────────────────
   const messages = [
-    { role: "system" as const, content: `${SYSTEM_PROMPT}\n\nCONTEXT\n${context}` },
+    { role: "system" as const, content: `${SYSTEM_PROMPT}\n\nCONTEXT\n${context}${founder ? `\n\nWHAT VENTUREPREP KNOWS ABOUT THIS FOUNDER (their own data; use it, never invent beyond it):\n${fence("founder", founder)}\n${UNTRUSTED_GUARD}` : ""}` },
     ...history,
     { role: "user" as const, content: message },
   ];

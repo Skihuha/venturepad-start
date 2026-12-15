@@ -81,8 +81,12 @@ start rest env PGRST_DB_URI="postgres://authenticator:${LOCAL_PW}@127.0.0.1:$PGP
   PGRST_JWT_SECRET="$JWT_SECRET" PGRST_SERVER_PORT=$REST_PORT PGRST_SERVER_HOST=127.0.0.1 PGRST_DB_EXTRA_SEARCH_PATH=public,extensions "$STACK/bin/postgrest"
 start mail node "$HERE/mailsink.mjs" 54325 "$STACK/mail"
 start ai node "$HERE/fake-ai.mjs" $AI_PORT
+# GEE_REAL_AI=1 with GROQ_API_KEY set: the functions call the real model (quality evals,
+# supabase/tests/gee-eval). Otherwise the local stand-in answers.
+if [ "${GEE_REAL_AI:-}" = "1" ] && [ -n "${GROQ_API_KEY:-}" ]; then AI_ENV=(GROQ_API_KEY="$GROQ_API_KEY" AI_DAILY_CALLS="${GEE_EVAL_MAX_CALLS:-150}"); echo "using the real model"
+else AI_ENV=(GROQ_API_KEY=local-test-key GROQ_API_BASE="http://127.0.0.1:$AI_PORT/v1" AI_DAILY_CALLS=100000); fi
 start fn env SUPABASE_URL="$SUPABASE_URL" SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_SERVICE_ROLE_KEY" SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-  GROQ_API_KEY=local-test-key GROQ_API_BASE="http://127.0.0.1:$AI_PORT/v1" SITE_URL="http://127.0.0.1:4173" AI_DAILY_CALLS=100000 GEE_RATE_PER_MINUTE=150 \
+  "${AI_ENV[@]}" SITE_URL="http://127.0.0.1:4173" GEE_RATE_PER_MINUTE=150 \
   node "$HERE/functions.mjs" $FN_PORT "$REPO/supabase/functions"
 start gw node "$HERE/gateway.mjs" $GW_PORT $AUTH_PORT $REST_PORT $FN_PORT
 
@@ -91,4 +95,4 @@ for i in $(seq 1 60); do
      && curl -sf "http://127.0.0.1:$GW_PORT/functions/v1/gee/v1/health" >/dev/null; then echo "stack ready: $STACK/env"; exit 0; fi
   sleep 1
 done
-echo "stack didn't come up; logs in $STACK/log"; tail -5 "$STACK"/log/*.log; exit 1
+echo "stack didn't come up; logs in $STACK/log"; tail -n 5 "$STACK"/log/*.log; exit 1

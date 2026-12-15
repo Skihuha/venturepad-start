@@ -241,3 +241,37 @@ export function compareVersions(before: SlideCard[], after: SlideCard[]): Array<
   }
   return out;
 }
+
+// ── For the Pitch Simulator: what the latest Deck Doctor review says ────────
+/** The investor's brief from a deck review: the verdict, strong slides, and the top changes as concerns to probe. */
+export function deckBriefFromReview(result: unknown): { deck_summary?: string; deck_concerns?: string[] } {
+  const r = (result && typeof result === "object" ? result : {}) as Record<string, any>;
+  const deck = (r.deck ?? {}) as Partial<DeckLevel>;
+  const cards = (Array.isArray(r.cards) ? r.cards : []) as SlideCard[];
+  const strong = cards.filter((c) => c?.verdict === "works" && c.headline).map((c) => c.headline as string).slice(0, 3);
+  const summary = [typeof deck.verdict === "string" ? deck.verdict : "", strong.length ? `Strongest slides: ${strong.join("; ")}.` : "",
+    typeof r.health === "number" ? `Deck health ${r.health}/100.` : ""].filter(Boolean).join(" ").slice(0, 600);
+  const concerns = [
+    ...(Array.isArray(deck.top_changes) ? deck.top_changes : []).map((t) => t?.change).filter((x): x is string => typeof x === "string" && !!x),
+    ...(Array.isArray(deck.consistency) ? deck.consistency : []).map((c) => c?.what ? `Inconsistent: ${c.what}` : "").filter(Boolean),
+  ].slice(0, 3);
+  return { deck_summary: summary || undefined, deck_concerns: concerns.length ? concerns : undefined };
+}
+
+// ── Same deck, new version? ─────────────────────────────────────────────────
+/** "Shamba Deck v3 FINAL (1).pdf" and "shamba-deck-v4.pdf" are the same deck. */
+export function deckKey(name: string | null | undefined): string {
+  return String(name ?? "").toLowerCase()
+    .replace(/\.(pdf|pptx?|key)$/i, "")
+    .replace(/\((\d+|copy)\)/g, " ")
+    .replace(/\b(v|ver|version)\s*\d+(\.\d+)?\b/g, " ")
+    .replace(/\b(final|latest|updated|new|draft|copy|edit(ed)?|rev(ised)?)\b/g, " ")
+    .replace(/\b(20\d\d|19\d\d)([-_.]?\d{1,2}){0,2}\b/g, " ")
+    .replace(/\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+export function sameDeck(a: { title?: string | null; file_name?: string | null }, b: { title?: string | null; file_name?: string | null }): boolean {
+  const ka = [deckKey(a.title), deckKey(a.file_name)].filter((k) => k.length >= 3);
+  const kb = [deckKey(b.title), deckKey(b.file_name)].filter((k) => k.length >= 3);
+  return ka.some((x) => kb.includes(x));
+}

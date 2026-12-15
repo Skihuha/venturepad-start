@@ -8,6 +8,7 @@
 // company, deal, every investor with its role, people at the investors with their
 // title and quote (investor_team), and new-fund news (fund_news).
 // Manners: identifies itself, one request at a time, public pages only, no logins.
+import { injectionSignals } from "../_shared/untrusted.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { parseJson } from "../_shared/deal-core.ts";
@@ -18,6 +19,9 @@ import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, type FeedItem } from "../_shared/investor-edge.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("deal-radar");
 const UA = "VenturePrepDealRadar/1.0 (+https://ventureprepservices.com; startup-funding research)";
 const CHAIN = () => chainFromEnv("DEAL_RADAR_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 // One deadline per run, feeds and articles included (Edge Functions stop at 150 s).
@@ -40,7 +44,7 @@ const FEEDS: { url: string; source: string; africa: boolean }[] = [
   { url: "https://news.crunchbase.com/feed/", source: "news.crunchbase.com", africa: false },
 ];
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { "Content-Type": "application/json" } });
 
 // Some news sites are slow (weetracker.com often takes 15–40 s, and its host sometimes drops a
 // request: Cloudflare 52x). Wait up to 30 s, and try once more after a failure that isn't the
@@ -161,6 +165,15 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
       continue;
     }
     const title = it.title || (html?.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
+    // An article that gives orders to AI tools is held, not read: what it names would go
+    // into investor records every founder sees. Admins find it in deal_radar_seen (outcome "flagged").
+    const orders = injectionSignals(`${title}\n${text}`);
+    if (orders.length) {
+      none++;
+      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "flagged", tried_at: new Date().toISOString(), detail: `held: instructions aimed at AI ("${orders[0].slice(0, 80)}")` });
+      await logError("deal-radar", "article held: instructions aimed at AI", { url: it.link, signal: orders[0] });
+      continue;
+    }
     let raw: unknown;
     try {
       const p = dealPrompt(title, text);

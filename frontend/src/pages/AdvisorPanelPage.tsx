@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SharedReports } from "@/components/advisor/SharedReports";
 import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
 import { AdvisorSetupChecklist } from "@/components/onboarding/AdvisorSetupChecklist";
 import { Progress } from "@/components/ui/progress";
@@ -836,6 +837,7 @@ export default function AdvisorPanelPage() {
             <TabsTrigger value="dashboard" className="text-xs px-5 font-bold">Panel Dashboard</TabsTrigger>
             <TabsTrigger value="profile" className="text-xs px-5 font-bold">Optimize Profile</TabsTrigger>
             <TabsTrigger value="insights" className="text-xs px-5 font-bold">Insights & Articles</TabsTrigger>
+            <TabsTrigger value="shared" className="text-xs px-5 font-bold">Shared with you</TabsTrigger>
           </TabsList>
         </div>
 
@@ -1038,6 +1040,9 @@ export default function AdvisorPanelPage() {
 
         <TabsContent value="insights" className="mt-0">
           <InsightsEditor />
+        </TabsContent>
+        <TabsContent value="shared" className="mt-0">
+          <SharedReports />
         </TabsContent>
       </Tabs>
     </div>

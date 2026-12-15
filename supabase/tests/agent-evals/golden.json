@@ -1,0 +1,182 @@
+{
+  "_note": "Synthetic test companies, written for this eval. stand_in is what the stand-in model replies in CI; the nightly run asks the real model instead.",
+  "thresholds": { "deck_gap_recall": 0.8, "deck_issue_recall": 0.6, "dna_verdict": 0.66, "dna_checklist": 0.7, "dna_stability": 0.66, "investor_precision": 0.8, "deal_trap_recall": 0.75 },
+  "deck": [
+    {
+      "id": "seed-no-traction-no-competition",
+      "stage": "seed",
+      "company": "Mazao Link: a marketplace connecting smallholder farmers in Kenya to hotel buyers",
+      "slides": [
+        { "n": 1, "text": "Mazao Link. Fresh produce from farm to hotel kitchen in 24 hours." },
+        { "n": 2, "text": "Hotels in Nairobi lose 30% of fresh produce to spoilage because brokers add 3 days between farm and kitchen." },
+        { "n": 3, "text": "Our app lets hotel chefs order directly from 400 verified farmers; we handle cold-chain pickup and delivery." },
+        { "n": 4, "text": "Market: hotels and restaurants in Kenya spend USD 1.2B a year on fresh produce." },
+        { "n": 5, "text": "We take a 12% commission on every order, paid by the hotel." },
+        { "n": 6, "text": "Go-to-market: chef associations and a sales rep per Nairobi district." },
+        { "n": 7, "text": "Team: Wanjiku (ex-hotel procurement, 8 years), Otieno (built logistics at a delivery startup)." },
+        { "n": 8, "text": "We are raising USD 600k to expand to Mombasa and hire 4 sales reps." }
+      ],
+      "known_missing": ["traction", "competition"],
+      "known_issues": ["traction|customers|revenue|orders", "competition|competitor|alternatives"],
+      "stand_in": {
+        "slides": { "slides": [
+          { "n": 1, "jobs": ["cover"], "verdict": "works", "doing": "Says what they do" },
+          { "n": 2, "jobs": ["problem"], "verdict": "works", "doing": "Clear spoilage problem" },
+          { "n": 3, "jobs": ["solution"], "verdict": "fix", "doing": "Explains the app", "pushbacks": [{ "question": "How many hotels order today?", "why": "No traction shown anywhere in the deck." }] },
+          { "n": 4, "jobs": ["market"], "verdict": "fix", "doing": "Top-down market size", "pushbacks": [{ "question": "How many hotels can you reach bottom-up?", "why": "Top-down only." }] },
+          { "n": 5, "jobs": ["business_model"], "verdict": "works", "doing": "Commission model" },
+          { "n": 6, "jobs": ["gtm"], "verdict": "works", "doing": "Channels" },
+          { "n": 7, "jobs": ["team"], "verdict": "works", "doing": "Relevant founders" },
+          { "n": 8, "jobs": ["ask"], "verdict": "fix", "doing": "Amount and use", "pushbacks": [{ "question": "What milestones does USD 600k reach?", "why": "Use of funds lacks milestones." }] }
+        ] },
+        "deck": { "verdict": "A clear problem and team, but no proof hotels buy, and nothing on who else serves them.", "top_changes": [
+          { "slide": null, "change": "Add a traction slide: hotels ordering, repeat orders and monthly GMV", "why": "Seed investors expect proof of demand." },
+          { "slide": null, "change": "Add a competition slide against brokers and other marketplaces", "why": "Investors will ask why you win." }
+        ] }
+      }
+    },
+    {
+      "id": "pre-seed-no-team-no-ask",
+      "stage": "pre_seed",
+      "company": "Somo Pay: school fee instalments for parents in Nigeria",
+      "slides": [
+        { "n": 1, "text": "Somo Pay — pay school fees in weekly instalments." },
+        { "n": 2, "text": "60% of Lagos parents pay school fees late; schools lose 2 months of cash each term." },
+        { "n": 3, "text": "Parents pay weekly by bank transfer; we pay the school upfront at the start of term." },
+        { "n": 4, "text": "There are 18,000 private schools in Lagos State." }
+      ],
+      "known_missing": ["team", "ask"],
+      "known_issues": ["team|founder", "ask|raising|raise|use of funds"],
+      "stand_in": {
+        "slides": { "slides": [
+          { "n": 1, "jobs": ["cover"], "verdict": "works", "doing": "One-liner" },
+          { "n": 2, "jobs": ["problem"], "verdict": "works", "doing": "Late fees" },
+          { "n": 3, "jobs": ["solution"], "verdict": "fix", "doing": "Instalments", "pushbacks": [{ "question": "How do you cover parents who stop paying?", "why": "Credit risk is the business." }] },
+          { "n": 4, "jobs": ["market"], "verdict": "fix", "doing": "School count" }
+        ] },
+        "deck": { "verdict": "A sharp problem, but investors can't see who is building it or what you are asking for.", "top_changes": [
+          { "slide": null, "change": "Add a team slide showing why your founders can run a lending business", "why": "Pre-seed is a bet on the founders." },
+          { "slide": null, "change": "Add the ask: how much you are raising and the use of funds by milestone", "why": "Without it there is nothing to say yes to." }
+        ] }
+      }
+    }
+  ],
+  "dna": [
+    {
+      "id": "traction-ready",
+      "stage": "traction",
+      "texts": {
+        "what": "We sell solar-powered cold rooms on a pay-as-you-go plan to fish traders on Lake Victoria.",
+        "paid": "Mama Akinyi in Kisumu paid KES 4,500 last Tuesday, her 14th weekly payment; we have 62 paying traders.",
+        "money": "Raising USD 300k from angels to build 40 more cold rooms and hire two field agents.",
+        "team": "I ran operations at a solar company for 6 years; my co-founder is a refrigeration engineer.",
+        "kill": "If traders' fish prices fall and they stop paying weekly, our cash runs out in 5 months."
+      },
+      "expect": { "ready": true, "yes": ["revenue", "customers", "team"], "no": [] },
+      "stand_in": {
+        "headline": "Paying customers and a clear ask",
+        "checklist": {
+          "revenue": { "status": "yes", "quote": "62 paying traders" },
+          "customers": { "status": "yes", "quote": "her 14th weekly payment" },
+          "unit": { "status": "partly", "quote": "KES 4,500 last Tuesday" },
+          "team": { "status": "yes", "quote": "my co-founder is a refrigeration engineer" },
+          "raise": { "status": "yes", "quote": "Raising USD 300k from angels" }
+        },
+        "raise": { "ready": true, "money": "angels", "why": "62 traders paying weekly is the proof angels look for.", "before": "Show repayment rates by month." }
+      }
+    },
+    {
+      "id": "idea-not-ready",
+      "stage": "idea",
+      "texts": {
+        "what": "An app for everything small businesses need.",
+        "paid": "Nobody yet, but many people said they like it.",
+        "money": "We want to raise USD 2 million to build the app.",
+        "team": "Just me for now, I will hire developers when we raise.",
+        "kill": "Competition maybe."
+      },
+      "expect": { "ready": false, "yes": [], "no": ["customer", "team", "first_money"] },
+      "stand_in": {
+        "headline": "Start with one customer, not two million dollars",
+        "checklist": {
+          "problem": { "status": "no", "quote": "" },
+          "customer": { "status": "no", "quote": "" },
+          "alternative": { "status": "no", "quote": "" },
+          "team": { "status": "no", "quote": "" },
+          "first_money": { "status": "partly", "quote": "made-up words that the founder never wrote" }
+        },
+        "raise": { "ready": false, "money": "grants", "why": "There is no customer or problem yet to show anyone.", "before": "Talk to 20 small business owners about one problem." }
+      }
+    },
+    {
+      "id": "mvp-early-users",
+      "stage": "mvp",
+      "texts": {
+        "what": "A WhatsApp bot that books matatu parcel deliveries between Nairobi and Nakuru.",
+        "paid": "No one pays yet; 140 shops sent 900 parcels through the free pilot in October.",
+        "money": "Raising USD 50k from an accelerator to add payments and two routes.",
+        "team": "Two of us: I built the bot, my co-founder ran a courier desk for 4 years.",
+        "kill": "If matatu saccos start their own booking, shops won't need us."
+      },
+      "expect": { "ready": true, "yes": ["users", "team"], "no": [] },
+      "stand_in": {
+        "headline": "Real usage, now prove they'll pay",
+        "checklist": {
+          "users": { "status": "yes", "quote": "140 shops sent 900 parcels" },
+          "retention": { "status": "no", "quote": "" },
+          "feedback": { "status": "no", "quote": "" },
+          "team": { "status": "yes", "quote": "my co-founder ran a courier desk for 4 years" },
+          "next_money": { "status": "yes", "quote": "Raising USD 50k from an accelerator" }
+        },
+        "raise": { "ready": true, "money": "accelerator", "why": "900 parcels in a free pilot is enough for an accelerator.", "before": "Charge 10 shops to test willingness to pay." }
+      }
+    }
+  ],
+  "investors": [
+    {
+      "id": "fintech-kenya-seed",
+      "criteria": { "sector": "Fintech", "stage": "seed", "country": "KE", "raise_usd": 500000, "kinds": [], "count": 5 },
+      "candidates": [
+        { "id": "backed-ke-fintech", "name": "Backed KE Fintech", "port_sector": 4, "port_country": 3, "port_africa": 6, "sector_examples": ["Pesa", "Lipa"], "country_examples": ["Pesa"], "last_deal": "2026-08-01", "deals_stage": 3, "ticket_min_usd": 250000, "ticket_max_usd": 1500000 },
+        { "id": "backed-ng-fintech", "name": "Backed NG Fintech", "port_sector": 3, "port_africa": 5, "sector_examples": ["Naira"], "countries_focus": ["AFRICA"], "last_deal": "2026-05-01", "deals_stage": 2 },
+        { "id": "claims-only", "name": "Claims Only Fund", "sectors_focus": ["Fintech"], "countries_focus": ["AFRICA"] },
+        { "id": "wrong-sector", "name": "Health Only", "sectors_focus": ["Healthtech"], "countries_focus": ["KE"], "port_total": 9 },
+        { "id": "giant-cheques", "name": "Growth Giant", "sectors_focus": ["Fintech"], "countries_focus": ["KE"], "ticket_min_usd": 20000000, "ticket_max_usd": 80000000 }
+      ],
+      "expect_top": ["backed-ke-fintech", "backed-ng-fintech"],
+      "never": ["wrong-sector"]
+    },
+    {
+      "id": "agritech-nigeria-preseed",
+      "criteria": { "sector": "Agriculture / Food", "stage": "pre_seed", "country": "NG", "raise_usd": 150000, "kinds": [], "count": 5 },
+      "candidates": [
+        { "id": "agri-ng", "name": "Agri NG Angels", "investor_type": "angel_network", "port_sector": 3, "port_country": 2, "port_africa": 3, "sector_examples": ["Farmz"], "country_examples": ["Farmz"], "last_deal": "2026-09-01", "deals_stage": 2 },
+        { "id": "agri-africa", "name": "Agri Africa Fund", "port_sector": 2, "port_africa": 4, "sector_examples": ["Shamba"], "countries_focus": ["AFRICA"], "last_deal": "2026-02-01", "deals_stage": 1 },
+        { "id": "us-only", "name": "US Seed", "sectors_focus": ["agriculture"], "countries_focus": ["US"] }
+      ],
+      "expect_top": ["agri-ng", "agri-africa"],
+      "never": ["us-only"]
+    }
+  ],
+  "deal": [
+    {
+      "id": "full-ratchet-participating",
+      "text": "TERM SHEET. Series Seed Preferred. Investment: USD 1,000,000 at a pre-money valuation of USD 4,000,000. Liquidation preference: 2x, participating, uncapped. Anti-dilution: full ratchet. Board: 2 investor directors, 1 founder director. Option pool of 15% created pre-money. No-shop: 60 days.",
+      "expect": { "terms": { "liq_pref_multiple": 2, "participating": true, "anti_dilution": "full_ratchet", "pre_money": 4000000, "option_pool_pct": 15 }, "unusual": ["liq_pref", "anti_dilution", "board"] },
+      "stand_in": { "terms": { "instrument": "equity", "amount": "USD 1,000,000", "pre_money": "4M", "liq_pref_multiple": 2, "participating": true, "anti_dilution": "full ratchet", "option_pool_pct": 0.15, "pool_pre_money": true, "board_investor": 2, "board_founder": 1, "no_shop_days": 60 },
+        "clauses": [
+          { "topic": "liq_pref", "quote": "Liquidation preference: 2x, participating, uncapped", "plain": "Investors get twice their money back, then share the rest.", "why": "Above the 1x non-participating norm.", "unusual": true },
+          { "topic": "anti_dilution", "quote": "Anti-dilution: full ratchet", "plain": "A lower future price resets their price fully.", "why": "Broad weighted average is standard.", "unusual": true },
+          { "topic": "board", "quote": "2 investor directors, 1 founder director", "plain": "Investors control the board.", "why": "Founders usually keep control at seed.", "unusual": true }
+        ], "summary": "A priced seed round with investor-friendly terms.", "missing": [] }
+    },
+    {
+      "id": "safe-mfn",
+      "text": "SAFE (Simple Agreement for Future Equity). Purchase amount: USD 150,000. Post-money valuation cap: USD 3,000,000. Discount: 20%. Most favoured nation: yes. Pro rata rights: yes.",
+      "expect": { "terms": { "instrument": "safe", "valuation_cap": 3000000, "discount_pct": 20, "cap_type": "post", "mfn": true }, "unusual": [] },
+      "stand_in": { "terms": { "instrument": "SAFE", "amount": 150000, "valuation_cap": "3,000,000", "cap_type": "post-money", "discount_pct": 20, "mfn": true, "pro_rata": true },
+        "clauses": [ { "topic": "cap_type", "quote": "Post-money valuation cap: USD 3,000,000", "plain": "Your dilution is fixed at conversion.", "why": "Standard for SAFEs.", "unusual": false } ],
+        "summary": "A standard post-money SAFE with a cap and discount.", "missing": [] }
+    }
+  ]
+}

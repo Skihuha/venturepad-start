@@ -108,6 +108,10 @@ export const G_DASHBOARD = {
   firstGreeting: "Welcome. Before we look for investors, let's understand where your fundraising preparation stands.",
   returning: "Here's your next step, based on what you've done so far.",
   allDone: "You've done every step. Keep your materials current as things change.",
+  /** "Gee checked for you": what the background checks found (gee-checks). */
+  checksTitle: "Gee checked for you",
+  checksHow: "Every week Gee runs your last Investor Match search again, and each day it looks for new funding calls that fit your Founder DNA and for numbers in your Vault your deck doesn't show yet. Gee tells you here; you decide what to do.",
+  checksNone: "Nothing new this week. Gee will look again.",
 };
 
 /** Opening line for each tool, shown once at the top (dismissable). */

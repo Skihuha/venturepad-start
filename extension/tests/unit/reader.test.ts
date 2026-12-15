@@ -40,7 +40,7 @@ describe("reading a page", () => {
     const same = document.getElementById("same") as HTMLIFrameElement;
     same.contentDocument!.body.innerHTML = `<label for="x">Why you?</label><textarea id="x"></textarea>`;
     const s = snapshot(document);
-    expect(s.iframes).toContainEqual({ origin: "https://forms.example.org", readable: false });
+    expect(s.iframes).toContainEqual({ origin: "https://forms.example.org", readable: false, src: "https://forms.example.org/f/1" });
     expect(s.iframes.some((i) => /youtube/.test(i.origin))).toBe(false); // a video is never the form
     expect(s.fields.map((f) => f.label)).toContain("Why you?");
   });

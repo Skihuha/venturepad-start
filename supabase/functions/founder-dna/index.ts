@@ -11,29 +11,33 @@
 //            First report free, then 5 credits. If the AI is down the founder still gets
 //            their type and an honest "receipts unavailable" note, and is not charged.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { aiChat } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import { rankCalls, type Call } from "../_shared/digest-core.ts";
 import { nairobiDay } from "../_shared/tz.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
   applyNudges, checklistScore, cleanAi, dialsFrom, DNA_SYSTEM, followupPrompt, junkReason, localSpecificity, MONEY, QUESTIONS, questionsFor,
   readiness, reportPrompt, STAGES, typeById, typeFor, type CheckResult, type DnaAi, type RaiseVerdict, type Stage, type Tone,
 } from "../_shared/dna-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("founder-dna");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
 const RETAKE_COST = 5;
 const FOLLOWUPS_PER_HOUR = 20;
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

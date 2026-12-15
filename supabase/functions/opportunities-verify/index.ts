@@ -11,6 +11,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("opportunities-verify");
 const INCONCLUSIVE = new Set([401, 403, 405, 429, 503]);
 
 async function checkLink(url: string): Promise<{ status: number | null; ok: boolean | null }> {

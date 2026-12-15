@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target, CalendarPlus } from "@/components/icons";
+import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target, CalendarPlus, PenLine } from "@/components/icons";
 import { deadlineIcs, downloadIcs } from "@/lib/ics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
@@ -164,6 +164,11 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             <Flag className="h-3.5 w-3.5" />
           </Button>
         </div>
+        {o.application_url && o.apply_via !== "email" && o.feed_group !== "upcoming" && (
+          <Link to="/gee/helper" className="inline-flex items-center gap-1.5 text-sm underline underline-offset-2 min-h-10" data-testid="opp-apply-gee">
+            <PenLine className="h-3.5 w-3.5" /> Draft the answers with Gee
+          </Link>
+        )}
         <p className="text-xs text-muted-foreground flex items-center gap-1">
           <ShieldCheck className="h-3 w-3 shrink-0" />
           {viaList ? "Listed by" : "Official page"}: <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(o.source_url)}</a>

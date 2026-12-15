@@ -10,6 +10,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("graph-snapshot");
 type Src = {
   investors: [string, string, string, boolean, boolean][]; // id, name, slug, isPerson, curated
   companies: [string, string, string][];                   // id, name, slug
@@ -152,10 +154,10 @@ Deno.serve(async (req) => {
   const t0 = Date.now();
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: src, error } = await admin.rpc("graph_snapshot_source");
-  if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+  if (error) return new Response(JSON.stringify({ error: error.message, code: "server_error" }), { status: 500 });
   const snap = build(src as Src);
   const { error: insErr } = await admin.from("graph_snapshots").insert({ node_count: snap.n, edge_count: snap.ek.length, data: snap });
-  if (insErr) return new Response(JSON.stringify({ error: insErr.message }), { status: 500 });
+  if (insErr) return new Response(JSON.stringify({ error: insErr.message, code: "server_error" }), { status: 500 });
   // keep the last 3 snapshots
   const { data: keep } = await admin.from("graph_snapshots").select("id").order("created_at", { ascending: false }).limit(3);
   const ids = (keep ?? []).map((r) => r.id);

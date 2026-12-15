@@ -13,7 +13,11 @@
 //   history    {session_id} → transcript + state (to resume a meeting).
 //   memory     {} → focus areas from the founder's last meetings (lobby).
 //   transcribe multipart {file} → speech to text (Groq Whisper).
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
+import { loadFounderContext } from "../_shared/founder-context.ts";
+import { deckBriefFromReview } from "../_shared/deck-core.ts";
 import { AiError } from "../_shared/ai.ts";
 import {
   type Brief, type Persona, type SimState, type Stage, type Difficulty, type TranscriptLine, type FounderTurnNote,
@@ -21,20 +25,23 @@ import {
 } from "../_shared/sim-engine.ts";
 import { characterName, fundDescriptor, scrubNames } from "../_shared/persona-character.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("sim-room");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const SIM_COST = 6;
 const STAGES: Stage[] = ["pre_seed", "seed", "series_a", "series_b"];
 const DIFFS: Difficulty[] = ["easy", "medium", "hard", "brutal"];
 const MAX_ANSWER = 4000;
 const TURN_LIMIT_PER_HOUR = 120;
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -102,7 +109,28 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     hardest_objection: f.hardest_objection || undefined,
     financials: fin || undefined,
   };
-  const { data: deck } = await admin.from("deck_analyses").select("analysis_data").eq("founder_id", f.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  // Gaps in the profile are filled from the shared founder context (Vault facts, Gee's
+  // ledger, Founder DNA), so the investor knows what every other agent knows.
+  const shared = await loadFounderContext(admin, f.user_id).catch(() => null);
+  if (shared) {
+    const fact = (k: string) => shared.facts.find((x) => x.key === k && !x.outdated && !shared.conflicts.some((c) => c.label === x.label))?.value?.slice(0, 300);
+    brief.company ??= fact("company_name");
+    brief.traction ??= fact("traction") ?? fact("customers_count");
+    brief.revenue ??= fact("revenue_monthly") ?? fact("revenue_annual");
+    brief.business_model ??= fact("business_model");
+    brief.customer ??= fact("target_customer") ?? fact("target_market");
+    brief.raise ??= fact("funding_ask_usd");
+    if (!brief.dna && shared.dna) brief.dna = [shared.dna.archetype, shared.dna.verdict, shared.dna.blind_spots.length ? `blind spots: ${shared.dna.blind_spots.join("; ")}` : ""].filter(Boolean).join("; ").slice(0, 500) || undefined;
+  }
+  // The latest Deck Doctor review (deck_reviews). deck_analyses is the retired Python
+  // API's table, read only for founders who have no Deck Doctor review yet.
+  const { data: review } = await admin.from("deck_reviews").select("result").eq("user_id", f.user_id).eq("status", "done")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const fromReview = review?.result ? deckBriefFromReview(review.result) : {};
+  const { data: deck } = fromReview.deck_summary || fromReview.deck_concerns ? { data: null }
+    : await admin.from("deck_analyses").select("analysis_data").eq("founder_id", f.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  brief.deck_summary = fromReview.deck_summary;
+  brief.deck_concerns = fromReview.deck_concerns;
   const ds = deck?.analysis_data?.deck_summary;
   if (ds) {
     const s = (v: unknown) => (typeof v === "string" ? v : Array.isArray(v) ? v.join("; ") : "");
@@ -175,6 +203,9 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
   const mode = b.mode === "real" ? "real" : "coach";
   const briefMode = b.brief_mode === "cold" ? "cold" : "read";
   if (!b.persona_id) throw new HttpError(400, "Choose an investor first");
+  if (!(await allow(admin, { key: `hour:sim-start:${userId}`, limit: 10, windowS: 3600 }, daily("sim-start", userId, 30)))) {
+    throw new HttpError(429, "You've started a lot of meetings today. Take a break and come back later.", "rate_limited");
+  }
 
   const f = await founderRow(admin, userId);
   const personas = [await loadPersona(admin, String(b.persona_id))];
@@ -225,6 +256,9 @@ async function turn(admin: SupabaseClient, userId: string, b: any) {
   const content = typeof b.content === "string" ? b.content.trim().slice(0, MAX_ANSWER) : "";
   const timedOut = !!b.timed_out;
   if (!content && !timedOut) throw new HttpError(400, "Type an answer first");
+  if (!(await allow(admin, { key: `min:sim-turn:${userId}`, limit: 20, windowS: 60 }, daily("sim-turn", userId, 600)))) {
+    throw new HttpError(429, "Slow down a little: wait a minute before your next answer.", "rate_limited");
+  }
   const { s, state } = await loadSession(admin, userId, b.session_id);
   if (s.status !== "active" || state.phase === "done") throw new HttpError(409, "This meeting has ended", "ended");
 

@@ -22,6 +22,8 @@ import { timingSafeEqual } from "node:crypto";
 import { duplicateCalls, fetchTable, fundingTitle, type ListedCall, SME_FUNDING_PAGE, smeFunding, type SmeFunding } from "../_shared/sme-centre.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("opportunities-feeds");
 // WordPress feeds show 10 posts per page, so read a few pages of each, plus the
 // sites' entrepreneurship categories (most relevant, so read deeper).
 const SITES = [
@@ -409,7 +411,7 @@ Deno.serve(async (req) => {
       console.log("opportunities-feeds sme", JSON.stringify({ ...out, published: out.published.length, review: out.review.length, republished: out.republished.length }));
       return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
     } catch (e) {
-      return new Response(JSON.stringify({ error: (e as Error).message }), { status: 502, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: (e as Error).message, code: "upstream_error" }), { status: 502, headers: { "Content-Type": "application/json" } });
     }
   }
   const today = nairobiDay();

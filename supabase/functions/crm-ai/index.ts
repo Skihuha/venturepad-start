@@ -12,18 +12,23 @@
 // Every prompt gets only the founder's own profile; the model is told to leave a
 // [placeholder] rather than invent a number, customer or result.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
+import { loadFounderContext } from "../_shared/founder-context.ts";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import { peopleFrom } from "../_shared/site-people.ts";
 
+import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("crm-ai");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
 const CHAIN = () => chainFromEnv("CRM_AI_CHAIN", ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"]);
@@ -47,10 +52,16 @@ async function limit(admin: SupabaseClient, uid: string, kind: string) {
 }
 
 async function founder(admin: SupabaseClient, uid: string): Promise<Row> {
-  const { data } = await admin.from("founder_profiles")
-    .select("id, full_name, startup_name, sector, stage, country, traction_summary, target_raise_usd, funding_target, business_model, monthly_revenue_range")
-    .eq("user_id", uid).maybeSingle();
-  return data ?? {};
+  const [{ data }, shared] = await Promise.all([
+    admin.from("founder_profiles")
+      .select("id, full_name, startup_name, sector, stage, country, traction_summary, target_raise_usd, funding_target, business_model, monthly_revenue_range")
+      .eq("user_id", uid).maybeSingle(),
+    loadFounderContext(admin, uid).catch(() => null),
+  ]);
+  // Vault facts (Gee's ledger included) the profile doesn't hold, so outreach uses the same numbers as every agent
+  const vault = shared?.facts.filter((x) => !x.outdated && !["company_name", "founder_name", "sector", "stage", "country", "sub_vertical"].includes(x.key)
+    && !shared.conflicts.some((c) => c.label === x.label)).slice(0, 10).map((x) => `${x.label}: ${x.value.slice(0, 200)}`) ?? [];
+  return { ...(data ?? {}), _vault: vault };
 }
 
 function founderFacts(f: Row): string {
@@ -60,7 +71,9 @@ function founderFacts(f: Row): string {
     ["Raising", f.target_raise_usd ? `US$${Number(f.target_raise_usd).toLocaleString("en-US")}` : f.funding_target],
     ["Traction (founder's words)", f.traction_summary],
   ].filter(([, v]) => v);
-  return lines.length ? lines.map(([k, v]) => `${k}: ${v}`).join("\n") : "(The founder hasn't filled in a profile yet.)";
+  const vault: string[] = Array.isArray(f._vault) ? f._vault : [];
+  if (!lines.length && !vault.length) return "(The founder hasn't filled in a profile yet.)";
+  return [...lines.map(([k, v]) => `${k}: ${v}`), ...(vault.length ? ["From the founder's Vault:", ...vault] : [])].join("\n");
 }
 
 /** A tracker entry owned by the user: the founder-profile table first, then the per-user one. */
@@ -316,7 +329,7 @@ async function verify(admin: SupabaseClient, uid: string, b: Row) {
   return { id: row.id, verificationStatus: status };
 }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

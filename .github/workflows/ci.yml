@@ -109,6 +109,8 @@ jobs:
           deno-version: v2.x
       - name: Unit tests
         run: deno test --allow-all --no-check --node-modules-dir=none _shared/
+      - name: Agent evals (stand-in model)
+        run: deno test --allow-all --no-check --node-modules-dir=none ../tests/agent-evals/
       - name: Type check every function
         run: for f in */index.ts; do echo "check $f"; deno check --node-modules-dir=none "$f"; done
 
@@ -132,7 +134,7 @@ jobs:
       - name: Unit tests
         run: npx vitest run
       - name: Production build and package
-        run: npm run package
+        run: npm run package && npm run package:store && npm run package:edge
 
   # Keys, tokens and passwords must never be committed.
   secrets:

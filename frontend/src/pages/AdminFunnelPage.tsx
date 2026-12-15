@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import AgentUsageCard from "@/components/admin/AgentUsageCard";
 
 const STEPS: { event: string; label: string }[] = [
   { event: "home_visit", label: "Visited the homepage" },
@@ -22,6 +23,14 @@ const STEPS: { event: string; label: string }[] = [
   { event: "paywall_seen", label: "Saw a price" },
   { event: "checkout_started", label: "Started paying" },
   { event: "paid", label: "Paid" },
+];
+// Gee (the browser extension and the web application helper): recorded by the gee API
+const GEE_STEPS: { event: string; label: string }[] = [
+  { event: "gee_signed_in", label: "Signed in to Gee" },
+  { event: "gee_analysed", label: "Read an opportunity with Gee" },
+  { event: "gee_drafted", label: "Got a drafted answer" },
+  { event: "gee_inserted", label: "Inserted an answer" },
+  { event: "gee_submitted", label: "Marked an application submitted" },
 ];
 const PERIODS = [7, 30, 90];
 
@@ -59,7 +68,6 @@ export default function AdminFunnelPage() {
   });
 
   const byEvent = new Map((funnel.data ?? []).map((r) => [r.event, r]));
-  const top = Math.max(1, ...STEPS.map((s) => Number(byEvent.get(s.event)?.people ?? 0)));
   const perTool = new Map<string, { yes: number; no: number }>();
   for (const f of feedback.data ?? []) {
     const t = perTool.get(f.tool) ?? { yes: 0, no: 0 };
@@ -98,23 +106,16 @@ export default function AdminFunnelPage() {
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? (
           <p className="text-sm text-destructive">Couldn't load the funnel: {(funnel.error as Error).message}</p>
         ) : (
-          <ol className="space-y-2.5">
-            {STEPS.map((s, i) => {
-              const n = Number(byEvent.get(s.event)?.people ?? 0);
-              const prev = i > 0 ? Number(byEvent.get(STEPS[i - 1].event)?.people ?? 0) : 0;
-              return (
-                <li key={s.event}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span>{s.label}</span>
-                    <span className="tabular-nums font-bold">{n}{i > 0 && prev > 0 ? <span className="font-normal text-muted-foreground text-xs"> · {Math.round((n / prev) * 100)}% of previous</span> : null}</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-border mt-1"><div className="h-full rounded-full bg-accent" style={{ width: `${(n / top) * 100}%` }} /></div>
-                </li>
-              );
-            })}
-          </ol>
+          <Steps steps={STEPS} byEvent={byEvent} />
         )}
       </Card>
+
+      <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee">
+        <h2 className="font-bold">Gee</h2>
+        {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
+      </Card>
+
+      <AgentUsageCard days={days} />
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-feedback">
         <h2 className="font-bold">Was this useful? (last 200 answers)</h2>
@@ -160,5 +161,26 @@ export default function AdminFunnelPage() {
         </ul>
       </Card>
     </div>
+  );
+}
+
+function Steps({ steps, byEvent }: { steps: { event: string; label: string }[]; byEvent: Map<string, Row> }) {
+  const top = Math.max(1, ...steps.map((s) => Number(byEvent.get(s.event)?.people ?? 0)));
+  return (
+    <ol className="space-y-2.5">
+      {steps.map((s, i) => {
+        const n = Number(byEvent.get(s.event)?.people ?? 0);
+        const prev = i > 0 ? Number(byEvent.get(steps[i - 1].event)?.people ?? 0) : 0;
+        return (
+          <li key={s.event}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span>{s.label}</span>
+              <span className="tabular-nums font-bold">{n}{i > 0 && prev > 0 ? <span className="font-normal text-muted-foreground text-xs"> · {Math.round((n / prev) * 100)}% of previous</span> : null}</span>
+            </div>
+            <div className="h-2 rounded-full bg-border mt-1"><div className="h-full rounded-full bg-accent" style={{ width: `${(n / top) * 100}%` }} /></div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

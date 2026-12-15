@@ -116,3 +116,28 @@ export function cleanText(s: unknown, max: number): string {
   // deno-lint-ignore no-control-regex
   return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{3,}/g, "\n\n").slice(0, max).trim();
 }
+
+// ── Form language ───────────────────────────────────────────────────────────
+// Many African funders publish forms in French, Portuguese, Swahili or Arabic.
+// A light word check on the question and help text; English when unsure.
+export type FormLanguage = "en" | "fr" | "pt" | "sw" | "ar";
+export const LANGUAGE_NAMES: Record<FormLanguage, string> = { en: "English", fr: "French", pt: "Portuguese", sw: "Swahili", ar: "Arabic" };
+const WORDS: Array<[Exclude<FormLanguage, "en" | "ar">, RegExp]> = [
+  ["fr", /\b(votre|vos|quel(le)?s?|pourquoi|comment|entreprise|projet|décrivez|êtes|avez|chiffre d'affaires|les|des|est|une)\b/giu],
+  ["pt", /\b(sua|seu|você|vocês|qual|quais|por que|empresa|descreva|projeto|negócio|são|uma|não)\b/giu],
+  ["sw", /\b(yako|wako|nini|kwa nini|kampuni|biashara|eleza|mradi|je|na|ya|wa|kwa)\b/giu],
+];
+const EN = /\b(your|what|why|how|describe|company|business|the|and|of|is|are)\b/giu;
+export function detectFormLanguage(text: string): FormLanguage {
+  const t = (text ?? "").toLowerCase();
+  if (!t.trim()) return "en";
+  const arabic = (t.match(/[؀-ۿ]/g) ?? []).length;
+  if (arabic > 5 && arabic > t.replace(/\s/g, "").length / 3) return "ar";
+  const en = (t.match(EN) ?? []).length;
+  let best: FormLanguage = "en", score = en;
+  for (const [lang, re] of WORDS) {
+    const n = (t.match(re) ?? []).length;
+    if (n > score + 1 || (n >= 2 && n > score)) { best = lang; score = n; }
+  }
+  return best;
+}

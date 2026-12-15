@@ -50,3 +50,15 @@ Deno.test("fitToLimit keeps whole sentences, never cuts a word or number", () =>
 Deno.test("questionKey ignores limits and punctuation, so the same question matches", () => {
   assertEquals(questionKey("Describe your product (max 500 characters)"), questionKey("Describe your product?"));
 });
+
+Deno.test("form language: French, Portuguese, Swahili and Arabic forms are recognised; English by default", async () => {
+  const { detectFormLanguage } = await import("./text.ts");
+  assertEquals(detectFormLanguage("Décrivez votre entreprise et le problème que vous résolvez."), "fr");
+  assertEquals(detectFormLanguage("Quel est votre chiffre d'affaires annuel ?"), "fr");
+  assertEquals(detectFormLanguage("Descreva a sua empresa e o problema que resolve."), "pt");
+  assertEquals(detectFormLanguage("Eleza biashara yako na kwa nini ni muhimu kwa jamii."), "sw");
+  assertEquals(detectFormLanguage("صف شركتك والمشكلة التي تحلها"), "ar");
+  assertEquals(detectFormLanguage("Describe your company and the problem you solve."), "en");
+  assertEquals(detectFormLanguage("Company name"), "en");
+  assertEquals(detectFormLanguage(""), "en");
+});

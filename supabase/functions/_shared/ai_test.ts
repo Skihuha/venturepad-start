@@ -93,3 +93,12 @@ Deno.test("the whole app's daily AI allowance used up → refused before calling
     }
   });
 });
+
+Deno.test("a backup provider is appended to every chain only when configured", async () => {
+  const { withBackup, DEFAULT_BACKUP } = await import("./ai.ts");
+  const chain = ["groq:openai/gpt-oss-120b"];
+  assertEquals(withBackup(chain, { backup: null, anthropicKey: null }), chain);
+  assertEquals(withBackup(chain, { backup: null, anthropicKey: "k" }), [...chain, DEFAULT_BACKUP]);
+  assertEquals(withBackup(chain, { backup: "lovable:google/gemini-2.5-flash", anthropicKey: "k" }), [...chain, "lovable:google/gemini-2.5-flash"]);
+  assertEquals(withBackup([...chain, DEFAULT_BACKUP], { backup: null, anthropicKey: "k" }), [...chain, DEFAULT_BACKUP]);
+});

@@ -14,7 +14,12 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const test = process.argv.includes("--test");
-const out = join(root, test ? "dist-test" : "dist");
+// --store: the Chrome Web Store package (the store refuses a "key" field and gives Gee its own id)
+// --edge:  the Microsoft Edge Add-ons package (same code; Edge gives its own id too)
+const edge = process.argv.includes("--edge");
+const store = process.argv.includes("--store") || edge;
+if (test && store) throw new Error("A store package can't be a test build.");
+const out = join(root, test ? "dist-test" : edge ? "dist-edge" : store ? "dist-store" : "dist");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
 function ownBackend() {
@@ -93,7 +98,7 @@ const manifest = {
   version: pkg.version,
   description: "Gee reads funding opportunities with you and writes application answers from your VenturePrep Founder Vault. You approve every word.",
   minimum_chrome_version: "116",
-  key: EXTENSION_KEY,
+  ...(store ? {} : { key: EXTENSION_KEY }),
   icons: { 16: "icons/gee-16.png", 32: "icons/gee-32.png", 48: "icons/gee-48.png", 128: "icons/gee-128.png" },
   action: { default_title: "Gee", default_popup: "popup.html", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
   side_panel: { default_path: "index.html" },
@@ -123,4 +128,4 @@ const bad = [];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|html|json|css)$/.test(f)) { const l = leaks(readFileSync(p, "utf8")); if (l.length) bad.push(`${p}: ${l.join(", ")}`); } } };
 walk(out);
 if (bad.length) throw new Error(`Secret in the build: ${bad.join("; ")}`);
-console.log(`Gee ${pkg.version} built into ${out} (${test ? "test" : "production"}; API ${api})`);
+console.log(`Gee ${pkg.version} built into ${out} (${test ? "test" : edge ? "Edge Add-ons" : store ? "Chrome Web Store" : "production"}; API ${api})`);

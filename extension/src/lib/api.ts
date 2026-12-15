@@ -14,8 +14,30 @@ export class ApiError extends Error {
 const SESSION_CODES = new Set(["auth_required", "session_expired", "session_required", "session_revoked", "session_mismatch", "bad_token"]);
 let onSignedOut: ((reason: string) => void) | null = null;
 export const whenSignedOut = (fn: (reason: string) => void) => { onSignedOut = fn; };
+let onUpdateRequired: (() => void) | null = null;
+export const whenUpdateRequired = (fn: () => void) => { onUpdateRequired = fn; };
 
-interface Opts { timeoutMs?: number; signal?: AbortSignal; idempotencyKey?: string; noSession?: boolean }
+interface Opts { timeoutMs?: number; signal?: AbortSignal; idempotencyKey?: string; noSession?: boolean; noReport?: boolean }
+
+/** Dotted version compare: -1, 0, 1. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d < 0 ? -1 : 1; }
+  return 0;
+}
+
+// ── Reporting what goes wrong (codes and ids only, never page text or answers) ──
+let reporting = 0;
+export function reportError(where: string, code: string, message = "", extra: { request_id?: string; route?: string } = {}) {
+  if (reporting > 10) return; // a burst of failures is reported once per few seconds at most
+  reporting++;
+  setTimeout(() => { reporting = Math.max(0, reporting - 1); }, 5000);
+  request("POST", "/client/error", { where: where.slice(0, 60), code: code.slice(0, 60), message: message.slice(0, 300), ...extra }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
+}
+/** A product event (allowed names only; the server refuses any other). */
+export function trackEvent(name: "gee_popup_opened" | "gee_panel_opened" | "gee_inline_opened" | "gee_funder_warning_shown" | "gee_first_open", props: Record<string, string | number | boolean> = {}) {
+  request("POST", "/client/event", { name, props }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
+}
 
 async function request<R>(method: string, path: string, body?: unknown, o: Opts = {}, attempt = 0): Promise<R> {
   const session = await currentSession();
@@ -40,6 +62,7 @@ async function request<R>(method: string, path: string, body?: unknown, o: Opts 
     if (o.signal?.aborted) throw new ApiError(0, "cancelled", "Cancelled.");
     if (method === "GET" && attempt === 0) return request(method, path, body, o, 1);
     const timedOut = (e as Error)?.name === "TimeoutError" || ctrl.signal.reason?.name === "TimeoutError";
+    if (!o.noReport && timedOut) reportError("api", "timeout", "", { route: `${method} ${path.split("?")[0]}` });
     throw new ApiError(0, timedOut ? "timeout" : "offline", timedOut ? "Gee is taking too long. Try again." : "Gee can't reach VenturePrep. Check your connection.");
   }
   clearTimeout(timer);
@@ -50,6 +73,8 @@ async function request<R>(method: string, path: string, body?: unknown, o: Opts 
     const message = data.code === "no_route" || (res.status === 404 && data.error === "Unknown endpoint.")
       ? "This part of Gee isn't live on VenturePrep's server yet. It will work once the update is out." : data.error ?? "Something went wrong.";
     const err = new ApiError(res.status, data.code ?? "error", message, data);
+    if (!o.noReport && res.status >= 500) reportError("api", err.code, "", { request_id: data.request_id, route: `${method} ${path.split("?")[0]}` });
+    if (err.code === "update_required") onUpdateRequired?.();
     if (SESSION_CODES.has(err.code) || err.code === "account_suspended") {
       await setGeeSessionId(null);
       onSignedOut?.(err.code === "account_suspended" ? err.message : err.code === "session_revoked" ? "You were signed out of Gee." : "Your sign-in expired. Sign in again.");
@@ -72,7 +97,8 @@ export const api = {
   analyse: (page: T.Snapshot, force: boolean, signal?: AbortSignal) => request<T.Analysis>("POST", "/opportunities/analyse", { page, force }, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
   detect: (page: T.Snapshot, application_id?: string) => request<T.Detection>("POST", "/applications/detect", { page, application_id }, { timeoutMs: 20_000 }),
   generate: (b: T.GenerateRequest, signal?: AbortSignal) => request<T.Generated | T.Insufficient>("POST", "/applications/generate-answer", b, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
-  suggest: (b: { question: string; help?: string; field: T.FieldLimits & { options?: string[] }; page_url?: string }) => request<T.Suggestion>("POST", "/applications/suggest", b, { timeoutMs: 20_000 }),
+  suggest: (b: { question: string; help?: string; field: T.FieldLimits & { options?: string[] }; page_url?: string; top_url?: string }) => request<T.Suggestion>("POST", "/applications/suggest", b, { timeoutMs: 20_000 }),
+  funder: (page_url: string, top_url?: string) => request<{ funder: import("../shared/messages").Funder | null }>("POST", "/page/funder", { page_url, top_url }),
   vaultFiles: () => request<T.VaultFiles>("GET", "/vault/files"),
   upload: (file: File, slot: T.Slot, replaceId?: string) => {
     const fd = new FormData();
@@ -100,7 +126,14 @@ export const api = {
   revoke: (id: string, share_id?: string) => request<{ links_turned_off: number; note: string }>("POST", `/data-rooms/${id}/revoke`, { share_id }),
   facts: () => request<T.FactsView>("GET", "/vault/facts"),
   addFact: (b: { key: string; value: string; as_of?: string }) => request<{ id: string }>("POST", "/vault/facts", b),
-  usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }> }>("GET", "/usage"),
+  team: () => request<T.TeamView>("GET", "/team"),
+  teamInvite: (label?: string) => request<{ id: string; code: string; expires_at: string; note: string }>("POST", "/team/invite", { label }),
+  teamJoin: (code: string) => request<{ ok: true; owner: { name: string | null } }>("POST", "/team/join", { code }),
+  teamRemove: (id: string) => request<{ ok: true }>("POST", `/team/${id}/remove`, {}),
+  investorAtPage: (page_url: string) => request<T.InvestorAtPage>("POST", "/investor/at-page", { page_url }),
+  outreach: (investor_id: string, to?: string) => request<T.Outreach>("POST", "/investor/outreach", { investor_id, to }, { timeoutMs: AI, idempotencyKey: crypto.randomUUID() }),
+  trackInvestor: (investor_id: string, contact?: string) => request<{ ok: true; id: string; already: boolean }>("POST", "/investor/track", { investor_id, contact }),
+  usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }>; answers?: { drafted: number; reused: number } }>("GET", "/usage"),
 };
 
 function deviceLabel() {

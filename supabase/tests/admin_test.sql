@@ -92,5 +92,54 @@ SELECT pg_temp.check((public.health_snapshot()->>'errors_24h')::int = 1 AND (pub
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.refused($$SELECT public.health_snapshot()$$, 'members cannot read the health snapshot');
 RESET ROLE;
+-- Usage and cost per agent: service role writes, admins read totals, members read nothing.
+INSERT INTO public.ai_calls (agent, user_id, model, ok, tokens_in, tokens_out, ms, cost_usd) VALUES
+  ('deck-doctor', '00000000-0000-0000-0000-0000000000a1', 'groq:m', true, 1000, 200, 900, 0.0005),
+  ('deck-doctor', NULL, 'groq:m', false, NULL, NULL, 300, NULL);
+INSERT INTO public.ai_usage (user_id, kind) VALUES ('00000000-0000-0000-0000-0000000000a1', 'investor-agent');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+SELECT pg_temp.refused($$SELECT * FROM public.admin_agent_usage(30)$$, 'members cannot read agent usage');
+SELECT pg_temp.refused($$SELECT * FROM public.ai_calls$$, 'members cannot read the AI call log');
+SELECT pg_temp.refused($$INSERT INTO public.ai_calls (agent, model, ok) VALUES ('x', 'y', true)$$, 'members cannot write the AI call log');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000000000d4', 'aal2');
+SELECT pg_temp.check((SELECT calls = 2 AND failed = 1 AND tokens = 1200 AND cost_usd = 0.0005 AND priced_calls = 1
+  FROM public.admin_agent_usage(30) WHERE agent = 'deck-doctor'), 'admin sees calls, failures, tokens and cost per agent');
+SELECT pg_temp.check((SELECT uses = 1 AND calls = 0 FROM public.admin_agent_usage(30) WHERE agent = 'investor-agent'), 'charged uses appear next to calls');
+SELECT pg_temp.check((SELECT sum(calls) = 2 FROM public.admin_agent_usage_daily(30, 'deck-doctor')), 'admin sees calls per day');
+-- Share a report with an advisor: only own finished reports, only advisors the founder worked with.
+RESET ROLE;
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-0000-0000-00000000aa01', 'share-founder@test.local'),
+  ('00000000-0000-0000-0000-00000000aa02', 'share-advisor@test.local'),
+  ('00000000-0000-0000-0000-00000000aa03', 'stranger-advisor@test.local');
+INSERT INTO public.advisor_profiles (id, user_id, full_name) VALUES
+  ('00000000-0000-0000-0000-0000000ad001', '00000000-0000-0000-0000-00000000aa02', 'Amina Advisor'),
+  ('00000000-0000-0000-0000-0000000ad002', '00000000-0000-0000-0000-00000000aa03', 'Other Advisor');
+INSERT INTO public.advisor_requests (id, user_id, advisor_id, status) VALUES
+  ('00000000-0000-0000-0000-0000000ae001', '00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-0000000ad001', 'accepted');
+INSERT INTO public.deck_reviews (id, user_id, status, result, health) VALUES
+  ('00000000-0000-0000-0000-0000000de001', '00000000-0000-0000-0000-00000000aa01', 'done', '{"deck": {"verdict": "Clear story"}}', 64),
+  ('00000000-0000-0000-0000-0000000de002', '00000000-0000-0000-0000-0000000000a1', 'done', '{}', 50);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000aa01');
+SELECT pg_temp.check((SELECT array_agg(full_name) = ARRAY['Amina Advisor'] FROM public.my_advisors()), 'a founder lists only advisors they worked with');
+SELECT pg_temp.refused($$SELECT public.share_report_with_advisor('00000000-0000-0000-0000-0000000ad002', 'deck', '00000000-0000-0000-0000-0000000de001', NULL)$$, 'cannot share with an advisor never worked with');
+SELECT pg_temp.refused($$SELECT public.share_report_with_advisor('00000000-0000-0000-0000-0000000ad001', 'deck', '00000000-0000-0000-0000-0000000de002', NULL)$$, 'cannot share someone else''s report');
+SELECT public.share_report_with_advisor('00000000-0000-0000-0000-0000000ad001', 'deck', '00000000-0000-0000-0000-0000000de001', 'Look at the ask');
+SELECT pg_temp.refused($$INSERT INTO public.report_shares (founder_id, advisor_id, advisor_user_id, kind, report_id) VALUES ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-0000000ad002', '00000000-0000-0000-0000-00000000aa03', 'deck', '00000000-0000-0000-0000-0000000de001')$$, 'nobody writes shares directly');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000aa03');
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.advisor_shared_reports()), 'another advisor sees nothing');
+SELECT pg_temp.refused($$SELECT public.comment_on_shared_report((SELECT id FROM public.report_shares LIMIT 1), 'hi')$$, 'another advisor cannot comment');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000aa02');
+SELECT pg_temp.check((SELECT score = 64 AND report->'deck'->>'verdict' = 'Clear story' AND note = 'Look at the ask' FROM public.advisor_shared_reports()), 'the advisor reads the shared report and note');
+SELECT public.comment_on_shared_report((SELECT id FROM public.advisor_shared_reports() LIMIT 1), 'Tighten the ask slide.');
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000aa01');
+SELECT pg_temp.check((SELECT comment = 'Tighten the ask slide.' FROM public.report_shares), 'the founder reads the comment');
+SELECT public.revoke_report_share((SELECT id FROM public.report_shares LIMIT 1));
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000aa02');
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.advisor_shared_reports()), 'after stop sharing the advisor sees nothing');
+RESET ROLE;
+SELECT pg_temp.check((SELECT count(*) = 2 FROM public.notifications WHERE type = 'advisor' AND user_id IN ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa02')), 'each side gets a notice');
 ROLLBACK;
 \echo 'Admin safety tests passed'

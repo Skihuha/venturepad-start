@@ -20,6 +20,8 @@ export const PageSnapshot = z.object({
   links_accepted_hint: z.boolean().optional(),
 });
 
+export const ClientErrorBody = z.object({ where: s(60).min(1), code: s(60).default("error"), message: s(300).default(""), request_id: s(64).optional(), route: s(120).optional() });
+export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
 export const RegisterSession = z.object({ device_label: s(80).default("Chrome"), extension_version: s(20).optional() });
 
 export const PageBody = z.object({ page: PageSnapshot });
@@ -40,10 +42,18 @@ export const GenerateBody = z.object({
   tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain"),
   instruction: s(500).default(""),
   reuse_memory_id: uuid.optional(),
+  // "auto": the language the form is written in
+  language: z.enum(["auto", "en", "fr", "pt", "sw", "ar"]).default("auto"),
   // the page the form is on: links the answer to the funder Gee already checked there
   page_url: s(2000).optional(),
 });
-export const SuggestBody = z.object({ question: s(2000).min(2), help: s(1000).default(""), field: FieldLimits.default({}), page_url: s(2000).optional() });
+export const FunderBody = z.object({ page_url: s(2000).min(8), top_url: s(2000).optional() });
+export const TeamInviteBody = z.object({ label: s(80).optional() });
+export const TeamJoinBody = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/, "That code doesn't look right") });
+export const InvestorAtPageBody = z.object({ page_url: s(2000).min(8) });
+export const OutreachBody = z.object({ investor_id: uuid, to: s(120).optional(), tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain") });
+export const InvestorTrackBody = z.object({ investor_id: uuid, contact: s(120).optional(), email: z.string().trim().email().max(200).optional() });
+export const SuggestBody = z.object({ question: s(2000).min(2), help: s(1000).default(""), field: FieldLimits.default({}), page_url: s(2000).optional(), top_url: s(2000).optional() });
 export const ValidateBody = z.object({ answer: z.string().max(20000), question: s(2000).default(""), help: s(1000).default(""), field: FieldLimits.default({}) });
 export const InsertLogBody = z.object({
   answer_id: uuid.optional(), application_id: uuid.optional(), field_id: s(100).optional(),

@@ -229,6 +229,9 @@ export interface Scored {
 
 const lc = (a: string[] | null) => (a ?? []).map((x) => x.toLowerCase());
 const has = (list: string[], terms: string[]) => list.some((x) => terms.some((t) => x.includes(t.trim())));
+/** Whole words only: "Healthtech" is a sector, not "tech" (sector-agnostic). */
+const hasWord = (list: string[], terms: string[]) =>
+  list.some((x) => terms.some((t) => new RegExp(`(^|[^a-z])${t.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z])`).test(x)));
 const fmtUsd = (n: number) => n >= 1e6 ? `US$${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `US$${Math.round(n / 1e3)}k` : `US$${Math.round(n)}`;
 
 /** Names founders across Africa already know and queue for. Matched at the start of the name. */
@@ -283,7 +286,7 @@ export function scoreCandidate(c: Candidate, cr: Criteria, now = Date.now()): Sc
   const sTerms = sectorTerms(cr.sector);
   const sectors = lc(c.sectors_focus);
   const statedSector = has(sectors, sTerms);
-  const agnostic = !statedSector && has(sectors, AGNOSTIC);
+  const agnostic = !statedSector && hasWord(sectors, AGNOSTIC);
   const countryName = COUNTRY_LABEL[cr.country] ?? cr.country;
   const sectorEx = dedupeByName(c.sector_examples ?? [], (x) => x).slice(0, 3);
   const countryEx = dedupeByName(c.country_examples ?? [], (x) => x).slice(0, 3);

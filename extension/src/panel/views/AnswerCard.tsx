@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { checkLimits } from "../../../../supabase/functions/_shared/gee/text";
 import { api } from "../../lib/api";
 import { send } from "../../lib/tabs";
+import type { Funder } from "../../shared/messages";
 import type { DetectedQuestion, FieldInfo, Generated, Insufficient, Warning } from "../../lib/types";
 import { Busy, Confirm, ErrorBox, Notice, useAction } from "../ui";
 
@@ -30,6 +31,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
   const [warnings, setWarnings] = useState<Warning[]>([]);
   const [instruction, setInstruction] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [funder, setFunder] = useState<Funder | null>(null);
   const [inserted, setInserted] = useState<InsertResult | null>(null);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -54,6 +56,21 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
     const v = await api.validate({ answer: draft, question: q.question, help: q.help ?? "", field });
     setWarnings(v.verification_warnings);
   });
+  /** Before Insert: which site the text goes to, and whether VenturePrep knows the funder. */
+  const askInsert = async () => {
+    setConfirming(true);
+    setFunder(null);
+    try {
+      const tab = await chrome.tabs.get(target.tabId);
+      let page = tab.url ?? "";
+      let top: string | undefined;
+      if (target.frameId) {
+        const [res] = await chrome.scripting.executeScript({ target: { tabId: target.tabId, frameIds: [target.frameId] }, func: () => location.href });
+        top = page; page = String(res?.result ?? page);
+      }
+      if (page) setFunder((await api.funder(page, top)).funder);
+    } catch { /* the confirmation still works without it */ }
+  };
   const insert = useAction(async () => {
     setConfirming(false);
     const r = await send<InsertResult>(target, { type: "gee:insert", field_id: q.field_id, text: draft });
@@ -110,6 +127,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
 
           {result && (
             <>
+              {result.language && result.language !== "en" && <p className="small">Written in {({ fr: "French", pt: "Portuguese", sw: "Swahili", ar: "Arabic" } as const)[result.language]}, the language of this form.</p>}
               {result.kind === "reused" && <Notice tone="good">This is your saved answer. It still fits, and the facts behind it haven't changed. No use was charged.</Notice>}
               <label className="field">Your answer (edit freely)
                 <textarea value={draft} onChange={(e) => { setDraft(e.target.value); setInserted(null); setSaved(false); }} aria-describedby={`c-${q.field_id}`} />
@@ -142,7 +160,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
               )}
 
               <div className="row">
-                <button className="btn primary" disabled={!draft.trim() || !counts.within_limit || insert.busy} onClick={() => setConfirming(true)}>Insert into the form</button>
+                <button className="btn primary" disabled={!draft.trim() || !counts.within_limit || insert.busy} onClick={askInsert}>Insert into the form</button>
                 <button className="btn ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
                 <button className="btn ghost" disabled={!canPremium || check.busy} onClick={() => check.run()}>{check.busy ? "Checking…" : "Check again"}</button>
               </div>
@@ -167,6 +185,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
       {confirming && (
         <Confirm title="Insert this answer?" confirmLabel="Insert" onConfirm={() => insert.run()} onCancel={() => setConfirming(false)}>
           <p className="muted">Gee will put this text into "{q.question.slice(0, 80)}". It replaces what's in the box now. Gee won't submit the form.</p>
+          {funder && <Notice tone={funder.status === "unknown" ? "warn" : "info"}><span data-funder={funder.status}>Goes into: {funder.destination}. {funder.note}</span></Notice>}
           <div className="card tight" style={{ whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto", fontSize: 13 }}>{draft}</div>
         </Confirm>
       )}

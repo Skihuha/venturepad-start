@@ -2,7 +2,7 @@
 // Supabase sign-in → register a Gee session → ask the server who this is and what
 // they may use. Every gate shown comes from the server's answer.
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, whenSignedOut } from "../lib/api";
+import { api, ApiError, whenSignedOut, whenUpdateRequired } from "../lib/api";
 import { clearLocal, currentSession, geeSessionId, setGeeSessionId, supabase } from "../lib/auth";
 import type { Me } from "../lib/types";
 
@@ -10,6 +10,7 @@ export type Boot = { kind: "loading" } | { kind: "signed_out"; reason: string | 
 
 export function useBoot() {
   const [boot, setBoot] = useState<Boot>({ kind: "loading" });
+  const [updateRequired, setUpdateRequired] = useState(false);
 
   const load = useCallback(async () => {
     setBoot((b) => (b.kind === "ready" ? b : { kind: "loading" }));
@@ -30,6 +31,7 @@ export function useBoot() {
 
   useEffect(() => {
     whenSignedOut(async (reason) => { await clearLocal(); setBoot({ kind: "signed_out", reason }); });
+    whenUpdateRequired(() => setUpdateRequired(true));
     load();
     const { data } = supabase().auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") setBoot((b) => b.kind === "signed_out" ? b : { kind: "signed_out", reason: null });
@@ -52,5 +54,5 @@ export function useBoot() {
     setBoot({ kind: "signed_out", reason: "You're signed out of Gee." });
   }, []);
 
-  return { boot, load, refreshMe, signOut };
+  return { boot, load, refreshMe, signOut, updateRequired };
 }

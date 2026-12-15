@@ -1,0 +1,96 @@
+# ── Gee extension release (Chrome Web Store and Microsoft Edge Add-ons) ──────
+# Run by hand: Actions → "Gee extension release" → Run workflow. The job uses the
+# "extension-release" environment, so add required reviewers to that environment in
+# GitHub (Settings → Environments) and nothing ships without an approval.
+#
+# Secrets (environment "extension-release"); a store whose secrets are missing is skipped:
+#   Chrome: CWS_EXTENSION_ID, CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN
+#   Edge:   EDGE_PRODUCT_ID, EDGE_CLIENT_ID, EDGE_API_KEY
+# The version in extension/package.json must be new: the job refuses a version that
+# already has a gee-v<version> tag, and tags the commit after a successful upload.
+name: Gee extension release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to publish"
+        type: choice
+        options: [chrome, edge, both]
+        default: chrome
+      publish:
+        description: "Publish after upload (otherwise upload as a draft only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: extension-release
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Version must be new
+        id: version
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if git rev-parse "gee-v$V" >/dev/null 2>&1; then echo "::error::gee-v$V is already released. Raise the version in extension/package.json."; exit 1; fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npx vitest run
+      - name: Build store packages
+        run: npm run package:store && npm run package:edge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gee-${{ steps.version.outputs.v }}
+          path: extension/gee-*-${{ steps.version.outputs.v }}.zip
+
+      - name: Chrome Web Store
+        if: inputs.target == 'chrome' || inputs.target == 'both'
+        env:
+          ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH: ${{ secrets.CWS_REFRESH_TOKEN }}
+          PUBLISH: ${{ inputs.publish }}
+          V: ${{ steps.version.outputs.v }}
+        run: |
+          if [ -z "$ID" ] || [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ] || [ -z "$REFRESH" ]; then echo "::notice::Chrome Web Store secrets not set: skipped."; exit 0; fi
+          TOKEN=$(curl -sf -X POST https://oauth2.googleapis.com/token -d client_id="$CLIENT_ID" -d client_secret="$CLIENT_SECRET" -d refresh_token="$REFRESH" -d grant_type=refresh_token | python3 -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          curl -sf -X PUT -H "Authorization: Bearer $TOKEN" -H "x-goog-api-version: 2" -T "gee-chrome-$V.zip" "https://www.googleapis.com/upload/chromewebstore/v1.1/items/$ID" | tee upload.json
+          python3 -c "import json; r=json.load(open('upload.json')); exit(0 if r.get('uploadState')=='SUCCESS' else 1)" || { echo "::error::Chrome Web Store upload failed"; exit 1; }
+          if [ "$PUBLISH" = "true" ]; then
+            curl -sf -X POST -H "Authorization: Bearer $TOKEN" -H "x-goog-api-version: 2" -H "Content-Length: 0" "https://www.googleapis.com/chromewebstore/v1.1/items/$ID/publish" | tee publish.json
+          fi
+
+      - name: Microsoft Edge Add-ons
+        if: inputs.target == 'edge' || inputs.target == 'both'
+        env:
+          PRODUCT: ${{ secrets.EDGE_PRODUCT_ID }}
+          CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          KEY: ${{ secrets.EDGE_API_KEY }}
+          PUBLISH: ${{ inputs.publish }}
+          V: ${{ steps.version.outputs.v }}
+        run: |
+          if [ -z "$PRODUCT" ] || [ -z "$CLIENT_ID" ] || [ -z "$KEY" ]; then echo "::notice::Edge Add-ons secrets not set: skipped."; exit 0; fi
+          BASE="https://api.addons.microsoftedge.microsoft.com/v1/products/$PRODUCT/submissions"
+          curl -sf -X POST -H "Authorization: ApiKey $KEY" -H "X-ClientID: $CLIENT_ID" -H "Content-Type: application/zip" --data-binary "@gee-edge-$V.zip" "$BASE/draft/package"
+          if [ "$PUBLISH" = "true" ]; then
+            curl -sf -X POST -H "Authorization: ApiKey $KEY" -H "X-ClientID: $CLIENT_ID" -H "Content-Type: application/json" -d "{\"notes\":\"Gee $V\"}" "$BASE"
+          fi
+
+      - name: Tag the release
+        run: |
+          git tag "gee-v${{ steps.version.outputs.v }}"
+          git push origin "gee-v${{ steps.version.outputs.v }}"

@@ -4,6 +4,18 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+CREATE FUNCTION pg_temp.refused(stmt text, name text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE passed boolean := false;
+BEGIN
+  BEGIN EXECUTE stmt; passed := true; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'ok  % (refused: %)', name, SQLERRM; END;
+  IF passed THEN RAISE EXCEPTION 'FAILED: % (was allowed)', name; END IF;
+END $$;
+CREATE FUNCTION pg_temp.act_as(uid uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', coalesce(uid::text, ''), true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.refused(text, text), pg_temp.act_as(uuid) TO authenticated;
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-00000000ee01', 'gee-a@test.local'),
@@ -15,7 +27,18 @@ UPDATE public.user_credits SET balance = 500 WHERE user_id = '00000000-0000-0000
 -- ── account state ────────────────────────────────────────────────────────────
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee01') ->> 'has_any_pass')::boolean = false, 'no package at all');
 SELECT pg_temp.check(public.gee_account_state('00000000-0000-0000-0000-00000000ee01') -> 'gee_pass' = 'null'::jsonb, 'no Gee pass');
-SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'gee_answer') ->> 'ok')::boolean = false, 'no Gee use without a Gee package, even with old credits');
+-- free uses: every founder gets some before a package is needed
+SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') -> 'free' ->> 'remaining')::int = 10, '10 free uses by default');
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee02', 'gee_answer') ->> 'free')::boolean, 'a free use is taken without a package');
+SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') -> 'free' ->> 'remaining')::int = 9, 'free use counted');
+SELECT public.gee_refund('00000000-0000-0000-0000-00000000ee02', 'gee_answer', 'test');
+SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') -> 'free' ->> 'remaining')::int = 10, 'a failed AI call gives the free use back');
+UPDATE public.gee_free_uses SET used = 9 WHERE user_id = '00000000-0000-0000-0000-00000000ee02';
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee02', 'gee_analyse') ->> 'ok')::boolean, 'last free use');
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee02', 'gee_answer') ->> 'ok')::boolean = false, 'no more free uses');
+SELECT pg_temp.check((SELECT used = 10 FROM public.gee_free_uses WHERE user_id = '00000000-0000-0000-0000-00000000ee02'), 'free uses never go past the allowance');
+INSERT INTO public.gee_free_uses (user_id, used) VALUES ('00000000-0000-0000-0000-00000000ee01', 10);
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'gee_answer') ->> 'ok')::boolean = false, 'no Gee use without a Gee package once free uses are spent, even with old credits');
 SELECT pg_temp.check((SELECT balance = 500 FROM public.user_credits WHERE user_id = '00000000-0000-0000-0000-00000000ee01'), 'old credits are never spent on Gee');
 
 -- an active package without Gee
@@ -30,7 +53,7 @@ SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'g
 SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'gee_answer') ->> 'ok')::boolean = false, 'third use refused');
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee01') -> 'gee_pass' ->> 'remaining')::int = 0, 'allowance used up is reported');
 SELECT pg_temp.check((SELECT count(*) = 2 FROM public.billing_usage WHERE user_id = '00000000-0000-0000-0000-00000000ee01' AND unit = 'gee'), 'each use is recorded');
-SELECT public.sim_refund_credits('00000000-0000-0000-0000-00000000ee01', 'gee_analyse', 0, 'test');
+SELECT public.gee_refund('00000000-0000-0000-0000-00000000ee01', 'gee_analyse', 'test');
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee01') -> 'gee_pass' ->> 'remaining')::int = 1, 'a failed AI call gives the use back');
 DO $$ BEGIN
   PERFORM public.gee_take('00000000-0000-0000-0000-00000000ee01', 'deck_doctor');
@@ -46,6 +69,13 @@ SELECT pg_temp.check(public.gee_account_state('00000000-0000-0000-0000-00000000e
 UPDATE auth.users SET banned_until = now() + interval '100 years' WHERE id = '00000000-0000-0000-0000-00000000ee02';
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') ->> 'suspended')::boolean, 'a banned account is suspended');
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-0000000000ff') ->> 'exists')::boolean = false, 'unknown user');
+
+-- ── team seat: codes are stored only as hashes and never readable from the browser
+INSERT INTO public.gee_team (owner_id, code_hash) VALUES ('00000000-0000-0000-0000-00000000ee01', 'hash-1');
+DO $$ BEGIN
+  INSERT INTO public.gee_team (owner_id, member_id, code_hash) VALUES ('00000000-0000-0000-0000-00000000ee01', '00000000-0000-0000-0000-00000000ee01', 'hash-2');
+  RAISE EXCEPTION 'FAILED: an owner joined their own team';
+EXCEPTION WHEN check_violation THEN RAISE NOTICE 'ok  nobody joins their own team'; END $$;
 
 -- ── rows: users read their own, write nothing ────────────────────────────────
 INSERT INTO public.gee_applications (id, user_id, name) VALUES
@@ -63,6 +93,7 @@ SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000ee01', true);
 SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_applications), 'a founder sees only their own applications');
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.gee_memory), 'a founder cannot read another founder''s saved answers');
+SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_team), 'a founder sees their own team invites');
 DO $$ BEGIN
   BEGIN INSERT INTO public.gee_applications (user_id, name) VALUES ('00000000-0000-0000-0000-00000000ee01', 'x'); RAISE EXCEPTION 'FAILED: browser insert';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot create applications'; END;
@@ -78,6 +109,14 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  users cannot read account state of others'; END;
   BEGIN PERFORM * FROM public.gee_search_pages('00000000-0000-0000-0000-00000000ee02', 'x', 5); RAISE EXCEPTION 'FAILED: user searched pages';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  users cannot search another founder''s pages'; END;
+  BEGIN PERFORM code_hash FROM public.gee_team; RAISE EXCEPTION 'FAILED: team code hash readable';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  team invite codes are not readable from the browser'; END;
+  BEGIN INSERT INTO public.gee_team (owner_id, code_hash) VALUES ('00000000-0000-0000-0000-00000000ee01', 'x'); RAISE EXCEPTION 'FAILED: browser team insert';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot make team invites'; END;
+  BEGIN PERFORM public.gee_refund('00000000-0000-0000-0000-00000000ee01', 'gee_answer', 'x'); RAISE EXCEPTION 'FAILED: user called gee_refund';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  users cannot call gee_refund'; END;
+  BEGIN UPDATE public.gee_free_uses SET used = 0 WHERE true; RAISE EXCEPTION 'FAILED: browser reset free uses';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot reset free uses'; END;
   BEGIN PERFORM * FROM public.gee_idempotency; RAISE EXCEPTION 'FAILED: idempotency readable';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  stored responses are not readable from the browser'; END;
 END $$;
@@ -132,5 +171,25 @@ SELECT public.gee_purge_idempotency();
 SELECT pg_temp.check((SELECT array_agg(key ORDER BY key) = ARRAY['new-key-0001'] FROM public.gee_idempotency WHERE user_id = '00000000-0000-0000-0000-00000000ee01' AND key LIKE '%-key-0001'), 'retention drops day-old idempotency records only');
 SELECT pg_temp.check((SELECT array_agg(request_id) = ARRAY['r-new'] FROM public.gee_usage WHERE request_id IN ('r-old', 'r-new')), 'retention drops usage older than 13 months only');
 SELECT pg_temp.check((SELECT count(*) = 1 FROM cron.job WHERE jobname = 'gee-retention-nightly'), 'retention runs nightly');
+-- Gee's background checks: server writes, founders read their own and only mark them seen/dismissed.
+RESET ROLE;
+INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key) VALUES
+  ('00000000-0000-0000-0000-00000000ee01', 'investors', '2 new strong-fit investors', 'Since last week…', '/investor-agent', 'Open Investor Match', 'investors:a:w1'),
+  ('00000000-0000-0000-0000-00000000ee02', 'call', 'A call fits', 'Fund X', '/opportunities', 'See the call', 'call:b:d1');
+SELECT pg_temp.refused($$INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key)
+  VALUES ('00000000-0000-0000-0000-00000000ee01', 'call', 't', 'b', '/x', 'a', 'investors:a:w1')$$, 'a check is recorded once per dedupe key');
+SELECT pg_temp.refused($$INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key)
+  VALUES ('00000000-0000-0000-0000-00000000ee01', 'call', 't', 'b', 'https://evil.example', 'a', 'k2')$$, 'check links stay inside the app');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000ee01');
+SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_checks), 'a founder sees only their own checks');
+UPDATE public.gee_checks SET seen_at = now(), dismissed_at = now();
+SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_checks WHERE dismissed_at IS NOT NULL), 'a founder can dismiss their check');
+SELECT pg_temp.refused($$UPDATE public.gee_checks SET title = 'changed'$$, 'a founder cannot rewrite a check');
+SELECT pg_temp.refused($$INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key)
+  VALUES ('00000000-0000-0000-0000-00000000ee01', 'call', 't', 'b', '/x', 'a', 'k3')$$, 'a founder cannot add a check');
+SELECT pg_temp.refused($$SELECT * FROM public.investor_watch$$, 'the investor watch list is server only');
+RESET ROLE;
+SELECT pg_temp.check((SELECT dismissed_at IS NULL FROM public.gee_checks WHERE dedupe_key = 'call:b:d1'), 'another founder''s check is untouched');
 ROLLBACK;
 \echo 'Gee tests passed'

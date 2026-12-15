@@ -54,7 +54,8 @@ http.createServer((req, res) => {
   if (!port) { res.writeHead(404); return res.end("no route"); }
   const up = http.request({ host: "127.0.0.1", port, path: p, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${port}` } }, (r) => {
     const h = { ...r.headers };
-    if (!h["access-control-allow-origin"]) { h["access-control-allow-origin"] = "*"; h["access-control-allow-headers"] = "*"; h["access-control-allow-methods"] = "*"; }
+    // functions that decide CORS themselves (Vary: Origin) are left alone, like Supabase does
+    if (!h["access-control-allow-origin"] && !/origin/i.test(String(h["vary"] ?? ""))) { h["access-control-allow-origin"] = "*"; h["access-control-allow-headers"] = "*"; h["access-control-allow-methods"] = "*"; }
     res.writeHead(r.statusCode, h); r.pipe(res);
   });
   up.on("error", (e) => { res.writeHead(502); res.end(String(e)); });

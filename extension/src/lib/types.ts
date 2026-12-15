@@ -1,11 +1,12 @@
 // Response shapes of the gee API (see docs/G_API_REFERENCE.md).
-export type AccountState = "suspended" | "no_subscription" | "expired" | "no_entitlement" | "allowance_used" | "active";
-export interface Entitlement { state: AccountState; includes_gee: boolean; renews: boolean; package: { name: string; ends_at: string } | null; uses: { allowance: number; used: number; remaining: number } | null; message: string | null }
-export interface Me { user: { id: string; email: string | null; name: string | null }; session: { id: string; device_label: string; created_at: string } | null; entitlement: Entitlement }
+export type AccountState = "suspended" | "no_subscription" | "expired" | "no_entitlement" | "allowance_used" | "free" | "active";
+export interface Entitlement { state: AccountState; includes_gee: boolean; renews: boolean; package: { name: string; ends_at: string } | null; uses: { allowance: number; used: number; remaining: number } | null; free?: { allowance: number; used: number; remaining: number } | null; message: string | null }
+export interface ExtensionVersions { min_version: string | null; latest_version: string | null; update_url: string | null }
+export interface Me { user: { id: string; email: string | null; name: string | null }; session: { id: string; device_label: string; created_at: string } | null; entitlement: Entitlement; extension?: ExtensionVersions }
 export interface SessionRow { id: string; device_label: string; created_at: string; last_seen_at: string; revoked_at: string | null; current: boolean }
 
 export interface FieldInfo { field_id: string; label: string; help: string; tag: string; type: string; name: string; required: boolean; maxlength: number | null; options: string[]; accepts_file: boolean; frame: string | null; value_length: number }
-export interface Snapshot { url: string; title: string; main_text: string; headings: string[]; sections: Array<{ heading: string; text: string }>; fields: FieldInfo[]; iframes: Array<{ origin: string; readable: boolean }>; links_accepted_hint: boolean }
+export interface Snapshot { url: string; title: string; main_text: string; headings: string[]; sections: Array<{ heading: string; text: string }>; fields: FieldInfo[]; iframes: Array<{ origin: string; readable: boolean; src?: string }>; links_accepted_hint: boolean }
 
 export interface PageAnalysis { kind: "opportunity_with_form" | "opportunity" | "application_form" | "none"; deadline: { date: string | null; passed: boolean }; embedded_forms: Array<{ origin: string; advice: string }>; form: { questions: number; file_uploads: number } }
 
@@ -36,7 +37,7 @@ export interface Detection { questions: DetectedQuestion[]; total: number; embed
 export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string }
 export interface Warning { type: string; message: string; detail?: string }
 export interface Generated {
-  status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string;
+  status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string; language?: "en" | "fr" | "pt" | "sw" | "ar";
   character_limit: number | null; word_limit: number | null; maxlength: number | null; character_count: number; word_count: number; within_limit: boolean;
   counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean; from?: string }>;
   missing_information: string[]; verification_warnings: Warning[]; memory_suggestions: Array<{ id: string; question: string; similarity: number; outdated: boolean }>;
@@ -49,6 +50,7 @@ export interface Suggestion {
   direct: { key: string; label: string; values: Array<{ value: string; from: string; fact_id: string }> } | null;
   saved: { id: string; question: string; answer: string; similarity: number } | null;
   can_draft: boolean; missing: string[]; conflicts: Array<{ label: string; values: string[] }>; basis: string | null; gaps: string[]; unread_files: boolean; pages?: string[];
+  funder?: import("../shared/messages").Funder | null;
 }
 export interface VaultRead { documents_read: Array<{ file_id: string; title: string; kind: string; pages: number; facts: number; status: string }>; facts_from_documents: number; basis: string | null; gaps: string[]; conflicts: Array<{ label: string; values: string[] }> }
 export interface Validation { character_count: number; character_count_utf16: number; word_count: number; character_limit: number | null; word_limit: number | null; maxlength: number | null; within_limit: boolean; verification_warnings: Warning[] }
@@ -71,3 +73,12 @@ export interface Uploaded {
   file: { id: string; title: string; slot: Slot; kind: string | null; pages: number; version: number; already_in_vault: boolean };
   read: VaultRead["documents_read"][number] | null; note: string | null; message: string; facts_from_documents: number; basis: string | null; gaps: string[];
 }
+
+export interface InvestorAtPage {
+  investor: null | { id: string; slug: string; name: string; investor_type: string; description: string; website: string | null; countries_focus: string[]; sectors_focus: string[]; stages_focus: string[]; ticket_display: string | null; application_url: string | null; verification_status: string; profile_url: string };
+  team?: Array<{ name: string; title: string | null; level: string; email: string | null; linkedin: string | null; source: string | null }>;
+  fit?: { sector: boolean | null; stage: boolean | null; country: boolean | null } | null;
+  in_tracker?: boolean;
+}
+export type Outreach = { status: "ready"; investor_id: string; subject: string; body: string; missing: string[] } | { status: "insufficient_information"; message: string };
+export interface TeamView { role: "solo" | "owner" | "member"; id?: string | null; owner?: { name: string | null }; max_members?: number; members: Array<{ id: string; status: "member" | "invited"; name: string | null; label: string | null; expires_at: string | null }> }

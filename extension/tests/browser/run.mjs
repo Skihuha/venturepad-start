@@ -36,6 +36,8 @@ async function founder(tag, { gee = 30, noPass = false } = {}) {
   const id = u.id;
   sql(`delete from public.billing_passes where user_id = ${lit(id)}`);
   if (!noPass) sql(`insert into public.billing_passes (user_id, product_id, ends_at, allowances) values (${lit(id)}, 'month', now() + interval '20 days', '{"gee": ${gee}}'::jsonb)`);
+  // an account without a package that has also used its free answers
+  else sql(`insert into public.gee_free_uses (user_id, used) values (${lit(id)}, 1000) on conflict (user_id) do update set used = 1000`);
   const profile = { startup_name: "Shamba Sense", country: "Kenya", sector: "Agritech", stage: "seed" };
   const dna = { problem: "Smallholder farmers in Kenya lose up to 30% of harvests to pests.", solution: "SMS pest alerts based on local weather.",
     traction: "1,200 paying farmers in Nakuru and Nyeri.", team: "Three founders: an agronomist, an engineer and a former bank manager.",
@@ -163,21 +165,22 @@ ptest("sign-in by emailed code creates a server-side Gee session", T, async () =
   assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes("access_token")), false);
 });
 
-ptest("an account without a Gee package sees the gate and can't run AI tools", T, async () => {
+ptest("an account without a Gee package or free answers sees the gate and can't run AI tools", T, async () => {
   const env = await launch();
   const { panel } = await open(env, F("opportunity.html"));
   await signIn(panel, NOPASS.email);
-  await panel.getByText("Gee comes with a VenturePrep package").first().waitFor();
+  await panel.getByText("You've used your free Gee answers").first().waitFor();
+  await panel.getByRole("button", { name: "See VenturePrep packages" }).first().waitFor();
   await shot(panel, "4-no-package-gate");
-  assert.equal(await panel.getByRole("button", { name: /Check this opportunity/ }).count(), 0);
+  const check = panel.getByRole("button", { name: /Check this opportunity/ });
+  if (await check.count()) assert.equal(await check.first().isDisabled(), true);
   await panel.getByRole("tab", { name: "Applications" }).click();
   await panel.getByText("My applications").waitFor(); // open routes still work
-  // the popup: files can't be added without a package (the server refuses too)
+  // the popup: adding files is free for every signed-in founder
   const pop = await env.ctx.newPage();
   await pop.goto(`chrome-extension://${env.extId}/popup.html?window=1`);
   await pop.getByRole("button", { name: "Add financial model" }).waitFor({ timeout: 15_000 });
-  assert.equal(await pop.getByRole("button", { name: "Add financial model" }).isDisabled(), true);
-  await pop.getByText("Adding files from Gee comes with a VenturePrep package").waitFor();
+  assert.equal(await pop.getByRole("button", { name: "Add financial model" }).isDisabled(), false);
 });
 
 // ── 16.2 plain HTML opportunity ──────────────────────────────────────────────
@@ -550,19 +553,14 @@ ptest("in the box: click into a short question and Gee offers the Vault's answer
   await page.close();
 });
 
-ptest("in the box: after an update the old copy steps aside and the new one takes over the open page", T, async () => {
+ptest("in the box: after an update the new copy takes over the open page; a page can't send Gee away", T, async () => {
   const page = await inboxPage(envA);
   await page.locator("#cn").click();
   await page.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 15_000 });
-  // what a newer Gee announces when it arrives in the page: this copy leaves, badge and all
+  // the page itself can send the retire event: a copy still connected to the extension ignores it
   await page.evaluate(() => document.dispatchEvent(new CustomEvent("gee:retire")));
-  assert.equal(await page.locator("gee-inline").count(), 0);
-  await page.keyboard.press("Escape");
-  await page.focus("#tm");
-  await page.focus("#cn");
-  await page.waitForTimeout(400);
-  assert.equal(await page.locator("gee-inline").count(), 0, "a retired copy stays out");
-  // the new copy (what the worker injects into open tabs after an update) works at once
+  assert.equal(await page.locator("gee-inline").count(), 1, "a page can't switch Gee off");
+  // the new copy (what the worker injects into open tabs after an update) replaces the old badge and works at once
   const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
   await envA.sw.evaluate((id) => chrome.scripting.executeScript({ target: { tabId: id, allFrames: true }, files: ["content.js"] }), tabId);
   await page.keyboard.press("Escape");

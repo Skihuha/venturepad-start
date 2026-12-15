@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { VERSION } from "../../lib/config";
 import type { FactsView, Me, MemoryMatch, SessionRow } from "../../lib/types";
-import { Busy, Confirm, ErrorBox, fmtDate, openSite, useAction } from "../ui";
+import { Busy, Confirm, ErrorBox, fmtDate, Notice, openSite, useAction } from "../ui";
 import { YourFiles } from "./Files";
+import { Team } from "./Team";
 import { canUsePremium } from "./Gate";
 
 const STATE_LABEL: Record<string, string> = {
-  active: "Gee is on", allowance_used: "All Gee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include Gee", suspended: "Suspended",
+  active: "Gee is on", free: "Free answers", allowance_used: "All Gee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include Gee", suspended: "Suspended",
 };
 
 export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () => void; onRefresh: () => void }) {
@@ -21,7 +22,8 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
   const loadMemory = useAction(async () => setMemory((await api.searchMemory("")).items));
   const revoke = useAction(async (id: string) => { await api.revokeSession(id); await loadSessions.run(); });
   const remove = useAction(async (id: string) => { setForget(null); await api.deleteMemory(id); await loadMemory.run(); });
-  useEffect(() => { loadSessions.run(); onRefresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [answers, setAnswers] = useState<{ drafted: number; reused: number } | null>(null);
+  useEffect(() => { loadSessions.run(); onRefresh(); api.usage().then((u) => setAnswers(u.answers ?? null)).catch(() => undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <main>
@@ -30,13 +32,16 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         {me.user.name && <p className="muted">{me.user.email}</p>}
         <div className="row"><span className={`pill ${e.state === "active" ? "good" : "warn"}`}>{STATE_LABEL[e.state] ?? e.state}</span></div>
         {e.package && <p className="small">Package: {e.package.name}, until {fmtDate(e.package.ends_at)}. Packages are one-off; nothing renews automatically.</p>}
+        {e.free && e.state === "free" && <p className="small">Free Gee answers: {e.free.used} of {e.free.allowance} used, {e.free.remaining} left.</p>}
         {e.uses && <p className="small">Gee uses: {e.uses.used} of {e.uses.allowance} used, {e.uses.remaining} left.</p>}
         {e.message && <p className="small">{e.message}</p>}
+        {answers && answers.reused > 0 && <Notice tone="good">Last 30 days: {answers.reused} saved {answers.reused === 1 ? "answer" : "answers"} reused at no charge, {answers.drafted} new.</Notice>}
         <button className="btn ghost" onClick={() => openSite("/credits")}>Packages on VenturePrep</button>
       </div>
 
       <YourFiles canUpload={canUsePremium(me.entitlement)} />
       <InBoxSettings />
+      <Team />
 
       <div className="card col">
         <div className="spread"><h3>Your Vault facts</h3><button className="link" onClick={() => loadFacts.run()}>{facts ? "Refresh" : "Show"}</button></div>

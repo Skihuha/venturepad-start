@@ -91,3 +91,25 @@ Deno.test("formatCheck: a wordy landscape deck is still a deck (warned)", () => 
   assertEquals(r.warnings.some((w) => w.includes("average 220 words")), true);
   assertEquals(r.walls.length, 16);
 });
+
+Deno.test("the Simulator's brief takes the verdict, strong slides and top changes from a Deck Doctor review", async () => {
+  const { deckBriefFromReview } = await import("./deck-core.ts");
+  const b = deckBriefFromReview({
+    health: 64,
+    cards: [{ n: 1, verdict: "works", headline: "Farmers lose 30% to pests" }, { n: 2, verdict: "fix", headline: "Market" }],
+    deck: { verdict: "Strong problem, weak traction proof.", top_changes: [{ slide: 4, change: "Show paying customers", why: "x" }], consistency: [{ what: "Revenue differs on slides 3 and 9", slides: [3, 9], fix: "y" }] },
+  });
+  assertEquals(b.deck_concerns, ["Show paying customers", "Inconsistent: Revenue differs on slides 3 and 9"]);
+  assertEquals(b.deck_summary, "Strong problem, weak traction proof. Strongest slides: Farmers lose 30% to pests. Deck health 64/100.");
+  assertEquals(deckBriefFromReview(null), { deck_summary: undefined, deck_concerns: undefined });
+});
+
+Deno.test("a re-uploaded deck is matched to its earlier review, whatever the version suffix", async () => {
+  const { deckKey, sameDeck } = await import("./deck-core.ts");
+  assertEquals(deckKey("Shamba Deck v3 FINAL (1).pdf"), "shamba deck");
+  assertEquals(deckKey("shamba-deck-v4.pdf"), "shamba deck");
+  assertEquals(deckKey("Shamba Deck Dec 2026.pptx"), "shamba deck");
+  assertEquals(sameDeck({ title: "Shamba Sense deck", file_name: "deck v2.pdf" }, { title: "Shamba Sense Deck (final)", file_name: "x.pdf" }), true);
+  assertEquals(sameDeck({ title: "Shamba deck" }, { title: "Pesa Bridge deck" }), false);
+  assertEquals(sameDeck({ title: "v2" }, { title: "v3" }), false, "names that are only a version never match");
+});

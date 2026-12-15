@@ -9,21 +9,26 @@
 //     4. Deck level: top 5 changes, numbers that don't match, drafts of missing slides.
 //   8 credits (4 for a new version of a reviewed deck); refunded if the AI fails.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
+import { loadFounderContext } from "../_shared/founder-context.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 import {
-  cleanCard, cleanDeck, compareVersions, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
+  cleanCard, cleanDeck, compareVersions, sameDeck, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
   structureMap, unspace, wordCount, type DeckLevel, type Job, type PageFacts, type SlideCard, type Stage,
 } from "../_shared/deck-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("deck-doctor");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
 const COST = 8;
@@ -46,7 +51,7 @@ async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): 
   return out;
 }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -96,6 +101,16 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
   if (typeof b.parent_id === "string") {
     const { data } = await admin.from("deck_reviews").select("id, version, result").eq("id", b.parent_id).eq("user_id", uid).eq("status", "done").maybeSingle();
     parent = data;
+  }
+  // Re-uploaded without saying so: match the latest review of the same deck (by its
+  // name, version suffixes ignored) so the founder still sees what got better.
+  let autoMatched = false;
+  if (!parent && !b.parent_id && b.fresh !== true) {
+    const since = new Date(Date.now() - 180 * 86_400_000).toISOString();
+    const { data: recent } = await admin.from("deck_reviews").select("id, version, result, title, file_name").eq("user_id", uid).eq("status", "done")
+      .gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+    const hit = (recent ?? []).find((r) => sameDeck({ title: r.title, file_name: r.file_name }, { title: String(b.title ?? ""), file_name: String(b.file_name ?? "") }));
+    if (hit) { parent = { id: hit.id, version: hit.version, result: hit.result }; autoMatched = true; }
   }
   const cost = parent ? VERSION_COST : COST;
   const { error: spendErr } = await admin.rpc("sim_spend_credits", { _user: uid, _feature: "deck_doctor", _cost: cost });
@@ -160,7 +175,7 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
     const compare = parent?.result?.cards ? compareVersions(parent.result.cards as SlideCard[], cards) : null;
     const result = {
       schema: 1, stage, format, cards, map, deck, ask, health, compare,
-      required: REQUIRED[stage], previous_health: parent?.result?.health ?? null,
+      required: REQUIRED[stage], previous_health: parent?.result?.health ?? null, matched_previous: autoMatched,
     };
     const { data, error } = await admin.from("deck_reviews").insert({
       ...base, result, health, status: "done", charged: cost, version: parent ? parent.version + 1 : 1, parent_id: parent?.id ?? null,
@@ -193,13 +208,17 @@ async function slideBatch(stage: Stage, company: string, batch: Array<{ n: numbe
 }
 
 async function founderContext(admin: SupabaseClient, uid: string) {
-  const [{ data: vault }, { data: deals }] = await Promise.all([
+  const [{ data: vault }, { data: deals }, shared] = await Promise.all([
     admin.from("vault_identity").select("profile, dna").eq("user_id", uid).maybeSingle(),
     admin.from("deal_files").select("terms, updated_at").eq("user_id", uid).order("updated_at", { ascending: false }).limit(1),
+    // the shared founder context: Vault facts with sources (Gee's ledger included), so the
+    // deck is checked against the same numbers every other agent uses
+    loadFounderContext(admin, uid).catch(() => null),
   ]);
   const p = (vault?.profile ?? {}) as Record<string, unknown>;
   const company = ["startup_name", "company_name", "one_liner", "tagline", "problem", "solution", "sector", "country", "stage", "description"]
-    .map((k) => (typeof p[k] === "string" && p[k] ? `${k.replace("_", " ")}: ${p[k]}` : "")).filter(Boolean).join("; ").slice(0, 600);
+    .map((k) => (typeof p[k] === "string" && p[k] ? `${k.replace("_", " ")}: ${p[k]}` : "")).filter(Boolean).join("; ").slice(0, 600)
+    + (shared?.facts.length ? `\nVault facts: ${shared.facts.filter((f) => !["company_name", "sector", "stage", "country"].includes(f.key)).slice(0, 12).map((f) => `${f.label}: ${f.value.slice(0, 160)}`).join("; ")}`.slice(0, 1400) : "");
   const askRaw = Number((vault?.dna as Record<string, unknown> | null)?.fundraising_ask_usd);
   const t = (deals?.[0]?.terms ?? {}) as Record<string, unknown>;
   const amount = Number(t.amount);

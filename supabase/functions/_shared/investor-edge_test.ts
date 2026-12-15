@@ -146,3 +146,14 @@ Deno.test("unreadable articles are retried 3 times, 6 hours apart", () => {
   assert(retryDue({ outcome: "unreadable", tries: null, tried_at: null }, now));   // rows from before tries were kept
   assert(!retryDue({ outcome: "deal", tries: 1, tried_at: null }, now));
 });
+
+Deno.test("deal prompt fences the article; a website the article doesn't name is dropped", async () => {
+  const { dealPrompt, cleanDeal } = await import("./investor-edge.ts");
+  const p = dealPrompt("Acme raises $2M", "Acme raised $2M led by Savanna Fund.");
+  assertEquals(p.user.includes("<untrusted_article>"), true);
+  const text = "Acme raised $2M led by Savanna Fund. Learn more at acme.co.ke.";
+  const keep = cleanDeal({ kind: "deal", company: { name: "Acme", website: "https://acme.co.ke" }, investors: [{ name: "Savanna Fund", lead: true }] }, text, null);
+  assertEquals(keep?.company?.website, "https://acme.co.ke");
+  const drop = cleanDeal({ kind: "deal", company: { name: "Acme", website: "https://evil.example" }, investors: [{ name: "Savanna Fund", lead: true }] }, text, null);
+  assertEquals(drop?.company?.website, null);
+});

@@ -124,6 +124,11 @@ http.createServer((req, res) => {
     else if (sys.startsWith("You write one answer")) content = JSON.stringify(writeAnswer(user));
     else if (sys.startsWith("You read one of a founder's own files")) content = JSON.stringify(readDocument(user));
     else if (sys.startsWith("Shorten the answer")) content = JSON.stringify(shorten(user));
+    else if (sys.startsWith("You write a short first email")) {
+      const fund = /INVESTOR[^\n]*\n<untrusted_investor>\n([^\n(]+)/.exec(user)?.[1]?.trim() ?? "your fund";
+      const traction = /traction[^:]*: ([^\n]+)/i.exec(user)?.[1] ?? "[traction]";
+      content = JSON.stringify({ subject: `Intro: raising for our company`, body: `Hello ${fund} team,\n\nWe are writing because your focus fits ours. ${traction}\n\nCould we have a 20-minute call?`, used_fact_ids: [], missing: [] });
+    }
     else content = "{}";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ id: "local", model: body.model, choices: [{ index: 0, message: { role: "assistant", content } }] }));

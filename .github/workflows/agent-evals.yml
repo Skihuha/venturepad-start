@@ -1,0 +1,42 @@
+# ── Agent quality evals: golden sets, real model, nightly ────────────────────
+# supabase/tests/agent-evals with the real model: Deck Doctor gap recall, Founder DNA
+# verdict, checklist and stability (each case run twice), Investor Match precision,
+# Deal Room trap recall. Uses only the golden cases in the repo (no production data).
+# Needs the GROQ_API_KEY_EVAL secret; skips itself without it. Spend is capped per run
+# (AGENT_EVAL_MAX_CALLS). CI runs the same evals with a stand-in model on every push.
+name: Agent quality eval
+
+on:
+  schedule:
+    - cron: "37 1 * * *"   # 04:37 Nairobi
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_EVAL }}
+      AGENT_EVAL_MAX_CALLS: "40"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anything to run?
+        id: ready
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then echo "::notice::Agent eval skipped (secret GROQ_API_KEY_EVAL missing)."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: denoland/setup-deno@v2
+        if: steps.ready.outputs.run == 'true'
+        with:
+          deno-version: v2.x
+      - name: Eval
+        if: steps.ready.outputs.run == 'true'
+        run: deno run --allow-all --node-modules-dir=none supabase/tests/agent-evals/run.ts --live
+      - name: Summary
+        if: always() && steps.ready.outputs.run == 'true'
+        run: '[ -f supabase/tests/agent-evals/out/report.md ] && sed "/## Cases/,\$d" supabase/tests/agent-evals/out/report.md >> "$GITHUB_STEP_SUMMARY" || true'
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.ready.outputs.run == 'true'
+        with:
+          name: agent-eval-report
+          path: supabase/tests/agent-evals/out/
+          retention-days: 30

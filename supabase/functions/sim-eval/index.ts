@@ -12,6 +12,8 @@ import {
   newState, openingTurn, founderTurn, similarity, STAGE_ARCS, overallScore,
 } from "../_shared/sim-engine.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("sim-eval");
 const PROFILES: Record<string, { stage: Stage; style: string; facts: string }> = {
   strong: { stage: "seed", style: "Crisp and specific. Answer the question first, with numbers, then one line of context. Admit what you don't know.",
     facts: "PesaFlow: B2B payments API for Kenyan SMEs. 1,200 paying merchants, $180K monthly GMV growing 22% MoM for 7 months, 86% of the March cohort still transacting weekly. Revenue $9.4K MRR (take rate ~5.2% of GMV... actually 0.9% + $5/month). CAC $38 via agents ($15 activation + 0.1% of volume for 6 months), payback 4 months, gross margin 61%. Team: you (ex-bank payments engineer), co-founder Wanjiru (6 yrs telco merchant acquisition), 9 people, 5 engineers; biggest gap: a head of risk. Market: 1.6M formal SMEs in Kenya, 300K serviceable. Competitors: Pesapal, banks' own APIs. Raising $750K seed for Uganda + 2 engineers, 18 months runway, target $1M monthly GMV in 12 months." },

@@ -16,6 +16,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   simRoom, SimError, speakLine, stopSpeaking,
   type SimMessage, type SimProgress, type SimReport, type SimStartResult, type SimStage, type SimDifficulty, type SimMode,
@@ -28,6 +29,10 @@ import SimulationLobby from "./simulation/SimulationLobby";
 type Screen = "lobby" | "room" | "debrief";
 const ACTIVE_KEY = "vp_sim_active";
 const VOICE_KEY = "vp_sim_voice";
+// Voice is for phones only: on a computer typing is faster, so the mic and
+// "hear the investor" stay hidden there. Talk mode (phones): the investor speaks,
+// you tap to answer aloud, and your answer is sent when you stop.
+const TALK_KEY = "vp_sim_talk";
 const store = {
   get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string | null) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -54,6 +59,11 @@ export default function SimulationPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [hearInvestor, setHearInvestor] = useState(() => store.getLocal(VOICE_KEY) === "1");
+  const phone = useIsMobile();
+  const [talkPref, setTalkPref] = useState(() => store.getLocal(TALK_KEY) === "1");
+  const talkMode = phone && talkPref;
+  const talkRef = useRef(talkMode);
+  talkRef.current = talkMode;
 
   // lobby choices
   const [selectedPersona, setSelectedPersona] = useState("");
@@ -74,6 +84,7 @@ export default function SimulationPage() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timedOutRef = useRef<() => void>(() => {});
+  const sendRef = useRef<(text: string) => void>(() => {});
   const endingRef = useRef(false);
 
   // ── SECTION: Personas + memory ──────────────────────────────────────────────
@@ -129,8 +140,8 @@ export default function SimulationPage() {
   }, []);
 
   const investorSays = useCallback((m: SimMessage) => {
-    if (hearInvestor) speakLine(m.content, m.speaker ?? 0);
-  }, [hearInvestor]);
+    if (phone && (hearInvestor || talkMode)) speakLine(m.content, m.speaker ?? 0);
+  }, [phone, hearInvestor, talkMode]);
 
   // ── SECTION: Voice ──────────────────────────────────────────────────────────
   const startRecording = async () => {
@@ -148,7 +159,8 @@ export default function SimulationPage() {
         setIsTranscribing(true);
         try {
           const { text } = await simRoom.transcribe(blob);
-          if (text) setChatInput((prev) => (prev ? `${prev} ${text}` : text));
+          if (text && talkRef.current) sendRef.current(text);
+          else if (text) setChatInput((prev) => (prev ? `${prev} ${text}` : text));
           else toast({ title: "Didn't catch that", description: "Try again a little closer to the mic, or type your answer." });
         } catch (e) {
           toast({ title: "Couldn't transcribe", description: e instanceof SimError ? e.message : "Try typing your answer instead.", variant: "destructive" });
@@ -164,6 +176,13 @@ export default function SimulationPage() {
   };
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) { mediaRecorderRef.current.stop(); setIsRecording(false); }
+  };
+  const toggleTalk = () => {
+    setTalkPref((v) => {
+      store.setLocal(TALK_KEY, v ? "0" : "1");
+      if (v) stopSpeaking();
+      return !v;
+    });
   };
   const toggleHearInvestor = () => {
     setHearInvestor((v) => {
@@ -280,6 +299,7 @@ export default function SimulationPage() {
     }
   };
   timedOutRef.current = () => sendAnswer("", { timedOut: true });
+  sendRef.current = (text: string) => { setChatInput(""); void sendAnswer(text); };
 
   const handleSend = () => {
     const text = chatInput.trim();
@@ -355,6 +375,9 @@ export default function SimulationPage() {
         isTranscribing={isTranscribing}
         hearInvestor={hearInvestor}
         onToggleHearInvestor={toggleHearInvestor}
+        phone={phone}
+        talkMode={talkMode}
+        onToggleTalk={toggleTalk}
         questionTimer={questionTimer}
         autoEndPending={autoEndPending}
         elapsedSeconds={elapsedSeconds}
