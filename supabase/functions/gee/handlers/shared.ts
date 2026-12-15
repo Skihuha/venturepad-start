@@ -272,11 +272,11 @@ export async function ownedOpportunity(ctx: Ctx, id: string | undefined): Promis
 export async function take(ctx: Ctx, feature: "gee_analyse" | "gee_answer"): Promise<string> {
   const { data, error } = await ctx.admin.rpc("gee_take", { _user: ctx.uid, _feature: feature });
   dbFail(ctx, "take", error);
-  if (!data?.ok) throw new ApiError(402, "allowance_used", "You've used all the Gee answers in your package. Top up on VenturePrep to continue.");
+  if (!data?.ok) throw new ApiError(402, "allowance_used", "You have no Gee answers left. More come with a VenturePrep package.");
   return data.pass_id;
 }
 export async function refund(ctx: Ctx, feature: string, reason: string) {
-  const { error } = await ctx.admin.rpc("sim_refund_credits", { _user: ctx.uid, _feature: feature, _cost: 0, _reason: reason });
+  const { error } = await ctx.admin.rpc("gee_refund", { _user: ctx.uid, _feature: feature, _reason: reason });
   if (error) console.error(JSON.stringify({ rid: ctx.rid, where: "refund", msg: error.message }));
 }
 export function aiFailure(e: unknown): ApiError {

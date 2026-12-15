@@ -107,6 +107,7 @@ async function formFrames(tabId: number, url: string): Promise<string[]> {
 function plan(me: Me): string {
   const e = me.entitlement;
   if (e.state === "active") return `${e.package?.name ?? "Package"}${e.uses ? ` · ${e.uses.remaining} Gee ${e.uses.remaining === 1 ? "use" : "uses"} left` : ""}`;
+  if (e.state === "free" && e.free) return `Free · ${e.free.remaining} Gee ${e.free.remaining === 1 ? "answer" : "answers"} left`;
   return me.user.email ?? "by VenturePrep";
 }
 

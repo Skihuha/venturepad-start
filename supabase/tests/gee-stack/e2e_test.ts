@@ -19,12 +19,14 @@ const T = { sanitizeOps: false, sanitizeResources: false };
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 interface Founder { id: string; email: string; client: SupabaseClient; token: string; refresh: string; session: string }
-async function founder(tag: string, opts: { gee?: number; passDays?: number; noPass?: boolean; product?: string } = {}): Promise<Founder> {
+async function founder(tag: string, opts: { gee?: number; passDays?: number; noPass?: boolean; product?: string; freeLeft?: number } = {}): Promise<Founder> {
   const email = `${tag}-${run}@test.local`;
   const { data, error } = await admin.auth.admin.createUser({ email, password: "correct-horse-9", email_confirm: true });
   if (error) throw error;
   const id = data.user!.id;
   await sql`delete from public.billing_passes where user_id = ${id}`; // drop the welcome gift: known state
+  // free uses spent unless a test asks for some: tests of packages see only the package
+  await sql`insert into public.gee_free_uses (user_id, used) values (${id}, greatest(public.gee_free_allowance() - ${opts.freeLeft ?? 0}, 0))`;
   if (!opts.noPass) {
     await sql`insert into public.billing_passes (user_id, product_id, ends_at, allowances)
       values (${id}, ${opts.product ?? "month"}, now() + make_interval(days => ${opts.passDays ?? 20}), ${sql.json(opts.gee != null ? { gee: opts.gee } : { deck: 2 })})`;
@@ -208,9 +210,10 @@ Deno.test({ name: "subscription: every account state at the backend", ...T, fn: 
     assertEquals((await call(f, "GET", "/applications/history")).status, 200, "history stays readable");
     assertEquals((await call(f, "GET", "/auth/status")).status, 200);
   }
-  // premium (no AI) works when uses are used up, not when there's no Gee package
+  // premium (no AI) is free for every signed-in founder
   assertEquals((await call(used, "POST", "/page/analyse", { page: p })).status, 200);
-  assertEquals((await call(expired, "POST", "/page/analyse", { page: p })).body.code, "subscription_expired");
+  assertEquals((await call(expired, "POST", "/page/analyse", { page: p })).status, 200);
+  assertEquals((await call(none, "POST", "/page/analyse", { page: p })).status, 200);
   // "cancelled but paid": packages never renew, so an active one simply works until ends_at
   assertEquals((await call(A, "GET", "/entitlements")).body.state, "active");
 }});
@@ -220,7 +223,20 @@ Deno.test({ name: "subscription: a package ending while the extension is open ta
   const p = page({ title: "Grant", text: GRANT() });
   assertEquals((await call(f, "POST", "/page/analyse", { page: p })).status, 200);
   await sql`update public.billing_passes set ends_at = now() - interval '1 second' where user_id = ${f.id}`;
-  assertEquals((await call(f, "POST", "/page/analyse", { page: p })).body.code, "subscription_expired");
+  assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p })).body.code, "subscription_expired");
+}});
+
+Deno.test({ name: "subscription: free uses let a founder without a package try Gee", ...T, fn: async () => {
+  const f = await founder("free", { noPass: true, freeLeft: 2 });
+  const me = await call(f, "GET", "/auth/me");
+  assertEquals([me.body.entitlement.state, me.body.entitlement.free.remaining], ["free", 2]);
+  const p = (n: number) => page({ title: `Grant ${n}`, url: `https://funder.example.org/free-${run}-${n}`, text: GRANT(`round ${n}`) });
+  assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p(1) })).status, 200);
+  assertEquals((await call(f, "GET", "/entitlements")).body.free.remaining, 1);
+  assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p(2) })).status, 200);
+  const r = await call(f, "POST", "/opportunities/analyse", { page: p(3) });
+  assertEquals([r.status, r.body.code], [402, "subscription_required"]);
+  assertEquals((await sql`select count(*)::int n from public.billing_usage where user_id = ${f.id} and unit = 'gee_free'`)[0].n, 2);
 }});
 
 Deno.test({ name: "subscription: browser claims can't bypass the backend", ...T, fn: async () => {
@@ -398,11 +414,9 @@ async function upload(f: Founder, bytes: Uint8Array | string, name: string, fiel
 }
 
 Deno.test({ name: "upload: a founder adds their deck and model from the extension; Gee reads them at once", ...T, fn: async () => {
-  // no package: refused before the file is even looked at
+  // adding files is a free basic: works without a package
   const none = await founder("upnone", { noPass: true });
-  const refused = await upload(none, samplePdf(["Deck"]), "deck.pdf", { slot: "pitch_deck" });
-  assertEquals([refused.status, refused.body.code], [402, "subscription_required"]);
-  assertEquals((await sql`select count(*)::int n from public.vault_files where user_id = ${none.id}`)[0].n, 0);
+  assertEquals((await upload(none, samplePdf(["Deck"]), "deck.pdf", { slot: "pitch_deck" })).status, 201);
 
   const f = await founder("upload", { gee: 5 });
   const deck = samplePdf(["Kibanda Foods\nFresh produce for kiosks.\nBased in Kisumu, Kenya.", "Traction\n85 paying kiosks in Kisumu.", "The ask\nWe are raising US$150K for cold rooms."]);

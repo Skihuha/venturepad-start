@@ -12,19 +12,23 @@ export function AccessBanner({ ent }: { ent: Entitlement }) {
     }
     return null;
   }
+  if (ent.state === "free") {
+    return <div style={{ padding: "12px 14px 0" }}><Notice tone="info">{ent.message ?? "You're on Gee's free answers."} Reading forms, matching your files and your saved answers are always free.</Notice></div>;
+  }
   return (
     <div style={{ padding: "12px 14px 0" }}>
       <Notice tone="warn">
         <p>{ent.message}</p>
-        <p className="small">You can still see your applications and saved answers{ent.state === "allowance_used" ? ", check answers and manage documents" : ""}.</p>
+        <p className="small">{ent.state === "suspended" ? "" : "Reading forms, matching your files, checking answers and your saved answers stay free."}</p>
         <button className="btn primary" onClick={() => openSite("/credits")}>See VenturePrep packages</button>
       </Notice>
     </div>
   );
 }
 
-export const canUsePremium = (ent: Entitlement) => ent.state === "active" || ent.state === "allowance_used";
-export const canUseAi = (ent: Entitlement) => ent.state === "active";
+/** Non-AI features are free for every signed-in founder; AI needs free uses or a Gee package. */
+export const canUsePremium = (ent: Entitlement) => ent.state !== "suspended";
+export const canUseAi = (ent: Entitlement) => ent.state === "active" || ent.state === "free";
 
 /** A newer Gee is out (or this one is too old for the server): say so, with the way to update. */
 export function UpdateBanner({ me, required }: { me?: Me; required?: boolean }) {

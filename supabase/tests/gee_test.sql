@@ -15,7 +15,18 @@ UPDATE public.user_credits SET balance = 500 WHERE user_id = '00000000-0000-0000
 -- ── account state ────────────────────────────────────────────────────────────
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee01') ->> 'has_any_pass')::boolean = false, 'no package at all');
 SELECT pg_temp.check(public.gee_account_state('00000000-0000-0000-0000-00000000ee01') -> 'gee_pass' = 'null'::jsonb, 'no Gee pass');
-SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'gee_answer') ->> 'ok')::boolean = false, 'no Gee use without a Gee package, even with old credits');
+-- free uses: every founder gets some before a package is needed
+SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') -> 'free' ->> 'remaining')::int = 10, '10 free uses by default');
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee02', 'gee_answer') ->> 'free')::boolean, 'a free use is taken without a package');
+SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') -> 'free' ->> 'remaining')::int = 9, 'free use counted');
+SELECT public.gee_refund('00000000-0000-0000-0000-00000000ee02', 'gee_answer', 'test');
+SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') -> 'free' ->> 'remaining')::int = 10, 'a failed AI call gives the free use back');
+UPDATE public.gee_free_uses SET used = 9 WHERE user_id = '00000000-0000-0000-0000-00000000ee02';
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee02', 'gee_analyse') ->> 'ok')::boolean, 'last free use');
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee02', 'gee_answer') ->> 'ok')::boolean = false, 'no more free uses');
+SELECT pg_temp.check((SELECT used = 10 FROM public.gee_free_uses WHERE user_id = '00000000-0000-0000-0000-00000000ee02'), 'free uses never go past the allowance');
+INSERT INTO public.gee_free_uses (user_id, used) VALUES ('00000000-0000-0000-0000-00000000ee01', 10);
+SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'gee_answer') ->> 'ok')::boolean = false, 'no Gee use without a Gee package once free uses are spent, even with old credits');
 SELECT pg_temp.check((SELECT balance = 500 FROM public.user_credits WHERE user_id = '00000000-0000-0000-0000-00000000ee01'), 'old credits are never spent on Gee');
 
 -- an active package without Gee
@@ -30,7 +41,7 @@ SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'g
 SELECT pg_temp.check((public.gee_take('00000000-0000-0000-0000-00000000ee01', 'gee_answer') ->> 'ok')::boolean = false, 'third use refused');
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee01') -> 'gee_pass' ->> 'remaining')::int = 0, 'allowance used up is reported');
 SELECT pg_temp.check((SELECT count(*) = 2 FROM public.billing_usage WHERE user_id = '00000000-0000-0000-0000-00000000ee01' AND unit = 'gee'), 'each use is recorded');
-SELECT public.sim_refund_credits('00000000-0000-0000-0000-00000000ee01', 'gee_analyse', 0, 'test');
+SELECT public.gee_refund('00000000-0000-0000-0000-00000000ee01', 'gee_analyse', 'test');
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee01') -> 'gee_pass' ->> 'remaining')::int = 1, 'a failed AI call gives the use back');
 DO $$ BEGIN
   PERFORM public.gee_take('00000000-0000-0000-0000-00000000ee01', 'deck_doctor');

@@ -103,15 +103,22 @@ Deno.test("every account state maps to the right decision", () => {
     [{ exists: true, has_any_pass: true, has_active_pass: true, last_gee_pass_ended_at: "2026-11-01" }, "expired"],
     [{ exists: true, has_any_pass: true, has_active_pass: true, gee_pass: pass(0) }, "allowance_used"],
     [{ exists: true, has_any_pass: true, has_active_pass: true, gee_pass: pass(3) }, "active"],
+    [{ exists: true, has_any_pass: false, has_active_pass: false, free: { allowance: 10, used: 2, remaining: 8 } }, "free"],
+    [{ exists: true, has_any_pass: false, has_active_pass: false, free: { allowance: 10, used: 10, remaining: 0 } }, "no_subscription"],
+    [{ exists: true, has_any_pass: true, has_active_pass: true, gee_pass: pass(0), free: { allowance: 10, used: 0, remaining: 10 } }, "free"],
+    [{ exists: true, suspended: true, free: { allowance: 10, used: 0, remaining: 10 } }, "suspended"],
   ];
   for (const [db, want] of cases) assertEquals(accountState(db), want, JSON.stringify(db));
   assertEquals(decide("active", "metered").allowed, true);
   assertEquals(decide("allowance_used", "metered").status, 402);
   assertEquals(decide("allowance_used", "premium").allowed, true);
-  assertEquals(decide("expired", "premium").code, "subscription_expired");
+  assertEquals(decide("free", "metered").allowed, true, "free uses pay for AI calls");
+  assertEquals(decide("expired", "premium").allowed, true, "non-AI features are free for every signed-in founder");
+  assertEquals(decide("expired", "metered").code, "subscription_expired");
   assertEquals(decide("expired", "open").allowed, true, "history stays readable after a package ends");
   assertEquals(decide("no_subscription", "metered").code, "subscription_required");
-  assertEquals(decide("no_entitlement", "premium").code, "not_entitled");
+  assertEquals(decide("no_entitlement", "metered").code, "not_entitled");
+  assertEquals(decide("no_subscription", "premium").allowed, true);
   assertEquals(decide("suspended", "open").status, 403, "suspended accounts can't even read");
   assertEquals(entitlementView({ exists: true, gee_pass: pass(3) }, "active").renews, false);
 });

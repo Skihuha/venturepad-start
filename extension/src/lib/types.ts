@@ -1,6 +1,6 @@
 // Response shapes of the gee API (see docs/G_API_REFERENCE.md).
-export type AccountState = "suspended" | "no_subscription" | "expired" | "no_entitlement" | "allowance_used" | "active";
-export interface Entitlement { state: AccountState; includes_gee: boolean; renews: boolean; package: { name: string; ends_at: string } | null; uses: { allowance: number; used: number; remaining: number } | null; message: string | null }
+export type AccountState = "suspended" | "no_subscription" | "expired" | "no_entitlement" | "allowance_used" | "free" | "active";
+export interface Entitlement { state: AccountState; includes_gee: boolean; renews: boolean; package: { name: string; ends_at: string } | null; uses: { allowance: number; used: number; remaining: number } | null; free?: { allowance: number; used: number; remaining: number } | null; message: string | null }
 export interface ExtensionVersions { min_version: string | null; latest_version: string | null; update_url: string | null }
 export interface Me { user: { id: string; email: string | null; name: string | null }; session: { id: string; device_label: string; created_at: string } | null; entitlement: Entitlement; extension?: ExtensionVersions }
 export interface SessionRow { id: string; device_label: string; created_at: string; last_seen_at: string; revoked_at: string | null; current: boolean }
