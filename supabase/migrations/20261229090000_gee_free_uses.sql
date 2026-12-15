@@ -144,3 +144,29 @@ GRANT EXECUTE ON FUNCTION public.admin_set_setting(text, jsonb) TO authenticated
 ALTER TABLE public.gee_applications ADD COLUMN IF NOT EXISTS reminded_7d_at timestamptz;
 ALTER TABLE public.gee_applications ADD COLUMN IF NOT EXISTS reminded_1d_at timestamptz;
 CREATE INDEX IF NOT EXISTS gee_applications_deadline_idx ON public.gee_applications (deadline) WHERE deleted_at IS NULL AND deadline IS NOT NULL;
+
+-- ── Gee team seat: a co-founder writes from the founder's Vault ─────────────
+-- The owner invites with a one-time code (only its hash is kept, 7 days). A member
+-- reads the owner's Vault through the gee function only; their own answers,
+-- applications and Gee uses stay theirs. At most 2 members per owner.
+CREATE TABLE IF NOT EXISTS public.gee_team (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id     uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  member_id    uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+  code_hash    text NOT NULL UNIQUE,
+  label        text CHECK (length(label) <= 80),
+  expires_at   timestamptz NOT NULL DEFAULT now() + interval '7 days',
+  accepted_at  timestamptz,
+  revoked_at   timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CHECK (member_id IS NULL OR member_id <> owner_id)
+);
+-- one active team per member
+CREATE UNIQUE INDEX IF NOT EXISTS gee_team_one_per_member ON public.gee_team (member_id) WHERE member_id IS NOT NULL AND revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS gee_team_owner_idx ON public.gee_team (owner_id) WHERE revoked_at IS NULL;
+ALTER TABLE public.gee_team ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gee_team FROM anon, authenticated;
+GRANT ALL ON public.gee_team TO service_role;
+DROP POLICY IF EXISTS gee_team_own_read ON public.gee_team;
+CREATE POLICY gee_team_own_read ON public.gee_team FOR SELECT TO authenticated USING (owner_id = auth.uid() OR member_id = auth.uid());
+GRANT SELECT (id, owner_id, member_id, label, expires_at, accepted_at, revoked_at, created_at) ON public.gee_team TO authenticated;

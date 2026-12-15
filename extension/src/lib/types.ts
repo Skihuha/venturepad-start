@@ -81,3 +81,4 @@ export interface InvestorAtPage {
   in_tracker?: boolean;
 }
 export type Outreach = { status: "ready"; investor_id: string; subject: string; body: string; missing: string[] } | { status: "insufficient_information"; message: string };
+export interface TeamView { role: "solo" | "owner" | "member"; id?: string | null; owner?: { name: string | null }; max_members?: number; members: Array<{ id: string; status: "member" | "invited"; name: string | null; label: string | null; expires_at: string | null }> }

@@ -44,7 +44,7 @@ export async function searchMemory(ctx: Ctx) {
   const q = (ctx.query.get("q") ?? "").trim().slice(0, 300);
   const pg = paging(ctx.query);
   if (!q) {
-    const { data, error } = await ctx.admin.from("gee_memory").select("id,question,answer,category,updated_at").eq("user_id", ctx.uid).is("deleted_at", null)
+    const { data, error } = await ctx.admin.from("gee_memory").select("id,question,answer,category,updated_at").in("user_id", [...new Set([ctx.uid, ctx.vaultUid])]).is("deleted_at", null)
       .order("updated_at", { ascending: false }).range(pg.from, pg.to);
     dbFail(ctx, "memory.list", error);
     return paged(data, pg);

@@ -38,6 +38,7 @@ export const UNREADABLE: Record<string, string> = {
 };
 
 export async function uploadVaultFile(ctx: Ctx) {
+  if (ctx.team) throw new ApiError(403, "team_member_read_only", `You write from ${ctx.team.owner_name ?? "your team"}'s Founder Vault. Ask them to add or change files and facts.`);
   const form = ctx.body as FormData;
   const file = form?.get?.("file");
   if (!(file instanceof File)) throw new ApiError(400, "invalid_request", "file: choose a file to add.");
@@ -103,7 +104,7 @@ export async function uploadVaultFile(ctx: Ctx) {
   const docs = await loadDocs(ctx);
   const doc = docs.find((d) => d.id === fileId)!;
   const read = await readVaultDocs(ctx, [doc], 1, Number(doc.page_count ?? 0) > 0 ? new Set([doc.id]) : undefined);
-  const all = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
+  const all = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.vaultUid);
   const reads: DocRead[] = (all.data ?? []).filter((r: Row) => docs.some((d) => d.id === r.file_id && Number(d.version ?? 1) === Number(r.version)))
     .map((r: Row) => { const d = docs.find((x) => x.id === r.file_id)!; return { file_id: r.file_id, title: d.display_name || d.filename, kind: r.kind ?? "", pages: r.pages, facts: r.facts, status: r.status }; });
   const facts = await loadFacts(ctx);
@@ -123,7 +124,7 @@ export async function uploadVaultFile(ctx: Ctx) {
 /** The founder's key files, by slot, for the extension's file list. */
 export async function vaultFiles(ctx: Ctx) {
   const docs = await loadDocs(ctx);
-  const { data: rr, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
+  const { data: rr, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.vaultUid);
   dbFail(ctx, "files.reads", error);
   const readOf = (d: VaultDoc) => (rr ?? []).find((r: Row) => r.file_id === d.id && Number(r.version) === Number(d.version ?? 1)) ?? null;
   const types = (d: VaultDoc) => classify(d).types;

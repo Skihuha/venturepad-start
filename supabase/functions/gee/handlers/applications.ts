@@ -56,7 +56,7 @@ export async function detect(ctx: Ctx) {
 
 export async function memoryRows(ctx: Ctx): Promise<MemoryRow[]> {
   const { data, error } = await ctx.admin.from("gee_memory").select("id,question,answer,category,fact_keys,facts_hash,updated_at")
-    .eq("user_id", ctx.uid).is("deleted_at", null).order("updated_at", { ascending: false }).limit(300);
+    .in("user_id", [...new Set([ctx.uid, ctx.vaultUid])]).is("deleted_at", null).order("updated_at", { ascending: false }).limit(300);
   dbFail(ctx, "memory.rows", error);
   return (data ?? []) as MemoryRow[];
 }
@@ -299,7 +299,7 @@ export async function suggest(ctx: Ctx) {
   }
   const memory = await rankMemory(b.question, cats, await memoryRows(ctx), (keys) => factsHash(facts, keys));
   const best = memory.find((m) => !m.outdated && m.similarity >= 0.6);
-  const reads = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.uid);
+  const reads = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts").eq("user_id", ctx.vaultUid);
   const readList: DocRead[] = (reads.data ?? []).filter((r: Row) => docs.some((d) => d.id === r.file_id && Number(d.version ?? 1) === Number(r.version)))
     .map((r: Row) => ({ file_id: r.file_id, title: (() => { const d = docs.find((x) => x.id === r.file_id)!; return d.display_name || d.filename; })(), kind: r.kind ?? "", pages: r.pages, facts: r.facts, status: r.status }));
   const cover = coverage(facts, docs, readList);

@@ -92,6 +92,10 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/vault/read", "premium", H.readVault, "Read the founder's deck, plan or financial model into facts (no use; once per file version)"),
   r("GET", "/v1/vault/facts", "open", H.listFacts, "Vault facts with provenance, conflicts and outdated flags"),
   r("POST", "/v1/vault/facts", "premium", H.addFact, "Add a fact the founder supplies (dated, unverified)", { body: "FactBody" }),
+  r("GET", "/v1/team", "open", H.teamView, "Your Gee team: members you invited, or the founder whose Vault you write from"),
+  r("POST", "/v1/team/invite", "premium", H.teamInvite, "Invite a co-founder: a one-time code, valid 7 days", { body: "TeamInviteBody" }),
+  r("POST", "/v1/team/join", "open", H.teamJoin, "Join a founder's Gee team with their code", { body: "TeamJoinBody" }),
+  r("POST", "/v1/team/{id}/remove", "open", H.teamRemove, "Remove a member, cancel an invite, or leave a team"),
   r("POST", "/v1/investor/at-page", "premium", H.investorAtPage, "Is this page a fund in VenturePrep's records? Focus, cheque, deal team, fit", { body: "InvestorAtPageBody" }),
   r("POST", "/v1/investor/outreach", "metered", H.investorOutreach, "Draft a first email to this fund from the Vault (1 Gee use)", { body: "OutreachBody", ai: true }),
   r("POST", "/v1/investor/track", "premium", H.investorTrack, "Add this fund to the Investor tracker", { body: "InvestorTrackBody" }),
@@ -200,7 +204,14 @@ async function route(req: Request): Promise<Response> {
       if (raw.length > 400_000) throw new ApiError(413, "too_large", "That page is too large for Gee to read.");
       try { body = raw ? JSON.parse(raw) : {}; } catch { throw new ApiError(400, "invalid_json", "The request body isn't valid JSON."); }
     }
-    const ctx: Ctx = { req, rid, admin, uid, email: u.user.email ?? null, jwt, authSessionId, session, db, state, params: path.match(route.re)!.slice(1), query: url.searchParams, body, today: nairobiDay() };
+    // a team member writes from the team owner's Vault (read-only), with their own uses
+    const { data: tm } = await admin.from("gee_team").select("owner_id").eq("member_id", uid).not("accepted_at", "is", null).is("revoked_at", null).maybeSingle();
+    let team: Ctx["team"] = null;
+    if (tm?.owner_id) {
+      const { data: op } = await admin.from("profiles").select("full_name").eq("id", tm.owner_id).maybeSingle();
+      team = { owner_id: tm.owner_id, owner_name: op?.full_name ?? null };
+    }
+    const ctx: Ctx = { req, rid, admin, uid, vaultUid: team?.owner_id ?? uid, team, email: u.user.email ?? null, jwt, authSessionId, session, db, state, params: path.match(route.re)!.slice(1), query: url.searchParams, body, today: nairobiDay() };
     const out = await route.handler(ctx);
     const res = out instanceof Reply ? out : new Reply(200, out);
     console.log(JSON.stringify({ rid, route: routeName, uid, status: res.status, ms: Date.now() - t0 }));

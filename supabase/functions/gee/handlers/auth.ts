@@ -58,6 +58,7 @@ export async function me(ctx: Ctx) {
     user: { id: ctx.uid, email: ctx.email, name: await profileName(ctx) },
     session: ctx.session ? { id: ctx.session.id, device_label: ctx.session.device_label, created_at: ctx.session.created_at } : null,
     entitlement: entitlementView(ctx.db, ctx.state),
+    team: ctx.team ? { role: "member", owner_name: ctx.team.owner_name } : null,
   };
 }
 export const status = (ctx: Ctx) => ({ authenticated: true, account_state: ctx.state, entitlement: entitlementView(ctx.db, ctx.state) });

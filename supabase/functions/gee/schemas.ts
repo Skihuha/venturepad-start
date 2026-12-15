@@ -48,6 +48,8 @@ export const GenerateBody = z.object({
   page_url: s(2000).optional(),
 });
 export const FunderBody = z.object({ page_url: s(2000).min(8), top_url: s(2000).optional() });
+export const TeamInviteBody = z.object({ label: s(80).optional() });
+export const TeamJoinBody = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/, "That code doesn't look right") });
 export const InvestorAtPageBody = z.object({ page_url: s(2000).min(8) });
 export const OutreachBody = z.object({ investor_id: uuid, to: s(120).optional(), tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain") });
 export const InvestorTrackBody = z.object({ investor_id: uuid, contact: s(120).optional(), email: z.string().trim().email().max(200).optional() });

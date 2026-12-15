@@ -4,6 +4,7 @@ import { VERSION } from "../../lib/config";
 import type { FactsView, Me, MemoryMatch, SessionRow } from "../../lib/types";
 import { Busy, Confirm, ErrorBox, fmtDate, Notice, openSite, useAction } from "../ui";
 import { YourFiles } from "./Files";
+import { Team } from "./Team";
 import { canUsePremium } from "./Gate";
 
 const STATE_LABEL: Record<string, string> = {
@@ -40,6 +41,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
 
       <YourFiles canUpload={canUsePremium(me.entitlement)} />
       <InBoxSettings />
+      <Team />
 
       <div className="card col">
         <div className="spread"><h3>Your Vault facts</h3><button className="link" onClick={() => loadFacts.run()}>{facts ? "Refresh" : "Show"}</button></div>

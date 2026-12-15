@@ -1,4 +1,5 @@
-// ── gee handlers: shared (split from handlers.ts; every query scoped to ctx.uid) ──
+// ── gee handlers: shared (split from handlers.ts; every query scoped to ctx.uid, Vault
+//    reads to ctx.vaultUid: the founder's own, or the team owner's for a team member) ──
 // deno-lint-ignore-file no-unused-vars
 import { ApiError, audit, clientVersion, track, versionInfo, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "../http.ts";
 import * as S from "../schemas.ts";
@@ -31,10 +32,10 @@ export function parse<T>(schema: { safeParse: (v: unknown) => { success: true; d
 // ── Vault loading ───────────────────────────────────────────────────────────
 export async function loadFacts(ctx: Ctx): Promise<Fact[]> {
   const [id, prof, led] = await Promise.all([
-    ctx.admin.from("vault_identity").select("profile,dna,updated_at").eq("user_id", ctx.uid).maybeSingle(),
+    ctx.admin.from("vault_identity").select("profile,dna,updated_at").eq("user_id", ctx.vaultUid).maybeSingle(),
     ctx.admin.from("founder_profiles").select("full_name,startup_name,website,country,sector,sub_vertical,stage,founder_type,business_model,target_customer_segment,traction_summary,impact_mission,monthly_revenue_range,funding_raised_range,target_raise_usd,operating_countries,created_at")
-      .eq("user_id", ctx.uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    ctx.admin.from("gee_facts").select("*").eq("user_id", ctx.uid).is("deleted_at", null).order("created_at").limit(500),
+      .eq("user_id", ctx.vaultUid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ctx.admin.from("gee_facts").select("*").eq("user_id", ctx.vaultUid).is("deleted_at", null).order("created_at").limit(500),
   ]);
   dbFail(ctx, "facts.identity", id.error);
   dbFail(ctx, "facts.profile", prof.error);
@@ -51,7 +52,7 @@ export function sensibleAmount(a: string | null | undefined): string | null {
 export async function loadDocs(ctx: Ctx): Promise<VaultDoc[]> {
   const { data, error } = await ctx.admin.from("vault_files")
     .select("id,filename,display_name,description,section,category,file_type,file_size,created_at,updated_at,render_status,ocr_status,version,page_count,kind,storage_path")
-    .eq("user_id", ctx.uid).order("updated_at", { ascending: false }).limit(300);
+    .eq("user_id", ctx.vaultUid).order("updated_at", { ascending: false }).limit(300);
   dbFail(ctx, "docs.files", error);
   const files = (data ?? []) as VaultDoc[];
   if (!files.length) return [];
@@ -79,7 +80,7 @@ export async function saveRead(ctx: Ctx, row: Row) {
 
 export async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2, hasText?: Set<string>): Promise<DocRead[]> {
   if (!docs.length) return [];
-  const { data: rows, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.uid);
+  const { data: rows, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.vaultUid);
   dbFail(ctx, "docreads.list", error);
   const reads = new Map<string, Row>();
   for (const r of rows ?? []) {
@@ -96,7 +97,7 @@ export async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2, hasText
       dbFail(ctx, "docreads.pages", pe);
       const readable = { id: doc.id, title, version, kind, pages: (pages ?? []).map((p: Row) => ({ page_no: Number(p.page_no), text: String(p.text ?? "") })) };
       const text = docText(readable);
-      const base = { file_id: doc.id, version, user_id: ctx.uid, kind, pages: readable.pages.length, read_at: new Date().toISOString() };
+      const base = { file_id: doc.id, version, user_id: ctx.vaultUid, kind, pages: readable.pages.length, read_at: new Date().toISOString() };
       if (text.replace(/--- Page \d+ ---/g, "").trim().length < 40) {
         await saveRead(ctx, { ...base, status: "empty", facts: 0 });
         reads.set(doc.id, { ...base, status: "empty", facts: 0 });
@@ -107,11 +108,11 @@ export async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2, hasText
         const { kept, dropped } = verifyExtracted(run.data.facts, readable);
         // the new version replaces what Gee read from older versions of this file
         const { error: de } = await ctx.admin.from("gee_facts").update({ deleted_at: new Date().toISOString() })
-          .eq("user_id", ctx.uid).eq("document_id", doc.id).eq("source", "document").is("deleted_at", null);
+          .eq("user_id", ctx.vaultUid).eq("document_id", doc.id).eq("source", "document").is("deleted_at", null);
         dbFail(ctx, "docreads.retire", de);
         if (kept.length) {
           const { error: ie } = await ctx.admin.from("gee_facts").insert(kept.map((f) => ({
-            user_id: ctx.uid, key: f.key, value_text: f.value, value_num: f.value_num, source: "document", verification: "ai_extracted",
+            user_id: ctx.vaultUid, key: f.key, value_text: f.value, value_num: f.value_num, source: "document", verification: "ai_extracted",
             document_id: doc.id, note: sourceNote(title, f.page, f.quote),
           })));
           dbFail(ctx, "docreads.insert", ie);
@@ -168,7 +169,7 @@ export async function indexVaultDocs(ctx: Ctx, docs: VaultDoc[], pages: KbPage[]
   let added = 0;
   for (const d of todo) {
     const version = Number(d.version ?? 1);
-    const base = { file_id: d.id, version, user_id: ctx.uid, kind: kindOf(d), read_at: new Date().toISOString() };
+    const base = { file_id: d.id, version, user_id: ctx.vaultUid, kind: kindOf(d), read_at: new Date().toISOString() };
     try {
       const { data: blob, error } = await ctx.admin.storage.from("vault").download(String(d.storage_path));
       if (error || !blob) throw new Error(error?.message ?? "no file");
@@ -193,7 +194,7 @@ export async function indexVaultDocs(ctx: Ctx, docs: VaultDoc[], pages: KbPage[]
 }
 
 export async function readRows(ctx: Ctx, docs: VaultDoc[]): Promise<Map<string, Row>> {
-  const { data, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.uid);
+  const { data, error } = await ctx.admin.from("gee_document_reads").select("file_id,version,status,kind,pages,facts,read_at").eq("user_id", ctx.vaultUid);
   dbFail(ctx, "docreads.list", error);
   const m = new Map<string, Row>();
   for (const r of data ?? []) { const d = docs.find((x) => x.id === r.file_id); if (d && Number(r.version) === Number(d.version ?? 1)) m.set(r.file_id, r); }

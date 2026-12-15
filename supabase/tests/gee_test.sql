@@ -58,6 +58,13 @@ UPDATE auth.users SET banned_until = now() + interval '100 years' WHERE id = '00
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-00000000ee02') ->> 'suspended')::boolean, 'a banned account is suspended');
 SELECT pg_temp.check((public.gee_account_state('00000000-0000-0000-0000-0000000000ff') ->> 'exists')::boolean = false, 'unknown user');
 
+-- ── team seat: codes are stored only as hashes and never readable from the browser
+INSERT INTO public.gee_team (owner_id, code_hash) VALUES ('00000000-0000-0000-0000-00000000ee01', 'hash-1');
+DO $$ BEGIN
+  INSERT INTO public.gee_team (owner_id, member_id, code_hash) VALUES ('00000000-0000-0000-0000-00000000ee01', '00000000-0000-0000-0000-00000000ee01', 'hash-2');
+  RAISE EXCEPTION 'FAILED: an owner joined their own team';
+EXCEPTION WHEN check_violation THEN RAISE NOTICE 'ok  nobody joins their own team'; END $$;
+
 -- ── rows: users read their own, write nothing ────────────────────────────────
 INSERT INTO public.gee_applications (id, user_id, name) VALUES
   ('00000000-0000-0000-0000-00000000ea01', '00000000-0000-0000-0000-00000000ee01', 'A grant'),
@@ -74,6 +81,7 @@ SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000ee01', true);
 SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_applications), 'a founder sees only their own applications');
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.gee_memory), 'a founder cannot read another founder''s saved answers');
+SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_team), 'a founder sees their own team invites');
 DO $$ BEGIN
   BEGIN INSERT INTO public.gee_applications (user_id, name) VALUES ('00000000-0000-0000-0000-00000000ee01', 'x'); RAISE EXCEPTION 'FAILED: browser insert';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot create applications'; END;
@@ -89,6 +97,14 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  users cannot read account state of others'; END;
   BEGIN PERFORM * FROM public.gee_search_pages('00000000-0000-0000-0000-00000000ee02', 'x', 5); RAISE EXCEPTION 'FAILED: user searched pages';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  users cannot search another founder''s pages'; END;
+  BEGIN PERFORM code_hash FROM public.gee_team; RAISE EXCEPTION 'FAILED: team code hash readable';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  team invite codes are not readable from the browser'; END;
+  BEGIN INSERT INTO public.gee_team (owner_id, code_hash) VALUES ('00000000-0000-0000-0000-00000000ee01', 'x'); RAISE EXCEPTION 'FAILED: browser team insert';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot make team invites'; END;
+  BEGIN PERFORM public.gee_refund('00000000-0000-0000-0000-00000000ee01', 'gee_answer', 'x'); RAISE EXCEPTION 'FAILED: user called gee_refund';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  users cannot call gee_refund'; END;
+  BEGIN UPDATE public.gee_free_uses SET used = 0 WHERE true; RAISE EXCEPTION 'FAILED: browser reset free uses';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  the browser cannot reset free uses'; END;
   BEGIN PERFORM * FROM public.gee_idempotency; RAISE EXCEPTION 'FAILED: idempotency readable';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  stored responses are not readable from the browser'; END;
 END $$;

@@ -15,6 +15,9 @@ export interface Ctx {
   rid: string;
   admin: SupabaseClient;
   uid: string;
+  /** Whose Vault Gee writes from: the founder's own, or their team owner's (read-only). */
+  vaultUid: string;
+  team: { owner_id: string; owner_name: string | null } | null;
   email: string | null;
   jwt: string;
   authSessionId: string | null;

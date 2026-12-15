@@ -890,6 +890,48 @@ Deno.test({ name: "investor outreach: a fund's own site is recognised, an email 
   assertEquals((await call(B, "POST", "/investor/at-page", { page_url: `https://kilimo-${run}.example.com` })).body.in_tracker, false);
 }});
 
+// ── Team seat ───────────────────────────────────────────────────────────────
+Deno.test({ name: "team seat: a co-founder joins with a one-time code, writes from the owner's Vault, can't change it", ...T, fn: async () => {
+  const owner = await founder("towner", { gee: 5 });
+  await seedVault(owner, "A");
+  const mate = await founder("tmate", { gee: 5 });
+  const other = await founder("tother", { gee: 5 });
+  // before joining, the co-founder's Vault is empty
+  const before = await call(mate, "POST", "/applications/generate-answer", { question: "How many paying farmers do you have?" });
+  assertEquals(before.body.status, "insufficient_information");
+
+  const inv = await call(owner, "POST", "/team/invite", { label: "Brian" });
+  assertEquals(inv.status, 200, JSON.stringify(inv.body));
+  assert(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(inv.body.code));
+  assertEquals((await sql`select count(*)::int n from public.gee_team where code_hash = ${inv.body.code}`)[0].n, 0, "only the hash is stored");
+  assertEquals((await call(owner, "POST", "/team/join", { code: inv.body.code })).body.code, "own_code");
+  const j = await call(mate, "POST", "/team/join", { code: inv.body.code.toLowerCase() });
+  assertEquals(j.status, 200, JSON.stringify(j.body));
+  assertEquals((await call(other, "POST", "/team/join", { code: inv.body.code })).body.code, "invalid_code", "a code works once");
+
+  const me = await call(mate, "GET", "/auth/me");
+  assertEquals(me.body.team.role, "member");
+  const left = await geeLeft(mate.id), ownerLeft = await geeLeft(owner.id);
+  const a = await call(mate, "POST", "/applications/generate-answer", { question: "How many paying farmers do you have?" });
+  assertEquals(a.body.status, "ready", JSON.stringify(a.body));
+  assert(a.body.generated_answer.includes("1,200"), a.body.generated_answer);
+  assertEquals([await geeLeft(mate.id), await geeLeft(owner.id)], [left - 1, ownerLeft], "the member's own uses pay");
+  // the answer is the member's; the owner's history doesn't list it
+  assertEquals((await sql`select user_id from public.gee_answers where id = ${a.body.answer_id}`)[0].user_id, mate.id);
+  // read-only
+  assertEquals((await call(mate, "POST", "/vault/facts", { key: "traction", value: "9,999 farmers" })).body.code, "team_member_read_only");
+  assertEquals((await call(mate, "POST", "/team/invite", {})).body.code, "team_member");
+
+  const view = await call(owner, "GET", "/team");
+  assertEquals([view.body.role, view.body.members.length, view.body.members[0].status], ["owner", 1, "member"]);
+  // the owner removes the member: back to their own (empty) Vault
+  assertEquals((await call(owner, "POST", `/team/${view.body.members[0].id}/remove`, {})).status, 200);
+  assertEquals((await call(mate, "POST", "/applications/generate-answer", { question: "How many paying farmers do you have?" })).body.status, "insufficient_information");
+  // a stranger can't remove someone else's entry
+  const inv2 = await call(owner, "POST", "/team/invite", {});
+  assertEquals((await call(other, "POST", `/team/${inv2.body.id}/remove`, {})).status, 404);
+}});
+
 Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   const r = await fetch(`${API}/openapi.json`);
   const spec = await r.json();

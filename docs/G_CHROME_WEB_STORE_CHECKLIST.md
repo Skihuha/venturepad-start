@@ -1,52 +1,59 @@
-# Gee: Chrome Web Store checklist
+# Gee: Chrome Web Store checklist (version 1.1.0)
 
-Status as of December 2026. ☐ = still to do, ☑ = done in the code. Items marked
+Status as of 15 December 2026. ☐ = still to do, ☑ = done in the code. Items marked
 **Owner** need a decision or an account only the owner has.
 
 ## Package
 
-- ☑ Manifest V3, version 1.0.0, name "Gee by VenturePrep", description ≤132 characters
+- ☑ Manifest V3, version 1.1.0, name "Gee by VenturePrep", description ≤132 characters
 - ☑ Icons 16, 32, 48 and 128 (from the Gee app icon)
 - ☑ No remote code: every script is bundled, and the CSP is `script-src 'self'`
-- ☑ Least permissions: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`; site access optional and per site
-- ☑ `npm run package` makes `gee-extension-1.0.0.zip` and refuses a test build
+- ☑ Permissions: `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`; common form builders (Airtable, Typeform, Google Forms, Jotform, Tally, …) granted at install so Gee can help in their answer boxes; any other site optional and per site
+- ☑ Content scripts build no HTML from strings (a unit test blocks `innerHTML` and friends in `src/content`); the card lives in a closed shadow root in the browser's top layer
+- ☑ Three packages from one build (`scripts/build.mjs`):
+  - `npm run package` → `gee-extension-<v>.zip` with the fixed `key` (unpacked testing; stable extension ID)
+  - `npm run package:store` → `gee-chrome-<v>.zip` without `key` (the Web Store assigns the ID; the package step refuses a key here)
+  - `npm run package:edge` → `gee-edge-<v>.zip` for Microsoft Edge Add-ons
+- ☑ `.github/workflows/extension-release.yml`: manual release that uploads the store packages with the Chrome Web Store and Edge Add-ons APIs (secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_EXTENSION_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY`, `EDGE_PRODUCT_ID`) and tags `gee-v<version>`
 - ☑ No secret keys in the bundle (the build refuses them and scans the output)
+- ☑ Version check: the server answers 426 `update_required` below `GEE_MIN_EXTENSION`; the popup and panel show "Update Gee" with `GEE_STORE_URL`
+- ☑ Uninstall page: Chrome opens `/gee/uninstalled` (one optional reason, a funnel event)
+
+## After the first store upload (Owner)
+
+- ☐ The store gives the extension a new ID. Add `https://<new-id>.chromiumapp.org/` to Supabase Auth → Redirect URLs (Google sign-in through `chrome.identity`), and keep the test ID's entry for unpacked builds
+- ☐ Set `VITE_GEE_STORE_URL` on Vercel (the `/gee` page then shows "Add Gee to Chrome"), and `GEE_STORE_URL`, `GEE_LATEST_EXTENSION=1.1.0` on the `gee` function
+- ☐ CORS needs nothing: any `chrome-extension://` origin is allowed by the API (`_shared/cors.ts`)
 
 ## Listing (Owner)
 
-- ☐ Chrome Web Store developer account (one-off registration fee) in VenturePrep's name
-- ☐ Store description, category (Productivity), language English
-- ☐ Screenshots 1280×800 or 640×400. `docs/images/gee/` has panel captures from test fixtures; real-page screenshots need the owner's choice of example pages
+- ☐ Chrome Web Store developer account (one-off registration fee) in VenturePrep's name; Edge Partner Center account for Edge
+- ☐ Store description, category (Productivity), language English (French later: Gee already answers French, Portuguese, Swahili and Arabic forms in their language)
+- ☐ Screenshots 1280×800 or 640×400 (`docs/images/gee/` has captures from test fixtures)
 - ☐ Small promo tile 440×280
-- ☐ Support email and website (ventureprepservices.com)
+- ☐ Support email and website (ventureprepservices.com, `/gee`)
 
-## Privacy (Owner, with the text below as a starting point)
+## Privacy
 
-- ☐ The privacy policy at ventureprepservices.com/privacy must cover Gee:
-  - what is read (the page the founder opens Gee on)
-  - what is sent (page text, questions, relevant Vault facts) and where (VenturePrep's Supabase in eu-west-1; the model provider Groq for one request)
-  - what is stored, and for how long (see `G_DATABASE_SCHEMA.md` → Retention)
-  - how to delete it (in the extension, or by deleting the account)
-  - "Download my data"
-- ☐ Store "Privacy practices" tab. A single purpose: helping founders prepare funding applications from their own VenturePrep data. Justify each permission:
+- ☑ The privacy policy covers Gee (`/privacy#gee`): what is read and when, what is sent and where, retention, deletion, team seats; it names Groq as the provider that handles Gee's requests today
+- ☐ **Owner:** confirm Groq's API data terms (retention and no training) match the policy's sentence in section 3; change the sentence if they don't
+- ☐ Store "Privacy practices" tab. Single purpose: helping founders prepare funding applications from their own VenturePrep data. Permission reasons:
   - `activeTab`, `scripting`: read the page and insert approved text when the founder asks
+  - form-builder hosts: show Gee in the answer box the founder clicks into on those form sites
   - `sidePanel`: the interface
   - `storage`: the sign-in and settings
   - `contextMenus`: "Write this answer with Gee"
   - `identity`: "Continue with Google" sign-in
-  - optional host access: sites the founder chooses to allow
-- ☐ Data disclosure:
-  - collects authentication information, personally identifiable information (name, email) and website content (pages the founder opens Gee on)
-  - not sold, not used for credit decisions, not used for unrelated purposes
-- ☐ Confirm Groq's data-retention terms for API requests and name them in the policy
+  - optional host access: other sites the founder chooses to allow
+- ☐ Data disclosure: authentication information, personally identifiable information (name, email), website content (pages the founder opens Gee on). Not sold, not used for credit decisions, not used for unrelated purposes
 
-## Product decisions (Owner)
+## Product decisions
 
-- ☐ Which packages include Gee (`billing_products.allowances` gets `"gee": <uses>`), and how many uses. Until then every account sees "Your current package doesn't include Gee."
-- ☐ Whether new accounts' welcome gift includes Gee uses
+- ☑ Every signed-in founder gets free Gee: non-AI features always, and 10 free AI uses (admin setting `gee_free_uses`, 0–100, via `admin_set_setting`)
+- ☐ **Owner:** which packages include more Gee uses (`billing_products.allowances` gets `"gee": <uses>`)
 
 ## Before submitting
 
-- ☐ Deploy the migration and the `gee` function (see `G_DEPLOYMENT_GUIDE.md`), with explicit authorisation
-- ☐ Load `dist/` unpacked against production with a staff test account and do the manual pass in `G_TEST_REPORT.md` → "Manual checks before release"
-- ☐ Real-model quality review on 10–20 real funding pages (needs approval for the model calls)
+- ☐ Merge to `main` deploys the migrations and the `gee` function
+- ☐ Load the store package unpacked against production with a staff test account and do the manual pass in `G_TEST_REPORT.md` → "Manual checks before release"
+- ☐ Real-model quality review: add 10–20 real funding pages to `supabase/tests/gee-eval/cases.json`, set the repository secret `GROQ_API_KEY_EVAL`; the nightly `gee-eval` workflow then reports length, unsupported figures and injection flags

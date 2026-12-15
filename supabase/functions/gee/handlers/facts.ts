@@ -24,6 +24,7 @@ export async function listFacts(ctx: Ctx) {
   return { facts: facts.map((f) => ({ ...f, from: factFrom(f) })), conflicts: findConflicts(facts), outdated: facts.filter((f) => f.outdated).map((f) => f.id), vault_url: `${SITE()}/project?tab=identity` };
 }
 export async function addFact(ctx: Ctx) {
+  if (ctx.team) throw new ApiError(403, "team_member_read_only", `You write from ${ctx.team.owner_name ?? "your team"}'s Founder Vault. Ask them to add or change files and facts.`);
   const b = parse(S.FactBody, ctx.body);
   if (b.document_id) await ownedFiles(ctx, [b.document_id]);
   const num = /revenue|expenditure|count|employees|_usd$/.test(b.key) ? Number(String(b.value).replace(/[^\d.-]/g, "")) : NaN;
@@ -37,6 +38,7 @@ export async function addFact(ctx: Ctx) {
   return { ...data, conflicts: findConflicts(facts).filter((c) => c.key === b.key) };
 }
 export async function deleteFact(ctx: Ctx) {
+  if (ctx.team) throw new ApiError(403, "team_member_read_only", `You write from ${ctx.team.owner_name ?? "your team"}'s Founder Vault. Ask them to add or change files and facts.`);
   const id = uuidParam(ctx.params[0], "That fact");
   const { data, error } = await ctx.admin.from("gee_facts").update({ deleted_at: new Date().toISOString() }).eq("id", id).eq("user_id", ctx.uid).is("deleted_at", null).select("id");
   dbFail(ctx, "fact.delete", error);
