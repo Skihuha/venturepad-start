@@ -20,6 +20,8 @@ import {
   structureMap, unspace, wordCount, type DeckLevel, type Job, type PageFacts, type SlideCard, type Stage,
 } from "../_shared/deck-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("deck-doctor");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

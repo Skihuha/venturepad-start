@@ -20,6 +20,8 @@ import { htmlText } from "../_shared/investor-match.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, type FeedItem } from "../_shared/investor-edge.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("deal-radar");
 const UA = "VenturePrepDealRadar/1.0 (+https://ventureprepservices.com; startup-funding research)";
 const CHAIN = () => chainFromEnv("DEAL_RADAR_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 // One deadline per run, feeds and articles included (Edge Functions stop at 150 s).

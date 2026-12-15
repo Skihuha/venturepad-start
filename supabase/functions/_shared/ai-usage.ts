@@ -43,6 +43,10 @@ export function usageFrom(data: unknown): CallUsage {
   return { tokensIn: n(u.prompt_tokens ?? u.input_tokens), tokensOut: n(u.completion_tokens ?? u.output_tokens) };
 }
 
+let namedAgent: string | null = null;
+/** Each Edge Function names itself once at load (its folder name), for the usage log. */
+export function setAiAgent(name: string): void { namedAgent = name.slice(0, 60); }
+
 function mainModule(): string | undefined {
   try { return Deno.mainModule; } catch { return undefined; }
 }
@@ -53,7 +57,7 @@ export function recordCall(row: { agent?: string; user?: string | null; model: s
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return;
   const body = {
-    agent: (row.agent || agentFromModule(mainModule())).slice(0, 60),
+    agent: (row.agent || namedAgent || agentFromModule(mainModule())).slice(0, 60),
     user_id: row.user && /^[0-9a-f-]{36}$/i.test(row.user) ? row.user : null,
     model: row.model.slice(0, 120),
     ok: row.ok,

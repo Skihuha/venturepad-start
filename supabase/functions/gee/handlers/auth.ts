@@ -26,6 +26,12 @@ export async function registerSession(ctx: Ctx) {
   if (existing) return { session_id: existing.id, created_at: existing.created_at, device_label: existing.device_label };
   const { data, error } = await ctx.admin.from("gee_sessions").insert({ user_id: ctx.uid, auth_session_id: ctx.authSessionId, device_label: b.device_label, extension_version: b.extension_version ?? null })
     .select("id,created_at,device_label").single();
+  if (error?.code === "23505") {
+    // Registered at the same moment by another request from this sign-in (the panel and
+    // the service worker both start up): return the row that won.
+    const { data: won } = await ctx.admin.from("gee_sessions").select("*").eq("user_id", ctx.uid).eq("auth_session_id", ctx.authSessionId).maybeSingle();
+    if (won && !won.revoked_at) return { session_id: won.id, created_at: won.created_at, device_label: won.device_label };
+  }
   dbFail(ctx, "session.insert", error);
   await audit(ctx, "session_start", "gee_session", data!.id, { device: b.device_label });
   await track(ctx, "gee_signed_in", { version: b.extension_version ?? "", device: b.device_label });

@@ -8,6 +8,8 @@ import { buildPanel, canChangeStatus, statusNotice, type PanelJob } from "../_sh
 import { isAdminSession } from "../_shared/admin-check.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("advisor-panel");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

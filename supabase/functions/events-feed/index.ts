@@ -21,6 +21,8 @@ import {
 } from "../_shared/events-core.ts";
 import { fetchTable, SME_EVENTS_PAGE, smeEvent } from "../_shared/sme-centre.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("events-feed");
 const UA = "Mozilla/5.0 (compatible; VenturePrepEvents/1.0; +https://ventureprepservices.com)";
 const EB_QUERIES = ["startup", "tech", "technology", "entrepreneurship", "investment", "business", "ai", "fintech", "networking",
   "expo", "exhibition", "trade-show", "sme", "business-networking"];

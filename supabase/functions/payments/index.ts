@@ -14,6 +14,8 @@ import { sendLogged } from "../_shared/mailer.ts";
 import { logError } from "../_shared/error-log.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("payments");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

@@ -13,6 +13,8 @@ import { dueNudge, followUpDue, followUpEmail, nudgeEmail, replyCheckEmail } fro
 import { nairobiDayOf } from "../_shared/tz.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("founder-nudges");
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { "Content-Type": "application/json" } });
 

@@ -10,6 +10,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("graph-snapshot");
 type Src = {
   investors: [string, string, string, boolean, boolean][]; // id, name, slug, isPerson, curated
   companies: [string, string, string][];                   // id, name, slug

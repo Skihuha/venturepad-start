@@ -17,6 +17,8 @@ import { type Call, callsEmail, type Deal, type EventRow, nextStepFor, noticeEma
 import { nairobiDay } from "../_shared/tz.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("email-sweep");
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(b, status)), { status, headers: { "Content-Type": "application/json" } });
 const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
 const DAY = 86_400_000;

@@ -18,6 +18,8 @@ import {
   cleanExtracted, counterPrompt, DEBRIEF_PROMPT, EXTRACT_SYSTEM, extractPrompt, investorSystem, parseJson, type Ask,
 } from "../_shared/deal-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("deal-room");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

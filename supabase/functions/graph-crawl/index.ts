@@ -12,6 +12,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("graph-crawl");
 const UA = "VenturePrepGraphBot/0.1 (+https://ventureprepservices.com; startup-ecosystem research)";
 const MAX_BYTES = 1_500_000;
 const RUN_BUDGET_MS = 110_000;

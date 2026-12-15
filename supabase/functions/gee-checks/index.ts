@@ -22,6 +22,8 @@ import {
   callsCheck, type Check, deckCheck, investorsCheck, newStrongFits, type NumberFact, staleDeckFacts, weekOf,
 } from "../_shared/gee-checks-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("gee-checks");
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(b, status)), { status, headers: { "Content-Type": "application/json" } });
 const DAY = 86_400_000;
 /** Stay inside the function's time limit and Resend's daily allowance. */

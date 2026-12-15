@@ -23,6 +23,8 @@ import {
   readiness, reportPrompt, STAGES, typeById, typeFor, type CheckResult, type DnaAi, type RaiseVerdict, type Stage, type Tone,
 } from "../_shared/dna-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("founder-dna");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

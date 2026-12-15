@@ -20,6 +20,8 @@ import { isAdminSession } from "../_shared/admin-check.ts";
 import { domainMatches, type FounderCard, INTROS_PER_WEEK, rankFounders, stageLabel, type Thesis } from "../_shared/dealflow-core.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("investor-dealflow");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

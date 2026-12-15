@@ -39,6 +39,8 @@ import {
   rankBank, parseAiAnswer, FX_CURRENCIES, autoWelcome, orderFolders, SECTION_LABELS,
 } from "../_shared/dataroom-core.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("dataroom");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

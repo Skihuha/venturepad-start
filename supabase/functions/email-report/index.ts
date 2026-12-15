@@ -7,6 +7,8 @@ import { sendLogged } from "../_shared/mailer.ts";
 import { buildReport, REPORT_KINDS, REPORT_NAME, type ReportKind } from "../_shared/report-emails.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("email-report");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

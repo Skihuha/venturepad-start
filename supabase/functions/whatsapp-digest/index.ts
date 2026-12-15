@@ -19,6 +19,8 @@ import {
   daysBetween, type Ev, eventDay, eligibleEvents, eligibleOpps, nairobiDay, type Opp, pick, postText, rankOpps, slotFor, weekLink,
 } from "../_shared/wa-digest.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("whatsapp-digest");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

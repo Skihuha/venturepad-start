@@ -9,6 +9,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { PREF_COLUMN } from "../_shared/mailer.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("email-prefs");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",

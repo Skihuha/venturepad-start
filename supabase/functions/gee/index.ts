@@ -22,6 +22,8 @@ import { openapi } from "./openapi.ts";
 import { withCors } from "../_shared/cors.ts";
 import { UPLOAD_MAX_BYTES } from "../_shared/gee/file-text.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("gee");
 type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
 export interface Route { method: string; path: string; re: RegExp; access: Access; handler: Handler; summary: string; body?: string; noSession?: boolean; ai?: boolean; upload?: boolean }
 
@@ -184,9 +186,11 @@ async function route(req: Request): Promise<Response> {
       throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits` });
     }
 
-    // 5. how often (signing out always works: ending a session must never be refused)
+    // 5. how often (signing out always works: ending a session must never be refused; error
+    // and event reports have their own hourly limits and must never use up the founder's minute)
     const signingOut = route.method === "POST" && route.path === "/v1/auth/logout";
-    if (!signingOut && !(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
+    const report = route.method === "POST" && route.path.startsWith("/v1/client/");
+    if (!signingOut && !report && !(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
     if (route.ai && !(await allow(admin, { key: `hour:gee-ai:${uid}`, limit: AI_PER_HOUR, windowS: 3600 }, daily("gee-ai", uid, AI_PER_DAY)))) {
       throw new ApiError(429, "rate_limited", "You've reached Gee's hourly or daily writing limit. Try again later.");
     }

@@ -35,6 +35,8 @@ import { draft, notes, outcome, practise, prep } from "./outreach.ts";
 import { getRun, list } from "./runs.ts";
 import { dataDrive } from "./data-drive.ts";
 
+import { setAiAgent } from "../_shared/ai-usage.ts";
+setAiAgent("investor-agent");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
