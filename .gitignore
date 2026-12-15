@@ -63,3 +63,4 @@ backend/uploads/
 .env.*
 !.env.example
 supabase/tests/gee-eval/out/
+supabase/tests/agent-evals/out/

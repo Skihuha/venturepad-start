@@ -253,3 +253,11 @@ Deno.test("a recent round elsewhere in Africa is the second tier when you picked
   assertEquals([egypt.tier, kenya.tier, old.tier], [2, 1, 2]);
   assertEquals(scoreCandidate({ ...base, port_total: 4, port_africa: 3, peer_n: 1, peer_recent: 1, peers: [{ ...lori, country: "EG" }] }, { ...lg, country: "" }, NOW)!.tier, 1);
 });
+
+Deno.test("a sector tag ending in 'tech' is not sector-agnostic", () => {
+  assertEquals(scoreCandidate({ ...base, sectors_focus: ["Healthtech"], countries_focus: ["KE"] }, cr, NOW), null);
+  const tech = scoreCandidate({ ...base, sectors_focus: ["Technology"], countries_focus: ["KE"] }, cr, NOW);
+  assert(tech?.stated.includes("Says it invests across sectors"));
+  const agn = scoreCandidate({ ...base, sectors_focus: ["Sector agnostic"], countries_focus: ["KE"] }, cr, NOW);
+  assert(agn !== null);
+});
