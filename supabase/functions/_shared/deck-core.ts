@@ -257,3 +257,21 @@ export function deckBriefFromReview(result: unknown): { deck_summary?: string; d
   ].slice(0, 3);
   return { deck_summary: summary || undefined, deck_concerns: concerns.length ? concerns : undefined };
 }
+
+// ── Same deck, new version? ─────────────────────────────────────────────────
+/** "Shamba Deck v3 FINAL (1).pdf" and "shamba-deck-v4.pdf" are the same deck. */
+export function deckKey(name: string | null | undefined): string {
+  return String(name ?? "").toLowerCase()
+    .replace(/\.(pdf|pptx?|key)$/i, "")
+    .replace(/\((\d+|copy)\)/g, " ")
+    .replace(/\b(v|ver|version)\s*\d+(\.\d+)?\b/g, " ")
+    .replace(/\b(final|latest|updated|new|draft|copy|edit(ed)?|rev(ised)?)\b/g, " ")
+    .replace(/\b(20\d\d|19\d\d)([-_.]?\d{1,2}){0,2}\b/g, " ")
+    .replace(/\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+export function sameDeck(a: { title?: string | null; file_name?: string | null }, b: { title?: string | null; file_name?: string | null }): boolean {
+  const ka = [deckKey(a.title), deckKey(a.file_name)].filter((k) => k.length >= 3);
+  const kb = [deckKey(b.title), deckKey(b.file_name)].filter((k) => k.length >= 3);
+  return ka.some((x) => kb.includes(x));
+}

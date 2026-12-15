@@ -5,13 +5,13 @@ import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown } from "@/components/icons";
+import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { briefFileName, deckBrief, downloadText, printReport } from "@/lib/deck-export";
+import { briefFileName, deckBrief, deckOutlineDoc, downloadText, outlineFileName, printReport } from "@/lib/deck-export";
 import { supabase } from "@/lib/supabase";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { uploadDoc } from "@/lib/vault-api";
@@ -250,6 +250,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
           catch { toast({ title: "Couldn't copy — use Download instead", variant: "destructive" }); }
         }} data-testid="deck-copy-brief"><ClipboardCopy className="h-4 w-4 mr-1" />Copy brief for Claude</Button>
         <Button size="sm" variant="outline" onClick={() => downloadText(briefFileName(title, r.version), deckBrief(r, slides, title))} data-testid="deck-download-brief"><Download className="h-4 w-4 mr-1" />Download brief</Button>
+        <Button size="sm" variant="outline" onClick={() => downloadText(outlineFileName(title, r.version), deckOutlineDoc(r, slides, title), "application/msword")} data-testid="deck-download-outline"><FileText className="h-4 w-4 mr-1" />Slide outline (Word)</Button>
         <Button size="sm" variant="outline" onClick={() => { if (!printReport(r, slides, title, thumbs)) toast({ title: "Allow pop-ups to print the report", variant: "destructive" }); }} data-testid="deck-print"><Printer className="h-4 w-4 mr-1" />Print / save PDF</Button>
       </Card>
 
@@ -260,6 +261,7 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       {r.compare && r.compare.length > 0 && (
         <Card className="p-5 space-y-2">
           <h2 className="font-black">What changed since last version</h2>
+          {r.matched_previous && <p className="text-xs text-muted-foreground">Compared with your earlier review of this deck (same name).</p>}
           {r.compare.map((c) => (
             <p key={c.job} className="text-sm">{c.better ? <CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" /> : c.better === false ? <TrendingDown className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-rose-500" /> : <ArrowRightLeft className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-muted-foreground" />}<b>{c.label}</b>: {c.before} → {c.after}</p>
           ))}

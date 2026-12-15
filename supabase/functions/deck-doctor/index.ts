@@ -15,7 +15,7 @@ import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import {
-  cleanCard, cleanDeck, compareVersions, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
+  cleanCard, cleanDeck, compareVersions, sameDeck, deckHealth, deckPrompt, formatCheck, jobLabel, REQUIRED, SLIDE_SYSTEM, slidesPrompt,
   structureMap, unspace, wordCount, type DeckLevel, type Job, type PageFacts, type SlideCard, type Stage,
 } from "../_shared/deck-core.ts";
 
@@ -99,6 +99,16 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
     const { data } = await admin.from("deck_reviews").select("id, version, result").eq("id", b.parent_id).eq("user_id", uid).eq("status", "done").maybeSingle();
     parent = data;
   }
+  // Re-uploaded without saying so: match the latest review of the same deck (by its
+  // name, version suffixes ignored) so the founder still sees what got better.
+  let autoMatched = false;
+  if (!parent && !b.parent_id && b.fresh !== true) {
+    const since = new Date(Date.now() - 180 * 86_400_000).toISOString();
+    const { data: recent } = await admin.from("deck_reviews").select("id, version, result, title, file_name").eq("user_id", uid).eq("status", "done")
+      .gte("created_at", since).order("created_at", { ascending: false }).limit(20);
+    const hit = (recent ?? []).find((r) => sameDeck({ title: r.title, file_name: r.file_name }, { title: String(b.title ?? ""), file_name: String(b.file_name ?? "") }));
+    if (hit) { parent = { id: hit.id, version: hit.version, result: hit.result }; autoMatched = true; }
+  }
   const cost = parent ? VERSION_COST : COST;
   const { error: spendErr } = await admin.rpc("sim_spend_credits", { _user: uid, _feature: "deck_doctor", _cost: cost });
   if (spendErr) {
@@ -162,7 +172,7 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
     const compare = parent?.result?.cards ? compareVersions(parent.result.cards as SlideCard[], cards) : null;
     const result = {
       schema: 1, stage, format, cards, map, deck, ask, health, compare,
-      required: REQUIRED[stage], previous_health: parent?.result?.health ?? null,
+      required: REQUIRED[stage], previous_health: parent?.result?.health ?? null, matched_previous: autoMatched,
     };
     const { data, error } = await admin.from("deck_reviews").insert({
       ...base, result, health, status: "done", charged: cost, version: parent ? parent.version + 1 : 1, parent_id: parent?.id ?? null,
