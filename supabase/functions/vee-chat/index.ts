@@ -11,6 +11,7 @@
 // - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 
@@ -49,7 +50,7 @@ Rules:
 
 type Msg = { role: "user" | "assistant"; content: string };
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 

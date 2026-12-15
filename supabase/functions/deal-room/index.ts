@@ -10,6 +10,7 @@
 //   practice_end    {practice_id}                  coaching debrief (saved).
 // One use of the package (or old credits) is taken up front and refunded if the AI can't answer.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { aiChat, AiError } from "../_shared/ai.ts";
 import {
   cleanExtracted, counterPrompt, DEBRIEF_PROMPT, EXTRACT_SYSTEM, extractPrompt, investorSystem, parseJson, type Ask,
@@ -29,7 +30,7 @@ const MAX_TURNS = 14;
 
 class HttpError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

@@ -9,9 +9,9 @@
 
 import { z } from "npm:zod@3.23.8";
 import { aiChain, AiError, chainFromEnv, type ChatMessage } from "../ai.ts";
-import { fence } from "./opportunity.ts";
+import { fence } from "../untrusted.ts";
 
-export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v3", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2" } as const;
+export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v4", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2" } as const;
 
 const CHAIN = () => chainFromEnv("GEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 
@@ -119,7 +119,8 @@ export function answerMessages(p: {
       GUARD,
     ].join("\n") },
     { role: "user", content: [
-      `QUESTION: ${p.question}`,
+      // the label comes from the page: fenced like the help text, and kept short
+      `QUESTION (as the form labels it): ${fence("question", questionForPrompt(p.question))}`,
       p.help ? `Help text on the form: ${fence("help", p.help)}` : "",
       `LIMIT: ${p.limitText}`,
       p.tone ? `Tone wanted: ${p.tone}` : "",
@@ -130,6 +131,12 @@ export function answerMessages(p: {
       p.previous ? `\nAN ANSWER THE FOUNDER APPROVED BEFORE for a similar question (reuse what still fits):\n${fence("previous", p.previous)}` : "",
     ].filter(Boolean).join("\n") },
   ];
+}
+
+/** The form's question as the model sees it: one line, at most 300 characters. */
+export function questionForPrompt(q: string): string {
+  const t = (q ?? "").replace(/\s+/g, " ").trim();
+  return t.length > 300 ? `${t.slice(0, 299)}…` : t;
 }
 
 // ── Document reader ─────────────────────────────────────────────────────────

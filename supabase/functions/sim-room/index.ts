@@ -14,6 +14,7 @@
 //   memory     {} → focus areas from the founder's last meetings (lobby).
 //   transcribe multipart {file} → speech to text (Groq Whisper).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { AiError } from "../_shared/ai.ts";
 import {
   type Brief, type Persona, type SimState, type Stage, type Difficulty, type TranscriptLine, type FounderTurnNote,
@@ -34,7 +35,7 @@ const DIFFS: Difficulty[] = ["easy", "medium", "hard", "brutal"];
 const MAX_ANSWER = 4000;
 const TURN_LIMIT_PER_HOUR = 120;
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 

@@ -19,6 +19,7 @@ import { nairobiDay } from "../_shared/tz.ts";
 import { ApiError, CORS, type Ctx, json, Reply } from "./http.ts";
 import * as H from "./handlers.ts";
 import { openapi } from "./openapi.ts";
+import { withCors } from "../_shared/cors.ts";
 import { UPLOAD_MAX_BYTES } from "../_shared/gee/file-text.ts";
 
 type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
@@ -201,4 +202,4 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) Deno.serve(withCors(handle));

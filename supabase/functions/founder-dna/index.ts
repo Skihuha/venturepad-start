@@ -11,6 +11,7 @@
 //            First report free, then 5 credits. If the AI is down the founder still gets
 //            their type and an honest "receipts unavailable" note, and is not charged.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { aiChat } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
@@ -33,7 +34,7 @@ class HttpError extends Error { constructor(public status: number, message: stri
 const RETAKE_COST = 5;
 const FOLLOWUPS_PER_HOUR = 20;
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

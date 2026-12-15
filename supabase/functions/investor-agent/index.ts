@@ -23,6 +23,7 @@
 //   data_drive {limit}            → fills missing cheque, stages, apply page and public emails for
 //                                   equity investors with an African record, from their own sites.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { parseJson } from "../_shared/deal-core.ts";
 import { investorSite, peopleFrom } from "../_shared/site-people.ts";
@@ -56,7 +57,7 @@ const CACHE_DAYS = 30;
 const FREE_EXTRAS = 3;                  // "worth a try" fits given free on top
 const CHAIN = () => chainFromEnv("INVESTOR_AGENT_CHAIN", ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"]);
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

@@ -81,19 +81,28 @@ export async function usage(ctx: Ctx, row: { operation: string; units?: number; 
 /** A handler result with a status other than 200. */
 export class Reply { constructor(public status: number, public body: unknown) {} }
 
-/** Replays the stored response when the same Idempotency-Key is sent again for the same route. */
+/** Replays the stored response when the same Idempotency-Key is sent again for the same route.
+ *  A "pending" row (status 0) is written before the work starts: the primary key is the lock,
+ *  so two copies of the same request sent at the same moment can't both run (and charge). */
 export async function idempotent(ctx: Ctx, route: string, run: () => Promise<{ status: number; body: unknown }>): Promise<Reply> {
   const key = ctx.req.headers.get("idempotency-key")?.trim();
   if (!key) { const o = await run(); return new Reply(o.status, o.body); }
   if (key.length < 8 || key.length > 100) throw new ApiError(400, "bad_idempotency_key", "Idempotency-Key must be 8–100 characters.");
-  const { data } = await ctx.admin.from("gee_idempotency").select("route,status,response").eq("user_id", ctx.uid).eq("key", key).maybeSingle();
-  if (data) {
+  const claim = await ctx.admin.from("gee_idempotency").insert({ user_id: ctx.uid, key, route, status: 0, response: {} });
+  if (claim.error) {
+    if (claim.error.code !== "23505") dbFail(ctx, "idempotency.claim", claim.error);
+    const { data } = await ctx.admin.from("gee_idempotency").select("route,status,response,created_at").eq("user_id", ctx.uid).eq("key", key).maybeSingle();
+    if (!data) throw new ApiError(409, "request_in_progress", "Gee is still working on that. Wait a moment.");
     if (data.route !== route) throw new ApiError(409, "idempotency_key_reused", "That Idempotency-Key was already used for a different request.");
+    if (data.status === 0) throw new ApiError(409, "request_in_progress", "Gee is still working on that. Wait a moment.");
     return new Reply(data.status, data.response);
   }
-  const out = await run();
-  if (out.status < 500) {
-    await ctx.admin.from("gee_idempotency").upsert({ user_id: ctx.uid, key, route, status: out.status, response: out.body }, { onConflict: "user_id,key", ignoreDuplicates: true });
+  let out: { status: number; body: unknown };
+  try { out = await run(); } catch (e) {
+    await ctx.admin.from("gee_idempotency").delete().eq("user_id", ctx.uid).eq("key", key);
+    throw e;
   }
+  if (out.status < 500) await ctx.admin.from("gee_idempotency").update({ status: out.status, response: out.body }).eq("user_id", ctx.uid).eq("key", key);
+  else await ctx.admin.from("gee_idempotency").delete().eq("user_id", ctx.uid).eq("key", key);
   return new Reply(out.status, out.body);
 }

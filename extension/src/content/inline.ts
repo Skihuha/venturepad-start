@@ -37,6 +37,10 @@ let card: HTMLDivElement | null = null;
 let current: FieldCtx | null = null;
 let raf = 0;
 let enabled = true;
+// When the founder last clicked or typed on this page (trusted events only). A page can
+// move focus by script; Gee only fetches and pops up a suggestion after a real click or key.
+let lastUserInput = 0;
+const userDriven = () => Date.now() - lastUserInput < 1500;
 const suggestions = new Map<string, InlineReply>(); // per question, for this page
 const drafts = new Map<string, InlineReply>();
 
@@ -110,6 +114,31 @@ const CSS = `
 a { color: #2F7D32; }
 `;
 
+/** Gee's face as an SVG node: parsed once from the build-time markup, never from page or server text. */
+let faceNode: Element | null = null;
+function face(): Node {
+  if (!faceNode) {
+    const doc = new DOMParser().parseFromString(__GEE_FACE_SVG__, "image/svg+xml");
+    faceNode = doc.documentElement.nodeName === "svg" ? doc.documentElement : document.createElement("span");
+  }
+  return document.importNode(faceNode, true);
+}
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+};
+
+/** The layer lives in the browser's top layer (a manual popover): no page element can sit above it. */
+function raise() {
+  if (!host) return;
+  try {
+    if (host.matches(":popover-open")) host.hidePopover();
+    host.showPopover();
+  } catch { /* no popover support: stays a fixed layer with the highest z-index */ }
+}
+
 function ensureLayer() {
   if (host?.isConnected) return;
   host = document.createElement("gee-inline");
@@ -131,13 +160,15 @@ function ensureLayer() {
   badge.type = "button";
   badge.setAttribute("aria-label", "Gee: help with this answer");
   badge.title = "Gee: help with this answer";
-  badge.innerHTML = `${__GEE_FACE_SVG__}<span class="dot"></span>`;
+  badge.append(face(), el("span", "dot"));
   badge.addEventListener("mousedown", (e) => e.preventDefault()); // keep the box focused
   badge.addEventListener("click", () => { if (current) openCard(current); });
   counter = document.createElement("span");
   counter.className = "count";
   root.append(badge, counter);
+  host.setAttribute("popover", "manual");
   document.documentElement.append(host);
+  raise();
 }
 
 function hideAll() {
@@ -212,13 +243,11 @@ async function prefetch(f: FieldCtx) {
   const s = suggestions.get(k)!;
   if (current === f && badge) badge.classList.toggle("has", s.kind === "suggest" && (!!s.direct || !!s.saved));
   // a short, empty box with a value Gee knows: show it right away, like a typing suggestion
-  if (current === f && s.kind === "suggest" && s.direct && !f.long && !valueOf(f.el).trim() && !card) openCard(f);
+  if (current === f && s.kind === "suggest" && s.direct && !f.long && !valueOf(f.el).trim() && !card && userDriven()) openCard(f);
 }
 
 // ── the card ────────────────────────────────────────────────────────────────
 function closeCard() { card?.remove(); card = null; }
-
-function esc(s: string) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)); }
 
 function shell(title: string): HTMLDivElement {
   closeCard();
@@ -226,10 +255,18 @@ function shell(title: string): HTMLDivElement {
   card.className = "card";
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Gee's suggestion");
-  card.innerHTML = `<div class="head">${__GEE_FACE_SVG__}<span>${esc(title)}</span><button class="x" type="button" aria-label="Close">×</button></div><div class="body" aria-live="polite"></div><div class="row"></div>`;
-  card.querySelector(".x")!.addEventListener("click", () => { closeCard(); current?.el.focus(); });
+  const head = el("div", "head");
+  const x = el("button", "x", "×");
+  x.type = "button";
+  x.setAttribute("aria-label", "Close");
+  x.addEventListener("click", () => { closeCard(); current?.el.focus(); });
+  head.append(face(), el("span", "", title), x);
+  const body = el("div", "body");
+  body.setAttribute("aria-live", "polite");
+  card.append(head, body, el("div", "row"));
   card.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) e.preventDefault(); });
   root!.append(card);
+  raise(); // above anything the page opened since
   return card;
 }
 
@@ -259,7 +296,9 @@ function render(f: FieldCtx, s: InlineReply) {
       for (const v of s.direct.values) {
         const b = document.createElement("button");
         b.type = "button"; b.className = "pick";
-        b.innerHTML = `<span>${esc(v.value)}<small>${esc(v.from)}</small></span>`;
+        const span = el("span", "", v.value);
+        span.append(el("small", "", v.from));
+        b.append(span);
         b.addEventListener("click", () => insert(f, v.value, null));
         body.append(b);
       }
@@ -303,7 +342,7 @@ async function openCard(f: FieldCtx) {
   const k = key(f);
   if (drafts.has(k)) return render(f, drafts.get(k)!);
   const c = shell("Gee");
-  c.querySelector(".body")!.innerHTML = `<p class="muted">Gee is looking in your Vault…</p>`;
+  c.querySelector(".body")!.append(el("p", "muted", "Gee is looking in your Vault…"));
   placeCard(f.el.getBoundingClientRect());
   if (!suggestions.has(k)) suggestions.set(k, await ask({ type: "gee:inline:suggest", ...req(f) }));
   if (current === f) render(f, suggestions.get(k)!);
@@ -313,7 +352,7 @@ async function draft(f: FieldCtx, again = false) {
   const k = key(f);
   if (!again && drafts.has(k)) return render(f, drafts.get(k)!);
   const c = shell("Gee");
-  c.querySelector(".body")!.innerHTML = `<p class="muted">Gee is writing from your Vault and files… (up to a minute the first time, while it reads your deck)</p>`;
+  c.querySelector(".body")!.append(el("p", "muted", "Gee is writing from your Vault and files… (up to a minute the first time, while it reads your deck)"));
   placeCard(f.el.getBoundingClientRect());
   badge?.classList.add("busy");
   const r = await ask({ type: "gee:inline:draft", ...req(f) });
@@ -327,8 +366,9 @@ async function insert(f: FieldCtx, text: string, answerId: string | null) {
   const res = await insertText(f.el, text);
   if (!res.ok) {
     const c = shell("Gee");
-    c.querySelector(".body")!.innerHTML = `<p class="warn">${res.reason === "too_long" ? "That's longer than this box allows. Shorten it first." : "This page didn't take the text. Copy it and paste it in yourself."}</p><p class="draft"></p>`;
-    c.querySelector(".draft")!.textContent = text;
+    c.querySelector(".body")!.append(
+      el("p", "warn", res.reason === "too_long" ? "That's longer than this box allows. Shorten it first." : "This page didn't take the text. Copy it and paste it in yourself."),
+      el("p", "draft", text));
     placeCard(f.el.getBoundingClientRect());
   }
   ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: res.ok }).catch(() => undefined);
@@ -352,7 +392,7 @@ function track(el: Target | null) {
   current = f;
   badge?.classList.remove("has");
   schedule();
-  void prefetch(f);
+  if (userDriven()) void prefetch(f);
 }
 
 function onBlur() {
@@ -375,9 +415,14 @@ function onKey(e: KeyboardEvent) {
 const onStorage = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {
   if (area === "local" && "gee.inline.off" in ch) { enabled = !ch["gee.inline.off"].newValue; if (!enabled) { current = null; hideAll(); } }
 };
+const onUser = (e: Event) => { if (e.isTrusted) lastUserInput = Date.now(); };
 const onDown = (e: PointerEvent) => { if (card && host && !e.composedPath().includes(host) && !(current && e.composedPath().includes(current.el))) closeCard(); };
 const onFocusGuarded = (e: FocusEvent) => { if (cutOff()) { stop(); return; } onFocus(e); };
 const onResize = () => schedule();
+
+/** A newer Gee asks older copies to step aside. A page can send the same event, so only a
+ *  copy an update has cut off from the extension obeys it. */
+const onRetire = () => { if (cutOff()) stop(); };
 
 /** Takes this copy of Gee out of the page: its listeners and its badge. */
 function stop() {
@@ -386,7 +431,9 @@ function stop() {
   document.removeEventListener("input", schedule, true);
   document.removeEventListener("keydown", onKey, true);
   document.removeEventListener("pointerdown", onDown, true);
-  document.removeEventListener("gee:retire", stop);
+  document.removeEventListener("pointerdown", onUser, true);
+  document.removeEventListener("keydown", onUser, true);
+  document.removeEventListener("gee:retire", onRetire);
   window.removeEventListener("scroll", schedule, true);
   window.removeEventListener("resize", onResize);
   try { chrome.storage?.onChanged?.removeListener(onStorage); } catch { /* cut off already */ }
@@ -402,7 +449,9 @@ export function startInline() {
   // a copy from before an update (a separate script world) steps aside, and its badge goes
   document.dispatchEvent(new CustomEvent("gee:retire"));
   document.querySelectorAll("gee-inline").forEach((n) => n.remove());
-  document.addEventListener("gee:retire", stop);
+  document.addEventListener("gee:retire", onRetire);
+  document.addEventListener("pointerdown", onUser, true);
+  document.addEventListener("keydown", onUser, true);
   chrome.storage?.local?.get("gee.inline.off").then((v) => { enabled = !v["gee.inline.off"]; }).catch(() => undefined);
   chrome.storage?.onChanged?.addListener(onStorage);
   document.addEventListener("focusin", onFocusGuarded, true);

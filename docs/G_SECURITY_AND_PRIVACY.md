@@ -6,11 +6,15 @@
 
 | Gee does | Gee never |
 |----------|-----------|
-| Read a page after the founder opens Gee on it | Run on pages by itself: no content script in the manifest, no host access at install |
+| Read a page after the founder opens Gee on it, or on a site where Gee works in the answer boxes: the 10 form builders funders use (Airtable, Typeform, Google Forms, Microsoft Forms, Jotform, Tally, Fillout, Zoho Forms, Paperform), granted at install and listed by Chrome, and sites the founder allows with one click | Read any other site without the founder's click; fetch or pop up a suggestion when a page moves focus by script (only after a real click or key) |
 | Write answers from the founder's own Vault | Invent facts: with nothing in the Vault it says what's missing instead |
 | Insert text after the founder presses Insert and confirms | Submit a form, press Enter, or click a page button |
 | Share a Data Room after the founder ticks "I want to share these documents" | Share without that confirmation, or make a link without an expiry |
 | Mark an application submitted when the founder says so | Infer submission from page activity |
+
+Install-time site access (since 1.0.9): Chrome shows "Read and change your data on airtable.com, typeform.com, docs.google.com/forms, …" when Gee is added. On those sites the content script is declared in the manifest for every frame, so Gee appears in an embedded form's answer box. It reads a field's label when the founder clicks into it, and sends nothing until then. The Web Store disclosure must name these sites (`G_CHROME_WEB_STORE_CHECKLIST.md`).
+
+The in-box layer is in the browser's top layer (a manual popover), so no page element can be drawn over Gee's card. It is built from DOM nodes only (a unit test fails on `innerHTML` in `src/content`). Before Insert, the card says which site the text goes to and whether VenturePrep knows the funder.
 
 ## Identity and access
 

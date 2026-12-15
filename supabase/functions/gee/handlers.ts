@@ -696,7 +696,7 @@ async function generateRun(ctx: Ctx) {
   if (unbacked.length) {
     warnings.push({ type: "not_in_vault", message: `Gee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
   }
-  if (run.data.page_instructions_ignored || injectionSignals(`${b.help}\n${oppText}`).length) {
+  if (run.data.page_instructions_ignored || injectionSignals(`${b.question}\n${b.help}\n${oppText}`).length) {
     warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
   }
   const used = facts.filter((f) => usedIds.includes(f.id));
