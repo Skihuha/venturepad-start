@@ -1,4 +1,5 @@
-// Zips dist/ into gee-extension-<version>.zip for the Chrome Web Store.
+// Zips a build into a zip: dist/ → gee-extension-<version>.zip (unpacked-id build),
+// --store: dist-store/ → gee-chrome-<version>.zip, --edge: dist-edge/ → gee-edge-<version>.zip.
 // Refuses a test build, and checks the manifest asks for no broad host access.
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, dirname, resolve } from "node:path";
@@ -6,11 +7,14 @@ import { fileURLToPath } from "node:url";
 import { deflateRawSync, crc32 } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const dist = join(root, "dist");
+const edge = process.argv.includes("--edge");
+const store = process.argv.includes("--store");
+const dist = join(root, edge ? "dist-edge" : store ? "dist-store" : "dist");
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
 // install-time access is only for the named form builders: never local test hosts or every site
 const wide = (manifest.host_permissions ?? []).filter((h) => /127\.0\.0\.1|localhost|^(\*|https?):\/\/\*\//.test(h));
 if (/test build/i.test(manifest.name) || wide.length) throw new Error(`dist/ is a test build or asks for broad host access at install (${wide.join(", ")}). Run npm run build.`);
+if ((store || edge) && manifest.key) throw new Error("Store packages must not carry a key field (the store gives Gee its id).");
 if (!/^https:\/\//.test(manifest.content_security_policy.extension_pages.match(/connect-src (\S+)/)?.[1] ?? "")) throw new Error("connect-src must be an https origin.");
 
 const files = [];
@@ -41,6 +45,6 @@ const cd = Buffer.concat(central);
 const end = Buffer.alloc(22);
 end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
 end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
-const out = join(root, `gee-extension-${manifest.version}.zip`);
+const out = join(root, `gee-${edge ? "edge" : store ? "chrome" : "extension"}-${manifest.version}.zip`);
 writeFileSync(out, Buffer.concat([...parts, cd, end]));
 console.log(`${out}: ${files.length} files, ${(statSync(out).size / 1024).toFixed(0)} KB`);

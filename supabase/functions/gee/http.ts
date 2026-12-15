@@ -106,3 +106,31 @@ export async function idempotent(ctx: Ctx, route: string, run: () => Promise<{ s
   else await ctx.admin.from("gee_idempotency").delete().eq("user_id", ctx.uid).eq("key", key);
   return new Reply(out.status, out.body);
 }
+
+/** A product event for /admin/funnel (funnel_events). Names and small props only: never page text or answers. */
+export async function track(ctx: Ctx, event: string, props: Row = {}) {
+  const { error } = await ctx.admin.from("funnel_events").insert({ user_id: ctx.uid, event, props: { source: "gee", ...props } });
+  if (error) console.warn(JSON.stringify({ rid: ctx.rid, where: "track", msg: error.message }));
+}
+
+// ── Extension versions ──────────────────────────────────────────────────────
+/** "gee-extension/1.2.3" (or "gee-web/…") → "1.2.3". */
+export function clientVersion(info: string | null): string | null {
+  return /^gee-extension\/(\d+\.\d+\.\d+)/.exec(info ?? "")?.[1] ?? null;
+}
+/** -1, 0 or 1, comparing dotted versions numerically. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+export function versionInfo() {
+  return {
+    min_version: Deno.env.get("GEE_MIN_EXTENSION") || null,
+    latest_version: Deno.env.get("GEE_LATEST_EXTENSION") || null,
+    update_url: Deno.env.get("GEE_STORE_URL") || null,
+  };
+}

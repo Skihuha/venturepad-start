@@ -1,4 +1,6 @@
-import type { Entitlement } from "../../lib/types";
+import type { Entitlement, Me } from "../../lib/types";
+import { compareVersions } from "../../lib/api";
+import { VERSION } from "../../lib/config";
 import { fmtDate, Notice, openSite } from "../ui";
 
 /** What the server says this account may use. The panel never decides access itself. */
@@ -23,3 +25,19 @@ export function AccessBanner({ ent }: { ent: Entitlement }) {
 
 export const canUsePremium = (ent: Entitlement) => ent.state === "active" || ent.state === "allowance_used";
 export const canUseAi = (ent: Entitlement) => ent.state === "active";
+
+/** A newer Gee is out (or this one is too old for the server): say so, with the way to update. */
+export function UpdateBanner({ me, required }: { me?: Me; required?: boolean }) {
+  const v = me?.extension;
+  const behind = !!v?.latest_version && compareVersions(VERSION, v.latest_version) < 0;
+  if (!required && !behind) return null;
+  return (
+    <div style={{ padding: "12px 14px 0" }} data-testid="gee-update">
+      <Notice tone={required ? "bad" : "info"}>
+        <p>{required ? "This version of Gee is too old for VenturePrep's server. Update Gee to keep going." : `A newer Gee (${v!.latest_version}) is out. You have ${VERSION}.`}</p>
+        <p className="small">Chrome updates extensions by itself within a few hours. To update now, open chrome://extensions, turn on Developer mode and press Update.</p>
+        {v?.update_url && <button className="btn" onClick={() => chrome.tabs.create({ url: v.update_url! })}>Open Gee in the Web Store</button>}
+      </Notice>
+    </div>
+  );
+}

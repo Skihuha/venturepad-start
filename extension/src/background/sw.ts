@@ -4,7 +4,11 @@
 // allowed, and makes the API calls for that in-box helper (the content script on
 // the page never sees a token: it asks here, and this worker uses the founder's
 // sign-in from extension storage).
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, trackEvent } from "../lib/api";
+import { reportCrashes } from "../lib/telemetry";
+import { SITE_URL } from "../lib/config";
+
+reportCrashes("worker");
 import { NewAccountError, signInWithGoogle } from "../lib/auth";
 import type { Generated, Insufficient } from "../lib/types";
 import type { InlineReply, InlineRequest } from "../shared/messages";
@@ -24,6 +28,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason === "install") {
     await chrome.storage.session.set({ "gee.welcome": true });
   }
+  // a short "why did you remove Gee?" page (anonymous; one tap)
+  try { chrome.runtime.setUninstallURL(`${SITE_URL}/gee/uninstalled?v=${chrome.runtime.getManifest().version}`); } catch { /* not in tests */ }
 });
 
 chrome.runtime.onStartup.addListener(() => { ownClick(); });
@@ -95,6 +101,9 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       return { kind: "draft", answer_id: r.answer_id, answer: r.generated_answer, character_count: r.character_count, word_count: r.word_count, from, pages: r.pages_used ?? [],
         missing: r.missing_information, gaps: r.gaps ?? [], warnings: r.verification_warnings.map((w) => w.message) };
     }
+    case "gee:inline:event":
+      trackEvent(msg.name);
+      return { kind: "ok" };
     case "gee:inline:inserted":
       await api.insertLog({ answer_id: msg.answer_id ?? undefined, answer_text: msg.answer_text, matched: msg.matched }).catch(() => undefined);
       return { kind: "ok" };

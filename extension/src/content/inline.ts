@@ -349,6 +349,7 @@ function render(f: FieldCtx, s: InlineReply) {
   }
   // where the text goes, and whether VenturePrep knows the funder, before any Insert
   if (funder && (s.kind === "suggest" || s.kind === "draft")) {
+    if (funder.status === "unknown") void ask({ type: "gee:inline:event", name: "gee_funder_warning_shown" });
     const p = el("p", funder.status === "unknown" ? "note" : "muted", `Goes into: ${funder.destination}. ${funder.note}`);
     p.dataset.funder = funder.status;
     body.append(p);
@@ -359,6 +360,7 @@ function render(f: FieldCtx, s: InlineReply) {
 
 async function openCard(f: FieldCtx) {
   const k = key(f);
+  void ask({ type: "gee:inline:event", name: "gee_inline_opened" });
   if (drafts.has(k)) return render(f, drafts.get(k)!);
   const c = shell("Gee");
   c.querySelector(".body")!.append(el("p", "muted", "Gee is looking in your Vault…"));

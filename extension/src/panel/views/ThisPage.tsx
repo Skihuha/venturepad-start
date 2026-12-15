@@ -225,7 +225,13 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             return (
               <Notice key={i} tone="info">
                 The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. Gee can read it once you allow {fhost}.
-                <div><button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the ${name === fhost ? "form" : `${name} form`}`}</button></div>
+                <div className="row">
+                  <button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the ${name === fhost ? "form" : `${name} form`}`}</button>
+                  {(() => {
+                    const src = page.snap.iframes.find((x) => x.origin === f.origin && x.src)?.src;
+                    return src ? <button className="btn" onClick={() => chrome.tabs.create({ url: src, index: (tab.index ?? 0) + 1 })}>Open the form in its own tab</button> : null;
+                  })()}
+                </div>
               </Notice>
             );
           })}

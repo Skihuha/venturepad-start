@@ -20,6 +20,8 @@ export const PageSnapshot = z.object({
   links_accepted_hint: z.boolean().optional(),
 });
 
+export const ClientErrorBody = z.object({ where: s(60).min(1), code: s(60).default("error"), message: s(300).default(""), request_id: s(64).optional(), route: s(120).optional() });
+export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
 export const RegisterSession = z.object({ device_label: s(80).default("Chrome"), extension_version: s(20).optional() });
 
 export const PageBody = z.object({ page: PageSnapshot });

@@ -216,5 +216,20 @@ async function runChain(chain: string[], messages: ChatMessage[],
 // Read a chain from an env var ("a,b,c"), falling back to the given default.
 export function chainFromEnv(name: string, fallback: string[]): string[] {
   const list = (Deno.env.get(name) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return list.length ? list : fallback;
+  return withBackup(list.length ? list : fallback);
+}
+
+/**
+ * A second provider behind every chain, so a Groq outage or policy change doesn't stop
+ * every agent and Gee. AI_BACKUP_CHAIN (e.g. "anthropic:claude-haiku-5-5") is appended to
+ * every chain; with ANTHROPIC_API_KEY set and no AI_BACKUP_CHAIN, Claude Haiku is the backup.
+ * Entries whose provider has no key are skipped by runChain, so this costs nothing unset.
+ */
+export const DEFAULT_BACKUP = "anthropic:claude-haiku-5-5";
+export function withBackup(chain: string[], env: { backup?: string | null; anthropicKey?: string | null } = {
+  backup: Deno.env.get("AI_BACKUP_CHAIN"), anthropicKey: Deno.env.get("ANTHROPIC_API_KEY"),
+}): string[] {
+  const backup = (env.backup ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const extra = backup.length ? backup : env.anthropicKey ? [DEFAULT_BACKUP] : [];
+  return [...chain, ...extra.filter((e) => !chain.includes(e))];
 }

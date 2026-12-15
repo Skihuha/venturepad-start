@@ -3,3 +3,5 @@ dist-test
 node_modules
 *.zip
 tests/browser/fixtures/react-form.js
+dist-store
+dist-edge

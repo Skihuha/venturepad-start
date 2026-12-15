@@ -16,7 +16,7 @@ import { accountState, type Access, decide, type DbAccountState } from "../_shar
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
 import { nairobiDay } from "../_shared/tz.ts";
-import { ApiError, CORS, type Ctx, json, Reply } from "./http.ts";
+import { ApiError, clientVersion, compareVersions, CORS, type Ctx, json, Reply, versionInfo } from "./http.ts";
 import * as H from "./handlers.ts";
 import { openapi } from "./openapi.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -38,6 +38,9 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/auth/logout", "open", H.logout, "End this extension sign-in and its Supabase session"),
   r("GET", "/v1/auth/sessions", "open", H.listSessions, "Extension sign-ins on this account"),
   r("POST", "/v1/auth/sessions/{id}/revoke", "open", H.revokeSession, "End one extension sign-in"),
+
+  r("POST", "/v1/client/error", "open", H.clientError, "Report an error from the extension (codes and ids only, never page text)", { body: "ClientErrorBody" }),
+  r("POST", "/v1/client/event", "open", H.clientEvent, "Record a product event from the extension (allowed names only)", { body: "ClientEventBody" }),
 
   r("GET", "/v1/entitlements", "open", H.entitlements, "Gee access from the founder's VenturePrep package"),
   r("GET", "/v1/subscription/status", "open", H.entitlements, "Same as /v1/entitlements"),
@@ -124,6 +127,14 @@ export async function handle(req: Request): Promise<Response> {
     const route = candidates.find((x) => x.method === req.method);
     if (!route) throw new ApiError(405, "method_not_allowed", `Use ${candidates.map((x) => x.method).join(" or ")}.`);
     routeName = `${route.method} ${route.path}`;
+
+    // 0. an extension older than the server supports (a known bug, an API change) is asked to update;
+    //    signing out and error reports always work
+    const ver = clientVersion(req.headers.get("x-client-info"));
+    const min = versionInfo().min_version;
+    if (ver && min && compareVersions(ver, min) < 0 && !["/v1/auth/logout", "/v1/client/error"].includes(route.path)) {
+      throw new ApiError(426, "update_required", "Please update Gee: this version is too old for VenturePrep's server. Chrome updates extensions by itself within a few hours, or update it now in chrome://extensions.", versionInfo());
+    }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");

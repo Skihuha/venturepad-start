@@ -132,7 +132,7 @@ jobs:
       - name: Unit tests
         run: npx vitest run
       - name: Production build and package
-        run: npm run package
+        run: npm run package && npm run package:store && npm run package:edge
 
   # Keys, tokens and passwords must never be committed.
   secrets:

@@ -1,11 +1,12 @@
 // Response shapes of the gee API (see docs/G_API_REFERENCE.md).
 export type AccountState = "suspended" | "no_subscription" | "expired" | "no_entitlement" | "allowance_used" | "active";
 export interface Entitlement { state: AccountState; includes_gee: boolean; renews: boolean; package: { name: string; ends_at: string } | null; uses: { allowance: number; used: number; remaining: number } | null; message: string | null }
-export interface Me { user: { id: string; email: string | null; name: string | null }; session: { id: string; device_label: string; created_at: string } | null; entitlement: Entitlement }
+export interface ExtensionVersions { min_version: string | null; latest_version: string | null; update_url: string | null }
+export interface Me { user: { id: string; email: string | null; name: string | null }; session: { id: string; device_label: string; created_at: string } | null; entitlement: Entitlement; extension?: ExtensionVersions }
 export interface SessionRow { id: string; device_label: string; created_at: string; last_seen_at: string; revoked_at: string | null; current: boolean }
 
 export interface FieldInfo { field_id: string; label: string; help: string; tag: string; type: string; name: string; required: boolean; maxlength: number | null; options: string[]; accepts_file: boolean; frame: string | null; value_length: number }
-export interface Snapshot { url: string; title: string; main_text: string; headings: string[]; sections: Array<{ heading: string; text: string }>; fields: FieldInfo[]; iframes: Array<{ origin: string; readable: boolean }>; links_accepted_hint: boolean }
+export interface Snapshot { url: string; title: string; main_text: string; headings: string[]; sections: Array<{ heading: string; text: string }>; fields: FieldInfo[]; iframes: Array<{ origin: string; readable: boolean; src?: string }>; links_accepted_hint: boolean }
 
 export interface PageAnalysis { kind: "opportunity_with_form" | "opportunity" | "application_form" | "none"; deadline: { date: string | null; passed: boolean }; embedded_forms: Array<{ origin: string; advice: string }>; form: { questions: number; file_uploads: number } }
 

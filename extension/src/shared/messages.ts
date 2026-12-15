@@ -23,7 +23,8 @@ export type InlineRequest =
   | ({ type: "gee:inline:suggest" } & InlineField)
   | ({ type: "gee:inline:draft" } & InlineField)
   | { type: "gee:inline:inserted"; answer_id: string | null; answer_text: string; matched: boolean }
-  | { type: "gee:inline:open-panel" };
+  | { type: "gee:inline:open-panel" }
+  | { type: "gee:inline:event"; name: "gee_inline_opened" | "gee_funder_warning_shown" };
 
 export type InlineReply =
   | { kind: "signed_out" }

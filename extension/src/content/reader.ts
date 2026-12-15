@@ -5,7 +5,7 @@ import { clean, findFields, type FieldInfo, isVisible } from "./fields";
 export interface Snapshot {
   url: string; title: string; main_text: string; headings: string[];
   sections: Array<{ heading: string; text: string }>; fields: FieldInfo[];
-  iframes: Array<{ origin: string; readable: boolean }>; links_accepted_hint: boolean;
+  iframes: Array<{ origin: string; readable: boolean; src?: string }>; links_accepted_hint: boolean;
 }
 
 /** Frames that are never the application form: video, maps, captchas, social posts, ads, chat. */
@@ -78,7 +78,8 @@ export function snapshot(doc: Document): Snapshot {
       iframes.push({ origin, readable: true });
       fields.push(...findFields(inner, origin));
     } else if (f.src && !/^about:|^javascript:/i.test(f.src)) {
-      iframes.push({ origin, readable: false });
+      // the frame's address, so the founder can open the form in its own tab with one click
+      iframes.push({ origin, readable: false, src: /^https?:\/\//i.test(f.src) ? f.src.slice(0, 1000) : undefined });
     }
   }
   const text = visibleText(root);

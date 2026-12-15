@@ -2,20 +2,23 @@
 // The full Gee: read a funding page, every question on a form, applications, files
 // and account. Optional: the popup and the in-box helper are the everyday way in, and
 // the panel opens only when the founder asks for it (and closes with ✕).
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { trackEvent } from "../lib/api";
 import { Busy, ErrorBox } from "./ui";
 import { useBoot } from "./boot";
 import { SignIn } from "./views/SignIn";
 import { ThisPage } from "./views/ThisPage";
 import { Applications } from "./views/Applications";
 import { Account } from "./views/Account";
-import { AccessBanner } from "./views/Gate";
+import { AccessBanner, UpdateBanner } from "./views/Gate";
 
 type Tab = "page" | "apps" | "account";
 
 export function App() {
-  const { boot, load, refreshMe, signOut } = useBoot();
+  const { boot, load, refreshMe, signOut, updateRequired } = useBoot();
   const [tab, setTab] = useState<Tab>("page");
+  const ready = boot.kind === "ready";
+  useEffect(() => { if (ready) trackEvent("gee_panel_opened"); }, [ready]);
 
   return (
     <>
@@ -36,6 +39,7 @@ export function App() {
       )}
       {boot.kind === "loading" && <main><Busy label="Opening Gee…" /></main>}
       {boot.kind === "signed_out" && <SignIn reason={boot.reason} onSignedIn={load} />}
+      {updateRequired && <UpdateBanner required />}
       {boot.kind === "error" && (
         <main>
           <ErrorBox error={boot.error} onRetry={load} />
@@ -44,6 +48,7 @@ export function App() {
       )}
       {boot.kind === "ready" && (
         <>
+          {!updateRequired && <UpdateBanner me={boot.me} />}
           <AccessBanner ent={boot.me.entitlement} />
           {tab === "page" && <ThisPage me={boot.me} onUsed={refreshMe} />}
           {tab === "apps" && <Applications />}

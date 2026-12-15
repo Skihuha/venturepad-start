@@ -2,7 +2,7 @@
 // Every query is scoped to ctx.uid (the verified user). Ids from the browser are
 // only ever used together with that scope, so another founder's id finds nothing.
 
-import { ApiError, audit, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "./http.ts";
+import { ApiError, audit, clientVersion, track, versionInfo, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "./http.ts";
 import * as S from "./schemas.ts";
 import { entitlementView } from "../_shared/gee/entitlement.ts";
 import { checkLimits, fitToLimit, questionKey, resolveLimits } from "../_shared/gee/text.ts";
@@ -15,6 +15,7 @@ import { DOC_FACT_KEYS, type DocRead, docText, documentGaps, factFrom, pickDocsT
 import { extOf, fileText, FileTextError, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "../_shared/gee/file-text.ts";
 import { excerptText, type KbPage, rankPages, unsupportedSentences } from "../_shared/gee/knowledge.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
+import { logError } from "../_shared/error-log.ts";
 import { bareUrl, checkFunder, type FunderCheck, type FunderRow, hostOf, isFormHost } from "../_shared/gee/funder.ts";
 import { AiError, AnswerSchema, answerMessages, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../_shared/gee/ai-workflows.ts";
 
@@ -297,7 +298,24 @@ export async function registerSession(ctx: Ctx) {
     .select("id,created_at,device_label").single();
   dbFail(ctx, "session.insert", error);
   await audit(ctx, "session_start", "gee_session", data!.id, { device: b.device_label });
+  await track(ctx, "gee_signed_in", { version: b.extension_version ?? "", device: b.device_label });
   return { session_id: data!.id, created_at: data!.created_at, device_label: data!.device_label };
+}
+
+// ── What the extension reports: errors and a few product events ─────────────
+export async function clientError(ctx: Ctx) {
+  const b = parse(S.ClientErrorBody, ctx.body);
+  if (!(await allow(ctx.admin, { key: `hour:gee-client-error:${ctx.uid}`, limit: 30, windowS: 3600 }))) return { ok: true, recorded: false };
+  // codes, ids and a short message only; the extension never sends page text here
+  await logError("gee-extension", `${b.where}: ${b.code}${b.message ? ` (${b.message.slice(0, 200)})` : ""}`,
+    { version: clientVersion(ctx.req.headers.get("x-client-info")), request_id: b.request_id ?? null, route: b.route ?? null, rid: ctx.rid }, ctx.uid);
+  return { ok: true, recorded: true };
+}
+export async function clientEvent(ctx: Ctx) {
+  const b = parse(S.ClientEventBody, ctx.body);
+  if (!(await allow(ctx.admin, { key: `hour:gee-client-event:${ctx.uid}`, limit: 120, windowS: 3600 }))) return { ok: true, recorded: false };
+  await track(ctx, b.name, { ...b.props, version: clientVersion(ctx.req.headers.get("x-client-info")) ?? "" });
+  return { ok: true, recorded: true };
 }
 
 async function profileName(ctx: Ctx): Promise<string | null> {
@@ -306,6 +324,7 @@ async function profileName(ctx: Ctx): Promise<string | null> {
 }
 export async function me(ctx: Ctx) {
   return {
+    extension: versionInfo(),
     user: { id: ctx.uid, email: ctx.email, name: await profileName(ctx) },
     session: ctx.session ? { id: ctx.session.id, device_label: ctx.session.device_label, created_at: ctx.session.created_at } : null,
     entitlement: entitlementView(ctx.db, ctx.state),
@@ -510,6 +529,7 @@ async function analyseOpportunityRun(ctx: Ctx) {
   dbFail(ctx, "assessment.insert", se);
   await usage(ctx, { operation: "opportunity_analyse", units: 1, status: "ok", pass_id: passId, model: read.model, prompt_version: read.prompt_version, tokens_in_est: read.tokens_in_est, tokens_out_est: read.tokens_out_est, latency_ms: read.latency_ms });
   await audit(ctx, "opportunity_analyse", "gee_opportunity", opp!.id, { eligibility: fit.eligibility.status, score: fit.fit_assessment.score, injection: injection.length });
+  await track(ctx, "gee_analysed", { eligibility: fit.eligibility.status });
   return result;
 }
 
@@ -703,6 +723,7 @@ async function generateRun(ctx: Ctx) {
   const used = facts.filter((f) => usedIds.includes(f.id));
   await usage(ctx, { operation: "answer_generate", units: 1, status: "ok", pass_id: passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
   await audit(ctx, "answer_generate", "gee_application", app?.id ?? null, { chars: answer.length, warnings: warnings.length, shortened });
+  await track(ctx, "gee_drafted", { warnings: warnings.length });
   return respond(answer, "generated", { used, warnings, model: run.model, pv: run.prompt_version, missing: [...new Set([...run.data.missing, ...rt.missing.map((m) => m.label)])] });
 }
 
@@ -912,6 +933,7 @@ export async function uploadVaultFile(ctx: Ctx) {
       dbFail(ctx, "upload.pages", pe);
     }
     await audit(ctx, "vault_upload", "vault_file", fileId, { slot, kind, version, pages: text.pages.length, bytes: file.size });
+    await track(ctx, "gee_uploaded", { slot });
   }
 
   const docs = await loadDocs(ctx);
@@ -984,6 +1006,7 @@ export async function insertLog(ctx: Ctx) {
   }
   if (app) await ctx.admin.from("gee_applications").update({ last_activity_at: new Date().toISOString(), ...(["discovered", "analysing", "eligible", "considering"].includes(app.status) ? { status: "in_progress" } : {}) }).eq("id", app.id).eq("user_id", ctx.uid);
   await audit(ctx, "answer_inserted", "gee_answer", b.answer_id ?? null, { matched: b.matched, chars: b.answer_text.length, field: b.field_id ?? null });
+  await track(ctx, "gee_inserted", { matched: b.matched });
   return { ok: true, submitted: false, note: "Gee never submits forms. Submit it yourself when you're ready, then mark it submitted in My applications." };
 }
 
@@ -1239,7 +1262,7 @@ export async function patchTracking(ctx: Ctx) {
       throw new ApiError(400, "confirmation_required", "Confirm the application was submitted first (confirm_submitted: true).");
     }
     patch.status = b.status;
-    if ((b.status === "submitted" || b.confirm_submitted) && !app!.submitted_at) { patch.submitted_at = new Date().toISOString(); patch.submission_source = "founder_confirmed"; }
+    if ((b.status === "submitted" || b.confirm_submitted) && !app!.submitted_at) { patch.submitted_at = new Date().toISOString(); patch.submission_source = "founder_confirmed"; await track(ctx, "gee_submitted"); }
   }
   if (b.deadline !== undefined) patch.deadline = b.deadline;
   if (b.notes !== undefined) patch.notes = b.notes;
