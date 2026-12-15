@@ -4,6 +4,7 @@
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
+//   4b. Gee checked for you: what Gee's background checks found (GeeChecks)
 //   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
@@ -23,6 +24,7 @@ import { InstallPrompt } from "@/components/layout/InstallPrompt";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { AskGButton } from "@/components/g/GGuidePanel";
 import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
+import { GeeChecks } from "./GeeChecks";
 
 // Gee greets a founder on their first Home visit only (remembered on this device).
 const G_GREETED = "vp-g-greeted";
@@ -215,6 +217,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
         </div>
       </div>
 
+      <GeeChecks />
       <IntroRequests />
       <DnaFixes />
 

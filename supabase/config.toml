@@ -100,3 +100,6 @@ verify_jwt = false
 
 [functions.deal-radar]
 verify_jwt = false
+
+[functions.gee-checks]
+verify_jwt = false

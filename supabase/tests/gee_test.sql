@@ -4,6 +4,18 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+CREATE FUNCTION pg_temp.refused(stmt text, name text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE passed boolean := false;
+BEGIN
+  BEGIN EXECUTE stmt; passed := true; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'ok  % (refused: %)', name, SQLERRM; END;
+  IF passed THEN RAISE EXCEPTION 'FAILED: % (was allowed)', name; END IF;
+END $$;
+CREATE FUNCTION pg_temp.act_as(uid uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', coalesce(uid::text, ''), true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.refused(text, text), pg_temp.act_as(uuid) TO authenticated;
 
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-00000000ee01', 'gee-a@test.local'),
@@ -159,5 +171,25 @@ SELECT public.gee_purge_idempotency();
 SELECT pg_temp.check((SELECT array_agg(key ORDER BY key) = ARRAY['new-key-0001'] FROM public.gee_idempotency WHERE user_id = '00000000-0000-0000-0000-00000000ee01' AND key LIKE '%-key-0001'), 'retention drops day-old idempotency records only');
 SELECT pg_temp.check((SELECT array_agg(request_id) = ARRAY['r-new'] FROM public.gee_usage WHERE request_id IN ('r-old', 'r-new')), 'retention drops usage older than 13 months only');
 SELECT pg_temp.check((SELECT count(*) = 1 FROM cron.job WHERE jobname = 'gee-retention-nightly'), 'retention runs nightly');
+-- Gee's background checks: server writes, founders read their own and only mark them seen/dismissed.
+RESET ROLE;
+INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key) VALUES
+  ('00000000-0000-0000-0000-00000000ee01', 'investors', '2 new strong-fit investors', 'Since last week…', '/investor-agent', 'Open Investor Match', 'investors:a:w1'),
+  ('00000000-0000-0000-0000-00000000ee02', 'call', 'A call fits', 'Fund X', '/opportunities', 'See the call', 'call:b:d1');
+SELECT pg_temp.refused($$INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key)
+  VALUES ('00000000-0000-0000-0000-00000000ee01', 'call', 't', 'b', '/x', 'a', 'investors:a:w1')$$, 'a check is recorded once per dedupe key');
+SELECT pg_temp.refused($$INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key)
+  VALUES ('00000000-0000-0000-0000-00000000ee01', 'call', 't', 'b', 'https://evil.example', 'a', 'k2')$$, 'check links stay inside the app');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-00000000ee01');
+SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_checks), 'a founder sees only their own checks');
+UPDATE public.gee_checks SET seen_at = now(), dismissed_at = now();
+SELECT pg_temp.check((SELECT count(*) = 1 FROM public.gee_checks WHERE dismissed_at IS NOT NULL), 'a founder can dismiss their check');
+SELECT pg_temp.refused($$UPDATE public.gee_checks SET title = 'changed'$$, 'a founder cannot rewrite a check');
+SELECT pg_temp.refused($$INSERT INTO public.gee_checks (user_id, kind, title, body, link, action_label, dedupe_key)
+  VALUES ('00000000-0000-0000-0000-00000000ee01', 'call', 't', 'b', '/x', 'a', 'k3')$$, 'a founder cannot add a check');
+SELECT pg_temp.refused($$SELECT * FROM public.investor_watch$$, 'the investor watch list is server only');
+RESET ROLE;
+SELECT pg_temp.check((SELECT dismissed_at IS NULL FROM public.gee_checks WHERE dedupe_key = 'call:b:d1'), 'another founder''s check is untouched');
 ROLLBACK;
 \echo 'Gee tests passed'
