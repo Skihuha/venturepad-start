@@ -35,6 +35,11 @@ interface SimulationRoomProps {
   isTranscribing: boolean;
   hearInvestor: boolean;
   onToggleHearInvestor: () => void;
+  /** Phone screen: voice controls only show here. */
+  phone: boolean;
+  /** Phones: the investor speaks and answers are spoken and sent on stop. */
+  talkMode: boolean;
+  onToggleTalk: () => void;
   questionTimer: number | null;
   autoEndPending: boolean;
   elapsedSeconds: number;
@@ -155,10 +160,10 @@ export default function SimulationRoom(p: SimulationRoomProps) {
             <div className="hidden sm:flex items-center gap-1 text-xs font-mono font-semibold bg-muted px-2.5 py-1 rounded-full text-muted-foreground">
               <Clock className="h-3.5 w-3.5" />{formatTime(p.elapsedSeconds)}
             </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={p.onToggleHearInvestor}
+            {p.phone && !p.talkMode && <Button variant="ghost" size="icon" className="h-10 w-10" onClick={p.onToggleHearInvestor}
               title={p.hearInvestor ? "Stop reading the investor aloud" : "Hear the investor"} aria-label={p.hearInvestor ? "Mute investor voice" : "Hear the investor"}>
               {p.hearInvestor ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4 text-muted-foreground" />}
-            </Button>
+            </Button>}
             <Button variant="destructive" size="sm" className="h-7 sm:h-8 px-2 sm:px-3 text-xs" onClick={p.onEnd} disabled={p.sending}>
               <span className="hidden sm:inline">End &amp; get&nbsp;</span>debrief
             </Button>
@@ -239,6 +244,27 @@ export default function SimulationRoom(p: SimulationRoomProps) {
               </div>
             </div>
           )}
+          {p.talkMode ? (
+            <div className="flex flex-col items-center gap-2 py-1">
+              <button type="button"
+                onClick={p.isRecording ? p.onStopRecording : p.onStartRecording}
+                disabled={p.sending || p.isTranscribing || p.autoEndPending}
+                aria-label={p.isRecording ? "Stop and send your answer" : "Tap to answer aloud"}
+                className={cn("h-16 w-16 rounded-full flex items-center justify-center shadow-md transition-colors disabled:opacity-50",
+                  p.isRecording ? "bg-red-600 text-white animate-pulse" : "bg-primary text-primary-foreground")}>
+                {p.isTranscribing || p.sending ? <Loader2 className="h-6 w-6 animate-spin" /> : p.isRecording ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+              </button>
+              <p className="text-xs text-muted-foreground text-center" aria-live="polite">
+                {p.isRecording ? <span className="text-red-600 font-bold">Listening. Tap again when you're done and your answer is sent.</span>
+                  : p.isTranscribing ? "Writing down your answer…"
+                  : p.sending ? `${waitingName} is thinking…`
+                  : "Tap the mic and answer out loud, as you would in the room."}
+              </p>
+              <button type="button" onClick={p.onToggleTalk} className="min-h-10 text-xs font-semibold text-primary hover:underline">
+                Type instead
+              </button>
+            </div>
+          ) : (<>
           <div className="flex gap-2 items-end">
             <div className="relative flex-1">
               <Textarea
@@ -249,16 +275,16 @@ export default function SimulationRoom(p: SimulationRoomProps) {
                 onKeyDown={p.onKeyDown}
                 aria-label="Your answer"
                 placeholder={p.isTranscribing ? "Transcribing your answer…" : lastInvestor ? "Answer as you would in the room…" : "Type your answer…"}
-                className={cn("min-h-[64px] max-h-[160px] rounded-[8px] text-sm resize-none pr-12", p.isRecording && "border-red-500")}
+                className={cn("min-h-[64px] max-h-[160px] rounded-[8px] text-sm resize-none", p.phone && "pr-12", p.isRecording && "border-red-500")}
                 rows={3}
               />
-              <Button size="icon" variant="ghost"
-                className={cn("absolute right-2 bottom-2 h-8 w-8 rounded-lg", p.isRecording ? "text-red-600 bg-red-100 hover:bg-red-200 dark:bg-red-500/20" : "text-muted-foreground hover:text-primary")}
+              {p.phone && <Button size="icon" variant="ghost"
+                className={cn("absolute right-1 bottom-1 h-10 w-10 rounded-lg", p.isRecording ? "text-red-600 bg-red-100 hover:bg-red-200 dark:bg-red-500/20" : "text-muted-foreground hover:text-primary")}
                 onClick={p.isRecording ? p.onStopRecording : p.onStartRecording}
                 disabled={p.sending || p.isTranscribing || p.autoEndPending}
                 aria-label={p.isRecording ? "Stop recording" : "Answer by voice"}>
                 {p.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : p.isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </Button>
+              </Button>}
             </div>
             <Button size="icon" disabled={blocked || !p.chatInput.trim()} className="h-11 w-11 rounded-[8px] shrink-0 mb-0.5" onClick={p.onSend} aria-label="Send answer">
               {p.sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -266,9 +292,16 @@ export default function SimulationRoom(p: SimulationRoomProps) {
           </div>
           <p className="text-xs text-muted-foreground mt-2">
             {p.isRecording ? <span className="text-red-600 font-bold">Recording — tap the mic again when you're done</span>
+              : p.phone ? (coachMode ? "Coach mode: no clock, and a tip after each answer." : "Real meeting: answer before the clock runs out.")
               : coachMode ? "Coach mode: no clock, and a tip after each answer. Enter to send · Shift+Enter for a new line."
               : "Real meeting: answer before the clock runs out. Enter to send · Shift+Enter for a new line."}
           </p>
+          {p.phone && (
+            <button type="button" onClick={p.onToggleTalk} className="mt-1 min-h-10 text-xs font-semibold text-primary hover:underline">
+              Talk mode: hear the investor and answer aloud
+            </button>
+          )}
+          </>)}
         </div>
       </div>
 
