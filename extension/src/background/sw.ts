@@ -85,8 +85,8 @@ const plain = (e: unknown): InlineReply => {
 async function inline(msg: InlineRequest): Promise<InlineReply> {
   switch (msg.type) {
     case "gee:inline:suggest": {
-      const s = await api.suggest({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url });
-      return { kind: "suggest", direct: s.direct, saved: s.saved ? { id: s.saved.id, answer: s.saved.answer } : null, can_draft: s.can_draft, missing: s.missing, basis: s.basis, gaps: s.gaps, pages: s.pages ?? [] };
+      const s = await api.suggest({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url, top_url: msg.top_url });
+      return { kind: "suggest", direct: s.direct, saved: s.saved ? { id: s.saved.id, answer: s.saved.answer } : null, can_draft: s.can_draft, missing: s.missing, basis: s.basis, gaps: s.gaps, pages: s.pages ?? [], funder: s.funder ?? null };
     }
     case "gee:inline:draft": {
       const r = await api.generate({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url }) as Generated | Insufficient;

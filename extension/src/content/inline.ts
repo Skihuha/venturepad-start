@@ -43,6 +43,7 @@ let lastUserInput = 0;
 const userDriven = () => Date.now() - lastUserInput < 1500;
 const suggestions = new Map<string, InlineReply>(); // per question, for this page
 const drafts = new Map<string, InlineReply>();
+let funder: Extract<InlineReply, { kind: "suggest" }>["funder"] = null; // for this page, from the last suggestion
 
 // ── which boxes ─────────────────────────────────────────────────────────────
 function editable(el: Element | null): Target | null {
@@ -231,7 +232,15 @@ function ask(msg: InlineRequest): Promise<InlineReply> {
     () => ({ kind: "error", message: "Gee was updated or restarted. Reload this page to use it here." }) as InlineReply);
 }
 const key = (f: FieldCtx) => `${f.question}\u0000${f.help.slice(0, 200)}`;
-const req = (f: FieldCtx) => ({ question: f.question, help: f.help, page_url: location.href,
+/** The page around an embedded form (Chrome tells a frame its ancestors' origins). */
+function topUrl(): string | undefined {
+  if (window.top === window) return undefined;
+  const a = (location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins;
+  const outer = a && a.length ? a[a.length - 1] : "";
+  if (outer) return outer;
+  try { return document.referrer || undefined; } catch { return undefined; }
+}
+const req = (f: FieldCtx) => ({ question: f.question, help: f.help, page_url: location.href, top_url: topUrl(),
   field: { tag: f.tag, type: f.type, maxlength: f.maxlength, char_limit: f.limits.chars, word_limit: f.limits.words, options: f.options.slice(0, 50) } });
 
 async function prefetch(f: FieldCtx) {
@@ -242,8 +251,11 @@ async function prefetch(f: FieldCtx) {
   }
   const s = suggestions.get(k)!;
   if (current === f && badge) badge.classList.toggle("has", s.kind === "suggest" && (!!s.direct || !!s.saved));
-  // a short, empty box with a value Gee knows: show it right away, like a typing suggestion
-  if (current === f && s.kind === "suggest" && s.direct && !f.long && !valueOf(f.el).trim() && !card && userDriven()) openCard(f);
+  // a short, empty box with a value Gee knows: show it right away, like a typing suggestion,
+  // but only on a funder VenturePrep knows (or one the founder checked before). Elsewhere
+  // the badge shows a dot and the founder opens the card.
+  const trusted = s.kind === "suggest" && (s.funder?.status === "known" || s.funder?.status === "seen");
+  if (current === f && s.kind === "suggest" && s.direct && trusted && !f.long && !valueOf(f.el).trim() && !card && userDriven()) openCard(f);
 }
 
 // ── the card ────────────────────────────────────────────────────────────────
@@ -290,6 +302,7 @@ function render(f: FieldCtx, s: InlineReply) {
     line("warn", s.message);
     btn("Try again", () => { suggestions.delete(key(f)); openCard(f); }, true);
   } else if (s.kind === "suggest") {
+    if (s.funder) funder = s.funder;
     const empty = !valueOf(f.el).trim();
     if (s.direct) {
       line("muted", s.direct.values.length > 1 ? `Your files give different answers for ${s.direct.label.toLowerCase()}. Pick the right one (and fix the other in your Vault):` : `From your Vault:`);
@@ -333,6 +346,12 @@ function render(f: FieldCtx, s: InlineReply) {
     line("", s.message);
     if (s.missing.length) line("muted", `Missing: ${s.missing.join(", ")}`);
     for (const g of s.gaps) line("note", g);
+  }
+  // where the text goes, and whether VenturePrep knows the funder, before any Insert
+  if (funder && (s.kind === "suggest" || s.kind === "draft")) {
+    const p = el("p", funder.status === "unknown" ? "note" : "muted", `Goes into: ${funder.destination}. ${funder.note}`);
+    p.dataset.funder = funder.status;
+    body.append(p);
   }
   const r = f.el.getBoundingClientRect();
   placeCard(r);

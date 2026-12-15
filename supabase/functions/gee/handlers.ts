@@ -15,6 +15,7 @@ import { DOC_FACT_KEYS, type DocRead, docText, documentGaps, factFrom, pickDocsT
 import { extOf, fileText, FileTextError, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "../_shared/gee/file-text.ts";
 import { excerptText, type KbPage, rankPages, unsupportedSentences } from "../_shared/gee/knowledge.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
+import { bareUrl, checkFunder, type FunderCheck, type FunderRow, hostOf, isFormHost } from "../_shared/gee/funder.ts";
 import { AiError, AnswerSchema, answerMessages, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../_shared/gee/ai-workflows.ts";
 
 const SITE = () => (Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "");
@@ -723,6 +724,37 @@ async function opportunityAt(ctx: Ctx, pageUrl: string | undefined): Promise<Row
   return data ?? null;
 }
 
+// ── Funder check: is the site the text goes to a funder VenturePrep knows? ──
+async function funderFor(ctx: Ctx, pageUrl: string | undefined, topUrl: string | undefined): Promise<FunderCheck | null> {
+  const host = hostOf(pageUrl);
+  if (!pageUrl || !host) return null;
+  const top = hostOf(topUrl);
+  // hosts that identify a funder: the page's own (unless it's a form builder) and the page around an embedded form
+  const hosts = [...new Set([isFormHost(host) ? null : host, top && !isFormHost(top) ? top : null].filter(Boolean) as string[])];
+  const rows: FunderRow[] = [];
+  const like = (h: string) => `%${h.replace(/[%_,()]/g, "")}%`;
+  const exact = bareUrl(pageUrl);
+  const [byForm, ...byHost] = await Promise.all([
+    exact && isFormHost(host) ? ctx.admin.from("opportunities").select("title,organization,source_url,application_url").ilike("application_url", like(exact)).limit(5) : Promise.resolve({ data: [] as Row[] }),
+    ...hosts.flatMap((h) => [
+      ctx.admin.from("opportunities").select("title,organization,source_url,application_url").or(`source_url.ilike.${like(h)},application_url.ilike.${like(h)}`).limit(5),
+      ctx.admin.from("investors").select("name,website").ilike("website", like(h)).limit(5),
+    ]),
+  ]);
+  for (const r of [...(byForm.data ?? []), ...byHost.flatMap((x) => (x.data ?? []) as Row[])] as Row[]) {
+    if ("website" in r) rows.push({ kind: "investor", name: r.name, urls: [r.website] });
+    else rows.push({ kind: "opportunity", name: r.organization ? `${r.organization}: ${r.title}` : r.title, urls: [r.source_url, r.application_url] });
+  }
+  const { data: mine } = await ctx.admin.from("gee_opportunities").select("name,organisation,url").eq("user_id", ctx.uid).is("deleted_at", null).order("updated_at", { ascending: false }).limit(200);
+  for (const r of mine ?? []) rows.push({ kind: "analysed", name: r.organisation || r.name, urls: [r.url] });
+  return checkFunder(pageUrl, topUrl ?? null, rows);
+}
+
+export async function pageFunder(ctx: Ctx) {
+  const b = parse(S.FunderBody, ctx.body);
+  return { funder: await funderFor(ctx, b.page_url, b.top_url) };
+}
+
 // ── Suggest: what Gee offers for one field right away (no AI, no use) ───────
 // Short identity fields get the Vault's value (from the founder's profile, Vault or
 // deck). If two sources disagree, both are offered and the founder picks. Long
@@ -788,6 +820,7 @@ export async function suggest(ctx: Ctx) {
     missing: rt.missing.map((m) => m.label),
     conflicts: rt.conflicts.map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })),
     basis: cover.basis, gaps: gapsFor(cats, cover.gaps), unread_files: unread,
+    funder: await funderFor(ctx, b.page_url, b.top_url),
   };
 }
 

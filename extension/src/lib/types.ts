@@ -49,6 +49,7 @@ export interface Suggestion {
   direct: { key: string; label: string; values: Array<{ value: string; from: string; fact_id: string }> } | null;
   saved: { id: string; question: string; answer: string; similarity: number } | null;
   can_draft: boolean; missing: string[]; conflicts: Array<{ label: string; values: string[] }>; basis: string | null; gaps: string[]; unread_files: boolean; pages?: string[];
+  funder?: import("../shared/messages").Funder | null;
 }
 export interface VaultRead { documents_read: Array<{ file_id: string; title: string; kind: string; pages: number; facts: number; status: string }>; facts_from_documents: number; basis: string | null; gaps: string[]; conflicts: Array<{ label: string; values: string[] }> }
 export interface Validation { character_count: number; character_count_utf16: number; word_count: number; character_limit: number | null; word_limit: number | null; maxlength: number | null; within_limit: boolean; verification_warnings: Warning[] }

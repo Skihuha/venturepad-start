@@ -44,6 +44,7 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/subscription/portal", "open", H.portal, "Where to buy or renew a package (VenturePrep packages page)"),
 
   r("POST", "/v1/page/analyse", "premium", H.pageAnalyse, "Classify a page: opportunity, application form, both or neither (no AI)", { body: "PageBody" }),
+  r("POST", "/v1/page/funder", "open", H.pageFunder, "Where inserted text goes, and whether VenturePrep knows that funder (no AI)", { body: "FunderBody" }),
   r("POST", "/v1/page/extract", "premium", H.pageExtract, "Deadline, amounts, document requirements, form summary (no AI)", { body: "PageBody" }),
 
   r("POST", "/v1/opportunities/analyse", "metered", H.analyseOpportunity, "Read an opportunity and assess it against the Vault (1 Gee use)", { body: "AnalyseBody", ai: true }),
