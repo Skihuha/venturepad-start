@@ -5,10 +5,10 @@
 // its URLs forward to the closest MVP screen. To bring a feature back, delete its
 // line here; nav, dashboard, guide and redirects all read this list.
 export const PARKED: Record<string, { feature?: string; redirect: string; why: string }> = {
-  "/pitch":         { feature: "agent3-pitch", redirect: "/simulation", why: "Pitch Master (voice & video coach) is outdated" },
+  "/pitch":         { redirect: "/simulation", why: "Pitch Master was removed; voice practice is in the Simulator on phones" },
   "/voice":         { redirect: "/simulation", why: "part of Pitch Master" },
   "/video":         { redirect: "/simulation", why: "part of Pitch Master" },
-  "/diy":           { feature: "agent4-diy", redirect: "/dashboard", why: "DIY King is outdated" },
+  "/diy":           { redirect: "/dashboard", why: "DIY King was removed" },
   "/skills":        { redirect: "/dashboard", why: "part of DIY King" },
   "/prompts":       { redirect: "/dashboard", why: "part of DIY King" },
   "/deck/build":    { redirect: "/deck/review", why: "Deck Maker needs templates we don't have yet" },
@@ -16,7 +16,7 @@ export const PARKED: Record<string, { feature?: string; redirect: string; why: s
   "/runway":        { redirect: "/term-sheet?mode=tools&tab=runway", why: "calculators live inside the Deal Room" },
   "/dilution":      { redirect: "/term-sheet?mode=tools&tab=dilution", why: "calculators live inside the Deal Room" },
   "/referrals":    { redirect: "/dashboard", why: "referral credits were never used; needs a server-side rewrite before it returns" },
-  "/admin/prompts/workflow": { redirect: "/admin/dashboard", why: "generates the DIY King prompt library, which is parked" },
+  "/admin/prompts/workflow": { redirect: "/admin/dashboard", why: "the DIY King prompt library was removed" },
   "/toolbox":       { feature: "toolbox", redirect: "/term-sheet?mode=tools", why: "calculators live inside the Deal Room" },
 };
 

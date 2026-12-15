@@ -122,9 +122,7 @@ const adminNav: NavItem[] = [
   { label: "Funnel",    href: "/admin/funnel",            icon: BarChart3 },
   { label: "Email",     href: "/admin/email",             icon: Mail },
   { label: "Investors", href: "/admin/investors/scraper", icon: Building2 },
-  { label: "Prompts",   href: "/admin/prompts/workflow",  icon: FileText  },
   { label: "Simulator", href: "/admin/simulator",         icon: Target    },
-  { label: "Library",   href: "/prompts",                 icon: BookOpen  },
 ];
 
 const investorNav: NavItem[] = [

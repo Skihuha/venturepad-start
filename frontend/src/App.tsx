@@ -41,7 +41,6 @@ const DeckPage = lazy(() => import("./pages/DeckPage"));
 const DeckDoctorPage = lazy(() => import("./pages/DeckDoctorPage"));
 const InvestorAgentPage = lazy(() => import("./pages/InvestorAgentPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
-const PitchAnalysisPage = lazy(() => import("./pages/PitchAnalysisPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
 const InvestorProfilePage = lazy(() => import("./pages/InvestorProfilePage"));
 const AdminLatencyPage = lazy(() => import("./pages/AdminLatencyPage"));
@@ -53,16 +52,12 @@ const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
 const AdvisorPanelPage = lazy(() => import("./pages/AdvisorPanelPage"));
 const AdvisorsPage = lazy(() => import("./pages/AdvisorsPage"));
 const AdvisorApplyPage = lazy(() => import("./pages/AdvisorApplyPage"));
-const PromptsPage = lazy(() => import("./pages/PromptsPage"));
-const SkillsPage  = lazy(() => import("./pages/SkillsPage"));
-const DIYKingPage = lazy(() => import("./pages/DIYKingPage"));
 const DealRoomPage = lazy(() => import("./pages/DealRoomPage"));
 const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage"));
 const AdminFunnelPage = lazy(() => import("./pages/AdminFunnelPage"));
 const AdminEmailPage = lazy(() => import("./pages/AdminEmailPage"));
 const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
 const AdminInvestorScraperPage = lazy(() => import("./pages/AdminInvestorScraperPage"));
-const AdminPromptsWorkflowPage = lazy(() => import("./pages/AdminPromptsWorkflowPage"));
 const AccountSettingsPage = lazy(() => import("./pages/AccountSettingsPage"));
 const ProjectKnowledgePage = lazy(() => import("./pages/ProjectKnowledgePage"));
 const DataRoomViewPage = lazy(() => import("./pages/DataRoomViewPage"));
@@ -163,8 +158,8 @@ function AppRoutes() {
         <Route path="/deck/build" element={<MvpGate path="/deck/build"><ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute></MvpGate>} />
         <Route path="/investor-agent" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorAgentPage /></ProtectedRoute>} />
         <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
-        <Route path="/pitch" element={<MvpGate path="/pitch"><ProtectedRoute allowedRoles={["founder"]}><PitchAnalysisPage /></ProtectedRoute></MvpGate>} />
-        {/* Voice/video used to be separate pages — now tabs inside Pitch Master. Redirect old links/bookmarks instead of breaking them. */}
+        <Route path="/pitch" element={<Navigate to={mvpHref("/pitch")} replace />} />
+        {/* Pitch Master, DIY King and the prompt library were removed (Dec 2026); old links forward. */}
         <Route path="/voice" element={<MvpGate path="/voice"><Navigate to="/pitch?tab=voice" replace /></MvpGate>} />
         <Route path="/video" element={<MvpGate path="/video"><Navigate to="/pitch?tab=video" replace /></MvpGate>} />
         <Route path="/runway" element={<MvpGate path="/runway"><ProtectedRoute allowedRoles={["founder"]}><RunwayCalculatorPage /></ProtectedRoute></MvpGate>} />
@@ -193,11 +188,11 @@ function AppRoutes() {
         <Route path="/advisors" element={<ProtectedRoute allowedRoles={["founder"]}><AdvisorsPage /></ProtectedRoute>} />
         {/* Advisor command centre — advisors manage their own work */}
         <Route path="/advisor/panel" element={<ProtectedRoute allowedRoles={["advisor"]}><AdvisorPanelPage /></ProtectedRoute>} />
-        <Route path="/prompts" element={<MvpGate path="/prompts"><ProtectedRoute><PromptsPage /></ProtectedRoute></MvpGate>} />
-        <Route path="/skills"  element={<MvpGate path="/skills"><ProtectedRoute><SkillsPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/prompts" element={<Navigate to={mvpHref("/prompts")} replace />} />
+        <Route path="/skills"  element={<Navigate to={mvpHref("/skills")} replace />} />
         <Route path="/gee/helper" element={<ProtectedRoute allowedRoles={["founder"]}><GeeHelperPage /></ProtectedRoute>} />
         <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
-        <Route path="/diy"     element={<MvpGate path="/diy"><ProtectedRoute><DIYKingPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/diy"     element={<Navigate to={mvpHref("/diy")} replace />} />
         <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><DealRoomPage /></ProtectedRoute>} />
         <Route path="/guide"   element={<Navigate to="/tools" replace />} />
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboardPage /></ProtectedRoute>} />
@@ -206,7 +201,7 @@ function AppRoutes() {
         <Route path="/admin/latency" element={<ProtectedRoute allowedRoles={["admin"]}><AdminLatencyPage /></ProtectedRoute>} />
         <Route path="/admin/simulator" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSimulatorPage /></ProtectedRoute>} />
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
-        <Route path="/admin/prompts/workflow" element={<MvpGate path="/admin/prompts/workflow"><ProtectedRoute allowedRoles={["admin"]}><AdminPromptsWorkflowPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/admin/prompts/workflow" element={<Navigate to={mvpHref("/admin/prompts/workflow")} replace />} />
         <Route path="/account/settings" element={<ProtectedRoute><AccountSettingsPage /></ProtectedRoute>} />
         <Route path="/credits" element={<ProtectedRoute allowedRoles={["founder"]}><CreditsPage /></ProtectedRoute>} />
         <Route path="/project" element={<ProtectedRoute allowedRoles={["founder"]}><ProjectKnowledgePage /></ProtectedRoute>} />

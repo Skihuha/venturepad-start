@@ -28,7 +28,7 @@ interface Props {
 const short = (label: string) => label.replace(/^A\d+\s*·\s*/, "");
 // Menus grouped by the job a founder is doing, not by product name.
 const JOBS: { title: string; hrefs: string[] }[] = [
-  { title: "Get ready", hrefs: ["/agent0", "/deck/review", "/simulation", "/pitch", "/diy"] },
+  { title: "Get ready", hrefs: ["/agent0", "/deck/review", "/simulation"] },
   { title: "Find investors and money", hrefs: ["/investor-agent", "/opportunities", "/market-intelligence", "/crm"] },
   { title: "Close the deal", hrefs: ["/term-sheet", "/toolbox", "/project"] },
   { title: "Get help", hrefs: ["/advisors", "/sessions", "/insights"] },
