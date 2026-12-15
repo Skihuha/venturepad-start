@@ -10,6 +10,7 @@
 //   8 credits (4 for a new version of a reviewed deck); refunded if the AI fails.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
+import { loadFounderContext } from "../_shared/founder-context.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
@@ -194,13 +195,17 @@ async function slideBatch(stage: Stage, company: string, batch: Array<{ n: numbe
 }
 
 async function founderContext(admin: SupabaseClient, uid: string) {
-  const [{ data: vault }, { data: deals }] = await Promise.all([
+  const [{ data: vault }, { data: deals }, shared] = await Promise.all([
     admin.from("vault_identity").select("profile, dna").eq("user_id", uid).maybeSingle(),
     admin.from("deal_files").select("terms, updated_at").eq("user_id", uid).order("updated_at", { ascending: false }).limit(1),
+    // the shared founder context: Vault facts with sources (Gee's ledger included), so the
+    // deck is checked against the same numbers every other agent uses
+    loadFounderContext(admin, uid).catch(() => null),
   ]);
   const p = (vault?.profile ?? {}) as Record<string, unknown>;
   const company = ["startup_name", "company_name", "one_liner", "tagline", "problem", "solution", "sector", "country", "stage", "description"]
-    .map((k) => (typeof p[k] === "string" && p[k] ? `${k.replace("_", " ")}: ${p[k]}` : "")).filter(Boolean).join("; ").slice(0, 600);
+    .map((k) => (typeof p[k] === "string" && p[k] ? `${k.replace("_", " ")}: ${p[k]}` : "")).filter(Boolean).join("; ").slice(0, 600)
+    + (shared?.facts.length ? `\nVault facts: ${shared.facts.filter((f) => !["company_name", "sector", "stage", "country"].includes(f.key)).slice(0, 12).map((f) => `${f.label}: ${f.value.slice(0, 160)}`).join("; ")}`.slice(0, 1400) : "");
   const askRaw = Number((vault?.dna as Record<string, unknown> | null)?.fundraising_ask_usd);
   const t = (deals?.[0]?.terms ?? {}) as Record<string, unknown>;
   const amount = Number(t.amount);

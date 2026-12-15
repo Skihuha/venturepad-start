@@ -16,6 +16,7 @@
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
+import { loadFounderContext } from "../_shared/founder-context.ts";
 import { deckBriefFromReview } from "../_shared/deck-core.ts";
 import { AiError } from "../_shared/ai.ts";
 import {
@@ -105,6 +106,19 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     hardest_objection: f.hardest_objection || undefined,
     financials: fin || undefined,
   };
+  // Gaps in the profile are filled from the shared founder context (Vault facts, Gee's
+  // ledger, Founder DNA), so the investor knows what every other agent knows.
+  const shared = await loadFounderContext(admin, f.user_id).catch(() => null);
+  if (shared) {
+    const fact = (k: string) => shared.facts.find((x) => x.key === k && !x.outdated && !shared.conflicts.some((c) => c.label === x.label))?.value?.slice(0, 300);
+    brief.company ??= fact("company_name");
+    brief.traction ??= fact("traction") ?? fact("customers_count");
+    brief.revenue ??= fact("revenue_monthly") ?? fact("revenue_annual");
+    brief.business_model ??= fact("business_model");
+    brief.customer ??= fact("target_customer") ?? fact("target_market");
+    brief.raise ??= fact("funding_ask_usd");
+    if (!brief.dna && shared.dna) brief.dna = [shared.dna.archetype, shared.dna.verdict, shared.dna.blind_spots.length ? `blind spots: ${shared.dna.blind_spots.join("; ")}` : ""].filter(Boolean).join("; ").slice(0, 500) || undefined;
+  }
   // The latest Deck Doctor review (deck_reviews). deck_analyses is the retired Python
   // API's table, read only for founders who have no Deck Doctor review yet.
   const { data: review } = await admin.from("deck_reviews").select("result").eq("user_id", f.user_id).eq("status", "done")

@@ -1,0 +1,121 @@
+// ── One founder context for every agent and Gee ──────────────────────────────
+// Before this, each agent assembled its own partial picture (Deck Doctor read
+// vault_identity, Investor Match read the profile and DNA, the Simulator read the
+// deck review). Now they share one: the profile, Vault facts (identity, profile and
+// Gee's fact ledger, each with its source), conflicts between them, the latest
+// Founder DNA, the latest Deck Doctor review and the Simulator's weak spots.
+// A correction in one place (a fact fixed in Gee, a new deck review) reaches all.
+// Read-only; cached for a minute per user inside one function instance.
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { collectFacts, type Fact, factsForPrompt, findConflicts } from "./gee/vault.ts";
+import { deckBriefFromReview } from "./deck-core.ts";
+
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
+export interface FounderContext {
+  user_id: string;
+  profile: { name: string | null; company: string | null; sector: string | null; stage: string | null; country: string | null; founder_type: string | null } | null;
+  facts: Fact[];
+  conflicts: Array<{ label: string; values: string[] }>;
+  dna: { archetype: string | null; verdict: string | null; blind_spots: string[]; at: string } | null;
+  deck: { summary: string | null; concerns: string[]; score: number | null; at: string } | null;
+  sim: { meetings: number; last_score: number | null; weak_areas: string[]; at: string | null };
+}
+
+const CACHE = new Map<string, { at: number; value: FounderContext }>();
+const TTL_MS = 60_000;
+
+/** Forget a founder's cached context (call after writing something it reads). */
+export function forgetFounderContext(uid: string) { CACHE.delete(uid); }
+
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/** Builds the context from rows; kept separate from the queries so it can be tested. */
+export function buildFounderContext(uid: string, rows: {
+  identity?: Row | null; profile?: Row | null; ledger?: Row[]; dnaReport?: Row | null; dnaAt?: string | null;
+  review?: Row | null; reviewAt?: string | null; simReports?: Row[]; simAt?: string | null;
+}): FounderContext {
+  const facts = collectFacts({ identity: rows.identity ?? null, profile: rows.profile ?? null, ledger: rows.ledger ?? [] });
+  const p = rows.profile;
+  const d = rows.dnaReport;
+  const brief = rows.review ? deckBriefFromReview(rows.review) : null;
+  const sims = rows.simReports ?? [];
+  return {
+    user_id: uid,
+    profile: p ? { name: str(p.full_name), company: str(p.startup_name), sector: str(p.sector), stage: str(p.stage), country: str(p.country), founder_type: str(p.founder_type) } : null,
+    facts,
+    conflicts: findConflicts(facts).map((c) => ({ label: c.label, values: c.values.map((v) => v.value) })),
+    dna: d ? {
+      archetype: str(d.archetype) ?? str(d.type?.name) ?? null,
+      // v3 reports: raise = { ready, money, why, before }
+      verdict: d.raise && typeof d.raise === "object"
+        ? `${d.raise.ready ? "ready to raise" : "not ready yet"}${str(d.raise.money) ? ` (${d.raise.money})` : ""}${str(d.raise.why) ? `: ${d.raise.why}` : ""}`.slice(0, 300)
+        : null,
+      // blind spots: the risks the report found in the founder's own answers
+      blind_spots: (Array.isArray(d.receipts) ? d.receipts : []).filter((r: Row) => r?.kind === "risk").map((r: Row) => str(r.means)).filter(Boolean).slice(0, 3) as string[],
+      at: rows.dnaAt ?? "",
+    } : null,
+    deck: rows.review ? {
+      summary: brief?.deck_summary ?? null, concerns: brief?.deck_concerns ?? [],
+      score: typeof rows.review.health === "number" ? rows.review.health : null,
+      at: rows.reviewAt ?? "",
+    } : null,
+    sim: {
+      meetings: sims.length,
+      last_score: typeof sims[0]?.score === "number" ? sims[0].score : null,
+      weak_areas: [...new Set(sims.flatMap((r) => (r.dimensions ?? []).filter((x: Row) => x.score !== null && x.score < 50).map((x: Row) => String(x.label))))].slice(0, 4),
+      at: rows.simAt ?? null,
+    },
+  };
+}
+
+export async function loadFounderContext(admin: SupabaseClient, uid: string, opts: { fresh?: boolean } = {}): Promise<FounderContext> {
+  const hit = CACHE.get(uid);
+  if (!opts.fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value;
+  const [identity, profile, ledger, dna, review] = await Promise.all([
+    admin.from("vault_identity").select("profile,dna,updated_at").eq("user_id", uid).maybeSingle(),
+    admin.from("founder_profiles").select("id,full_name,startup_name,website,country,sector,sub_vertical,stage,founder_type,business_model,target_customer_segment,traction_summary,impact_mission,monthly_revenue_range,funding_raised_range,target_raise_usd,operating_countries,created_at")
+      .eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("gee_facts").select("*").eq("user_id", uid).is("deleted_at", null).order("created_at").limit(500),
+    admin.from("agent0_sessions").select("created_at, agent0_reports(report_data, archetype)").eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("deck_reviews").select("result, created_at").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  let simReports: Row[] = [];
+  let simAt: string | null = null;
+  const founderId = (profile.data as Row | null)?.id;
+  if (founderId) {
+    const { data } = await admin.from("simulation_sessions").select("reasoning_state, created_at").eq("founder_id", founderId).eq("status", "completed").order("created_at", { ascending: false }).limit(5);
+    const done = (data ?? []).filter((s: Row) => s.reasoning_state?._report?.engine === "v2");
+    simReports = done.map((s: Row) => s.reasoning_state._report).slice(0, 3);
+    simAt = done[0]?.created_at ?? null;
+  }
+  const rep = (dna.data as Row | null)?.agent0_reports;
+  const r0 = Array.isArray(rep) ? rep[0] : rep;
+  const value = buildFounderContext(uid, {
+    identity: identity.data as Row | null, profile: profile.data as Row | null, ledger: (ledger.data ?? []) as Row[],
+    dnaReport: r0 ? { archetype: r0.archetype, ...(r0.report_data ?? {}) } : null, dnaAt: (dna.data as Row | null)?.created_at ?? null,
+    review: (review.data as Row | null)?.result ?? null, reviewAt: (review.data as Row | null)?.created_at ?? null,
+    simReports, simAt,
+  });
+  CACHE.set(uid, { at: Date.now(), value });
+  return value;
+}
+
+/**
+ * The context as a compact block for a prompt. It is the founder's own data, but
+ * deck text and facts can contain anything, so callers fence it like page text.
+ */
+export function contextForPrompt(c: FounderContext, opts: { maxChars?: number; include?: Array<"facts" | "dna" | "deck" | "sim"> } = {}): string {
+  const inc = new Set(opts.include ?? ["facts", "dna", "deck", "sim"]);
+  const parts: string[] = [];
+  if (c.profile) parts.push(`Founder: ${[c.profile.name, c.profile.company && `of ${c.profile.company}`].filter(Boolean).join(" ")}; ${[c.profile.sector, c.profile.stage, c.profile.country].filter(Boolean).join(", ")}`);
+  if (inc.has("facts") && c.facts.length) parts.push(`Facts (with sources):\n${factsForPrompt(c.facts)}`);
+  if (inc.has("facts") && c.conflicts.length) parts.push(`These facts disagree, don't pick one: ${c.conflicts.map((x) => `${x.label} (${x.values.join(" vs ")})`).join("; ")}`);
+  if (inc.has("dna") && c.dna) parts.push(`Founder DNA: ${[c.dna.archetype, c.dna.verdict && `raise verdict: ${c.dna.verdict}`].filter(Boolean).join("; ")}${c.dna.blind_spots.length ? `; blind spots: ${c.dna.blind_spots.join("; ")}` : ""}`);
+  if (inc.has("deck") && c.deck) parts.push(`Latest deck review: ${c.deck.summary ?? ""}${c.deck.concerns.length ? ` Concerns: ${c.deck.concerns.join("; ")}` : ""}`);
+  if (inc.has("sim") && c.sim.meetings) parts.push(`Pitch practice: ${c.sim.meetings} meeting(s)${c.sim.last_score != null ? `, last score ${c.sim.last_score}` : ""}${c.sim.weak_areas.length ? `; weak on ${c.sim.weak_areas.join(", ")}` : ""}`);
+  const out = parts.join("\n");
+  const max = opts.maxChars ?? 6000;
+  return out.length > max ? `${out.slice(0, max)}…` : out;
+}

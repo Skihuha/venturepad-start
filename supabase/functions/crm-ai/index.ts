@@ -13,6 +13,7 @@
 // [placeholder] rather than invent a number, customer or result.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
+import { loadFounderContext } from "../_shared/founder-context.ts";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { parseJson } from "../_shared/deal-core.ts";
@@ -48,10 +49,16 @@ async function limit(admin: SupabaseClient, uid: string, kind: string) {
 }
 
 async function founder(admin: SupabaseClient, uid: string): Promise<Row> {
-  const { data } = await admin.from("founder_profiles")
-    .select("id, full_name, startup_name, sector, stage, country, traction_summary, target_raise_usd, funding_target, business_model, monthly_revenue_range")
-    .eq("user_id", uid).maybeSingle();
-  return data ?? {};
+  const [{ data }, shared] = await Promise.all([
+    admin.from("founder_profiles")
+      .select("id, full_name, startup_name, sector, stage, country, traction_summary, target_raise_usd, funding_target, business_model, monthly_revenue_range")
+      .eq("user_id", uid).maybeSingle(),
+    loadFounderContext(admin, uid).catch(() => null),
+  ]);
+  // Vault facts (Gee's ledger included) the profile doesn't hold, so outreach uses the same numbers as every agent
+  const vault = shared?.facts.filter((x) => !x.outdated && !["company_name", "founder_name", "sector", "stage", "country", "sub_vertical"].includes(x.key)
+    && !shared.conflicts.some((c) => c.label === x.label)).slice(0, 10).map((x) => `${x.label}: ${x.value.slice(0, 200)}`) ?? [];
+  return { ...(data ?? {}), _vault: vault };
 }
 
 function founderFacts(f: Row): string {
@@ -61,7 +68,9 @@ function founderFacts(f: Row): string {
     ["Raising", f.target_raise_usd ? `US$${Number(f.target_raise_usd).toLocaleString("en-US")}` : f.funding_target],
     ["Traction (founder's words)", f.traction_summary],
   ].filter(([, v]) => v);
-  return lines.length ? lines.map(([k, v]) => `${k}: ${v}`).join("\n") : "(The founder hasn't filled in a profile yet.)";
+  const vault: string[] = Array.isArray(f._vault) ? f._vault : [];
+  if (!lines.length && !vault.length) return "(The founder hasn't filled in a profile yet.)";
+  return [...lines.map(([k, v]) => `${k}: ${v}`), ...(vault.length ? ["From the founder's Vault:", ...vault] : [])].join("\n");
 }
 
 /** A tracker entry owned by the user: the founder-profile table first, then the per-user one. */
