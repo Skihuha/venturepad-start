@@ -97,6 +97,9 @@ const ToolboxPage = lazy(() => import("./pages/ToolboxPage"));
 const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
 const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
+const GeePage = lazy(() => import("./pages/GeePage"));
+const GeeUninstalledPage = lazy(() => import("./pages/GeeUninstalledPage"));
+const GeeHelperPage = lazy(() => import("./pages/GeeHelperPage"));
 const ToolPreviewPage = lazy(() => import("./pages/ToolPreviewPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
@@ -192,6 +195,7 @@ function AppRoutes() {
         <Route path="/advisor/panel" element={<ProtectedRoute allowedRoles={["advisor"]}><AdvisorPanelPage /></ProtectedRoute>} />
         <Route path="/prompts" element={<MvpGate path="/prompts"><ProtectedRoute><PromptsPage /></ProtectedRoute></MvpGate>} />
         <Route path="/skills"  element={<MvpGate path="/skills"><ProtectedRoute><SkillsPage /></ProtectedRoute></MvpGate>} />
+        <Route path="/gee/helper" element={<ProtectedRoute allowedRoles={["founder"]}><GeeHelperPage /></ProtectedRoute>} />
         <Route path="/crm"     element={<ProtectedRoute allowedRoles={["founder"]}><InvestorCRMPage /></ProtectedRoute>} />
         <Route path="/diy"     element={<MvpGate path="/diy"><ProtectedRoute><DIYKingPage /></ProtectedRoute></MvpGate>} />
         <Route path="/term-sheet" element={<ProtectedRoute allowedRoles={["founder"]}><DealRoomPage /></ProtectedRoute>} />
@@ -494,6 +498,20 @@ const App = () => {
               <PublicLayout>
                 <Suspense fallback={<PageSkeleton full />}>
                   <TermsPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/gee" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <GeePage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/gee/uninstalled" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <GeeUninstalledPage />
                 </Suspense>
               </PublicLayout>
             } />

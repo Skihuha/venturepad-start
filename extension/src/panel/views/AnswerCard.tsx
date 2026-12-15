@@ -127,6 +127,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
 
           {result && (
             <>
+              {result.language && result.language !== "en" && <p className="small">Written in {({ fr: "French", pt: "Portuguese", sw: "Swahili", ar: "Arabic" } as const)[result.language]}, the language of this form.</p>}
               {result.kind === "reused" && <Notice tone="good">This is your saved answer. It still fits, and the facts behind it haven't changed. No use was charged.</Notice>}
               <label className="field">Your answer (edit freely)
                 <textarea value={draft} onChange={(e) => { setDraft(e.target.value); setInserted(null); setSaved(false); }} aria-describedby={`c-${q.field_id}`} />

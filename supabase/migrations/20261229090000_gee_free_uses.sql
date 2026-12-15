@@ -139,3 +139,8 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.admin_set_setting(text, jsonb) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.admin_set_setting(text, jsonb) TO authenticated;
+
+-- ── One tracker: applications tracked in Gee get the same deadline reminders ──
+ALTER TABLE public.gee_applications ADD COLUMN IF NOT EXISTS reminded_7d_at timestamptz;
+ALTER TABLE public.gee_applications ADD COLUMN IF NOT EXISTS reminded_1d_at timestamptz;
+CREATE INDEX IF NOT EXISTS gee_applications_deadline_idx ON public.gee_applications (deadline) WHERE deleted_at IS NULL AND deadline IS NOT NULL;

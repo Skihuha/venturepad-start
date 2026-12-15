@@ -59,7 +59,7 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
   if (!user) return null;
   const uid = user.id;
 
-  const [dnaRes, deckRes, simRes, invRes, shareRes, profRes, histRes, savedRes] = await Promise.all([
+  const [dnaRes, deckRes, simRes, invRes, shareRes, profRes, histRes, savedRes, geeRes] = await Promise.all([
     supabase.from("agent0_sessions" as never).select("id, created_at, agent0_reports(archetype)").eq("user_id", uid).order("created_at", { ascending: false }).limit(10),
     supabase.from("deck_reviews" as never).select("id, title, created_at").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1),
     supabase.from("simulation_sessions" as never).select("id, status, created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(1),
@@ -68,6 +68,9 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
     supabase.from("founder_profiles").select("id").eq("user_id", uid).maybeSingle(),
     supabase.from("readiness_history" as never).select("score, created_at").eq("user_id", uid).order("created_at", { ascending: true }).limit(60),
     supabase.from("saved_opportunities" as never).select("opportunity_id, opportunities(id, title, deadline, application_url, source_url)").eq("user_id", uid).limit(20),
+    // applications tracked with Gee: one list of deadlines
+    supabase.from("gee_applications" as never).select("id, name, url, deadline, status").eq("user_id", uid).is("deleted_at", null)
+      .not("deadline", "is", null).not("status", "in", "(submitted,successful,unsuccessful,withdrawn,not_eligible)").limit(20),
   ]);
 
   const founderId = (profRes.data as { id: string } | null)?.id;
@@ -99,8 +102,12 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
   if (sim[0]) continueItems.push({ label: "Your last Simulator meeting", detail: `${sim[0].status === "completed" ? "Finished" : "Started"} ${ago(sim[0].created_at)}`, href: "/simulation" });
 
   const today = new Date().toISOString().slice(0, 10);
-  const deadlines = ((savedRes.data ?? []) as any[])
-    .map((r) => r.opportunities)
+  const saved = ((savedRes.data ?? []) as any[]).map((r) => r.opportunities).filter(Boolean);
+  const savedLinks = new Set(saved.map((o) => String(o.application_url || o.source_url || "").replace(/[?#].*$/, "").toLowerCase()).filter(Boolean));
+  const tracked = ((geeRes.data ?? []) as any[])
+    .filter((a) => !a.url || !savedLinks.has(String(a.url).replace(/[?#].*$/, "").toLowerCase()))
+    .map((a) => ({ id: `gee-${a.id}`, title: a.name, deadline: a.deadline, application_url: a.url, source_url: null }));
+  const deadlines = [...saved, ...tracked]
     .filter((o) => o && (!o.deadline || o.deadline >= today))
     .sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"))
     .slice(0, 4)

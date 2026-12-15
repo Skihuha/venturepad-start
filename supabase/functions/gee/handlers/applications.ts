@@ -3,7 +3,7 @@
 import { ApiError, audit, clientVersion, track, versionInfo, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "../http.ts";
 import * as S from "../schemas.ts";
 import { entitlementView } from "../../_shared/gee/entitlement.ts";
-import { checkLimits, fitToLimit, questionKey, resolveLimits } from "../../_shared/gee/text.ts";
+import { checkLimits, detectFormLanguage, fitToLimit, type FormLanguage, LANGUAGE_NAMES, questionKey, resolveLimits } from "../../_shared/gee/text.ts";
 import { categorise, collectFacts, type Fact, factsForPrompt, factsHash, findConflicts, LABELS, questionType, retrieve } from "../../_shared/gee/vault.ts";
 import { assess, cleanSnapshot, confidenceOf, type Criterion, findAmounts, findDates, findDeadline, injectionSignals, opportunitySignals, type PageSnapshot, urlKey } from "../../_shared/gee/opportunity.ts";
 import { checkAnswer, supportFor, type Warning } from "../../_shared/gee/consistency.ts";
@@ -71,6 +71,7 @@ export function generateAnswer(ctx: Ctx) {
 }
 export async function generateRun(ctx: Ctx) {
   const b = parse(S.GenerateBody, ctx.body);
+  const language: FormLanguage = b.language === "auto" ? detectFormLanguage(`${b.question}\n${b.help}`) : b.language;
   const app = await ownedApplication(ctx, b.application_id);
   const opp = await ownedOpportunity(ctx, b.opportunity_id ?? app?.opportunity_id ?? undefined) ?? await opportunityAt(ctx, b.page_url);
   const fromText = resolveLimits(b.field.maxlength ?? null, `${b.question}\n${b.help}`);
@@ -108,7 +109,7 @@ export async function generateRun(ctx: Ctx) {
     dbFail(ctx, "answer.insert", error);
     return {
       status: "ready", answer_id: row!.id, kind, reused_memory_id: extra.memoryId ?? null,
-      question: b.question, generated_answer: answer,
+      question: b.question, generated_answer: answer, language,
       character_limit: limits.char_limit, word_limit: limits.word_limit, maxlength: limits.maxlength,
       character_count: lc.character_count, character_count_utf16: lc.character_count_utf16, word_count: lc.word_count, within_limit: lc.within_limit,
       counting_rule: "Characters include spaces, punctuation and line breaks.",
@@ -125,7 +126,8 @@ export async function generateRun(ctx: Ctx) {
     const row = (await memoryRows(ctx)).find((x) => x.id === b.reuse_memory_id);
     if (!row) throw notFound("That saved answer");
     chosen = { ...row, outdated: (await factsHash(facts, row.fact_keys)) !== row.facts_hash };
-    if (!chosen.outdated && checkLimits(row.answer, limits).within_limit) {
+    // reused word for word only when it fits, its facts are unchanged and it is in the form's language
+    if (!chosen.outdated && checkLimits(row.answer, limits).within_limit && detectFormLanguage(row.answer) === language) {
       const warnings = checkAnswer({ answer: row.answer, facts, usedFactIds: [], conflicts: rt.conflicts, supportText: supportFor({ amount: opp?.amount_text, deadline: opp?.deadline, question: b.question }) });
       await audit(ctx, "answer_reuse", "gee_memory", row.id);
       return respond(row.answer, "reused", { used: [], warnings, model: null, pv: null, missing: [], memoryId: row.id });
@@ -161,7 +163,7 @@ export async function generateRun(ctx: Ctx) {
   try {
     run = await runJson(AnswerSchema, answerMessages({
       question: b.question, help: b.help, limitText: lt, facts: factsForPrompt(rt.facts), snippets: snippetText, opportunity: oppText,
-      previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction,
+      previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language],
     }), PROMPT_VERSIONS.answer, { maxTokens: Math.min(3000, 300 + Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.4 });
   } catch (e) {
     await refund(ctx, "gee_answer", "ai_failed");

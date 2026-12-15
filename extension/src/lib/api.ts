@@ -126,7 +126,7 @@ export const api = {
   revoke: (id: string, share_id?: string) => request<{ links_turned_off: number; note: string }>("POST", `/data-rooms/${id}/revoke`, { share_id }),
   facts: () => request<T.FactsView>("GET", "/vault/facts"),
   addFact: (b: { key: string; value: string; as_of?: string }) => request<{ id: string }>("POST", "/vault/facts", b),
-  usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }> }>("GET", "/usage"),
+  usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }>; answers?: { drafted: number; reused: number } }>("GET", "/usage"),
 };
 
 function deviceLabel() {

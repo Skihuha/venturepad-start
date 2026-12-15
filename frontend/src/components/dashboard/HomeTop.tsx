@@ -174,7 +174,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
           </Card>
 
           <Card className="p-4" data-testid="home-deadlines">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Saved funding deadlines</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Your funding deadlines</p>
             {path?.deadlines.length ? path.deadlines.map((d) => (
               <a key={d.id} href={d.href} target={d.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer"
                 className="flex items-center justify-between gap-2 min-h-10 text-sm hover:text-accent">
@@ -185,7 +185,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
               </a>
             )) : (
               <p className="text-sm text-muted-foreground mt-1">
-                Save a funding call and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
+                Save a funding call, or track an application with Gee, and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
                 <Link to="/opportunities" className="text-accent font-bold">Find funding calls</Link>
               </p>
             )}

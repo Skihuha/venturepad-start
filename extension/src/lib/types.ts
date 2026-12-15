@@ -37,7 +37,7 @@ export interface Detection { questions: DetectedQuestion[]; total: number; embed
 export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string }
 export interface Warning { type: string; message: string; detail?: string }
 export interface Generated {
-  status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string;
+  status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string; language?: "en" | "fr" | "pt" | "sw" | "ar";
   character_limit: number | null; word_limit: number | null; maxlength: number | null; character_count: number; word_count: number; within_limit: boolean;
   counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean; from?: string }>;
   missing_information: string[]; verification_warnings: Warning[]; memory_suggestions: Array<{ id: string; question: string; similarity: number; outdated: boolean }>;

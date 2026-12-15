@@ -1,4 +1,4 @@
-import { LayoutDashboard, Database, BarChart3, Award, UserCheck, Users, Briefcase, Wrench, Layers2, Target, AudioWaveform, Crown, Scale, UserSearch, Dna } from "@/components/icons";
+import { LayoutDashboard, Database, BarChart3, Award, UserCheck, Users, Briefcase, Wrench, Layers2, Target, AudioWaveform, Crown, Scale, UserSearch, Dna, PenLine } from "@/components/icons";
 import { PARKED_FEATURE_KEYS } from "@/lib/mvp";
 
 // Single source of truth for every toggleable feature -- what's shown in the
@@ -30,6 +30,7 @@ export const ALL_FEATURES: FeatureDef[] = [
   { key: "advisors", onHome: true, label: "Advisors", href: "/advisors", icon: UserCheck, group: "nav", description: "Book 1:1 time with vetted operators and investors for hands-on help — deck reviews, intros, or strategy sessions, paid per engagement.", defaultEnabled: true },
   { key: "market-intel", label: "Market", href: "/market-intelligence", icon: BarChart3, group: "nav", description: "Recent funding deals, market signals, and investor activity in your sector — useful once you're actively fundraising and want to know who's writing checks.", defaultEnabled: false },
   { key: "events", alwaysOn: true, label: "Events", href: "/sessions", icon: Users, group: "nav", description: "Live group sessions and community events with other founders and mentors — join scheduled calls and workshops. Always on.", defaultEnabled: true },
+  { key: "gee", onHome: true, label: "Application helper", href: "/gee/helper", icon: PenLine, group: "nav", description: "Paste the questions from a grant or accelerator form; Gee drafts each answer from your Founder Vault, within the word limit, and saves the ones you approve for next time.", defaultEnabled: true },
   { key: "crm", onHome: true, label: "Investor tracker", href: "/crm", icon: Briefcase, group: "nav", description: "A lightweight pipeline to track every investor you've contacted — stage, last touch, and notes, so nothing falls through the cracks during a raise.", defaultEnabled: false },
   { key: "toolbox", label: "Toolbox", href: "/toolbox", icon: Wrench, group: "toolbox", description: "Runway, dilution, SAFE, loan, and cap table calculators — quick financial math you'll reach for constantly while planning a raise.", defaultEnabled: false },
   { key: "agent0", label: "Founder DNA", href: "/agent0", icon: Dna, group: "agents", description: "A structured assessment of your founder profile and readiness — helps every other agent tailor its feedback to how you actually think and work.", defaultEnabled: true },

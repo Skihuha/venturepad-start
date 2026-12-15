@@ -42,6 +42,8 @@ export const GenerateBody = z.object({
   tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain"),
   instruction: s(500).default(""),
   reuse_memory_id: uuid.optional(),
+  // "auto": the language the form is written in
+  language: z.enum(["auto", "en", "fr", "pt", "sw", "ar"]).default("auto"),
   // the page the form is on: links the answer to the funder Gee already checked there
   page_url: s(2000).optional(),
 });

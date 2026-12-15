@@ -11,7 +11,7 @@ import { z } from "npm:zod@3.23.8";
 import { aiChain, AiError, chainFromEnv, type ChatMessage } from "../ai.ts";
 import { fence } from "../untrusted.ts";
 
-export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v4", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2" } as const;
+export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v5", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2" } as const;
 
 const CHAIN = () => chainFromEnv("GEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 
@@ -101,7 +101,7 @@ export const AnswerSchema = z.object({
 export type AnswerOut = z.infer<typeof AnswerSchema>;
 
 export function answerMessages(p: {
-  question: string; help: string; limitText: string; facts: string; snippets: string; opportunity: string; previous: string; tone: string; instruction: string;
+  question: string; help: string; limitText: string; facts: string; snippets: string; opportunity: string; previous: string; tone: string; instruction: string; language?: string;
 }): ChatMessage[] {
   return [
     { role: "system", content: [
@@ -114,6 +114,7 @@ export function answerMessages(p: {
       "The excerpts are the founder's own deck, model and documents: prefer their wording and figures. Name the company as the files name it.",
       "Answer the question directly in the founder's voice (we/our), plain and specific, no hype, no promises of returns or success. If the form asks for bullet points, use \"- \" bullets.",
       "Respect the limit. Characters include spaces and punctuation.",
+      "Write the answer in the LANGUAGE given. Keep company names, product names and figures exactly as the files write them; translate the rest faithfully, adding nothing.",
       "If facts disagree with each other, do not choose: use a placeholder and list it in \"missing\".",
       "Return JSON: {\"answer\": string, \"used_fact_ids\": [ids of FACTS you used, e.g. \"fact_ledger:...\" or \"vault_identity:traction\"], \"missing\": [strings], \"page_instructions_ignored\": bool}.",
       GUARD,
@@ -123,6 +124,7 @@ export function answerMessages(p: {
       `QUESTION (as the form labels it): ${fence("question", questionForPrompt(p.question))}`,
       p.help ? `Help text on the form: ${fence("help", p.help)}` : "",
       `LIMIT: ${p.limitText}`,
+      `LANGUAGE: ${p.language || "English"}`,
       p.tone ? `Tone wanted: ${p.tone}` : "",
       p.instruction ? `Founder's note for this answer: ${p.instruction.slice(0, 500)}` : "",
       `\nFACTS (from the founder's own Vault):\n${p.facts}`,

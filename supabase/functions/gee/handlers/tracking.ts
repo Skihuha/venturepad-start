@@ -81,7 +81,11 @@ export async function usageSummary(ctx: Ctx) {
     const x = by[r.operation] ??= { calls: 0, units: 0, refunded: 0 };
     x.calls++; x.units += r.units; if (r.status === "refunded") x.refunded++;
   }
-  return { entitlement: entitlementView(ctx.db, ctx.state), last_30_days: by };
+  // reuse is the headline: answers written once and used again, never charged
+  const { data: ans, error: ae } = await ctx.admin.from("gee_answers").select("kind").eq("user_id", ctx.uid).gte("created_at", since).limit(5000);
+  dbFail(ctx, "usage.answers", ae);
+  const answers = { drafted: (ans ?? []).filter((a: Row) => a.kind !== "reused").length, reused: (ans ?? []).filter((a: Row) => a.kind === "reused").length };
+  return { entitlement: entitlementView(ctx.db, ctx.state), last_30_days: by, answers };
 }
 export async function usageHistory(ctx: Ctx) {
   const pg = paging(ctx.query);
