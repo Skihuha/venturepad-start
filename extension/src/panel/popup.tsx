@@ -8,7 +8,8 @@ import { originPattern, unsupportedReason } from "../lib/tabs";
 import { Busy, ErrorBox, Gee, Notice, useAction } from "./ui";
 import { useBoot } from "./boot";
 import { SignIn } from "./views/SignIn";
-import { AccessBanner, canUsePremium, UpdateBanner } from "./views/Gate";
+import { AccessBanner, canUseAi, canUsePremium, UpdateBanner } from "./views/Gate";
+import { InvestorCard } from "./views/InvestorCard";
 import { YourFiles } from "./views/Files";
 import type { Me } from "../lib/types";
 import "./styles.css";
@@ -69,6 +70,7 @@ function Popup() {
           <UpdateBanner me={boot.me} required={updateRequired} />
           {boot.me.entitlement.state !== "active" && <AccessBanner ent={boot.me.entitlement} />}
           <main>
+            <InvestorCard url={tab?.url} canAi={canUseAi(boot.me.entitlement)} />
             <ThisSite tab={tab} />
             <YourFiles compact canUpload={canUsePremium(boot.me.entitlement)}
               pickInWindow={SAFE_PICKER ? undefined : () => {

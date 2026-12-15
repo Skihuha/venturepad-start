@@ -73,3 +73,11 @@ export interface Uploaded {
   file: { id: string; title: string; slot: Slot; kind: string | null; pages: number; version: number; already_in_vault: boolean };
   read: VaultRead["documents_read"][number] | null; note: string | null; message: string; facts_from_documents: number; basis: string | null; gaps: string[];
 }
+
+export interface InvestorAtPage {
+  investor: null | { id: string; slug: string; name: string; investor_type: string; description: string; website: string | null; countries_focus: string[]; sectors_focus: string[]; stages_focus: string[]; ticket_display: string | null; application_url: string | null; verification_status: string; profile_url: string };
+  team?: Array<{ name: string; title: string | null; level: string; email: string | null; linkedin: string | null; source: string | null }>;
+  fit?: { sector: boolean | null; stage: boolean | null; country: boolean | null } | null;
+  in_tracker?: boolean;
+}
+export type Outreach = { status: "ready"; investor_id: string; subject: string; body: string; missing: string[] } | { status: "insufficient_information"; message: string };

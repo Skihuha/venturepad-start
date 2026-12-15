@@ -852,6 +852,44 @@ Deno.test({ name: "CORS: our origins and extensions are allowed, other sites are
   await bad.body?.cancel();
 }});
 
+// ── Investor outreach mode ──────────────────────────────────────────────────
+Deno.test({ name: "investor outreach: a fund's own site is recognised, an email is drafted from the Vault, the fund goes to the tracker once", ...T, fn: async () => {
+  const slug = `kilimo-ventures-${run}`;
+  const [inv] = await sql`insert into public.investors (slug, name, investor_type, website, sectors_focus, stages_focus, countries_focus, ticket_display, source, is_active)
+    values (${slug}, ${`Kilimo Ventures ${run}`}, 'vc', ${`https://www.kilimo-${run}.example.com`}, '{Agritech}', '{seed}', '{Kenya}', 'US$100K–500K', 'manual', true) returning id, name`;
+  await sql`insert into public.investor_team (investor_id, name, name_key, title, level, evidence) values (${inv.id}, 'Wanjiru Kamau', 'wanjiru kamau', 'Partner', 'partner', ${sql.json([{ kind: "team_page", url: `https://www.kilimo-${run}.example.com/team` }])})`;
+  // a page on a subdomain of the fund's site
+  const at = await call(A, "POST", "/investor/at-page", { page_url: `https://apply.kilimo-${run}.example.com/founders` });
+  assertEquals(at.status, 200, JSON.stringify(at.body));
+  assertEquals(at.body.investor.id, inv.id);
+  assertEquals(at.body.team[0].source, `https://www.kilimo-${run}.example.com/team`);
+  assertEquals((await call(A, "POST", "/investor/at-page", { page_url: "https://docs.google.com/forms/d/e/x/viewform" })).body.investor, null, "form builders are never a fund");
+  assertEquals((await call(A, "POST", "/investor/at-page", { page_url: "https://unknown-fund.example.org" })).body.investor, null);
+
+  const before = await geeLeft(A.id);
+  const d = await call(A, "POST", "/investor/outreach", { investor_id: inv.id, to: "Wanjiru" });
+  assertEquals(d.status, 200, JSON.stringify(d.body));
+  assertEquals(d.body.status, "ready");
+  assert(d.body.body.includes("Kilimo Ventures"), d.body.body);
+  assertEquals(await geeLeft(A.id), before - 1, "one Gee use");
+
+  // the tracker needs a founder profile
+  const t0 = await call(A, "POST", "/investor/track", { investor_id: inv.id });
+  if (t0.status === 409) {
+    assertEquals(t0.body.code, "profile_required");
+    await sql`insert into public.founder_profiles (user_id, sector, stage, country) values (${A.id}, 'Agritech', 'seed', 'Kenya')`;
+  }
+  const t1 = await call(A, "POST", "/investor/track", { investor_id: inv.id, contact: "Wanjiru Kamau" });
+  assertEquals(t1.status, 200, JSON.stringify(t1.body));
+  const t2 = await call(A, "POST", "/investor/track", { investor_id: inv.id });
+  assertEquals([t2.body.already, t2.body.id], [true, t1.body.id], "added once");
+  const again = await call(A, "POST", "/investor/at-page", { page_url: `https://kilimo-${run}.example.com` });
+  assertEquals(again.body.in_tracker, true);
+  assertEquals(again.body.fit, { sector: true, stage: true, country: true });
+  // another founder can't see A's tracker
+  assertEquals((await call(B, "POST", "/investor/at-page", { page_url: `https://kilimo-${run}.example.com` })).body.in_tracker, false);
+}});
+
 Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   const r = await fetch(`${API}/openapi.json`);
   const spec = await r.json();
@@ -861,3 +899,4 @@ Deno.test({ name: "OpenAPI lists every route", ...T, fn: async () => {
   assert(spec.components.schemas.GenerateBody);
   await sql.end();
 }});
+

@@ -126,6 +126,9 @@ export const api = {
   revoke: (id: string, share_id?: string) => request<{ links_turned_off: number; note: string }>("POST", `/data-rooms/${id}/revoke`, { share_id }),
   facts: () => request<T.FactsView>("GET", "/vault/facts"),
   addFact: (b: { key: string; value: string; as_of?: string }) => request<{ id: string }>("POST", "/vault/facts", b),
+  investorAtPage: (page_url: string) => request<T.InvestorAtPage>("POST", "/investor/at-page", { page_url }),
+  outreach: (investor_id: string, to?: string) => request<T.Outreach>("POST", "/investor/outreach", { investor_id, to }, { timeoutMs: AI, idempotencyKey: crypto.randomUUID() }),
+  trackInvestor: (investor_id: string, contact?: string) => request<{ ok: true; id: string; already: boolean }>("POST", "/investor/track", { investor_id, contact }),
   usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }>; answers?: { drafted: number; reused: number } }>("GET", "/usage"),
 };
 

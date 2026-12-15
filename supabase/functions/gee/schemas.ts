@@ -48,6 +48,9 @@ export const GenerateBody = z.object({
   page_url: s(2000).optional(),
 });
 export const FunderBody = z.object({ page_url: s(2000).min(8), top_url: s(2000).optional() });
+export const InvestorAtPageBody = z.object({ page_url: s(2000).min(8) });
+export const OutreachBody = z.object({ investor_id: uuid, to: s(120).optional(), tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain") });
+export const InvestorTrackBody = z.object({ investor_id: uuid, contact: s(120).optional(), email: z.string().trim().email().max(200).optional() });
 export const SuggestBody = z.object({ question: s(2000).min(2), help: s(1000).default(""), field: FieldLimits.default({}), page_url: s(2000).optional(), top_url: s(2000).optional() });
 export const ValidateBody = z.object({ answer: z.string().max(20000), question: s(2000).default(""), help: s(1000).default(""), field: FieldLimits.default({}) });
 export const InsertLogBody = z.object({

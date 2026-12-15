@@ -92,6 +92,9 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/vault/read", "premium", H.readVault, "Read the founder's deck, plan or financial model into facts (no use; once per file version)"),
   r("GET", "/v1/vault/facts", "open", H.listFacts, "Vault facts with provenance, conflicts and outdated flags"),
   r("POST", "/v1/vault/facts", "premium", H.addFact, "Add a fact the founder supplies (dated, unverified)", { body: "FactBody" }),
+  r("POST", "/v1/investor/at-page", "premium", H.investorAtPage, "Is this page a fund in VenturePrep's records? Focus, cheque, deal team, fit", { body: "InvestorAtPageBody" }),
+  r("POST", "/v1/investor/outreach", "metered", H.investorOutreach, "Draft a first email to this fund from the Vault (1 Gee use)", { body: "OutreachBody", ai: true }),
+  r("POST", "/v1/investor/track", "premium", H.investorTrack, "Add this fund to the Investor tracker", { body: "InvestorTrackBody" }),
   r("DELETE", "/v1/vault/facts/{id}", "open", H.deleteFact, "Delete a fact the founder added"),
 ];
 
