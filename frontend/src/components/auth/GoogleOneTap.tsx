@@ -16,7 +16,7 @@ import { trackEvent } from "@/lib/funnel";
 type CredentialResponse = { credential: string };
 type GoogleId = {
   initialize: (o: Record<string, unknown>) => void;
-  prompt: (cb?: (n: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean; isDismissedMoment?: () => boolean }) => void) => void;
+  prompt: (cb?: (n: { isDismissedMoment?: () => boolean; getDismissedReason?: () => string }) => void) => void;
   cancel: () => void;
 };
 declare global { interface Window { google?: { accounts?: { id?: GoogleId } } } }
@@ -79,9 +79,10 @@ export function GoogleOneTap() {
             navigate("/auth/callback", { replace: true });
           },
         });
+        // Under FedCM Google no longer reports "not shown" or "skipped" (asking logs a warning);
+        // only the dismissed moment is still supported.
         id.prompt((n) => {
-          if (n?.isNotDisplayed?.()) trackEvent("google_prompt", { action: "not_shown" });
-          else if (n?.isDismissedMoment?.()) trackEvent("google_prompt", { action: "closed" });
+          if (n?.isDismissedMoment?.() && n.getDismissedReason?.() !== "credential_returned") trackEvent("google_prompt", { action: "closed" });
         });
         trackEvent("google_prompt", { action: "asked", page: pathname });
       } catch { /* the prompt is optional; the normal sign-in buttons still work */ }
