@@ -21,7 +21,25 @@ export interface FounderContext {
   dna: { archetype: string | null; verdict: string | null; blind_spots: string[]; at: string } | null;
   deck: { summary: string | null; concerns: string[]; score: number | null; at: string } | null;
   sim: { meetings: number; last_score: number | null; weak_areas: string[]; at: string | null };
+  /** What the founder told Gee they came to do (founder_goals). */
+  goal: { goal: string; win_30d: string | null; raising: string | null } | null;
 }
+
+// Words for founder_goals keys (the browser's lib/goals.ts holds the same choices).
+const GOAL_WORDS: Record<string, string> = {
+  raise_first: "raise their first round", raise_next: "raise their next round", grant: "win a grant or competition",
+  deck: "get their deck investor-ready", termsheet: "understand a term sheet they've received",
+  meeting: "get ready for an investor meeting", explore: "look around",
+};
+const WIN_WORDS: Record<string, string> = {
+  investor_shortlist: "a shortlist of investors who fit", first_meetings: "first meetings with investors",
+  deck_ready: "a deck they're proud to send", deck_feedback: "honest feedback on the deck", how_much: "knowing how much to raise",
+  data_room: "a data room investors can open", shortlist_calls: "funding calls they qualify for",
+  application_ready: "an application in before the deadline", understand_terms: "knowing what every clause means",
+  fair_valuation: "knowing if the valuation is fair", advisor_check: "someone to check the term sheet with",
+  hard_questions: "good answers to the hard questions", know_investor: "knowing what the investor backs", where_i_stand: "knowing where they stand",
+};
+const RAISING_WORDS: Record<string, string> = { not_yet: "not raising yet", soon: "raising in the next 3 months", now: "raising now", term_sheet: "has a term sheet" };
 
 const CACHE = new Map<string, { at: number; value: FounderContext }>();
 const TTL_MS = 60_000;
@@ -34,7 +52,7 @@ const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? 
 /** Builds the context from rows; kept separate from the queries so it can be tested. */
 export function buildFounderContext(uid: string, rows: {
   identity?: Row | null; profile?: Row | null; ledger?: Row[]; dnaReport?: Row | null; dnaAt?: string | null;
-  review?: Row | null; reviewAt?: string | null; simReports?: Row[]; simAt?: string | null;
+  review?: Row | null; reviewAt?: string | null; simReports?: Row[]; simAt?: string | null; goal?: Row | null;
 }): FounderContext {
   const facts = collectFacts({ identity: rows.identity ?? null, profile: rows.profile ?? null, ledger: rows.ledger ?? [] });
   const p = rows.profile;
@@ -67,19 +85,26 @@ export function buildFounderContext(uid: string, rows: {
       weak_areas: [...new Set(sims.flatMap((r) => (r.dimensions ?? []).filter((x: Row) => x.score !== null && x.score < 50).map((x: Row) => String(x.label))))].slice(0, 4),
       at: rows.simAt ?? null,
     },
+    goal: rows.goal && str(rows.goal.goal) ? {
+      // a typed goal is the founder's own words; keep it short
+      goal: (str(rows.goal.goal_text) ?? GOAL_WORDS[rows.goal.goal] ?? rows.goal.goal).slice(0, 300),
+      win_30d: (str(rows.goal.win_30d_text) ?? WIN_WORDS[rows.goal.win_30d] ?? null)?.slice(0, 300) ?? null,
+      raising: RAISING_WORDS[rows.goal.raising_status] ?? null,
+    } : null,
   };
 }
 
 export async function loadFounderContext(admin: SupabaseClient, uid: string, opts: { fresh?: boolean } = {}): Promise<FounderContext> {
   const hit = CACHE.get(uid);
   if (!opts.fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value;
-  const [identity, profile, ledger, dna, review] = await Promise.all([
+  const [identity, profile, ledger, dna, review, goal] = await Promise.all([
     admin.from("vault_identity").select("profile,dna,updated_at").eq("user_id", uid).maybeSingle(),
     admin.from("founder_profiles").select("id,full_name,startup_name,website,country,sector,sub_vertical,stage,founder_type,business_model,target_customer_segment,traction_summary,impact_mission,monthly_revenue_range,funding_raised_range,target_raise_usd,operating_countries,created_at")
       .eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("gee_facts").select("*").eq("user_id", uid).is("deleted_at", null).order("created_at").limit(500),
     admin.from("agent0_sessions").select("created_at, agent0_reports(report_data, archetype)").eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("deck_reviews").select("result, created_at").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("founder_goals").select("goal, goal_text, win_30d, win_30d_text, raising_status").eq("user_id", uid).maybeSingle(),
   ]);
   let simReports: Row[] = [];
   let simAt: string | null = null;
@@ -96,7 +121,7 @@ export async function loadFounderContext(admin: SupabaseClient, uid: string, opt
     identity: identity.data as Row | null, profile: profile.data as Row | null, ledger: (ledger.data ?? []) as Row[],
     dnaReport: r0 ? { archetype: r0.archetype, ...(r0.report_data ?? {}) } : null, dnaAt: (dna.data as Row | null)?.created_at ?? null,
     review: (review.data as Row | null)?.result ?? null, reviewAt: (review.data as Row | null)?.created_at ?? null,
-    simReports, simAt,
+    simReports, simAt, goal: goal.error ? null : (goal.data as Row | null),
   });
   CACHE.set(uid, { at: Date.now(), value });
   return value;
@@ -110,6 +135,7 @@ export function contextForPrompt(c: FounderContext, opts: { maxChars?: number; i
   const inc = new Set(opts.include ?? ["facts", "dna", "deck", "sim"]);
   const parts: string[] = [];
   if (c.profile) parts.push(`Founder: ${[c.profile.name, c.profile.company && `of ${c.profile.company}`].filter(Boolean).join(" ")}; ${[c.profile.sector, c.profile.stage, c.profile.country].filter(Boolean).join(", ")}`);
+  if (c.goal) parts.push(`Goal (the founder's own choice or words): ${c.goal.goal}${c.goal.win_30d ? `; a win in the next 30 days: ${c.goal.win_30d}` : ""}${c.goal.raising ? `; ${c.goal.raising}` : ""}`);
   if (inc.has("facts") && c.facts.length) parts.push(`Facts (with sources):\n${factsForPrompt(c.facts)}`);
   if (inc.has("facts") && c.conflicts.length) parts.push(`These facts disagree, don't pick one: ${c.conflicts.map((x) => `${x.label} (${x.values.join(" vs ")})`).join("; ")}`);
   if (inc.has("dna") && c.dna) parts.push(`Founder DNA: ${[c.dna.archetype, c.dna.verdict && `raise verdict: ${c.dna.verdict}`].filter(Boolean).join("; ")}${c.dna.blind_spots.length ? `; blind spots: ${c.dna.blind_spots.join("; ")}` : ""}`);

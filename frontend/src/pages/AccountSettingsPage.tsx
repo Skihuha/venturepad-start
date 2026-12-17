@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuthStore } from "@/stores/auth-store";
-import { PillNavPreview, SidebarNavPreview } from "@/components/onboarding/LayoutOnboarding";
+import { PillNavPreview, SidebarNavPreview } from "@/components/settings/NavPreviews";
 import { cn } from "@/lib/utils";
 import { InvestorVisibilityCard } from "@/components/settings/InvestorVisibilityCard";
 import { EmailPrefs } from "@/components/settings/EmailPrefs";

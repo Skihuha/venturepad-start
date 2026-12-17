@@ -103,3 +103,6 @@ verify_jwt = false
 
 [functions.gee-checks]
 verify_jwt = false
+
+[functions.gee-onboard]
+verify_jwt = false

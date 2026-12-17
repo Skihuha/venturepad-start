@@ -121,6 +121,9 @@ export const G_TOOL_INTRO: Partial<Record<ToolSlug, string>> = {
   simulator: "Let's put your pitch under a little pressure. The objective is to identify the questions you need to prepare for.",
   "investor-agent": "I'll scout investors whose record fits your sector, stage and country. A fit is a reason to reach out, not a promise of interest.",
   vault: "Let's make sure the information you share is organised and easy to review.",
+  "deal-room": "Start with where you are: an offer to check, offers to compare, or a round to plan. I'll explain each clause in plain words.",
+  funding: "Save the calls that fit you. I'll keep their deadlines on Home.",
+  crm: "Put every investor you talk to here, with a date to follow up. Home reminds you when it's due.",
 };
 
 export const G_RESULTS = {
@@ -196,6 +199,145 @@ export const G_WELCOME = {
   },
 };
 
+// ── First sign-in: Gee asks what the founder came to do ─────────────────────
+// components/onboarding/OnboardingFlow.tsx. Gee plays each answer back in one
+// line, built from the founder's own words or choice; nothing is added.
+export const G_ONBOARD = {
+  hello: (name: string) => `Hi${name ? `, ${name}` : ""}. I'm Gee.`,
+  helloBody: "I'll set VenturePrep up around what you're trying to do. Three quick questions, about a minute.",
+  helloCta: "Let's go",
+  skip: "Skip for now",
+  back: "Back",
+  heardQ: "Before we start: how did you find us?",
+  heardWhy: "We're a small team, so knowing this helps a lot.",
+  heardOther: "Where was it?",
+  heardSkip: "Rather not say",
+  goalQ: "What's the main thing you want to get done here?",
+  typeHint: "Or type it in your own words",
+  send: "Send",
+  /** While gee-onboard plays a typed answer back (at most a few seconds). */
+  thinking: "Reading that…",
+  /** Phones: answer by voice (lib/gee-onboard.ts). */
+  speak: "Answer by voice",
+  stop: "Stop recording",
+  listening: "Listening. Tap stop when you're done.",
+  transcribing: "Writing that down…",
+  micBlocked: "I can't hear you: the microphone is blocked. Type your answer instead.",
+  noSpeech: "I didn't catch that. Try again, or type it.",
+  afterGoal: {
+    raise_first: "Your first round. Let's make sure you go in prepared.",
+    raise_next: "Another round. Investors will compare it with your last one, so your numbers matter.",
+    grant: "Grants and competitions. Fitting the call matters more than the size of the prize.",
+    deck: "Your deck. It's often the first thing an investor reads, so it's worth getting right.",
+    termsheet: "A term sheet. Let's make sure you know what you'd be agreeing to before you sign.",
+    meeting: "An investor meeting. Practising the hard questions is the best use of the time before it.",
+    explore: "Looking around is fine. I'll show you where most founders start.",
+  } as Record<string, string>,
+  afterGoalTyped: (text: string) => `Got it: "${text}".`,
+  winQ: "What would get you over the line in the next 30 days?",
+  afterWin: (win: string) => `So in the next 30 days, the win is: ${win}.`,
+  raisingQ: "Where is your raise right now?",
+  planTitle: (name: string) => `Here's where I'd start${name ? `, ${name}` : ""}.`,
+  planBody: "Built from what you told me. You can change your goal any time from Home.",
+  planStart: "Start here",
+  planThen: "Then",
+  planHome: "Take me Home",
+  planTour: "Show me around first",
+  saveError: "I couldn't save your goal just now. The plan below still works, and you can set it again from Home.",
+  /** Home: the founder's goal and plan. */
+  homeTitle: "Your goal",
+  homeWin: "In 30 days:",
+  homeChange: "Change",
+  homeNone: "Tell Gee what you're working towards, and Home will put the right tools first.",
+  homeNoneCta: "Set my goal (1 minute)",
+};
+
+// ── Sketch cards: the founder's plan drawn as questions ─────────────────────
+// components/g/GSketchCard.tsx. One card per tool in the plan (lib/goals.ts
+// StepKey). Drawings show the question the tool answers, never a result: the
+// only numbers are the founder's own tracker counts (crm), or none.
+export type SketchDiagram =
+  | { kind: "fork"; left: string; right: string; outcome: string }
+  | { kind: "steps"; items: [string, string, string] }
+  | { kind: "search"; query: string }
+  | { kind: "funnel"; labels: [string, string, string] };
+
+export const G_SKETCH: Record<string, { title: string; diagram: SketchDiagram; label: string }> = {
+  dna: { title: "Am I ready to raise?", label: "Founder DNA", diagram: { kind: "fork", left: "Not yet", right: "Ready", outcome: "What to fix first" } },
+  deck: { title: "What will investors question?", label: "Deck Doctor", diagram: { kind: "search", query: "Which slide loses them?" } },
+  sim: { title: "Can I answer the hard ones?", label: "Pitch Simulator", diagram: { kind: "steps", items: ["Question", "Your answer", "Debrief"] } },
+  investors: { title: "Who do I start with?", label: "Investor Match", diagram: { kind: "fork", left: "Backs your sector", right: "In your country", outcome: "Both: start here" } },
+  dataroom: { title: "What will they ask to see?", label: "Founder Vault", diagram: { kind: "steps", items: ["Deck", "Numbers", "Team"] } },
+  crm: { title: "Where do investors drop off?", label: "Investor tracker", diagram: { kind: "funnel", labels: ["On your list", "Contacted", "Meetings"] } },
+  dealroom: { title: "What am I signing?", label: "Deal Room", diagram: { kind: "search", query: "What does this clause mean?" } },
+  funding: { title: "Which calls fit me?", label: "Funding calls", diagram: { kind: "search", query: "Open calls for my sector" } },
+  advisors: { title: "Who can check it with me?", label: "Advisors", diagram: { kind: "steps", items: ["Your work", "An advisor", "Comments"] } },
+};
+export const G_SKETCH_UI = {
+  funnelEmpty: "Your numbers appear here once investors are in your tracker.",
+  done: "Done",
+};
+
+// ── "Ask Gee about this" (components/g/GeePointer.tsx) ──────────────────────
+// What each part of the app is lives in content/gee-anchors.ts.
+export const G_POINT = {
+  menuAsk: "Ask Gee about this",
+  menuHint: "Shift + right-click opens the browser menu",
+  pointButton: "Point at something",
+  pointHelpPhone: "Tap Point at something, then tap any part of the screen.",
+  pointHelpDesktop: "Right-click any part of the screen, or select it and press ?",
+  banner: "Tap anything on the screen and I'll explain it.",
+  cancel: "Cancel",
+  forYourGoal: "For your goal:",
+  open: (tool: string) => `Open ${tool}`,
+  followUp: "Ask a follow-up",
+  followUpText: (title: string) => `About "${title}": `,
+  close: "Close",
+};
+
+// ── Gee walks you round (components/g/GeePointer.tsx walk mode) ─────────────
+// "Show me around": Gee moves from menu item to menu item, one line at each
+// (lib/gee-walk.ts picks and orders them by role and the founder's goal).
+// Also the first visit to a tool: Gee goes to the control that starts it and
+// says the tool's opening line (G_TOOL_INTRO) there, once.
+/** Gee's colour (lib/gee-colour.ts): onboarding hello and the Ask Gee panel. */
+export const G_COLOUR = {
+  title: "Pick my colour",
+  help: "For my ring and the outline I draw round things. Only on this device.",
+  choose: (name: string) => `Make Gee's colour ${name}`,
+};
+
+export const G_WALK = {
+  next: "Next",
+  done: "Got it",
+  skip: "Skip",
+  count: (i: number, n: number) => `${i} of ${n}`,
+  yourPlan: (tools: string) => `Your plan uses ${tools}.`,
+  /** One line per menu item, by its data-tour name. */
+  stops: {
+    "nav-dashboard": "Home: your goal, your next step and what's due. Start each visit here.",
+    "m-tab-home": "Home: your goal, your next step and what's due. Start each visit here.",
+    "nav-agents": "The tools that do the work: Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room. Each reads what you've told the others.",
+    "m-tab-agents": "The tools that do the work: Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room.",
+    "nav-opportunities": "Funding calls: grants, competitions and programmes with deadlines, checked daily.",
+    "m-tab-funding": "Funding calls: grants, competitions and programmes with deadlines, checked daily.",
+    "nav-vault": "Founder Vault: upload your deck and numbers once. Every tool reads them, and you share them as a data room.",
+    "home-workspace": "Your investor tracker and advisors live here on Home.",
+    "m-tab-more": "Your Vault, investor tracker, advisors, events and settings.",
+    "nav-market-intel": "Market: recent deals and investor activity in your sector.",
+    "nav-my-panel": "Your panel: founder requests, active jobs and what you've delivered.",
+    "nav-insights": "Insights: write articles founders read in the app.",
+    "nav-market-signals": "Market Signals: stage mix, round sizes and which sectors are busy or quiet.",
+    "venture-chat-phone": "Ask me anything here. Or open Ask Gee, tap Point at something, and tap any part of the screen.",
+    "venture-chat-desktop": "Ask me anything here. Or right-click any part of the screen and I'll explain it.",
+  } as Record<string, string>,
+  welcomeAdvisor: "Welcome. Here's where you'll work with founders.",
+  welcomeInvestor: "Welcome. Here's where to see founders getting ready to raise and where deals are happening.",
+  /** The Gee follower (desktop). */
+  followLabel: "Gee follows my cursor",
+  followHelp: "Gee stays quiet. Right-click anything to ask about it.",
+};
+
 // ── Sign-up and log-in screens ───────────────────────────────────────────────
 export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",
@@ -252,7 +394,7 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
     intro: "Home shows your next step, your readiness score and what would raise it.",
     tips: [
       "Readiness is Founder DNA (20 points), Deck Doctor (40) and the Simulator (40).",
-      "\"Your next step\" is the first unfinished step on your path.",
+      "\"Your next step\" is the first tool in your goal's plan you haven't used yet, or the next step on your path.",
       "Blind spots from your Founder DNA appear as to-dos. Tick them off, then retake.",
     ],
     links: [{ label: "Take Founder DNA", href: "/agent0" }, { label: "Review your deck", href: "/deck/review" }],
@@ -326,4 +468,5 @@ export const G_UI = {
   close: "Close",
   dismiss: "Dismiss",
   gSays: "Gee says",
+  firstTime: "First time here",
 };

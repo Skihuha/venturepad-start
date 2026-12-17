@@ -98,6 +98,17 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
     return () => { window.removeEventListener("scroll", onScroll); document.removeEventListener("focusin", onFocusIn); document.removeEventListener("focusout", onFocusOut); };
   }, []);
   const phoneBottom = aboveTabBar ? "calc(76px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))";
+  // "Ask a follow-up" from Ask Gee about this (GeePointer): open with the question started.
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      const text = (e as CustomEvent<{ text?: string }>).detail?.text;
+      setOpen(true);
+      if (text) setInput(text.slice(0, 500));
+      setTimeout(() => inputRef.current?.focus(), 150);
+    };
+    window.addEventListener("vp:gee-ask", onAsk);
+    return () => window.removeEventListener("vp:gee-ask", onAsk);
+  }, []);
   const [sessionEnded, setSessionEnded] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);

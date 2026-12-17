@@ -4,12 +4,17 @@
 // button, and the page behind keeps its state (nothing is unmounted).
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowRight } from "@/components/icons";
+import { ArrowRight, Target } from "@/components/icons";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toolForPath } from "@/lib/tools";
-import { G_GUIDE, G_UI, type GGuide } from "@/content/g-copy";
+import { G_GUIDE, G_UI, G_POINT, type GGuide } from "@/content/g-copy";
+import { startPointing } from "./GeePointer";
+import { canFollow, geeFollowOn, setGeeFollow } from "./GeeFollower";
+import { GeeColourPicker } from "./GeeColourPicker";
+import { Switch } from "@/components/ui/switch";
+import { G_WALK } from "@/content/g-copy";
 import { G_PERSONA } from "@/config/g-persona";
 import { GAvatar } from "./GAvatar";
 import { GCharacter } from "./GCharacter";
@@ -27,6 +32,8 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
   const { pathname } = useLocation();
   const isMobile = useIsMobile();
   const g = guide ?? guideForPath(pathname);
+  // The tool's first-visit tips live here now (they used to sit at the top of the tool).
+  const hints = toolForPath(pathname)?.hints ?? [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
@@ -49,6 +56,31 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
             </li>
           ))}
         </ul>
+        {hints.length > 0 && (
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">{G_UI.firstTime}</p>
+            <ul className="space-y-1.5">
+              {hints.map((t) => (
+                <li key={t} className="flex gap-2.5 text-sm leading-relaxed">
+                  <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {/* Ask Gee about this: point at any part of the screen (GeePointer). */}
+        <div className="rounded-lg border border-accent/40 bg-accent/5 p-3">
+          <button type="button" data-testid="gee-point-start"
+            onClick={() => { onOpenChange?.(false); setTimeout(startPointing, 250); }}
+            className="w-full flex items-center justify-between gap-2 min-h-[44px] text-sm font-bold">
+            <span className="inline-flex items-center gap-2"><Target className="h-4 w-4 text-accent" /> {G_POINT.pointButton}</span>
+            <ArrowRight className="h-4 w-4 text-accent shrink-0" />
+          </button>
+          <p className="text-xs text-muted-foreground">{isMobile ? G_POINT.pointHelpPhone : G_POINT.pointHelpDesktop}</p>
+        </div>
+        {!isMobile && canFollow() && <FollowSwitch />}
+        <GeeColourPicker where="panel" className="rounded-lg border border-border p-3" />
         {g.links.length > 0 && (
           <div className="grid gap-2 pt-1">
             {g.links.map((l) => (
@@ -65,13 +97,27 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
   );
 }
 
+/** Computers: switch the cursor follower (GeeFollower) on or off. */
+function FollowSwitch() {
+  const [on, setOn] = useState(geeFollowOn);
+  return (
+    <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer" data-testid="gee-follow-switch">
+      <Switch checked={on} onCheckedChange={(v) => { setOn(v); setGeeFollow(v); }} aria-label={G_WALK.followLabel} className="mt-0.5" />
+      <span className="text-sm">
+        <span className="block font-semibold">{G_WALK.followLabel}</span>
+        <span className="block text-xs text-muted-foreground">{G_WALK.followHelp}</span>
+      </span>
+    </label>
+  );
+}
+
 /** The explicit "Ask Gee" button, with its panel. */
 export function AskGButton({ guide, className, compact = false }: { guide?: GGuide; className?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <GGuidePanel guide={guide} open={open} onOpenChange={setOpen} trigger={
       <button type="button" aria-label={G_UI.askGLabel} data-testid="ask-g"
-        className={cn("inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 pl-1 pr-3 min-h-[40px] text-sm font-bold hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
+        className={cn("g-tinted inline-flex items-center gap-1.5 rounded-full border pl-1 pr-3 min-h-[40px] text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
         <GAvatar size="sm" />
         {!compact && <span>{G_UI.askG}</span>}
       </button>

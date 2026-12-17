@@ -19,6 +19,7 @@ import { serveWithCors } from "../_shared/cors.ts";
 import { loadFounderContext } from "../_shared/founder-context.ts";
 import { deckBriefFromReview } from "../_shared/deck-core.ts";
 import { AiError } from "../_shared/ai.ts";
+import { speechToText } from "../_shared/stt.ts";
 import {
   type Brief, type Persona, type SimState, type Stage, type Difficulty, type TranscriptLine, type FounderTurnNote,
   newState, openingTurn, founderTurn, debrief, progress, STAGE_ARCS,
@@ -395,22 +396,10 @@ async function memory(admin: SupabaseClient, userId: string) {
 
 // ── Voice: speech to text via Groq Whisper ───────────────────────────────────
 async function transcribe(req: Request) {
-  const key = Deno.env.get("GROQ_API_KEY");
-  if (!key) throw new HttpError(503, "Voice input isn't configured");
   const form = await req.formData();
   const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) throw new HttpError(400, "No audio received");
-  if (file.size > 20 * 1024 * 1024) throw new HttpError(413, "That recording is too long — keep answers under a few minutes");
-  const out = new FormData();
-  out.append("file", file, file.name || "answer.webm");
-  out.append("model", Deno.env.get("SIM_STT_MODEL") || "whisper-large-v3-turbo");
-  out.append("response_format", "json");
-  out.append("language", "en");
-  const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: out });
-  if (!res.ok) {
-    console.error("[stt]", res.status, (await res.text()).slice(0, 200));
-    throw new HttpError(res.status === 429 ? 429 : 502, "Couldn't transcribe that — try again or type your answer");
-  }
-  const data = await res.json();
-  return json({ text: String(data.text ?? "").trim() });
+  if (!(file instanceof File)) throw new HttpError(400, "No audio received");
+  const r = await speechToText(file, { maxBytes: 20 * 1024 * 1024, tooLong: "That recording is too long — keep answers under a few minutes", language: "en" });
+  if (!r.ok) throw new HttpError(r.status, r.error);
+  return json({ text: r.text });
 }

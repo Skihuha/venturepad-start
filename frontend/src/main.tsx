@@ -4,6 +4,7 @@ import "./index.css";
 import { rerouteAuthCallback, rerouteDeepLink } from "./lib/auth-redirect";
 import { watchForNewVersion } from "./lib/app-version";
 import { installCardWanted } from "./lib/install-card";
+import { initGeeColour } from "./lib/gee-colour";
 
 // Sign-in providers return to "/?auth=callback" (see lib/auth-redirect.ts).
 rerouteAuthCallback();
@@ -11,6 +12,8 @@ rerouteAuthCallback();
 rerouteDeepLink();
 // Long-open tabs move to a new release on their next navigation (lib/app-version.ts).
 watchForNewVersion();
+// The founder's colour for Gee (lib/gee-colour.ts), before the first paint.
+initGeeColour();
 // Keep Chrome's "install app" offer for Home's "Add to home screen" card (components/layout/InstallPrompt.tsx),
 // but only where that card can show (phones, not closed before); elsewhere Chrome keeps its own offer.
 window.addEventListener("beforeinstallprompt", (e) => {

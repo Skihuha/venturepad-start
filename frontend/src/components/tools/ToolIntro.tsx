@@ -1,29 +1,19 @@
-// ── Tool intro strip + first-visit hints + "What's next" ─────────────────────
+// ── Tool intro strip + "What's next" ─────────────────────────────────────────
 // Rendered by AppLayout around every founder tool page (lib/tools.ts), so all
-// tools open the same way: what it does, what it uses from your package, a
-// labelled sample, and 2–3 tips the first time (dismissable).
+// tools open the same way: what it does, what it uses from your package and a
+// labelled sample. The first-visit tips moved into Ask Gee (GGuidePanel), and
+// "Ask Gee about this" (GeePointer) explains any part of the tool on request.
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/funnel";
 import { Link } from "react-router-dom";
-import { Info, X, ArrowRight, Eye, ThumbsUp, ThumbsDown } from "@/components/icons";
+import { ArrowRight, Eye, ThumbsUp, ThumbsDown } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import CreditCostBadge from "@/components/credits/CreditCostBadge";
 import type { ToolInfo } from "@/lib/tools";
 import { GContextualHelp } from "@/components/g/GContextualHelp";
 
-const HINT_PREFIX = "vp-hint-done:";
-
-function hintSeen(slug: string) {
-  try { return localStorage.getItem(HINT_PREFIX + slug) === "1"; } catch { return true; }
-}
-
 export function ToolIntro({ tool }: { tool: ToolInfo }) {
-  const [showHints, setShowHints] = useState(() => !hintSeen(tool.slug));
   useEffect(() => { trackEvent("tool_open", { tool: tool.slug }); }, [tool.slug]);
-  const dismiss = () => {
-    try { localStorage.setItem(HINT_PREFIX + tool.slug, "1"); } catch { /* ignore */ }
-    setShowHints(false);
-  };
   return (
     <div className="mb-4 space-y-2" data-testid="tool-intro">
       {/* Gee: one opening line on first visits, and the Ask Gee button. */}
@@ -35,25 +25,8 @@ export function ToolIntro({ tool }: { tool: ToolInfo }) {
             <Eye className="h-3.5 w-3.5" /> See a sample
           </Link>
         )}
-        {!showHints && tool.hints.length > 0 && (
-          <button type="button" onClick={() => setShowHints(true)} className="inline-flex items-center gap-1 hover:text-foreground min-h-[32px]">
-            <Info className="h-3.5 w-3.5" /> Tips
-          </button>
-        )}
       </div>
       {tool.feature && <CreditCostBadge feature={tool.feature} />}
-      {showHints && tool.hints.length > 0 && (
-        <div className="relative rounded-[10px] border border-primary/25 bg-primary/5 p-3 pr-10 text-sm" data-testid="tool-hints">
-          <p className="font-semibold text-xs uppercase tracking-wide text-primary mb-1">First time here</p>
-          <ul className="space-y-1 list-disc pl-4 text-muted-foreground">
-            {tool.hints.map((h) => <li key={h}>{h}</li>)}
-          </ul>
-          <button type="button" onClick={dismiss} aria-label="Dismiss tips"
-            className="absolute top-1.5 right-1.5 h-9 w-9 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
