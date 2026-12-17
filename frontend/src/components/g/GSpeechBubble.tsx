@@ -39,7 +39,7 @@ export function GSpeechBubble({
       role={announce ? "status" : undefined}
     >
       {showAvatar && <GAvatar size="md" reaction={reaction} className="mt-0.5" />}
-      <div className="g-bubble relative min-w-0 flex-1 rounded-xl border border-accent/40 bg-accent/[0.07] px-3.5 py-2.5 pr-10">
+      <div className="g-bubble g-tinted relative min-w-0 flex-1 rounded-xl border px-3.5 py-2.5 pr-10">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
           <span className="sr-only">{G_UI.gSays}: </span><span aria-hidden>{G_PERSONA.name}</span>
         </p>

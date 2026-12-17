@@ -34,8 +34,14 @@
 .g-char .g-eye-glint { fill: #fff; }
 /* The far-side legs sit in shadow, which gives the body depth. */
 .g-char .g-far { filter: brightness(0.84) saturate(1.1); }
-.g-char .g-accent { fill: hsl(var(--accent)); }
-.g-char .g-accent-stroke { stroke: hsl(var(--accent)); }
+.g-char .g-accent { fill: hsl(var(--g-tint, var(--accent))); }
+.g-char .g-accent-stroke { stroke: hsl(var(--g-tint, var(--accent))); }
+
+/* Gee's colour (lib/gee-colour.ts): the founder's pick, brand green by default. */
+.g-halo { background-color: hsl(var(--g-tint, var(--accent)) / 0.15); box-shadow: 0 0 0 1px hsl(var(--g-tint, var(--accent)) / 0.4); }
+.g-tinted { border-color: hsl(var(--g-tint, var(--accent)) / 0.45); background-color: hsl(var(--g-tint, var(--accent)) / 0.08); }
+button.g-tinted:hover { background-color: hsl(var(--g-tint, var(--accent)) / 0.18); }
+.g-outline { box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--g-tint, var(--accent))); }
 .g-char .g-ground-line { stroke: hsl(var(--g-ground)); }
 
 .g-char .g-part {

@@ -16,7 +16,7 @@ export function GAvatar({ size = "md", facing = false, onDark = false, reaction,
   size?: keyof typeof SIZE; facing?: boolean; onDark?: boolean; reaction?: GReactionMove | null; reactionKey?: string | number; title?: string; className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden", !onDark && "bg-accent/15 ring-1 ring-accent/40", SIZE[size], className)}
+    <span className={cn("inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden", !onDark && "g-halo", SIZE[size], className)}
 >
       <svg
         key={reaction ? `${reaction}-${reactionKey ?? ""}` : undefined}

@@ -250,7 +250,7 @@ export function GeePointer() {
       )}
 
       {shown && rect && (
-        <div aria-hidden className="pointer-events-none fixed z-[85] rounded-[10px] ring-2 ring-accent ring-offset-2 ring-offset-background transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
+        <div aria-hidden className="pointer-events-none fixed z-[85] rounded-[10px] g-outline transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
           style={{ top: rect.top - 2, left: rect.left - 2, width: rect.width + 4, height: rect.height + 4 }} data-testid="gee-outline" />
       )}
       {shown && geeAt && !isMobile && (

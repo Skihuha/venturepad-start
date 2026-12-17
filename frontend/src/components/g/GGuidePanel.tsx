@@ -12,6 +12,7 @@ import { toolForPath } from "@/lib/tools";
 import { G_GUIDE, G_UI, G_POINT, type GGuide } from "@/content/g-copy";
 import { startPointing } from "./GeePointer";
 import { canFollow, geeFollowOn, setGeeFollow } from "./GeeFollower";
+import { GeeColourPicker } from "./GeeColourPicker";
 import { Switch } from "@/components/ui/switch";
 import { G_WALK } from "@/content/g-copy";
 import { G_PERSONA } from "@/config/g-persona";
@@ -79,6 +80,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
           <p className="text-xs text-muted-foreground">{isMobile ? G_POINT.pointHelpPhone : G_POINT.pointHelpDesktop}</p>
         </div>
         {!isMobile && canFollow() && <FollowSwitch />}
+        <GeeColourPicker where="panel" className="rounded-lg border border-border p-3" />
         {g.links.length > 0 && (
           <div className="grid gap-2 pt-1">
             {g.links.map((l) => (
@@ -115,7 +117,7 @@ export function AskGButton({ guide, className, compact = false }: { guide?: GGui
   return (
     <GGuidePanel guide={guide} open={open} onOpenChange={setOpen} trigger={
       <button type="button" aria-label={G_UI.askGLabel} data-testid="ask-g"
-        className={cn("inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 pl-1 pr-3 min-h-[40px] text-sm font-bold hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
+        className={cn("g-tinted inline-flex items-center gap-1.5 rounded-full border pl-1 pr-3 min-h-[40px] text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
         <GAvatar size="sm" />
         {!compact && <span>{G_UI.askG}</span>}
       </button>

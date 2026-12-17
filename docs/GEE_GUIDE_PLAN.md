@@ -1,6 +1,6 @@
 # Gee as a guide that follows you: goal-first onboarding and "Ask Gee about this"
 
-*Plan, 2026-12-17. Status: Phases 1–4 built (goal interview; plan sketch cards and goal-led next step; "Ask Gee about this"; cursor follower and walking tour, Joyride removed). Phase 5 proposed. Phase 1 has no welcome video yet, uses template play-backs (no AI) and leaves out the colour pick.*
+*Plan, 2026-12-17. Status: Phases 1–5 built (goal interview; plan sketch cards and goal-led next step; "Ask Gee about this"; cursor follower and walking tour, Joyride removed; extras: AI play-backs of typed answers, Gee colour pick, spoken answers on phones). Still open: the welcome video (none recorded, so no translations either) and voice replies from Gee (text first on mobile data).*
 
 Inspired by HeyClicky's first-run experience (desktop app, Mac/Windows). This plan says what to
 take from it, what doesn't carry over to a web app used mostly on phones, and how to build it in

@@ -2,20 +2,25 @@
 // Replaces WelcomeSheet's "what do you need?" buttons. Gee asks, in order:
 //   hello → how did you find us (once, skippable) → main goal → the 30-day win
 //   → where the raise stands (only when the goal doesn't already say) → plan.
-// Each answer is a tap on a chip or a typed line; Gee plays it back in one line
-// (content/g-copy.ts G_ONBOARD) before the next question. The plan is the
+// Each answer is a tap on a chip or a typed line (on phones also a spoken one,
+// written down by gee-onboard). Gee plays it back in one line before the next
+// question: a template for chips (content/g-copy.ts G_ONBOARD), its own words
+// for typed answers when gee-onboard answers in time (lib/gee-onboard.ts), the
+// template otherwise. The hello screen also lets the founder pick Gee's colour. The plan is the
 // founder's first three tools (lib/goals.ts planFor), saved to founder_goals so
 // Home, Gee chat and every agent know the goal. Opened again from Home's
 // "Your goal" card in "edit" mode (no hello, no "how did you find us").
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ArrowLeft, ArrowRight, Gift, Send } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Gift, Loader2, Mic, Send, StopCircle } from "@/components/icons";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GCelebrate } from "@/components/g/GCelebrate";
 import { GCharacter } from "@/components/g/GCharacter";
 import { GSketchCard } from "@/components/g/GSketchCard";
+import { GeeColourPicker } from "@/components/g/GeeColourPicker";
+import { playBack, transcribeAnswer, voiceAnswersOn, VoiceError } from "@/lib/gee-onboard";
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { G_ONBOARD as C } from "@/content/g-copy";
 import { trackEvent } from "@/lib/funnel";
@@ -47,18 +52,76 @@ function Chip({ label, onClick, selected }: { label: string; onClick: () => void
   );
 }
 
-function TypeBox({ placeholder, onSend, max = 300 }: { placeholder: string; onSend: (text: string) => void; max?: number }) {
+const MAX_RECORDING_MS = 45_000;
+
+function TypeBox({ placeholder, onSend, max = 300, busy = false, step }: {
+  placeholder: string; onSend: (text: string) => void; max?: number; busy?: boolean; step: string;
+}) {
   const [text, setText] = useState("");
-  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t) onSend(t); };
+  const [voice, setVoice] = useState<"off" | "listening" | "writing">("off");
+  const [voiceNote, setVoiceNote] = useState("");
+  const rec = useRef<{ mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; timer: number } | null>(null);
+  const canSpeak = useRef(voiceAnswersOn()).current;
+  useEffect(() => () => { const r = rec.current; if (r) { clearTimeout(r.timer); r.stream.getTracks().forEach((t) => t.stop()); } }, []);
+
+  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t && !busy && voice === "off") onSend(t); };
+
+  const stop = () => { const r = rec.current; if (r && r.mr.state !== "inactive") { clearTimeout(r.timer); r.mr.stop(); } };
+  const start = async () => {
+    setVoiceNote("");
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { setVoiceNote(C.micBlocked); trackEvent("onboard_voice", { step, ok: false, why: "blocked" }); return; }
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported?.(t));
+    const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+    const chunks: Blob[] = [];
+    mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    mr.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      rec.current = null;
+      const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+      if (blob.size < 2000) { setVoice("off"); setVoiceNote(C.noSpeech); return; }
+      setVoice("writing");
+      try {
+        const said = await transcribeAnswer(blob);
+        if (said) setText((prev) => (prev ? `${prev} ${said}` : said).slice(0, max));
+        else setVoiceNote(C.noSpeech);
+        trackEvent("onboard_voice", { step, ok: !!said });
+      } catch (e) {
+        setVoiceNote(e instanceof VoiceError ? e.message : C.noSpeech);
+        trackEvent("onboard_voice", { step, ok: false, why: "server" });
+      } finally {
+        setVoice("off");
+      }
+    };
+    rec.current = { mr, stream, chunks, timer: window.setTimeout(stop, MAX_RECORDING_MS) };
+    mr.start();
+    setVoice("listening");
+  };
+
   return (
-    <form onSubmit={submit} className="flex items-center gap-2 mt-3">
-      <input value={text} onChange={(e) => setText(e.target.value.slice(0, max))} placeholder={placeholder} aria-label={placeholder}
-        className="flex-1 min-w-0 h-11 rounded-full border border-border bg-background px-4 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
-      <button type="submit" disabled={!text.trim()} aria-label={C.send}
-        className="h-11 w-11 shrink-0 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center disabled:opacity-40">
-        <Send className="h-4 w-4" />
-      </button>
-    </form>
+    <div className="mt-3">
+      <form onSubmit={submit} className="flex items-center gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value.slice(0, max))} placeholder={voice === "listening" ? C.listening : placeholder} aria-label={placeholder}
+          disabled={busy || voice !== "off"}
+          className="flex-1 min-w-0 h-11 rounded-full border border-border bg-background px-4 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60" />
+        {canSpeak && (
+          <button type="button" onClick={voice === "listening" ? stop : () => void start()} disabled={busy || voice === "writing"}
+            aria-label={voice === "listening" ? C.stop : C.speak} aria-pressed={voice === "listening"} data-testid="onboard-voice"
+            className={cn("h-11 w-11 shrink-0 rounded-full border inline-flex items-center justify-center disabled:opacity-40",
+              voice === "listening" ? "border-destructive text-destructive bg-destructive/10" : "border-border text-foreground")}>
+            {voice === "writing" ? <Loader2 className="h-4 w-4 animate-spin" /> : voice === "listening" ? <StopCircle className="h-5 w-5" /> : <Mic className="h-4 w-4" />}
+          </button>
+        )}
+        <button type="submit" disabled={!text.trim() || busy || voice !== "off"} aria-label={C.send}
+          className="h-11 w-11 shrink-0 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center disabled:opacity-40">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+        </button>
+      </form>
+      <p className="mt-1.5 min-h-[1rem] text-xs text-muted-foreground" aria-live="polite" data-testid="onboard-voice-note">
+        {voice === "writing" ? C.transcribing : voice === "listening" ? C.listening : voiceNote}
+      </p>
+    </div>
   );
 }
 
@@ -77,6 +140,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
   const [a, setA] = useState<Partial<GoalAnswers>>({ heard_from: initial?.heard_from ?? null, heard_from_text: initial?.heard_from_text ?? null });
   const [echo, setEcho] = useState<string[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [thinking, setThinking] = useState(false);
   const beginRef = useRef<HTMLButtonElement>(null);
 
   const { data: billing } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false, enabled: mode === "first" });
@@ -90,6 +154,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
     trackEvent("onboard_step", { step: next, mode });
   };
   const back = () => {
+    if (thinking) return;
     const prev = history[history.length - 1];
     if (!prev) return;
     setHistory((h) => h.slice(0, -1));
@@ -126,16 +191,29 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
     setA((x) => ({ ...x, heard_from: key, heard_from_text: text ?? null }));
     go("goal");
   };
-  const pickGoal = (goal: GoalKey, text?: string) => {
+  const pickGoal = (goal: GoalKey, text?: string, line?: string) => {
     setA((x) => ({ ...x, goal, goal_text: text ?? null, win_30d: null, win_30d_text: null, raising_status: null }));
-    go("win", text ? C.afterGoalTyped(text) : C.afterGoal[goal]);
+    go("win", line ?? (text ? C.afterGoalTyped(text) : C.afterGoal[goal]));
   };
-  const pickWin = (win: string | null, text?: string) => {
+  const pickWin = (win: string | null, text?: string, typedLine?: string) => {
     const next = { ...a, goal: a.goal as GoalKey, win_30d: win, win_30d_text: text ?? null };
     setA(next);
-    const line = C.afterWin(text ?? (win ? WINS[win].label.charAt(0).toLowerCase() + WINS[win].label.slice(1) : ""));
+    const line = typedLine ?? C.afterWin(text ?? (win ? WINS[win].label.charAt(0).toLowerCase() + WINS[win].label.slice(1) : ""));
     if (asksRaising(next.goal)) go("raising", line);
     else void finish(next as GoalAnswers, line);
+  };
+  // Typed (or spoken) answers: Gee's own play-back when it comes in time, else the template.
+  const typedGoal = async (t: string) => {
+    setThinking(true);
+    const pb = await playBack("goal", t);
+    setThinking(false);
+    pickGoal(pb?.goal ?? guessGoal(t), t, pb?.line);
+  };
+  const typedWin = async (t: string) => {
+    setThinking(true);
+    const pb = await playBack("win", t, GOALS.find((g) => g.key === a.goal)?.label);
+    setThinking(false);
+    pickWin(null, t, pb?.line);
   };
   const pickRaising = (r: RaisingStatus) => void finish({ ...(a as GoalAnswers), raising_status: r });
 
@@ -151,7 +229,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
         onOpenAutoFocus={(e) => { if (beginRef.current) { e.preventDefault(); beginRef.current.focus(); } }}>
         <div className="flex items-center justify-between min-h-[40px] pr-8">
           {history.length > 0 && step !== "plan" ? (
-            <button type="button" onClick={back} className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={back} disabled={thinking} className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold text-muted-foreground hover:text-foreground">
               <ArrowLeft className="h-4 w-4" /> {C.back}
             </button>
           ) : <span />}
@@ -170,6 +248,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
             </div>
             <DialogTitle className="mt-3 text-2xl font-extrabold">{C.hello(name)}</DialogTitle>
             <DialogDescription className="mt-2 text-base text-muted-foreground">{C.helloBody}</DialogDescription>
+            <GeeColourPicker where="onboarding" showHelp={false} className="mt-5 [&_[role=radiogroup]]:justify-center" />
             <button ref={beginRef} type="button" onClick={() => go("heard")} data-testid="onboard-begin"
               className="mt-6 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2">
               {C.helloCta} <ArrowRight className="h-5 w-5" />
@@ -235,7 +314,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
                 className="g-rise" testId="onboard-question" announce />
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2 g-rise" style={{ animationDelay: "0.15s" }}>
+            <div className={cn("mt-4 flex flex-wrap gap-2 g-rise", thinking && "pointer-events-none opacity-60")} aria-disabled={thinking || undefined} style={{ animationDelay: "0.15s" }}>
               {step === "heard" && HEARD_FROM.filter((h) => h.key !== "other").map((h) => (
                 <Chip key={h.key} label={h.label} onClick={() => pickHeard(h.key)} selected={a.heard_from === h.key} />
               ))}
@@ -246,12 +325,13 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
 
             {step === "heard" && (
               <>
-                <TypeBox key="heard" placeholder={C.heardOther} max={120} onSend={(t) => pickHeard("other", t)} />
+                <TypeBox key="heard" step="heard" placeholder={C.heardOther} max={120} onSend={(t) => pickHeard("other", t)} />
                 <button type="button" onClick={() => pickHeard(null)} className="mt-2 min-h-[40px] text-sm text-muted-foreground hover:text-foreground">{C.heardSkip}</button>
               </>
             )}
-            {step === "goal" && <TypeBox key="goal" placeholder={C.typeHint} onSend={(t) => pickGoal(guessGoal(t), t)} />}
-            {step === "win" && <TypeBox key="win" placeholder={C.typeHint} onSend={(t) => pickWin(null, t)} />}
+            {step === "goal" && <TypeBox key="goal" step="goal" busy={thinking} placeholder={C.typeHint} onSend={(t) => void typedGoal(t)} />}
+            {step === "win" && <TypeBox key="win" step="win" busy={thinking} placeholder={C.typeHint} onSend={(t) => void typedWin(t)} />}
+            {thinking && <GSpeechBubble message={C.thinking} className="mt-2 g-rise" testId="onboard-thinking" />}
           </div>
         )}
       </DialogContent>

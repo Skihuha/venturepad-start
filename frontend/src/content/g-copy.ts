@@ -215,6 +215,15 @@ export const G_ONBOARD = {
   goalQ: "What's the main thing you want to get done here?",
   typeHint: "Or type it in your own words",
   send: "Send",
+  /** While gee-onboard plays a typed answer back (at most a few seconds). */
+  thinking: "Reading that…",
+  /** Phones: answer by voice (lib/gee-onboard.ts). */
+  speak: "Answer by voice",
+  stop: "Stop recording",
+  listening: "Listening. Tap stop when you're done.",
+  transcribing: "Writing that down…",
+  micBlocked: "I can't hear you: the microphone is blocked. Type your answer instead.",
+  noSpeech: "I didn't catch that. Try again, or type it.",
   afterGoal: {
     raise_first: "Your first round. Let's make sure you go in prepared.",
     raise_next: "Another round. Investors will compare it with your last one, so your numbers matter.",
@@ -291,6 +300,13 @@ export const G_POINT = {
 // (lib/gee-walk.ts picks and orders them by role and the founder's goal).
 // Also the first visit to a tool: Gee goes to the control that starts it and
 // says the tool's opening line (G_TOOL_INTRO) there, once.
+/** Gee's colour (lib/gee-colour.ts): onboarding hello and the Ask Gee panel. */
+export const G_COLOUR = {
+  title: "Pick my colour",
+  help: "For my ring and the outline I draw round things. Only on this device.",
+  choose: (name: string) => `Make Gee's colour ${name}`,
+};
+
 export const G_WALK = {
   next: "Next",
   done: "Got it",

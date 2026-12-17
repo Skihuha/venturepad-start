@@ -77,7 +77,7 @@ export function GeeFollower() {
   return (
     <span ref={ref} aria-hidden data-testid="gee-follower"
       className="pointer-events-none fixed left-0 top-0 z-[80] opacity-0 transition-[transform,opacity] duration-150 ease-out will-change-transform">
-      <GAvatar size="sm" facing className="shadow-md" />
+      <GAvatar size="sm" facing className="drop-shadow-md" />
     </span>
   );
 }
