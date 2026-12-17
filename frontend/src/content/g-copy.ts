@@ -196,6 +196,50 @@ export const G_WELCOME = {
   },
 };
 
+// ── First sign-in: Gee asks what the founder came to do ─────────────────────
+// components/onboarding/OnboardingFlow.tsx. Gee plays each answer back in one
+// line, built from the founder's own words or choice; nothing is added.
+export const G_ONBOARD = {
+  hello: (name: string) => `Hi${name ? `, ${name}` : ""}. I'm Gee.`,
+  helloBody: "I'll set VenturePrep up around what you're trying to do. Three quick questions, about a minute.",
+  helloCta: "Let's go",
+  skip: "Skip for now",
+  back: "Back",
+  heardQ: "Before we start: how did you find us?",
+  heardWhy: "We're a small team, so knowing this helps a lot.",
+  heardOther: "Where was it?",
+  heardSkip: "Rather not say",
+  goalQ: "What's the main thing you want to get done here?",
+  typeHint: "Or type it in your own words",
+  send: "Send",
+  afterGoal: {
+    raise_first: "Your first round. Let's make sure you go in prepared.",
+    raise_next: "Another round. Investors will compare it with your last one, so your numbers matter.",
+    grant: "Grants and competitions. Fitting the call matters more than the size of the prize.",
+    deck: "Your deck. It's often the first thing an investor reads, so it's worth getting right.",
+    termsheet: "A term sheet. Let's make sure you know what you'd be agreeing to before you sign.",
+    meeting: "An investor meeting. Practising the hard questions is the best use of the time before it.",
+    explore: "Looking around is fine. I'll show you where most founders start.",
+  } as Record<string, string>,
+  afterGoalTyped: (text: string) => `Got it: "${text}".`,
+  winQ: "What would get you over the line in the next 30 days?",
+  afterWin: (win: string) => `So in the next 30 days, the win is: ${win}.`,
+  raisingQ: "Where is your raise right now?",
+  planTitle: (name: string) => `Here's where I'd start${name ? `, ${name}` : ""}.`,
+  planBody: "Built from what you told me. You can change your goal any time from Home.",
+  planStart: "Start here",
+  planThen: "Then",
+  planHome: "Take me Home",
+  planTour: "Show me around first",
+  saveError: "I couldn't save your goal just now. The plan below still works, and you can set it again from Home.",
+  /** Home: the founder's goal and plan. */
+  homeTitle: "Your goal",
+  homeWin: "In 30 days:",
+  homeChange: "Change",
+  homeNone: "Tell Gee what you're working towards, and Home will put the right tools first.",
+  homeNoneCta: "Set my goal (1 minute)",
+};
+
 // ── Sign-up and log-in screens ───────────────────────────────────────────────
 export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",

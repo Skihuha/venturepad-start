@@ -4,6 +4,7 @@
 // left off", score history and saved funding deadlines.
 import { supabase } from "@/lib/supabase";
 import { loadDraft } from "@/lib/founder-dna";
+import { loadGoal, pathOrder } from "@/lib/goals";
 
 export type PathKey = "dna" | "deck" | "sim" | "investors" | "dataroom" | "outreach";
 
@@ -30,9 +31,13 @@ export interface FounderPath {
 
 type Counts = Record<PathKey, number>;
 
-/** Pure: the ordered checklist from counts. The first undone step is "next". */
-export function buildPath(c: Counts): { steps: PathStep[]; next: PathStep | null; doneCount: number } {
-  const steps: PathStep[] = [
+/**
+ * Pure: the ordered checklist from counts. The first undone step is "next".
+ * `order` (from the founder's goal, lib/goals.ts pathOrder) puts the tools for
+ * that goal first; without it the order is DNA → deck → simulator → investors.
+ */
+export function buildPath(c: Counts, order?: PathKey[]): { steps: PathStep[]; next: PathStep | null; doneCount: number } {
+  const all: PathStep[] = [
     { key: "dna", label: "Know where you stand", why: "Founder DNA: free, about 8 minutes. Every other tool uses it.", href: "/agent0", cta: "Start Founder DNA", done: c.dna > 0 },
     { key: "deck", label: "Fix your deck", why: "Deck Doctor reads every slide the way an investor does.", href: "/deck/review", cta: "Open Deck Doctor", done: c.deck > 0 },
     { key: "sim", label: "Practise the hard questions", why: "The Simulator pushes on your numbers before a real investor does.", href: "/simulation", cta: "Open the Simulator", done: c.sim > 0 },
@@ -40,6 +45,8 @@ export function buildPath(c: Counts): { steps: PathStep[]; next: PathStep | null
     { key: "dataroom", label: "Share a data room", why: "Put your documents in the Vault and share one link with investors.", href: "/project", cta: "Open the Founder Vault", done: c.dataroom > 0 },
     { key: "outreach", label: "Track your outreach", why: "Keep every investor conversation and follow-up in one place.", href: "/crm", cta: "Open the investor tracker", done: c.outreach > 0 },
   ];
+  const rank = (k: PathKey) => { const i = order?.indexOf(k) ?? -1; return i < 0 ? 99 + all.findIndex((s) => s.key === k) : i; };
+  const steps = order ? [...all].sort((a, b) => rank(a.key) - rank(b.key)) : all;
   const next = steps.find((s) => !s.done) ?? null;
   return { steps, next, doneCount: steps.filter((s) => s.done).length };
 }
@@ -59,7 +66,7 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
   if (!user) return null;
   const uid = user.id;
 
-  const [dnaRes, deckRes, simRes, invRes, shareRes, profRes, histRes, savedRes, geeRes] = await Promise.all([
+  const [dnaRes, deckRes, simRes, invRes, shareRes, profRes, histRes, savedRes, geeRes, goal] = await Promise.all([
     supabase.from("agent0_sessions" as never).select("id, created_at, agent0_reports(archetype)").eq("user_id", uid).order("created_at", { ascending: false }).limit(10),
     supabase.from("deck_reviews" as never).select("id, title, created_at").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1),
     supabase.from("simulation_sessions" as never).select("id, status, created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(1),
@@ -71,6 +78,7 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
     // applications tracked with Gee: one list of deadlines
     supabase.from("gee_applications" as never).select("id, name, url, deadline, status").eq("user_id", uid).is("deleted_at", null)
       .not("deadline", "is", null).not("status", "in", "(submitted,successful,unsuccessful,withdrawn,not_eligible)").limit(20),
+    loadGoal().catch(() => null),
   ]);
 
   const founderId = (profRes.data as { id: string } | null)?.id;
@@ -93,7 +101,7 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
   const sim = (simRes.data ?? []) as any[];
   const { steps, next, doneCount } = buildPath({
     dna: dna.length, deck: deck.length, sim: sim.length, investors: invRes, dataroom: shareRes, outreach,
-  });
+  }, goal ? pathOrder(goal) : undefined);
 
   const continueItems: ContinueItem[] = [];
   const draft = loadDraft();

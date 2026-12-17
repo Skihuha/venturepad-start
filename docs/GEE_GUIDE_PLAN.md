@@ -1,6 +1,6 @@
 # Gee as a guide that follows you: goal-first onboarding and "Ask Gee about this"
 
-*Plan, 2026-12-17. Status: proposed, nothing built yet.*
+*Plan, 2026-12-17. Status: Phase 1 (goal interview) built; phases 2–5 proposed. Phase 1 has no welcome video yet, uses template play-backs (no AI) and leaves out the colour pick.*
 
 Inspired by HeyClicky's first-run experience (desktop app, Mac/Windows). This plan says what to
 take from it, what doesn't carry over to a web app used mostly on phones, and how to build it in

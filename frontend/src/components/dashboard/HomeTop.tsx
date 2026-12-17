@@ -1,5 +1,6 @@
 // ── Home, top half ────────────────────────────────────────────────────────────
-// Four blocks, in the order a founder needs them on a phone:
+// Blocks, in the order a founder needs them on a phone:
+//   0. Your goal and its plan (GoalCard; "Change" reopens Gee's interview)
 //   1. Your next step (first unfinished step of the path)
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
@@ -25,6 +26,7 @@ import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { AskGButton } from "@/components/g/GGuidePanel";
 import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
 import { GeeChecks } from "./GeeChecks";
+import { GoalCard } from "./GoalCard";
 
 // Gee greets a founder on their first Home visit only (remembered on this device).
 const G_GREETED = "vp-g-greeted";
@@ -81,6 +83,8 @@ export function HomeTop({ readiness }: { readiness: any }) {
         {greeting.open && <GSpeechBubble message={G_DASHBOARD.firstGreeting} dismissible onDismiss={greeting.close} className="flex-1" testId="g-greeting" />}
         <AskGButton guide={G_GUIDE.home} className="self-start sm:ml-auto sm:mt-1" />
       </div>
+      {/* 0 ── Your goal (from Gee's first-sign-in interview) */}
+      <GoalCard />
       {/* 1 ── Your next step */}
       <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
         <div className="min-w-0">

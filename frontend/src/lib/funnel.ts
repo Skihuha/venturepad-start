@@ -26,6 +26,7 @@ export type FunnelEvent =
   | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt" | "home_visit"
   | "report_emailed" | "dna_guest_emailed" | "weekly_optin" | "google_prompt"
   | "welcome_open" | "welcome_begin" | "welcome_choice" | "welcome_skip"
+  | "onboard_step" | "onboard_skip" | "goal_set"
   | "gee_page_view" | "gee_install_click" | "gee_uninstalled" | "gee_web_draft";
 
 export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {

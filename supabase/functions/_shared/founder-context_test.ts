@@ -31,3 +31,12 @@ Deno.test("founder context: a brand-new founder has an empty but valid context",
   assertEquals([c.profile, c.dna, c.deck, c.sim.meetings, c.facts.length], [null, null, null, 0, 0]);
   assertEquals(contextForPrompt(c), "");
 });
+
+Deno.test("founder context: the goal from the first-sign-in interview reaches every agent", () => {
+  const c = buildFounderContext("u3", { goal: { goal: "termsheet", goal_text: null, win_30d: "fair_valuation", win_30d_text: null, raising_status: "term_sheet" } });
+  assertEquals(c.goal, { goal: "understand a term sheet they've received", win_30d: "knowing if the valuation is fair", raising: "has a term sheet" });
+  assert(contextForPrompt(c).includes("Goal (the founder's own choice or words): understand a term sheet"));
+  const typed = buildFounderContext("u4", { goal: { goal: "raise_first", goal_text: "Close a $200k pre-seed by March", win_30d: null, win_30d_text: "Ten investor calls", raising_status: null } });
+  assertEquals(typed.goal, { goal: "Close a $200k pre-seed by March", win_30d: "Ten investor calls", raising: null });
+  assertEquals(buildFounderContext("u5", {}).goal, null);
+});

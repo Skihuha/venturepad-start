@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import AgentUsageCard from "@/components/admin/AgentUsageCard";
+import { GOALS, HEARD_FROM } from "@/lib/goals";
 
 const STEPS: { event: string; label: string }[] = [
   { event: "home_visit", label: "Visited the homepage" },
@@ -18,7 +19,7 @@ const STEPS: { event: string; label: string }[] = [
   { event: "dna_done", label: "Finished Founder DNA" },
   { event: "signup_step", label: "Started sign-up" },
   { event: "signup_done", label: "Finished sign-up" },
-  { event: "welcome_need", label: "Picked a need on the welcome screen" },
+  { event: "goal_set", label: "Told Gee their goal (first sign-in)" },
   { event: "tool_open", label: "Opened a tool" },
   { event: "paywall_seen", label: "Saw a price" },
   { event: "checkout_started", label: "Started paying" },
@@ -48,6 +49,15 @@ export default function AdminFunnelPage() {
       const { data, error } = await supabase.rpc("admin_funnel" as never, { _since: new Date(Date.now() - days * 86_400_000).toISOString() } as never);
       if (error) throw error;
       return (data ?? []) as Row[];
+    },
+  });
+  // What new founders came for and how they found us (founder_goals, counts only).
+  const goals = useQuery({
+    queryKey: ["admin-goal-mix", days],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_goal_mix" as never, { _since: new Date(Date.now() - days * 86_400_000).toISOString() } as never);
+      if (error) throw error;
+      return (data ?? []) as { kind: "goal" | "heard_from"; key: string; people: number }[];
     },
   });
   const feedback = useQuery({
@@ -113,6 +123,27 @@ export default function AdminFunnelPage() {
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee">
         <h2 className="font-bold">Gee</h2>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
+      </Card>
+
+      <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-goal-mix">
+        <h2 className="font-bold">What founders came for, and how they found us</h2>
+        {goals.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : goals.error ? (
+          <p className="text-sm text-destructive">Couldn't load goals: {(goals.error as Error).message}</p>
+        ) : !goals.data?.length ? <p className="text-sm text-muted-foreground">No goals set in this period yet.</p> : (
+          <div className="grid sm:grid-cols-2 gap-4">
+            {(["goal", "heard_from"] as const).map((kind) => (
+              <ul key={kind} className="space-y-1 text-sm">
+                <li className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{kind === "goal" ? "Goal" : "Found us through"}</li>
+                {goals.data.filter((r) => r.kind === kind).map((r) => (
+                  <li key={r.key} className="flex justify-between gap-3">
+                    <span>{(kind === "goal" ? GOALS : HEARD_FROM).find((x) => x.key === r.key)?.label ?? (r.key === "not_said" ? "Didn't say" : r.key)}</span>
+                    <span className="font-semibold tabular-nums">{r.people}</span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        )}
       </Card>
 
       <AgentUsageCard days={days} />

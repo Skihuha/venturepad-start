@@ -15,7 +15,8 @@ import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
 import { ToolIntro, WhatsNext } from "@/components/tools/ToolIntro";
 import { toolForPath } from "@/lib/tools";
-import { WelcomeSheet, welcomeDone } from "@/components/onboarding/WelcomeSheet";
+import { OnboardingFlow, welcomeDone } from "@/components/onboarding/OnboardingFlow";
+import { useFounderGoal } from "@/lib/goals";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
@@ -75,7 +76,7 @@ import { Button } from "@/components/ui/button";
 //   • Sidebar layout render
 //   • Top bar render
 //   • Page content / pill nav render
-//   • Modal renders (WelcomeSheet, GlobalTour)
+//   • Modal renders (OnboardingFlow, GlobalTour)
 // EXTERNAL DEPS: useAuthStore, useTourStore, supabase auth, react-query creditsBalance, @/components/icons
 // ═══════════════════════════════════════════════════════════════════
 
@@ -360,10 +361,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     staleTime: 60_000,
   });
   const enabledFeatures = accountSettings?.enabled_features;
+  // The founder's goal (founder_goals): set in the first-sign-in interview.
+  const { data: founderGoal, isFetched: goalFetched } = useFounderGoal(!!user && user.role === "founder");
 
   // First run: no layout wizard, no cursor animation, no feature picker.
   // Defaults are dark + pill menu (changeable in Settings) and every feature on.
-  // Founders get one welcome screen (gift + "what do you need most?"); other
+  // Founders get Gee's short goal interview (OnboardingFlow) once; other
   // roles get the short role tour once.
   const saveDefaultFeatures = useMutation({
     mutationFn: () => apiClient.put("/account/settings", { enabled_features: DEFAULT_ENABLED_KEYS }),
@@ -377,7 +380,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       if (accountSettings?.enabled_features == null && !saveDefaultFeatures.isPending && !saveDefaultFeatures.isSuccess) {
         saveDefaultFeatures.mutate();
       }
-      if (!welcomeDone(user.id) && !localStorage.getItem(TOUR_DONE_KEY)) {
+      if (!goalFetched) return; // wait for the goal: a founder who set one on another device skips it
+      if (!founderGoal && !welcomeDone(user.id) && !localStorage.getItem(TOUR_DONE_KEY)) {
         const t = setTimeout(() => setShowWelcome(true), 400);
         return () => clearTimeout(t);
       }
@@ -388,7 +392,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, accountSettings, startTour]);
+  }, [user, accountSettings, startTour, goalFetched, founderGoal]);
 
   const handleRestartTour = () => {
     localStorage.removeItem(TOUR_DONE_KEY);
@@ -699,7 +703,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </SidebarProvider>
 
-      {/* ── SECTION: Modal Renders (WelcomeSheet, GlobalTour) */}
+      {/* ── SECTION: Modal Renders (OnboardingFlow, GlobalTour) */}
       {user && (
         <MobileTabBar
           role={user.role}
@@ -717,7 +721,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       
       {showWelcome && user && (
-        <WelcomeSheet
+        <OnboardingFlow
           userId={user.id}
           firstName={(user.full_name || "").split(" ")[0]}
           onTour={() => setTimeout(() => startTour("welcome", enabledFeatures), 300)}
