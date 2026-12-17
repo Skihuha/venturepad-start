@@ -1,19 +1,25 @@
 // ── Home: the founder's goal and the plan built from it ─────────────────────
 // Shows what the founder told Gee in the first-sign-in interview (founder_goals)
-// and the tools for that goal, in order. "Change" opens the interview again.
-// Founders who joined before the interview see a one-line ask to set a goal.
+// and the plan as sketch cards (GSketchCard), each a link to its tool, ticked
+// when the founder has used it. The tracker card shows their own funnel.
+// "Change" opens the interview again. Founders who joined before the interview
+// see a one-line ask to set a goal.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Flag, ArrowRight, Pencil } from "@/components/icons";
+import { useQuery } from "@tanstack/react-query";
+import { Flag, Pencil } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
+import { GSketchCard } from "@/components/g/GSketchCard";
 import { useAuthStore } from "@/stores/auth-store";
 import { G_ONBOARD as C } from "@/content/g-copy";
 import { GOALS, WINS, STEPS, planFor, useFounderGoal } from "@/lib/goals";
+import { loadFounderPath } from "@/lib/founder-path";
 
 export function GoalCard() {
   const user = useAuthStore((s) => s.user);
   const { data: goal, isLoading, isError } = useFounderGoal(!!user);
+  const { data: path } = useQuery({ queryKey: ["founder-path"], queryFn: loadFounderPath, staleTime: 30_000, enabled: !!goal });
   const [editing, setEditing] = useState(false);
   if (!user || isLoading || isError) return null;
 
@@ -52,14 +58,17 @@ export function GoalCard() {
           <Pencil className="h-4 w-4" /> {C.homeChange}
         </button>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
+      {/* Phones: a row that scrolls inside the card; wider screens: three columns. */}
+      <ol className="mt-3 -mx-1 px-1 pb-1 flex gap-3 overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-3 md:overflow-visible" aria-label="Your plan">
         {plan.map((k, i) => (
-          <Link key={k} to={STEPS[k].href} data-testid={`home-goal-step-${k}`}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full border border-border text-sm font-semibold hover:border-primary/50 hover:bg-primary/5">
-            <span className="text-muted-foreground">{i + 1}.</span> {STEPS[k].tool} {i === 0 && <ArrowRight className="h-3.5 w-3.5" />}
-          </Link>
+          <li key={k} className="snap-start shrink-0 w-[82%] sm:w-[300px] md:w-auto">
+            <Link to={STEPS[k].href} data-testid={`home-goal-step-${k}`} aria-label={`${i + 1}. ${STEPS[k].cta}`}
+              className="block rounded-[12px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary hover:opacity-95">
+              <GSketchCard step={k} seed={11 + i * 37} done={!!path?.done?.[k]} funnel={k === "crm" ? path?.funnel ?? null : null} />
+            </Link>
+          </li>
         ))}
-      </div>
+      </ol>
       {flow}
     </Card>
   );

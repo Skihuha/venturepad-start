@@ -1,6 +1,6 @@
 # Gee as a guide that follows you: goal-first onboarding and "Ask Gee about this"
 
-*Plan, 2026-12-17. Status: Phase 1 (goal interview) built; phases 2–5 proposed. Phase 1 has no welcome video yet, uses template play-backs (no AI) and leaves out the colour pick.*
+*Plan, 2026-12-17. Status: Phase 1 (goal interview) and Phase 2 (plan sketch cards, goal-led next step) built; phases 3–5 proposed. Phase 1 has no welcome video yet, uses template play-backs (no AI) and leaves out the colour pick.*
 
 Inspired by HeyClicky's first-run experience (desktop app, Mac/Windows). This plan says what to
 take from it, what doesn't carry over to a web app used mostly on phones, and how to build it in
@@ -118,8 +118,7 @@ Each card has one button: "Start here". The first card is the founder's first ta
 becomes a card *only* when it helps that goal (e.g. "Know if you're ready to raise").
 
 Drawing: SVG with a hand-drawn stroke (rough edges via a fixed set of path jitters, no runtime
-library), a handwriting-style display font for titles only, body text in our normal font at
-≥12px. One component, `GSketchCard`, with a few diagram types (fork, funnel, search box, steps).
+library), our normal font (no extra font download, to save data), text ≥12px. One component, `GSketchCard`, with a few diagram types (fork, funnel, search box, steps).
 
 ### D. Gee that follows you and "Ask Gee about this"
 

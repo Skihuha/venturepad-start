@@ -240,6 +240,32 @@ export const G_ONBOARD = {
   homeNoneCta: "Set my goal (1 minute)",
 };
 
+// ── Sketch cards: the founder's plan drawn as questions ─────────────────────
+// components/g/GSketchCard.tsx. One card per tool in the plan (lib/goals.ts
+// StepKey). Drawings show the question the tool answers, never a result: the
+// only numbers are the founder's own tracker counts (crm), or none.
+export type SketchDiagram =
+  | { kind: "fork"; left: string; right: string; outcome: string }
+  | { kind: "steps"; items: [string, string, string] }
+  | { kind: "search"; query: string }
+  | { kind: "funnel"; labels: [string, string, string] };
+
+export const G_SKETCH: Record<string, { title: string; diagram: SketchDiagram; label: string }> = {
+  dna: { title: "Am I ready to raise?", label: "Founder DNA", diagram: { kind: "fork", left: "Not yet", right: "Ready", outcome: "What to fix first" } },
+  deck: { title: "What will investors question?", label: "Deck Doctor", diagram: { kind: "search", query: "Which slide loses them?" } },
+  sim: { title: "Can I answer the hard ones?", label: "Pitch Simulator", diagram: { kind: "steps", items: ["Question", "Your answer", "Debrief"] } },
+  investors: { title: "Who do I start with?", label: "Investor Match", diagram: { kind: "fork", left: "Backs your sector", right: "In your country", outcome: "Both: start here" } },
+  dataroom: { title: "What will they ask to see?", label: "Founder Vault", diagram: { kind: "steps", items: ["Deck", "Numbers", "Team"] } },
+  crm: { title: "Where do investors drop off?", label: "Investor tracker", diagram: { kind: "funnel", labels: ["On your list", "Contacted", "Meetings"] } },
+  dealroom: { title: "What am I signing?", label: "Deal Room", diagram: { kind: "search", query: "What does this clause mean?" } },
+  funding: { title: "Which calls fit me?", label: "Funding calls", diagram: { kind: "search", query: "Open calls for my sector" } },
+  advisors: { title: "Who can check it with me?", label: "Advisors", diagram: { kind: "steps", items: ["Your work", "An advisor", "Comments"] } },
+};
+export const G_SKETCH_UI = {
+  funnelEmpty: "Your numbers appear here once investors are in your tracker.",
+  done: "Done",
+};
+
 // ── Sign-up and log-in screens ───────────────────────────────────────────────
 export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",

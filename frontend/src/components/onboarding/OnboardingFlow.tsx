@@ -15,6 +15,7 @@ import { ArrowLeft, ArrowRight, Gift, Send } from "@/components/icons";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GCelebrate } from "@/components/g/GCelebrate";
 import { GCharacter } from "@/components/g/GCharacter";
+import { GSketchCard } from "@/components/g/GSketchCard";
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { G_ONBOARD as C } from "@/content/g-copy";
 import { trackEvent } from "@/lib/funnel";
@@ -180,6 +181,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
             <DialogDescription className="mt-1 text-sm text-muted-foreground">{C.planBody}</DialogDescription>
             {lastEcho && <GSpeechBubble message={lastEcho} className="mt-3" testId="onboard-echo" />}
             {saveFailed && <p className="mt-3 text-sm text-destructive" role="alert">{C.saveError}</p>}
+            {plan[0] && <GSketchCard step={plan[0]} className="mt-4" />}
             <ol className="mt-4 space-y-2">
               {plan.map((k, i) => {
                 const s = STEPS[k];

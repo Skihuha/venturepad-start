@@ -126,6 +126,11 @@ export function pathOrder(a: Pick<GoalAnswers, "goal" | "win_30d"> | null | unde
   return out;
 }
 
+/** Pure: the first tool in the founder's plan they haven't used yet (null when all are done). */
+export function goalNext(a: Pick<GoalAnswers, "goal" | "win_30d">, done: Partial<Record<StepKey, boolean>>): StepKey | null {
+  return planFor(a).find((k) => !done[k]) ?? null;
+}
+
 /** Pure: when the founder types the goal, the nearest choice. Never fails. */
 export function guessGoal(text: string): GoalKey {
   const t = text.toLowerCase();
