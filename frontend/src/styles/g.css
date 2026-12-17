@@ -169,3 +169,6 @@
 @media (prefers-reduced-motion: reduce) {
   .g-draw { animation: none; stroke-dashoffset: 0; }
 }
+
+/* "Point at something" mode (GeePointer): the next tap asks Gee, not the page. */
+html.gee-pointing, html.gee-pointing * { cursor: help !important; }

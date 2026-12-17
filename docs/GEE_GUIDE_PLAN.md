@@ -1,6 +1,6 @@
 # Gee as a guide that follows you: goal-first onboarding and "Ask Gee about this"
 
-*Plan, 2026-12-17. Status: Phase 1 (goal interview) and Phase 2 (plan sketch cards, goal-led next step) built; phases 3–5 proposed. Phase 1 has no welcome video yet, uses template play-backs (no AI) and leaves out the colour pick.*
+*Plan, 2026-12-17. Status: Phases 1–3 built (goal interview; plan sketch cards and goal-led next step; "Ask Gee about this"). Phases 4–5 proposed. The Joyride tour stays until Phase 4's walking tour replaces it. Phase 1 has no welcome video yet, uses template play-backs (no AI) and leaves out the colour pick.*
 
 Inspired by HeyClicky's first-run experience (desktop app, Mac/Windows). This plan says what to
 take from it, what doesn't carry over to a web app used mostly on phones, and how to build it in

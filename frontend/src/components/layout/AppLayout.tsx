@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { ToolIntro, WhatsNext } from "@/components/tools/ToolIntro";
 import { toolForPath } from "@/lib/tools";
 import { OnboardingFlow, welcomeDone } from "@/components/onboarding/OnboardingFlow";
+import { GeePointer } from "@/components/g/GeePointer";
 import { useFounderGoal } from "@/lib/goals";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
@@ -717,6 +718,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       )}
       <WhatsAppButton />
       <VentureChat aboveTabBar={!!user} />
+      {user && <GeePointer />}
       <GlobalTour />
 
       

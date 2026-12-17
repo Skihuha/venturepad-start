@@ -266,6 +266,23 @@ export const G_SKETCH_UI = {
   done: "Done",
 };
 
+// ── "Ask Gee about this" (components/g/GeePointer.tsx) ──────────────────────
+// What each part of the app is lives in content/gee-anchors.ts.
+export const G_POINT = {
+  menuAsk: "Ask Gee about this",
+  menuHint: "Shift + right-click opens the browser menu",
+  pointButton: "Point at something",
+  pointHelpPhone: "Tap Point at something, then tap any part of the screen.",
+  pointHelpDesktop: "Right-click any part of the screen, or select it and press ?",
+  banner: "Tap anything on the screen and I'll explain it.",
+  cancel: "Cancel",
+  forYourGoal: "For your goal:",
+  open: (tool: string) => `Open ${tool}`,
+  followUp: "Ask a follow-up",
+  followUpText: (title: string) => `About "${title}": `,
+  close: "Close",
+};
+
 // ── Sign-up and log-in screens ───────────────────────────────────────────────
 export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",
@@ -322,7 +339,7 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
     intro: "Home shows your next step, your readiness score and what would raise it.",
     tips: [
       "Readiness is Founder DNA (20 points), Deck Doctor (40) and the Simulator (40).",
-      "\"Your next step\" is the first unfinished step on your path.",
+      "\"Your next step\" is the first tool in your goal's plan you haven't used yet, or the next step on your path.",
       "Blind spots from your Founder DNA appear as to-dos. Tick them off, then retake.",
     ],
     links: [{ label: "Take Founder DNA", href: "/agent0" }, { label: "Review your deck", href: "/deck/review" }],
@@ -396,4 +413,5 @@ export const G_UI = {
   close: "Close",
   dismiss: "Dismiss",
   gSays: "Gee says",
+  firstTime: "First time here",
 };
