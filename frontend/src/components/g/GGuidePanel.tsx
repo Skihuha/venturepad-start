@@ -11,6 +11,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toolForPath } from "@/lib/tools";
 import { G_GUIDE, G_UI, G_POINT, type GGuide } from "@/content/g-copy";
 import { startPointing } from "./GeePointer";
+import { canFollow, geeFollowOn, setGeeFollow } from "./GeeFollower";
+import { Switch } from "@/components/ui/switch";
+import { G_WALK } from "@/content/g-copy";
 import { G_PERSONA } from "@/config/g-persona";
 import { GAvatar } from "./GAvatar";
 import { GCharacter } from "./GCharacter";
@@ -75,6 +78,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
           </button>
           <p className="text-xs text-muted-foreground">{isMobile ? G_POINT.pointHelpPhone : G_POINT.pointHelpDesktop}</p>
         </div>
+        {!isMobile && canFollow() && <FollowSwitch />}
         {g.links.length > 0 && (
           <div className="grid gap-2 pt-1">
             {g.links.map((l) => (
@@ -88,6 +92,20 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
         <p className="text-xs text-muted-foreground mt-auto">{G_PERSONA.tagline} Your decisions stay yours.</p>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Computers: switch the cursor follower (GeeFollower) on or off. */
+function FollowSwitch() {
+  const [on, setOn] = useState(geeFollowOn);
+  return (
+    <label className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer" data-testid="gee-follow-switch">
+      <Switch checked={on} onCheckedChange={(v) => { setOn(v); setGeeFollow(v); }} aria-label={G_WALK.followLabel} className="mt-0.5" />
+      <span className="text-sm">
+        <span className="block font-semibold">{G_WALK.followLabel}</span>
+        <span className="block text-xs text-muted-foreground">{G_WALK.followHelp}</span>
+      </span>
+    </label>
   );
 }
 

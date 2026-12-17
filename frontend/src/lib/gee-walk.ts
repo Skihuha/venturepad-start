@@ -1,0 +1,78 @@
+// ── Gee walks you round: which stops, in which order ─────────────────────────
+// Pure. components/g/GeePointer.tsx shows the stops; stops whose element isn't
+// on screen (a feature switched off, a phone without that menu) are skipped.
+//   • "Show me around" (tourStops): the menus for the person's role. For a
+//     founder with a goal, the menus that hold their plan's tools come first.
+//   • First visit to a tool (firstVisitStop): the control that starts the
+//     tool, with the tool's opening line.
+import { G_TOOL_INTRO, G_WALK } from "@/content/g-copy";
+import { STEPS, planFor, type GoalAnswers, type StepKey } from "@/lib/goals";
+import type { ToolSlug } from "@/lib/tools";
+
+export interface WalkStop {
+  /** Element names to look for (data-gee / data-testid / data-tour), first found wins. */
+  keys: string[];
+  /** Gee's line at this stop. */
+  text: string;
+  /** Card title; defaults to the part's title in content/gee-anchors.ts. */
+  title?: string;
+}
+
+/** Where each tool of a plan sits in the menus. */
+function menuFor(step: StepKey, phone: boolean): string {
+  if (step === "funding") return phone ? "m-tab-funding" : "nav-opportunities";
+  if (step === "dataroom") return phone ? "m-tab-more" : "nav-vault";
+  if (step === "crm" || step === "advisors") return phone ? "m-tab-more" : "home-workspace";
+  return phone ? "m-tab-agents" : "nav-agents";
+}
+
+export function tourStops(o: { role: string | undefined; phone: boolean; goal?: Pick<GoalAnswers, "goal" | "win_30d"> | null }): WalkStop[] {
+  const say = (k: string) => G_WALK.stops[k] ?? "";
+  const chat: WalkStop = { keys: ["venture-chat"], text: say(o.phone ? "venture-chat-phone" : "venture-chat-desktop") };
+  const stop = (k: string, extra = ""): WalkStop => ({ keys: [k], text: `${say(k)}${extra ? ` ${extra}` : ""}` });
+
+  if (o.role === "advisor") {
+    const s = o.phone ? [stop("m-tab-home"), stop("m-tab-more")] : [stop("nav-my-panel"), stop("nav-insights"), stop("nav-market-signals")];
+    s[0] = { ...s[0], text: `${G_WALK.welcomeAdvisor} ${s[0].text}` };
+    return [...s, chat];
+  }
+  if (o.role === "investor") {
+    const s = o.phone ? [stop("m-tab-home"), stop("m-tab-more")] : [stop("nav-dashboard"), stop("nav-market-signals")];
+    s[0] = { ...s[0], text: `${G_WALK.welcomeInvestor} ${s[0].text}` };
+    return [...s, chat];
+  }
+
+  // Founders: Home, then the menus that hold the plan's tools, then the rest.
+  const base = o.phone ? ["m-tab-agents", "m-tab-funding", "m-tab-more"] : ["nav-agents", "nav-opportunities", "nav-vault"];
+  const plan = o.goal ? planFor(o.goal) : [];
+  const toolsAt = new Map<string, string[]>();
+  for (const p of plan) {
+    const m = menuFor(p, o.phone);
+    toolsAt.set(m, [...(toolsAt.get(m) ?? []), STEPS[p].tool]);
+  }
+  const order: string[] = [];
+  for (const m of [...toolsAt.keys(), ...base]) if (!order.includes(m)) order.push(m);
+  const home = stop(o.phone ? "m-tab-home" : "nav-dashboard");
+  const menus = order.slice(0, 3).map((m) => {
+    const tools = toolsAt.get(m);
+    return stop(m, tools ? G_WALK.yourPlan(tools.join(" and ")) : "");
+  });
+  return [home, ...menus, chat];
+}
+
+/** The control a tool starts from; several names when the page has more than one state. */
+const START_AT: Partial<Record<ToolSlug, string[]>> = {
+  "founder-dna": ["dna-questions"],
+  "deck-doctor": ["deck-upload", "deck-file"],
+  simulator: ["persona-list"],
+  "investor-agent": ["agent-confirm", "agent-results"],
+  "deal-room": ["deal-start", "deal-list"],
+  funding: ["opps-saved"],
+  crm: ["crm-empty", "crm-import"],
+};
+
+export function firstVisitStop(slug: ToolSlug): WalkStop | null {
+  const keys = START_AT[slug];
+  const text = G_TOOL_INTRO[slug];
+  return keys && text ? { keys, text } : null;
+}

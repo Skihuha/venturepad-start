@@ -121,6 +121,9 @@ export const G_TOOL_INTRO: Partial<Record<ToolSlug, string>> = {
   simulator: "Let's put your pitch under a little pressure. The objective is to identify the questions you need to prepare for.",
   "investor-agent": "I'll scout investors whose record fits your sector, stage and country. A fit is a reason to reach out, not a promise of interest.",
   vault: "Let's make sure the information you share is organised and easy to review.",
+  "deal-room": "Start with where you are: an offer to check, offers to compare, or a round to plan. I'll explain each clause in plain words.",
+  funding: "Save the calls that fit you. I'll keep their deadlines on Home.",
+  crm: "Put every investor you talk to here, with a date to follow up. Home reminds you when it's due.",
 };
 
 export const G_RESULTS = {
@@ -281,6 +284,42 @@ export const G_POINT = {
   followUp: "Ask a follow-up",
   followUpText: (title: string) => `About "${title}": `,
   close: "Close",
+};
+
+// ── Gee walks you round (components/g/GeePointer.tsx walk mode) ─────────────
+// "Show me around": Gee moves from menu item to menu item, one line at each
+// (lib/gee-walk.ts picks and orders them by role and the founder's goal).
+// Also the first visit to a tool: Gee goes to the control that starts it and
+// says the tool's opening line (G_TOOL_INTRO) there, once.
+export const G_WALK = {
+  next: "Next",
+  done: "Got it",
+  skip: "Skip",
+  count: (i: number, n: number) => `${i} of ${n}`,
+  yourPlan: (tools: string) => `Your plan uses ${tools}.`,
+  /** One line per menu item, by its data-tour name. */
+  stops: {
+    "nav-dashboard": "Home: your goal, your next step and what's due. Start each visit here.",
+    "m-tab-home": "Home: your goal, your next step and what's due. Start each visit here.",
+    "nav-agents": "The tools that do the work: Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room. Each reads what you've told the others.",
+    "m-tab-agents": "The tools that do the work: Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room.",
+    "nav-opportunities": "Funding calls: grants, competitions and programmes with deadlines, checked daily.",
+    "m-tab-funding": "Funding calls: grants, competitions and programmes with deadlines, checked daily.",
+    "nav-vault": "Founder Vault: upload your deck and numbers once. Every tool reads them, and you share them as a data room.",
+    "home-workspace": "Your investor tracker and advisors live here on Home.",
+    "m-tab-more": "Your Vault, investor tracker, advisors, events and settings.",
+    "nav-market-intel": "Market: recent deals and investor activity in your sector.",
+    "nav-my-panel": "Your panel: founder requests, active jobs and what you've delivered.",
+    "nav-insights": "Insights: write articles founders read in the app.",
+    "nav-market-signals": "Market Signals: stage mix, round sizes and which sectors are busy or quiet.",
+    "venture-chat-phone": "Ask me anything here. Or open Ask Gee, tap Point at something, and tap any part of the screen.",
+    "venture-chat-desktop": "Ask me anything here. Or right-click any part of the screen and I'll explain it.",
+  } as Record<string, string>,
+  welcomeAdvisor: "Welcome. Here's where you'll work with founders.",
+  welcomeInvestor: "Welcome. Here's where to see founders getting ready to raise and where deals are happening.",
+  /** The Gee follower (desktop). */
+  followLabel: "Gee follows my cursor",
+  followHelp: "Gee stays quiet. Right-click anything to ask about it.",
 };
 
 // ── Sign-up and log-in screens ───────────────────────────────────────────────

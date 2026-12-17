@@ -17,12 +17,16 @@ import { ToolIntro, WhatsNext } from "@/components/tools/ToolIntro";
 import { toolForPath } from "@/lib/tools";
 import { OnboardingFlow, welcomeDone } from "@/components/onboarding/OnboardingFlow";
 import { GeePointer } from "@/components/g/GeePointer";
+
+/** Set once a person has had (or skipped) "Show me around"; kept from the old tour so nobody sees it twice. */
+const TOUR_DONE_KEY = "vp_platform_tour_done";
 import { useFounderGoal } from "@/lib/goals";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
-import GlobalTour, { TOUR_DONE_KEY } from "@/components/layout/GlobalTour";
-import { useTourStore } from "@/stores/tour-store";
+import { GeeFollower } from "@/components/g/GeeFollower";
+import { walkWithGee } from "@/components/g/GeePointer";
+import { tourStops } from "@/lib/gee-walk";
 import { NetworkBackground } from "@/components/graph/NetworkBackground";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
@@ -77,8 +81,8 @@ import { Button } from "@/components/ui/button";
 //   • Sidebar layout render
 //   • Top bar render
 //   • Page content / pill nav render
-//   • Modal renders (OnboardingFlow, GlobalTour)
-// EXTERNAL DEPS: useAuthStore, useTourStore, supabase auth, react-query creditsBalance, @/components/icons
+//   • Modal renders (OnboardingFlow, GeePointer, GeeFollower)
+// EXTERNAL DEPS: useAuthStore, supabase auth, react-query creditsBalance, @/components/icons
 // ═══════════════════════════════════════════════════════════════════
 
 // ── SECTION: Theme Hook & Layout Preference Hook ──────────────────────────────
@@ -186,8 +190,9 @@ function AgentsDropdown({
       <DropdownMenuTrigger asChild>
         {/* Must match EXACTLY the same structure as regular nav <Link> items */}
         <button
+          data-tour="nav-agents"
           className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none tour-journey-pulse",
+            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none",
             isSidebar
               ? cn(
                   "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
@@ -343,7 +348,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
   const { theme: themePref, resolved: theme, setTheme, toggle: toggleTheme } = useTheme();
-  const { startTour } = useTourStore();
   const { layout, setLayout } = useLayoutPref();
   const queryClient = useQueryClient();
   const [showWelcome, setShowWelcome] = useState(false);
@@ -364,6 +368,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const enabledFeatures = accountSettings?.enabled_features;
   // The founder's goal (founder_goals): set in the first-sign-in interview.
   const { data: founderGoal, isFetched: goalFetched } = useFounderGoal(!!user && user.role === "founder");
+  // "Show me around": Gee walks across the menus for this role, founders' ordered by their goal.
+  const startTour = () => {
+    try { localStorage.setItem(TOUR_DONE_KEY, "1"); } catch { /* storage blocked */ }
+    walkWithGee({ id: "tour", stops: tourStops({ role: user?.role, phone: window.matchMedia("(max-width: 767px)").matches, goal: founderGoal }) });
+  };
 
   // First run: no layout wizard, no cursor animation, no feature picker.
   // Defaults are dark + pill menu (changeable in Settings) and every feature on.
@@ -389,16 +398,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!localStorage.getItem(TOUR_DONE_KEY)) {
-      const t = setTimeout(() => startTour("welcome", accountSettings?.enabled_features), 800);
+      const t = setTimeout(startTour, 800);
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, accountSettings, startTour, goalFetched, founderGoal]);
+  }, [user, accountSettings, goalFetched, founderGoal]);
 
-  const handleRestartTour = () => {
-    localStorage.removeItem(TOUR_DONE_KEY);
-    startTour("welcome", enabledFeatures);
-  };
+  const handleRestartTour = () => startTour();
 
   const handleLogout = async () => {
     // React Query's cache is keyed like ["accountSettings"], not scoped per-user --
@@ -590,11 +596,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </button>
                 )}
 
-                {/* Tutorials button — re-fires GlobalTour */}
+                {/* Tutorials button: Gee walks across the menus again ("Show me around") */}
                 <button
                   onClick={handleRestartTour}
                   className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
-                  title="Replay platform walkthrough"
+                  title="Gee shows you around"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
                   <span className="text-xs font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
@@ -704,7 +710,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </SidebarProvider>
 
-      {/* ── SECTION: Modal Renders (OnboardingFlow, GlobalTour) */}
+      {/* ── SECTION: Modal Renders (OnboardingFlow, GeePointer, GeeFollower) */}
       {user && (
         <MobileTabBar
           role={user.role}
@@ -719,14 +725,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <WhatsAppButton />
       <VentureChat aboveTabBar={!!user} />
       {user && <GeePointer />}
-      <GlobalTour />
+      {user && <GeeFollower />}
 
       
       {showWelcome && user && (
         <OnboardingFlow
           userId={user.id}
           firstName={(user.full_name || "").split(" ")[0]}
-          onTour={() => setTimeout(() => startTour("welcome", enabledFeatures), 300)}
+          onTour={() => setTimeout(startTour, 400)}
           onClose={() => setShowWelcome(false)}
         />
       )}
