@@ -50,6 +50,9 @@ verify_jwt = false
 [functions.deck-doctor]
 verify_jwt = false
 
+[functions.deck-rewrite]
+verify_jwt = false
+
 [functions.payments]
 verify_jwt = false
 

@@ -90,6 +90,9 @@ export function YourFiles({ canUpload, pickInWindow, compact }: { canUpload: boo
           })}
         </ul>
       )}
+      {list?.slots.pitch_deck && (
+        <p className="muted small" data-gee="rewrite-deck">Want the deck's own words improved? <button className="link" onClick={() => openSite("/deck/review")}>Rewrite my deck in Deck Doctor</button>: it keeps your design and changes only the wording, slide by slide, for you to accept.</p>
+      )}
       {busy && <Busy label={`Gee is reading ${busy.name}…`} />}
       {done && (
         <Notice tone={done.read?.status === "read" ? "good" : "warn"}>

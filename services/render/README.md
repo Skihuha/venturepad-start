@@ -2,7 +2,7 @@
 
 Turns founders' documents into what investors read: PowerPoint/Word → PDF (LibreOffice),
 PDF → page images (Poppler, WebP 1600/640 px) and text, scanned pages → text (Tesseract).
-Called only by the `dataroom-intel` Edge Function. Holds no database or storage keys:
+Called by the `dataroom-intel` and `deck-rewrite` Edge Functions. Holds no database or storage keys:
 it reads through short-lived signed download URLs and writes to signed upload URLs.
 
 ## Deploy on Render
@@ -15,6 +15,15 @@ it reads through short-lived signed download URLs and writes to signed upload UR
 5. In Supabase → Edge Functions → Secrets, set `RENDER_SERVICE_URL` (the Render URL) and the
    same `RENDER_SERVICE_SECRET`. The vault switches over by itself: PowerPoint/Word become
    readable page by page, phones stop rendering locally, and "Read scanned pages" appears.
+
+## Deck Rewrite check (`POST /deck-compare`)
+`deck-rewrite` sends the founder's original .pptx and the rewritten one (signed URLs), plus
+the rectangles of the text boxes it changed. Both are converted with LibreOffice and drawn at
+1200 px; pixels that changed outside those boxes mean text spilled (`deck_compare.py`
+names the box above or beside the spill, and that change is withdrawn). Before/after previews
+are uploaded as WebP for the founder's review screen. The image carries the metric twins
+of the Office fonts (Carlito for Calibri, Caladea for Cambria) so line breaks match
+PowerPoint. Tests: `python3 test_deck_compare.py`.
 
 ## Run locally
 ```bash
