@@ -16,6 +16,7 @@ import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
 import { InvestorNetworkSection } from "@/components/graph/NetworkSection";
 import { InvestorInsights } from "@/components/market-intel/InvestorInsights";
+import { ReportError, Corrections } from "@/components/market-intel/ReportError";
 import { InvestorGate } from "@/components/billing/InvestorGate";
 import { RedirectWithError } from "@/components/RedirectWithError";
 import { investorHref, companyHref } from "@/lib/profile-links";
@@ -204,6 +205,8 @@ export default function InvestorProfilePage() {
 
       {/* Activity by year, 2015 → now (click a year to filter the deals below) */}
       <InvestorInsights investorId={String(inv.id)} />
+      <Corrections kind="investor" id={String(inv.id)} />
+      <ReportError kind="investor" id={String(inv.id)} label={inv.name} />
 
       <section aria-labelledby="years-h" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

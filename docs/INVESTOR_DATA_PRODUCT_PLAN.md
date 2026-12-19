@@ -395,6 +395,10 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
   - monthly report: an admin builds the draft (`admin_draft_report`), reads it and
     publishes it (`admin_publish_report`); only published reports are shown;
   - Market › Patterns tab (`MarketPatterns.tsx`, `MonthlyReports.tsx`, `lib/market-patterns.ts`).
+- **Phase 4 (trust):** `/methodology`; "Report an error" on every round, profile and pattern
+  (`data_error_reports`, Admin › Error reports); fixed reports listed publicly on the
+  profile (`data_corrections`); claimed funds confirm their rounds ("confirmed by the
+  fund") (`20261231240000_data_trust.sql`).
 
 ---
 

@@ -24,6 +24,7 @@ import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
 import { AdminFundClaims } from "@/components/admin/AdminFundClaims";
 import { AdminNewsSources } from "@/components/admin/AdminNewsSources";
 import { AdminDataQuality } from "@/components/admin/AdminDataQuality";
+import { AdminErrorReports } from "@/components/admin/AdminErrorReports";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1045,6 +1046,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="whatsapp" className="gap-2">WhatsApp</TabsTrigger>
           <TabsTrigger value="news-sources" className="gap-2">News sources</TabsTrigger>
           <TabsTrigger value="data-quality" className="gap-2">Data quality</TabsTrigger>
+          <TabsTrigger value="error-reports" className="gap-2">Error reports</TabsTrigger>
           <TabsTrigger value="health" className="gap-2">Health</TabsTrigger>
         </TabsList>
         </div>
@@ -1700,6 +1702,10 @@ export default function AdminDashboardPage() {
 
         <TabsContent value="data-quality" className="mt-6">
           <AdminDataQuality />
+        </TabsContent>
+
+        <TabsContent value="error-reports" className="mt-6">
+          <AdminErrorReports />
         </TabsContent>
 
         <TabsContent value="health" className="mt-6">
