@@ -108,9 +108,11 @@ export function sitemapCandidates(urls: string[], africaSite: boolean): Candidat
   return out;
 }
 
-/** The step after one WordPress page: next page, next year, or done. */
-export function nextWp(c: { year: number; page: number }, gotFull: boolean, totalPages: number | null): Cursor | null {
-  const more = totalPages !== null ? c.page < totalPages : gotFull;
+/** The step after one WordPress page: next page, next year, or done. Without the page
+ *  count (some sites strip X-WP-TotalPages, and some send fewer posts than asked), keep
+ *  going until a page comes back empty. */
+export function nextWp(c: { year: number; page: number }, gotAny: boolean, totalPages: number | null): Cursor | null {
+  const more = totalPages !== null && totalPages > 0 ? c.page < totalPages : gotAny;
   if (more) return { method: "wp", year: c.year, page: c.page + 1 };
   if (c.year < HISTORY_LAST_YEAR) return { method: "wp", year: c.year + 1, page: 1 };
   return null;
