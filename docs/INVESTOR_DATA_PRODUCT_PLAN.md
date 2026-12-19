@@ -182,8 +182,7 @@ Realistic target: **5,000–7,000 rounds from 2015 to 2026**, with 125–400 a y
 2. **Lists of rounds as leads, never as the source.**
    - The databases: SME funding news (2021+, being read now), StartupList Africa (2015+,
      paid PRO, has an API), Klari (free), Africa: The Big Deal (2019+, paid Excel), Digest
-     Africa, and Imuka (`imuka.co/deals`, added by you on 19 Dec; not yet readable from our
-     servers).
+     Africa.
    - We use them only to see which rounds we are missing. Then we find and read the
      original article, so every round still cites its first-hand source, as with SME.
    - Copying a database's rows needs its licence. Ask StartupList Africa and The Big Deal
@@ -353,8 +352,26 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
 | **4. Paid product** | 10–13 | Plans and seats, renewable passes and invoices, exports, alerts, API keys, methodology page, "Report an error" | 10 funds in a free pilot; 3 paying by week 13 |
 | **5. Grow** | ongoing | Give-to-get, a person reviewing data weekly, quarterly reports, new sources | Retention of pilot funds; rounds/year coverage vs Briter's published counts |
 
-Phase 0 has started: the SME read is running, and the duplicate fix and SME removal are on
-branch `claude/great-bell-1ydxc4`.
+**Built so far (19 Dec 2026):**
+- **Phase 0:**
+  - duplicate investors folded;
+  - SME Support Centre's name removed from everything users see;
+  - the SME list being read every 3 hours;
+  - `history` back to 2015, every 20 minutes, with the Internet Archive for sites that refuse us;
+  - one spelling per stage and instrument (`_shared/deal-vocab.ts`, `deal_stage_norm` /
+    `deal_instrument_norm`, applied to every write and to old rows);
+  - junk names refused (`graph_junk_name`) and removed;
+  - Admin › Data quality: coverage against targets, startups per year next to Disrupt
+    Africa's counts, review queue, accuracy check.
+- **Phase 1:**
+  - extractor v2: roles, instrument, original currency, and the words behind each fact,
+    checked against the article;
+  - `deal_sources`, `deal_facts`, `deal_review`;
+  - `fx_rates` (currency-api daily from March 2024, ECB back to 2015) and `fx_to_usd`;
+  - every old article re-read with v2, rounds with an unknown role first (`deal_v2_reread_next`).
+
+  All of this is in migration `20261231200000_deal_data_v2.sql` (with
+  `20261231210000_data_quality.sql`).
 
 ---
 
