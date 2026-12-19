@@ -19,6 +19,8 @@ import { MarketIntelFilters, useMarketIntelFilterParams } from "@/components/mar
 import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
 import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
 import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
+import { MarketPatterns } from "@/components/market-intel/MarketPatterns";
+import { MonthlyReports } from "@/components/market-intel/MonthlyReports";
 import { useAuthStore } from "@/stores/auth-store";
 
 // ── Market Intelligence: market data in three tabs, Market Signals first (one
@@ -29,6 +31,7 @@ import { useAuthStore } from "@/stores/auth-store";
 // also lives on the Opportunities page. ─────────────────────────────────────
 const VIEWS = [
   { value: "signals", label: "Market Signals", icon: BarChart3 },
+  { value: "patterns", label: "Patterns", icon: Network },
   { value: "reports", label: "Market Reports", icon: Newspaper },
   { value: "deals", label: "Recent Deals", icon: TrendingUp },
 ];
@@ -205,6 +208,14 @@ export default function MarketIntelligencePage() {
           <FundingMapCard />
           <MarketSignalsHeatmap />
           <MarketInsightsBreakdown />
+        </TabsContent>
+
+        {/* ── Patterns + monthly report ───────────────────────────────── */}
+        <TabsContent value="patterns" className="mt-8 space-y-8">
+          {activeView === "patterns" && <>
+            <MonthlyReports admin={user?.role === "admin"} />
+            <MarketPatterns />
+          </>}
         </TabsContent>
 
         {/* ── Market Reports ────────────────────────────────────────────── */}
