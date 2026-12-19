@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callHref, isListingUrl, officialPage } from "./opportunity-link";
+import { callHref, isListingUrl, officialPage } from "@/lib/opportunity-link";
 
 describe("opportunity links", () => {
   const listed = { source_url: "https://sme-supportcentre.com/funding-opportunities/#row-12", application_url: "https://fund.org/apply" };
