@@ -112,3 +112,6 @@ verify_jwt = false
 
 [functions.gee-onboard]
 verify_jwt = false
+
+[functions.market-alerts]
+verify_jwt = false

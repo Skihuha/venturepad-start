@@ -95,6 +95,7 @@ const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
 const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
 const MethodologyPage = lazy(() => import("./pages/MethodologyPage"));
+const InvoicePage = lazy(() => import("./pages/InvoicePage"));
 const GeePage = lazy(() => import("./pages/GeePage"));
 const GeeUninstalledPage = lazy(() => import("./pages/GeeUninstalledPage"));
 const GeeHelperPage = lazy(() => import("./pages/GeeHelperPage"));
@@ -207,7 +208,8 @@ function AppRoutes() {
         <Route path="/admin/investors/scraper" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvestorScraperPage /></ProtectedRoute>} />
         <Route path="/admin/prompts/workflow" element={<Navigate to={mvpHref("/admin/prompts/workflow")} replace />} />
         <Route path="/account/settings" element={<ProtectedRoute><AccountSettingsPage /></ProtectedRoute>} />
-        <Route path="/credits" element={<ProtectedRoute allowedRoles={["founder"]}><CreditsPage /></ProtectedRoute>} />
+        <Route path="/credits" element={<ProtectedRoute allowedRoles={["founder", "advisor", "investor", "admin"]}><CreditsPage /></ProtectedRoute>} />
+        <Route path="/billing/invoice" element={<ProtectedRoute allowedRoles={["founder", "advisor", "investor", "admin"]}><InvoicePage /></ProtectedRoute>} />
         <Route path="/project" element={<ProtectedRoute allowedRoles={["founder"]}><ProjectKnowledgePage /></ProtectedRoute>} />
         <Route path="/sessions" element={<ProtectedRoute><GroupSessionsPage /></ProtectedRoute>} />
         <Route path="/referrals" element={<MvpGate path="/referrals"><ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute></MvpGate>} />

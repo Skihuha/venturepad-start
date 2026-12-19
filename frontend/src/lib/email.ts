@@ -4,11 +4,11 @@
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 
-export type PrefKey = "reports_auto" | "nudges" | "advisor_updates" | "score_changes" | "account_updates" | "weekly_market";
+export type PrefKey = "reports_auto" | "nudges" | "advisor_updates" | "score_changes" | "account_updates" | "weekly_market" | "market_alerts";
 export type EmailPrefRow = Record<PrefKey, boolean>;
 /** Same defaults as the database (a missing row means these). */
 export const PREF_DEFAULTS: EmailPrefRow = {
-  reports_auto: false, nudges: true, advisor_updates: true, score_changes: true, account_updates: true, weekly_market: false,
+  reports_auto: false, nudges: true, advisor_updates: true, score_changes: true, account_updates: true, weekly_market: false, market_alerts: true,
 };
 export const PREF_LIST: Array<{ key: PrefKey; label: string; help: string; roles?: Array<"founder" | "advisor" | "investor"> }> = [
   { key: "weekly_market", label: "Weekly market email", help: "Monday morning: new funding calls that fit you, recent deals, active investors and next week's events. Only what's on VenturePrep that week." },
@@ -16,6 +16,7 @@ export const PREF_LIST: Array<{ key: PrefKey; label: string; help: string; roles
   { key: "nudges", label: "Reminders and funding calls", help: "Investor follow-ups that are due, deadlines for calls you saved, new calls that fit your startup, and a nudge with your next step if you've been away.", roles: ["founder"] },
   { key: "advisor_updates", label: "Advisor updates", help: "When an advisor accepts, delivers or replies to your request (or, for advisors, when a founder responds)." },
   { key: "score_changes", label: "Readiness score changes", help: "When your readiness score moves by 5 points or more.", roles: ["founder"] },
+  { key: "market_alerts", label: "Market alerts", help: "A daily email when a new funding round matches an alert you set up in Market › Patterns. Nothing is sent without an alert." },
   { key: "account_updates", label: "Package and account", help: "When your package is about to end or is used up, and decisions on advisor or investor applications." },
 ];
 
@@ -31,7 +32,7 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
 }
 
 export async function loadEmailPrefs(): Promise<EmailPrefRow> {
-  const { data } = await supabase.from("email_prefs" as never).select("reports_auto, nudges, advisor_updates, score_changes, account_updates, weekly_market").maybeSingle();
+  const { data } = await supabase.from("email_prefs" as never).select("reports_auto, nudges, advisor_updates, score_changes, account_updates, weekly_market, market_alerts").maybeSingle();
   return { ...PREF_DEFAULTS, ...((data ?? {}) as Partial<EmailPrefRow>) };
 }
 export async function saveEmailPref(key: PrefKey, on: boolean): Promise<void> {
