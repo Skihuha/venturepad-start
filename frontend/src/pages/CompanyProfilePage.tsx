@@ -1,6 +1,7 @@
 import { BackToResults } from "@/components/layout/BackToResults";
 import { RoundHistory } from "@/components/market-intel/RoundHistory";
 import { ReportError } from "@/components/market-intel/ReportError";
+import { FollowButton } from "@/components/market-intel/DataPlanPanel";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -181,7 +182,10 @@ export default function CompanyProfilePage() {
         {/* ── Funding ──────────────────────────────────────────────────── */}
         <TabsContent value="funding" className="mt-6 space-y-6">
           <RoundHistory companyId={company.id} />
-          <ReportError kind="company" id={company.id} label={company.name} />
+          <div className="flex flex-wrap items-center gap-3">
+            <FollowButton kind="company" id={company.id} />
+            <ReportError kind="company" id={company.id} label={company.name} />
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <Card className="p-4">
               <p className="text-xs text-muted-foreground mb-1">Funding Rounds</p>

@@ -8,16 +8,16 @@ import { logError } from "./error-log.ts";
 import { appLink, escapeHtml, FOOTER_SLOT, type RenderedEmail, sendEmail } from "./email.ts";
 
 /** Kinds of email. "essential" (receipts, sign-in, things you asked for) can't be turned off. */
-export type Category = "essential" | "reports" | "reminders" | "advisor" | "score" | "account" | "weekly";
+export type Category = "essential" | "reports" | "reminders" | "advisor" | "score" | "account" | "weekly" | "alerts";
 
 /** email_prefs column behind each switchable kind. */
 export const PREF_COLUMN: Record<Exclude<Category, "essential">, string> = {
   reports: "reports_auto", reminders: "nudges", advisor: "advisor_updates",
-  score: "score_changes", account: "account_updates", weekly: "weekly_market",
+  score: "score_changes", account: "account_updates", weekly: "weekly_market", alerts: "market_alerts",
 };
 /** Defaults when there's no row yet (weekly is opt-in). */
 const DEFAULTS: Record<string, boolean> = {
-  reports_auto: false, nudges: true, advisor_updates: true, score_changes: true, account_updates: true, weekly_market: false,
+  reports_auto: false, nudges: true, advisor_updates: true, score_changes: true, account_updates: true, weekly_market: false, market_alerts: true,
 };
 const WHY: Record<Category, string> = {
   essential: "You're receiving this because of something you did on VenturePrep.",
@@ -27,10 +27,11 @@ const WHY: Record<Category, string> = {
   score: "You're receiving readiness score updates from VenturePrep.",
   account: "You're receiving updates about your VenturePrep package.",
   weekly: "You signed up for the weekly market email from VenturePrep.",
+  alerts: "You set up market alerts on VenturePrep.",
 };
 const LABEL: Record<Category, string> = {
   essential: "", reports: "automatic report emails", reminders: "reminders", advisor: "advisor updates",
-  score: "score updates", account: "package updates", weekly: "the weekly market email",
+  score: "score updates", account: "package updates", weekly: "the weekly market email", alerts: "market alerts",
 };
 
 export function unsubscribeUrl(token: string, category: Category): string {

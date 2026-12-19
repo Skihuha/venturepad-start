@@ -31,7 +31,21 @@ export interface BillingState { products: Product[]; passes: Pass[]; left: Parti
 export function plural(unit: Unit, n: number) { return `${n} ${n === 1 ? UNIT_LABEL[unit].one : UNIT_LABEL[unit].many}`; }
 
 export function allowanceList(a: Partial<Record<Unit, number>>): string[] {
-  return UNIT_ORDER.filter((u) => (a[u] ?? 0) > 0).map((u) => plural(u, a[u]!));
+  return [...UNIT_ORDER.filter((u) => (a[u] ?? 0) > 0).map((u) => plural(u, a[u]!)), ...dataPlanLines(a)];
+}
+
+/** Market data plans (allowance "data"): what they include, in words. Monthly rows reset on the 1st. */
+export function dataPlanLines(raw: Partial<Record<Unit, number>>): string[] {
+  const a = raw as Record<string, number | undefined>;
+  if (!(a.data ?? 0)) return [];
+  const n = (k: string) => a[k] ?? 0;
+  return [
+    "Full Market data: rounds, profiles and patterns",
+    n("data_export") ? `${n("data_export").toLocaleString()} CSV rows a month` : "",
+    n("data_alerts") ? `${n("data_alerts")} alerts` : "",
+    n("data_seats") > 1 ? `${n("data_seats")} seats` : "",
+    n("data_api") ? "API access" : "",
+  ].filter(Boolean);
 }
 
 export function duration(hours: number): string {

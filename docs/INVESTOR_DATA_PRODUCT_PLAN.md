@@ -399,6 +399,13 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
   (`data_error_reports`, Admin › Error reports); fixed reports listed publicly on the
   profile (`data_corrections`); claimed funds confirm their rounds ("confirmed by the
   fund") (`20261231240000_data_trust.sql`).
+- **Phase 4 (plans):** Market Pro (month, year), Team (5 seats) and Data licence as billing
+  products, **off sale until prices are decided** (§10.1; set in Admin › Price list);
+  renewal adds time after the current end; seats by email; CSV export counted per month;
+  alerts (2 free, more with a plan) emailed daily by `market-alerts`, with Follow on
+  investor and company profiles; numbered invoices with the buyer's details
+  (`20261231250000_data_plans.sql`). What is free to read is unchanged until §10.2 is
+  decided.
 
 ---
 

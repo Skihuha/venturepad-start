@@ -21,6 +21,7 @@ import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
 import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
 import { MarketPatterns } from "@/components/market-intel/MarketPatterns";
 import { MonthlyReports } from "@/components/market-intel/MonthlyReports";
+import { DataPlanPanel } from "@/components/market-intel/DataPlanPanel";
 import { useAuthStore } from "@/stores/auth-store";
 
 // ── Market Intelligence: market data in three tabs, Market Signals first (one
@@ -213,6 +214,7 @@ export default function MarketIntelligencePage() {
         {/* ── Patterns + monthly report ───────────────────────────────── */}
         <TabsContent value="patterns" className="mt-8 space-y-8">
           {activeView === "patterns" && <>
+            <DataPlanPanel />
             <MonthlyReports admin={user?.role === "admin"} />
             <MarketPatterns />
           </>}

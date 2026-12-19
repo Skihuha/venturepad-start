@@ -1,6 +1,8 @@
 // ── Packages: pay as you go, in KES (M-Pesa or card through Paystack) ────────
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { dataPlan, KES } from "@/lib/data-plan";
+import { useAuthStore } from "@/stores/auth-store";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock, CreditCard, Loader2, Smartphone, Medal } from "@/components/icons";
 import { Card } from "@/components/ui/card";
@@ -14,11 +16,29 @@ import { cn } from "@/lib/utils";
 import { BuySheet, friendlyPaymentMessage } from "@/components/billing/BuySheet";
 import { trackEvent } from "@/lib/funnel";
 import {
-  allowanceList, duration, kenyanPhone, loadBilling, paymentStatus, startCheckout, timeLeft, waitForPayment, type Product,
+  allowanceList, dataPlanLines, duration, kenyanPhone, loadBilling, paymentStatus, startCheckout, timeLeft, waitForPayment, type Product,
 } from "@/lib/billing";
 
 const PHONE_KEY = "vp_mpesa_phone";
 const POPULAR = "pitch";
+
+function PaymentsList() {
+  const { data } = useQuery({ queryKey: ["my-payments"], queryFn: dataPlan.payments, staleTime: 60_000 });
+  if (!data?.length) return null;
+  return (
+    <Card className="p-5" data-testid="payments">
+      <h2 className="font-semibold">Payments and invoices</h2>
+      <ul className="divide-y text-sm mt-2">
+        {data.map((p) => (
+          <li key={p.id} className="flex justify-between items-center gap-2 min-h-10">
+            <span>{p.paid_at?.slice(0, 10)} · {KES(p.amount_kes)}</span>
+            <Link to={`/billing/invoice?id=${p.id}`} className="underline min-h-10 inline-flex items-center">Invoice {p.invoice_no ?? ""}</Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 export default function CreditsPage() {
   const { toast } = useToast();
@@ -53,7 +73,9 @@ export default function CreditsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned]);
 
-  const products = data?.products ?? [];
+  // Founders see every package; investors and advisors see the Market data plans.
+  const role = useAuthStore((st) => st.user?.role ?? "founder");
+  const products = (data?.products ?? []).filter((p) => role === "founder" || role === "admin" || dataPlanLines(p.allowances).length > 0);
   const passes = data?.passes ?? [];
   const names = Object.fromEntries(products.map((p) => [p.id, p.name]));
 
@@ -120,6 +142,8 @@ export default function CreditsPage() {
         <p><b className="text-foreground">How it works.</b> Each package lasts for the time shown. Every deck review, investor meeting or term sheet read uses one from the package that ends soonest. If the AI fails, the use is given back.</p>
         <p>Founder DNA: your first run is free. Counter-offer suggestions in the Deal Room are free. Advisors are paid separately on the Advisors page.</p>
       </Card>
+
+      <PaymentsList />
 
       <BuySheet open={!!buyId} preferProduct={buyId ?? undefined} returnTo="/credits" onClose={() => setBuyId(null)} onPaid={refresh} />
     </div>
