@@ -26,6 +26,7 @@ import { parseJson } from "../_shared/deal-core.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 import { allow } from "../_shared/rate-limit.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
@@ -34,7 +35,7 @@ import {
   feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, smeDate, smeNews, smeSummary, type SmeNews,
 } from "../_shared/news-sources.ts";
 import {
-  archiveUrl, type Candidate, type Cursor, nextWp, parseWpPosts, sitemapCandidates, sitemapLocs, wantedMap, wpCandidates, wpPostsUrl,
+  archiveCandidates, archiveUrl, type Candidate, cdxUrl, type Cursor, nextArchive, nextWp, parseCdx, parseWpPosts, sitemapCandidates, sitemapLocs, wantedMap, wpCandidates, wpPostsUrl,
 } from "../_shared/news-history.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
@@ -356,7 +357,8 @@ async function startSite(site: HistorySite): Promise<{ cursor: Cursor; error: st
     if (!locs.length) continue;
     return { cursor: { method: "sitemap", maps: index ? locs.filter(wantedMap) : [`https://${site.domain}${path}`], i: 0 }, error: null };
   }
-  return { cursor: { method: "none" }, error: `no posts API (${probe.why || "not a list"}) and no sitemap` };
+  // The site refuses us or has neither: list it from the Internet Archive's captures.
+  return { cursor: { method: "archive", year: 2015, month: 1 }, error: `no posts API (${probe.why || "not a list"}) and no sitemap: listing from the Internet Archive` };
 }
 
 /** One step of listing a site: one API page or one sitemap. */
@@ -377,7 +379,24 @@ async function listStep(site: HistorySite): Promise<{ cursor: Cursor | null; fou
     const next: Cursor = { ...c, i: c.i + 1 };
     return { cursor: next.i >= c.maps.length ? null : next, found: sitemapCandidates(locs, site.africa), error: null };
   }
+  if (c.method === "archive") {
+    const { text, why } = await get(cdxUrl(site.domain, c.year, c.month), "application/json", 30_000);
+    const rows = text === null ? null : parseCdx(text);
+    // The Archive is busy or slow now and then: keep the month and try it next run.
+    if (!rows) return { cursor: c, found: [], error: `archive ${c.year}-${c.month}: ${why || "not a list"}` };
+    return { cursor: nextArchive(c), found: archiveCandidates(rows, site.domain, site.africa), error: null };
+  }
   return { cursor: null, found: [], error: null };
+}
+
+/** How many articles the history run may read now: it uses the day's spare AI calls only
+ *  (HISTORY_AI_DAILY, default 1800 of the app's 3000), so founders' tools always have room. */
+async function historyAllowance(admin: SupabaseClient, limit: number): Promise<number> {
+  const ceiling = Number(Deno.env.get("HISTORY_AI_DAILY") ?? "1800") || 1800;
+  const { count, error } = await admin.from("ai_calls").select("id", { count: "exact", head: true })
+    .gte("created_at", `${nairobiDay()}T00:00:00+03:00`);
+  if (error) return Math.min(limit, 10);
+  return Math.max(0, Math.min(limit, ceiling - (count ?? 0)));
 }
 
 /** List a little more of every unfinished site (in turn), then hand back the next articles to read. */
@@ -407,6 +426,10 @@ async function historyItems(admin: SupabaseClient, limit: number): Promise<{ ite
       site.cursor = r.cursor;
     }
     listed += found;
+    // A sitemap that gave no dated articles at all (addresses without the year): try the Archive.
+    if (!site.cursor && site.method === "sitemap" && site.found + found === 0) {
+      site.cursor = { method: "archive", year: 2015, month: 1 }; site.method = "archive";
+    }
     const finished = !site.cursor || site.cursor.method === "none";
     await admin.from("history_sites").update({
       method: site.method, cursor: site.cursor, found: site.found + found, listed_pages: site.listed_pages + pages,
@@ -414,7 +437,9 @@ async function historyItems(admin: SupabaseClient, limit: number): Promise<{ ite
       ...(finished ? { finished_at: new Date().toISOString() } : {}),
     }).eq("domain", site.domain);
   }
-  const { data: next, error: e2 } = await admin.rpc("history_next", { _limit: limit });
+  const allowed = await historyAllowance(admin, limit);
+  if (!allowed) return { items: [], listed };
+  const { data: next, error: e2 } = await admin.rpc("history_next", { _limit: allowed });
   if (e2) throw new Error(`history next: ${e2.message}`);
   const items = ((next ?? []) as { url: string; domain: string; year: number; title: string | null; published_on: string | null }[])
     .map((r) => ({ title: r.title ?? "", link: r.url, date: r.published_on, source: r.domain, year: r.year }));

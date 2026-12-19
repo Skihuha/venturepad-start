@@ -1,7 +1,10 @@
 # Imuka deal flow in the Investor Command Center — plan
 
-*Written 19 Dec 2026. Status: plan only, nothing built. Read with
-`docs/INVESTOR_COMMAND_CENTER_PLAN.md` (the investor page) and
+*Written 19 Dec 2026. **Status: shelved (19 Dec 2026).** None of Imuka's listings is
+complete (no company, amount, revenue or verification), so they add little to investor
+deal flow. Nothing is built; kept here in case Imuka offers full listings later.*
+
+*Read with `docs/INVESTOR_COMMAND_CENTER_PLAN.md` (the investor page) and
 `docs/INVESTOR_DATA_PRODUCT_PLAN.md` (the deal data).*
 
 ## 1. What Imuka has (checked 19 Dec 2026)
