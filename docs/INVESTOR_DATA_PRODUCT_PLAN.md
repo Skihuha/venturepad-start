@@ -406,6 +406,9 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
   investor and company profiles; numbered invoices with the buyer's details
   (`20261231250000_data_plans.sql`). What is free to read is unchanged until §10.2 is
   decided.
+- **Phase 4 (API):** read-only `data-api` (`/v1/deals`, investors, companies, patterns,
+  OpenAPI at `/v1/openapi.json`) for Data licence keys; keys kept as SHA-256 only, 5 per
+  person, revocable, stop when the plan ends (`20261231260000_data_api.sql`).
 
 ---
 

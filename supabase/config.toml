@@ -115,3 +115,6 @@ verify_jwt = false
 
 [functions.market-alerts]
 verify_jwt = false
+
+[functions.data-api]
+verify_jwt = false

@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { SECTORS, COUNTRIES } from "@/lib/investor-agent";
 import { dataPlan, toCsv, downloadCsv, type DataAlert } from "@/lib/data-plan";
 import { nairobiDay } from "@/lib/tz";
+import { supabaseUrl } from "@/lib/supabase";
 
 const errText = (e: unknown) => (e instanceof Error && !/PGRST|violates|JWT|syntax/.test(e.message) ? e.message : "That didn't work. Try again.");
 const KIND_LABEL: Record<DataAlert["kind"], string> = { sector: "Sector", country: "Country", investor: "Investor", company: "Company" };
@@ -115,6 +116,51 @@ function Seats({ seats, emails }: { seats: number; emails: string[] }) {
   );
 }
 
+function ApiKeys() {
+  const qc = useQueryClient();
+  const { data: keys = [] } = useQuery({ queryKey: ["data-api-keys"], queryFn: dataPlan.keys });
+  const [name, setName] = useState("");
+  const [fresh, setFresh] = useState<string | null>(null);
+  const make = useMutation({
+    mutationFn: () => dataPlan.createKey(name.trim()),
+    onSuccess: (r) => { setFresh(r.key); setName(""); qc.invalidateQueries({ queryKey: ["data-api-keys"] }); },
+    onError: (e) => toast.error(errText(e)),
+  });
+  const revoke = useMutation({ mutationFn: (id: string) => dataPlan.revokeKey(id), onSuccess: () => qc.invalidateQueries({ queryKey: ["data-api-keys"] }), onError: (e) => toast.error(errText(e)) });
+  const base = `${supabaseUrl}/functions/v1/data-api`;
+  return (
+    <div className="space-y-2">
+      <h3 className="font-semibold">API keys</h3>
+      <p className="text-xs text-muted-foreground break-all">Read-only. Reference: <a href={`${base}/v1/openapi.json`} target="_blank" rel="noopener noreferrer" className="underline">{base}/v1/openapi.json</a></p>
+      {fresh && (
+        <div className="rounded-md border border-primary p-3 space-y-2 text-sm">
+          <p className="font-semibold">Copy this key now — it won't be shown again.</p>
+          <code className="block break-all text-xs bg-muted p-2 rounded">{fresh}</code>
+          <div className="flex gap-2">
+            <Button className="h-10" onClick={() => navigator.clipboard?.writeText(fresh).then(() => toast.success("Copied"))}>Copy</Button>
+            <Button variant="outline" className="h-10" onClick={() => setFresh(null)}>Done</Button>
+          </div>
+        </div>
+      )}
+      <ul className="divide-y text-sm">
+        {keys.map((k) => (
+          <li key={k.id} className="flex justify-between items-center gap-2 min-h-10">
+            <span>{k.name} <code className="text-xs text-muted-foreground">{k.prefix}…</code>
+              <span className="text-xs text-muted-foreground"> · {k.last_used_at ? `used ${k.last_used_at.slice(0, 10)}` : "not used yet"}</span></span>
+            <Button variant="ghost" className="h-10" onClick={() => revoke.mutate(k.id)}>Revoke</Button>
+          </li>
+        ))}
+      </ul>
+      {keys.length < 5 && (
+        <div className="flex gap-2">
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Key name, e.g. CRM sync" className="h-10" />
+          <Button className="h-10" disabled={!name.trim() || make.isPending} onClick={() => make.mutate()}>Make a key</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DataPlanPanel() {
   const { data: plan } = useQuery({ queryKey: ["data-plan"], queryFn: dataPlan.get, staleTime: 60_000 });
   if (!plan) return null;
@@ -128,6 +174,7 @@ export function DataPlanPanel() {
       {plan.export_limit > 0
         ? <Export limit={plan.export_limit} used={plan.export_used} />
         : <p className="text-sm text-muted-foreground">CSV exports, more alerts and team seats come with a Market plan. <Link to="/credits" className="underline">See plans</Link></p>}
+      {plan.api && <ApiKeys />}
       {plan.is_owner && plan.seats > 1 && <Seats seats={plan.seats} emails={plan.seat_emails ?? []} />}
     </Card>
   );
