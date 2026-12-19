@@ -62,6 +62,9 @@ Deno.test("WordPress paging: next page, next year, then done", () => {
   assertEquals(nextWp({ year: 2015, page: 4 }, true, 4), { method: "wp", year: 2016, page: 1 });
   assertEquals(nextWp({ year: 2015, page: 2 }, true, null), { method: "wp", year: 2015, page: 3 });
   assertEquals(nextWp({ year: 2015, page: 2 }, false, null), { method: "wp", year: 2016, page: 1 });
+  // A site that sends 10 posts a page and no page count: keep going until a page is empty.
+  assertEquals(nextWp({ year: 2015, page: 1 }, true, null), { method: "wp", year: 2015, page: 2 });
+  assertEquals(nextWp({ year: 2015, page: 1 }, true, 0), { method: "wp", year: 2015, page: 2 });
   assertEquals(nextWp({ year: 2025, page: 1 }, false, 1), null);
 });
 

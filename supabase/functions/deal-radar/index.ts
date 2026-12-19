@@ -365,7 +365,7 @@ async function listStep(site: HistorySite): Promise<{ cursor: Cursor | null; fou
   if (c.method === "wp") {
     const r = await wpPage(wpPostsUrl(site.domain, c.year, c.page));
     if (!r.posts) return { cursor: c, found: [], error: `posts API ${c.year} p${c.page}: ${r.why || "not a list"}` };
-    return { cursor: nextWp(c, r.posts.length >= 100, r.total), found: wpCandidates(r.posts, c.year, site.africa), error: null };
+    return { cursor: nextWp(c, r.posts.length > 0, r.total), found: wpCandidates(r.posts, c.year, site.africa), error: null };
   }
   if (c.method === "sitemap") {
     if (c.i >= c.maps.length) return { cursor: null, found: [], error: null };
