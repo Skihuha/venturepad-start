@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ExternalLink, Loader2, Search } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { kindLabel, newsSources, PAGE_SIZE, SOURCE_KINDS, type NewsSource, type SourceKind } from "@/lib/news-sources";
+import { kindLabel, newsSources, PAGE_SIZE, SOURCE_KINDS, type HistorySummary, type NewsSource, type SourceKind } from "@/lib/news-sources";
 
 const FILTERS = [{ key: "", label: "All" }, { key: "active", label: "Read daily" }, ...SOURCE_KINDS.slice(0, 4)];
 
@@ -31,9 +31,13 @@ export function AdminNewsSources() {
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["admin-news-summary"] }); qc.invalidateQueries({ queryKey: ["admin-news-sources"] }); };
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["admin-news-summary"] }); qc.invalidateQueries({ queryKey: ["admin-news-sources"] });
+    qc.invalidateQueries({ queryKey: ["admin-news-history"] });
+  };
 
   const { data: sum } = useQuery({ queryKey: ["admin-news-summary"], queryFn: newsSources.summary });
+  const { data: hist } = useQuery({ queryKey: ["admin-news-history"], queryFn: newsSources.history });
   const { data: rows, isLoading, isFetching } = useQuery({
     queryKey: ["admin-news-sources", filter, search, page], queryFn: () => newsSources.list(filter, search, page), placeholderData: keepPreviousData,
   });
@@ -44,6 +48,8 @@ export function AdminNewsSources() {
     onSuccess: (r, action) => {
       toast.success(action === "feeds"
         ? `Checked ${r.checked ?? 0} sites: ${r.found ?? 0} feeds found, ${r.activated ?? 0} now read daily.`
+        : action === "history"
+        ? `Found ${r.listed ?? 0} more old funding articles and read ${r.articles ?? 0}: ${r.deals ?? 0} deals, ${r.from_archive ?? 0} from the Internet Archive.${r.ai_down ? " The AI was unavailable, so the rest wait for the next run." : ""}`
         : `Read ${r.articles ?? 0} articles from the SME list: ${r.deals ?? 0} deals, ${r.from_sme_entry ?? 0} from the SME entry, ${r.unreadable ?? 0} unreadable.${r.ai_down ? " The AI was unavailable, so the rest wait for the next run." : ""}`);
       refresh();
     },
@@ -87,6 +93,8 @@ export function AdminNewsSources() {
         </div>
       </Card>
 
+      {hist && <HistoryCard h={hist} busy={run.isPending} running={run.isPending && run.variables === "history"} onRun={() => run.mutate("history")} />}
+
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" onClick={() => { setFilter(f.key); setPage(0); }}
@@ -116,6 +124,61 @@ export function AdminNewsSources() {
         </div>
       )}
     </div>
+  );
+}
+
+// Rounds back to 2015: each year's count, and how far each news archive has been listed.
+function HistoryCard({ h, busy, running, onRun }: { h: HistorySummary; busy: boolean; running: boolean; onRun: () => void }) {
+  const [open, setOpen] = useState(false);
+  const years = Array.from({ length: new Date().getFullYear() - 2014 }, (_, i) => String(2015 + i));
+  return (
+    <Card className="p-4 space-y-3" data-testid="news-history">
+      <div>
+        <p className="font-medium text-sm">Rounds back to 2015</p>
+        <p className="text-xs text-muted-foreground">
+          Deal Radar goes through {h.sites} news sites' archives one year at a time, keeps funding headlines and reads them every hour.
+          An article that is gone is read from its Internet Archive copy.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+        <Stat label="Archives fully listed" value={h.sites_listed} note={`of ${h.sites} sites`} />
+        <Stat label="Old funding articles found" value={h.found} />
+        <Stat label="Read" value={h.read} />
+        <Stat label="Deals from them" value={h.deals} />
+      </div>
+      <div>
+        <p className="text-xs text-muted-foreground mb-1">Published rounds per year</p>
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+          {years.map((y) => (
+            <div key={y} className="rounded-md border border-border px-2 py-1.5 text-center">
+              <p className="text-xs text-muted-foreground">{y}</p>
+              <p className="text-sm font-semibold tabular-nums">{(h.deals_per_year[y] ?? 0).toLocaleString()}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" className="min-h-10" disabled={busy} onClick={onRun} data-testid="news-run-history">
+          {running && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Read history now
+        </Button>
+        <Button size="sm" variant="outline" className="min-h-10" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? "Hide sites" : "Show sites"}
+        </Button>
+      </div>
+      {open && (
+        <ul className="space-y-1.5 text-sm">
+          {h.per_site.map((s) => (
+            <li key={s.domain} className="rounded-md border border-border p-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+              <span className="font-medium break-all">{s.domain}</span>
+              <span className="text-xs text-muted-foreground break-words min-w-0">
+                {s.found.toLocaleString()} found · {s.finished ? "all years listed" : s.method === "wp" ? `listing ${s.year}` : s.method === "sitemap" ? "listing sitemaps" : "not started"}
+                {s.error ? ` · ${s.error}` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
