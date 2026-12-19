@@ -89,10 +89,15 @@ async function get(url: string, accept: string, ms = 30_000): Promise<{ text: st
 }
 
 /** Of these URLs, the ones already read (or given up on); unreadable ones come back when a retry is due. */
+const SEEN_BATCH = 25;
+
 async function alreadySeen(admin: SupabaseClient, urls: string[]): Promise<{ done: Set<string>; tries: Map<string, number> }> {
   const done = new Set<string>(), tries = new Map<string, number>();
-  for (let i = 0; i < urls.length; i += 200) {
-    const { data } = await admin.from("deal_radar_seen").select("url, outcome, tries, tried_at").in("url", urls.slice(i, i + 200));
+  // Small batches: the URLs go in the request's address, and 200 long article
+  // URLs made it too long, so nothing was found and every run re-read the same articles.
+  for (let i = 0; i < urls.length; i += SEEN_BATCH) {
+    const { data, error } = await admin.from("deal_radar_seen").select("url, outcome, tries, tried_at").in("url", urls.slice(i, i + SEEN_BATCH));
+    if (error) throw new Error(`reading what was already read: ${error.message}`);
     for (const r of (data ?? []) as { url: string; outcome: string; tries: number | null; tried_at: string | null }[]) {
       tries.set(r.url, r.tries ?? 1);
       if (!retryDue(r)) done.add(r.url);
