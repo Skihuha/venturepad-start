@@ -382,6 +382,19 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
     activity from 2015;
   - company profile: rounds in order with leads, others, returning investors, months
     between rounds, step-up and every source.
+- **Phase 3:**
+  - eleven patterns rebuilt nightly by `rebuild_market_patterns()` into `market_patterns`
+    (`20261231230000_market_patterns.sql`): lead → follower, syndicates, seed → Series A
+    by country, who leads Seed / Series A by country × sector, local vs foreign leads,
+    momentum and new names, new funds and their rounds since, round sizes (median and
+    middle half), months seed → Series A, debt and grant share, founders raising vs
+    investors active (anonymous, sectors with 5+ founders only);
+  - every number with its n, marked under 10; read through `market_pattern()` by graph
+    viewers;
+  - `market_snapshots`: monthly totals frozen from December 2026;
+  - monthly report: an admin builds the draft (`admin_draft_report`), reads it and
+    publishes it (`admin_publish_report`); only published reports are shown;
+  - Market › Patterns tab (`MarketPatterns.tsx`, `MonthlyReports.tsx`, `lib/market-patterns.ts`).
 
 ---
 
