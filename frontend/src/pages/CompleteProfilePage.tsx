@@ -14,6 +14,7 @@ import {
   CUSTOMER_SEGMENTS, REVENUE_RANGES, FUNDING_RANGES,
 } from "@/lib/signup-options";
 import { founderProfileMissing, founderDetailsMissing } from "@/lib/signup-validation";
+import { takeSharedReview } from "@/lib/report-links";
 
 const FOUNDER_TYPES = [
   { value: "for_profit", label: "For-Profit Startup", icon: TrendingUp },
@@ -65,7 +66,7 @@ export default function CompleteProfilePage() {
         };
         if (founderProfileMissing(p).length === 0 && founderDetailsMissing(p).length === 0) {
           // Already complete (e.g. returning Google user) — nothing to do here.
-          navigate("/dashboard", { replace: true });
+          navigate(takeSharedReview() ?? "/dashboard", { replace: true });
           return;
         }
         if (profile.full_name && profile.full_name !== "Founder") setFullName(profile.full_name);
@@ -110,7 +111,7 @@ export default function CompleteProfilePage() {
         impact_mission: impactMission,
         operating_countries: operatingCountries,
       });
-      navigate("/dashboard", { replace: true });
+      navigate(takeSharedReview() ?? "/dashboard", { replace: true });
     } catch (err: any) {
       toast({ title: "Couldn't save", description: err?.detail || err?.message, variant: "destructive" });
     } finally {

@@ -27,9 +27,9 @@ export const JOBS: Array<{ id: Job; label: string; does: string }> = [
   { id: "other", label: "Other", does: "something else (appendix, vision, thank-you)" },
 ];
 export const jobLabel = (j: string) => JOBS.find((x) => x.id === j)?.label ?? j;
-const ORDER: Job[] = ["cover", "problem", "solution", "why_now", "market", "product", "traction", "business_model", "gtm", "competition", "team", "financials", "ask"];
+export const ORDER: Job[] = ["cover", "problem", "solution", "why_now", "market", "product", "traction", "business_model", "gtm", "competition", "team", "financials", "ask"];
 /** Slides whose position varies a lot between good decks: never flagged as out of order. */
-const FLEXIBLE = new Set<Job>(["team", "why_now", "competition", "product", "other"]);
+export const FLEXIBLE = new Set<Job>(["team", "why_now", "competition", "product", "other"]);
 
 export const REQUIRED: Record<Stage, Job[]> = {
   pre_seed: ["cover", "problem", "solution", "market", "team", "ask"],

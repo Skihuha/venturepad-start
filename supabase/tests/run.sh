@@ -24,6 +24,11 @@ done
 psql_admin() { docker exec -i -e PGPASSWORD=postgres "$NAME" psql -h localhost -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 psql_pg()    { docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 
+# Supabase tracks a migration by the number before "_": two files with one number
+# means the second never reaches production (`db push` refuses to deploy).
+dups=$(ls migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
+if [ -n "$dups" ]; then echo "::error::two migrations share a version: $dups (rename one to a new, later number)"; exit 1; fi
+
 psql_admin < tests/prelude.sql 2>/dev/null
 for f in migrations/*.sql; do
   echo "apply $(basename "$f")"

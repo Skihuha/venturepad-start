@@ -24,6 +24,7 @@ import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/appli
 import { recordLoginHistoryOnce } from "@/lib/login-history";
 import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 import { useAuthStore } from "@/stores/auth-store";
+import { takeSharedReview } from "@/lib/report-links";
 
 export default function AuthCallbackPage() {
   const navigate = useNavigate();
@@ -59,10 +60,10 @@ export default function AuthCallbackPage() {
       done = true;
       if (safetyTimer !== null) clearTimeout(safetyTimer);
       if (role === "admin") {
-        navigate("/admin/dashboard", { replace: true });
+        navigate(takeSharedReview() ?? "/admin/dashboard", { replace: true });
       } else if (role === "advisor") {
         if (applicationSubmitted) {
-          navigate("/advisor/panel", { replace: true });
+          navigate(takeSharedReview() ?? "/advisor/panel", { replace: true });
           return;
         }
         try {
@@ -74,10 +75,10 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it.
         }
-        navigate("/advisor/panel", { replace: true });
+        navigate(takeSharedReview() ?? "/advisor/panel", { replace: true });
       } else if (role === "investor") {
         if (applicationSubmitted) {
-          navigate("/investor/dashboard", { replace: true });
+          navigate(takeSharedReview() ?? "/investor/dashboard", { replace: true });
           return;
         }
         try {
@@ -89,7 +90,7 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it.
         }
-        navigate("/investor/dashboard", { replace: true });
+        navigate(takeSharedReview() ?? "/investor/dashboard", { replace: true });
       } else {
         // A founder who took the Founder DNA quiz signed out: go straight back to reveal it.
         if (localStorage.getItem("vp-dna-pending") === "1") {
@@ -97,7 +98,7 @@ export default function AuthCallbackPage() {
           return;
         }
         if (applicationSubmitted) {
-          navigate("/dashboard", { replace: true });
+          navigate(takeSharedReview() ?? "/dashboard", { replace: true });
           return;
         }
         try {
@@ -109,7 +110,7 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it
         }
-        navigate("/dashboard", { replace: true });
+        navigate(takeSharedReview() ?? "/dashboard", { replace: true });
       }
     };
 

@@ -39,6 +39,8 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const FounderDnaPage = lazy(() => import("./pages/FounderDnaPage"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
 const DeckDoctorPage = lazy(() => import("./pages/DeckDoctorPage"));
+const DeckRewritePage = lazy(() => import("./pages/DeckRewritePage"));
+const SharedReviewPage = lazy(() => import("./pages/SharedReviewPage"));
 const InvestorAgentPage = lazy(() => import("./pages/InvestorAgentPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
@@ -155,6 +157,7 @@ function AppRoutes() {
         <Route path="/deck" element={<ProtectedRoute allowedRoles={["founder"]}><DeckDoctorPage /></ProtectedRoute>} />
         <Route path="/deck/review" element={<ProtectedRoute allowedRoles={["founder"]}><DeckDoctorPage /></ProtectedRoute>} />
         <Route path="/deck/review/classic" element={<Navigate to="/deck/review" replace />} />
+        <Route path="/deck/rewrite" element={<ProtectedRoute allowedRoles={["founder"]}><DeckRewritePage /></ProtectedRoute>} />
         <Route path="/deck/build" element={<MvpGate path="/deck/build"><ProtectedRoute allowedRoles={["founder"]}><DeckPage /></ProtectedRoute></MvpGate>} />
         <Route path="/investor-agent" element={<ProtectedRoute allowedRoles={["founder"]}><InvestorAgentPage /></ProtectedRoute>} />
         <Route path="/simulation" element={<ProtectedRoute allowedRoles={["founder"]}><SimulationPage /></ProtectedRoute>} />
@@ -434,6 +437,13 @@ const App = () => {
               <PublicLayout>
                 <Suspense fallback={<PageSkeleton full />}>
                   <UnsubscribePage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/r/:token" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <SharedReviewPage />
                 </Suspense>
               </PublicLayout>
             } />

@@ -11,6 +11,11 @@ short-lived signed download URL and writes page images to signed upload URLs.
        Each page -> WebP 1600 px (lg) and 640 px (sm), uploaded; text from the PDF's text
        layer, or Tesseract when a page has none (scanned) and ocr=true.
   POST /ocr     {source_url, filename, pages: [n]}  -> {pages: [{n, text}]}
+  POST /deck-compare {before_url, after_url, slides: [{n, page, boxes: [{id, x, y, w, h, changed}]}], uploads: {n: {before, after}}}
+       -> {slides: [{n, outside, overflow: [box ids]}]}
+       Called by the deck-rewrite Edge Function. Draws the founder's .pptx and the rewritten
+       one, and reports changed boxes whose text spilled out (deck_compare.py). Before/after
+       pictures of each compared slide go to the signed upload URLs (WebP, 1200 px).
   GET  /health
 """
 from __future__ import annotations
@@ -30,6 +35,8 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from PIL import Image
 from pydantic import BaseModel
+
+from deck_compare import BoxRect, compare
 
 SECRET = os.environ.get("RENDER_SERVICE_SECRET", "")
 # Only fetch from / upload to this Supabase project (stops the service being used as a proxy).
@@ -237,5 +244,64 @@ async def ocr(body: OcrBody, x_render_secret: str | None = Header(None)) -> dict
             out.append({"n": n, "text": (await asyncio.to_thread(_ocr, png))[:20000]})
             png.unlink(missing_ok=True)
         return {"pages": out}
+    finally:
+        shutil.rmtree(job, ignore_errors=True)
+
+
+class CompareBox(BaseModel):
+    id: str
+    x: float
+    y: float
+    w: float
+    h: float
+    changed: bool = False
+
+
+class CompareSlide(BaseModel):
+    n: int
+    page: int
+    boxes: list[CompareBox]
+
+
+class CompareBody(BaseModel):
+    before_url: str
+    after_url: str
+    slides: list[CompareSlide]
+    uploads: dict[str, dict[str, str]] = {}
+
+
+COMPARE_WIDTH = 1200
+
+
+@app.post("/deck-compare")
+async def deck_compare(body: CompareBody, x_render_secret: str | None = Header(None)) -> dict:
+    _auth(x_render_secret)
+    _sweep()
+    job = WORK / uuid.uuid4().hex
+    job.mkdir()
+    try:
+        (job / "a").mkdir()
+        (job / "b").mkdir()
+        before, after = job / "a" / "deck.pptx", job / "b" / "deck.pptx"
+        await asyncio.gather(_download(body.before_url, before), _download(body.after_url, after))
+        pdf_a = await _to_pdf(before, job / "a")
+        pdf_b = await _to_pdf(after, job / "b")
+        pages_a, pages_b = _page_count(pdf_a), _page_count(pdf_b)
+        out = []
+        async with httpx.AsyncClient(timeout=60) as client:
+            for s in body.slides[:MAX_PAGES]:
+                if not (1 <= s.page <= min(pages_a, pages_b)):
+                    continue
+                png_a = await asyncio.to_thread(_rasterise, pdf_a, s.page, COMPARE_WIDTH, job / f"a{s.n}")
+                png_b = await asyncio.to_thread(_rasterise, pdf_b, s.page, COMPARE_WIDTH, job / f"b{s.n}")
+                with Image.open(png_a) as ia, Image.open(png_b) as ib:
+                    res = compare(ia, ib, [BoxRect(b.id, b.x, b.y, b.w, b.h, b.changed) for b in s.boxes])
+                up = body.uploads.get(str(s.n))
+                if up:
+                    wa, _, _ = await asyncio.to_thread(_webp, png_a, COMPARE_WIDTH, 82)
+                    wb, _, _ = await asyncio.to_thread(_webp, png_b, COMPARE_WIDTH, 82)
+                    await asyncio.gather(_put(client, up["before"], wa), _put(client, up["after"], wb))
+                out.append({"n": s.n, **res})
+        return {"slides": out}
     finally:
         shutil.rmtree(job, ignore_errors=True)

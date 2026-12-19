@@ -9,6 +9,10 @@
 //                       is read from the SME entry instead, and the deal keeps only its year.
 //   feeds {limit}     → news sites without a known feed: look for one; busy sites with a
 //                       working feed join the daily run (_shared/news-sources.ts)
+//   history {limit}   → news sites' archives back to 2015 (history_sites): list a little more
+//                       of each site, one year at a time, then read the next articles, years
+//                       in turn (_shared/news-history.ts). A gone article (here or on the SME
+//                       list) is read from its Internet Archive copy, which is then cited.
 // The daily run reads every active feed in news_sources (FEEDS below if that can't be read).
 // Each article: read once (deal_radar_seen), facts pulled by AI and kept only if the
 // article really says them (cleanDeal), then written by deal_radar_ingest (SQL):
@@ -29,6 +33,9 @@ import { fetchTable } from "../_shared/sme-centre.ts";
 import {
   feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, smeDate, smeNews, smeSummary, type SmeNews,
 } from "../_shared/news-sources.ts";
+import {
+  archiveUrl, type Candidate, type Cursor, nextWp, parseWpPosts, sitemapCandidates, sitemapLocs, wantedMap, wpCandidates, wpPostsUrl,
+} from "../_shared/news-history.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { serveWithCors } from "../_shared/cors.ts";
@@ -125,6 +132,10 @@ serveWithCors(async (req) => {
   deadline = Date.now() + BUDGET_MS;
   try {
     if (body.action === "feeds") return json(await checkFeeds(admin, Math.min(limit, 30)));
+    if (body.action === "history") {
+      const h = await historyItems(admin, limit);
+      return json({ ...(await readAll(admin, h.items)), listed: h.listed });
+    }
     if (body.action === "sme") {
       const sme = await smeItems(admin, limit);
       return json({ ...(await readAll(admin, sme.items)), sme_rows: sme.rows, sources_updated: sme.sources });
@@ -137,8 +148,9 @@ serveWithCors(async (req) => {
   }
 });
 
-/** sme: the SME entry behind this article (read instead of the article if the article is gone). */
-type Item = FeedItem & { source: string; sme?: SmeNews };
+/** sme: the SME entry behind this article (read instead of the article if the article is gone).
+ *  year: an archive article's year (its Internet Archive copy is looked up near it). */
+type Item = FeedItem & { source: string; sme?: SmeNews; year?: number };
 type Feed = { url: string; source: string; africa: boolean };
 
 /** Active feeds from news_sources; the built-in list if the table can't be read or has none. */
@@ -198,7 +210,7 @@ async function backfillItems(admin: SupabaseClient, limit: number): Promise<Item
 
 async function readAll(admin: SupabaseClient, items: Item[]) {
   const started = Date.now();
-  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, fromSmeEntry = 0, aiDown = false;
+  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, fromSmeEntry = 0, fromArchive = 0, aiDown = false;
   const { tries } = await alreadySeen(admin, items.map((x) => x.link));
   for (const it of items) {
     if (deadline - Date.now() < 20_000) break;   // the rest are read next run
@@ -210,6 +222,15 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     // An SME-listed article that is gone (the site says no, or this was the last try):
     // read the SME entry instead. The deal then keeps only the entry's year.
     const lastTry = (tries.get(it.link) ?? 0) + 1 >= RETRY_TRIES || /^HTTP 4/.test(why);
+    // An old article that is gone: its Internet Archive copy, cited as the source.
+    let cite = it.link;
+    // History articles are picked once (history_next skips anything read), so they get it on the first miss.
+    if (text.length < 200 && ((lastTry && it.sme) || it.year)) {
+      const copy = archiveUrl(it.link, it.year ?? it.sme?.year ?? null);
+      const a = await get(copy, "text/html", 25_000);
+      const t = a.text ? htmlText(a.text) : "";
+      if (t.length >= 200) { text = t; cite = copy; fromArchive++; }
+    }
     const fromSme = text.length < 200 && !!it.sme && lastTry;
     if (fromSme) { text = smeSummary(it.sme!); fromSmeEntry++; }
     if (text.length < 200) {
@@ -247,6 +268,11 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     // SME-listed deals: the article's own date when it gives one, else the entry's year.
     let precision: "day" | "year" = "day";
     if (d && it.sme && (fromSme || !d.date) && smeDate(it.sme.year)) { d.date = smeDate(it.sme.year); precision = "year"; }
+    // An archive article with no date of its own: the year it was listed under.
+    if (d && !d.date && it.year) { d.date = `${it.year}-01-01`; precision = "year"; }
+    // A round isn't announced after the article that reports it (a date with no year,
+    // "15 September", was once read as the wrong year): the article's own date wins.
+    if (d && d.date && it.date && /^\d{4}-\d{2}-\d{2}$/.test(it.date) && d.date > it.date) { d.date = it.date; precision = "day"; }
     if (!d) {
       none++;
       await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: fromSme ? "read from the funding-news list entry" : null });
@@ -254,7 +280,7 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     }
     // The article's own site is the source people see, even when its text came from the list entry.
     const source = it.source;
-    const { data, error } = await admin.rpc("deal_radar_ingest", { _url: it.link, _source: source, _p: { ...d, date_precision: precision } });
+    const { data, error } = await admin.rpc("deal_radar_ingest", { _url: cite, _source: source, _p: { ...d, date_precision: precision } });
     if (error) {
       await logError("deal-radar", "ingest failed", { url: it.link, error: error.message });
       continue;   // not marked seen: tried again next run
@@ -263,9 +289,10 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     if (d.kind === "deal") deals++; else funds++;
     people += r.people ?? 0;
     await admin.from("deal_radar_seen").upsert({ url: it.link, source, outcome: d.kind, deal_id: r.deal_id ?? null, people: r.people ?? 0, tried_at: new Date().toISOString(),
-      detail: fromSme ? `article unreachable (${why || "no text"}): read from the funding-news list entry`.slice(0, 200) : null });
+      detail: fromSme ? `article unreachable (${why || "no text"}): read from the funding-news list entry`.slice(0, 200)
+        : cite !== it.link ? `article unreachable (${why || "no text"}): read from the Internet Archive copy` .slice(0, 200) : null });
   }
-  return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, from_sme_entry: fromSmeEntry, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
+  return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, from_sme_entry: fromSmeEntry, from_archive: fromArchive, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
 }
 
 // ── SME Support Centre funding-news list ─────────────────────────────────────
@@ -295,6 +322,103 @@ async function smeItems(admin: SupabaseClient, limit: number): Promise<{ items: 
     }
   }
   return { items, rows: rows.length, sources: Number(changed ?? 0) };
+}
+
+// ── History: news sites' archives back to 2015 ──────────────────────────────
+type HistorySite = { domain: string; africa: boolean; method: string | null; cursor: Cursor | null; found: number; listed_pages: number };
+const LIST_UNTIL_MS = 45_000;   // listing stops with this much of the run left; the rest is for reading
+
+/** A WordPress API page: the posts, and how many pages the year has (X-WP-TotalPages). */
+async function wpPage(url: string): Promise<{ posts: ReturnType<typeof parseWpPosts>; total: number | null; why: string }> {
+  const ms = Math.min(30_000, deadline - Date.now());
+  if (ms < 3_000) return { posts: null, total: null, why: OUT_OF_TIME };
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
+    const body = (await res.text()).slice(0, 3_000_000);
+    // Past the last page WordPress answers 400 rest_post_invalid_page_number: the year is done.
+    if (res.status === 400 && /invalid_page_number/.test(body)) return { posts: [], total: 0, why: "" };
+    if (!res.ok) return { posts: null, total: null, why: `HTTP ${res.status}` };
+    const total = Number(res.headers.get("x-wp-totalpages"));
+    return { posts: parseWpPosts(body), total: Number.isFinite(total) && total >= 0 && res.headers.has("x-wp-totalpages") ? total : null, why: "" };
+  } catch (e) {
+    return { posts: null, total: null, why: (e as Error)?.name === "TimeoutError" ? "no answer" : String((e as Error)?.message ?? e).slice(0, 120) };
+  }
+}
+
+/** First visit: the WordPress posts API if the site has one, else its sitemaps. */
+async function startSite(site: HistorySite): Promise<{ cursor: Cursor; error: string | null }> {
+  const probe = await wpPage(wpPostsUrl(site.domain, 2015, 1));
+  if (probe.posts) return { cursor: { method: "wp", year: 2015, page: 1 }, error: null };
+  for (const path of ["/sitemap_index.xml", "/sitemap.xml", "/wp-sitemap.xml", "/post-sitemap.xml"]) {
+    const { text } = await get(`https://${site.domain}${path}`, "application/xml, text/xml, */*", 20_000);
+    if (!text) continue;
+    const { index, locs } = sitemapLocs(text);
+    if (!locs.length) continue;
+    return { cursor: { method: "sitemap", maps: index ? locs.filter(wantedMap) : [`https://${site.domain}${path}`], i: 0 }, error: null };
+  }
+  return { cursor: { method: "none" }, error: `no posts API (${probe.why || "not a list"}) and no sitemap` };
+}
+
+/** One step of listing a site: one API page or one sitemap. */
+async function listStep(site: HistorySite): Promise<{ cursor: Cursor | null; found: Candidate[]; error: string | null }> {
+  const c = site.cursor!;
+  if (c.method === "wp") {
+    const r = await wpPage(wpPostsUrl(site.domain, c.year, c.page));
+    if (!r.posts) return { cursor: c, found: [], error: `posts API ${c.year} p${c.page}: ${r.why || "not a list"}` };
+    return { cursor: nextWp(c, r.posts.length >= 100, r.total), found: wpCandidates(r.posts, c.year, site.africa), error: null };
+  }
+  if (c.method === "sitemap") {
+    if (c.i >= c.maps.length) return { cursor: null, found: [], error: null };
+    const { text, why } = await get(c.maps[c.i], "application/xml, text/xml, */*", 25_000);
+    if (!text) return { cursor: { ...c, i: c.i + 1 }, found: [], error: `${c.maps[c.i]}: ${why}` };
+    const { index, locs } = sitemapLocs(text);
+    // A sitemap inside a sitemap: list its children after the current ones.
+    if (index) return { cursor: { method: "sitemap", maps: [...c.maps, ...locs.filter(wantedMap).filter((u) => !c.maps.includes(u))], i: c.i + 1 }, found: [], error: null };
+    const next: Cursor = { ...c, i: c.i + 1 };
+    return { cursor: next.i >= c.maps.length ? null : next, found: sitemapCandidates(locs, site.africa), error: null };
+  }
+  return { cursor: null, found: [], error: null };
+}
+
+/** List a little more of every unfinished site (in turn), then hand back the next articles to read. */
+async function historyItems(admin: SupabaseClient, limit: number): Promise<{ items: Item[]; listed: number }> {
+  const { data, error } = await admin.from("history_sites").select("domain, africa, method, cursor, found, listed_pages")
+    .eq("active", true).is("finished_at", null).order("last_run_at", { ascending: true, nullsFirst: true }).limit(50);
+  if (error) throw new Error(`history sites: ${error.message}`);
+  let listed = 0;
+  for (const site of (data ?? []) as HistorySite[]) {
+    if (deadline - Date.now() < LIST_UNTIL_MS) break;
+    let err: string | null = null, found = 0, pages = 0;
+    if (!site.cursor) {
+      const s = await startSite(site);
+      site.cursor = s.cursor; site.method = s.cursor.method; err = s.error;
+    }
+    // A few steps per site per run, so every site moves forward.
+    for (let step = 0; step < 3 && site.cursor && site.cursor.method !== "none" && deadline - Date.now() >= LIST_UNTIL_MS; step++) {
+      const r = await listStep(site);
+      pages++;
+      if (r.error) { err = r.error; if (r.cursor === site.cursor) break; }
+      if (r.found.length) {
+        const rows = r.found.map((x) => ({ ...x, domain: site.domain }));
+        const { data: added, error: e } = await admin.from("history_articles").upsert(rows, { onConflict: "url", ignoreDuplicates: true }).select("url");
+        if (e) { err = `saving: ${e.message}`; break; }
+        found += added?.length ?? 0;
+      }
+      site.cursor = r.cursor;
+    }
+    listed += found;
+    const finished = !site.cursor || site.cursor.method === "none";
+    await admin.from("history_sites").update({
+      method: site.method, cursor: site.cursor, found: site.found + found, listed_pages: site.listed_pages + pages,
+      last_run_at: new Date().toISOString(), last_error: err?.slice(0, 300) ?? null,
+      ...(finished ? { finished_at: new Date().toISOString() } : {}),
+    }).eq("domain", site.domain);
+  }
+  const { data: next, error: e2 } = await admin.rpc("history_next", { _limit: limit });
+  if (e2) throw new Error(`history next: ${e2.message}`);
+  const items = ((next ?? []) as { url: string; domain: string; year: number; title: string | null; published_on: string | null }[])
+    .map((r) => ({ title: r.title ?? "", link: r.url, date: r.published_on, source: r.domain, year: r.year }));
+  return { items, listed };
 }
 
 // ── Looking for news sites' feeds ────────────────────────────────────────────

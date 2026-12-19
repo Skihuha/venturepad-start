@@ -1,7 +1,9 @@
 // ── deck-doctor: Deck Doctor on Supabase ─────────────────────────────────────
 // Signed-in founders only. The browser reads the PDF (text per slide, thumbnails in
 // the founder's vault folder) and sends the slides here.
-//   review {title, file_name, stage, slides:[{n,text,words,portrait,thumb}], parent_id?}
+//   review {title, file_name, stage, slides:[{n,text,words,portrait,thumb,blocks?,pw?,ph?}], parent_id?,
+//           source_kind? ("pdf" | "pptx" | "gslides"), source_path? (the .pptx in the founder's vault folder)}
+//     The .pptx (or the PDF's text blocks) is kept with the review for Deck Rewrite.
 //     1. Format check (free): not a pitch deck → reasons, nothing charged.
 //     2. Each slide reviewed as an investor would (batches in parallel): its job, a
 //        verdict, pushbacks with "replace this → with this", line edits.
@@ -73,6 +75,7 @@ serveWithCors(async (req) => {
 });
 
 const STAGE_IDS: Stage[] = ["pre_seed", "seed", "series_a"];
+const round = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? Math.round(x * 10) / 10 : 0; };
 
 async function review(admin: SupabaseClient, uid: string, b: any) {
   const stage: Stage = STAGE_IDS.includes(b.stage) ? b.stage : "seed";
@@ -81,9 +84,18 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
   const slides = rawSlides.map((s, i) => {
     const text = unspace(String(s?.text ?? "").replace(/\s+/g, " ")).trim().slice(0, 4000);
     const thumb = typeof s?.thumb === "string" && s.thumb.startsWith(`${uid}/deck-reviews/`) ? s.thumb.slice(0, 300) : null;
-    return { n: i + 1, text, words: wordCount(text), portrait: !!s?.portrait, thumb };
+    // the PDF's text blocks (position, size, lines), measured in the browser, for the rewrite sheet
+    const blocks = (Array.isArray(s?.blocks) ? s.blocks : []).slice(0, 30).map((k: any) => ({
+      x: round(k?.x), y: round(k?.y), w: round(k?.w), h: round(k?.h), size: round(k?.size), bold: !!k?.bold,
+      lines: (Array.isArray(k?.lines) ? k.lines : []).slice(0, 20).map((l: unknown) => String(l ?? "").slice(0, 300)),
+    })).filter((k: { w: number; lines: string[] }) => k.w > 0 && k.lines.length);
+    return { n: i + 1, text, words: wordCount(text), portrait: !!s?.portrait, thumb, ...(blocks.length ? { blocks, pw: round(s?.pw), ph: round(s?.ph) } : {}) };
   });
-  const base = { user_id: uid, title, file_name: String(b.file_name ?? "").slice(0, 200) || null, stage, page_count: slides.length, slides };
+  const kind = ["pdf", "pptx", "gslides"].includes(b.source_kind) ? b.source_kind : "pdf";
+  const sourcePath = typeof b.source_path === "string" && b.source_path.startsWith(`${uid}/deck-reviews/`) && /\.pptx$/i.test(b.source_path) && !b.source_path.includes("..")
+    ? b.source_path.slice(0, 300) : kind === "gslides" && typeof b.source_path === "string" && /^gslides:[\w-]{10,100}$/.test(b.source_path) ? b.source_path : null;
+  const base = { user_id: uid, title, file_name: String(b.file_name ?? "").slice(0, 200) || null, stage, page_count: slides.length, slides,
+    source_kind: kind === "pptx" && !sourcePath ? "pdf" : kind, source_path: sourcePath };
 
   // 1. Format check — free, rate-limited.
   if (!(await allow(admin, { key: `hour:deck_check:${uid}`, limit: CHECKS_PER_HOUR, windowS: 3600 }, daily("deck_check", uid, CHECKS_PER_DAY)))) {

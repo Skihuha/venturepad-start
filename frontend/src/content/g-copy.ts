@@ -132,6 +132,9 @@ export const G_RESULTS = {
   deckFirstFinding: (slide: number | null, what: string) =>
     slide ? `Start with slide ${slide}. ${what}` : `Start here. ${what}`,
   deckNoGaps: "No critical gaps in this version. The improvements below are what's left.",
+  rewriteReady: (n: number, slides: number) => `I rewrote ${n} line${n === 1 ? "" : "s"} across ${slides} slide${slides === 1 ? "" : "s"}, each inside its own box. Your design hasn't moved. Accept the ones that sound like you.`,
+  rewriteNothing: "Your words already work where they are. I didn't change anything, and nothing was charged.",
+  rewriteSheet: "Here's every slide's new wording, measured to fit the boxes in your PDF. Paste it into your design.",
   simComplete: "You handled some questions well. Let's review the areas that need stronger supporting evidence.",
   simAllStrong: "You handled these questions well. Read the debrief anyway: the real meeting will push further.",
   simAllWeak: "Most answers need stronger supporting evidence. Let's go through them one at a time.",
@@ -154,6 +157,8 @@ export const G_LOADING_COPY = {
   generic: "Gee is getting things ready…",
   deckRead: "Gee is reading your slides…",
   deckReview: "Gee is reviewing your deck…",
+  deckRewrite: "Gee is rewriting your slides inside your own boxes…",
+  deckRewriteCheck: "Gee is drawing both versions to check nothing moved…",
   investors: "Scouting investors who back startups like yours…",
   feedback: "Gee is writing up your feedback…",
   results: "Gee is organising your results…",
