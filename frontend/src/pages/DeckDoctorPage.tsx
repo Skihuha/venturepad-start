@@ -1,12 +1,12 @@
 // ── Deck Doctor: slide-by-slide investor review ─────────────────────────────
-// Upload a PDF → format check → per slide: what an investor will push back on, and
+// Upload a PDF or PowerPoint → format check → per slide: what an investor will push back on, and
 // "replace this → with this" → the structure map → the 5 changes that matter most.
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { ShareWithAdvisor } from "@/components/advisor/ShareWithAdvisor";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
+import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, PenLine, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GCelebrate } from "@/components/g/GCelebrate";
 import { G_DECK_GROUPS, G_ERRORS, G_LOADING_COPY, G_RESULTS } from "@/content/g-copy";
 import {
-  deckDoctor, DeckError, jobLabel, readDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
+  deckDoctor, DeckError, jobLabel, readAnyDeck, type DeckResult, type DeckReviewRow, type ReadSlide, type SlideCard, type Stage,
 } from "@/lib/deck-doctor";
 
 const STAGES: Array<{ id: Stage; label: string; hint: string }> = [
@@ -40,7 +40,7 @@ const ISSUE: Record<string, string> = { unclear: "Unclear", unsupported: "No pro
 type View =
   | { kind: "start" }
   | { kind: "working"; step: "reading" | "reviewing"; done: number; total: number }
-  | { kind: "result"; result: DeckResult; slides: ReadSlide[]; title: string };
+  | { kind: "result"; result: DeckResult; slides: ReadSlide[]; title: string; source: "pdf" | "pptx" | "gslides" };
 
 export default function DeckDoctorPage() {
   const [params, setParams] = useSearchParams();
@@ -59,7 +59,7 @@ export default function DeckDoctorPage() {
     if (!lastFile) return;
     setVaultState("saving");
     try {
-      await uploadDoc(lastFile, { section: "overview", display_name: title.trim() || lastFile.name.replace(/\.pdf$/i, "") });
+      await uploadDoc(lastFile, { section: "overview", display_name: title.trim() || lastFile.name.replace(/\.(pdf|pptx)$/i, "") });
       setVaultState("saved");
       toast({ title: "Saved to your Founder Vault", description: "Add it to a data room to share it with investors." });
     } catch (e) {
@@ -78,21 +78,22 @@ export default function DeckDoctorPage() {
   useEffect(() => {
     if (!openId) return;
     deckDoctor.get(openId).then((row) => {
-      if (row?.result) setView({ kind: "result", result: { ...row.result, id: row.id, version: row.version, created_at: row.created_at }, slides: row.slides ?? [], title: row.title });
+      if (row?.result) setView({ kind: "result", result: { ...row.result, id: row.id, version: row.version, created_at: row.created_at }, slides: row.slides ?? [], title: row.title, source: row.source_kind ?? "pdf" });
     }).catch(() => toast({ title: "Couldn't open that review", variant: "destructive" }));
   }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function run(file: File) {
-    const name = (title.trim() || parent?.title || file.name.replace(/\.pdf$/i, "")).slice(0, 160);
+    const name = (title.trim() || parent?.title || file.name.replace(/\.(pdf|pptx)$/i, "")).slice(0, 160);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new DeckError("Sign in to review your deck.", "auth_required");
       setView({ kind: "working", step: "reading", done: 0, total: 0 });
-      const slides = await readDeck(file, user.id, (done, total) => setView({ kind: "working", step: "reading", done, total }));
+      const read = await readAnyDeck(file, user.id, (done, total) => setView({ kind: "working", step: "reading", done, total }));
+      const slides = read.slides;
       setView({ kind: "working", step: "reviewing", done: 0, total: slides.length });
-      const result = await deckDoctor.review({ title: name, file_name: file.name, stage, slides, parent_id: parent?.id ?? null });
+      const result = await deckDoctor.review({ title: name, file_name: file.name, stage, slides, parent_id: parent?.id ?? null, source_kind: read.source_kind, source_path: read.source_path });
       if (result.charged) toast({ title: "1 deck review used from your package" });
-      setView({ kind: "result", result, slides, title: name });
+      setView({ kind: "result", result, slides, title: name, source: read.source_path ? read.source_kind : "pdf" });
       setLastFile(file); setVaultState("idle");
       if (result.id) setParams({ id: result.id }, { replace: true });
       refresh();
@@ -162,11 +163,11 @@ export default function DeckDoctorPage() {
               </div>
             </div>
             <Input placeholder="Deck name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} />
-            <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" data-testid="deck-file"
+            <input ref={fileRef} type="file" accept="application/pdf,.pdf,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" className="hidden" data-testid="deck-file"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
-            <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()} data-testid="deck-upload"><FileUp className="h-4 w-4 mr-2" />Upload your deck (PDF)</Button>
+            <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()} data-testid="deck-upload"><FileUp className="h-4 w-4 mr-2" />Upload your deck (PowerPoint or PDF)</Button>
             <p className="text-xs text-muted-foreground text-center">
-              Checking the format is free. A full review uses 1 deck review from your package (Day Access, KES 100, includes 2) — given back if the review fails. PowerPoint / Keynote / Canva: export as PDF first.
+              Checking the format is free. A full review uses 1 deck review from your package (Day Access, KES 100, includes 2) — given back if the review fails. Upload the PowerPoint (.pptx) and Deck Doctor can also rewrite it for you in your own design. Keynote, Canva and Google Slides can all download a .pptx.
             </p>
           </Card>
 
@@ -198,12 +199,12 @@ export default function DeckDoctorPage() {
         </Card>
       )}
 
-      {view.kind === "result" && <ResultView result={view.result} slides={view.slides} title={view.title} onNewVersion={() => newVersion(history.find((h) => h.id === view.result.id) ?? null)} />}
+      {view.kind === "result" && <ResultView result={view.result} slides={view.slides} title={view.title} source={view.source} onNewVersion={() => newVersion(history.find((h) => h.id === view.result.id) ?? null)} />}
     </div>
   );
 }
 
-function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckResult; slides: ReadSlide[]; title: string; onNewVersion: () => void }) {
+function ResultView({ result: r, slides, title, source, onNewVersion }: { result: DeckResult; slides: ReadSlide[]; title: string; source: "pdf" | "pptx" | "gslides"; onNewVersion: () => void }) {
   const { toast } = useToast();
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   useEffect(() => { deckDoctor.thumbs(slides).then(setThumbs).catch(() => setThumbs({})); }, [slides]);
@@ -238,6 +239,8 @@ function ResultView({ result: r, slides, title, onNewVersion }: { result: DeckRe
       </Card>
 
       <DeckFindingsByPriority cards={cards} rows={r.map?.rows ?? []} />
+
+      {r.id && <RewriteOffer reviewId={r.id} source={source} hasBlocks={slides.some((s) => (s.blocks?.length ?? 0) > 0)} />}
 
       {r.id && <EmailReportButton kind="deck" id={r.id} />}
       {r.id && <ShareWithAdvisor kind="deck" reportId={r.id} />}
@@ -439,5 +442,25 @@ function CopyButton({ text, inline }: { text: string; inline?: boolean }) {
       onClick={() => { navigator.clipboard?.writeText(text).then(() => toast({ title: "Copied" })).catch(() => undefined); }}>
       <Copy className="h-3.5 w-3.5" />{!inline && <span className="ml-1">Copy</span>}
     </Button>
+  );
+}
+
+/** "Rewrite my deck": the founder's own file back with better words, design untouched. */
+function RewriteOffer({ reviewId, source, hasBlocks }: { reviewId: string; source: "pdf" | "pptx" | "gslides"; hasBlocks: boolean }) {
+  const editable = source === "pptx" || source === "gslides";
+  return (
+    <Card className="p-4 flex flex-wrap items-center gap-3 border-primary/40 bg-primary/5" data-testid="deck-rewrite-offer" data-gee="deck-rewrite-offer">
+      <div className="flex-1 min-w-[220px]">
+        <p className="font-black text-sm">{editable ? "Rewrite my deck, keep my design" : "Get the rewrite, slide by slide"}</p>
+        <p className="text-xs text-muted-foreground">
+          {editable
+            ? "Deck Doctor rewrites the words inside your own text boxes, using this review and your Vault facts. Same template, same layout, same pictures and charts. You accept each change, then download your file."
+            : "Every slide's new words, measured to fit your boxes, to paste into your design. For a ready-to-use file, upload the PowerPoint (.pptx) instead."}
+        </p>
+      </div>
+      {editable || hasBlocks
+        ? <Button asChild size="sm" className="h-10"><Link to={`/deck/rewrite?review=${reviewId}`} data-testid="deck-rewrite-start"><PenLine className="h-4 w-4 mr-1" />{editable ? "Rewrite my deck" : "Get the rewrite sheet"}</Link></Button>
+        : <p className="text-xs text-muted-foreground">Upload this deck again to get its rewrite sheet.</p>}
+    </Card>
   );
 }
