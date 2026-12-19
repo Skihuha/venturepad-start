@@ -1,246 +1,288 @@
-# Market Explorer — how investors, advisors and founders see the investor data
+# Market Explorer — critique and plan
 
-*Written 19 Dec 2026. Follows `INVESTOR_DATA_PRODUCT_PLAN.md`, which built the data (phases 0–5).
-This plan is about the screens: who opens them, what they are trying to get done, and what
-we show them so they would pay for it.*
+*19 Dec 2026. Follows `INVESTOR_DATA_PRODUCT_PLAN.md` (phases 0–5, built). The first version of
+this file was a list of screens. This version starts by taking it apart, and then plans only
+what survives.*
 
 ---
 
-## 1. The goal in one line
+## Part 1 — The critique
 
-An angel, VC, DFI, impact fund, accelerator, corporate or family office deciding where to
-put money in Africa opens VenturePrep **before** Crunchbase, because the answers here are
-African, sourced line by line, and say who actually led.
+### 1.1 What we are saying vs what we think we are saying
 
-## 2. Who opens it and what they need to get done
+**What we think we are saying:** "Build the whole explorer first, so we know what we have,
+then decide what to charge."
 
-| Who | What they are trying to do | The questions they bring | What we have for it today |
-|-----|---------------------------|--------------------------|---------------------------|
-| **VC partner / analyst** | Build a pipeline, pick co-investors, price a round | Which sectors and countries are getting funded now? Who leads Seed / Series A in Kenya fintech? Who follows whom? What is a normal Series A here? Which of last year's seed companies raised again? | Deals list, Patterns (lead → follower, who leads, round sizes, seed → A), investor profiles with co-investors |
-| **Angel / angel network** | Find deals to join, find a lead to follow, check a founder's story | Who are the active leads I could follow into a round? Has this company really raised what it says? Who else invested, so I can call them? | Company profile with every round and source, investor profile |
-| **DFI / impact fund** | Find where capital is missing, report on the market, find local partners | Where is money not going (country, sector, stage, women-led)? Local vs foreign leads? Which local funds are active and can co-invest? Debt and grant share? | Patterns (local/foreign, instruments, demand vs supply), investor types |
-| **Accelerator / programme** | Show their alumni raise; find follow-on investors for a cohort | Who funds companies after programmes like mine? Which of my alumni raised, from whom? | Company rounds, "who follows it" on investor profiles |
-| **Corporate / family office** | Understand a market before entering; find funds to back (LP) | Which funds are active and growing? New funds raised? Who is slowing down? | Pace (active / slowing), new funds, fund vehicles |
-| **Advisor** | Help founders target the right investors | Who invests in my client's sector and stage right now? Who replies? | Investor Match, investor graph |
-| **Founder** | Target investors, benchmark the raise | Who funds companies like mine now? What size is normal at my stage? How long between Seed and A? | Investor Match, Raising like you, Patterns |
+**What it actually says:** "Keep building, so the question 'will anyone pay for this, and is
+it good enough to pay for?' can wait."
 
-The common jobs across all of them, in the order they come up:
+We don't need screens to know what we have. One query tells us (production, 19 Dec 2026):
 
-1. **See the market** — what is being funded now, where, at what size (and how that is changing).
-2. **Find who** — the investors active in my slice, the leads, the co-investors.
-3. **Check one deal or one company** — its full round history, every source, who to call.
-4. **Keep watch** — tell me when a fund I follow does a deal or my slice moves.
-5. **Take it with me** — export, a PDF for an IC memo, the API.
+| 2025 | Rounds | Dollars | Definition |
+|------|--------|---------|------------|
+| **VenturePrep** | **117** | **$1.09B** | everything published (scope not yet split) |
+| [Disrupt Africa](https://disruptafrica.com/wp-content/uploads/2026/02/The-African-Tech-Startups-Funding-Report-2025.pdf) | 178 startups | $1.64B | tech startups; a floor, not a full count |
+| [Africa: The Big Deal](https://guardian.ng/?p=2760592) | Q1 alone: 163 deals | ~$3.2B | startups, $100K+ deals, incl. debt and grants |
+| [Briter](https://techcabal.com/2026/01/26/local-investors-tech-investment/) | 635 disclosed (+365 undisclosed) | $3.8B | disclosed deals plus estimated undisclosed |
+| [Partech](https://partechpartners.com/news/2025-partech-africa-tech-vc-report-african-tech-funding-rebounds-to-us41b-driven-by-record-debt-activity-and-disciplined-equity-growth) | 462 equity + 107 debt | $4.1B | tech, equity + debt |
 
-## 3. What others offer (Dec 2026)
+So:
 
-| Product | What you get | Price |
-|---------|--------------|-------|
-| [Crunchbase Pro](https://about.crunchbase.com/pricing) | Global, 4M+ companies; AI search; investor insights and "likely investors"; lists and alerts; exports | $49–99 a month; Business from $199 |
-| [Briter Intelligence](https://www.briter.co/products/briter-intelligence) | ~9,000 organisations in Africa; dashboards and filters; deal tracker; downloads, CRM links; Premium has seats, API, data extraction | Mostly free to read; Premium by quote |
-| [Africa: The Big Deal](https://thebigdeal.gumroad.com/l/etbeaf) | One Excel file a month: $100K+ deals since 2019 (2,800+), sector, amount, investors, press link | About $215–239 a year (single user); enterprise licence $1,500 |
-| Dealroom, PitchBook | Deep global data, Africa thin; enterprise sales | Thousands of dollars a year |
-
-Where we can win, because nobody else in that table does all of it:
-
-- **Who led, in the article's own words.** Others list investors as a flat list; we store lead /
-  co-lead / participant / follow-on, with the sentence behind it.
-- **A source on every fact**, disagreements shown, a public correction log, funds confirming
-  their own rounds.
-- **Relationships, not rows**: who follows whom, syndicates, seed → A by investor.
-- **The demand side**: founders raising right now (anonymous counts) next to who is investing.
-  Nobody else has it.
-- **Paid locally**: KES, M-Pesa and card, invoices.
-- **One place from reading to acting**: profile → deal team with sources → claimed-fund deal flow.
-
-## 4. What must be true before anyone pays (Phase A0, do first)
-
-A production check on 19 Dec found the following.
-
-- **Scope.** The largest "rounds" of the last 12 months are not startup rounds:
+- **By deal count, we hold roughly one round in five** of what the trackers count for 2025.
+- **By dollars, we hold roughly a third.**
+- For 2015–2021 we hold 2–20 rounds a year, against Disrupt Africa's 125–564 startups.
+- What we do hold includes rows that are not startup rounds:
   - a $3.6B acquisition;
   - an IPO;
   - Dangote's refinery (twice);
-  - a UK bank (Monzo);
-  - a trading company.
+  - Monzo, a UK bank;
+  - a duplicated $250M Moove round.
 
-  This makes the 12-month total read $11.9B, which no informed reader would believe.
+**What we have is a strong engine (sources, roles, relationships) running on a fifth of the
+market.**
 
-  The fix:
-  - every deal gets a **scope**: `startup` (African tech / startup round), `exit`
-    (acquisition, IPO), `other` (corporate, project finance, non-African company).
-  - Totals, patterns and alerts count `startup` only. Exits get their own list.
-  - The extractor and `deal_radar_ingest` set the scope; old rows are classified once, and
-    rows that can't be classified go to the review queue.
-- **Duplicates.** Moove has two $250M rows a month apart. A same-company, same-amount check
-  within 90 days goes to the review queue.
-- **Country.** 85 published deals have no country. They are filled from the company's other
-  rows or the article, and the rest go to review.
-- **Coverage before 2022 is thin.** We have 2 to 20 rounds a year for 2015–2021 (the history
-  reader is still working through archives). Every chart before 2022 says "coverage
-  building", and the Data quality page shows the count against Disrupt Africa's.
-- **A totals check.** Our yearly count and dollar total for startups sit next to a published
-  benchmark in Admin › Data quality. We don't sell a year that is more than 30% off without
-  saying so on screen.
+### 1.2 Where the reasoning breaks
 
-## 5. The screens
+**1. The plan was written from imagined users.**
+- It lists seven personas and five jobs, and not one of them came from a conversation.
+- Usage says otherwise:
+  - Market was opened 11 times, by 6 people, in the last 60 days;
+  - we have 5 investor accounts and 3 advisor accounts;
+  - the paywall was seen 14 times;
+  - nobody has asked to buy data.
+- The personas table is a guess dressed as research.
 
-`/market-intelligence` becomes **Market**, with five tabs in the order of the jobs above.
-The tabs are the same on phones and computers. Phones get cards and computers get tables;
-lists are paged 20 at a time.
+**2. Every advantage we claimed needs coverage we don't have.**
+- "Who led, in the article's own words" and "who follows whom" are only better than a flat list
+  if the list is nearly complete.
+- A VC's first move in any data product is to look up **their own fund and portfolio**. With
+  one round in five, most funds find their profile missing most of their deals within 30
+  seconds, and they never come back.
+- The same applies to "who is leading now", "pace: slowing" and "co-investors": computed on 20%
+  of the deals, these aren't just incomplete, they are **wrong**. A fund that did 8 deals shows
+  as "slowing" because we saw 2 of them.
 
-### 5.1 Overview (replaces "Market Signals")
-- **The headline numbers for the last 12 months:**
-  - startup rounds;
-  - dollars disclosed;
-  - median Seed and Series A;
-  - active investors;
-  - new funds.
+**3. We would be selling less than a $215 spreadsheet.**
+- The Big Deal sells an Excel file with 2,800+ deals since 2019 for about $215–239 a year
+  ([listing](https://thebigdeal.gumroad.com/l/bQSRD/africabigdeal)).
+- Briter is mostly free to read, with Premium by quote
+  ([pricing](https://www.briter.co/pricing)).
+- We have about 770 published rounds since 2019, 332 of them in 2026, and some of those are out of scope.
+- A live explorer on fewer rows than a cheap spreadsheet loses on the first comparison, however
+  good the screens are.
 
-  Each number shows its n and the change against the 12 months before.
-- **This month**: a link to the latest published report (monthly or quarterly).
-- **Where the money went**: the country map plus the sector × stage heatmap (existing
-  components, startup scope only). Tapping a cell opens Deals already filtered.
-- **Who is leading now**: the top 10 leads of the last 12 months, with a pace badge.
-- **What changed**:
-  - momentum (new names, investors slowing down);
-  - new funds raised;
-  - all of these come from `market_patterns`.
-- **For you** (needs a sign-in):
-  - founders see "raising like you";
-  - investors see their claimed fund's slice;
-  - anyone sees their saved searches and follows.
+**4. "Investors" is not one customer.**
 
-### 5.2 Deals (the explorer)
-- **Filters**:
-  - country (or region);
-  - sector;
-  - stage;
-  - instrument;
-  - amount range;
-  - date range;
-  - investor (any role / led);
-  - local or foreign lead;
-  - women-led, when known.
+| Who | Pays for data? | What they actually buy |
+|-----|----------------|------------------------|
+| Angels, angel networks | Rarely | Deal flow, not data |
+| African VCs | A little. They already use Briter (free) and Big Deal (cheap) | A faster answer to "who co-invests / who leads X" |
+| DFIs, impact funds, LPs, foundations | Yes, they have budgets for market studies | Sourced numbers for reports and investment committee papers, gap analysis, custom cuts |
+| Consultancies, corporates entering Africa | Yes | Market sizing, lists, custom research |
+| Accelerators | Some, from donor money | Proof their alumni raised; follow-on investors |
+| Founders | Our 50 users | Investor Match, which we already have |
 
-  Filters sit in one row on computers and in a sheet on phones. They are kept in the URL, so
-  a filtered view can be shared.
-- **Each row shows**:
-  - the company;
-  - stage and instrument;
-  - the amount as written plus USD;
-  - the date;
-  - the lead(s) first, then the others;
-  - the number of sources, with "confirmed by the fund" where it applies.
+The plan built one explorer for all of them. The buyers with budgets (DFIs, LPs,
+consultancies) want **trusted totals and exports for reports**, not a co-investor finder.
 
-  Tapping a row opens the round: every source with its sentence, plus disagreements.
-- **The summary above the list** changes with the filters: count, total, median, the top
-  leads in this slice.
-- **Save this search**, which becomes an alert (uses `data_alerts`).
-- **Export CSV**, under the plan's monthly limit (`data_export_deals`).
-- **Exits**: a separate toggle that shows acquisitions and IPOs.
+**5. Five tabs and about 25 features is the "bulky without things to do" product you said you
+don't want.**
+- Overview, Deals, Investors, Patterns, My market, compare, lists, two kinds of PDF,
+  role landings...
+- None of it was ranked by evidence that someone wants it.
 
-### 5.3 Investors (the directory, rebuilt)
-- **Filters**:
-  - type (VC, angel network, DFI, accelerator, family office, corporate, foundation,
-    venture debt);
-  - HQ (Africa or outside);
-  - active in this country, sector or stage in the last 1, 2, 3 or 5 years;
-  - leads rounds (yes or no);
-  - cheque size.
-- **Sorting**: rounds in the last 12 months, rounds led, follow-on rate, newest fund.
-- **Each card shows**:
-  - name and type;
-  - pace;
-  - rounds in the last 12 months (led / joined);
-  - its top sectors and countries;
-  - the last deal and its date.
-- **Co-investor finder**: "who invests alongside ___". Pick one or two investors and see the
-  funds that appear in the same rounds, with counts and the rounds themselves (from
-  `investor_relationships`).
-- **Compare**: up to 3 investors side by side (pace, sizes, sectors, follow-on rate).
+**6. The benchmark plan compared numbers that don't measure the same thing.**
+- Disrupt Africa counts *startups* and calls it a floor.
+- Big Deal counts $100K+ *deals*, including debt and exits.
+- Partech counts *tech* equity + debt.
+- Briter adds *estimated undisclosed* deals.
 
-### 5.4 Patterns and reports
-- **The existing Patterns tab**, ordered by question instead of by table:
-  - "Who leads, who follows";
-  - "Where money goes";
-  - "How companies progress";
-  - "Who is raising".
-- **Reports**: the monthly and quarterly reports, each with a PDF download (plan holders).
-- **The funding news list** (today's "Market Reports") moves here as "News" and keeps its
-  links to the articles' own sites.
+Showing their numbers next to ours only means something if we compute **our number under each
+one's definition**.
 
-### 5.5 My market (needs a sign-in)
-- **Follows**: investors and companies, with what's new since your last visit.
-- **Saved searches** and alerts (2 free, more with a plan).
-- **Lists**: the user's own named lists of companies or investors. They can be exported and
-  sent to the Investor tracker (founders) or the deal-flow pipeline (investors).
-- **The plan panel**: seats, exports used, API keys, invoices.
+**7. Exits.**
+- You decided exits count in the market, clearly labelled, with a switch to leave them out.
+- That fixes acquisitions and IPOs, but it doesn't fix the refinery or the UK bank. Those are
+  **out of scope**, not exits.
+- So three classes are needed: startup round, exit, and out of scope (hidden from everything).
 
-### 5.6 Profiles (upgrade what exists)
-- **Investor profile**. It already has the analytics. Add:
-  - **"Check a deal with them"**: the deal team with sources (`investor_team`), plus the funds
-    it has co-invested with most — the people to call when confirming a deal;
-  - **"What worked"**: its companies that raised again, and how fast;
-  - **a sourced fact sheet as a PDF** for an IC memo (every number with its source link).
-- **Company profile**. Add:
-  - **"Due-diligence pack"**: rounds, investors by role, step-ups, every source, every
-    correction, and the claimed-fund confirmations, as a PDF with links;
-  - **"Who to ask"**: the lead of the last round, and the people from that fund's deal team.
+### 1.3 What we are avoiding, and what it costs
 
-### 5.7 By role: what each person sees first
+| Avoiding | Cost of another month of it |
+|----------|-----------------------------|
+| **Talking to the people who would pay** | Another month of building against guesses. Everything since phase 0 was built without one buyer conversation. |
+| **Closing the coverage gap** | Every screen we add shows wrong numbers more widely. The first investors who look up their own fund are lost, and they talk to each other. |
+| **Putting a public number out** | No credibility and no distribution. Big Deal and Briter built their names by publishing numbers people quote. Ours are quoted by no one. |
+| **Deciding who the buyer is** | Pricing "at the end" turns into pricing for nobody. |
 
-| Role | Opens on | Emphasis |
-|------|----------|----------|
-| Investor (any type) | Overview with their claimed fund's slice | Deals, co-investor finder, due-diligence pack |
-| Advisor | Investors | Who funds a client's sector and stage |
-| Founder | Overview "for you" ("raising like you") | Investor Match stays the action |
-| Admin | Overview plus the Data quality link | |
+### 1.4 What people already there do differently
 
-The investor dashboard (`/investor/dashboard`) gets a "Your market this week" card that links
-into Market with the fund's sectors already filtered.
+- **Africa: The Big Deal** started as a free monthly newsletter with the numbers. Trust came
+  first, then a cheap dataset, then enterprise licences.
+- **Briter** keeps reading free and makes money from premium seats, the API and **custom
+  research for DFIs and corporates**.
+- **Crunchbase** won on coverage first and features second. Its paid hooks are search, lists,
+  alerts and export, the boring workflow ([pricing](https://about.crunchbase.com/pricing)).
 
-## 6. Free vs paid (needs your decision, §10.2 of the data plan)
+None of them launched with a five-tab explorer on partial data.
 
-Proposal:
+### 1.5 What we know, what we think, what we must find out
 
-| Free (signed in) | Market Pro / Team / Data licence |
-|------------------|----------------------------------|
-| Overview headline numbers and the map | Full Deals explorer beyond the latest 20, all years |
-| Latest 20 deals; every profile's last 3 rounds | Full round history and sources on every profile |
-| Patterns headlines | Pattern detail (by country × sector), comparisons |
-| 2 alerts, follows | More alerts, saved searches, lists |
-| | CSV export, PDF fact sheets and due-diligence packs |
-| | Co-investor finder and Compare |
-| | Team seats (Team); API (Data licence) |
+| Claim | Status | How we find out | By when |
+|-------|--------|-----------------|---------|
+| Our 2025–2026 coverage is ~20% of deals | **Known** (query + benchmarks) | — | done |
+| Roles, sources and relationships are rarer than a flat investor list | Known (Big Deal/Briter list investors flat) | — | done |
+| Investors will look up their own fund first | Strong belief | Watch the first 10 sessions; ask in interviews | Interview week |
+| DFIs / consultancies will pay for sourced exports and custom cuts | Belief | 10 conversations, 3 paid custom answers (concierge) | 4 weeks |
+| VCs want "who co-invests with X / who leads X" | Belief | Same interviews; usage of the co-investor page | 4 weeks |
+| We can reach 80%+ of 2025–2026 rounds | **Unknown** — the key risk | Recall test (§2.1) each week | Weekly |
+| Funds will add their own rounds (give-to-get) | Unknown | Claimed funds that use "Add a round" | 8 weeks |
+| Founders want investor-side market data | Doubtful; they want Investor Match | Keep Investor Match as their door | — |
 
-Signed-out visitors see the Overview's headline numbers and one example profile, so the page
-sells itself (the same pattern as `/r/<token>` and the tool previews).
+---
 
-## 7. Build order
+## Part 2 — The plan that survives the critique
 
-| Phase | What | Done when |
-|-------|------|-----------|
-| **A0 Data you can sell** | Scope column and classifier, exits split out, duplicate check, missing countries, "coverage building" before 2022, benchmark check | 12-month totals pass the benchmark check; no non-startup rows in the totals |
-| **A Explorer core** | Market tabs restructured; Overview; Deals explorer with URL filters, summary, round sheet, save search, export; startup scope everywhere | A filtered view can be shared and exported; phones show cards, nothing scrolls sideways |
-| **B Investors** | Directory rebuilt with filters and sorting, co-investor finder, compare, investor cards with pace | "Who invests alongside X" answers from `investor_relationships` with the rounds listed |
-| **C Check a deal** | "Who to ask", due-diligence pack PDF, investor fact-sheet PDF, "What worked" | A PDF has a source link for every number |
-| **D My market** | Follows feed, saved searches, lists to tracker / pipeline, role landing, investor dashboard card | Each role opens on its own view |
-| **E Sell it** | Free / paid lines applied, signed-out preview, plan prices on sale, Market plans on the landing page and `/tools` | A plan can be bought end to end with M-Pesa and card |
+### 2.0 The rule
 
-Each phase gets its own PR with tests:
+**Coverage before screens; one buyer before ten personas; three things that work before five
+tabs.**
 
-- `supabase/tests/` for anything the server writes or gates;
-- vitest for formatting and filters;
-- the smoke test for the routes.
+### 2.1 Step 1 — Data you can stand behind (starts now)
 
-## 8. Decisions needed from you
+1. **Scope on every deal.**
+   - The classes are `startup` (an African tech/startup round), `exit` (acquisition, IPO,
+     secondary sale) and `out_of_scope` (corporate or project finance, a non-African company,
+     public markets).
+   - The extractor sets the scope on new rows; old rows are classified once.
+   - Unsure rows go to the review queue.
+   - `out_of_scope` rows are hidden everywhere.
+2. **Exits are counted in the market, labelled, with a switch.**
+   - Every total says "including N exits ($X)".
+   - One switch, "Leave out exits", applies across Market, and it is part of the URL.
+3. **Duplicates**: the same company with a similar amount within 90 days goes to review.
+4. **Missing countries**: filled from the company's other rows; the rest go to review.
+5. **Recall test, the number that runs this plan.**
+   - Each week, take 50 rounds named publicly by the trackers (their monthly posts and reports
+     name deals) and check how many we have, with the right lead and amount.
+   - Show recall in Admin › Data quality. The target is **80% for 2025–2026** before anything
+     is sold.
+   - Every miss goes into a queue the history reader and the source list work from.
+6. **Coverage push, ordered by what the recall test misses.**
+   - Add the news sites the misses came from.
+   - Read fund websites (already started).
+   - Lean on claimed funds to add their rounds.
+7. **Benchmarks: all of them, compared fairly.**
+   - Add Big Deal, Briter, Partech and AVCA next to Disrupt Africa in `coverage_benchmarks`.
+     For each: year, count, dollars, the **definition** and the link.
+   - Show our own number **computed under each definition** (startups that raised; $100K+
+     deals incl. exits; tech equity + debt) next to theirs. Show this in Admin first, and in
+     public once recall is ≥ 80%.
 
-1. **Where the free line sits** (§6). The proposal above is a starting point.
-2. **Prices for Market Pro, Team and Data licence** (Admin › Price list). For reference, The
-   Big Deal is about $215–239 a year for one person, Crunchbase Pro $588 a year and up.
-3. **Whether exits (acquisitions, IPOs) count** as part of "the market" in headlines, or only
-   in their own list. The proposal: their own list.
-4. **Which benchmark** we check yearly totals against (Disrupt Africa counts are already in
-   `coverage_benchmarks`; a dollar benchmark such as The Big Deal or Briter's annual report
-   would need its published figure entered by hand).
+### 2.2 Step 2 — Ten conversations (runs alongside step 1, same weeks)
+
+- **Who:** 3 African VCs, 2 angel networks, 2 DFIs / impact funds, 2 accelerators, and 1
+  consultancy or corporate. Start with the 5 investor accounts we have and the funds that
+  claimed their profiles.
+- **Script:** what decision did you make last month that needed market data? Where did you
+  get it? What was wrong with it? What did it cost you (money, time)? What would you have paid
+  for the answer?
+- **Concierge test:**
+  - Each person names one real question ("who led Kenyan agritech seed in 2025?").
+  - We answer it within 48 hours from our data, with sources, as a CSV or PDF.
+  - We ask whether they would pay for the next one.
+- **Output:** a table of their questions, ranked by how often they come up and whether money
+  is attached. **That table, not this file, decides what gets built in step 3.**
+
+### 2.3 Step 3 — The product, at its smallest
+
+Unless the interviews say otherwise, the smallest product that does a full job has three parts.
+
+1. **Deals explorer** (one screen, at `/market-intelligence`, Deals first):
+   - **Filters**:
+     - country or region;
+     - sector;
+     - stage;
+     - instrument;
+     - amount range;
+     - date range;
+     - investor (any role or led);
+     - the exits switch.
+   - Filters are kept in the URL, so a view can be shared.
+   - **A summary that follows the filters**: count, total, median, the top 5 leads in this
+     slice. Every number shows its n, and "coverage building" appears where recall is under
+     80%.
+   - **Each row**: company, stage, amount as written plus USD, date, leads first, the number of
+     sources. Tapping a row opens every source with its sentence.
+   - **Save this search**, which becomes a weekly email (the existing `data_alerts`).
+   - **Export CSV** (the existing `data_export_deals`).
+   - Phones get cards and computers a table; pages of 20.
+   - This is the Big Deal spreadsheet, but live, filtered, sourced and with roles.
+2. **Investor page as the "check it" page**:
+   - It already has pace, sizes, follow-on rate and co-investors.
+   - Add **"Co-invests most with"**, with the shared rounds listed (from
+     `investor_relationships`). That answers "who do I call to confirm this deal" and "who can
+     I syndicate with".
+   - Add **a "Last updated" line and "Missing a round? Tell us"**, which turns each visit into
+     a coverage report (the existing `report_data_error`).
+3. **The weekly email is the product for most people.**
+   - Investors live in email.
+   - A saved search sends "N new rounds in your slice this week", with leads and sources.
+   - This already exists in `market-alerts`; it only needs to be fed by saved searches from
+     the explorer.
+
+What stays as it is: Patterns and reports (they exist) and company pages (they exist).
+
+What waits until a conversation asks for it, so it is **not built now**:
+- an Overview redesign;
+- compare;
+- lists;
+- PDF fact sheets and due-diligence packs;
+- role landing pages;
+- a "My market" tab.
+
+### 2.4 Step 4 — Be quoted (once recall ≥ 80%)
+
+- **A public monthly number:**
+  - a page and a post: "Startup funding in Africa, November 2026: N rounds, $X, top leads";
+  - every round links to its source;
+  - the definition is stated and the trackers' numbers sit beside ours.
+- It is free, shareable, and it is how the Big Deal and Briter built trust.
+- Monthly reports already exist (`admin_publish_report`). This makes them public with a link
+  into the explorer.
+- It ships with a **signed-out preview**: the monthly numbers and one filtered view.
+
+### 2.5 Step 5 — Price (last, as decided)
+
+- By then we will know who the buyer is from steps 2–3. Usage will show which actions (export,
+  saved searches, API) people come back for.
+- The plans in Admin › Price list stay off sale until then.
+
+### 2.6 How we know it is working
+
+| Measure | Target before selling |
+|---------|----------------------|
+| Recall, 2025–2026 (weekly test) | ≥ 80% of named rounds, right lead and amount |
+| Out-of-scope rows in totals | 0 |
+| Conversations held / paid concierge answers | 10 / 3 |
+| People who save a search or export in a week | 15 |
+| People who come back in a second week | 50% of the above |
+| Funds adding or confirming rounds | 10 |
+
+## Part 3 — Decisions already made (19 Dec)
+
+- **Prices come last**, after the product is built and used.
+- **Exits are part of the market**, always labelled, with a switch to leave them out.
+- **Benchmarks:**
+  - Disrupt Africa, and the others too: Big Deal, Briter, Partech, AVCA;
+  - each shown with its definition;
+  - our number is computed under each definition.
+
+## Sources
+
+- [Partech 2025 Africa Tech VC report](https://partechpartners.com/news/2025-partech-africa-tech-vc-report-african-tech-funding-rebounds-to-us41b-driven-by-record-debt-activity-and-disciplined-equity-growth)
+- [Briter Africa Investment Report 2025](https://www.briter.co/insights/reports/africa-investment-report-2025) and the [TechCabal summary](https://techcabal.com/2026/01/26/local-investors-tech-investment/)
+- [Disrupt Africa, African Tech Startups Funding Report 2025](https://engineeringnews.co.za/article/funding-for-tech-startups-in-africa-up-46-in-2025-after-two-years-of-declines-2026-02-03)
+- [Africa: The Big Deal 2025 total](https://guardian.ng/?p=2760592), [Q1 2025](https://www.ntu.edu.sg/cas/news-events/news/detail/start-up-funding-in-africa-surges-yoy-in-h1-2025), [dataset listing](https://thebigdeal.gumroad.com/l/bQSRD/africabigdeal)
+- [Briter pricing](https://www.briter.co/pricing), [Briter Intelligence](https://www.briter.co/products/briter-intelligence)
+- [Crunchbase pricing](https://about.crunchbase.com/pricing)
