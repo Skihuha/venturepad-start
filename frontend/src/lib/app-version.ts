@@ -22,10 +22,39 @@ async function check(mine: string) {
   } catch { /* offline: try later */ }
 }
 
+const RELOADED_KEY = "vp:chunk-reload";
+
+/** Where a fresh load should go to land on `path` (fresh loads only work on "/"; lib/auth-redirect.ts). */
+export function freshLoadUrl(path: string): string {
+  return path.startsWith("/?") || path === "/" ? path : `/?to=${encodeURIComponent(path)}`;
+}
+
+/** True when a reload for a missing file is allowed now: at most one every 30 s, so a real outage can't loop. */
+export function mayReloadForChunk(now: number, last: number | null): boolean {
+  return last === null || !Number.isFinite(last) || now - last > 30_000;
+}
+
+/**
+ * A release deletes the old build's files. A tab opened before it, moving to a page it
+ * hasn't loaded yet, asks for a file that is gone ("Failed to fetch dynamically imported
+ * module"). Vite reports that as `vite:preloadError`: load the page again from the new release.
+ */
+function reloadOnMissingChunk() {
+  window.addEventListener("vite:preloadError", () => {
+    let last: number | null = null;
+    try { last = Number(sessionStorage.getItem(RELOADED_KEY)) || null; } catch { /* storage off */ }
+    const now = Date.now();
+    if (!mayReloadForChunk(now, last)) return;   // already tried: let the page show its error
+    try { sessionStorage.setItem(RELOADED_KEY, String(now)); } catch { /* storage off */ }
+    window.location.assign(freshLoadUrl(location.pathname + location.search + location.hash));
+  });
+}
+
 /** Start watching (production builds only). */
 export function watchForNewVersion() {
   const mine = currentEntry();
   if (!mine || import.meta.env.DEV) return;
+  reloadOnMissingChunk();
   const run = () => { if (!stale) void check(mine); };
   setInterval(run, CHECK_EVERY_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") run(); });
@@ -34,6 +63,5 @@ export function watchForNewVersion() {
 /** Called on every route change: reload into the new release if there is one. */
 export function reloadIfStale(to: string) {
   if (!stale) return;
-  // Fresh loads only work on "/" on this host, so go through "/?to=" (lib/auth-redirect.ts).
-  window.location.assign(to.startsWith("/?") || to === "/" ? to : `/?to=${encodeURIComponent(to)}`);
+  window.location.assign(freshLoadUrl(to));
 }
