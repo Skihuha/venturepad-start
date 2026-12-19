@@ -12,11 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "sonner";
-import { DealRow, type MarketIntelDeal } from "@/components/market-intel/DealRow";
 import { MarketSignalsHeatmap } from "@/components/market-intel/MarketSignalsHeatmap";
 import { MarketInsightsBreakdown } from "@/components/market-intel/MarketInsightsBreakdown";
-import { MarketIntelFilters, useMarketIntelFilterParams } from "@/components/market-intel/MarketIntelFilters";
-import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
+import { DealsExplorer } from "@/components/market-intel/DealsExplorer";
 import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
 import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
 import { MarketPatterns } from "@/components/market-intel/MarketPatterns";
@@ -24,17 +22,17 @@ import { MonthlyReports } from "@/components/market-intel/MonthlyReports";
 import { DataPlanPanel } from "@/components/market-intel/DataPlanPanel";
 import { useAuthStore } from "@/stores/auth-store";
 
-// ── Market Intelligence: market data in three tabs, Market Signals first (one
-// view each for founders, advisors and investors), then Market Reports, then
-// Recent Deals. "Similar companies" moved to the Funding page as "Raising like
+// ── Market Intelligence: Deals first (the explorer: every round with its sources,
+// DealsExplorer.tsx), then Market Signals (one view each for founders, advisors and
+// investors), Patterns and Market Reports. "Similar companies" moved to the Funding page as "Raising like
 // you" (OpportunitiesPage.tsx); old ?tab=companies links are sent there.
 // Time-bound application content (grants, accelerators, open investor calls)
 // also lives on the Opportunities page. ─────────────────────────────────────
 const VIEWS = [
+  { value: "deals", label: "Deals", icon: TrendingUp },
   { value: "signals", label: "Market Signals", icon: BarChart3 },
   { value: "patterns", label: "Patterns", icon: Network },
   { value: "reports", label: "Market Reports", icon: Newspaper },
-  { value: "deals", label: "Recent Deals", icon: TrendingUp },
 ];
 
 // ── Market Reports (funding news articles) ────────────────────────────────────
@@ -93,33 +91,11 @@ function MarketReportCard({ article }: { article: FundingArticle }) {
 // ── Main component ───────────────────────────────────────────────────────────
 export default function MarketIntelligencePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeView = searchParams.get("tab") || "signals";
-  const setActiveView = (view: string) => setSearchParams(view === "signals" ? {} : { tab: view });
+  const activeView = searchParams.get("tab") || "deals";
+  const setActiveView = (view: string) => setSearchParams(view === "deals" ? {} : { tab: view });
   const user = useAuthStore((s) => s.user);
   const isFounder = (user?.role ?? "founder") === "founder";
 
-
-  // ── Deals / Signals / Reports ─────────────────────────────────────────────
-  const filters = useMarketIntelFilterParams();
-
-  const { data: dealsData, isLoading: dealsLoading } = useQuery({
-    queryKey: ["market-intel-deals", filters.sector, filters.country, filters.stage],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (filters.sector) params.set("sector", filters.sector);
-      if (filters.country) params.set("country", filters.country);
-      if (filters.stage) params.set("stage", filters.stage);
-      const qs = params.toString();
-      return apiClient.get<Partial<{ items: MarketIntelDeal[]; total: number; gated?: boolean; total_available?: number }>>(`/market-intel/deals${qs ? `?${qs}` : ""}`).then((response) => ({
-        ...response,
-        items: Array.isArray(response?.items) ? response.items : [],
-        total: typeof response?.total === "number" ? response.total : 0,
-      }));
-    },
-    staleTime: 5 * 60_000,
-    retry: 1,
-    enabled: activeView === "deals",
-  });
 
   const { data: reportsData, isLoading: reportsLoading } = useQuery({
     queryKey: ["market-reports"],
@@ -148,13 +124,18 @@ export default function MarketIntelligencePage() {
         <div>
           <h1 className="font-sans text-2xl lg:text-3xl font-bold">Market</h1>
           <p className="text-muted-foreground mt-1">
-            Market signals, reports and recent deals across African startup funding
+            Every African startup round we can source, with who led it and where it was reported
           </p>
         </div>
+        <div className="hidden md:flex gap-2 shrink-0">
+        <Link to="/africa-funding" className="inline-flex items-center justify-center rounded-md border px-4 h-10 text-sm font-semibold hover:bg-muted">
+          Public summary
+        </Link>
         <Link to="/market-intelligence/graph"
           className="hidden md:inline-flex items-center justify-center gap-2 rounded-md border px-4 h-10 text-sm font-semibold hover:bg-muted shrink-0">
           <Network className="h-4 w-4" /> Investor graph
         </Link>
+        </div>
       </div>
 
       {/* Phones: lead with "who fits me", the graph is a power-user tool */}
@@ -177,29 +158,9 @@ export default function MarketIntelligencePage() {
           ))}
         </TabsList>
 
-        {/* ── Recent Deals ─────────────────────────────────────────────── */}
-        <TabsContent value="deals" className="mt-8 space-y-4">
-          <MarketIntelFilters />
-          {dealsLoading ? (
-            <div className="text-center py-16 text-muted-foreground text-sm animate-pulse">Loading recent deals…</div>
-          ) : !dealsData || dealsData.items.length === 0 ? (
-            <div className="text-center py-24 bg-card border rounded-[8px]">
-              <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-              <h3 className="text-lg font-semibold">No deals tracked yet</h3>
-              <p className="text-muted-foreground mt-1">Recent funding rounds will appear here as they're ingested.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {dealsData.items.map((d) => (
-                <DealRow key={d.id} deal={d} />
-              ))}
-              {dealsData.gated && (
-                <div className="pt-4">
-                  <MarketIntelPaywall totalAvailable={dealsData.total_available} />
-                </div>
-              )}
-            </div>
-          )}
+        {/* ── Deals: the explorer ─────────────────────────────────────── */}
+        <TabsContent value="deals" className="mt-8">
+          {activeView === "deals" && <DealsExplorer />}
         </TabsContent>
 
         {/* ── Market Signals ───────────────────────────────────────────── */}

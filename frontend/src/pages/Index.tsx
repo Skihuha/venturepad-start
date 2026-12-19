@@ -288,7 +288,7 @@ export default function Index() {
           </div>
           {[
             { h: "Tools", items: [["Founder DNA", "/agent0"], ["Deck Doctor", "/deck/review"], ["Pitch Simulator", "/simulation"], ["Investor Match", "/investor-agent"], ["Deal Room", "/term-sheet"]] },
-            { h: "Explore", items: [["This week", "/this-week"], ["Events", "/events"], ["Products", "/products"], ["Pricing", "/#pricing"]] },
+            { h: "Explore", items: [["This week", "/this-week"], ["African funding data", "/africa-funding"], ["Events", "/events"], ["Products", "/products"], ["Pricing", "/#pricing"]] },
             { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], ["Contact us", HUMAN_LINK]] },
           ].map((col) => (
             <div key={col.h}>

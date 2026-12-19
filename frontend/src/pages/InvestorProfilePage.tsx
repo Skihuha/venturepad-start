@@ -212,6 +212,8 @@ export default function InvestorProfilePage() {
       <div className="flex flex-wrap items-center gap-3">
         <FollowButton kind="investor" id={String(inv.id)} />
         <ReportError kind="investor" id={String(inv.id)} label={inv.name} />
+        <ReportError kind="investor" id={String(inv.id)} label={inv.name} missing />
+        <Link to={`/market-intelligence?tab=deals&investor=${encodeURIComponent(inv.slug ?? String(inv.id))}`} className="text-sm underline min-h-10 inline-flex items-center">All its rounds in Deals</Link>
       </div>
 
       <section aria-labelledby="years-h" className="space-y-3">

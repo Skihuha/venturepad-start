@@ -15,7 +15,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import type { MarketIntelCompany } from "@/components/market-intel/CompanyCard";
 import type { MarketIntelDeal } from "@/components/market-intel/DealRow";
-import { MarketIntelPaywall } from "@/components/market-intel/MarketIntelPaywall";
 import { CompanyNetworkSection } from "@/components/graph/NetworkSection";
 import { RedirectWithError } from "@/components/RedirectWithError";
 
@@ -83,7 +82,7 @@ export default function CompanyProfilePage() {
     );
   }
 
-  const { company, gated, total_available } = data;
+  const { company } = data;
   const deals = Array.isArray(data.deals) ? data.deals : [];
   const investors = Array.isArray(data.investors) ? data.investors : [];
   const funding_summary = data.funding_summary ?? { rounds: 0, total_raised_usd: 0, largest_round_usd: 0 };
@@ -185,6 +184,7 @@ export default function CompanyProfilePage() {
           <div className="flex flex-wrap items-center gap-3">
             <FollowButton kind="company" id={company.id} />
             <ReportError kind="company" id={company.id} label={company.name} />
+            <ReportError kind="company" id={company.id} label={company.name} missing />
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <Card className="p-4">
@@ -236,7 +236,6 @@ export default function CompanyProfilePage() {
             )}
           </Card>
 
-          {gated && <MarketIntelPaywall totalAvailable={total_available} />}
 
 
         </TabsContent>

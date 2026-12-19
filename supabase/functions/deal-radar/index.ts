@@ -34,6 +34,7 @@ import { CURRENCY_API_FIRST, currencyApiUrls, daysBetween, frankfurterUrl, type 
 import { nairobiDay } from "../_shared/tz.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
+import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
 import {
@@ -145,6 +146,13 @@ serveWithCors(async (req) => {
   deadline = Date.now() + BUDGET_MS;
   try {
     if (body.action === "feeds") return json(await checkFeeds(admin, Math.min(limit, 30)));
+    if (body.action === "scope") return json(await scopeRun(admin, Math.min(limit, 25)));
+    if (body.action === "queue") {
+      const q = await queueItems(admin, Math.min(limit, 15));
+      const r = await readAll(admin, q);
+      await markQueue(admin, q.map((x) => x.link));
+      return json({ ...r, queued: q.length });
+    }
     if (body.action === "history") {
       const h = await historyItems(admin, limit);
       return json({ ...(await readAll(admin, h.items)), listed: h.listed });
@@ -528,4 +536,47 @@ async function checkFeeds(admin: SupabaseClient, limit: number) {
     }));
   }
   return { checked: found + none + failed, found, none, failed, activated, waiting: Math.max(0, due.length - (found + none + failed)) };
+}
+
+// ── Scope: is each stored round a startup round, an exit, or not ours to count? ──
+/** One model call for up to `limit` unchecked rounds (biggest first); answers stored by SQL. */
+async function scopeRun(admin: SupabaseClient, limit: number) {
+  const { data, error } = await admin.rpc("deal_scope_next", { _n: limit });
+  if (error) throw new Error(`scope list: ${error.message}`);
+  const rows = (data ?? []) as ScopeRow[];
+  if (!rows.length) return { checked: 0, left: 0 };
+  let raw: unknown;
+  try {
+    const p = scopePrompt(rows);
+    const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
+      { maxTokens: 2000, temperature: 0, json: true, timeoutMs: 40_000, maxWaitS: 8 });
+    raw = parseJson(out.text);
+  } catch (e) {
+    await logError("deal-radar", "scope: AI unavailable", String(e));
+    return { checked: 0, ai_down: true };
+  }
+  const answers = cleanScopes(raw, rows);
+  const { data: applied, error: e2 } = await admin.rpc("deal_scope_apply", { _rows: answers });
+  if (e2) throw new Error(`scope apply: ${e2.message}`);
+  return { asked: rows.length, answered: answers.length, ...(applied as Record<string, unknown>) };
+}
+
+// ── Articles queued by a person or by a recall-test miss ─────────────────────
+async function queueItems(admin: SupabaseClient, limit: number): Promise<Item[]> {
+  const { data, error } = await admin.from("deal_read_queue").select("url, source").is("read_at", null)
+    .order("added_at", { ascending: true }).limit(limit);
+  if (error) throw new Error(`read queue: ${error.message}`);
+  return ((data ?? []) as { url: string; source: string | null }[]).map((r) => ({
+    title: "", link: r.url, date: null, source: r.source || (() => { try { return new URL(r.url).hostname.replace(/^www\./, ""); } catch { return "link"; } })(),
+  }));
+}
+
+/** What reading each queued article gave (from deal_radar_seen), so the recall list can show it. */
+async function markQueue(admin: SupabaseClient, urls: string[]) {
+  if (!urls.length) return;
+  const { data } = await admin.from("deal_radar_seen").select("url, outcome, tried_at").in("url", urls);
+  const seen = new Map(((data ?? []) as { url: string; outcome: string }[]).map((r) => [r.url, r.outcome]));
+  const now = new Date().toISOString();
+  await Promise.all(urls.filter((u) => seen.has(u)).map((u) =>
+    admin.from("deal_read_queue").update({ read_at: now, outcome: seen.get(u) }).eq("url", u)));
 }

@@ -29,6 +29,13 @@ Deno.test("deal filters are checked", () => {
   assert("error" in parseDealQuery(new URLSearchParams("limit=500")));
   assert("error" in parseDealQuery(new URLSearchParams("country=Kenya")));
   assert("error" in parseDealQuery(new URLSearchParams("investor=a;drop")));
+  const ex = parseDealQuery(new URLSearchParams("exits=exclude"));
+  assert(!("error" in ex));
+  assertEquals(ex.exits, "exclude");
+  const def = parseDealQuery(new URLSearchParams(""));
+  assert(!("error" in def));
+  assertEquals(def.exits, "include");
+  assert("error" in parseDealQuery(new URLSearchParams("exits=maybe")));
 });
 
 Deno.test("a round lists leads apart from the others, and every source once", () => {

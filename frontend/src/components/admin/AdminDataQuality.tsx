@@ -105,31 +105,72 @@ export function AdminDataQuality() {
   );
 }
 
+const FIELD_LABEL: Record<string, string> = {
+  amount_usd: "amount", round: "round", scope: "is it a startup round?", duplicate: "possible duplicate", country: "country missing",
+};
+const SCOPE_LABEL: Record<string, string> = { startup: "startup round", exit: "exit (acquisition or listing)", out_of_scope: "not a startup round (hide it)" };
+
 function ReviewQueue({ open }: { open: number }) {
   const qc = useQueryClient();
   const [page, setPage] = useState(0);
+  const [codes, setCodes] = useState<Record<string, string>>({});
   const { data } = useQuery({ queryKey: ["admin-deal-review", page], queryFn: () => dataQuality.review(page * 20) });
   const decide = useMutation({
-    mutationFn: ({ id, d }: { id: string; d: "kept" | "replaced" | "dismissed" }) => dataQuality.decide(id, d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-deal-review"] }); qc.invalidateQueries({ queryKey: ["admin-data-quality"] }); },
+    mutationFn: ({ id, d, v }: { id: string; d: "kept" | "replaced" | "dismissed"; v?: string }) => dataQuality.decide(id, d, v),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-deal-review"] }); qc.invalidateQueries({ queryKey: ["admin-data-quality"] });
+      qc.invalidateQueries({ queryKey: ["admin-market-validation"] });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const rows: ReviewRow[] = data?.rows ?? [];
   const show = (r: ReviewRow, v: string | null) => (r.field === "amount_usd" ? usd(v == null ? null : Number(v)) : v ?? "–");
+  const busy = decide.isPending;
   return (
     <Card className="p-4 space-y-3">
-      <h2 className="font-semibold">Articles that disagree <span className="text-sm font-normal text-muted-foreground">· {open} open</span></h2>
+      <h2 className="font-semibold">Review queue <span className="text-sm font-normal text-muted-foreground">· {open} open</span></h2>
+      <p className="text-sm text-muted-foreground">Articles that disagree, rounds the model thinks are not startup rounds, possible duplicates and companies with no country.</p>
       {!rows.length && <p className="text-sm text-muted-foreground">Nothing to settle.</p>}
       {rows.map((r) => (
         <div key={r.id} className="rounded-lg border p-3 space-y-2 text-sm">
-          <div className="font-medium">{r.company} · {r.field === "amount_usd" ? "amount" : r.field}</div>
-          <div>Now: <b>{show(r, r.current_value)}</b>{r.source_url && <> from <a className="underline" target="_blank" rel="noreferrer" href={r.source_url}>{host(r.source_url)}</a></>}</div>
-          <div>Other article: <b>{show(r, r.other_value)}</b>{r.other_source && <> from <a className="underline" target="_blank" rel="noreferrer" href={r.other_source}>{host(r.other_source)}</a></>}</div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" className="min-h-10" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, d: "kept" })}>Keep</Button>
-            <Button size="sm" variant="outline" className="min-h-10" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, d: "replaced" })}>Use the other</Button>
-            <Button size="sm" variant="ghost" className="min-h-10" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, d: "dismissed" })}>Dismiss</Button>
-          </div>
+          <div className="font-medium">{r.company} · {FIELD_LABEL[r.field] ?? r.field}{r.date_announced ? <span className="text-muted-foreground font-normal"> · {r.date_announced}</span> : null}</div>
+          {r.source_url && <a className="underline text-xs inline-flex items-center gap-1" target="_blank" rel="noreferrer" href={r.source_url}>{host(r.source_url)} <ExternalLink className="h-3 w-3" /></a>}
+          {r.field === "scope" ? (
+            <>
+              <div>The model says: <b>{SCOPE_LABEL[r.other_value ?? ""] ?? r.other_value}</b>. {r.reason}</div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "replaced" })}>
+                  {r.other_value === "exit" ? "Yes, an exit" : "Yes, hide it"}
+                </Button>
+                <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "kept" })}>No, a startup round</Button>
+              </div>
+            </>
+          ) : r.field === "duplicate" ? (
+            <>
+              <div>{r.reason}. <a className="underline" href={`/market-intelligence?tab=deals&round=${r.other_value}`} target="_blank" rel="noreferrer">See the other round</a></div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "replaced" })}>Same round: merge</Button>
+                <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "kept" })}>Different rounds</Button>
+              </div>
+            </>
+          ) : r.field === "country" ? (
+            <div className="flex flex-wrap gap-2 items-center">
+              <input className="h-10 w-24 rounded-md border bg-background px-2 text-sm uppercase" maxLength={2} placeholder="KE" aria-label="Country code"
+                value={codes[r.id] ?? ""} onChange={(e) => setCodes({ ...codes, [r.id]: e.target.value.toUpperCase() })} />
+              <Button size="sm" className="min-h-10" disabled={busy || !/^[A-Z]{2}$/.test(codes[r.id] ?? "")} onClick={() => decide.mutate({ id: r.id, d: "replaced", v: codes[r.id] })}>Save country</Button>
+              <Button size="sm" variant="ghost" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "dismissed" })}>Can't tell</Button>
+            </div>
+          ) : (
+            <>
+              <div>Now: <b>{show(r, r.current_value)}</b></div>
+              <div>Other article: <b>{show(r, r.other_value)}</b>{r.other_source && <> from <a className="underline" target="_blank" rel="noreferrer" href={r.other_source}>{host(r.other_source)}</a></>}</div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "kept" })}>Keep</Button>
+                <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "replaced" })}>Use the other</Button>
+                <Button size="sm" variant="ghost" className="min-h-10" disabled={busy} onClick={() => decide.mutate({ id: r.id, d: "dismissed" })}>Dismiss</Button>
+              </div>
+            </>
+          )}
         </div>
       ))}
       {(page > 0 || rows.length === 20) && (

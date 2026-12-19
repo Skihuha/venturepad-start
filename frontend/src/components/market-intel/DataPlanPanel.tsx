@@ -1,6 +1,7 @@
 // ── Market › Patterns: your alerts, CSV export and plan seats ─────────────────
-// Alerts: 2 without a plan, more with one (server-checked). Export and seats come with a
-// Market plan. Everything is checked again on the server; this only shows it.
+// Alerts and CSV rows are free while we test whether Market is worth paying for (limits in
+// app_settings: market_free_alerts, market_free_export_rows); a plan can raise them, and
+// seats and API keys come with one. Everything is checked again on the server.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,8 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { SECTORS, COUNTRIES } from "@/lib/investor-agent";
-import { dataPlan, toCsv, downloadCsv, type DataAlert } from "@/lib/data-plan";
-import { nairobiDay } from "@/lib/tz";
+import { dataPlan, type DataAlert } from "@/lib/data-plan";
 import { supabaseUrl } from "@/lib/supabase";
 
 const errText = (e: unknown) => (e instanceof Error && !/PGRST|violates|JWT|syntax/.test(e.message) ? e.message : "That didn't work. Try again.");
@@ -29,7 +29,7 @@ function Alerts({ limit }: { limit: number }) {
   return (
     <div className="space-y-2">
       <h3 className="font-semibold">Alerts <span className="text-sm font-normal text-muted-foreground">({alerts.length} of {limit})</span></h3>
-      <p className="text-xs text-muted-foreground">One email a day when a new round matches. Follow an investor or company from its profile.</p>
+      <p className="text-xs text-muted-foreground">One email a day when a new round matches. Follow an investor or company from its profile, or save any search in Deals.</p>
       {alerts.length > 0 && (
         <ul className="divide-y text-sm">
           {alerts.map((a) => (
@@ -56,34 +56,12 @@ function Alerts({ limit }: { limit: number }) {
   );
 }
 
+/** Export lives in Deals now (any filtered view); this shows the month's rows. */
 function Export({ limit, used }: { limit: number; used: number }) {
-  const qc = useQueryClient();
-  const [since, setSince] = useState("");
-  const [country, setCountry] = useState("");
-  const [sector, setSector] = useState("");
-  const run = useMutation({
-    mutationFn: () => dataPlan.export({ since, country, sector, max: Math.min(500, limit - used) }),
-    onSuccess: (r) => {
-      downloadCsv(`funding-rounds-${nairobiDay()}.csv`, toCsv(r.rows));
-      toast.success(`${r.count} rounds exported · ${r.left} rows left this month`);
-      qc.invalidateQueries({ queryKey: ["data-plan"] });
-    },
-    onError: (e) => toast.error(errText(e)),
-  });
   return (
-    <div className="space-y-2">
-      <h3 className="font-semibold">CSV export <span className="text-sm font-normal text-muted-foreground">({used} of {limit} rows used this month)</span></h3>
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-        <Input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="h-10" aria-label="From date" />
-        <select className={SELECT} value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
-          <option value="">All countries</option>{COUNTRIES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-        </select>
-        <select className={SELECT} value={sector} onChange={(e) => setSector(e.target.value)} aria-label="Sector">
-          <option value="">All sectors</option>{SECTORS.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <Button className="h-10" disabled={run.isPending || used >= limit} onClick={() => run.mutate()}>Download CSV</Button>
-      </div>
-      <p className="text-xs text-muted-foreground">Newest first, up to 500 rows a file, every row with its sources.</p>
+    <div className="space-y-1">
+      <h3 className="font-semibold">CSV export <span className="text-sm font-normal text-muted-foreground">({used.toLocaleString()} of {limit.toLocaleString()} rows used this month)</span></h3>
+      <p className="text-sm text-muted-foreground">Set any filters in <Link to="/market-intelligence?tab=deals" className="underline">Deals</Link> and press "Export CSV": every row with its sources, exits marked.</p>
     </div>
   );
 }
@@ -171,9 +149,7 @@ export function DataPlanPanel() {
         {plan.plan && plan.ends_at && <span className="text-xs text-muted-foreground">until {plan.ends_at.slice(0, 10)}{plan.is_owner === false ? " · a seat on a colleague's plan" : ""}</span>}
       </div>
       <Alerts limit={plan.alerts_limit} />
-      {plan.export_limit > 0
-        ? <Export limit={plan.export_limit} used={plan.export_used} />
-        : <p className="text-sm text-muted-foreground">CSV exports, more alerts and team seats come with a Market plan. <Link to="/credits" className="underline">See plans</Link></p>}
+      <Export limit={plan.export_limit} used={plan.export_used} />
       {plan.api && <ApiKeys />}
       {plan.is_owner && plan.seats > 1 && <Seats seats={plan.seats} emails={plan.seat_emails ?? []} />}
     </Card>

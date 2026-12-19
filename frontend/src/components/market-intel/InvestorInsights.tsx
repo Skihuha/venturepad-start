@@ -2,13 +2,50 @@
 // Status (active / slowing / quiet), round sizes it joined (with n), follow-on rate,
 // who it follows and who follows it, portfolio outcomes and fund vehicles. Built on the
 // server from published rounds (lib/investor-insights.ts); every count opens to names.
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Info } from "@/components/icons";
 import { investorHref, companyHref } from "@/lib/profile-links";
-import { insights, rate, STATUS_LABEL, usd, type PeerRef } from "@/lib/investor-insights";
+import { insights, rate, STATUS_LABEL, usd, type PeerRef, type InvestorInsights as InsightData } from "@/lib/investor-insights";
+import { explorer, roundDate, ROLE_LABEL } from "@/lib/market-explorer";
+import { trackEvent } from "@/lib/funnel";
+
+type CoInvestor = InsightData["co_investors"][number];
+
+/** One co-investor; opening it lists the rounds the two were in together. */
+function CoInvestorRow({ me, c }: { me: string; c: CoInvestor }) {
+  const [open, setOpen] = useState(false);
+  const { data: rounds, isLoading } = useQuery({
+    queryKey: ["shared-rounds", me, c.id], queryFn: () => explorer.sharedRounds(me, c.id), enabled: open, staleTime: 10 * 60_000,
+  });
+  return (
+    <li className="py-1">
+      <div className="flex items-center justify-between gap-2">
+        <Link to={investorHref(c.slug)} className="hover:underline truncate min-h-10 flex items-center font-medium">{c.name}</Link>
+        <button type="button" aria-expanded={open} className="shrink-0 min-h-10 px-2 text-sm text-muted-foreground underline tabular-nums"
+          onClick={() => { if (!open) trackEvent("market_coinvest", {}); setOpen(!open); }}>
+          {c.rounds} {c.rounds === 1 ? "round" : "rounds"}{c.you_led ? ` · this one led ${c.you_led}` : ""}{c.they_led ? ` · they led ${c.they_led}` : ""}
+        </button>
+      </div>
+      {open && (
+        <ul className="ml-3 border-l pl-3 space-y-1 text-sm">
+          {isLoading && <li className="text-muted-foreground">Loading…</li>}
+          {rounds?.map((r) => (
+            <li key={r.id}>
+              <Link to={`/market-intelligence?tab=deals&round=${r.id}`} className="underline">{r.company}</Link>
+              <span className="text-muted-foreground"> · {r.stage ?? "round"} · {roundDate(r.date)}{r.amount_usd != null ? ` · ${usd(r.amount_usd)}` : ""}
+                {" · "}this one: {ROLE_LABEL[r.a_role] ?? r.a_role}, {c.name}: {ROLE_LABEL[r.b_role] ?? r.b_role}</span>
+            </li>
+          ))}
+          {rounds && rounds.length === 0 && <li className="text-muted-foreground">No published round left with both.</li>}
+        </ul>
+      )}
+    </li>
+  );
+}
 
 function Names({ rows, count }: { rows: (PeerRef & { times?: number; rounds?: number })[]; count: (r: PeerRef & { times?: number; rounds?: number }) => number }) {
   return (
@@ -72,6 +109,14 @@ export function InvestorInsights({ investorId }: { investorId: string }) {
             {q.followed_by.length ? <Names rows={q.followed_by} count={(r) => r.times ?? 0} /> : <p className="text-sm text-muted-foreground">None on record.</p>}
           </Card>
         </div>
+      )}
+
+      {q.co_investors.length > 0 && (
+        <Card className="p-4">
+          <h3 className="text-sm font-semibold">Co-invests most with</h3>
+          <p className="text-xs text-muted-foreground mb-2">Investors in the same rounds. Tap the count to see the rounds and who led.</p>
+          <ul className="divide-y">{q.co_investors.slice(0, 10).map((c) => <CoInvestorRow key={c.id} me={investorId} c={c} />)}</ul>
+        </Card>
       )}
 
       {q.outcomes.length > 0 && (

@@ -24,6 +24,7 @@ import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
 import { AdminFundClaims } from "@/components/admin/AdminFundClaims";
 import { AdminNewsSources } from "@/components/admin/AdminNewsSources";
 import { AdminDataQuality } from "@/components/admin/AdminDataQuality";
+import { AdminMarketData } from "@/components/admin/AdminMarketData";
 import { AdminErrorReports, AdminFundSubmissions } from "@/components/admin/AdminErrorReports";
 import { AdminPriceList } from "@/components/admin/AdminPriceList";
 
@@ -1703,7 +1704,10 @@ export default function AdminDashboardPage() {
         </TabsContent>
 
         <TabsContent value="data-quality" className="mt-6">
-          <AdminDataQuality />
+          <div className="space-y-6">
+            <AdminMarketData />
+            <AdminDataQuality />
+          </div>
         </TabsContent>
 
         <TabsContent value="error-reports" className="mt-6">
