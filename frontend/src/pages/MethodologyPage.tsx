@@ -23,6 +23,21 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Startup rounds, exits, and what we leave out",
+    body: [
+      "Every deal is marked as a startup round, an exit (an acquisition or a listing), or out of scope. Exits are shown, always marked, and never added to round totals; in Deals you can leave them out or see only them.",
+      "Out of scope: companies based outside Africa, and deals that aren't startup funding (a refinery loan, a listed company's bond). A rule decides the clear cases; a model reads the rest, and when it isn't sure a person decides.",
+      "When two articles describe the same round twice, a person merges them.",
+    ],
+  },
+  {
+    title: "How complete we are",
+    body: [
+      "We take rounds other trackers named in public and check every night whether we have each one (same company, within 60 days, amount within 15%, same lead). The share we have is shown on the public summary; the ones we missed are read and added.",
+      "Each tracker counts differently (startups or deals, with or without debt and grants, from $100K or any size). Under each tracker's own rule we count our rounds the same way, so the two numbers can be compared year by year.",
+    ],
+  },
+  {
     title: "How we decide who led",
     body: [
       "An investor is the lead only when the article says so (\"led by\", \"co-led\"). Everyone else is a participant, a follow-on investor, a lender or a grant maker, as the article describes them.",

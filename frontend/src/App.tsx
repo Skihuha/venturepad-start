@@ -95,6 +95,7 @@ const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
 const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
 const MethodologyPage = lazy(() => import("./pages/MethodologyPage"));
+const AfricaFundingPage = lazy(() => import("./pages/AfricaFundingPage"));
 const InvoicePage = lazy(() => import("./pages/InvoicePage"));
 const GeePage = lazy(() => import("./pages/GeePage"));
 const GeeUninstalledPage = lazy(() => import("./pages/GeeUninstalledPage"));
@@ -447,6 +448,13 @@ const App = () => {
               <PublicLayout>
                 <Suspense fallback={<PageSkeleton full />}>
                   <SharedReviewPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/africa-funding" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <AfricaFundingPage />
                 </Suspense>
               </PublicLayout>
             } />

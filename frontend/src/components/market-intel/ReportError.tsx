@@ -11,13 +11,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { trust, checkReport, type SubjectKind } from "@/lib/data-trust";
 
-export function ReportError({ kind, id, label, field, compact }: { kind: SubjectKind; id: string; label: string; field?: string; compact?: boolean }) {
+/** "Report an error", or with missing: "Missing a round? Tell us" (same queue, field missing_round). */
+export function ReportError({ kind, id, label, field, compact, missing }: { kind: SubjectKind; id: string; label: string; field?: string; compact?: boolean; missing?: boolean }) {
+  const title = missing ? "Tell us about a missing round" : "Report an error";
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [source, setSource] = useState("");
   const problem = checkReport(message, source);
   const send = useMutation({
-    mutationFn: () => trust.report(kind, id, message.trim(), field, source.trim()),
+    mutationFn: () => trust.report(kind, id, message.trim(), missing ? "missing_round" : field, source.trim()),
     onSuccess: () => { toast.success("Thank you — a person will check it"); setOpen(false); setMessage(""); setSource(""); },
     onError: (e) => toast.error(e instanceof Error && !/PGRST|violates|JWT/.test(e.message) ? e.message : "Couldn't send that. Try again."),
   });
@@ -25,18 +27,18 @@ export function ReportError({ kind, id, label, field, compact }: { kind: Subject
     <>
       <button type="button" onClick={() => setOpen(true)} data-testid="report-error"
         className={compact ? "text-xs text-muted-foreground underline min-h-10 px-1" : "text-xs text-muted-foreground underline min-h-10 inline-flex items-center"}>
-        Report an error
+        {missing ? "Missing a round? Tell us" : "Report an error"}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Report an error</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogDescription>About: {label}. A person reads every report; corrections are listed on the page.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <Textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} rows={4}
-              placeholder="What is wrong, and what is right?" aria-label="What is wrong" />
-            <Input value={source} onChange={(e) => setSource(e.target.value)} placeholder="Source (optional): https://…" className="h-10" aria-label="Source" />
+              placeholder={missing ? "Company, amount, date, and who invested" : "What is wrong, and what is right?"} aria-label={missing ? "The missing round" : "What is wrong"} />
+            <Input value={source} onChange={(e) => setSource(e.target.value)} placeholder={missing ? "Link to an article or announcement (optional): https://…" : "Source (optional): https://…"} className="h-10" aria-label="Source" />
             {message && problem && <p className="text-xs text-destructive">{problem}</p>}
             <div className="flex justify-between items-center gap-2">
               <Link to="/methodology" className="text-xs underline text-muted-foreground">How we collect this data</Link>

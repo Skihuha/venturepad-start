@@ -186,6 +186,9 @@ export interface DealExtract {
   investors: { name: string; lead: boolean; role?: Role; quote?: string | null }[];
   people: { name: string; title: string | null; firm: string; quote: string | null }[];
   new_fund: { firm: string; name: string | null; amount_usd: number | null } | null;
+  /** startup round, exit (acquisition, listing), or not a startup round at all. */
+  scope?: "startup" | "exit" | "out_of_scope";
+  scope_reason?: string | null;
 }
 
 export const DEAL_SYSTEM = `You read one news article about startup funding in Africa and pull out facts. Answer with JSON only:
@@ -197,11 +200,15 @@ export const DEAL_SYSTEM = `You read one news article about startup funding in A
  "evidence":{"amount":"the exact words giving the amount","round":"the exact words naming the round","date":"the exact words giving the date","instrument":"the exact words naming the instrument"},
  "investors":[{"name":"exact name of each investor in this round","lead":true if the article says they led,"role":"lead|co_lead|participant|follow_on|debt_provider|grant_maker","quote":"the exact words saying what they did"}],
  "people":[{"name":"full name of a person quoted or named who works at an INVESTOR","title":"their job title as written","firm":"the investor they work at","quote":"their exact words, copied, or null"}],
- "new_fund":{"firm":"investor that announced a new fund","name":"fund name or null","amount_usd":number or null} or null}
+ "new_fund":{"firm":"investor that announced a new fund","name":"fund name or null","amount_usd":number or null} or null,
+ "scope":"startup|exit|out_of_scope","scope_reason":"why, at most 15 words"}
 Rules: "deal" = a startup raised money; "fund" = an investor announced a new fund or close; otherwise "none".
 Copy names exactly as written. List every investor named, not only the lead. People: only staff of investors, never the startup's founders.
 Roles: "lead" or "co_lead" only when the article says led, co-led or anchored; "follow_on" for an existing investor
 returning; "debt_provider" for a lender; "grant_maker" for a grant; else "participant".
+Scope: "startup" for a startup or young tech-enabled company in Africa raising money; "exit" for an acquisition, merger,
+buyout or stock-market listing; "out_of_scope" for a large established corporation, state company, listed group, bank,
+project or infrastructure finance, or a company outside Africa. When unsure, "startup".
 Never guess: leave out anything the article doesn't say. Convert other currencies to US dollars only if the article gives the dollar amount; else null.
 Evidence and quotes are copied word for word from the article, or left out.`;
 
@@ -284,9 +291,13 @@ export function cleanDeal(raw: unknown, articleText: string, fallbackDate: strin
     const q = quoted(ev[f], text, 200);
     if (q) evidence[f] = q;
   }
+  // Acquisitions and listings are exits whatever the model said.
+  const scope: DealExtract["scope"] = stage === "Acquisition" || stage === "IPO" ? "exit"
+    : r.scope === "exit" || r.scope === "out_of_scope" ? r.scope : "startup";
+  const scope_reason = s(r.scope_reason, 160) || null;
   return {
     kind, company, round, amount_usd, date, investors, people, new_fund,
-    stage, instrument, amount_original, currency: amount_original ? currency : null, evidence,
+    stage, instrument, amount_original, currency: amount_original ? currency : null, evidence, scope, scope_reason,
   };
 }
 

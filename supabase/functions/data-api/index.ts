@@ -17,7 +17,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-const DEAL_SELECT = "id, date_announced, stage, instrument, amount_usd, amount_original, currency, source_url, " +
+const DEAL_SELECT = "id, date_announced, stage, instrument, amount_usd, amount_original, currency, source_url, scope, " +
   "companies!inner(name, slug, hq_country, sectors), deal_investors(role, investors(name, slug)), deal_sources(url)";
 
 Deno.serve(async (req) => {
@@ -61,6 +61,8 @@ Deno.serve(async (req) => {
       if (q.country) s = s.eq("companies.hq_country", q.country);
       if (q.sector) s = s.contains("companies.sectors", [q.sector]);
       if (q.stage) s = s.ilike("stage", q.stage);
+      if (q.exits === "exclude") s = s.eq("scope", "startup");
+      if (q.exits === "only") s = s.eq("scope", "exit");
       if (ids) s = s.in("id", ids.slice(0, 1000));
       const { data, error } = await s.range(q.offset, q.offset + q.limit - 1);
       if (error) throw new Error(error.message);

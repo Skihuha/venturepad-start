@@ -14,3 +14,22 @@ describe("data quality helpers", () => {
     expect(yearCoverage({ ...y, benchmark: null })).toBeNull();
   });
 });
+
+import { parseRecallPaste, usdNumber } from "@/lib/data-quality";
+
+describe("recall paste", () => {
+  it("reads amounts as dollars", () => {
+    expect(usdNumber("$2.5M")).toBe("2500000");
+    expect(usdNumber("USD 300k")).toBe("300000");
+    expect(usdNumber("1,200,000")).toBe("1200000");
+    expect(usdNumber("undisclosed")).toBeNull();
+  });
+  it("reads tab or comma rows, skips headers, counts bad lines", () => {
+    const text = "company\tamount\tstage\tlead\tdate\turl\nAcme\t$2M\tSeed\tMX Lead\t2025-03-04\thttps://x.test/a\n\"Beta, Ltd\",$1M,Seed,,2025-05,\nno date,$1M\n";
+    const { rows, bad } = parseRecallPaste(text, "Briter");
+    expect(bad).toBe(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ tracker: "Briter", company: "Acme", amount_usd: "2000000", lead: "MX Lead", date: "2025-03-04", url: "https://x.test/a" });
+    expect(rows[1]).toMatchObject({ company: "Beta, Ltd", date: "2025-05", lead: undefined });
+  });
+});

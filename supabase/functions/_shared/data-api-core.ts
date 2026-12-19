@@ -9,6 +9,8 @@ export const PATTERN_KEYS = [
 export interface DealQuery {
   since: string | null; until: string | null; country: string | null; sector: string | null; stage: string | null;
   investor: string | null; lead_only: boolean; limit: number; offset: number;
+  /** Acquisitions and listings: kept (default), left out, or alone. */
+  exits?: "include" | "exclude" | "only";
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,7 +55,9 @@ export function parseDealQuery(p: URLSearchParams): DealQuery | { error: string 
   const limit = Number(p.get("limit") ?? 50), offset = Number(p.get("offset") ?? 0);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return { error: "limit is 1 to 100" };
   if (!Number.isInteger(offset) || offset < 0 || offset > 100_000) return { error: "offset is 0 to 100000" };
-  return { since, until, country, sector, stage, investor, lead_only: p.get("lead_only") === "true", limit, offset };
+  const exits = (p.get("exits") ?? "include").trim().toLowerCase();
+  if (!["include", "exclude", "only"].includes(exits)) return { error: "exits is include, exclude or only" };
+  return { since, until, country, sector, stage, investor, lead_only: p.get("lead_only") === "true", limit, offset, exits: exits as DealQuery["exits"] };
 }
 
 /** One round as the API returns it, from a deals row with its company, investors and sources. */
@@ -67,7 +71,7 @@ export function dealOut(d: any) {
   // deno-lint-ignore no-explicit-any
   const sources = [...new Set([...(d.deal_sources ?? []).map((s: any) => s.url), d.source_url].filter(Boolean))];
   return {
-    id: d.id, date: d.date_announced, stage: d.stage, instrument: d.instrument,
+    id: d.id, date: d.date_announced, type: d.scope === "exit" ? "exit" : "round", stage: d.stage, instrument: d.instrument,
     amount_usd: d.amount_usd, amount_original: d.amount_original ?? null, currency: d.currency ?? null,
     company: c ? { name: c.name, slug: c.slug, country: c.hq_country, sectors: c.sectors ?? [] } : null,
     // deno-lint-ignore no-explicit-any
@@ -101,7 +105,8 @@ export function openapi(serverUrl: string) {
           parameters: [
             q("since", "From this date (YYYY-MM-DD)"), q("until", "Up to this date (YYYY-MM-DD)"), q("country", "Company country, ISO two-letter code"),
             q("sector", "Sector as written in the data, e.g. Fintech"), q("stage", "Round, e.g. Seed, Series A"), q("investor", "Investor slug"),
-            q("lead_only", "With investor: only rounds it led", { type: "boolean" }), q("limit", "1–100, default 50", { type: "integer" }),
+            q("lead_only", "With investor: only rounds it led", { type: "boolean" }),
+            q("exits", "Acquisitions and listings: include (default), exclude or only", { type: "string", enum: ["include", "exclude", "only"] }), q("limit", "1–100, default 50", { type: "integer" }),
             q("offset", "Rows to skip", { type: "integer" }),
           ],
           responses: { "200": { description: "Rounds; next_offset when there may be more" }, "400": err, "401": err, "429": err },

@@ -278,6 +278,63 @@ What waits until a conversation asks for it, so it is **not built now**:
   - each shown with its definition;
   - our number is computed under each definition.
 
+## Part 4 — Built (19 Dec): steps 1–4, everything free
+
+Prices (step 5) wait for what people do with it.
+
+**Step 1, data you can stand behind** (`supabase/migrations/20261231290000_market_explorer.sql`):
+- Every deal has a scope: startup, exit or out of scope. A rule decides the clear cases; the model reads the rest (deal-radar `scope`, every 30 minutes), and unsure answers go to the review queue. Out of scope means rejected, and it can be undone.
+- Exits are counted apart everywhere: explorer totals, patterns, investor analytics, reports and the data API (`exits=include|exclude|only`).
+- Duplicates and missing countries are found nightly and go to the review queue; a person merges or fills them.
+- Recall test:
+  - rows pasted from trackers' public posts go to Admin › Data quality › Recall;
+  - they are matched nightly, with a target of 80%;
+  - misses that have a link are read by deal-radar `queue`.
+- Benchmarks:
+  - Partech, Briter, Big Deal, AVCA and Disrupt Africa, each with its definition;
+  - our number is counted under each tracker's rule (`market_benchmarks`).
+
+**Step 2, conversations:**
+- "Ask us" in Deals sends a question to Admin › Data quality › Questions.
+- A person answers it, and the answer is emailed within the hour.
+- The asker says whether it helped and whether they'd pay. These answers are the price signal.
+
+**Step 3, the smallest product** (Market › Deals, first tab):
+- Filters live in the URL:
+  - search, country or region, sector, stages, when, amount, instrument;
+  - investor, with "only when they led";
+  - exits, and sort.
+- The summary shows:
+  - rounds and the dollars disclosed;
+  - the median round and the number of companies;
+  - exits apart, with "Leave exits out";
+  - top leads, by year and by stage;
+  - a coverage line against a tracker.
+- The list shows 20 at a time: cards on phones, a table on wider screens.
+- The round sheet (`?round=`) shows:
+  - the amount as written;
+  - each investor with their role and the article's words;
+  - facts and sources;
+  - where sources disagree, and corrections;
+  - "Report an error".
+- Save search sends a weekly or daily email. CSV export allows 1,000 free rows a month. You can also copy the link.
+- Investor profiles show "Co-invests most with", with the shared rounds. Investor and company profiles have "Missing a round? Tell us".
+
+**Step 4, the public number:**
+- `/africa-funding`, for signed-out visitors, shows:
+  - the last 12 full months;
+  - how complete we are (recall);
+  - the trackers compared with us;
+  - the published reports.
+- It is linked from the homepage footer and from Market.
+
+**What needs a person:**
+- Paste tracker rounds into Recall each week.
+- Answer questions within two working days.
+- Clear the review queue: scope, duplicates, countries.
+- Hold the ten conversations.
+- Watch Admin › Data quality › "Is anyone using it?" before setting any price.
+
 ## Sources
 
 - [Partech 2025 Africa Tech VC report](https://partechpartners.com/news/2025-partech-africa-tech-vc-report-african-tech-funding-rebounds-to-us41b-driven-by-record-debt-activity-and-disciplined-equity-growth)

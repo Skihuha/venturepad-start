@@ -190,3 +190,14 @@ Deno.test("v2: 'led by X' and 'X led' both count as stated", async () => {
   assert(leadStated("TLcom", "TLcom led the round alongside Raba.", null));
   assert(!leadStated("Raba", "TLcom led the round alongside Raba.", null));
 });
+
+Deno.test("scope: acquisitions are exits whatever the model says; unknown scopes are startup", async () => {
+  const { cleanDeal } = await import("./investor-edge.ts");
+  const text = "Kenyan logistics startup Sendy was acquired by MOVE Holdings in a deal led by MOVE Holdings. Investors MOVE Holdings backed it.";
+  const base = { kind: "deal", company: { name: "Sendy", country: "KE" }, investors: [{ name: "MOVE Holdings", role: "participant" }] };
+  assertEquals(cleanDeal({ ...base, round: "Acquisition", scope: "startup" }, text, "2025-01-01")?.scope, "exit");
+  assertEquals(cleanDeal({ ...base, round: "Seed", scope: "weird" }, text, "2025-01-01")?.scope, "startup");
+  const out = cleanDeal({ ...base, round: "Debt", scope: "out_of_scope", scope_reason: "A refinery loan" }, text, "2025-01-01");
+  assertEquals(out?.scope, "out_of_scope");
+  assertEquals(out?.scope_reason, "A refinery loan");
+});
