@@ -11,7 +11,6 @@ import { links, text, type TableRow } from "./sme-centre.ts";
 import { parseRss } from "./investor-edge.ts";
 
 export const SME_NEWS_PAGE = "https://sme-supportcentre.com/funding-news/";
-export const SME_SOURCE = "sme-supportcentre.com";
 
 export interface SmeNews {
   sme_id: number; year: number | null; funder: string | null; company: string | null;
@@ -59,7 +58,7 @@ export function smeSummary(n: SmeNews): string {
   const parts = [
     `${who} raised ${amount}${by(n.funder)}${n.year ? ` in ${n.year}` : ""}.`,
     n.stage ? `Stage of the company: ${n.stage}.` : "",
-    `Listed in the SME Support Centre funding news list, which cites ${n.url}.`,
+    `Reported by ${n.domain}: ${n.url}.`,
   ];
   return parts.filter(Boolean).join(" ");
 }

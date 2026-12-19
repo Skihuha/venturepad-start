@@ -27,7 +27,7 @@ import { htmlText } from "../_shared/investor-match.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
 import {
-  feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, SME_SOURCE, smeDate, smeNews, smeSummary, type SmeNews,
+  feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, smeDate, smeNews, smeSummary, type SmeNews,
 } from "../_shared/news-sources.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
@@ -244,10 +244,11 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     if (d && it.sme && (fromSme || !d.date) && smeDate(it.sme.year)) { d.date = smeDate(it.sme.year); precision = "year"; }
     if (!d) {
       none++;
-      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: fromSme ? "read from the SME Support Centre entry" : null });
+      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: fromSme ? "read from the funding-news list entry" : null });
       continue;
     }
-    const source = fromSme ? SME_SOURCE : it.source;
+    // The article's own site is the source people see, even when its text came from the list entry.
+    const source = it.source;
     const { data, error } = await admin.rpc("deal_radar_ingest", { _url: it.link, _source: source, _p: { ...d, date_precision: precision } });
     if (error) {
       await logError("deal-radar", "ingest failed", { url: it.link, error: error.message });
@@ -257,7 +258,7 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     if (d.kind === "deal") deals++; else funds++;
     people += r.people ?? 0;
     await admin.from("deal_radar_seen").upsert({ url: it.link, source, outcome: d.kind, deal_id: r.deal_id ?? null, people: r.people ?? 0, tried_at: new Date().toISOString(),
-      detail: fromSme ? `article unreachable (${why || "no text"}): read from the SME Support Centre entry`.slice(0, 200) : null });
+      detail: fromSme ? `article unreachable (${why || "no text"}): read from the funding-news list entry`.slice(0, 200) : null });
   }
   return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, from_sme_entry: fromSmeEntry, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
 }

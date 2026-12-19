@@ -18,6 +18,7 @@ import { OpportunityFilters, EMPTY_FILTERS, type OpportunityFilterState } from "
 import { cn } from "@/lib/utils";
 import { useSavedOpportunities } from "@/lib/saved-opportunities";
 import { RaisingLikeYouPanel } from "@/components/market-intel/RaisingLikeYou";
+import { callHref, officialPage } from "@/lib/opportunity-link";
 
 // ── Opportunities: time-bound, actionable programmes ─────────────────────────
 // Served by the `opportunities_live` view (see supabase/migrations/
@@ -74,7 +75,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
   const checked = o.last_link_check_at || o.last_verified_at;
   const [open, setOpen] = useState(false);
   const long = (o.description?.length ?? 0) > 220;
-  const viaList = hostOf(o.source_url) === "sme-supportcentre.com";
+  const official = officialPage(o);
   return (
     <Card className={cn("p-5 flex flex-col gap-3 h-full", o.matches_profile && "ring-1 ring-emerald-500/40")}>
       <div className="flex items-start justify-between gap-2">
@@ -156,7 +157,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
           {o.deadline && (
             <Button size="sm" variant="outline" className="h-10 sm:h-9 gap-1 shrink-0" aria-label={`Add the ${o.title} deadline to your calendar`} title="Add the deadline to your calendar"
               onClick={() => downloadIcs(`deadline-${o.title.replace(/\W+/g, "-").toLowerCase().slice(0, 40)}`,
-                deadlineIcs({ uid: o.id, title: o.title, date: o.deadline!, url: o.application_url || o.source_url, details: "Saved on VenturePrep." }))}>
+                deadlineIcs({ uid: o.id, title: o.title, date: o.deadline!, url: callHref(o) ?? undefined, details: "Saved on VenturePrep." }))}>
               <CalendarPlus className="h-4 w-4" />
             </Button>
           )}
@@ -169,11 +170,13 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             <PenLine className="h-3.5 w-3.5" /> Draft the answers with Gee
           </Link>
         )}
-        <p className="text-xs text-muted-foreground flex items-center gap-1">
-          <ShieldCheck className="h-3 w-3 shrink-0" />
-          {viaList ? "Listed by" : "Official page"}: <a href={o.source_url} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(o.source_url)}</a>
-          {checked && <span className="shrink-0">· checked {daysAgo(checked)}</span>}
-        </p>
+        {(official || checked) && (
+          <p className="text-xs text-muted-foreground flex items-center gap-1">
+            <ShieldCheck className="h-3 w-3 shrink-0" />
+            {official && <>Official page: <a href={official} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(official)}</a></>}
+            {checked && <span className="shrink-0">{official ? "· " : ""}checked {daysAgo(checked)}</span>}
+          </p>
+        )}
       </div>
     </Card>
   );
