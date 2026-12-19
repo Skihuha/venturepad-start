@@ -5,6 +5,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { sendLogged } from "../_shared/mailer.ts";
 import { buildReport, REPORT_KINDS, REPORT_NAME, type ReportKind } from "../_shared/report-emails.ts";
+import { createLink } from "../_shared/report-links.ts";
+import { siteUrl } from "../_shared/email.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
@@ -49,7 +51,18 @@ Deno.serve(async (req) => {
 
   const { data: prof } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
   const sharedBy = sharing ? (String(prof?.full_name ?? "").trim() || user.email.split("@")[0]).slice(0, 60) : null;
-  const email = await buildReport(admin, user.id, kind, id, { sharedBy });
+  // A shared deck review gets its own link: the reader signs up there to download the PDF.
+  let link: string | null = null;
+  if (sharing && kind === "deck") {
+    let reviewId = id;
+    if (!reviewId) {
+      const { data } = await admin.from("deck_reviews").select("id").eq("user_id", user.id).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      reviewId = data?.id ?? null;
+    }
+    const made = reviewId ? await createLink(admin, user.id, reviewId, to) : null;
+    if (made) link = `${siteUrl()}/?to=${encodeURIComponent(`/r/${made.token}`)}`;
+  }
+  const email = await buildReport(admin, user.id, kind, id, { sharedBy, link });
   if (!email) return json({ error: `There's no finished ${REPORT_NAME[kind]} to send yet.`, code: "not_found" }, 404);
 
   const r = sharing

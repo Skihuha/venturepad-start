@@ -16,6 +16,8 @@ export interface Frame {
   sharedBy?: string | null;
   /** A guest who took the test without an account. */
   guest?: boolean;
+  /** A shared review's link (report-link): the reader downloads the full review there. */
+  link?: string | null;
 }
 
 const s = (v: unknown, max = 300) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -42,8 +44,11 @@ function wrap(kind: ReportKind, f: Frame, subject: string, heading: string, lead
   const intro = f.sharedBy
     ? `${f.sharedBy} shared their ${REPORT_NAME[kind]} from VenturePrep with you.`
     : "";
+  const linkNote = f.sharedBy && f.link
+    ? `<p style="${P_STYLE}font-size:13px;color:#666;">The PDF has every slide's notes. Downloading it asks you to sign up to VenturePrep (free). The link works for 30 days.</p>`
+    : "";
   const sharedNote = f.sharedBy
-    ? `<p style="${P_STYLE}font-size:13px;color:#666;">You got this because ${escapeHtml(f.sharedBy)} typed your address. We won't email you again unless you sign up.</p>`
+    ? `${linkNote}<p style="${P_STYLE}font-size:13px;color:#666;">You got this because ${escapeHtml(f.sharedBy)} typed your address. We won't email you again unless you sign up.</p>`
     : "";
   const html = baseHtml(`
 ${intro ? `<p style="${P_STYLE}color:#666;">${escapeHtml(intro)}</p>` : ""}
@@ -52,7 +57,7 @@ ${lead ? `<p style="${P_STYLE}">${escapeHtml(lead)}</p>` : ""}
 ${parts.map((p) => p.html).join("")}
 <p style="margin:22px 0;">${button(link, cta)}</p>
 ${sharedNote}`, lead || heading);
-  const text = [intro, heading, lead, ...parts.map((p) => p.text), `${cta}: ${link}`, f.sharedBy ? `You got this because ${f.sharedBy} typed your address.` : ""]
+  const text = [intro, heading, lead, ...parts.map((p) => p.text), `${cta}: ${link}`, f.sharedBy && f.link ? "Downloading the PDF asks you to sign up to VenturePrep (free). The link works for 30 days." : "", f.sharedBy ? `You got this because ${f.sharedBy} typed your address.` : ""]
     .filter(Boolean).join("\n\n");
   return { subject, html, text };
 }
@@ -124,7 +129,8 @@ export function deckEmail(review: { id: string; title?: string | null; health?: 
   ];
   return wrap("deck", f, `Your deck review${health !== null ? `: ${Math.round(health)}/100` : ""}`,
     s(review.title, 80) ? `Deck Doctor: ${s(review.title, 80)}` : "Your Deck Doctor review", s(deck.verdict, 300), parts,
-    appLink(`/deck/review?id=${review.id}`), "Open the full review");
+    f.sharedBy && f.link ? f.link : appLink(`/deck/review?id=${review.id}`),
+    f.sharedBy && f.link ? "Download the full review (PDF)" : "Open your review in Deck Doctor");
 }
 
 // ── Investor Match ───────────────────────────────────────────────────────────

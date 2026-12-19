@@ -86,6 +86,8 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "deck-rewrite-offer": { title: "Rewrite my deck", what: "Deck Doctor rewrites the words inside your own text boxes, using this review and your Vault facts. Your template, layout, pictures and charts stay as they are. You accept each change before you download." },
   "rewrite-change": { title: "A proposed change", what: "Your words and the rewrite, side by side, with the finding it answers. It fits the same box in the same number of lines. Accept, edit or keep yours." },
   "rewrite-numbers": { title: "Numbers to fill in", what: "Lines where a number would help but your deck and Vault don't have it. Type the real number or reject the line. Nothing is made up." },
+  "deck-share-link": { title: "Share or download this review", what: "Download the full review as a PDF, or copy a link. People with the link see your score and top three changes, and sign up to VenturePrep (free) to download the PDF. Links last 30 days; switch one off any time." },
+  "shared-review-download": { title: "The full review", what: "The founder's whole Deck Doctor review as a PDF: every slide, the questions an investor will ask, and the words to change. Sign up or sign in to download it." },
   "rewrite-download": { title: "Download your deck", what: "Your own file with the changes you accepted. Everything else in it is exactly as you made it." },
   "deck-health": { title: "Deck health", what: "An overall score for how well the deck makes the case to an investor. It counts for 40 of your readiness score." },
   "deck-findings": { title: "Findings by priority", what: "What an investor would question, most important first, each tied to a slide." },
