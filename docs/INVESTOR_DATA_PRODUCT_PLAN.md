@@ -372,6 +372,16 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
 
   All of this is in migration `20261231200000_deal_data_v2.sql` (with
   `20261231210000_data_quality.sql`).
+- **Phase 2:**
+  - `investor_relationships` (directed: who led, who joined), `investor_stats` (per year,
+    local vs foreign), `company_rounds` and `investor_vehicles` (numbered funds roll up to
+    the firm), rebuilt nightly by `rebuild_investor_analytics()`
+    (`20261231220000_investor_analytics.sql`);
+  - investor profile: pace (active / slowing / no rounds in 12 months), round sizes joined
+    with n, seed follow-on rate, who it follows and who follows it, its companies afterwards,
+    activity from 2015;
+  - company profile: rounds in order with leads, others, returning investors, months
+    between rounds, step-up and every source.
 
 ---
 
