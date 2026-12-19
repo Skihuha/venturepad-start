@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Info } from "@/components/icons";
 import { investorHref } from "@/lib/profile-links";
 import { usd } from "@/lib/investor-insights";
+import { ReportError } from "@/components/market-intel/ReportError";
 import { patterns, headline, fewNote, PATTERN_KEYS, PATTERN_TITLE, type PatternKey, type Patterns, type Ref } from "@/lib/market-patterns";
 
 const PAGE = 20;
@@ -169,6 +170,7 @@ function PatternCard({ k }: { k: PatternKey }) {
         : <>
           {line && <p className="text-sm">{line}</p>}
           <Body k={k} r={data.result} />
+          <ReportError kind="pattern" id={k} label={PATTERN_TITLE[k]} compact />
         </>}
     </Card>
   );
@@ -179,7 +181,7 @@ export function MarketPatterns() {
     <section className="space-y-4">
       <p className="text-xs text-muted-foreground flex items-start gap-1">
         <Info className="h-3 w-3 mt-0.5 shrink-0" />
-        From published rounds with a cited source, back to 2015, rebuilt every night. Each number shows how many rounds or companies it comes from.
+        <span>From published rounds with a cited source, back to 2015, rebuilt every night. Each number shows how many rounds or companies it comes from. <Link to="/methodology" className="underline">How we collect this data</Link></span>
       </p>
       <nav className="flex gap-2 overflow-x-auto scrollbar-none pb-1" aria-label="Patterns">
         {PATTERN_KEYS.map((k) => (

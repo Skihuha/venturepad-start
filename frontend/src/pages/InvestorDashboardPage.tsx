@@ -13,6 +13,7 @@ import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatus
 import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
 import { DealFlowCard, FundCard, LookingForYou, SentRequests } from "@/components/investor/InvestorPanels";
 import { dealflow } from "@/lib/investor-dealflow";
+import { FundRoundsPanel } from "@/components/investor/FundRoundsPanel";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 type InvestorProfile = {
@@ -126,6 +127,7 @@ export default function InvestorDashboardPage() {
       <DealFlowCard verified={verified} />
       {ov && <SentRequests ov={ov} />}
       {ov && <FundCard ov={ov} />}
+      <FundRoundsPanel />
 
       {/* Market signals for investors: momentum, co-investors, round sizes, opted-in founder counts */}
       <section className="space-y-3">

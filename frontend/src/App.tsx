@@ -94,6 +94,7 @@ const ToolboxPage = lazy(() => import("./pages/ToolboxPage"));
 const GroupSessionsPage = lazy(() => import("./pages/GroupSessionsPage"));
 const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
+const MethodologyPage = lazy(() => import("./pages/MethodologyPage"));
 const GeePage = lazy(() => import("./pages/GeePage"));
 const GeeUninstalledPage = lazy(() => import("./pages/GeeUninstalledPage"));
 const GeeHelperPage = lazy(() => import("./pages/GeeHelperPage"));
@@ -444,6 +445,13 @@ const App = () => {
               <PublicLayout>
                 <Suspense fallback={<PageSkeleton full />}>
                   <SharedReviewPage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/methodology" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <MethodologyPage />
                 </Suspense>
               </PublicLayout>
             } />

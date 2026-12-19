@@ -1,0 +1,84 @@
+// ── /methodology (public): how the funding data is collected and checked ─────
+// Plain description of what the pipeline actually does (deal-radar, news-history,
+// deal_radar_ingest, fx, rebuild_* jobs). Keep it in step with the code; no numbers
+// here that the database doesn't produce.
+import { Link } from "react-router-dom";
+
+const SECTIONS: { title: string; body: string[] }[] = [
+  {
+    title: "Where the rounds come from",
+    body: [
+      "Funding announcements in African tech and business news, read every day, and the archives of those sites back to 2015. When an old article is gone, we read the Internet Archive's copy and cite that copy.",
+      "Lists of funding news that point to the original articles: we read the article itself and cite it, not the list.",
+      "Funds' own websites: portfolio pages, team pages and fund announcements.",
+      "Funds that have claimed their profile can confirm the rounds they were in; those rounds say \"confirmed by the fund\".",
+    ],
+  },
+  {
+    title: "What counts as a round",
+    body: [
+      "A company, a date and at least one article that reports it. Every round links to its sources.",
+      "Stages and instruments use one spelling each (Pre-Seed, Seed, Series A…; equity, SAFE, convertible note, venture debt, grant…). When the article doesn't say, we leave it blank rather than guess.",
+      "Numbered funds (\"Fund II\") are counted under their firm.",
+    ],
+  },
+  {
+    title: "How we decide who led",
+    body: [
+      "An investor is the lead only when the article says so (\"led by\", \"co-led\"). Everyone else is a participant, a follow-on investor, a lender or a grant maker, as the article describes them.",
+      "We keep the words from the article behind each fact, so it can be checked.",
+    ],
+  },
+  {
+    title: "Amounts and currencies",
+    body: [
+      "Amounts are kept as written, in the original currency. The dollar value uses the exchange rate on the day of the announcement (daily rates from March 2024, European Central Bank rates before that).",
+      "Undisclosed amounts stay undisclosed. Round-size figures always say how many rounds had a known size.",
+    ],
+  },
+  {
+    title: "When sources disagree",
+    body: [
+      "If two articles give amounts more than 10% apart, or a different round, the round goes to a review queue and a person decides.",
+    ],
+  },
+  {
+    title: "How often it updates",
+    body: [
+      "News is checked daily, lists of funding news every three hours, and the archives every 20 minutes until they are read. Investor profiles and patterns are rebuilt every night.",
+      "Monthly reports are drafted from that month's rounds and published only after a person has checked them.",
+    ],
+  },
+  {
+    title: "What is missing",
+    body: [
+      "Rounds that were never announced publicly. Amounts that were never disclosed.",
+      "Older years are thinner than recent ones: we compare our yearly counts with published annual counts and keep reading archives to close the gap.",
+      "Every pattern shows how many rounds or companies it comes from. Numbers from fewer than 10 are marked: read them with care.",
+    ],
+  },
+  {
+    title: "Corrections",
+    body: [
+      "Anyone signed in can press \"Report an error\" on a round, a profile or a pattern. A person checks every report. When something is corrected, the profile lists the correction and its source.",
+    ],
+  },
+];
+
+export default function MethodologyPage() {
+  return (
+    <main className="max-w-3xl mx-auto px-4 py-10 space-y-8">
+      <header className="space-y-2">
+        <h1 className="text-2xl lg:text-3xl font-bold">How we collect funding data</h1>
+        <p className="text-muted-foreground">The rounds, investor profiles and patterns in Market Intelligence: where they come from, how they are checked, and what is missing.</p>
+      </header>
+      {SECTIONS.map((s) => (
+        <section key={s.title} className="space-y-2">
+          <h2 className="text-lg font-semibold">{s.title}</h2>
+          {s.body.map((p, i) => <p key={i} className="text-sm leading-relaxed">{p}</p>)}
+        </section>
+      ))}
+      <p className="text-sm"><Link to="/market-intelligence" className="underline">Open Market Intelligence</Link></p>
+    </main>
+  );
+}
