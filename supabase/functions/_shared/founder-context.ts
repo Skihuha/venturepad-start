@@ -18,7 +18,8 @@ export interface FounderContext {
   profile: { name: string | null; company: string | null; sector: string | null; stage: string | null; country: string | null; founder_type: string | null } | null;
   facts: Fact[];
   conflicts: Array<{ label: string; values: string[] }>;
-  dna: { archetype: string | null; verdict: string | null; blind_spots: string[]; at: string } | null;
+  /** traits / room: Founder DNA v4 (six trait scores, and how investors read the strongest). */
+  dna: { archetype: string | null; verdict: string | null; blind_spots: string[]; at: string; traits?: Record<string, { score: number; label: string }>; room?: string[] } | null;
   deck: { summary: string | null; concerns: string[]; score: number | null; at: string } | null;
   sim: { meetings: number; last_score: number | null; weak_areas: string[]; at: string | null };
   /** What the founder told Gee they came to do (founder_goals). */
@@ -71,8 +72,17 @@ export function buildFounderContext(uid: string, rows: {
         ? `${d.raise.ready ? "ready to raise" : "not ready yet"}${str(d.raise.money) ? ` (${d.raise.money})` : ""}${str(d.raise.why) ? `: ${d.raise.why}` : ""}`.slice(0, 300)
         : null,
       // blind spots: the risks the report found in the founder's own answers
-      blind_spots: (Array.isArray(d.receipts) ? d.receipts : []).filter((r: Row) => r?.kind === "risk").map((r: Row) => str(r.means)).filter(Boolean).slice(0, 3) as string[],
+      blind_spots: String(d.version) === "4"
+        // v4: what an investor reads into the founder's strongest traits
+        ? (Array.isArray(d.room) ? d.room : []).map((r: Row) => str(r.reads)).filter(Boolean).slice(0, 3) as string[]
+        : (Array.isArray(d.receipts) ? d.receipts : []).filter((r: Row) => r?.kind === "risk").map((r: Row) => str(r.means)).filter(Boolean).slice(0, 3) as string[],
       at: rows.dnaAt ?? "",
+      ...(String(d.version) === "4" ? {
+        traits: Object.fromEntries((Array.isArray(d.traits) ? d.traits : []).filter((t: Row) => str(t.key) && typeof t.score === "number")
+          .map((t: Row) => [t.key, { score: t.score, label: str(t.label) ?? "Balanced" }])),
+        room: (Array.isArray(d.room) ? d.room : []).filter((r: Row) => str(r.label))
+          .map((r: Row) => `${r.label}: investors may think "${str(r.reads) ?? ""}" and ask "${str(r.question) ?? ""}"`).slice(0, 3),
+      } : {}),
     } : null,
     deck: rows.review ? {
       summary: brief?.deck_summary ?? null, concerns: brief?.deck_concerns ?? [],
@@ -138,7 +148,10 @@ export function contextForPrompt(c: FounderContext, opts: { maxChars?: number; i
   if (c.goal) parts.push(`Goal (the founder's own choice or words): ${c.goal.goal}${c.goal.win_30d ? `; a win in the next 30 days: ${c.goal.win_30d}` : ""}${c.goal.raising ? `; ${c.goal.raising}` : ""}`);
   if (inc.has("facts") && c.facts.length) parts.push(`Facts (with sources):\n${factsForPrompt(c.facts)}`);
   if (inc.has("facts") && c.conflicts.length) parts.push(`These facts disagree, don't pick one: ${c.conflicts.map((x) => `${x.label} (${x.values.join(" vs ")})`).join("; ")}`);
-  if (inc.has("dna") && c.dna) parts.push(`Founder DNA: ${[c.dna.archetype, c.dna.verdict && `raise verdict: ${c.dna.verdict}`].filter(Boolean).join("; ")}${c.dna.blind_spots.length ? `; blind spots: ${c.dna.blind_spots.join("; ")}` : ""}`);
+  if (inc.has("dna") && c.dna) {
+    const traits = c.dna.traits ? Object.entries(c.dna.traits).map(([k, t]) => `${k} ${t.label} (${t.score})`).join(", ") : "";
+    parts.push(`Founder DNA: ${[c.dna.archetype, c.dna.verdict && `raise verdict: ${c.dna.verdict}`, traits && `traits: ${traits}`].filter(Boolean).join("; ")}${c.dna.room?.length ? `\nIn an investor meeting: ${c.dna.room.join("; ")}` : c.dna.blind_spots.length ? `; blind spots: ${c.dna.blind_spots.join("; ")}` : ""}`);
+  }
   if (inc.has("deck") && c.deck) parts.push(`Latest deck review: ${c.deck.summary ?? ""}${c.deck.concerns.length ? ` Concerns: ${c.deck.concerns.join("; ")}` : ""}`);
   if (inc.has("sim") && c.sim.meetings) parts.push(`Pitch practice: ${c.sim.meetings} meeting(s)${c.sim.last_score != null ? `, last score ${c.sim.last_score}` : ""}${c.sim.weak_areas.length ? `; weak on ${c.sim.weak_areas.join(", ")}` : ""}`);
   const out = parts.join("\n");

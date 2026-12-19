@@ -27,7 +27,7 @@ const RAISE = "raise_first", NEXT = "raise_next";
 export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   // ── Pages (fallbacks) ──────────────────────────────────────────────────────
   "page:home": { title: "Home", what: "Your goal, your next step, your readiness score and what's due. Start each visit here." },
-  "page:founder-dna": { title: "Founder DNA", what: "Questions about how you build and raise. The report says whether to raise now, your blind spots and what investors will ask first.", href: "/agent0", tool: "Founder DNA" },
+  "page:founder-dna": { title: "Founder DNA", what: "Investors back the founder before the product. Everyday questions show what kind of founder you are, how investors will read you and how to answer it.", href: "/agent0", tool: "Founder DNA" },
   "page:deck-doctor": { title: "Deck Doctor", what: "Upload your deck as a PowerPoint or a PDF. It's read slide by slide the way an investor reads it, with a rewrite for each weak slide.", href: "/deck/review", tool: "Deck Doctor" },
   "page:simulator": { title: "Pitch Simulator", what: "A practice meeting with a fictional investor who pushes on your numbers, then a debrief on where you were strong and where you lost the room.", href: "/simulation", tool: "Pitch Simulator" },
   "page:investor-agent": { title: "Investor Match", what: "Funds that have backed companies like yours, with the evidence for each match and who to contact first.", href: "/investor-agent", tool: "Investor Match" },
@@ -78,6 +78,12 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "dna-checklist": { title: "What investors at your stage check", what: "The things investors check at your stage, ticked where your answers show you have them." },
   "dna-receipt": { title: "You said, and what it means", what: "One of your own answers, and what an investor would read into it." },
   "dna-since": { title: "Since last time", what: "What moved since your last Founder DNA." },
+  "dna-trait-bars": { title: "How you think", what: "Six traits, each with two ends that are both fine. The words under each bar are the answer that placed you there." },
+  "dna-investor-room": { title: "In the investor room", what: "For your strongest traits: what an investor reads into it, the question you'll get, how to answer it and the strength to lead with.", goal: { [RAISE]: "Practise these questions before your first meeting." } },
+  "dna-edge": { title: "Your edge", what: "The strengths to put first in your pitch and your deck." },
+  "dna-moves": { title: "Your next 3 moves", what: "One move per strong trait, each with the tool that helps. They're also on your Home page as to-dos." },
+  "dna-is-this-you": { title: "Is this you?", what: "Tell Gee how well the report describes you. It helps Gee read founders better." },
+  "dna-context": { title: "Where the business is", what: "Gee only asks what fits your stage, so nobody with an idea gets asked about users." },
   "dna-save-vault": { title: "Save to your Vault", what: "Keeps this report in your Founder Vault so other tools and your data room can use it." },
 
   // ── Deck Doctor ────────────────────────────────────────────────────────────

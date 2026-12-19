@@ -73,7 +73,10 @@ export function dnaEmail(d: Record<string, unknown>, sessionId: string | null, f
   const raise = (d.raise && typeof d.raise === "object" ? d.raise : null) as Record<string, unknown> | null;
   const verdict = raise && s(raise.why, 400) ? [`${raise.ready ? "Yes, you can start" : "Not yet"}. ${s(raise.why, 400)}`, s(raise.before, 300) && `Before you ask anyone: ${s(raise.before, 300)}`].filter(Boolean) as string[] : [];
   const questions = arr<string>(d.investor_questions).map((q) => s(q, 220)).filter(Boolean).slice(0, 3);
-  const checklistBased = d.version === 3 || d.score_basis === "checklist";
+  const checklistBased = d.version === 3 || d.version === 4 || d.score_basis === "checklist";
+  // v4: investors back the founder first, so the email leads with how they'll read you.
+  const room = d.version === 4 ? arr(d.room).map((r) => [s(r.label, 40), s(r.reads, 200), s(r.counter, 240)]).filter(([l, x]) => l && x)
+    .map(([l, x, c]) => `${l}. An investor may think: "${x}" ${c ? `Counter it: ${c}` : ""}`.trim()) : [];
   const link = f.guest ? appLink("/login?signup=1&from=agent0") : appLink(sessionId ? `/agent0?report=${sessionId}` : "/agent0");
   const who = f.sharedBy ? "Founder Type" : "Your Founder Type";
   return wrap("dna", f, f.sharedBy ? `${f.sharedBy}'s Founder DNA: ${name}` : `Your Founder DNA: ${name}`,
@@ -84,6 +87,7 @@ export function dnaEmail(d: Record<string, unknown>, sessionId: string | null, f
           ? { html: scoreBlock("Ready for your stage", score, 100, "What investors at your stage check"), text: `Ready for your stage: ${Math.round(score)}/100` }
           : { html: scoreBlock("Investor readiness", score, 100), text: `Investor readiness: ${Math.round(score)}/100` }
         : { html: "", text: "" },
+      list("How investors will read you", room),
       list("Should you raise now?", verdict),
       list("Top gaps to close", gaps.filter(Boolean).slice(0, 3)),
       list("Questions investors will ask you", questions),

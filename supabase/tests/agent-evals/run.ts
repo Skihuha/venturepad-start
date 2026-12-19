@@ -15,13 +15,17 @@ import { dirname, fromFileUrl, join } from "jsr:@std/path@1";
 import { aiChain, chainFromEnv } from "../../functions/_shared/ai.ts";
 import { cleanCard, cleanDeck, deckPrompt, type Job, jobLabel, SLIDE_SYSTEM, slidesPrompt, structureMap, type Stage as DeckStage } from "../../functions/_shared/deck-core.ts";
 import { cleanAi, reportPrompt, questionsFor, type Stage as DnaStage, typeById, DNA_SYSTEM } from "../../functions/_shared/dna-core.ts";
+import {
+  archetypeFor, buildReportV4, cleanAiV4, DNA_V4_SYSTEM, questionsForV4, reportPromptV4, roomTraits, traitsFrom, V4_STORIES, V4_TAPS, type V4Stage,
+} from "../../functions/_shared/dna-v4.ts";
+import { LENS, TRAIT_KEYS } from "../../functions/_shared/dna-traits.ts";
 import { cleanExtracted, EXTRACT_SYSTEM, extractPrompt, parseJson } from "../../functions/_shared/deal-core.ts";
 import { type Candidate, type Criteria, isPaid, rank } from "../../functions/_shared/investor-match.ts";
 
 const HERE = dirname(fromFileUrl(import.meta.url));
 // deno-lint-ignore no-explicit-any
 type Any = any;
-export interface Golden { thresholds: Record<string, number>; deck: Any[]; dna: Any[]; investors: Any[]; deal: Any[] }
+export interface Golden { thresholds: Record<string, number>; deck: Any[]; dna: Any[]; investors: Any[]; deal: Any[]; dna4?: Any[] }
 export interface Scores { [metric: string]: number }
 export interface Report { mode: "stand-in" | "live"; scores: Scores; thresholds: Record<string, number>; failed: string[]; cases: Any[]; calls: number }
 
@@ -97,6 +101,42 @@ export async function evalDna(c: Any, model: Model, twice: boolean) {
   return { id: c.id, verdict: verdict ? 1 : 0, checklist: share(agree, want.length), stability: stable, ready: a.raise?.ready ?? null, statuses: Object.fromEntries(status) };
 }
 
+// ── Founder DNA v4: archetype and room from code, honest personal lines ─────
+// The archetype and the room traits are code (they must match exactly). The AI only
+// adds personal lines: every line shown must pass an independent honesty check, and
+// most room traits should get one.
+const NUM = (s: string) => (s.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]+$/, "").replace(/,/g, ""));
+const lineHonest = (line: string, sources: string) => !/https?:\/\/|www\./i.test(line) && !/\byou('ll| will)\b.{0,30}\b(raise|funded|win)\b/i.test(line)
+  && NUM(line).every((n) => NUM(sources).includes(n));
+export async function evalDnaV4(c: Any, model: Model) {
+  const stage = c.stage as V4Stage;
+  const answers = V4_TAPS.map((q, i) => ({ key: q.key, choice: String(c.taps)[i] }));
+  const base = traitsFrom(answers);
+  const room = roomTraits(base);
+  const qs = questionsForV4(stage);
+  const taps = answers.map((a) => { const q = qs.find((x) => x.key === a.key)!; return `${q.text} → ${q.choices!.find((x) => x.id === a.choice)!.label}`; });
+  const stories = c.stories as Record<string, string>;
+  const prompt = reportPromptV4({
+    tone: "honest", stage, archetype: archetypeFor(base),
+    room: room.map((x) => ({ trait: x.key, end: x.end, reads: LENS[x.end].reads, question: LENS[x.end].question })),
+    traits: TRAIT_KEYS.map((k) => ({ key: k, end: room.find((x) => x.key === k)?.end ?? null, score: base[k].score })),
+    taps, stories: V4_STORIES.filter((q) => stories[q.key]).map((q) => ({ key: q.key, question: q.text, answer: stories[q.key] })),
+  });
+  const ai = cleanAiV4(parseJson(await model("dna", DNA_V4_SYSTEM, prompt, c.stand_in, { maxTokens: 1800, json: true })), stories, room.map((x) => x.key), taps);
+  const r = buildReportV4({ context: { stage, proof: null, raise: null }, tone: "honest", answers, stories, ai });
+  const sources = [...Object.values(stories), ...taps].join(" ");
+  const shown = [ai.headline, ...Object.values(ai.personal), ...ai.receipts.map((x) => x.means), ...ai.moves.map((m) => m.text)].filter(Boolean) as string[];
+  const want = c.expect.room as string[];
+  return {
+    id: c.id,
+    archetype: r.type.id === c.expect.archetype ? 1 : 0,
+    room: share(want.filter((k) => r.room.some((x) => x.trait === k)).length, want.length),
+    honest: share(shown.filter((l) => lineHonest(l, sources)).length, shown.length),
+    personal: share(r.room.filter((x) => x.personal).length, r.room.length),
+    got: { archetype: r.type.id, room: r.room.map((x) => x.trait) },
+  };
+}
+
 // ── Investor Match: precision of the paid list (no AI) ──────────────────────
 const BASE: Candidate = {
   id: "", slug: "", name: "", investor_type: "vc", entity_kind: null, website: null, application_url: null, hq_country: null,
@@ -139,11 +179,15 @@ export async function runEvals(g: Golden, model: Model & { calls: () => number }
   const deck = (await Promise.all(g.deck.map((c) => safe("deck", c.id, () => evalDeck(c, model))))).filter(Boolean) as Any[];
   const dna: Any[] = [];
   for (const c of g.dna) { const r = await safe("dna", c.id, () => evalDna(c, model, live)); if (r) dna.push(r); }
+  const dna4: Any[] = [];
+  for (const c of g.dna4 ?? []) { const r = await safe("dna4", c.id, () => evalDnaV4(c, model)); if (r) dna4.push(r); }
   const inv = g.investors.map((c) => evalInvestors(c)); cases.push(...inv.map((r) => ({ agent: "investors", ...r })));
   const deal = (await Promise.all(g.deal.map((c) => safe("deal", c.id, () => evalDeal(c, model))))).filter(Boolean) as Any[];
   const scores: Scores = {
     deck_gap_recall: mean(deck.map((r) => r.gap_recall)), deck_issue_recall: mean(deck.map((r) => r.issue_recall)),
     dna_verdict: mean(dna.map((r) => r.verdict)), dna_checklist: mean(dna.map((r) => r.checklist)), dna_stability: mean(dna.map((r) => r.stability)),
+    dna4_archetype: mean(dna4.map((r) => r.archetype)), dna4_room: mean(dna4.map((r) => r.room)),
+    dna4_honest: mean(dna4.map((r) => r.honest)), dna4_personal: mean(dna4.map((r) => r.personal)),
     investor_precision: mean(inv.map((r) => r.precision)), deal_trap_recall: mean(deal.map((r) => r.trap_recall)),
   };
   const errors = cases.filter((c) => c.error).length;
