@@ -162,7 +162,9 @@ export default function InvestorProfilePage() {
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap gap-1.5">
-            <Badge variant="secondary">{INVESTOR_TYPE_LABEL[inv.investor_type] ?? inv.investor_type}</Badge>
+            <Badge variant="secondary" title={(inv as { investor_type_source?: string }).investor_type_source === "name" ? "Worked out from its name" : undefined}>
+              {INVESTOR_TYPE_LABEL[inv.investor_type] ?? inv.investor_type}{(inv as { investor_type_source?: string }).investor_type_source === "name" ? " (from its name)" : ""}
+            </Badge>
             {inv.is_impact && <Badge variant="outline">Impact</Badge>}
             {inv.tags?.includes("us-only") && <Badge variant="outline">US entity needed</Badge>}
             {inv.tags?.includes("native-cdfi") && <Badge variant="outline">Native CDFI</Badge>}

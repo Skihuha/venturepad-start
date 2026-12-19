@@ -18,6 +18,9 @@ const humanError = (e: unknown) => humanDetail(e instanceof Error ? e.message : 
 
 export const monthLabel = (m: string) =>
   new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Africa/Nairobi" });
+/** "Q1 2026" for a quarter starting 2026-01-01; the month's name otherwise. */
+export const periodLabel = (m: string, period: "month" | "quarter" = "month") =>
+  period === "quarter" ? `Q${Math.floor((Number(m.slice(5, 7)) - 1) / 3) + 1} ${m.slice(0, 4)}` : monthLabel(m);
 
 /** "up 20% on last month" — null when there is no earlier figure to compare with. */
 export function change(now: number, before: number | null | undefined, what: string): string | null {
@@ -31,16 +34,17 @@ function Report({ r, admin }: { r: MarketReport; admin: boolean }) {
   const qc = useQueryClient();
   const [note, setNote] = useState("");
   const publish = useMutation({
-    mutationFn: () => patterns.publish(r.month, note),
+    mutationFn: () => patterns.publish(r.month, note, r.period ?? "month"),
     onSuccess: () => { toast.success("Published"); qc.invalidateQueries({ queryKey: ["market-reports"] }); },
     onError: (e) => toast.error(humanError(e)),
   });
-  const vsPrev = change(b.rounds, b.previous_month?.rounds, "the month before");
+  const q = r.period === "quarter";
+  const vsPrev = change(b.rounds, b.previous_month?.rounds, q ? "the quarter before" : "the month before");
   const vsYear = change(b.rounds, b.same_month_last_year?.rounds, "a year earlier");
   return (
     <Card className="p-4 space-y-3" data-testid="market-report">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{monthLabel(r.month)}</h3>
+        <h3 className="font-semibold">{periodLabel(r.month, r.period)}</h3>
         {r.status === "draft" && <Badge variant="outline">Draft — only admins see this</Badge>}
       </div>
       <p className="text-sm">
@@ -81,8 +85,9 @@ export function MonthlyReports({ admin }: { admin: boolean }) {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["market-reports"], queryFn: patterns.reports, staleTime: 600_000 });
   const [month, setMonth] = useState(lastMonth().slice(0, 7));
+  const [period, setPeriod] = useState<"month" | "quarter">("month");
   const draft = useMutation({
-    mutationFn: () => patterns.draft(`${month}-01`),
+    mutationFn: () => patterns.draft(`${month}-01`, period),
     onSuccess: () => { toast.success("Draft ready — read it, then publish"); qc.invalidateQueries({ queryKey: ["market-reports"] }); },
     onError: (e) => toast.error(humanError(e)),
   });
@@ -90,10 +95,13 @@ export function MonthlyReports({ admin }: { admin: boolean }) {
   const rows = data ?? [];
   return (
     <section className="space-y-4">
-      <h2 className="font-semibold text-lg">Monthly report</h2>
+      <h2 className="font-semibold text-lg">Monthly and quarterly reports</h2>
       {admin && (
         <Card className="p-4 flex flex-col sm:flex-row gap-2 sm:items-center">
-          <span className="text-sm">Draft the report for</span>
+          <span className="text-sm">Draft the report for the</span>
+          <select className="h-10 rounded-md border bg-background px-2 text-sm" value={period} onChange={(e) => setPeriod(e.target.value as "month" | "quarter")} aria-label="Month or quarter">
+            <option value="month">month</option><option value="quarter">quarter containing</option>
+          </select>
           <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 sm:w-44" />
           <Button variant="outline" className="h-10" disabled={draft.isPending || !month} onClick={() => draft.mutate()}>Build draft</Button>
         </Card>
@@ -101,7 +109,7 @@ export function MonthlyReports({ admin }: { admin: boolean }) {
       {isLoading ? <p className="text-sm text-muted-foreground animate-pulse">Loading…</p>
         : !rows.length ? <p className="text-sm text-muted-foreground">No report published yet. Each month's report goes up once a person has checked it.</p>
         : <>
-          {rows.slice(0, n).map((r) => <Report key={r.month} r={r} admin={admin} />)}
+          {rows.slice(0, n).map((r) => <Report key={`${r.month}:${r.period ?? "month"}`} r={r} admin={admin} />)}
           {rows.length > n && <Button variant="outline" className="h-10 w-full" onClick={() => setN(n + 6)}>Earlier reports</Button>}
         </>}
     </section>

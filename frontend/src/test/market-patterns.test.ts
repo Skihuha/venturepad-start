@@ -29,3 +29,12 @@ describe("market patterns", () => {
     expect(monthLabel("2026-11-01")).toBe("November 2026");
   });
 });
+
+import { periodLabel } from "@/components/market-intel/MonthlyReports";
+describe("report periods", () => {
+  it("names quarters", () => {
+    expect(periodLabel("2026-04-01", "quarter")).toBe("Q2 2026");
+    expect(periodLabel("2026-10-01", "quarter")).toBe("Q4 2026");
+    expect(periodLabel("2026-11-01")).toBe("November 2026");
+  });
+});

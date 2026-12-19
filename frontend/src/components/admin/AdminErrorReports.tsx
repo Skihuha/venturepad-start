@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { trust, type ErrorReport } from "@/lib/data-trust";
+import { trust, type ErrorReport, type FundSubmission } from "@/lib/data-trust";
 
 function Row({ r }: { r: ErrorReport }) {
   const qc = useQueryClient();
@@ -54,6 +54,40 @@ export function AdminErrorReports() {
       {isLoading ? <p className="text-sm text-muted-foreground animate-pulse">Loading…</p>
         : !data?.length ? <p className="text-sm text-muted-foreground">No {status} reports.</p>
         : data.map((r) => <Row key={r.id} r={r} />)}
+    </section>
+  );
+}
+
+// ── Rounds sent by funds (give to get): open the link, then approve or turn down ──
+function Submission({ s }: { s: FundSubmission }) {
+  const qc = useQueryClient();
+  const [note, setNote] = useState("");
+  const m = useMutation({
+    mutationFn: (approve: boolean) => trust.decideSubmission(s.id, approve, note),
+    onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["admin-fund-submissions"] }); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save"),
+  });
+  return (
+    <Card className="p-4 space-y-2 text-sm">
+      <p><span className="font-semibold">{s.fund}</span> says it {s.role === "lead" ? "led" : s.role === "participant" ? "joined" : s.role.replace("_", " ")} a round in <span className="font-semibold">{s.company_name}</span>{s.company_country ? ` (${s.company_country})` : ""}</p>
+      <p className="text-muted-foreground">{s.stage ?? "Round not given"} · {s.round_date} · {s.amount ? `${s.amount.toLocaleString()} ${s.currency ?? ""}` : "size not given"}</p>
+      <a href={s.source_url} target="_blank" rel="noopener noreferrer" className="underline break-all">{s.source_url}</a>
+      {s.note && <p className="text-muted-foreground">{s.note}</p>}
+      <div className="flex flex-col sm:flex-row gap-2">
+        <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note to the fund (optional)" className="h-10" />
+        <Button className="h-10" disabled={m.isPending} onClick={() => m.mutate(true)}>The link shows it: add</Button>
+        <Button variant="outline" className="h-10" disabled={m.isPending} onClick={() => m.mutate(false)}>Turn down</Button>
+      </div>
+    </Card>
+  );
+}
+
+export function AdminFundSubmissions() {
+  const { data } = useQuery({ queryKey: ["admin-fund-submissions"], queryFn: () => trust.submissionsQueue("pending") });
+  return (
+    <section className="space-y-3">
+      <h2 className="font-semibold text-lg">Rounds sent by funds</h2>
+      {!data?.length ? <p className="text-sm text-muted-foreground">Nothing waiting.</p> : data.map((s) => <Submission key={s.id} s={s} />)}
     </section>
   );
 }

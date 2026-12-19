@@ -409,6 +409,18 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
 - **Phase 4 (API):** read-only `data-api` (`/v1/deals`, investors, companies, patterns,
   OpenAPI at `/v1/openapi.json`) for Data licence keys; keys kept as SHA-256 only, 5 per
   person, revocable, stop when the plan ends (`20261231260000_data_api.sql`).
+- **Phase 5 (grow)** (`20261231270000_grow.sql`):
+  - fund websites in the history reader: funds with 3+ published rounds since 2019 and a
+    website become `history_sites` of kind `fund` (`history_add_fund_sites`, 40 to start);
+  - investor type read from the name when nothing better is known (DFI, angel network,
+    accelerator, family office, foundation, venture debt, bank, government, VC), marked
+    "(from its name)" on the profile; only investors in a published round or portfolio;
+  - claimed funds add their own rounds (`fund_submit_round`, 30 a day); an admin approves
+    or rejects them in Admin › Error reports and fund rounds; approved rounds go through
+    `deal_radar_ingest` and are marked "confirmed by the fund";
+  - give-to-get: a fund that confirms 5 rounds or has 2 rounds approved in 90 days gets
+    30 days of Market Pro (`data_contributor`, `give_to_get_grant()`, nightly);
+  - quarterly reports next to the monthly ones (`market_reports.period`).
 
 ---
 
