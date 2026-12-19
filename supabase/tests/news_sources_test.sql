@@ -23,10 +23,10 @@ SELECT pg_temp.check((SELECT kind = 'news' AND sme_articles = 1 FROM public.news
 SELECT pg_temp.check((SELECT public.news_sources_from_sme() = 0), 'nothing changes on a second run');
 
 -- A deal known only by its year.
-SELECT public.deal_radar_ingest('https://gone.example/yearco', 'sme-supportcentre.com', '{
+SELECT public.deal_radar_ingest('https://gone.example/yearco', 'gone.example', '{
   "kind": "deal", "company": {"name": "YearCo Test"}, "round": null, "amount_usd": 1000000, "date": "2021-01-01", "date_precision": "year",
   "investors": [{"name": "Year Angels Test", "lead": true}], "people": [], "new_fund": null}'::jsonb);
-SELECT pg_temp.check((SELECT d.date_precision = 'year' AND d.date_announced = '2021-01-01' AND d.source_name = 'sme-supportcentre.com'
+SELECT pg_temp.check((SELECT d.date_precision = 'year' AND d.date_announced = '2021-01-01' AND d.source_name = 'gone.example'
   FROM public.deals d WHERE d.source_url = 'https://gone.example/yearco'), 'a year-only deal is stored as such');
 SELECT public.deal_radar_ingest('https://news.example/yearco-later', 'news.example', '{
   "kind": "deal", "company": {"name": "YearCo Test"}, "amount_usd": 1000000, "date": "2021-09-14",

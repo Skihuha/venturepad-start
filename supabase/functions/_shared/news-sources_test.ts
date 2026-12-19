@@ -30,7 +30,7 @@ Deno.test("domainOf: lower case, no www, http(s) only", () => {
 
 Deno.test("summary says only what the entry says", () => {
   const s = smeSummary({ sme_id: 1, year: 2021, funder: "Naspers", company: "Naked", stage: "Early stage", amount: "US$11 million", url: "https://techcrunch.com/x", domain: "techcrunch.com" });
-  assertEquals(s, "Naked raised US$11 million from Naspers in 2021. Stage of the company: Early stage. Listed in the SME Support Centre funding news list, which cites https://techcrunch.com/x.");
+  assertEquals(s, "Naked raised US$11 million from Naspers in 2021. Stage of the company: Early stage. Reported by techcrunch.com: https://techcrunch.com/x.");
   assert(smeSummary({ sme_id: 1, year: null, funder: null, company: "X", stage: null, amount: "Undisclosed amount of funding", url: "u", domain: "d.com" }).startsWith("X raised an undisclosed amount."));
   assert(smeSummary({ sme_id: 2, year: 2026, funder: "Co-led by Novastar Ventures and Norrsken22", company: "Chowdeck", stage: null, amount: "US$21 million", url: "u", domain: "d.com" })
     .startsWith("Chowdeck raised US$21 million in a round co-led by Novastar Ventures and Norrsken22 in 2026."));

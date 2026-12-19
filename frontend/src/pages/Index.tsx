@@ -31,6 +31,7 @@ import { LiveBand } from "@/components/landing/LiveBand";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { ToolsShowcase } from "@/components/landing/ToolsShowcase";
 import { FinalCTA } from "@/components/landing/FinalCTA";
+import { callHref } from "@/lib/opportunity-link";
 
 // ── Theme: lib/theme (dark, light, match phone) ──────────────────────────────
 
@@ -200,7 +201,7 @@ export default function Index() {
                 {week.isSuccess && opps.length === 0 && <p className="text-sm text-muted-foreground">No open calls right now — check back on Monday.</p>}
                 {opps.slice(0, 3).map((o) => {
                   const d = o.deadline ? daysLeft(o.deadline) : null;
-                  const href = o.application_url || o.source_url || "/this-week";
+                  const href = callHref(o) ?? "/this-week";
                   return (
                     <a key={o.id} href={href} target="_blank" rel="noreferrer" className="block min-w-0 overflow-hidden rounded-xl border border-border/60 bg-card/50 p-4 hover:border-accent/50 transition-colors">
                       <p className="text-xs font-semibold text-muted-foreground">

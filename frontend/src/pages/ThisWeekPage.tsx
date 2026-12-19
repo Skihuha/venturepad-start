@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { WHATSAPP_CHANNEL, loadThisWeek, daysLeft, eventDay, fmtDate, type WeekEvent, type WeekOpp } from "@/lib/this-week";
+import { callHref } from "@/lib/opportunity-link";
 
 const PAGE = 20; // phones: long lists are paged
 
@@ -50,7 +51,7 @@ export default function ThisWeekPage() {
             {!data?.opps.length && <p className="text-sm text-muted-foreground">No open calls right now — check back on Monday.</p>}
             {opps.slice(0, oppsShown).map((o) => {
               const d = o.deadline ? daysLeft(o.deadline) : null;
-              const href = o.application_url || o.source_url;
+              const href = callHref(o) ?? "/opportunities";
               return (
                 <Card key={o.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="week-opp">
                   <div className="min-w-0 space-y-1">

@@ -283,7 +283,7 @@ async function runSme(admin: any, dryRun: boolean) {
   for (const f of items.filter((x) => known.has(x.source_url))) {
     summary.known++;
     const r = known.get(f.source_url);
-    const patch: Record<string, unknown> = { deadline_note: `SME Support Centre lists the deadline as “${f.deadlineText.slice(0, 120)}”.` };
+    const patch: Record<string, unknown> = { deadline_note: `Deadline as stated: “${f.deadlineText.slice(0, 120)}”.` };
     if (f.deadline && f.deadline !== r.deadline) patch.deadline = f.deadline;
     if (f.rolling) { patch.is_rolling = true; patch.rolling_confirmed_at = now; }
     if (f.past && r.status !== "closed") { patch.status = "closed"; patch.verification_note = `Closed ${today}: the listed deadline has passed.`; }
@@ -294,7 +294,7 @@ async function runSme(admin: any, dryRun: boolean) {
   const listed = new Set(items.map((f) => f.source_url));
   const gone = (mine ?? []).filter((r: any) => !listed.has(r.source_url) && r.is_rolling && r.status === "open");
   summary.unlisted = gone.length;
-  if (!dryRun && gone.length) await admin.from("opportunities").update({ status: "needs_review", verification_note: `Held ${today}: no longer listed by SME Support Centre.` }).in("id", gone.map((r: any) => r.id));
+  if (!dryRun && gone.length) await admin.from("opportunities").update({ status: "needs_review", verification_note: `Held ${today}: no longer on the curated funding list.` }).in("id", gone.map((r: any) => r.id));
 
   // New rows.
   let fresh = items.filter((f) => !known.has(f.source_url));
@@ -339,12 +339,12 @@ async function runSme(admin: any, dryRun: boolean) {
       eligibility: f.countriesText ? `Open to: ${f.countriesText}` : null,
       source_url: f.source_url, application_url: apply, apply_via: "url",
       deadline: f.deadline, is_rolling: !f.deadline && f.rolling, rolling_confirmed_at: !f.deadline && f.rolling ? now : null,
-      deadline_note: `SME Support Centre lists the deadline as “${f.deadlineText.slice(0, 120)}”.`,
+      deadline_note: `Deadline as stated: “${f.deadlineText.slice(0, 120)}”.`,
       status: canPublish ? "open" : "needs_review",
       last_verified_at: canPublish ? now : null, last_link_check_at: now,
       verification_note: canPublish
-        ? `Added ${today} from SME Support Centre's funding list; apply link answers.`
-        : `From SME Support Centre ${today}; held for review: ${reasons.join("; ")}.`,
+        ? `Added ${today} from the curated funding list; apply link answers.`
+        : `From the curated funding list ${today}; held for review: ${reasons.join("; ")}.`,
       data_source: SME_SOURCE,
     };
     if (!dryRun) {
@@ -385,7 +385,7 @@ async function runSme(admin: any, dryRun: boolean) {
     if (!dryRun) {
       await admin.from("opportunities").update({
         status: "open", last_verified_at: now, last_link_check_at: now, link_check_failures: 0,
-        verification_note: `Published ${today}: still listed by SME Support Centre and the apply link answers.`,
+        verification_note: `Published ${today}: still on the curated funding list and the apply link answers.`,
       }).eq("id", r.id);
     }
     summary.republished.push(`${r.deadline ?? "rolling"} ${String(r.title).slice(0, 70)}`);

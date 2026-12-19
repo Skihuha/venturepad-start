@@ -107,6 +107,9 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
 - **Truth only.** No invented users, numbers, testimonials, logos or results. Live
   numbers come from the database. Simulator investors are fictional characters
   (`persona-character.ts`); never present them as real people.
+  Lists we read data from (SME Support Centre's funding calls, events and deal news) are
+  never named to users: people see the funder's page or the article's own site
+  (`lib/opportunity-link.ts`); the list shows only in Admin › News sources.
 - **Phones first.** Most users are on phones. Tap targets ≥ 40px, no sideways page
   scroll, long lists paged (20 at a time), nothing hidden behind the tab bar or Gee.
 - **Secrets** never go in code, commits or logs. Supabase production access from tools

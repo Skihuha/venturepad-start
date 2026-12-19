@@ -1,6 +1,6 @@
 // ── Events: upcoming founder, developer and business events ──────────────────
 // One list, refreshed every morning by the events-feed job (Luma, Eventbrite, Meetup,
-// GDG Nairobi, and SME Support Centre's African trade events). Past events never
+// GDG Nairobi, and a curated list of African trade events). Past events never
 // show: the query only returns today onwards.
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -115,9 +115,6 @@ function EventCard({ ev }: { ev: EventRow }) {
         {who && (
           <p className="text-xs"><span className="font-semibold">Speakers & names mentioned: </span><span className="text-muted-foreground">{who}</span></p>
         )}
-        {ev.source_platform === "sme" && (
-          <p className="text-xs text-muted-foreground">Listed by <a href="https://sme-supportcentre.com/trade-events/" target="_blank" rel="noreferrer" className="underline">SME Support Centre</a></p>
-        )}
         {ev.tips && (
           <p className="text-xs rounded-md bg-primary/5 border border-primary/10 p-2.5 flex gap-1.5">
             <Lightbulb className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" /> <span>{ev.tips}</span>
@@ -188,7 +185,7 @@ export default function GroupSessionsPage() {
           <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center"><Calendar className="h-5 w-5 text-primary" /></div>
           <h1 className="font-sans text-3xl font-bold">Events</h1>
         </div>
-        <p className="text-muted-foreground text-sm">Upcoming events for founders, developers and the business community: pitch nights, investor meetups, hackathons and tech meetups in Nairobi, plus trade fairs, expos and business forums across Africa. Updated every morning from Luma, Eventbrite, Meetup, GDG and SME Support Centre.</p>
+        <p className="text-muted-foreground text-sm">Upcoming events for founders, developers and the business community: pitch nights, investor meetups, hackathons and tech meetups in Nairobi, plus trade fairs, expos and business forums across Africa. Updated every morning from Luma, Eventbrite, Meetup, GDG and organisers' own pages.</p>
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center gap-3">

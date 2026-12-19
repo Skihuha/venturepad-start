@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const o: any = Array.isArray((r as any).opportunity) ? (r as any).opportunity[0] : (r as any).opportunity;
     const kind = dueReminder({ save_id: r.id, deadline: o.deadline, status: o.status, reminded_7d_at: r.reminded_7d_at, reminded_1d_at: r.reminded_1d_at }, today);
     if (!kind) continue;
-    const link = o.application_url || (o.apply_email ? `mailto:${o.apply_email}` : null) || o.source_url;
+    const link = o.application_url || (o.apply_email ? `mailto:${o.apply_email}` : null) || (o.source_url && !/sme-supportcentre\.com/.test(o.source_url) ? o.source_url : null);
     seen.add(linkKey(r.user_id, link, o.title));
     const byKind = due.get(r.user_id) ?? new Map();
     byKind.set(kind, [...(byKind.get(kind) ?? []), { id: r.id, table: "saved_opportunities", call: { title: o.title, organization: o.organization, deadline: o.deadline, link } }]);
