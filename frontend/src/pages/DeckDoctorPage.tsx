@@ -3,6 +3,7 @@
 // "replace this → with this" → the structure map → the 5 changes that matter most.
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { ShareWithAdvisor } from "@/components/advisor/ShareWithAdvisor";
+import { ShareReviewLink } from "@/components/deck/ShareReviewLink";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -242,7 +243,8 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
 
       {r.id && <RewriteOffer reviewId={r.id} source={source} hasBlocks={slides.some((s) => (s.blocks?.length ?? 0) > 0)} />}
 
-      {r.id && <EmailReportButton kind="deck" id={r.id} />}
+      {r.id && <ShareReviewLink reviewId={r.id} title={title} />}
+      {r.id && <EmailReportButton kind="deck" id={r.id} shareLabel="Email it to someone" shareNote="They get a short summary with your name on it, and a link to download the full review as a PDF after signing up to VenturePrep (free)." />}
       {r.id && <ShareWithAdvisor kind="deck" reportId={r.id} />}
       <InvestorOptIn context="deck" />
       <Card className="p-4 flex flex-wrap items-center gap-2" data-testid="deck-export">
@@ -256,7 +258,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
         }} data-testid="deck-copy-brief"><ClipboardCopy className="h-4 w-4 mr-1" />Copy brief for Claude</Button>
         <Button size="sm" variant="outline" onClick={() => downloadText(briefFileName(title, r.version), deckBrief(r, slides, title))} data-testid="deck-download-brief"><Download className="h-4 w-4 mr-1" />Download brief</Button>
         <Button size="sm" variant="outline" onClick={() => downloadText(outlineFileName(title, r.version), deckOutlineDoc(r, slides, title), "application/msword")} data-testid="deck-download-outline"><FileText className="h-4 w-4 mr-1" />Slide outline (Word)</Button>
-        <Button size="sm" variant="outline" onClick={() => { if (!printReport(r, slides, title, thumbs)) toast({ title: "Allow pop-ups to print the report", variant: "destructive" }); }} data-testid="deck-print"><Printer className="h-4 w-4 mr-1" />Print / save PDF</Button>
+        <Button size="sm" variant="outline" onClick={() => { if (!printReport(r, slides, title, thumbs)) toast({ title: "Allow pop-ups to print the report", variant: "destructive" }); }} data-testid="deck-print"><Printer className="h-4 w-4 mr-1" />Print with slide pictures</Button>
       </Card>
 
       {r.format.warnings.length > 0 && (

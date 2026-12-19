@@ -40,6 +40,7 @@ const FounderDnaPage = lazy(() => import("./pages/FounderDnaPage"));
 const DeckPage = lazy(() => import("./pages/DeckPage"));
 const DeckDoctorPage = lazy(() => import("./pages/DeckDoctorPage"));
 const DeckRewritePage = lazy(() => import("./pages/DeckRewritePage"));
+const SharedReviewPage = lazy(() => import("./pages/SharedReviewPage"));
 const InvestorAgentPage = lazy(() => import("./pages/InvestorAgentPage"));
 const SimulationPage = lazy(() => import("./pages/SimulationPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
@@ -436,6 +437,13 @@ const App = () => {
               <PublicLayout>
                 <Suspense fallback={<PageSkeleton full />}>
                   <UnsubscribePage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/r/:token" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <SharedReviewPage />
                 </Suspense>
               </PublicLayout>
             } />

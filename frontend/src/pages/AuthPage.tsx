@@ -27,6 +27,7 @@ import {
   BUSINESS_MODELS, CUSTOMER_SEGMENTS, REVENUE_RANGES, FUNDING_RANGES,
 } from "@/lib/signup-options";
 import { stepMissing, allProfileStepsMissing, isNonProfitType } from "@/lib/signup-validation";
+import { takeSharedReview } from "@/lib/report-links";
 export {
   SECTORS, STAGES, COUNTRIES, EXPERTISE_OPTIONS, GEOGRAPHY_OPTIONS, SUB_VERTICALS,
   BUSINESS_MODELS, CUSTOMER_SEGMENTS, REVENUE_RANGES, FUNDING_RANGES,
@@ -333,7 +334,9 @@ export default function AuthPage() {
     const fromAgent0 = searchParams.get("from") === "agent0";
     trackEvent("login_done", { role });
 
-    if (role === "admin") navigate("/admin/dashboard");
+    const shared = takeSharedReview();
+    if (shared) navigate(shared);
+    else if (role === "admin") navigate("/admin/dashboard");
     else if (role === "advisor") navigate("/advisor/panel");
     else if (role === "investor") navigate("/investor/dashboard");
     else if (fromAgent0) navigate("/agent0");

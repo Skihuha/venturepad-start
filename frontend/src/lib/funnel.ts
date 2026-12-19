@@ -27,7 +27,8 @@ export type FunnelEvent =
   | "report_emailed" | "dna_guest_emailed" | "weekly_optin" | "google_prompt"
   | "welcome_open" | "welcome_begin" | "welcome_choice" | "welcome_skip"
   | "onboard_step" | "onboard_skip" | "goal_set" | "gee_point" | "gee_walk" | "gee_follow" | "gee_colour" | "onboard_voice"
-  | "gee_page_view" | "gee_install_click" | "gee_uninstalled" | "gee_web_draft";
+  | "gee_page_view" | "gee_install_click" | "gee_uninstalled" | "gee_web_draft"
+  | "review_link_made" | "shared_review_view" | "shared_review_signup" | "shared_review_download";
 
 export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
   const token = getSessionToken();
