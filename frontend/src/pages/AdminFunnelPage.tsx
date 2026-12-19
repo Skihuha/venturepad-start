@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import AgentUsageCard from "@/components/admin/AgentUsageCard";
+import AdminDnaQuality from "@/components/admin/AdminDnaQuality";
 import { GOALS, HEARD_FROM } from "@/lib/goals";
 
 const STEPS: { event: string; label: string }[] = [
@@ -124,6 +125,8 @@ export default function AdminFunnelPage() {
         <h2 className="font-bold">Gee</h2>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
       </Card>
+
+      <AdminDnaQuality days={days} />
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-goal-mix">
         <h2 className="font-bold">What founders came for, and how they found us</h2>

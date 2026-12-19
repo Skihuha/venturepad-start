@@ -9,6 +9,7 @@
 //   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
+import { TRAITS, type TraitKey } from "../../../../supabase/functions/_shared/dna-traits.ts";
 import { IntroRequests } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -256,11 +257,18 @@ export function HomeTop({ readiness }: { readiness: any }) {
 }
 
 // ── Blind spots to fix, from the latest Founder DNA ──────────────────────────
-interface Fix { id: string; text: string; done_at: string | null; session_id: string; idx: number }
+// v4 to-dos carry the trait they come from and the tool that helps with them.
+interface Fix { id: string; text: string; done_at: string | null; session_id: string; idx: number; trait?: TraitKey | null; tool?: string | null }
+const FIX_TOOL: Record<string, { label: string; href: string }> = {
+  simulation: { label: "Pitch Simulator", href: "/simulation" }, deck: { label: "Deck Doctor", href: "/deck/review" },
+  vault: { label: "Founder Vault", href: "/project" }, deal: { label: "Deal Room", href: "/term-sheet" },
+  investor_agent: { label: "Investor Match", href: "/investor-agent" }, funding: { label: "Funding calls", href: "/opportunities" },
+  tracker: { label: "Investor tracker", href: "/crm" }, events: { label: "Events", href: "/sessions" },
+};
 async function loadFixes(): Promise<Fix[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase.from("dna_fixes" as any) as any)
-    .select("id, text, done_at, session_id, idx, created_at").order("created_at", { ascending: false }).limit(12);
+    .select("*").order("created_at", { ascending: false }).limit(12);
   if (error || !data?.length) return [];
   const latest = data[0].session_id;
   return (data as Fix[]).filter((f) => f.session_id === latest).sort((a, b) => a.idx - b.idx);
@@ -287,12 +295,18 @@ function DnaFixes() {
       </div>
       <ul className="mt-2">
         {fixes.map((f) => (
-          <li key={f.id}>
+          <li key={f.id} className="flex items-start gap-2">
             <button type="button" onClick={() => tick(f)} disabled={busy === f.id} aria-pressed={!!f.done_at}
-              className="w-full flex items-start gap-2.5 min-h-11 py-2 text-left text-sm">
+              className="flex-1 flex items-start gap-2.5 min-h-11 py-2 text-left text-sm">
               {f.done_at ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <Circle className="h-5 w-5 shrink-0 text-muted-foreground" />}
-              <span className={cn(f.done_at && "line-through text-muted-foreground")}>{f.text}</span>
+              <span>
+                <span className={cn(f.done_at && "line-through text-muted-foreground")}>{f.text}</span>
+                {f.trait && TRAITS[f.trait] && <span className="block text-xs text-muted-foreground">For how investors read your {TRAITS[f.trait].name.toLowerCase()}</span>}
+              </span>
             </button>
+            {!f.done_at && f.tool && FIX_TOOL[f.tool] && (
+              <Link to={FIX_TOOL[f.tool].href} className="shrink-0 min-h-11 inline-flex items-center text-xs font-bold text-accent">{FIX_TOOL[f.tool].label}</Link>
+            )}
           </li>
         ))}
       </ul>

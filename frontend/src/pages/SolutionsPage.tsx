@@ -25,17 +25,17 @@ const DATA: Record<Demographic, SolutionData> = {
     desc: "Most early rejections aren't about the idea — they're about the founder's ability to frame it for an investor audience. VenturePrep gives you a structured path from raw vision to investor-ready narrative.",
     pain: "You have conviction. What you don't yet have is the language investors expect — a defensible market, a clear thesis, a reason why you specifically win. That gap is what we close.",
     tools: [
-      { id: 1, title: "Know Where You Stand First", desc: "Founder DNA is 14 questions, about 8 minutes, free. You get a score against what investors at your stage check, whether to raise now, and a clear starting point. No guessing about what to fix first.", icon: Dna },
+      { id: 1, title: "Know Where You Stand First", desc: "Investors back the founder before the product. Founder DNA is free: what kind of founder you are, how investors will read you, how to answer it, and whether to raise now.", icon: Dna },
       { id: 2, title: "Build Your First Deck", desc: "Deck Master walks you through each slide with structured agent prompts built on your specific context. The output speaks investor language — not just bullets inside a template.", icon: Presentation },
       { id: 3, title: "Hear the Objections Before the Meeting", desc: "Pitch Simulator puts you in front of a simulated early-stage investor. You'll hear the exact questions they ask and rehearse your answers until they land naturally and without hesitation.", icon: Target },
       { id: 4, title: "Know Who to Approach", desc: "Browse 5,000+ investor profiles active in Africa, filtered by stage, sector, and geography. Know who fits your round before you send a single email or request a single warm intro.", icon: Users },
     ],
     steps: [
-      { step: "01", title: "Complete Founder DNA", desc: "About 8 minutes. Describe your startup, stage, team and what the money is for. Receive a score against what investors at your stage check, whether to raise now, and the questions investors will ask you." },
+      { step: "01", title: "Complete Founder DNA", desc: "About 6 minutes of everyday questions and two short stories. See how investors will read you, the questions they'll ask, and whether to raise now." },
       { step: "02", title: "Fix Your Narrative", desc: "Use your gap report to run targeted prompts in Deck Master. Rebuild the specific slides that need the most work, informed by what investors actually scrutinise at your stage." },
       { step: "03", title: "Simulate Before You Pitch", desc: "Run a full investor simulation before any real meeting. Hear every objection. Prepare every answer. Repeat until you stop hesitating mid-sentence." },
     ],
-    footer_cta: "Start with Founder DNA: about 8 minutes to know whether to raise now.",
+    footer_cta: "Start with Founder DNA: investors back the founder first.",
   },
   "seed-to-series-a": {
     badge: "For Growth-Stage Founders",

@@ -47,7 +47,7 @@ type Counts = Record<PathKey, number>;
  */
 export function buildPath(c: Counts, order?: PathKey[]): { steps: PathStep[]; next: PathStep | null; doneCount: number } {
   const all: PathStep[] = [
-    { key: "dna", label: "Know where you stand", why: "Founder DNA: free, about 8 minutes. Every other tool uses it.", href: "/agent0", cta: "Start Founder DNA", done: c.dna > 0 },
+    { key: "dna", label: "Know where you stand", why: "Founder DNA: investors back the founder first. Free, and every other tool uses it.", href: "/agent0", cta: "Start Founder DNA", done: c.dna > 0 },
     { key: "deck", label: "Fix your deck", why: "Deck Doctor reads every slide the way an investor does.", href: "/deck/review", cta: "Open Deck Doctor", done: c.deck > 0 },
     { key: "sim", label: "Practise the hard questions", why: "The Simulator pushes on your numbers before a real investor does.", href: "/simulation", cta: "Open the Simulator", done: c.sim > 0 },
     { key: "investors", label: "Find investors who fit", why: "The Investor Match shortlists funds for your sector, stage and country.", href: "/investor-agent", cta: "Open the Investor Match", done: c.investors > 0 },

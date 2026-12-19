@@ -85,7 +85,7 @@ export const HEARD_FROM: { key: string; label: string }[] = [
 ];
 
 export const STEPS: Record<StepKey, { tool: string; why: string; href: string; cta: string }> = {
-  dna: { tool: "Founder DNA", why: "A free check of where your raise stands. About 8 minutes.", href: "/agent0", cta: "Start Founder DNA" },
+  dna: { tool: "Founder DNA", why: "Investors back the founder first. Free: what kind of founder you are and how investors will read you.", href: "/agent0", cta: "Start Founder DNA" },
   deck: { tool: "Deck Doctor", why: "Reads every slide the way an investor does and rewrites the weak ones.", href: "/deck/review", cta: "Open Deck Doctor" },
   sim: { tool: "Pitch Simulator", why: "A practice meeting that pushes on your numbers.", href: "/simulation", cta: "Open the Simulator" },
   investors: { tool: "Investor Match", why: "Funds that have backed startups like yours, with the reason for each.", href: "/investor-agent", cta: "Open the Investor Match" },

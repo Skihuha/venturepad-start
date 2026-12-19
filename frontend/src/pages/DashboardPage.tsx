@@ -191,7 +191,7 @@ export default function DashboardPage() {
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
   // One clear next step, in the order that gets a founder investor-ready fastest.
   const nextStep = reports.length === 0
-    ? { title: "Start with Founder DNA", body: "14 questions, about 8 minutes, free. Every other agent uses it to tailor its feedback to you.", cta: "Start Founder DNA", href: "/agent0" }
+    ? { title: "Start with Founder DNA", body: "Investors back the founder before the product. Find out what kind of founder they'll meet. Free, and every other agent uses it.", cta: "Start Founder DNA", href: "/agent0" }
     : score > 0 && score < 60
       ? { title: "Practise your pitch", body: "Meet an AI investor who pushes back like a real one, then read where you lost them.", cta: "Open the Pitch Simulator", href: "/simulation" }
       : { title: "Find the investors who fit you", body: "Confirm your sector, stage and raise — get the best-fit investors, who to contact and founders who can introduce you.", cta: "Open the Investor Match", href: "/investor-agent" };
