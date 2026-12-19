@@ -96,7 +96,8 @@ Deno.test("deal reading keeps only what the article says", () => {
     new_fund: { firm: "Acacia Fund", name: "Fund II", amount_usd: 40000000 },
   }, ARTICLE, "2026-11-20", "2026-12-01")!;
   assertEquals(d.company, { name: "PayCo", website: null, country: "KE", sector: "Fintech" });
-  assertEquals(d.investors, [{ name: "Quiet Angels Kenya", lead: true }, { name: "Acacia Fund", lead: false }]);
+  assertEquals(d.investors.map((x) => [x.name, x.lead, x.role]), [["Quiet Angels Kenya", true, "lead"], ["Acacia Fund", false, "participant"]]);
+  assertEquals(d.stage, "Seed");
   assertEquals(d.people.length, 1);
   assertEquals(d.people[0].quote, "We back founders who build for the informal economy");
   assertEquals(d.people[0].title, "Associate");
@@ -156,4 +157,36 @@ Deno.test("deal prompt fences the article; a website the article doesn't name is
   assertEquals(keep?.company?.website, "https://acme.co.ke");
   const drop = cleanDeal({ kind: "deal", company: { name: "Acme", website: "https://evil.example" }, investors: [{ name: "Savanna Fund", lead: true }] }, text, null);
   assertEquals(drop?.company?.website, null);
+});
+
+Deno.test("v2: a lead only when the article says so; roles, instrument and evidence checked against the text", () => {
+  const art = `Lagos-based Kudi raised ₦800 million ($1.9 million) in debt financing from Lendable. Acacia Fund participated, and Novastar returned as an existing investor. "We co-led this round with Novastar," said a partner at Savanna Capital. The round was announced on 3 March 2023.`;
+  const d = cleanDeal({
+    kind: "deal", company: { name: "Kudi" }, round: "Debt", amount_usd: 1900000, date: "2023-03-03",
+    amount_original: 800000000, currency: "₦",
+    evidence: { amount: "₦800 million ($1.9 million)", date: "announced on 3 March 2023", round: "words never written" },
+    investors: [
+      { name: "Lendable", role: "debt_provider", quote: "in debt financing from Lendable" },
+      { name: "Acacia Fund", role: "lead", lead: true },
+      { name: "Novastar", role: "follow_on" },
+      { name: "Savanna Capital", role: "co_lead", quote: "We co-led this round with Novastar" },
+    ],
+  }, art, null, "2026-12-01")!;
+  assertEquals(d.investors.map((x) => [x.name, x.role, x.lead]), [
+    ["Lendable", "debt_provider", false],
+    ["Acacia Fund", "participant", false],      // called lead, but the article never says it led
+    ["Novastar", "follow_on", false],
+    ["Savanna Capital", "co_lead", true],        // its own quote says it co-led
+  ]);
+  assertEquals(d.stage, "Debt");
+  assertEquals(d.instrument, "Venture debt");
+  assertEquals([d.amount_original, d.currency], [800000000, "NGN"]);
+  assertEquals(d.evidence, { amount: "₦800 million ($1.9 million)", date: "announced on 3 March 2023" });
+});
+
+Deno.test("v2: 'led by X' and 'X led' both count as stated", async () => {
+  const { leadStated } = await import("./investor-edge.ts");
+  assert(leadStated("Partech Africa", "The $5m round was led by Partech Africa, with others joining.", null));
+  assert(leadStated("TLcom", "TLcom led the round alongside Raba.", null));
+  assert(!leadStated("Raba", "TLcom led the round alongside Raba.", null));
 });

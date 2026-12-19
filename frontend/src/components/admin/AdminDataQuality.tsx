@@ -1,0 +1,208 @@
+// ── Admin › Data quality ─────────────────────────────────────────────────────
+// Whether the deal data is good enough to sell (INVESTOR_DATA_PRODUCT_PLAN.md §4.4):
+// field coverage against the plan's targets, startups funded per year next to Disrupt
+// Africa's published count, the review queue (two articles that disagree) and a short
+// accuracy check a person does against the source. Data: lib/data-quality.ts.
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ExternalLink, Loader2 } from "@/components/icons";
+import { cn } from "@/lib/utils";
+import { newsSources } from "@/lib/news-sources";
+import { CHECK_FIELDS, dataQuality, pct, TARGETS, yearCoverage, type ReviewRow, type SampleRound } from "@/lib/data-quality";
+
+const usd = (n: number | null) => (n == null ? "undisclosed" : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}m` : `$${Math.round(n / 1e3)}k`);
+const host = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : ""; } catch { return ""; } };
+
+export function AdminDataQuality() {
+  const qc = useQueryClient();
+  const { data: q, isLoading } = useQuery({ queryKey: ["admin-data-quality"], queryFn: dataQuality.summary });
+  const run = useMutation({
+    mutationFn: newsSources.run,
+    onSuccess: (r, action) => {
+      toast.success(action === "fx"
+        ? `Exchange rates: ${r.saved ?? 0} saved, ${r.rounds_converted ?? 0} rounds given a dollar value.`
+        : `Re-read ${r.articles ?? 0} old articles: ${r.deals ?? 0} rounds updated.`);
+      qc.invalidateQueries({ queryKey: ["admin-data-quality"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (isLoading || !q) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  const n = q.rounds;
+  const fields: { key: keyof typeof q; label: string }[] = [
+    { key: "with_lead", label: "Lead named" }, { key: "with_investor", label: "Any investor named" },
+    { key: "with_amount", label: "Amount" }, { key: "with_stage", label: "Round" }, { key: "with_instrument", label: "Instrument" },
+    { key: "with_sector", label: "Sector" }, { key: "with_country", label: "Country" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-4 space-y-3">
+        <h2 className="font-semibold">Coverage of {n.toLocaleString()} published rounds</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {fields.map((f) => {
+            const v = Number(q[f.key]) || 0, target = TARGETS[f.key as string];
+            const short = target !== undefined && n > 0 && v / n < target;
+            return (
+              <div key={f.key as string} className="rounded-lg border p-3">
+                <div className={cn("text-xl font-semibold", short && "text-amber-600")}>{pct(v, n)}</div>
+                <div className="text-xs text-muted-foreground">{f.label}{target !== undefined ? ` · target ${Math.round(target * 100)}%` : ""}</div>
+              </div>
+            );
+          })}
+        </div>
+        <ul className="text-sm text-muted-foreground space-y-1">
+          <li>Re-read with the new reader (roles, instrument, quotes): {pct(q.read_v2, n)} ({q.read_v2.toLocaleString()})</li>
+          <li>Investor links with an unknown role: {q.unknown_roles.toLocaleString()}</li>
+          <li>Investors with no type: {q.investors_untyped.toLocaleString()}</li>
+          <li>Median time from article to data (last 90 days): {q.hours_to_data == null ? "–" : `${q.hours_to_data} h`}</li>
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="min-h-10" disabled={run.isPending} onClick={() => run.mutate("backfill")}>
+            {run.isPending && run.variables === "backfill" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Re-read 20 old articles now"}
+          </Button>
+          <Button size="sm" variant="outline" className="min-h-10" disabled={run.isPending} onClick={() => run.mutate("fx")}>
+            {run.isPending && run.variables === "fx" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fetch exchange rates now"}
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="p-4 space-y-3">
+        <h2 className="font-semibold">Startups funded per year</h2>
+        <p className="text-sm text-muted-foreground">
+          Ours next to Disrupt Africa's yearly count of funded African tech startups. A year is covered at 80% or more.
+        </p>
+        <div className="space-y-2">
+          {q.per_year.map((y) => {
+            const c = yearCoverage(y);
+            return (
+              <div key={y.year} className="grid grid-cols-[3rem_1fr_auto] items-center gap-2 text-sm">
+                <span className="font-medium">{y.year}</span>
+                <div className="h-3 rounded bg-muted overflow-hidden" aria-hidden>
+                  {c !== null && <div className={cn("h-full", c >= 80 ? "bg-emerald-500" : "bg-amber-500")} style={{ width: `${c}%` }} />}
+                </div>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  {y.startups} startups · {y.rounds} rounds{y.benchmark ? ` / ${y.benchmark}` : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {q.per_year.find((y) => y.benchmark_url) && (
+          <a className="text-xs underline inline-flex items-center gap-1 min-h-10" target="_blank" rel="noreferrer"
+             href={q.per_year.find((y) => y.benchmark_url)!.benchmark_url!}>
+            Disrupt Africa, African Tech Startups Funding Report 2025 <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+      </Card>
+
+      <ReviewQueue open={q.review_open} />
+      <AccuracyCheck accuracy={q.accuracy} />
+    </div>
+  );
+}
+
+function ReviewQueue({ open }: { open: number }) {
+  const qc = useQueryClient();
+  const [page, setPage] = useState(0);
+  const { data } = useQuery({ queryKey: ["admin-deal-review", page], queryFn: () => dataQuality.review(page * 20) });
+  const decide = useMutation({
+    mutationFn: ({ id, d }: { id: string; d: "kept" | "replaced" | "dismissed" }) => dataQuality.decide(id, d),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-deal-review"] }); qc.invalidateQueries({ queryKey: ["admin-data-quality"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const rows: ReviewRow[] = data?.rows ?? [];
+  const show = (r: ReviewRow, v: string | null) => (r.field === "amount_usd" ? usd(v == null ? null : Number(v)) : v ?? "–");
+  return (
+    <Card className="p-4 space-y-3">
+      <h2 className="font-semibold">Articles that disagree <span className="text-sm font-normal text-muted-foreground">· {open} open</span></h2>
+      {!rows.length && <p className="text-sm text-muted-foreground">Nothing to settle.</p>}
+      {rows.map((r) => (
+        <div key={r.id} className="rounded-lg border p-3 space-y-2 text-sm">
+          <div className="font-medium">{r.company} · {r.field === "amount_usd" ? "amount" : r.field}</div>
+          <div>Now: <b>{show(r, r.current_value)}</b>{r.source_url && <> from <a className="underline" target="_blank" rel="noreferrer" href={r.source_url}>{host(r.source_url)}</a></>}</div>
+          <div>Other article: <b>{show(r, r.other_value)}</b>{r.other_source && <> from <a className="underline" target="_blank" rel="noreferrer" href={r.other_source}>{host(r.other_source)}</a></>}</div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" className="min-h-10" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, d: "kept" })}>Keep</Button>
+            <Button size="sm" variant="outline" className="min-h-10" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, d: "replaced" })}>Use the other</Button>
+            <Button size="sm" variant="ghost" className="min-h-10" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, d: "dismissed" })}>Dismiss</Button>
+          </div>
+        </div>
+      ))}
+      {(page > 0 || rows.length === 20) && (
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="min-h-10" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+          <Button size="sm" variant="outline" className="min-h-10" disabled={rows.length < 20} onClick={() => setPage(page + 1)}>Next</Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function AccuracyCheck({ accuracy }: { accuracy: Record<string, { checked: number; correct: number }> }) {
+  const qc = useQueryClient();
+  const [rounds, setRounds] = useState<SampleRound[] | null>(null);
+  const [marks, setMarks] = useState<Record<string, Record<string, boolean>>>({});
+  const load = useMutation({ mutationFn: () => dataQuality.sample(5), onSuccess: (r) => { setRounds(r); setMarks({}); }, onError: (e: Error) => toast.error(e.message) });
+  const save = useMutation({
+    mutationFn: async (r: SampleRound) => {
+      const m = marks[r.id] ?? {};
+      return dataQuality.mark(r.id, Object.fromEntries(CHECK_FIELDS.map((f) => [f.key, m[f.key] !== false])));
+    },
+    onSuccess: (_n, r) => {
+      setRounds((x) => (x ?? []).filter((y) => y.id !== r.id));
+      qc.invalidateQueries({ queryKey: ["admin-data-quality"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const toggle = (id: string, f: string) => setMarks((m) => ({ ...m, [id]: { ...(m[id] ?? {}), [f]: (m[id]?.[f] ?? true) ? false : true } }));
+  const checked = Object.values(accuracy).reduce((a, x) => a + x.checked, 0);
+
+  return (
+    <Card className="p-4 space-y-3">
+      <h2 className="font-semibold">Accuracy check</h2>
+      <p className="text-sm text-muted-foreground">
+        Open the source, then untick anything we got wrong. Target: 95% right per field, 50 rounds a week.
+      </p>
+      {checked > 0 && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          {CHECK_FIELDS.map((f) => accuracy[f.key] && (
+            <span key={f.key} className="rounded-full border px-2 py-1">{f.label}: {pct(accuracy[f.key].correct, accuracy[f.key].checked)} of {accuracy[f.key].checked}</span>
+          ))}
+        </div>
+      )}
+      <Button size="sm" variant="outline" className="min-h-10" disabled={load.isPending} onClick={() => load.mutate()}>
+        {load.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : rounds?.length ? "Load 5 other rounds" : "Check 5 random rounds"}
+      </Button>
+      {rounds?.map((r) => (
+        <div key={r.id} className="rounded-lg border p-3 space-y-2 text-sm">
+          <a className="underline inline-flex items-center gap-1 min-h-10" target="_blank" rel="noreferrer" href={r.source_url}>
+            {r.company} — open the source ({host(r.source_url)}) <ExternalLink className="h-3 w-3" />
+          </a>
+          <div className="text-muted-foreground">
+            {usd(r.amount_usd)}{r.amount_original && r.currency && r.currency !== "USD" ? ` (${r.amount_original.toLocaleString()} ${r.currency})` : ""}
+            {" · "}{r.stage ?? "round not stated"} · {r.date_announced ?? "no date"}
+          </div>
+          <div className="text-muted-foreground">
+            {r.investors.map((i) => `${i.name}${i.role === "lead" ? (i.shared_lead ? " (co-lead)" : " (lead)") : i.role !== "participant" ? ` (${i.role.replace("_", " ")})` : ""}`).join(", ") || "no investors"}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {CHECK_FIELDS.map((f) => {
+              const ok = marks[r.id]?.[f.key] ?? true;
+              return (
+                <button key={f.key} type="button" onClick={() => toggle(r.id, f.key)} aria-pressed={ok}
+                  className={cn("min-h-10 rounded-full border px-3 text-sm", ok ? "bg-emerald-50 border-emerald-300" : "bg-red-50 border-red-300 line-through")}>
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+          <Button size="sm" className="min-h-10" disabled={save.isPending} onClick={() => save.mutate(r)}>Save check</Button>
+        </div>
+      ))}
+    </Card>
+  );
+}

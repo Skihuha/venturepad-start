@@ -1,8 +1,12 @@
 // ── deal-radar: who invested in African startups, read from the news every day ─
 // Scheduled (CRON_SECRET) or an admin:
 //   run {limit}       → new funding articles from African tech news feeds (first page of each)
-//   backfill {limit}  → older deal articles already in `deals`, read again for every
-//                       investor, who led, and the investor staff quoted in them
+//   backfill {limit}  → articles of rounds already in `deals`, read again with extractor v2
+//                       (roles, instrument, original currency, the words behind each fact),
+//                       rounds with an unknown role first (deal_v2_reread_next)
+//   fx                → exchange rates (fx_rates): today's, missing days back to March 2024,
+//                       and one year of ECB rates back to 2015 per run; then rounds reported
+//                       in other currencies get their dollar value (_shared/fx.ts). No AI.
 //   sme {limit}       → the SME Support Centre funding-news list: every row kept
 //                       (sme_funding_news), every site it cites noted (news_sources), and
 //                       the articles not yet read, newest first. An article that's gone
@@ -26,6 +30,7 @@ import { parseJson } from "../_shared/deal-core.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 import { allow } from "../_shared/rate-limit.ts";
+import { CURRENCY_API_FIRST, currencyApiUrls, daysBetween, frankfurterUrl, type FxRow, parseCurrencyApi, parseFrankfurter } from "../_shared/fx.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
@@ -128,6 +133,13 @@ serveWithCors(async (req) => {
   }
   const body = await req.json().catch(() => ({}));
   const limit = Math.min(Math.max(Number(body.limit) || 20, 1), 40);
+  if (body.action === "fx") {
+    deadline = Date.now() + BUDGET_MS;
+    try { return json(await fxRun(admin)); } catch (e) {
+      await logError("deal-radar", "fx failed", String(e));
+      return json({ error: "Exchange rates failed" }, 500);
+    }
+  }
   // At most 6 runs an hour, whoever starts them (each run makes up to `limit` AI calls).
   if (!(await allow(admin, { key: "deal-radar:run", limit: 6, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
   deadline = Date.now() + BUDGET_MS;
@@ -193,20 +205,61 @@ async function newItems(admin: SupabaseClient, limit: number): Promise<Item[]> {
 }
 
 /** Deal articles already on record that the radar hasn't read for people and co-investors. */
+/** Articles of rounds read before extractor v2, each once; a gone one is read from the Archive. */
 async function backfillItems(admin: SupabaseClient, limit: number): Promise<Item[]> {
-  const { data } = await admin.from("deals").select("source_url, source_name, date_announced")
-    .eq("status", "published").not("source_url", "is", null).order("date_announced", { ascending: false }).limit(1000);
-  const rows = ((data ?? []) as { source_url: string; source_name: string | null; date_announced: string | null }[]).filter((r) => /^https?:\/\//.test(r.source_url));
-  const out: Item[] = [];
-  for (let i = 0; i < rows.length && out.length < limit; i += 200) {
-    const batch = rows.slice(i, i + 200);
-    const { done: s } = await alreadySeen(admin, batch.map((r) => r.source_url));
-    for (const r of batch) {
-      if (!s.has(r.source_url) && !out.some((x) => x.link === r.source_url)) out.push({ title: "", link: r.source_url, date: r.date_announced, source: r.source_name ?? new URL(r.source_url).hostname });
-      if (out.length >= limit) break;
-    }
+  const { data, error } = await admin.rpc("deal_v2_reread_next", { _limit: limit });
+  if (error) throw new Error(`re-read list: ${error.message}`);
+  return ((data ?? []) as { url: string; site: string; published_on: string | null }[]).map((r) => ({
+    title: "", link: r.url, date: r.published_on, source: r.site,
+    year: r.published_on ? Number(r.published_on.slice(0, 4)) : undefined,
+  }));
+}
+
+// ── Exchange rates ───────────────────────────────────────────────────────────
+async function fxSave(admin: SupabaseClient, rows: FxRow[]): Promise<number> {
+  let n = 0;
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await admin.from("fx_rates").upsert(rows.slice(i, i + 500), { onConflict: "day,currency" });
+    if (error) throw new Error(`fx save: ${error.message}`);
+    n += Math.min(500, rows.length - i);
   }
-  return out;
+  return n;
+}
+async function currencyApiDay(day: string): Promise<FxRow[]> {
+  for (const url of currencyApiUrls(day)) {
+    const { text } = await get(url, "application/json", 20_000);
+    const rows = text ? parseCurrencyApi(text) : [];
+    if (rows.length) return rows;
+  }
+  return [];
+}
+async function fxRun(admin: SupabaseClient) {
+  let saved = 0, days = 0;
+  saved += await fxSave(admin, await currencyApiDay("latest"));
+  // Missing days since the currency-api began, oldest gaps first, 15 a run.
+  const { data: have } = await admin.from("fx_rates").select("day").eq("source", "currency-api").eq("currency", "KES")
+    .gte("day", CURRENCY_API_FIRST).limit(5000);
+  const got = new Set(((have ?? []) as { day: string }[]).map((r) => r.day));
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  for (const day of daysBetween(CURRENCY_API_FIRST, yesterday, 5000).filter((d) => !got.has(d)).slice(0, 15)) {
+    if (deadline - Date.now() < 15_000) break;
+    const rows = await currencyApiDay(day);
+    if (rows.length) { saved += await fxSave(admin, rows); days++; }
+  }
+  // One year of ECB history per run, from 2015.
+  let ecbYear: number | null = null;
+  for (let y = 2015; y <= 2024 && ecbYear === null; y++) {
+    const { count } = await admin.from("fx_rates").select("day", { count: "exact", head: true })
+      .eq("source", "ecb").gte("day", `${y}-01-01`).lte("day", `${y}-12-31`);
+    if (!count) ecbYear = y;
+  }
+  if (ecbYear !== null && deadline - Date.now() > 15_000) {
+    const { text } = await get(frankfurterUrl(ecbYear), "application/json", 30_000);
+    if (text) saved += await fxSave(admin, parseFrankfurter(text));
+  }
+  const { data: filled, error } = await admin.rpc("deals_fill_usd");
+  if (error) throw new Error(`fill usd: ${error.message}`);
+  return { saved, days, ecb_year: ecbYear, rounds_converted: filled ?? 0 };
 }
 
 async function readAll(admin: SupabaseClient, items: Item[]) {
@@ -281,7 +334,7 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     }
     // The article's own site is the source people see, even when its text came from the list entry.
     const source = it.source;
-    const { data, error } = await admin.rpc("deal_radar_ingest", { _url: cite, _source: source, _p: { ...d, date_precision: precision } });
+    const { data, error } = await admin.rpc("deal_radar_ingest", { _url: cite, _source: source, _p: { ...d, date_precision: precision, extractor: "v2" } });
     if (error) {
       await logError("deal-radar", "ingest failed", { url: it.link, error: error.message });
       continue;   // not marked seen: tried again next run

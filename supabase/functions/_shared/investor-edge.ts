@@ -1,5 +1,6 @@
 // ── Investor edge: what a general AI chatbot can't give a founder ────────────
 import { fence, UNTRUSTED_GUARD } from "./untrusted.ts";
+import { instrumentFromStage, type Instrument, LEAD_ROLES, normCurrency, normInstrument, normRole, normStage, type Role, type Stage } from "./deal-vocab.ts";
 // Pure functions (tested in investor-edge_test.ts), shared by investor-agent and
 // deal-radar:
 //   • people levels and "who to email" inside a fund (the deal team, not the logo)
@@ -178,7 +179,11 @@ export interface DealExtract {
   kind: "deal" | "fund" | "none";
   company: { name: string; website: string | null; country: string | null; sector: string | null } | null;
   round: string | null; amount_usd: number | null; date: string | null;
-  investors: { name: string; lead: boolean }[];
+  /** v2: normalised stage and instrument, the amount as written, and the words behind each fact. */
+  stage?: Stage | null; instrument?: Instrument | null;
+  amount_original?: number | null; currency?: string | null;
+  evidence?: { amount?: string; round?: string; date?: string; instrument?: string };
+  investors: { name: string; lead: boolean; role?: Role; quote?: string | null }[];
   people: { name: string; title: string | null; firm: string; quote: string | null }[];
   new_fund: { firm: string; name: string | null; amount_usd: number | null } | null;
 }
@@ -187,12 +192,18 @@ export const DEAL_SYSTEM = `You read one news article about startup funding in A
 {"kind":"deal"|"fund"|"none",
  "company":{"name":"startup that raised","website":"url or null","country":"ISO 2-letter code of its home country or null","sector":"one or two words, e.g. Fintech"},
  "round":"Pre-seed|Seed|Series A|Series B|Bridge|Grant|Debt|... or null","amount_usd":number or null,"date":"YYYY-MM-DD of the announcement or null",
- "investors":[{"name":"exact name of each investor in this round","lead":true if the article says they led}],
+ "instrument":"equity|SAFE|convertible note|venture debt|grant|bond|securitisation or null",
+ "amount_original":number as written or null,"currency":"ISO code of the amount as written (USD, KES, NGN, ZAR, EUR, ...) or null",
+ "evidence":{"amount":"the exact words giving the amount","round":"the exact words naming the round","date":"the exact words giving the date","instrument":"the exact words naming the instrument"},
+ "investors":[{"name":"exact name of each investor in this round","lead":true if the article says they led,"role":"lead|co_lead|participant|follow_on|debt_provider|grant_maker","quote":"the exact words saying what they did"}],
  "people":[{"name":"full name of a person quoted or named who works at an INVESTOR","title":"their job title as written","firm":"the investor they work at","quote":"their exact words, copied, or null"}],
  "new_fund":{"firm":"investor that announced a new fund","name":"fund name or null","amount_usd":number or null} or null}
 Rules: "deal" = a startup raised money; "fund" = an investor announced a new fund or close; otherwise "none".
 Copy names exactly as written. List every investor named, not only the lead. People: only staff of investors, never the startup's founders.
-Never guess: leave out anything the article doesn't say. Convert other currencies to US dollars only if the article gives the dollar amount; else null.`;
+Roles: "lead" or "co_lead" only when the article says led, co-led or anchored; "follow_on" for an existing investor
+returning; "debt_provider" for a lender; "grant_maker" for a grant; else "participant".
+Never guess: leave out anything the article doesn't say. Convert other currencies to US dollars only if the article gives the dollar amount; else null.
+Evidence and quotes are copied word for word from the article, or left out.`;
 
 // "Existing investors", "unnamed angel investor", "local angels": not a firm. "International Finance
 // Corporation" or "Local Globe" are firms, so the prefix words need an investor word after them.
@@ -219,11 +230,16 @@ export function cleanDeal(raw: unknown, articleText: string, fallbackDate: strin
   const amount = Number(r.amount_usd);
   const amount_usd = Number.isFinite(amount) && amount >= 1000 && amount <= 5e9 ? Math.round(amount) : null;
 
-  const investors: { name: string; lead: boolean }[] = [];
+  const investors: DealExtract["investors"] = [];
   for (const x of Array.isArray(r.investors) ? r.investors : []) {
     const name = s(x?.name, 120);
     if (!name || JUNK_INVESTOR.test(name) || !inText(name, text) || investors.some((y) => lower(y.name) === lower(name))) continue;
-    investors.push({ name, lead: x?.lead === true });
+    const quote = quoted(x?.quote, text, 300);
+    let role = normRole(x?.role ?? (x?.lead === true ? "lead" : "participant"));
+    if (x?.lead === true && role === "participant") role = "lead";
+    // A lead only when the article's words say so, next to the name or in the quote.
+    if (LEAD_ROLES.includes(role) && !leadStated(name, text, quote)) role = "participant";
+    investors.push({ name, lead: LEAD_ROLES.includes(role), role, quote });
     if (investors.length >= 15) break;
   }
   const people: DealExtract["people"] = [];
@@ -256,5 +272,47 @@ export function cleanDeal(raw: unknown, articleText: string, fallbackDate: strin
     new_fund = { firm: s(nf.firm, 120), name: s(nf.name, 120) || null, amount_usd: Number.isFinite(a) && a >= 100_000 && a <= 2e10 ? Math.round(a) : null };
   }
   if (kind === "fund" && !new_fund) return null;
-  return { kind, company, round: s(r.round, 40) || null, amount_usd, date, investors, people, new_fund };
+  const round = s(r.round, 40) || null;
+  const stage = normStage(round);
+  const instrument = normInstrument(s(r.instrument, 40)) ?? instrumentFromStage(stage);
+  const orig = Number(r.amount_original);
+  const currency = normCurrency(s(r.currency, 12));
+  const amount_original = Number.isFinite(orig) && orig > 0 && orig < 1e13 && currency ? Math.round(orig) : null;
+  const ev = (r.evidence ?? {}) as Record<string, unknown>;
+  const evidence: NonNullable<DealExtract["evidence"]> = {};
+  for (const f of ["amount", "round", "date", "instrument"] as const) {
+    const q = quoted(ev[f], text, 200);
+    if (q) evidence[f] = q;
+  }
+  return {
+    kind, company, round, amount_usd, date, investors, people, new_fund,
+    stage, instrument, amount_original, currency: amount_original ? currency : null, evidence,
+  };
+}
+
+/** A copied quote, kept only when its words are really in the article. */
+function quoted(x: unknown, text: string, max: number): string | null {
+  const q = s(x, max);
+  if (q.length < 4) return null;
+  return inText(q, text) ? q : null;
+}
+
+const LEAD_WORDS = /\b(led|leads|leading|co ?led|co ?lead|co ?leading|anchored|anchor investor|spearheaded|headed)\b/;
+/** The article says this investor led: "led by X", "X led", "X co-led", or a quote that says so. */
+export function leadStated(name: string, text: string, quote: string | null): boolean {
+  const n = flat(name);
+  const t = ` ${flat(text)} `;
+  // A quote that says they led ("We co-led this round"), naming them or spoken next to their name.
+  if (quote && LEAD_WORDS.test(flat(quote))) {
+    if (inText(name, quote)) return true;
+    const qi = t.indexOf(` ${flat(quote)} `), ni = t.indexOf(` ${n} `);
+    if (qi >= 0 && ni >= 0 && Math.abs(ni - qi) < 200) return true;
+  }
+  let i = t.indexOf(` ${n} `);
+  while (i >= 0) {
+    const before = t.slice(Math.max(0, i - 140), i), after = t.slice(i + n.length + 2, i + n.length + 70);
+    if (/\b(led|co ?led|anchored|spearheaded|headed) by\b/.test(before) || /^(\w+ ){0,3}(led|leads|co ?led|co ?leads|anchored|was the lead|as lead|as the lead|as anchor)\b/.test(after)) return true;
+    i = t.indexOf(` ${n} `, i + 1);
+  }
+  return false;
 }

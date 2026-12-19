@@ -23,6 +23,7 @@ import { fromNairobiInput, toNairobiInput } from "@/lib/tz";
 import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
 import { AdminFundClaims } from "@/components/admin/AdminFundClaims";
 import { AdminNewsSources } from "@/components/admin/AdminNewsSources";
+import { AdminDataQuality } from "@/components/admin/AdminDataQuality";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1043,6 +1044,7 @@ export default function AdminDashboardPage() {
           <TabsTrigger value="payments" className="gap-2">Payments</TabsTrigger>
           <TabsTrigger value="whatsapp" className="gap-2">WhatsApp</TabsTrigger>
           <TabsTrigger value="news-sources" className="gap-2">News sources</TabsTrigger>
+          <TabsTrigger value="data-quality" className="gap-2">Data quality</TabsTrigger>
           <TabsTrigger value="health" className="gap-2">Health</TabsTrigger>
         </TabsList>
         </div>
@@ -1694,6 +1696,10 @@ export default function AdminDashboardPage() {
 
         <TabsContent value="news-sources" className="mt-6">
           <AdminNewsSources />
+        </TabsContent>
+
+        <TabsContent value="data-quality" className="mt-6">
+          <AdminDataQuality />
         </TabsContent>
 
         <TabsContent value="health" className="mt-6">
