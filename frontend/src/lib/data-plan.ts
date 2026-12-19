@@ -39,6 +39,14 @@ export const dataPlan = {
     _since: f.since || null, _until: f.until || null, _country: f.country || null, _sector: f.sector || null, _stage: f.stage || null,
     _investor: f.investor || null, _lead_only: !!f.lead_only, _max: f.max ?? 500,
   }),
+  keys: async () => {
+    const { data, error } = await supabase.from("data_api_keys" as never).select("id, name, prefix, created_at, last_used_at, revoked_at")
+      .is("revoked_at", null).order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as unknown as { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null }[];
+  },
+  createKey: (name: string) => rpc<{ id: string; key: string }>("data_api_key_create", { _name: name }),
+  revokeKey: (id: string) => rpc<null>("data_api_key_revoke", { _id: id }),
   seat: (email: string, add: boolean) => rpc<null>("data_seat_set", { _email: email, _add: add }),
   invoice: (paymentId: string) => rpc<Invoice>("billing_invoice", { _payment: paymentId }),
   payments: async () => {
