@@ -1,11 +1,17 @@
 // ── Founder DNA (/agent0) ────────────────────────────────────────────────────
-// An 8-minute quiz: quick taps that set three dials (Builder↔Seller, Careful↔Bold,
+// Two versions while they are compared (admin setting dna_v4_share; ?dna=v3|v4 forces
+// one): v4 (components/dna/DnaV4Quiz.tsx) reads the founder on six traits and shows
+// how investors will read them; v3, below, is the stage checklist quiz.
+// Any saved report opens in the view for its own version (DnaReportSwitch).
+//
+// v3: an 8-minute quiz: quick taps that set three dials (Builder↔Seller, Careful↔Bold,
 // Gut↔Data) and five written answers that Gee reads, checks and quotes back.
 // Progress is kept on the device, so a visitor can take it signed out and sign in
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
 import { trackEvent } from "@/lib/funnel";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { dnaArm, type DnaV4Report } from "@/lib/founder-dna";
 import { ArrowLeft, ArrowRight, Loader2, Award, Dna, EmojiIcon, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,6 +24,8 @@ import {
   type DnaDraft, type DnaReport, type Tone,
 } from "@/lib/founder-dna";
 import { DnaReportView, LegacyReportView } from "@/components/dna/DnaReportView";
+import { DnaV4ReportView } from "@/components/dna/DnaV4ReportView";
+import { DnaV4Quiz } from "@/components/dna/DnaV4Quiz";
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { signInWithGoogle } from "@/lib/google-auth";
 import { emailReport } from "@/lib/email";
@@ -35,7 +43,55 @@ const TONES: Array<{ id: Tone; label: string; sub: string; emoji: string }> = [
 ];
 const LOADING = G_LOADING_COPY.dnaSteps;
 
+/** A saved report in the view made for its version (v4, v2/v3 checklist, or older). */
+export function DnaReportSwitch({ report, onRetake }: { report: Record<string, unknown>; onRetake: () => void }) {
+  useEffect(() => { trackEvent("dna_report_viewed", { v: Number(report.version ?? 1) }); }, [report.session_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = Number(report.version);
+  if (v === 4) return <DnaV4ReportView report={report as unknown as DnaV4Report} onRetake={onRetake} />;
+  if (v === 2 || v === 3) {
+    return (
+      <>
+        {typeof report.session_id === "string" && <EmailReportButton kind="dna" id={report.session_id} className="mb-4 justify-end" />}
+        <DnaReportView report={report as unknown as DnaReport} onRetake={onRetake} />
+      </>
+    );
+  }
+  return <LegacyReportView report={report} onRetake={onRetake} />;
+}
+
 export default function FounderDnaPage() {
+  const [params] = useSearchParams();
+  const forced = params.get("dna");
+  const [arm, setArm] = useState<"v3" | "v4" | null>(null);
+  useEffect(() => { let on = true; dnaArm(forced).then((a) => { if (on) setArm(a); }).catch(() => on && setArm("v3")); return () => { on = false; }; }, [forced]);
+  // A saved report opens whatever version this device is on.
+  if (params.get("report")) return <DnaV3Page />;
+  if (!arm) return <div className="max-w-2xl mx-auto py-16 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  return arm === "v4" ? <DnaV4Page /> : <DnaV3Page />;
+}
+
+function DnaV4Page() {
+  const user = useAuthStore((s) => s.user);
+  const [, setParams] = useSearchParams();
+  const [latest, setLatest] = useState<Record<string, unknown> | null>(null);
+  useEffect(() => { if (user) founderDna.latest().then(setLatest).catch(() => {}); }, [user]);
+  // The finished report opens through ?report=, like any saved one (and survives a refresh).
+  const show = (r: DnaV4Report) => setParams({ report: r.session_id }, { replace: true });
+  return (
+    <div className="max-w-2xl mx-auto py-6 px-4 space-y-5" data-testid="dna-page">
+      {latest && (
+        <Card className="p-4 flex items-center gap-3">
+          <EmojiIcon emoji={(latest.type as { emoji?: string } | undefined)?.emoji} fallback={Dna} className="h-7 w-7 text-primary shrink-0" />
+          <div className="flex-1 text-sm"><b>Last time you were {String(latest.archetype ?? "")}</b></div>
+          <Button size="sm" variant="outline" className="min-h-10" onClick={() => setParams({ report: String(latest.session_id) })}>See report</Button>
+        </Card>
+      )}
+      <DnaV4Quiz signedIn={!!user} onReport={show} />
+    </div>
+  );
+}
+
+function DnaV3Page() {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -68,7 +124,7 @@ export default function FounderDnaPage() {
 
   // Back from signing in with a finished quiz: reveal.
   useEffect(() => {
-    if (user && screen === "gate") generate();
+    if (user && screen === "gate" && !reportId) generate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -150,12 +206,7 @@ export default function FounderDnaPage() {
   if (screen === "report" && report) {
     return (
       <div className="max-w-3xl mx-auto py-6 px-4">
-        {(report as DnaReport).version === 2
-          ? <>
-              {typeof (report as DnaReport).session_id === "string" && <EmailReportButton kind="dna" id={(report as DnaReport).session_id} className="mb-4 justify-end" />}
-              <DnaReportView report={report as DnaReport} onRetake={restart} />
-            </>
-          : <LegacyReportView report={report as Record<string, unknown>} onRetake={restart} />}
+        <DnaReportSwitch report={report as Record<string, unknown>} onRetake={restart} />
       </div>
     );
   }

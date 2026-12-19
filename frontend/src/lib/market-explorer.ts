@@ -1,7 +1,7 @@
 // ── Market › Deals: the explorer's data and the helpers its screens share ──────
 // Filters live in the URL (shareable, survive a refresh). Every number comes from the
 // server (market_explore, market_round, market_export…: supabase/migrations/
-// 20261231280000_market_explorer.sql); this file only reads, formats and names them.
+// 20261231290000_market_explorer.sql); this file only reads, formats and names them.
 import { supabase } from "@/lib/supabase";
 
 export type Exits = "include" | "exclude" | "only";

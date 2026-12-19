@@ -22,7 +22,7 @@ export const G_LANDING = {
     sub: "Get the clarity, preparation and intelligence to approach the right investors.",
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
-    note: "Free. About 8 minutes. No account needed to start.",
+    note: "Free. About 6 minutes. No account needed to start.",
     gift: "Your first deck review and investor meeting are free too.",
     artLabel: "Gee, the VenturePrep giraffe, looking out towards the horizon",
   },
@@ -96,7 +96,7 @@ export interface JourneyModule {
   slug: ToolSlug; step: string; name: string; also?: string; benefit: string; detail: string; href: string; cta: string;
 }
 export const G_JOURNEY: JourneyModule[] = [
-  { slug: "founder-dna", step: "1", name: "Founder DNA", benefit: "Know where you stand.", detail: "14 questions, free. A readiness score for your stage, your blind spots, and the first questions investors will ask you.", href: "/agent0", cta: "Take the check" },
+  { slug: "founder-dna", step: "1", name: "Founder DNA", benefit: "Know where you stand.", detail: "Investors back the founder before the product. 14 questions, free: what kind of founder you are, how investors will read you, and what to do about it.", href: "/agent0", cta: "Take the check" },
   { slug: "deck-doctor", step: "2", name: "Deck Doctor", benefit: "See your deck the way an investor reads it.", detail: "A slide-by-slide read, a rewrite for every weak slide, and the slides investors expect that you're missing.", href: "/tools/deck-doctor", cta: "Explore Deck Doctor" },
   { slug: "simulator", step: "3", name: "Pitch Simulator", benefit: "Practise the hard questions before the real meeting.", detail: "A fictional investor pushes on your numbers. The debrief shows where you were strong and where you lost the room.", href: "/tools/simulator", cta: "Explore the Simulator" },
   { slug: "investor-agent", step: "4", name: "Investor Match", benefit: "Find investors who back startups like yours.", detail: "Matches on sector, stage, country and what each fund has actually backed, with the reason for every match.", href: "/tools/investor-agent", cta: "Explore the Investor Match" },
@@ -116,7 +116,7 @@ export const G_DASHBOARD = {
 
 /** Opening line for each tool, shown once at the top (dismissable). */
 export const G_TOOL_INTRO: Partial<Record<ToolSlug, string>> = {
-  "founder-dna": "Let's establish your starting point. Answer as accurately as you can. There are no points for guessing.",
+  "founder-dna": "Investors back the founder before the product. Let's see what kind of founder they'll meet. Pick what you'd really do: there are no right answers.",
   "deck-doctor": "I'll help you understand what an investor might question. Let's look at the evidence behind your story.",
   simulator: "Let's put your pitch under a little pressure. The objective is to identify the questions you need to prepare for.",
   "investor-agent": "I'll scout investors whose record fits your sector, stage and country. A fit is a reason to reach out, not a promise of interest.",
@@ -194,7 +194,7 @@ export const G_WELCOME = {
     heading: "First things first… have we met before?",
     body: "Tell me whether you're new here or coming back, and I'll take you to the right place.",
     newTitle: "I'm new here!",
-    newBody: "Lovely to meet you. Start with the free Founder DNA check: 14 questions, about 8 minutes, no account needed.",
+    newBody: "Lovely to meet you. Start with the free Founder DNA: investors back the founder first, so find out what kind of founder you are. No account needed.",
     newCta: "Take the free check",
     newAlt: "Or create an account first",
     backTitle: "I've been here before!",
@@ -406,11 +406,11 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
   },
   "founder-dna": {
     title: "Founder DNA",
-    intro: "Fourteen questions about how you work today. The report quotes your own answers back to you.",
+    intro: "Everyday questions about how you work. The report shows how investors will read you, and what to do about it.",
     tips: [
       "Answer for how things are now, not how you'd like them to be.",
-      "Specific answers score better than confident ones. Numbers help.",
-      "Your blind spots become to-dos on Home. Retake later to see what moved.",
+      "There are no right answers. Pick what you would really do, not what sounds good.",
+      "Your next moves become to-dos on Home. Retake later to see what moved.",
     ],
     links: [{ label: "See a sample report", href: "/tools/founder-dna#sample" }],
   },
@@ -475,3 +475,51 @@ export const G_UI = {
   gSays: "Gee says",
   firstTime: "First time here",
 };
+
+// ── Founder DNA v4: investors back the founder before the product ───────────
+// The quiz reads six traits from everyday scenarios (supabase/functions/_shared/dna-traits.ts).
+// Gee speaks at the start, after each chapter (an early read from the founder's own taps),
+// after each story (a play-back from the founder-dna function, or the fallback below), and
+// with the report. Keys of `reveal` are the trait ends.
+export const G_DNA_V4 = {
+  title: "What kind of founder will investors meet?",
+  intro: "Investors back the founder before the product. You are the business. Let's find out what kind of founder they'll be meeting.",
+  introSub: "About 6 minutes. No right answers: pick what you'd really do.",
+  contextIntro: "First, where the business is today. I'll only ask what fits your stage.",
+  /** {label} = the stage or raise status the profile already holds. */
+  confirm: "I have you as \"{label}\". Still right?",
+  chapterDone: "Chapter {n} of 3 done",
+  reveal: {
+    maker: "Early read: you'd rather build it than sell it.",
+    persuader: "Early read: you light up when someone says yes.",
+    driver: "Early read: you hold the wheel tight.",
+    multiplier: "Early read: you build the team that builds the thing.",
+    guardian: "Early read: you check the ice before you skate.",
+    leaper: "Early read: you jump, then build the parachute.",
+    instinct: "Early read: your gut runs this company.",
+    evidence: "Early read: you trust a test over a hunch.",
+    anchor: "Early read: once you've decided, you don't move easily.",
+    adapter: "Early read: show you why, and you change course fast.",
+    visionary: "Early read: you start with the big picture.",
+    detailer: "Early read: you start with how it works.",
+  },
+  revealBalanced: "Early read: you sit in the middle here. That's rarer than you'd think.",
+  storyIntro: "Now one in your own words.",
+  playbackFallback: "Got it. That tells me a lot about how you work.",
+  gateTitle: "Your Founder DNA is ready.",
+  gateBody: "Sign up free to see how investors will read you, and what to do about it. We'll email you a copy too. Your answers are saved on this device.",
+  reportOpener: "This is the founder an investor meets.",
+  roomIntro: "Investors back the founder first. Here's how they'll read you, and how to answer it.",
+  complete: "That's you, as an investor sees you across the table. The moves at the bottom are on your Home page as to-dos.",
+  isThisYou: "Is this you?",
+  thanks: "Thanks. That helps me read founders better.",
+  askGee: "Ask Gee about this",
+  /** {reads} = what an investor reads into the trait. */
+  askGeeQuestion: "From my Founder DNA, investors may think: \"{reads}\". How should I handle that in a meeting?",
+  loading: [
+    "Gee is reading your stories…",
+    "Placing you on six traits…",
+    "Looking at you the way an investor would…",
+    "Picking your three next moves…",
+  ],
+} as const;

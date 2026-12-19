@@ -35,16 +35,16 @@ export interface ToolInfo {
 export const TOOLS: ToolInfo[] = [
   {
     slug: "founder-dna", name: "Founder DNA", href: "/agent0",
-    oneLine: "14 questions, about 8 minutes. Your founder type, whether to raise now, your blind spots and what investors will ask you.",
+    oneLine: "Investors back the founder before the product. Everyday questions, free: what kind of founder you are, how investors will read you and how to answer it.",
     costText: "Free",
-    whatYouGet: ["Your founder type and how investors read it", "Your three biggest blind spots", "The first questions an investor will ask you", "A readiness score every other tool builds on"],
-    hints: ["Answer for how you work today, not how you'd like to.", "There are no right answers: the report is only useful if it's honest.", "Your result shapes the feedback in every other tool."],
+    whatYouGet: ["What kind of founder you are, on six traits", "How investors will read your strongest traits", "The questions they'll ask, and how to answer them", "Your next 3 moves, each with the tool that helps"],
+    hints: ["Pick what you would really do, not what sounds good.", "There are no right answers: both ends of every trait are fine.", "Your result shapes the feedback in every other tool."],
     sample: {
       title: "Sample Founder DNA report (made-up founder)",
       blocks: [
-        { heading: "Founder type: The Operator", lines: ["Strong on execution and unit economics.", "Investors will trust your numbers but may doubt the size of the vision."] },
-        { heading: "Blind spots", lines: ["Market size is told bottom-up only.", "No clear answer on who the second hire is.", "Competition slide lists features, not why customers switch."] },
-        { heading: "What an investor will probe first", lines: ["\"How big can this get outside Nairobi?\"", "\"What happens to margins when M-Pesa fees change?\""] },
+        { heading: "Founder type: The Architect", lines: ["Guardian, Evidence, Driver: careful with money, wants a test before a decision, holds the wheel."] },
+        { heading: "In the investor room", lines: ["Guardian. An investor may think: \"Will this founder ever think big enough?\"", "You'll be asked: \"What does this look like at a hundred times the size?\"", "Answer it: a five-year picture and the one bet that unlocks it."] },
+        { heading: "Your edge", lines: ["Discipline with money: low burn, long runway, no surprises.", "Numbers investors can trust, and a clean due diligence."] },
       ],
     },
     next: [{ label: "Fix your deck with Deck Doctor", href: "/deck/review" }, { label: "See your path on Home", href: "/dashboard" }],

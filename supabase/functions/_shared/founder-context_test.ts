@@ -40,3 +40,19 @@ Deno.test("founder context: the goal from the first-sign-in interview reaches ev
   assertEquals(typed.goal, { goal: "Close a $200k pre-seed by March", win_30d: "Ten investor calls", raising: null });
   assertEquals(buildFounderContext("u5", {}).goal, null);
 });
+
+Deno.test("Founder DNA v4: traits and how investors read the strongest ones reach every agent", () => {
+  const c = buildFounderContext("u4", {
+    dnaReport: {
+      archetype: "The Hustler", version: 4,
+      raise: { ready: false, money: "grants", why: "Grants fit first." },
+      traits: [{ key: "energy", score: 70, label: "Persuader" }, { key: "risk", score: 5, label: "Balanced" }],
+      room: [{ label: "Persuader", reads: "The story is ahead of the product.", question: "Show me it working." }],
+    },
+  });
+  assertEquals(c.dna?.blind_spots, ["The story is ahead of the product."]);
+  assertEquals(c.dna?.traits?.energy, { score: 70, label: "Persuader" });
+  const p = contextForPrompt(c);
+  assert(p.includes("energy Persuader (70)"));
+  assert(p.includes("In an investor meeting: Persuader: investors may think"));
+});

@@ -282,7 +282,7 @@ What waits until a conversation asks for it, so it is **not built now**:
 
 Prices (step 5) wait for what people do with it.
 
-**Step 1, data you can stand behind** (`supabase/migrations/20261231280000_market_explorer.sql`):
+**Step 1, data you can stand behind** (`supabase/migrations/20261231290000_market_explorer.sql`):
 - Every deal has a scope: startup, exit or out of scope. A rule decides the clear cases; the model reads the rest (deal-radar `scope`, every 30 minutes), and unsure answers go to the review queue. Out of scope means rejected, and it can be undone.
 - Exits are counted apart everywhere: explorer totals, patterns, investor analytics, reports and the data API (`exits=include|exclude|only`).
 - Duplicates and missing countries are found nightly and go to the review queue; a person merges or fills them.

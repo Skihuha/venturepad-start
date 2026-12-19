@@ -1059,6 +1059,10 @@ BEGIN
        OR (_value ? 'lines' AND (jsonb_typeof(_value->'lines') <> 'array' OR jsonb_array_length(_value->'lines') > 6)) THEN
       RAISE EXCEPTION 'Issuer needs a name and up to 6 lines' USING ERRCODE = '22023';
     END IF;
+  ELSIF _key = 'dna_v4_share' THEN
+    IF jsonb_typeof(_value) <> 'number' OR (_value)::text !~ '^\d+$' OR (_value)::text::int NOT BETWEEN 0 AND 100 THEN
+      RAISE EXCEPTION 'The Founder DNA v4 share must be a whole number from 0 to 100' USING ERRCODE = '22023';
+    END IF;
   ELSIF _key = 'market_free_export_rows' THEN
     IF jsonb_typeof(_value) <> 'number' OR (_value)::text !~ '^\d+$' OR (_value)::text::int > 20000 THEN
       RAISE EXCEPTION 'Free export rows must be a whole number up to 20,000' USING ERRCODE = '22023';

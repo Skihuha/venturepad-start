@@ -82,3 +82,14 @@ Deno.test("agent email carries every investor in full", () => {
   assertStringIncludes(csv, "pitch@quiet.vc");
   assertStringIncludes(csv, "Pesa: Jo Doe (CEO)");
 });
+
+Deno.test("DNA email v4: leads with how investors will read the founder", () => {
+  const e = dnaEmail({
+    version: 4, archetype: "The Hustler", type: { name: "The Hustler" }, headline: "Sells first.", readiness_score: 67,
+    room: [{ label: "Persuader", reads: "The story is ahead of the product.", counter: "Bring a live demo." }],
+    investor_questions: ["Show me it working."], plan: [{ action: "Add a product slide", tool: "deck" }],
+  }, "s4", {});
+  assert(e.text.includes("How investors will read you"));
+  assert(e.text.includes("Persuader. An investor may think: \"The story is ahead of the product.\" Counter it: Bring a live demo."));
+  assert(e.text.includes("Ready for your stage: 67/100"));
+});
