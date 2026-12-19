@@ -3,6 +3,13 @@
 //   run {limit}       → new funding articles from African tech news feeds (first page of each)
 //   backfill {limit}  → older deal articles already in `deals`, read again for every
 //                       investor, who led, and the investor staff quoted in them
+//   sme {limit}       → the SME Support Centre funding-news list: every row kept
+//                       (sme_funding_news), every site it cites noted (news_sources), and
+//                       the articles not yet read, newest first. An article that's gone
+//                       is read from the SME entry instead, and the deal keeps only its year.
+//   feeds {limit}     → news sites without a known feed: look for one; busy sites with a
+//                       working feed join the daily run (_shared/news-sources.ts)
+// The daily run reads every active feed in news_sources (FEEDS below if that can't be read).
 // Each article: read once (deal_radar_seen), facts pulled by AI and kept only if the
 // article really says them (cleanDeal), then written by deal_radar_ingest (SQL):
 // company, deal, every investor with its role, people at the investors with their
@@ -17,9 +24,14 @@ import { isAdminSession } from "../_shared/admin-check.ts";
 import { allow } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
-import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, type FeedItem } from "../_shared/investor-edge.ts";
+import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
+import { fetchTable } from "../_shared/sme-centre.ts";
+import {
+  feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, SME_SOURCE, smeDate, smeNews, smeSummary, type SmeNews,
+} from "../_shared/news-sources.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { serveWithCors } from "../_shared/cors.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
 setAiAgent("deal-radar");
 const UA = "VenturePrepDealRadar/1.0 (+https://ventureprepservices.com; startup-funding research)";
@@ -29,7 +41,8 @@ const BUDGET_MS = 105_000;   // + one AI call (≤ 38 s) after the last fetch
 const OUT_OF_TIME = "out of time";
 let deadline = Date.now() + BUDGET_MS;
 
-// Same free public feeds the deal feed has used (africa: false = global source, needs an Africa mention).
+// The feeds before news_sources existed: used only if that table can't be read
+// (africa: false = global source, needs an Africa mention).
 const FEEDS: { url: string; source: string; africa: boolean }[] = [
   { url: "https://techcabal.com/tag/funding/feed/", source: "techcabal.com", africa: true },
   { url: "https://www.launchbaseafrica.com/feed/", source: "launchbaseafrica.com", africa: true },
@@ -44,7 +57,13 @@ const FEEDS: { url: string; source: string; africa: boolean }[] = [
   { url: "https://news.crunchbase.com/feed/", source: "news.crunchbase.com", africa: false },
 ];
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { "Content-Type": "application/json" } });
+// Admin › News sources calls this from the browser ("Run now"); the scheduler calls it directly.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 // Some news sites are slow (weetracker.com often takes 15–40 s, and its host sometimes drops a
 // request: Cloudflare 52x). Wait up to 30 s, and try once more after a failure that isn't the
@@ -82,7 +101,8 @@ async function alreadySeen(admin: SupabaseClient, urls: string[]): Promise<{ don
   return { done, tries };
 }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -99,6 +119,11 @@ Deno.serve(async (req) => {
   if (!(await allow(admin, { key: "deal-radar:run", limit: 6, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
   deadline = Date.now() + BUDGET_MS;
   try {
+    if (body.action === "feeds") return json(await checkFeeds(admin, Math.min(limit, 30)));
+    if (body.action === "sme") {
+      const sme = await smeItems(admin, limit);
+      return json({ ...(await readAll(admin, sme.items)), sme_rows: sme.rows, sources_updated: sme.sources });
+    }
     const items = body.action === "backfill" ? await backfillItems(admin, limit) : await newItems(admin, limit);
     return json(await readAll(admin, items));
   } catch (e) {
@@ -107,21 +132,43 @@ Deno.serve(async (req) => {
   }
 });
 
-type Item = FeedItem & { source: string };
+/** sme: the SME entry behind this article (read instead of the article if the article is gone). */
+type Item = FeedItem & { source: string; sme?: SmeNews };
+type Feed = { url: string; source: string; africa: boolean };
+
+/** Active feeds from news_sources; the built-in list if the table can't be read or has none. */
+async function activeFeeds(admin: SupabaseClient): Promise<{ feeds: Feed[]; fromTable: boolean }> {
+  const { data, error } = await admin.from("news_sources").select("domain, feed_url, africa").eq("active", true).not("feed_url", "is", null);
+  const rows = (data ?? []) as { domain: string; feed_url: string; africa: boolean }[];
+  if (error || !rows.length) return { feeds: FEEDS, fromTable: false };
+  return { feeds: rows.map((r) => ({ url: r.feed_url, source: r.domain, africa: r.africa })), fromTable: true };
+}
 
 /** New funding headlines from the feeds that we haven't read yet, newest first. */
 async function newItems(admin: SupabaseClient, limit: number): Promise<Item[]> {
   const found: Item[] = [];
+  const { feeds: list, fromTable } = await activeFeeds(admin);
   // One request per site, all sites at once (a slow feed doesn't hold up the others).
-  const feeds = await Promise.all(FEEDS.map(async (f) => ({ f, ...(await get(f.url, "application/rss+xml, application/xml, text/xml, */*", 25_000)) })));
+  const feeds = await Promise.all(list.map(async (f) => ({ f, ...(await get(f.url, "application/rss+xml, application/xml, text/xml, */*", 25_000)) })));
+  const now = new Date().toISOString();
+  const marks: Promise<unknown>[] = [];
   for (const { f, text: xml, why } of feeds) {
-    if (!xml) { console.warn("deal-radar feed", f.source, why); continue; }
-    for (const it of parseRss(xml)) {
-      if (!FUNDING_RE.test(it.title)) continue;
-      if (!f.africa && !isAfricaText(it.title)) continue;
-      found.push({ ...it, source: f.source });
+    let funding = 0;
+    if (xml) {
+      for (const it of parseRss(xml)) {
+        if (!FUNDING_RE.test(it.title)) continue;
+        if (!f.africa && !isAfricaText(it.title)) continue;
+        funding++;
+        found.push({ ...it, source: f.source });
+      }
+    } else console.warn("deal-radar feed", f.source, why);
+    // What each site gave today, for Admin › News sources.
+    if (fromTable) {
+      marks.push(Promise.resolve(admin.from("news_sources").update(xml ? { last_read_at: now, last_error: null, funding_items: funding } : { last_error: why.slice(0, 200) })
+        .eq("domain", f.source)));
     }
   }
+  await Promise.all(marks);
   const { done: seen } = await alreadySeen(admin, [...new Set(found.map((x) => x.link))]);
   const fresh = found.filter((x, i) => !seen.has(x.link) && found.findIndex((y) => y.link === x.link) === i);
   return fresh.sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? ""))).slice(0, limit);
@@ -146,7 +193,7 @@ async function backfillItems(admin: SupabaseClient, limit: number): Promise<Item
 
 async function readAll(admin: SupabaseClient, items: Item[]) {
   const started = Date.now();
-  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, aiDown = false;
+  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, fromSmeEntry = 0, aiDown = false;
   const { tries } = await alreadySeen(admin, items.map((x) => x.link));
   for (const it of items) {
     if (deadline - Date.now() < 20_000) break;   // the rest are read next run
@@ -155,6 +202,11 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     let text = html ? htmlText(html) : "";
     // The page didn't load: the feed's own copy of the article is the next best source.
     if (text.length < 200 && (it.text ?? "").length >= 200) { text = it.text!; fromFeed++; }
+    // An SME-listed article that is gone (the site says no, or this was the last try):
+    // read the SME entry instead. The deal then keeps only the entry's year.
+    const lastTry = (tries.get(it.link) ?? 0) + 1 >= RETRY_TRIES || /^HTTP 4/.test(why);
+    const fromSme = text.length < 200 && !!it.sme && lastTry;
+    if (fromSme) { text = smeSummary(it.sme!); fromSmeEntry++; }
     if (text.length < 200) {
       unreadable++;
       const n = (tries.get(it.link) ?? 0) + 1;
@@ -186,13 +238,17 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
       await logError("deal-radar", "AI unavailable", String(e));
       break;
     }
-    const d = cleanDeal(raw, `${title}\n${text}`, it.date);
+    const d = cleanDeal(raw, `${title}\n${text}`, it.sme ? null : it.date);
+    // SME-listed deals: the article's own date when it gives one, else the entry's year.
+    let precision: "day" | "year" = "day";
+    if (d && it.sme && (fromSme || !d.date) && smeDate(it.sme.year)) { d.date = smeDate(it.sme.year); precision = "year"; }
     if (!d) {
       none++;
-      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: null });
+      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: fromSme ? "read from the SME Support Centre entry" : null });
       continue;
     }
-    const { data, error } = await admin.rpc("deal_radar_ingest", { _url: it.link, _source: it.source, _p: d });
+    const source = fromSme ? SME_SOURCE : it.source;
+    const { data, error } = await admin.rpc("deal_radar_ingest", { _url: it.link, _source: source, _p: { ...d, date_precision: precision } });
     if (error) {
       await logError("deal-radar", "ingest failed", { url: it.link, error: error.message });
       continue;   // not marked seen: tried again next run
@@ -200,7 +256,68 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     const r = (data ?? {}) as { deal_id?: string | null; people?: number };
     if (d.kind === "deal") deals++; else funds++;
     people += r.people ?? 0;
-    await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: d.kind, deal_id: r.deal_id ?? null, people: r.people ?? 0, tried_at: new Date().toISOString(), detail: null });
+    await admin.from("deal_radar_seen").upsert({ url: it.link, source, outcome: d.kind, deal_id: r.deal_id ?? null, people: r.people ?? 0, tried_at: new Date().toISOString(),
+      detail: fromSme ? `article unreachable (${why || "no text"}): read from the SME Support Centre entry`.slice(0, 200) : null });
   }
-  return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
+  return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, from_sme_entry: fromSmeEntry, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
+}
+
+// ── SME Support Centre funding-news list ─────────────────────────────────────
+/** Keeps every row, updates the sites it cites, and returns the articles not read yet (newest first). */
+async function smeItems(admin: SupabaseClient, limit: number): Promise<{ items: Item[]; rows: number; sources: number }> {
+  const table = await fetchTable(SME_NEWS_PAGE);
+  const thisYear = new Date().getUTCFullYear();
+  const rows = table.map((r) => smeNews(r, thisYear)).filter((n): n is SmeNews => !!n);
+  if (!rows.length) throw new Error("SME funding-news list is empty");
+  const now = new Date().toISOString();
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await admin.from("sme_funding_news").upsert(rows.slice(i, i + 500).map((n) => ({ ...n, last_seen: now })), { onConflict: "sme_id" });
+    if (error) throw new Error(`saving SME rows: ${error.message}`);
+  }
+  const { data: changed } = await admin.rpc("news_sources_from_sme");
+  // Newest first; each article once (two rows can cite the same article).
+  const ordered = [...rows].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || b.sme_id - a.sme_id)
+    .filter((n, i, all) => all.findIndex((m) => m.url === n.url) === i);
+  const items: Item[] = [];
+  for (let i = 0; i < ordered.length && items.length < limit; i += 200) {
+    const batch = ordered.slice(i, i + 200);
+    const { done } = await alreadySeen(admin, batch.map((n) => n.url));
+    for (const n of batch) {
+      if (done.has(n.url)) continue;
+      items.push({ title: "", link: n.url, date: null, source: n.domain, sme: n });
+      if (items.length >= limit) break;
+    }
+  }
+  return { items, rows: rows.length, sources: Number(changed ?? 0) };
+}
+
+// ── Looking for news sites' feeds ────────────────────────────────────────────
+async function checkFeeds(admin: SupabaseClient, limit: number) {
+  const { data } = await admin.from("news_sources").select("domain, kind, feed_status, feed_checked_at, sme_articles, last_year")
+    .in("kind", ["news", "unsorted"]).is("feed_url", null).in("feed_status", ["unchecked", "failed", "none"])
+    .order("sme_articles", { ascending: false }).limit(500);
+  const due = ((data ?? []) as { domain: string; kind: string; feed_status: string; feed_checked_at: string | null; sme_articles: number; last_year: number | null }[])
+    .filter((s) => feedCheckDue(s)).slice(0, limit);
+  let found = 0, none = 0, failed = 0, activated = 0;
+  // Six sites at a time; each site's addresses one after another (polite, and stops at the first feed).
+  for (let i = 0; i < due.length; i += 6) {
+    if (deadline - Date.now() < 20_000) break;
+    await Promise.all(due.slice(i, i + 6).map(async (s) => {
+      let feed: string | null = null, answered = false;
+      for (const url of feedCandidates(s.domain)) {
+        const r = await fetchOnce(url, "application/rss+xml, application/xml, text/xml, */*", 12_000);
+        if (r.why === OUT_OF_TIME) return;
+        if (r.text !== null || /^HTTP 4/.test(r.why)) answered = true;
+        if (isFeed(r.text)) { feed = url; break; }
+      }
+      const on = !!feed && shouldActivate(s);
+      if (feed) found++; else if (answered) none++; else failed++;
+      if (on) activated++;
+      await admin.from("news_sources").update({
+        feed_url: feed, feed_status: feed ? "ok" : answered ? "none" : "failed", feed_checked_at: new Date().toISOString(),
+        ...(on ? { active: true } : {}),
+      }).eq("domain", s.domain);
+    }));
+  }
+  return { checked: found + none + failed, found, none, failed, activated, waiting: Math.max(0, due.length - (found + none + failed)) };
 }

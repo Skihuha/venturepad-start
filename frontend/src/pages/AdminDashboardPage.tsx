@@ -22,6 +22,7 @@ import { AdminUsers } from "@/components/admin/AdminUsers";
 import { fromNairobiInput, toNairobiInput } from "@/lib/tz";
 import { AdminChangeLog } from "@/components/admin/AdminChangeLog";
 import { AdminFundClaims } from "@/components/admin/AdminFundClaims";
+import { AdminNewsSources } from "@/components/admin/AdminNewsSources";
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -1041,6 +1042,7 @@ export default function AdminDashboardPage() {
           </TabsTrigger>
           <TabsTrigger value="payments" className="gap-2">Payments</TabsTrigger>
           <TabsTrigger value="whatsapp" className="gap-2">WhatsApp</TabsTrigger>
+          <TabsTrigger value="news-sources" className="gap-2">News sources</TabsTrigger>
           <TabsTrigger value="health" className="gap-2">Health</TabsTrigger>
         </TabsList>
         </div>
@@ -1688,6 +1690,10 @@ export default function AdminDashboardPage() {
         {/* ── Advisor Marketplace Tab ─────────────────────────────────────── */}
         <TabsContent value="payments" className="mt-6">
           <AdminPayments />
+        </TabsContent>
+
+        <TabsContent value="news-sources" className="mt-6">
+          <AdminNewsSources />
         </TabsContent>
 
         <TabsContent value="health" className="mt-6">
