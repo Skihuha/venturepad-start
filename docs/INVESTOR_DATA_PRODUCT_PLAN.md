@@ -149,6 +149,56 @@ text. v2 keeps that rule and adds:
 | Time from article to deal in the data | ~1 day for feeds | median < 24 h |
 | Rounds per year 2021–2025 | 13–29 | ≥ 300 (the SME list alone adds ~820) |
 
+### 4.5 History back to 2015 (do this before billing)
+
+Investors study 6–7 year patterns. Today 2026 has 320 rounds, while 2020–2025 have only
+11–29 each, so no pattern in §6 is honest yet.
+
+**How many rounds there are to find.** These yearly counts are our benchmark: when our count
+for a year is near theirs, that year is covered.
+- Disrupt Africa's funding report counted **125 startups funded in 2015 ($185.7m)**
+  ([Techpoint](https://techpoint.africa/2016/01/12/african-tech-startups-raised-over-185-7m-in-2015/)).
+  The yearly report has run every year since, so we have a count for each year.
+- Digest Africa counts about 1,311 deals from 2015–2019
+  ([Digest Africa](https://digestafrica.com/top-10-rounds-2015-to-2019)).
+- StartupList Africa shows about 6,976 rounds in all
+  ([StartupList Africa](https://www.startuplist.africa/fundings)).
+
+Realistic target: **5,000–7,000 rounds from 2015 to 2026**, with 125–400 a year before 2019.
+
+**Where the rounds come from, in order of trust.**
+1. **Our own reading of the original articles (main route).** The news sites that covered
+   African rounds in 2015 still host those articles: Disrupt Africa, TechCabal, Techpoint,
+   Ventureburn, TechMoran, WeeTracker, TechCrunch and others among the 171 news sites in
+   `news_sources`.
+   - New Deal Radar action `history {site, year}`: list the site's articles for one year
+     from its sitemap, its date archive (`/2015/`) or its funding tag pages. Keep the
+     funding ones by title, then read them with the same `dealPrompt`. Source and date come
+     from the article itself.
+   - Articles that are gone are read from the Internet Archive copy, with the archive link
+     kept as the source.
+   - Cost: one AI call per article. About 10,000 candidate articles over 4 years fits the
+     daily AI ceiling if spread over 2–3 weeks.
+2. **Lists of rounds as leads, never as the source.**
+   - The databases: SME funding news (2021+, being read now), StartupList Africa (2015+,
+     paid PRO, has an API), Klari (free), Africa: The Big Deal (2019+, paid Excel), Digest
+     Africa, and Imuka (`imuka.co/deals`, added by you on 19 Dec; not yet readable from our
+     servers).
+   - We use them only to see which rounds we are missing. Then we find and read the
+     original article, so every round still cites its first-hand source, as with SME.
+   - Copying a database's rows needs its licence. Ask StartupList Africa and The Big Deal
+     for a data licence or partnership if we want their rows directly.
+3. **Fund and company websites.**
+   - Portfolio pages (12,967 links today) often give the investment year.
+   - Funds' own news pages announce their rounds.
+   - These fill in the investors on rounds whose articles named none.
+4. **Funds' own records (give to get, §7.4).** The only way to get undisclosed amounts for
+   older rounds right.
+
+**Done when:** each year from 2015 to 2025 reaches at least 80% of the yearly counts
+published by Disrupt Africa and Partech, and the Admin › Data quality page shows rounds per
+year next to those benchmarks.
+
 ---
 
 ## 5. The graph and the profiles
@@ -296,7 +346,7 @@ Crunchbase and Briter grew, and it is the only way to get undisclosed amounts ri
 
 | Phase | Weeks | Build | Done when |
 |---|---|---|---|
-| **0. Clean** | 1 | Finish the SME read. Fix instrument and stage vocabularies with a migration that maps the old values. Junk-name filter. Re-read the 529 unknown roles. Admin › Data quality page with §4.4 numbers | Leads on ≥ 40% of rounds; no duplicate investors; quality page live |
+| **0. Clean + history** | 1–3 | Finish the SME read. Fix instrument and stage vocabularies with a migration that maps the old values. Junk-name filter. Re-read the 529 unknown roles. Admin › Data quality page with §4.4 numbers. `history` action back to 2015 (§4.5) | Leads on ≥ 40% of rounds; no duplicate investors; each year 2015–2025 at ≥ 80% of published yearly counts |
 | **1. Extract v2** | 2–4 | `deal_sources`, `deal_facts`, v2 prompt and roles, multi-source merge and review queue, daily FX table, history crawl of the top 30 sites, fund "news" pages | ≥ 1,500 rounds 2019–2026; 50-row weekly accuracy check ≥ 95% |
 | **2. Profiles** | 4–7 | `investor_relationships`, `investor_stats`, `company_rounds`, `investor_vehicles`; investor profile v2 (5.2), company profile round history | Every investor in a round has a profile with co-investors, leads and follows, and follow-on |
 | **3. Patterns** | 7–10 | Nightly views for §6, pattern pages, `market_snapshots`, first monthly report | 8 patterns live with *n* and sources; one report published |
