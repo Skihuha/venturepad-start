@@ -41,4 +41,12 @@ SELECT pg_temp.check((SELECT (s->>'found')::int = 5 AND (s->>'read')::int = 1 AN
   FROM public.admin_history_summary() s), 'admins see how far the history read has got');
 RESET ROLE;
 
+-- Sites the reader can't list itself are listed from the Internet Archive.
+UPDATE public.history_sites SET method = 'archive', cursor = '{"method":"archive","year":2015,"month":1}' WHERE domain = 'menabytes.com';
+SELECT pg_temp.check((SELECT method = 'archive' FROM public.history_sites WHERE domain = 'menabytes.com'), 'a site can be listed from the Internet Archive');
+DO $$ BEGIN
+  UPDATE public.history_sites SET method = 'rss' WHERE domain = 'menabytes.com';
+  RAISE EXCEPTION 'FAILED: an unknown listing method was accepted';
+EXCEPTION WHEN check_violation THEN RAISE NOTICE 'ok  only known listing methods'; END $$;
+
 ROLLBACK;

@@ -171,7 +171,7 @@ function HistoryCard({ h, busy, running, onRun }: { h: HistorySummary; busy: boo
             <li key={s.domain} className="rounded-md border border-border p-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="font-medium break-all">{s.domain}</span>
               <span className="text-xs text-muted-foreground break-words min-w-0">
-                {s.found.toLocaleString()} found · {s.finished ? "all years listed" : s.method === "wp" ? `listing ${s.year}` : s.method === "sitemap" ? "listing sitemaps" : "not started"}
+                {s.found.toLocaleString()} found · {s.finished ? "all years listed" : s.method === "wp" ? `listing ${s.year}` : s.method === "sitemap" ? "listing sitemaps" : s.method === "archive" ? `listing ${s.year} from the Internet Archive` : "not started"}
                 {s.error ? ` · ${s.error}` : ""}
               </span>
             </li>

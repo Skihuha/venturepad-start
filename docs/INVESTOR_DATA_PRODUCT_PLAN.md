@@ -167,7 +167,7 @@ for a year is near theirs, that year is covered.
 Realistic target: **5,000–7,000 rounds from 2015 to 2026**, with 125–400 a year before 2019.
 
 **Where the rounds come from, in order of trust.**
-1. **Our own reading of the original articles (main route; built 19 Dec 2026, runs hourly).** The news sites that covered
+1. **Our own reading of the original articles (main route; built 19 Dec 2026, runs every 20 minutes; sites that refuse us are listed from the Internet Archive).** The news sites that covered
    African rounds in 2015 still host those articles: Disrupt Africa, TechCabal, Techpoint,
    Ventureburn, TechMoran, WeeTracker, TechCrunch and others among the 171 news sites in
    `news_sources`.
