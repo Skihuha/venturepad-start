@@ -270,6 +270,9 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
     if (d && it.sme && (fromSme || !d.date) && smeDate(it.sme.year)) { d.date = smeDate(it.sme.year); precision = "year"; }
     // An archive article with no date of its own: the year it was listed under.
     if (d && !d.date && it.year) { d.date = `${it.year}-01-01`; precision = "year"; }
+    // A round isn't announced after the article that reports it (a date with no year,
+    // "15 September", was once read as the wrong year): the article's own date wins.
+    if (d && d.date && it.date && /^\d{4}-\d{2}-\d{2}$/.test(it.date) && d.date > it.date) { d.date = it.date; precision = "day"; }
     if (!d) {
       none++;
       await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: fromSme ? "read from the funding-news list entry" : null });
