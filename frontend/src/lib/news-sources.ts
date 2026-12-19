@@ -1,7 +1,7 @@
 // ── Admin › News sources: where Deal Radar finds African funding news ─────────
 // The list (news_sources: SME Support Centre's funding-news list and every site
 // it cites, plus Deal Radar's own feeds), what each site gave, and switching a
-// site's daily feed on or off. Runs of deal-radar ("sme", "feeds") can be started
+// site's daily feed on or off. Runs of deal-radar ("sme", "feeds", "history") can be started
 // here too; both also run on a schedule (see the news_sources migration).
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
@@ -25,6 +25,12 @@ export interface NewsSummary {
   sme_rows: number; sme_read: number; sme_deals: number; sme_last_seen: string | null;
 }
 
+export interface HistorySummary {
+  sites: number; sites_listed: number; found: number; read: number; deals: number;
+  per_site: { domain: string; method: string | null; found: number; year: string | null; finished: boolean; error: string | null }[];
+  deals_per_year: Record<string, number>;
+}
+
 export const PAGE_SIZE = 20;
 
 const fail = (e: { message?: string } | null) => { if (e) throw new Error(e.message || "Something went wrong"); };
@@ -44,8 +50,15 @@ export const newsSources = {
     const { error } = await supabase.rpc("admin_set_news_source" as never, { _domain: domain, _kind: change.kind ?? null, _active: change.active ?? null } as never);
     fail(error);
   },
-  /** sme: read the SME list and up to 20 of its articles; feeds: look for news sites' feeds. */
-  run: async (action: "sme" | "feeds") => {
+  /** Rounds back to 2015: how far each site's archive is listed and read. */
+  history: async (): Promise<HistorySummary> => {
+    const { data, error } = await supabase.rpc("admin_history_summary" as never);
+    fail(error);
+    return data as unknown as HistorySummary;
+  },
+  /** sme: the SME list and up to 20 of its articles; feeds: look for news sites' feeds;
+   *  history: list more of the news archives and read up to 20 old articles. */
+  run: async (action: "sme" | "feeds" | "history") => {
     const { data, error } = await supabase.functions.invoke("deal-radar", { headers: functionRegionHeaders(), body: { action, limit: 20 } });
     if (error) {
       const ctx = (error as { context?: Response }).context;
