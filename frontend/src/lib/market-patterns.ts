@@ -29,7 +29,7 @@ export interface Patterns {
 export interface PatternEnvelope<K extends PatternKey> { key: K; computed_at: string; result: Patterns[K] }
 
 export interface MarketReport {
-  month: string; status: "draft" | "published"; rounds: number; usd: number; note: string | null; approved_at: string | null;
+  month: string; period?: "month" | "quarter"; status: "draft" | "published"; rounds: number; usd: number; note: string | null; approved_at: string | null;
   body: {
     month: string; rounds: number; sized: number; usd: number;
     previous_month: { rounds: number; usd: number }; same_month_last_year: { rounds: number; usd: number };
@@ -47,8 +47,9 @@ const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<
 export const patterns = {
   get: <K extends PatternKey>(key: K) => rpc<PatternEnvelope<K> | null>("market_pattern", { _key: key }),
   reports: () => rpc<MarketReport[]>("market_report_list"),
-  draft: (month: string) => rpc<MarketReport["body"]>("admin_draft_report", { _month: month }),
-  publish: (month: string, note: string) => rpc<null>("admin_publish_report", { _month: month, _note: note || null }),
+  draft: (month: string, period: "month" | "quarter" = "month") => rpc<MarketReport["body"]>("admin_draft_report", { _month: month, _period: period }),
+  publish: (month: string, note: string, period: "month" | "quarter" = "month") =>
+    rpc<null>("admin_publish_report", { _month: month, _note: note || null, _period: period }),
 };
 
 /** Under 10 the number is shown, but marked as too few to read much into. */
