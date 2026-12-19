@@ -15,6 +15,7 @@ import { INVESTOR_TYPE_LABEL } from "@/components/market-intel/InvestorDirectory
 import { useInvestorCRMStore } from "@/stores/investor-crm-store";
 import { toast } from "sonner";
 import { InvestorNetworkSection } from "@/components/graph/NetworkSection";
+import { InvestorInsights } from "@/components/market-intel/InvestorInsights";
 import { InvestorGate } from "@/components/billing/InvestorGate";
 import { RedirectWithError } from "@/components/RedirectWithError";
 import { investorHref, companyHref } from "@/lib/profile-links";
@@ -126,10 +127,10 @@ export default function InvestorProfilePage() {
 
   const { investor: inv, activity: act } = data;
 
-  // Year-by-year activity from 2020 to this year (every year shown, even empty ones)
+  // Year-by-year activity from 2015 to this year (every year shown, even empty ones)
   const thisYear = new Date().getFullYear();
   const yearOf = (d: ProfileDeal) => (d.date_announced ? Number(String(d.date_announced).slice(0, 4)) : null);
-  const byYear = Array.from({ length: thisYear - 2020 + 1 }, (_, k) => 2020 + k).map((year) => {
+  const byYear = Array.from({ length: thisYear - 2015 + 1 }, (_, k) => 2015 + k).map((year) => {
     const ds = data.deals.filter((d) => yearOf(d) === year);
     return { year, deals: ds.length, leads: ds.filter((d) => d.role === "lead").length };
   });
@@ -201,15 +202,17 @@ export default function InvestorProfilePage() {
         </p>
       </section>
 
-      {/* Activity by year, 2020 → now (click a year to filter the deals below) */}
+      {/* Activity by year, 2015 → now (click a year to filter the deals below) */}
+      <InvestorInsights investorId={String(inv.id)} />
+
       <section aria-labelledby="years-h" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="years-h" className="font-semibold">Activity by year · 2020 to now</h2>
+          <h2 id="years-h" className="font-semibold">Activity by year · 2015 to now</h2>
           {yearFilter !== null && (
             <button type="button" onClick={() => setYearFilter(null)} className="text-xs font-semibold text-primary hover:underline">Show all years</button>
           )}
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2">
           {byYear.map(({ year, deals, leads }) => (
             <button key={year} type="button" onClick={() => setYearFilter(yearFilter === year ? null : year)}
               aria-pressed={yearFilter === year} disabled={deals === 0}
