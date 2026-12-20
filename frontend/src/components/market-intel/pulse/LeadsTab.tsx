@@ -14,7 +14,7 @@ import { Loader2 } from "@/components/icons";
 import { ExplorerFilters } from "@/components/market-intel/ExplorerFilters";
 import { trackEvent } from "@/lib/funnel";
 import { clean, filtersFromParams, paramsWithFilters, roundDate, usd, type Filters } from "@/lib/market-explorer";
-import { pct, quarterLabel, type PulseQuarter, type Readiness } from "@/lib/market-pulse";
+import { estNote, pct, quarterLabel, type PulseQuarter, type Readiness } from "@/lib/market-pulse";
 import {
   leadsApi, leadsReadiness, LEAD_STAGES, rankingTakeaway, STAGE_MEMBERS, TYPE_LABEL, type LeadRef, type Leads,
 } from "@/lib/market-leads";
@@ -135,7 +135,7 @@ export function LeadsTab() {
       )}
 
       <ChartFrame id="leads-ranking" question="Who led the most rounds?" n={t.with_lead} takeaway={rankingTakeaway(l)}
-        how={`Rounds each fund led in the last 12 months, where the article names it as lead (co-leads each count). ${ready.stage.ok ? "Each bar is split by the round's stage." : "Bars split by stage once 80% of led rounds have a stage."} Tap a fund to see its rounds.`}
+        how={`Rounds each fund led in the last 12 months, where the article names it as lead (co-leads each count). ${ready.stage.ok ? "Each bar is split by the round's stage." : "Bars split by stage once 80% of led rounds have a stage."} Tap a fund to see its rounds.${estNote(l.fill.stage_est)}`}
         table={{ head: ["Fund", "Rounds led", "Dollars disclosed", ...LEAD_STAGES, "Not stated"], rows: l.ranking.map((r) => [r.name, r.rounds, usd(r.usd), ...LEAD_STAGES.map((s) => r.stages[s] ?? 0), r.stages["Not stated"] ?? 0]) }}>
         {l.ranking.length ? <Ranking rows={l.ranking} split={ready.stage.ok} dealsFor={dealsFor} /> : <p className="text-sm text-muted-foreground">No round with a named lead for these filters.</p>}
       </ChartFrame>
@@ -240,7 +240,7 @@ function RefList({ id, title, rows, dealsFor, detail, empty, note }: {
 function PerStage({ l, f, focus, dealsFor }: { l: Leads; f: Filters; focus: (f: Filters, what: string) => void; dealsFor: (slug: string) => string }) {
   return (
     <ChartFrame id="leads-stage" question="Who leads at each stage?" n={l.fill.led_rounds}
-      how="Top 5 leads per stage in the last 12 months. Pre-Series A counts as Seed; Series B, C, D and growth rounds are Series B+. Tap a stage to focus the tab on it."
+      how={`Top 5 leads per stage in the last 12 months. Pre-Series A counts as Seed; Series B, C, D and growth rounds are Series B+. Tap a stage to focus the tab on it.${estNote(l.fill.stage_est)}`}
       table={{ head: ["Stage", "Fund", "Rounds led"], rows: LEAD_STAGES.flatMap((s) => (l.per_stage[s] ?? []).map((r) => [s, r.name, r.rounds])) }}>
       <div className="grid grid-cols-2 gap-3">
         {LEAD_STAGES.map((s) => (

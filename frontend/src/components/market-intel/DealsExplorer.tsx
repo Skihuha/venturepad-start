@@ -17,6 +17,7 @@ import { AskDialog, ExplorerYours, SaveSearchDialog } from "@/components/market-
 import {
   explorer, filtersFromParams, paramsWithFilters, describe, summaryLine, coverageLine, usd, asWritten, roundDate, leads, others,
   toCsv, clean, COVERAGE_FROM, type ExploreResult, type ExploreRow, type Filters,
+  stageText,
 } from "@/lib/market-explorer";
 import { trackEvent } from "@/lib/funnel";
 import { nairobiDay } from "@/lib/tz";
@@ -63,7 +64,7 @@ function RowCard({ r, open }: { r: ExploreRow; open: () => void }) {
           <Amount r={r} />
         </div>
         <div className="text-xs text-muted-foreground flex flex-wrap gap-x-2">
-          {r.scope === "exit" ? <Badge variant="secondary" className="h-5">Exit</Badge> : <span>{r.stage ?? r.round_label ?? "Stage not stated"}</span>}
+          {r.scope === "exit" ? <Badge variant="secondary" className="h-5">Exit</Badge> : <span>{stageText(r, true) ?? "Stage not stated"}</span>}
           <span>{roundDate(r.date_announced, r.date_precision)}</span>
           {r.country && <span>{r.country}</span>}
           {r.sectors[0] && <span>{r.sectors[0]}</span>}
@@ -91,7 +92,7 @@ function RowTable({ rows, open }: { rows: ExploreRow[]; open: (id: string) => vo
                 <button type="button" className="font-medium text-left hover:underline" onClick={(e) => { e.stopPropagation(); open(r.id); }}>{r.company}</button>
                 <div className="text-xs text-muted-foreground">{[r.country, r.sectors[0]].filter(Boolean).join(" · ")}</div>
               </td>
-              <td className="p-2 whitespace-nowrap">{r.scope === "exit" ? <Badge variant="secondary">Exit</Badge> : r.stage ?? r.round_label ?? <span className="text-muted-foreground">Not stated</span>}
+              <td className="p-2 whitespace-nowrap">{r.scope === "exit" ? <Badge variant="secondary">Exit</Badge> : stageText(r, true) ?? <span className="text-muted-foreground">Not stated</span>}
                 {r.instrument && r.instrument !== "Equity" && <div className="text-xs text-muted-foreground">{r.instrument}</div>}</td>
               <td className="p-2 text-right"><Amount r={r} /></td>
               <td className="p-2"><Investors r={r} max={4} /></td>

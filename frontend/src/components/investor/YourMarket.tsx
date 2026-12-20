@@ -10,7 +10,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { ArrowRight, Loader2 } from "@/components/icons";
 import { clean, paramsWithFilters, usd, type Filters } from "@/lib/market-explorer";
-import { pulseApi } from "@/lib/market-pulse";
+import { estNote, pulseApi } from "@/lib/market-pulse";
 import { leadsApi } from "@/lib/market-leads";
 import { homeFilters, thesisSpace, type Option } from "@/lib/investor-home";
 import { RoundList, Tiles } from "@/components/market-intel/pulse/PulseTab";
@@ -75,7 +75,7 @@ export function YourMarket({ thesis, onEdit }: { thesis?: Thesis | null; onEdit:
           <Tiles p={p} />
           {st && (
             <ChartFrame id="ym-stage" question="How many rounds each month, and at which stage?" n={p.fill.rounds}
-              how="Startup rounds in your space by the month they were announced, split by the stage the article states. Grey: the article didn't say. Tap a stage to hide it."
+              how={`Startup rounds in your space by the month they were announced, split by stage. Grey: no stage stated and no amount to estimate from.${estNote(p.fill.stage_est)} Tap a stage to hide it.`}
               table={{ head: ["Month", "Rounds"], rows: p.months.map((m) => [m.month, m.rounds]) }}>
               <StageStream stages={st} mode="rounds" hidden={hidden} height={220}
                 onToggle={(k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]))} />

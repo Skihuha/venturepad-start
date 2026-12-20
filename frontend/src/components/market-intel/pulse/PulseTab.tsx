@@ -17,7 +17,7 @@ import {
   clean, filtersFromParams, paramsWithFilters, REGIONS, roundDate, usd, type Filters,
 } from "@/lib/market-explorer";
 import {
-  BARS, change, focusFor, GROUPS, grouped, monthLabel, monthRange, pct, pulseApi, quarterLabel, readiness, stageShares, STAGE_STACK, updatedAgo, whatChanged,
+  BARS, change, focusFor, GROUPS, grouped, monthLabel, monthRange, pct, pulseApi, quarterLabel, readiness, stageShares, estNote, STAGE_STACK, updatedAgo, whatChanged,
   type Group, type Pulse, type PulseRound,
 } from "@/lib/market-pulse";
 import { ChartFrame } from "./ChartFrame";
@@ -132,7 +132,7 @@ export function PulseTab() {
     breakdowns.push({ id: "size", wide: true, node: (
       <ChartFrame id="size" question="How big are the rounds?" n={vis.dots.length}
         takeaway={`Half the rounds with a published amount raised under ${usd(med)} in the last 12 months.${noAmount > 0 ? ` ${noAmount} more didn't publish one.` : ""}`}
-        how={`Every startup round of the last 12 months that published an amount, one dot each, in US dollars at the announcement date, on a scale where each step is ten times the last. Colour is the stage. ${noAmount} ${noAmount === 1 ? "round" : "rounds"} with no amount aren't shown. Tap a dot to open the round.`}
+        how={`Every startup round of the last 12 months that published an amount, one dot each, in US dollars at the announcement date, on a scale where each step is ten times the last. Colour is the stage as the article states it (grey when it doesn't; sizes aren't used to guess it here). ${noAmount} ${noAmount === 1 ? "round" : "rounds"} with no amount aren't shown. Tap a dot to open the round.`}
         table={{ head: ["Company", "Amount", "Stage", "Country", "Date"], rows: [...vis.dots].sort((a, b) => b.amount_usd - a.amount_usd).map((d) => [d.company, usd(d.amount_usd), d.stage, d.country ?? "", roundDate(d.date)]) }}>
         <SizeSwarm dots={vis.dots} />
       </ChartFrame>
@@ -150,7 +150,7 @@ export function PulseTab() {
     </ChartFrame>
   ) });
   if (ready.stage.ok) breakdowns.push({ id: "stage", node: shareFrame("stage", "stage", "Which stages are raising?",
-    "Share of rounds per quarter by stage as the article states it. Pre-Series A counts as Seed; Series B, C, D and growth rounds are Series B+. Grey: the article didn't say.", activeStage) });
+    `Share of rounds per quarter by stage. Pre-Series A counts as Seed; Series B, C, D and growth rounds are Series B+. Grey: no stage stated and no amount to estimate from.${estNote(p.fill.stage_est)}`, activeStage) });
   if (ready.instrument.ok) breakdowns.push({ id: "instrument", node: shareFrame("instrument", "instrument", "How is the money coming in?",
     "Share of rounds per quarter by instrument as the article states it: equity, SAFE or convertible note, debt, grant. Grey: the article didn't say.", activeInstr) });
   if (ready.debt.ok) breakdowns.push({ id: "debt", node: (
@@ -231,11 +231,11 @@ export function PulseTab() {
           const stated = sh.filter((x) => x.stage !== "Not stated" && x.stage !== "Other");
           const top = stated.reduce((a, b) => (b.value > a.value ? b : a), stated[0]);
           const none = sh.find((x) => x.stage === "Not stated");
-          const takeaway = top?.value ? `${top.stage} is the busiest stage in the last 12 months: ${pct(top.share)} of ${mode === "rounds" ? "rounds" : "dollars disclosed"}.${none?.share ? ` ${pct(none.share)} didn't state a stage.` : ""}` : null;
+          const takeaway = top?.value ? `${top.stage} is the busiest stage in the last 12 months: ${pct(top.share)} of ${mode === "rounds" ? "rounds" : "dollars disclosed"}.${none?.share ? ` ${pct(none.share)} had no stage stated or estimated.` : ""}` : null;
           return (
             <ChartFrame id="main" question={mode === "rounds" ? "How many rounds each month, and at which stage?" : "How many dollars each month, and at which stage?"} n={total}
               takeaway={takeaway}
-              how={`Startup rounds by the month they were announced, split by the stage the article states, drawn as a stream: the thicker a colour, the more of that stage. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+. Grey: the article didn't say${mode === "usd" ? "; dollars only where an amount was published" : ""}. Tap a stage below to hide it, a month to see its rounds.`}
+              how={`Startup rounds by the month they were announced, split by stage, drawn as a stream: the thicker a colour, the more of that stage. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+. Grey: no stage stated and no amount to estimate from${mode === "usd" ? "; dollars only where an amount was published" : ""}. Tap a stage below to hide it, a month to see its rounds.${estNote(p.fill.stage_est)}`}
               table={{ head: ["Month", ...STAGE_STACK], rows: st.months.map((m) => [monthLabel(m.month), ...STAGE_STACK.map((k) => (mode === "rounds" ? m.rounds[k] ?? 0 : usd(m.usd[k] ?? 0)))]) }}>
               <MainToggles />
               <StageStream stages={st} mode={mode} onPick={setPicked} hidden={hidden}

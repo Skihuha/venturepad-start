@@ -4,8 +4,9 @@
 //   backfill {limit}  → articles of rounds already in `deals`, read again with extractor v2
 //                       (roles, instrument, original currency, the words behind each fact),
 //                       rounds with an unknown role first (deal_v2_reread_next)
-//   types {limit}     → investors still typed "unknown": the model types them from name, site
-//                       and the articles' words; only sure answers are kept (_shared/investor-type.ts)
+//   types {limit}     → investors still typed "unknown" or with no head office country: the model
+//                       types them and names the country from name, site and the articles' words;
+//                       only sure answers are kept (_shared/investor-type.ts); recent leads first
 //   fx                → exchange rates (fx_rates): today's, missing days back to March 2024,
 //                       and one year of ECB rates back to 2015 per run; then rounds reported
 //                       in other currencies get their dollar value (_shared/fx.ts). No AI.
@@ -577,7 +578,7 @@ async function typesRun(admin: SupabaseClient, limit: number) {
   try {
     const p = typePrompt(rows);
     const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
-      { maxTokens: 2000, temperature: 0, json: true, timeoutMs: 40_000, maxWaitS: 8 });
+      { maxTokens: 3000, temperature: 0, json: true, timeoutMs: 40_000, maxWaitS: 8 });
     raw = parseJson(out.text);
   } catch (e) {
     await logError("deal-radar", "types: AI unavailable", String(e));

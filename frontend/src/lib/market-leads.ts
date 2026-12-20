@@ -23,7 +23,7 @@ export interface Leads {
   this_quarter: LeadRef[];
   new_leads: (LeadRef & { first: string; company: string | null })[];
   gone_quiet: (LeadRef & { last: string })[];
-  fill: { rounds: number; stage: number; read_v2: number; led_rounds: number; led_stage: number; led_read_v2: number; slots: number; typed: number; base_known: number };
+  fill: { rounds: number; stage: number; stage_est?: number; read_v2: number; led_rounds: number; led_stage: number; led_read_v2: number; slots: number; typed: number; base_known: number };
 }
 
 function nums<T>(x: T): T {

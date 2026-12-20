@@ -22,7 +22,7 @@ export interface Pulse {
   sectors: { sector: string; recent: number; before: number }[];
   newest: PulseRound[]; largest: PulseRound[];
   exits: { id: string; company: string; slug: string; amount_usd: number | null; date: string }[];
-  fill: { rounds: number; stage: number; instrument: number; read_v2: number; lead_named: number };
+  fill: { rounds: number; stage: number; stage_est?: number; instrument: number; read_v2: number; lead_named: number };
 }
 
 /** Amounts come back from Postgres as strings when they're numeric; make every number a number. */
@@ -72,6 +72,7 @@ export function stageShares(months: PulseStages["months"], measure: "rounds" | "
 export interface FillStatus {
   rounds: number; read_v2: number; stage: number; instrument: number;
   investor_slots: number; investor_typed: number; rereads_left: number; types_left: number;
+  stage_est?: number; lead_slots?: number; lead_based?: number;
 }
 
 // ── Groups (fixed order: a group keeps its colour whatever the filters) ───────
@@ -151,12 +152,16 @@ export function readiness(p: Pulse): Record<"stage" | "instrument" | "debt" | "l
   const lead = n4 ? known / n4 : 0;
   return {
     lead: { ok: n4 >= BARS.few && lead >= BARS.lead, share: lead, bar: BARS.lead, why: `${pct(lead)} of rounds in 12 months name a lead whose home country we know. Shows at 50%.` },
-    stage: { ok: stageOk, share: Math.max(stage, read), bar: BARS.stage, why: `${pct(stage)} of rounds have a stage; ${pct(read)} have been read again by our newer reader. Shows at 80%.` },
+    stage: { ok: stageOk, share: Math.max(stage, read), bar: BARS.stage, why: `${pct(stage)} of rounds have a stage${p.fill.stage_est ? ` (${p.fill.stage_est} estimated from size)` : ""}; ${pct(read)} have been read again by our newer reader. Shows at 80%.` },
     instrument: { ok: instrOk, share: instr, bar: BARS.instrument, why: `${pct(instr)} of rounds say how the money came (equity, debt, grant…). Shows at 70%.` },
     debt: { ok: instrOk, share: instr, bar: BARS.instrument, why: `Needs the instrument on 70% of rounds; ${pct(instr)} today.` },
   };
 }
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** The sentence every stage chart adds when some stages are estimated from round size. */
+export function estNote(n: number | null | undefined): string {
+  return n ? ` ${n} ${n === 1 ? "round states" : "rounds state"} no stage, so we estimate it from the amount (under $1.5M Pre-Seed, under $6M Seed, under $18M Series A, above that Series B+; never earlier than the company's last stated stage). On rounds that do state one, this estimate matches 63% of the time and is within one stage 98% of the time.` : "";
+}
 
 // ── Tiles and "What changed" ─────────────────────────────────────────────────
 /** "+12%" / "−8%" / "new" / null (nothing to compare, or too few rounds to say). */
