@@ -14,9 +14,8 @@ const TIP = {
   contentStyle: { background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12, color: "hsl(var(--popover-foreground))" },
   cursor: { fill: "var(--pv-band)" },
 } as const;
-export const STAGE_COLOUR: Record<string, string> = {
-  "Pre-Seed": "var(--pv-1)", Seed: "var(--pv-2)", "Series A": "var(--pv-3)", "Series B+": "var(--pv-4)", Other: "var(--pv-5)", "Not stated": "var(--pv-none)",
-};
+import { STAGE_COLOUR } from "./PulseCharts";
+export { STAGE_COLOUR };
 const STAGE_ORDER = [...LEAD_STAGES, "Other", "Not stated"];
 
 /** True after the first paint, so bars can grow from zero once. */

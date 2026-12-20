@@ -32,12 +32,13 @@ export function tourStops(o: { role: string | undefined; phone: boolean; goal?: 
   const stop = (k: string, extra = ""): WalkStop => ({ keys: [k], text: `${say(k)}${extra ? ` ${extra}` : ""}` });
 
   if (o.role === "advisor") {
-    const s = o.phone ? [stop("m-tab-home"), stop("m-tab-more")] : [stop("nav-my-panel"), stop("nav-insights"), stop("nav-market-signals")];
+    const s = o.phone ? [stop("m-tab-home"), stop("m-tab-more")] : [stop("nav-my-panel"), stop("nav-insights"), stop("nav-market-intel")];
     s[0] = { ...s[0], text: `${G_WALK.welcomeAdvisor} ${s[0].text}` };
     return [...s, chat];
   }
   if (o.role === "investor") {
-    const s = o.phone ? [stop("m-tab-home"), stop("m-tab-more")] : [stop("nav-dashboard"), stop("nav-market-signals")];
+    const s = o.phone ? [{ keys: ["m-tab-home"], text: say("nav-investor-home") }, stop("m-tab-trends"), { keys: ["m-tab-more"], text: say("m-tab-more-investor") }]
+      : [stop("nav-investor-home"), stop("nav-market-deals"), stop("nav-market-trends"), stop("nav-market-coinvestors")];
     s[0] = { ...s[0], text: `${G_WALK.welcomeInvestor} ${s[0].text}` };
     return [...s, chat];
   }

@@ -26,9 +26,9 @@ describe("Show me around", () => {
   });
   it("advisors and investors get their own menus and a welcome", () => {
     const a = tourStops({ role: "advisor", phone: false });
-    expect(keys(a)).toEqual(["nav-my-panel", "nav-insights", "nav-market-signals", "venture-chat"]);
+    expect(keys(a)).toEqual(["nav-my-panel", "nav-insights", "nav-market-intel", "venture-chat"]);
     expect(a[0].text.startsWith("Welcome.")).toBe(true);
-    expect(keys(tourStops({ role: "investor", phone: false }))).toEqual(["nav-dashboard", "nav-market-signals", "venture-chat"]);
+    expect(keys(tourStops({ role: "investor", phone: false }))).toEqual(["nav-investor-home", "nav-market-deals", "nav-market-trends", "nav-market-coinvestors", "venture-chat"]);
   });
   it("never more than five stops, every stop has a line and right-click notes", () => {
     for (const role of ["founder", "advisor", "investor"]) for (const phone of [true, false]) {

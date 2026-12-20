@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Clock, CheckCircle, Pencil, Loader2, Network } from "@/components/icons";
+import { Landmark, Clock, CheckCircle, Pencil, Loader2, Network, ArrowRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/api-client";
 import { SECTORS, STAGES, COUNTRIES, GEOGRAPHY_OPTIONS, TagSelect } from "./AuthPage";
 import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
-import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
+import { YourMarket } from "@/components/investor/YourMarket";
 import { DealFlowCard, FundCard, LookingForYou, SentRequests } from "@/components/investor/InvestorPanels";
 import { dealflow } from "@/lib/investor-dealflow";
 import { FundRoundsPanel } from "@/components/investor/FundRoundsPanel";
@@ -70,7 +70,7 @@ export default function InvestorDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-sans text-2xl lg:text-3xl font-bold flex items-center gap-2">
-            <Landmark className="h-6 w-6 text-primary shrink-0" /> Your deal flow
+            <Landmark className="h-6 w-6 text-primary shrink-0" /> Home
           </h1>
           <p className="text-muted-foreground mt-1 truncate">
             {isLoading ? "Loading…" : profile?.firm_name
@@ -100,11 +100,34 @@ export default function InvestorDashboardPage() {
 
       <ApplicationStatusCard kind="investor" verified={verified} />
 
-      {/* Thesis */}
+      {/* ── 1. The market through the investor's thesis ── */}
+      <YourMarket thesis={profile} onEdit={() => setEditing(true)} />
+
+      {/* ── 2. Founders: who is looking for you, deal flow, intros you asked for ── */}
+      <section className="space-y-4" aria-labelledby="home-founders-h">
+        <h2 id="home-founders-h" className="text-lg font-semibold">Founders</h2>
+        {ov && <LookingForYou ov={ov} />}
+        <DealFlowCard verified={verified} />
+        {ov && <SentRequests ov={ov} />}
+      </section>
+
+      {/* ── 3. Your fund: claim, confirm its rounds, its co-investors ── */}
+      <section className="space-y-4" aria-labelledby="home-fund-h">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="home-fund-h" className="text-lg font-semibold">Your fund</h2>
+          {ov?.claim?.status === "approved" && (
+            <Link to="/market-intelligence?tab=coinvestors" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Its co-investors <ArrowRight className="h-4 w-4" /></Link>
+          )}
+        </div>
+        {ov && <FundCard ov={ov} />}
+        <FundRoundsPanel />
+      </section>
+
+      {/* ── 4. Thesis ── */}
       <Card className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Your thesis</h2>
-          <button className="text-xs font-semibold text-primary hover:underline" onClick={() => setEditing(true)}>Edit</button>
+          <button className="min-h-10 text-sm font-semibold text-primary hover:underline" onClick={() => setEditing(true)}>Edit</button>
         </div>
         {isLoading ? (
           <div className="h-16 rounded-lg bg-muted animate-pulse" />
@@ -122,18 +145,6 @@ export default function InvestorDashboardPage() {
           </div>
         )}
       </Card>
-
-      {ov && <LookingForYou ov={ov} />}
-      <DealFlowCard verified={verified} />
-      {ov && <SentRequests ov={ov} />}
-      {ov && <FundCard ov={ov} />}
-      <FundRoundsPanel />
-
-      {/* Market signals for investors: momentum, co-investors, round sizes, opted-in founder counts */}
-      <section className="space-y-3">
-        <h2 className="font-semibold">Your market this week</h2>
-        <MarketSignalsByRole />
-      </section>
 
       {editing && <EditThesisDialog profile={profile} onClose={() => setEditing(false)} />}
     </div>

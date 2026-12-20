@@ -1,7 +1,8 @@
-// ── Market › Pulse: what's moving now? (docs/MARKET_VISUAL_PLAN.md, Tab 1) ────
-// Computers: tiles in a row, "What changed", the main chart full width, breakdowns three
-// to a row, then the lists. Phones: stacked, the first four breakdowns, then "Show n more
-// signals". The filter bar is the Deals one (same URL keys), so a space set here frames
+// ── Market › Funding trends (?tab=pulse; docs/MARKET_VISUAL_PLAN.md, Tab 1 and §9) ─
+// In the order an investor asks: what changed (tiles, "What changed"), how much is raised
+// each month and at which stage (stacked by stage, or the total with its 3-month average),
+// the latest and largest rounds, then "Where is the money going?", "What kind of rounds?"
+// and exits. The filter bar is the Deals one (same URL keys), so a space set here frames
 // Deals too. Tapping a part of a breakdown focuses the whole tab on it, with a chip to undo.
 // A breakdown shows only when its data passes its bar (lib/market-pulse.ts readiness()).
 import "@/styles/pulse.css";
@@ -9,7 +10,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { ArrowRight, Loader2, TrendingDown, TrendingUp, X } from "@/components/icons";
 import { ExplorerFilters } from "@/components/market-intel/ExplorerFilters";
 import { trackEvent } from "@/lib/funnel";
@@ -17,13 +17,18 @@ import {
   clean, filtersFromParams, paramsWithFilters, REGIONS, roundDate, usd, type Filters,
 } from "@/lib/market-explorer";
 import {
-  BARS, change, focusFor, GROUPS, grouped, monthLabel, monthRange, pct, pulseApi, quarterLabel, readiness, updatedAgo, whatChanged,
+  BARS, change, focusFor, GROUPS, grouped, monthLabel, monthRange, pct, pulseApi, quarterLabel, readiness, stageShares, STAGE_STACK, updatedAgo, whatChanged,
   type Group, type Pulse, type PulseRound,
 } from "@/lib/market-pulse";
 import { ChartFrame } from "./ChartFrame";
-import { CountrySparks, DebtEquity, MainChart, QuarterShare, SectorDumbbell, ShareChart, shareRows, Toggle, type ShareKind } from "./PulseCharts";
+import { CountrySparks, DebtEquity, MainChart, QuarterShare, SectorDumbbell, ShareChart, shareRows, StageMonths, Toggle, type ShareKind } from "./PulseCharts";
 
-const PHONE_FIRST = 4;
+type Section = "where" | "kind" | "exits";
+const SECTIONS: { key: Section; title: string; sub: string }[] = [
+  { key: "where", title: "Where is the money going?", sub: "Countries and sectors. Tap one to focus the page on it." },
+  { key: "kind", title: "What kind of rounds?", sub: "Size, stage, instrument and who is raising for the first time." },
+  { key: "exits", title: "Exits", sub: "Never counted in the round totals." },
+];
 const SEEN_KEY = "vp-pulse-seen";
 
 export function PulseTab() {
@@ -32,10 +37,14 @@ export function PulseTab() {
   const [investorName, setInvestorName] = useState<string | null>(null);
   const [mode, setMode] = useState<"rounds" | "usd">("rounds");
   const [picked, setPicked] = useState<string | null>(null);
-  const [more, setMore] = useState(false);
+  const [view, setView] = useState<"stage" | "total">("stage");
+  const [hidden, setHidden] = useState<string[]>([]);
   const pulseKey = useMemo(() => { const { from: _a, to: _b, exits: _c, sort: _d, ...rest } = clean(f); return rest; }, [f]);
   const { data: p, isLoading, isFetching, error } = useQuery({
     queryKey: ["market-pulse", pulseKey], queryFn: () => pulseApi.get(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
+  });
+  const { data: st } = useQuery({
+    queryKey: ["market-pulse-stages", pulseKey], queryFn: () => pulseApi.stages(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
   });
   useEffect(() => { trackEvent("market_pulse", { filters: Object.keys(pulseKey).length }); }, [pulseKey]);
 
@@ -80,9 +89,9 @@ export function PulseTab() {
     );
   };
 
-  const breakdowns: { id: string; node: ReactNode }[] = [];
+  const breakdowns: { id: string; node: ReactNode; section?: Section }[] = [];
   if (p.countries.length) {
-    breakdowns.push({ id: "countries", node: (
+    breakdowns.push({ id: "countries", section: "where", node: (
       <ChartFrame id="countries" question="Where are the rounds?" n={p.countries.reduce((s, c) => s + c.rounds, 0)}
         takeaway={`${p.countries[0].name} had the most rounds in the last 12 months (${p.countries[0].rounds}).`}
         how="Startup rounds in the last 12 months by the company's home country, top 8. The line shows rounds per quarter over 24 months. Tap a country to focus the tab on it."
@@ -93,7 +102,7 @@ export function PulseTab() {
   }
   if (p.sectors.length) {
     const top = [...p.sectors].sort((a, b) => (b.recent - b.before) - (a.recent - a.before))[0];
-    breakdowns.push({ id: "sectors", node: (
+    breakdowns.push({ id: "sectors", section: "where", node: (
       <ChartFrame id="sectors" question="Which sectors are heating up?" n={p.sectors.reduce((s, x) => s + x.recent + x.before, 0)}
         takeaway={top && top.recent > top.before ? `${top.sector} is up most: ${top.recent} rounds in the last 6 months against ${top.before} before.` : "No sector has grown in the last 6 months."}
         how="Rounds in the last 6 months against the 6 months before, for the 10 busiest sectors. A round with two sectors counts in both. Tap a sector to focus the tab on it."
@@ -104,7 +113,7 @@ export function PulseTab() {
   }
   breakdowns.push({ id: "size", node: shareFrame("size", "size", "How big are the rounds?",
     "Share of rounds per quarter in each size band, in US dollars at the announcement date. Rounds with no amount published are the grey band.", activeSize) });
-  if (ready.lead.ok) breakdowns.push({ id: "lead", node: shareFrame("lead", "lead", "Who leads: investors based in Africa or abroad?",
+  if (ready.lead.ok) breakdowns.push({ id: "lead", section: "where", node: shareFrame("lead", "lead", "Who leads: investors based in Africa or abroad?",
     "A round counts as led from Africa when any named lead is based in Africa. Grey: no lead named in the article, or the lead's base isn't known yet.", null) });
   breakdowns.push({ id: "first", node: (
     <ChartFrame id="first" question="How many companies are raising for the first time?" n={p.quarters.reduce((s, q) => s + q.rounds, 0)}
@@ -125,7 +134,7 @@ export function PulseTab() {
       <DebtEquity quarters={p.quarters} />
     </ChartFrame>
   ) });
-  if (p.exits.length) breakdowns.push({ id: "exits", node: (
+  if (p.exits.length) breakdowns.push({ id: "exits", section: "exits", node: (
     <ChartFrame id="exits" question="Who exited?" n={p.exits.length} takeaway={`${p.exits.length} ${p.exits.length === 1 ? "exit" : "exits"} in 24 months. Exits are never in the round totals.`}
       how="Acquisitions, mergers and listings of African startups in the last 24 months, from the same news reading as rounds. We find fewer exits than rounds; this list is short on purpose."
       table={{ head: ["Company", "Date", "Amount"], rows: p.exits.map((e) => [e.company, roundDate(e.date), usd(e.amount_usd)]) }}>
@@ -139,6 +148,22 @@ export function PulseTab() {
     </ChartFrame>
   ) });
   const waiting = (["stage", "instrument", "debt", "lead"] as const).filter((k) => !ready[k].ok);
+
+  const MainToggles = () => (
+    <div className="flex flex-wrap justify-end gap-2 -mt-1">
+      <Toggle<"stage" | "total"> label="Show" value={view} onChange={setView} options={[{ value: "stage", label: "By stage" }, { value: "total", label: "Total" }]} />
+      <Toggle<"rounds" | "usd"> label="Measure" value={mode} onChange={setMode} options={[{ value: "rounds", label: "Rounds" }, { value: "usd", label: "Dollars" }]} />
+    </div>
+  );
+  const Picked = () => {
+    const m = picked ? p.months.find((x) => x.month === picked) : null;
+    return m ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-1 text-sm" data-testid="pulse-picked">
+        <span>{monthLabel(m.month)}: {m.rounds} {m.rounds === 1 ? "round" : "rounds"}{m.sized ? `, ${usd(m.usd)} disclosed` : ""}</span>
+        <Link to={dealsLink(monthRange(m.month))} className="min-h-10 inline-flex items-center gap-1 font-medium text-primary hover:underline">See these rounds <ArrowRight className="h-4 w-4" /></Link>
+      </div>
+    ) : null;
+  };
 
   return (
     <div className="space-y-6 pulse-viz" data-testid="pulse" aria-busy={isFetching}>
@@ -165,45 +190,63 @@ export function PulseTab() {
       )}
 
       <div id="pulse-main">
-        <ChartFrame id="main" question={mode === "rounds" ? "How many rounds each month?" : "How many dollars each month?"} n={total}
-          takeaway={mainTakeaway(p, mode)}
-          how={mode === "rounds"
-            ? "Startup rounds by the month they were announced. The dashed line is the 3-month average. The last month is still filling in as articles are read. Tap a month to see its rounds."
-            : `Dollars disclosed by month, in US dollars at the announcement date. ${pct(total ? p.months.reduce((s, m) => s + m.sized, 0) / total : 0)} of rounds published an amount; the rest aren't in the line.`}
-          table={{ head: ["Month", "Rounds", "With an amount", "Dollars disclosed", "Exits"], rows: p.months.map((m) => [monthLabel(m.month), m.rounds, m.sized, usd(m.usd), m.exits]) }}>
-          <div className="flex justify-end -mt-1">
-            <Toggle<"rounds" | "usd"> label="Measure" value={mode} onChange={setMode} options={[{ value: "rounds", label: "Rounds" }, { value: "usd", label: "Dollars" }]} />
-          </div>
-          <MainChart months={p.months} mode={mode} picked={picked} onPick={setPicked} />
-          {picked && (() => {
-            const m = p.months.find((x) => x.month === picked);
-            return m && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-1 text-sm" data-testid="pulse-picked">
-                <span>{monthLabel(m.month)}: {m.rounds} {m.rounds === 1 ? "round" : "rounds"}{m.sized ? `, ${usd(m.usd)} disclosed` : ""}</span>
-                <Link to={dealsLink(monthRange(m.month))} className="min-h-10 inline-flex items-center gap-1 font-medium text-primary hover:underline">See these rounds <ArrowRight className="h-4 w-4" /></Link>
-              </div>
-            );
-          })()}
-        </ChartFrame>
+        {view === "stage" && st ? (() => {
+          const last12 = st.months.slice(-12);
+          const sh = stageShares(last12, mode);
+          const stated = sh.filter((x) => x.stage !== "Not stated" && x.stage !== "Other");
+          const top = stated.reduce((a, b) => (b.value > a.value ? b : a), stated[0]);
+          const none = sh.find((x) => x.stage === "Not stated");
+          const takeaway = top?.value ? `${top.stage} is the busiest stage in the last 12 months: ${pct(top.share)} of ${mode === "rounds" ? "rounds" : "dollars disclosed"}.${none?.share ? ` ${pct(none.share)} didn't state a stage.` : ""}` : null;
+          return (
+            <ChartFrame id="main" question={mode === "rounds" ? "How many rounds each month, and at which stage?" : "How many dollars each month, and at which stage?"} n={total}
+              takeaway={takeaway}
+              how={`Startup rounds by the month they were announced, split by the stage the article states. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+. Grey: the article didn't say${mode === "usd" ? "; dollars only where an amount was published" : ""}. Tap a stage below to hide it, a month to see its rounds.`}
+              table={{ head: ["Month", ...STAGE_STACK], rows: st.months.map((m) => [monthLabel(m.month), ...STAGE_STACK.map((k) => (mode === "rounds" ? m.rounds[k] ?? 0 : usd(m.usd[k] ?? 0)))]) }}>
+              <MainToggles />
+              <StageMonths stages={st} months={p.months} mode={mode} picked={picked} onPick={setPicked} hidden={hidden}
+                onToggle={(k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : h.length < STAGE_STACK.length - 1 ? [...h, k] : h))} />
+              <Picked />
+            </ChartFrame>
+          );
+        })() : (
+          <ChartFrame id="main" question={mode === "rounds" ? "How many rounds each month?" : "How many dollars each month?"} n={total}
+            takeaway={mainTakeaway(p, mode)}
+            how={mode === "rounds"
+              ? "Startup rounds by the month they were announced. The dashed line is the 3-month average. The last month is still filling in as articles are read. Tap a month to see its rounds."
+              : `Dollars disclosed by month, in US dollars at the announcement date. ${pct(total ? p.months.reduce((s, m) => s + m.sized, 0) / total : 0)} of rounds published an amount; the rest aren't in the line.`}
+            table={{ head: ["Month", "Rounds", "With an amount", "Dollars disclosed", "Exits"], rows: p.months.map((m) => [monthLabel(m.month), m.rounds, m.sized, usd(m.usd), m.exits]) }}>
+            <MainToggles />
+            <MainChart months={p.months} mode={mode} picked={picked} onPick={setPicked} />
+            <Picked />
+          </ChartFrame>
+        )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {/* Phones show the first four; computers show all. */}
-        {breakdowns.map((b, i) => (
-          <div key={b.id} id={`pulse-${b.id}`} className={!more && i >= PHONE_FIRST ? "hidden md:block" : ""}>{b.node}</div>
-        ))}
-        {waiting.length > 0 && <Waiting keys={waiting} ready={ready} className={!more && breakdowns.length >= PHONE_FIRST ? "hidden md:block" : ""} />}
-      </div>
-      {!more && breakdowns.length + (waiting.length ? 1 : 0) > PHONE_FIRST && (
-        <Button variant="outline" className="w-full h-11 md:hidden" onClick={() => setMore(true)} data-testid="pulse-more">
-          Show {breakdowns.length - PHONE_FIRST + (waiting.length ? 1 : 0)} more signals
-        </Button>
-      )}
+      <section className="space-y-3" aria-labelledby="pulse-latest-h">
+        <h2 id="pulse-latest-h" className="text-lg font-semibold">Latest rounds</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <RoundList id="pulse-new" title="New rounds" rows={p.newest} seenAt={seenAt.current} see={dealsLink()} />
+          <RoundList id="pulse-largest" title="Largest rounds this month" rows={p.largest} empty="No round with a published amount in the last 30 days." see={dealsLink({ sort: "amount", from: p.today && shift(p.today, -30) })} />
+        </div>
+      </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <RoundList id="pulse-new" title="New rounds" rows={p.newest} seenAt={seenAt.current} see={dealsLink()} />
-        <RoundList id="pulse-largest" title="Largest rounds this month" rows={p.largest} empty="No round with a published amount in the last 30 days." see={dealsLink({ sort: "amount", from: p.today && shift(p.today, -30) })} />
-      </div>
+      {SECTIONS.map((sec) => {
+        const items = breakdowns.filter((b) => (b.section ?? "kind") === sec.key);
+        const wait = sec.key === "kind" && waiting.length > 0;
+        if (!items.length && !wait) return null;
+        return (
+          <section key={sec.key} className="space-y-3" aria-labelledby={`pulse-${sec.key}-h`}>
+            <div>
+              <h2 id={`pulse-${sec.key}-h`} className="text-lg font-semibold">{sec.title}</h2>
+              <p className="text-sm text-muted-foreground">{sec.sub}</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {items.map((b) => <div key={b.id} id={`pulse-${b.id}`}>{b.node}</div>)}
+              {wait && <Waiting keys={waiting} ready={ready} />}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -222,7 +265,7 @@ function mainTakeaway(p: Pulse, mode: "rounds" | "usd"): string | null {
 }
 
 // ── Tiles: last 90 days against the 90 before ────────────────────────────────
-function Tiles({ p }: { p: Pulse }) {
+export function Tiles({ p }: { p: Pulse }) {
   const { now, before } = p.tiles;
   const tiles = [
     { label: "Rounds, last 90 days", value: now.rounds.toLocaleString(), c: change(now.rounds, before.rounds), n: null },
@@ -298,7 +341,7 @@ function Waiting({ keys, ready, className }: { keys: ("stage" | "instrument" | "
 }
 
 // ── Lists ────────────────────────────────────────────────────────────────────
-function RoundList({ id, title, rows, see, empty, seenAt }: { id: string; title: string; rows: PulseRound[]; see: string; empty?: string; seenAt?: string | null }) {
+export function RoundList({ id, title, rows, see, empty, seenAt }: { id: string; title: string; rows: PulseRound[]; see: string; empty?: string; seenAt?: string | null }) {
   return (
     <Card className="p-4 space-y-2" id={id} data-testid={id}>
       <h3 className="font-semibold">{title}</h3>

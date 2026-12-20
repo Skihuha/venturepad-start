@@ -9,8 +9,9 @@ import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, LogOut, Menu, Messa
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { HUMAN_LINK, HUMAN_LABEL } from "@/lib/contact";
+import { navActive } from "@/lib/nav-active";
 
-export interface TabItem { label: string; href: string; icon: ElementType; description?: string }
+export interface TabItem { label: string; href: string; icon: ElementType; description?: string; /** shorter label for the tab bar */ short?: string }
 
 interface Props {
   role?: string;
@@ -41,13 +42,10 @@ function byJob<T extends { href: string }>(items: T[]): { title: string; items: 
   return groups.filter((g) => g.items.length);
 }
 
-const isActive = (path: string, href: string) => {
-  const base = href.split("?")[0];
-  return base === "/dashboard" ? path === base : path === base || path.startsWith(`${base}/`);
-};
 
 export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onTour, onLogout }: Props) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const isActive = (path: string, href: string) => navActive(path, search, href);
   const navigate = useNavigate();
   const [sheet, setSheet] = useState<"agents" | "more" | null>(null);
   const founder = role === "founder";
@@ -102,9 +100,9 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
         data-testid="mobile-tabbar"
       >
         <div className="flex items-stretch px-1">
-          <Tab label={primary[0]?.label ?? "Home"} icon={primary[0]?.icon ?? LayoutDashboard} href={primary[0]?.href ?? "/"} active={!!primary[0] && isActive(pathname, primary[0].href)} testId="tab-home" />
+          <Tab label={primary[0]?.short ?? primary[0]?.label ?? "Home"} icon={primary[0]?.icon ?? LayoutDashboard} href={primary[0]?.href ?? "/"} active={!!primary[0] && isActive(pathname, primary[0].href)} testId="tab-home" />
           {founder && agents.length > 0 && <Tab label="Agents" icon={LayoutDashboard} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
-          {primary.slice(1).map((p) => <Tab key={p.href} label={p.label} icon={p.icon} href={p.href} active={isActive(pathname, p.href)} testId={`tab-${p.label.toLowerCase()}`} />)}
+          {primary.slice(1).map((p) => { const l = p.short ?? p.label; return <Tab key={p.href} label={l} icon={p.icon} href={p.href} active={isActive(pathname, p.href)} testId={`tab-${l.toLowerCase()}`} />; })}
           <Tab label="More" icon={Menu} active={sheet === "more" || moreActive} onClick={() => setSheet("more")} testId="tab-more" />
         </div>
       </nav>
@@ -127,7 +125,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[85dvh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           <SheetHeader className="text-left"><SheetTitle>More</SheetTitle></SheetHeader>
           <div className="mt-4 space-y-4" data-testid="more-sheet">
-            {byJob(more).map((g) => (
+            {(founder ? byJob(more) : [{ title: role === "investor" ? "Market" : "More", items: more }]).map((g) => (
               <div key={g.title}>
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
                 <div className="grid grid-cols-2 gap-2.5">
