@@ -17,7 +17,7 @@ import { Loader2, X } from "@/components/icons";
 import { ExplorerFilters } from "@/components/market-intel/ExplorerFilters";
 import { trackEvent } from "@/lib/funnel";
 import { clean, explorer, filtersFromParams, paramsWithFilters, roundDate, usd, ROLE_LABEL, type Filters } from "@/lib/market-explorer";
-import { pct, type Readiness } from "@/lib/market-pulse";
+import { estNote, pct, type Readiness } from "@/lib/market-pulse";
 import type { LeadRef } from "@/lib/market-leads";
 import {
   coinvestApi, coinvestReadiness, ledBy, networkTakeaway, overviewApi, overviewTakeaway, ring, type Coinvestors, type LedBy, type Partner,
@@ -125,7 +125,7 @@ export function CoinvestorsTab() {
   ) });
   if (ready.stage.ok) breakdowns.push({ id: "stage", node: (
     <ChartFrame id="co-stage" question="Who does it invest with at each stage?" n={t.rounds}
-      how="Top 5 partners per stage. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+."
+      how={`Top 5 partners per stage. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+.${estNote(c.fill.stage_est)}`}
       table={{ head: ["Stage", "Fund", "Rounds"], rows: ["Seed", "Series A", "Series B+"].flatMap((s) => (c.by_stage[s] ?? []).map((r) => [s, r.name, r.rounds])) }}>
       <div className="grid grid-cols-3 gap-2">
         {["Seed", "Series A", "Series B+"].map((s) => (

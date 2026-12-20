@@ -8,7 +8,7 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Badge } from "@/components/ui/badge";
 import { BadgeCheck, ExternalLink, Quote } from "@/components/icons";
 import { ReportError } from "@/components/market-intel/ReportError";
-import { explorer, usd, asWritten, roundDate, ROLE_LABEL } from "@/lib/market-explorer";
+import { explorer, usd, asWritten, roundDate, ROLE_LABEL, stageText } from "@/lib/market-explorer";
 
 const FIELD_LABEL: Record<string, string> = {
   amount: "Amount", amount_usd: "Amount", stage: "Stage", round_label: "Round", instrument: "Instrument",
@@ -26,7 +26,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
   return (
     <ResponsiveModal open={!!id} onOpenChange={(o) => !o && onClose()}
       title={r ? r.company : "Round"}
-      description={r ? [r.scope === "exit" ? "Exit" : r.stage ?? r.round_label ?? "Stage not stated", roundDate(r.date, r.date_precision)].join(" · ") : undefined}>
+      description={r ? [r.scope === "exit" ? "Exit" : stageText(r) ?? "Stage not stated", roundDate(r.date, r.date_precision)].join(" · ") : undefined}>
       <div className="space-y-5 pb-4" data-testid="round-sheet">
         {isLoading && <p className="text-sm text-muted-foreground animate-pulse">Loading the round…</p>}
         {error && <p className="text-sm text-destructive">We couldn't open this round. It may have been removed.</p>}

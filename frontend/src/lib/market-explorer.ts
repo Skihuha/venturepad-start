@@ -14,10 +14,15 @@ export interface Filters {
 export interface InvestorRef { name: string; slug: string; role: string; co_lead?: boolean }
 export interface ExploreRow {
   id: string; company: string; company_slug: string; country: string | null; sectors: string[];
-  stage: string | null; round_label: string | null; instrument: string | null;
+  stage: string | null; stage_estimated?: boolean; round_label: string | null; instrument: string | null;
   amount_usd: number | null; amount_original: number | null; currency: string | null;
   date_announced: string | null; date_precision: string; scope: "startup" | "exit";
   investors: InvestorRef[]; sources: number; confirmed: boolean;
+}
+/** A round's stage as people read it: stated, or marked as estimated from the round's size. */
+export function stageText(r: { stage: string | null; stage_estimated?: boolean; round_label?: string | null }, short = false): string | null {
+  if (r.stage) return r.stage_estimated ? `${r.stage}${short ? " (est.)" : ", estimated from size"}` : r.stage;
+  return r.round_label ?? null;
 }
 export interface ExploreSummary {
   rounds: number; usd: number; sized: number; median_usd: number | null; companies: number;
@@ -31,7 +36,7 @@ export interface ExploreResult {
 }
 export interface RoundDetail {
   id: string; company: string; company_slug: string; website: string | null; country: string | null; sectors: string[];
-  stage: string | null; round_label: string | null; instrument: string | null;
+  stage: string | null; stage_estimated?: boolean; round_label: string | null; instrument: string | null;
   amount_usd: number | null; amount_original: number | null; currency: string | null;
   date: string | null; date_precision: string; scope: "startup" | "exit"; scope_reason: string | null;
   investors: (InvestorRef & { quote: string | null; source_url: string | null; confirmed: boolean })[];

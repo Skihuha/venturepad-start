@@ -262,8 +262,10 @@ function FillCard({ busy, onTypes }: { busy: boolean; onTypes: () => void }) {
   const rows: { label: string; part: number; whole: number; bar: number; note: string }[] = [
     { label: "Read again by the new reader", part: s.read_v2, whole: s.rounds, bar: BARS.stage, note: `${s.rereads_left.toLocaleString()} old articles left in the queue` },
     { label: "Stage stated", part: s.stage, whole: s.rounds, bar: BARS.stage, note: "Stage chart: 80% stated, or 80% read again (the rest shown as Not stated)" },
+    { label: "Stage stated or estimated from size", part: s.stage + (s.stage_est ?? 0), whole: s.rounds, bar: BARS.stage, note: `${(s.stage_est ?? 0).toLocaleString()} estimates (amount bands, never earlier than the company's last stated stage); refreshed hourly` },
     { label: "Instrument stated", part: s.instrument, whole: s.rounds, bar: BARS.instrument, note: "Instrument and debt-against-equity charts" },
-    { label: "Investors typed (per round)", part: s.investor_typed, whole: s.investor_slots, bar: 0.8, note: `${s.types_left.toLocaleString()} unknown investors not yet asked` },
+    { label: "Lead's home country known", part: s.lead_based ?? 0, whole: s.lead_slots ?? 0, bar: BARS.lead, note: "Africa-or-abroad charts; the investor job asks for the head office, recent leads first" },
+    { label: "Investors typed (per round)", part: s.investor_typed, whole: s.investor_slots, bar: 0.8, note: `${s.types_left.toLocaleString()} investors not yet asked for their type or home country` },
   ];
   return (
     <Card className="p-4 space-y-3" data-testid="fill-status">
@@ -286,7 +288,7 @@ function FillCard({ busy, onTypes }: { busy: boolean; onTypes: () => void }) {
           );
         })}
       </ul>
-      <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={onTypes}>Type 20 investors now</Button>
+      <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={onTypes}>Ask about 20 investors now</Button>
     </Card>
   );
 }

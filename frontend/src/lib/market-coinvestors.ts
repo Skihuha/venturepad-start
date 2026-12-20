@@ -22,7 +22,7 @@ export interface Coinvestors {
   syndicates: { a: string; a_slug: string; b: string; b_slug: string; rounds: number }[];
   new_partners: { name: string; slug: string; first: string; company: string | null }[];
   grid: Grid;
-  fill: { rounds: number; stage: number; read_v2: number; partners: number; base_known: number };
+  fill: { rounds: number; stage: number; stage_est?: number; read_v2: number; partners: number; base_known: number };
 }
 
 function nums<T>(x: T): T {

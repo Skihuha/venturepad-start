@@ -45,6 +45,20 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Stages we estimate",
+    body: [
+      "About half of African funding articles never say what stage a round is. Where there is no stated stage but there is an amount, the charts estimate one from the amount: under $1.5M Pre-Seed, under $6M Seed, under $18M Series A, above that Series B or later. The estimate is never earlier than the company's last stated stage, and debt, grants and other loans get none.",
+      "We set those bands from our own rounds that do state a stage. On those rounds the estimate matches the stated stage 63% of the time and is within one stage 98% of the time (measured December 2026), so read estimated stages as a rough guide.",
+      "Every chart that uses estimates says how many. A round with an estimated stage is marked \"estimated from size\". Exports and the data API give the stage only as the article states it.",
+    ],
+  },
+  {
+    title: "Where investors are based",
+    body: [
+      "\"Led from Africa\" uses the head office country of the fund that led: where the firm that manages the fund is based, not where it invests. We take it from the fund's own records and, for funds we hadn't placed yet, from a model asked to answer only when it is sure. Unsure answers stay blank.",
+    ],
+  },
+  {
     title: "Amounts and currencies",
     body: [
       "Amounts are kept as written, in the original currency. The dollar value uses the exchange rate on the day of the announcement (daily rates from March 2024, European Central Bank rates before that).",

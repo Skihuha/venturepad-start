@@ -48,7 +48,7 @@ SELECT pg_temp.check(public.investor_type_apply(jsonb_build_array(
     jsonb_build_object('id', (SELECT id FROM public.investors WHERE slug = 'pl-who'), 'type', 'pe', 'sure', false),
     jsonb_build_object('id', (SELECT id FROM public.investors WHERE slug = 'pl-local'), 'type', 'bank', 'sure', true),
     jsonb_build_object('id', '00000000-0000-0000-0000-000000000000', 'type', 'vc', 'sure', true)),
-  ARRAY[(SELECT id FROM public.investors WHERE slug = 'pl-far'), (SELECT id FROM public.investors WHERE slug = 'pl-who')]) = '{"typed":1,"tried":2}'::jsonb,
+  ARRAY[(SELECT id FROM public.investors WHERE slug = 'pl-far'), (SELECT id FROM public.investors WHERE slug = 'pl-who')]) = '{"typed":1,"based":0,"tried":2}'::jsonb,
   'a sure answer is applied; unsure, outside the batch or already typed are not');
 SELECT pg_temp.check((SELECT investor_type = 'vc' AND investor_type_source = 'ai' FROM public.investors WHERE slug = 'pl-far')
   AND (SELECT investor_type = 'unknown' AND type_checked_at IS NOT NULL FROM public.investors WHERE slug = 'pl-who')
