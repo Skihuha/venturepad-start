@@ -35,7 +35,7 @@ export function reportError(where: string, code: string, message = "", extra: { 
   request("POST", "/client/error", { where: where.slice(0, 60), code: code.slice(0, 60), message: message.slice(0, 300), ...extra }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
 }
 /** A product event (allowed names only; the server refuses any other). */
-export function trackEvent(name: "gee_popup_opened" | "gee_panel_opened" | "gee_inline_opened" | "gee_funder_warning_shown" | "gee_first_open", props: Record<string, string | number | boolean> = {}) {
+export function trackEvent(name: "gee_popup_opened" | "gee_panel_opened" | "gee_inline_opened" | "gee_funder_warning_shown" | "gee_first_open" | "gee_every_page_on" | "gee_circle", props: Record<string, string | number | boolean> = {}) {
   request("POST", "/client/event", { name, props }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
 }
 
@@ -133,6 +133,9 @@ export const api = {
   investorAtPage: (page_url: string) => request<T.InvestorAtPage>("POST", "/investor/at-page", { page_url }),
   outreach: (investor_id: string, to?: string) => request<T.Outreach>("POST", "/investor/outreach", { investor_id, to }, { timeoutMs: AI, idempotencyKey: crypto.randomUUID() }),
   trackInvestor: (investor_id: string, contact?: string) => request<{ ok: true; id: string; already: boolean }>("POST", "/investor/track", { investor_id, contact }),
+  capture: (b: { text: string; links: string[]; page_url: string; page_title: string }) => request<import("../shared/messages").CaptureResult>("POST", "/capture/read", b, { timeoutMs: 30_000 }),
+  captureTrack: (b: import("../shared/messages").CaptureTrack) => request<{ ok: true; id: string; already: boolean }>("POST", "/capture/track", b),
+  explain: (b: { text: string; page_url: string; page_title: string; question?: string }) => request<import("../shared/messages").Explained>("POST", "/explain", b, { timeoutMs: 30_000 }),
   usage: () => request<{ entitlement: T.Entitlement; last_30_days: Record<string, { calls: number; units: number; refunded: number }>; answers?: { drafted: number; reused: number } }>("GET", "/usage"),
 };
 

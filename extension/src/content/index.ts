@@ -1,13 +1,16 @@
 // ── Gee content script ──────────────────────────────────────────────────────
 // Runs where the founder asked: on a tab they opened Gee on (side panel, right-click
 // menu, shortcut), and on sites they allowed Gee on (registered by the service
-// worker). Never declared for all sites in the manifest. It reads the page, shows
-// Gee in the answer box the founder clicks into (inline.ts), and inserts text only
-// when the founder clicks. It never submits anything.
+// worker; "Gee on every page" in the popup allows all). Never declared for all
+// sites in the manifest. It reads the page, shows Gee in the answer box the founder
+// clicks into (inline.ts), shows Gee's badge on funding calls, investor pages and
+// LinkedIn profiles, and lets the founder circle or ask about anything (scout.ts).
+// It inserts text only when the founder clicks, and never submits anything.
 import { describe, fieldElement, findFields } from "./fields";
 import { chooseOptions, insertText, readOptions } from "./insert";
 import { snapshot } from "./reader";
 import { startInline } from "./inline";
+import { explain, startCircle, startScout } from "./scout";
 import type { ContentRequest } from "../shared/messages";
 
 declare global { interface Window { __geeContent?: boolean; __gee?: unknown } }
@@ -87,6 +90,8 @@ export async function handle(msg: ContentRequest): Promise<unknown> {
     case "gee:pick": return startPick();
     case "gee:watch": watch(msg.on); return { ok: true };
     case "gee:ping": return { ok: true };
+    case "gee:circle": startCircle(); return { ok: true };
+    case "gee:explain": void explain(msg.text); return { ok: true };
   }
 }
 
@@ -104,3 +109,5 @@ if (!window.__geeContent) {
 }
 // on its own guard: a copy that stepped aside ("gee:retire") comes back when injected again
 startInline();
+// the badge on funding calls, investor pages and LinkedIn profiles (top frame only)
+startScout();

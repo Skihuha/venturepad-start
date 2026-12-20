@@ -70,6 +70,7 @@ function Popup() {
           <UpdateBanner me={boot.me} required={updateRequired} />
           {boot.me.entitlement.state !== "active" && <AccessBanner ent={boot.me.entitlement} />}
           <main>
+            <EveryPage tab={tab} />
             <InvestorCard url={tab?.url} canAi={canUseAi(boot.me.entitlement)} />
             <ThisSite tab={tab} />
             <YourFiles compact canUpload={canUsePremium(boot.me.entitlement)}
@@ -86,6 +87,49 @@ function Popup() {
         </>
       )}
     </>
+  );
+}
+
+/** Gee on every page: the badge on funding calls, investor pages and LinkedIn, and circling.
+ *  Recommended and on by default: offered first until the founder allows all sites (Chrome
+ *  must ask, so it can't be switched on silently). The badge has its own off switch. */
+function EveryPage({ tab }: { tab: chrome.tabs.Tab | null }) {
+  const [st, setSt] = useState<{ all: boolean; badge: boolean; later: boolean } | null>(null);
+  const refresh = async () => {
+    const [all, v, l] = await Promise.all([
+      chrome.permissions.contains({ origins: ALL }),
+      chrome.storage.sync.get("gee.scout"),
+      chrome.storage.local.get("gee.scout.later"),
+    ]);
+    setSt({ all, badge: v["gee.scout"] !== false, later: !!l["gee.scout.later"] });
+  };
+  useEffect(() => { refresh(); }, []);
+  const allow = useAction(async () => {
+    if (!(await chrome.permissions.request({ origins: ALL }))) throw new Error("Chrome didn't allow it. You can try again any time.");
+    await chrome.storage.sync.set({ "gee.scout": true });
+    trackEvent("gee_every_page_on");
+    if (tab?.id) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => undefined);
+    await refresh();
+  });
+  const setBadge = async (on: boolean) => { await chrome.storage.sync.set({ "gee.scout": on }); await refresh(); };
+  if (!st) return null;
+  if (st.all) {
+    return (
+      <div className="spread small" data-gee="every-page">
+        <span className="muted">{st.badge ? "Gee's badge shows on funding calls, investor pages and LinkedIn." : "Gee's badge is off."}</span>
+        <button className="link" onClick={() => setBadge(!st.badge)}>{st.badge ? "Turn badge off" : "Turn badge on"}</button>
+      </div>
+    );
+  }
+  if (st.later) return null;
+  return (
+    <div className="card col" data-gee="every-page">
+      <p><strong>Gee on every page (recommended)</strong></p>
+      <p className="muted small">On a funding call, an investor's site or LinkedIn, Gee shows a small badge: is this for you, and circle a person or fund to add them to your tracker. Gee reads a page only when it looks like one of these, or when you circle or ask. Chrome asks you once.</p>
+      <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy} data-gee="every-page-on">Turn on Gee everywhere</button>
+      <button className="link" onClick={async () => { await chrome.storage.local.set({ "gee.scout.later": Date.now() }); await refresh(); }}>Not now</button>
+      <ErrorBox error={allow.error} />
+    </div>
   );
 }
 
