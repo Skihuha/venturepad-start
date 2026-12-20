@@ -55,7 +55,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Where investors are based",
     body: [
-      "\"Led from Africa\" uses the head office country of the fund that led: where the firm that manages the fund is based, not where it invests. We take it from the fund's own records and, for funds we hadn't placed yet, from a model asked to answer only when it is sure. Unsure answers stay blank.",
+      "\"Led from Africa\" uses the head office country of the fund that led: where the firm that manages the fund is based, not where it invests. We take it from the fund's own records and, for funds we hadn't placed yet, from a model asked twice: once with the articles and once with only the fund's name, website and description, so it can't mistake the startup's country for the fund's. We keep a country only when both answers agree and both are sure; otherwise it stays blank.",
     ],
   },
   {
