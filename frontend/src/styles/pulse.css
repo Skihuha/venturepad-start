@@ -7,13 +7,22 @@
   --pv-1: #257de0; --pv-2: #f47230; --pv-3: #00b894; --pv-4: #f2a600; --pv-5: #ee7fac; --pv-6: #008a17;
   --pv-none: #c9ccd1; --pv-grid: #e7e7e7; --pv-axis: #c2c2c2; --pv-ink: #191919; --pv-ink-2: #666666;
   --pv-surface: hsl(var(--card)); --pv-band: rgba(37, 125, 224, 0.08);
+  /* Grids: one blue ramp, few → many (ordinal check passed; light end 2.06:1). */
+  --pv-seq-1: #84b9f3; --pv-seq-2: #519ced; --pv-seq-3: #257de0; --pv-seq-4: #1b64be; --pv-seq-5: #0f4a96;
+  --pv-seq-ink-1: #0b0b0b; --pv-seq-ink-2: #0b0b0b; --pv-seq-ink-3: #ffffff; --pv-seq-ink-4: #ffffff; --pv-seq-ink-5: #ffffff;
 }
 .dark .pulse-viz {
   --pv-1: #338ced; --pv-2: #e76624; --pv-3: #00a888; --pv-4: #d28e05; --pv-5: #e24d8b; --pv-6: #0aac23;
   --pv-none: #4a5260; --pv-grid: #303742; --pv-axis: #4a5260; --pv-ink: #efefef; --pv-ink-2: #9c9c9c;
   --pv-band: rgba(51, 140, 237, 0.12);
+  /* Dark: few is the step nearest the surface, many the brightest (ordinal check passed). */
+  --pv-seq-1: #1b64be; --pv-seq-2: #338ced; --pv-seq-3: #6aabf1; --pv-seq-4: #9dc8f7; --pv-seq-5: #cce3fd;
+  --pv-seq-ink-1: #ffffff; --pv-seq-ink-2: #0b0b0b; --pv-seq-ink-3: #0b0b0b; --pv-seq-ink-4: #0b0b0b; --pv-seq-ink-5: #0b0b0b;
 }
 /* New rounds since the last visit pulse once; nothing loops. */
 @keyframes pv-pulse { 0% { box-shadow: 0 0 0 0 rgba(37, 125, 224, 0.45); } 100% { box-shadow: 0 0 0 10px rgba(37, 125, 224, 0); } }
 .pv-new { animation: pv-pulse 1.2s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .pv-new { animation: none; } }
+/* Ranked bars grow once on first view. */
+.pv-grow { transition: width 600ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .pv-grow { transition: none; } }

@@ -333,3 +333,12 @@ tab is tracked (`market_*` funnel events), so we learn which views investors com
   lead appear as their data passes its bar), and the new and largest rounds.
 - On 20 Dec 2026 (432 rounds in 24 months): stage stated 54%, re-read 14%, instrument 30%, lead
   base known on 6% of rounds. Those four charts wait in "Coming as the data fills".
+- **Leads** (Tab 2), complete: tiles (funds that led, share of rounds with a named lead, top 5's
+  share, first lead in our records this year), the ranking (bars split by stage once stage passes
+  its bar; pace line on computers), top-5 share per year, round sizes each fund leads, funds ×
+  countries and × sectors grids (tap a column to focus), first leads per quarter, and the lists
+  (most active this quarter, new leads, gone quiet). Waiting on data on 20 Dec 2026: top leads per
+  stage (59% of led rounds have a stage), by investor type (64% typed), Africa vs abroad (12%).
+  No change against the year before is shown on this tab: the new news sources name leads less
+  often, so the lead share fell from 76% to 48% because of our reading, not the market. Counts
+  of "new" leads are labelled "first lead in our records" for the same reason.

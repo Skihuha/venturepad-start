@@ -16,6 +16,7 @@ import { MarketSignalsHeatmap } from "@/components/market-intel/MarketSignalsHea
 import { MarketInsightsBreakdown } from "@/components/market-intel/MarketInsightsBreakdown";
 import { DealsExplorer } from "@/components/market-intel/DealsExplorer";
 import { PulseTab } from "@/components/market-intel/pulse/PulseTab";
+import { LeadsTab } from "@/components/market-intel/pulse/LeadsTab";
 import { FundingMapCard } from "@/components/market-intel/FundingMapCard";
 import { MarketSignalsByRole } from "@/components/market-intel/MarketSignalsByRole";
 import { MarketPatterns } from "@/components/market-intel/MarketPatterns";
@@ -25,7 +26,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { filtersFromParams, paramsWithFilters } from "@/lib/market-explorer";
 
 // ── Market Intelligence: Deals first (the explorer: every round with its sources,
-// DealsExplorer.tsx), then Pulse (what's moving now: pulse/PulseTab.tsx, same filters), then Market Signals (one view each for founders, advisors and
+// DealsExplorer.tsx), then Pulse (what's moving now: pulse/PulseTab.tsx) and Leads (who leads: pulse/LeadsTab.tsx), same filters, then Market Signals (one view each for founders, advisors and
 // investors), Patterns and Market Reports. "Similar companies" moved to the Funding page as "Raising like
 // you" (OpportunitiesPage.tsx); old ?tab=companies links are sent there.
 // Time-bound application content (grants, accelerators, open investor calls)
@@ -33,6 +34,7 @@ import { filtersFromParams, paramsWithFilters } from "@/lib/market-explorer";
 const VIEWS = [
   { value: "deals", label: "Deals", icon: TrendingUp },
   { value: "pulse", label: "Pulse", icon: Activity },
+  { value: "leads", label: "Leads", icon: Target },
   { value: "signals", label: "Market Signals", icon: BarChart3 },
   { value: "patterns", label: "Patterns", icon: Network },
   { value: "reports", label: "Market Reports", icon: Newspaper },
@@ -98,7 +100,7 @@ export default function MarketIntelligencePage() {
   // The filters (country, sector, stage…) stay in the URL across Deals and Pulse; the
   // open round doesn't.
   const setActiveView = (view: string) => setSearchParams((p) => {
-    const keep = (view === "deals" || view === "pulse") ? paramsWithFilters(new URLSearchParams(), filtersFromParams(p)) : new URLSearchParams();
+    const keep = (view === "deals" || view === "pulse" || view === "leads") ? paramsWithFilters(new URLSearchParams(), filtersFromParams(p)) : new URLSearchParams();
     if (view !== "deals") keep.set("tab", view);
     return keep;
   });
@@ -175,6 +177,11 @@ export default function MarketIntelligencePage() {
         {/* ── Pulse: what's moving now ────────────────────────────────── */}
         <TabsContent value="pulse" className="mt-8">
           {activeView === "pulse" && <PulseTab />}
+        </TabsContent>
+
+        {/* ── Leads: who sets the terms ───────────────────────────────── */}
+        <TabsContent value="leads" className="mt-8">
+          {activeView === "leads" && <LeadsTab />}
         </TabsContent>
 
         {/* ── Market Signals ───────────────────────────────────────────── */}
