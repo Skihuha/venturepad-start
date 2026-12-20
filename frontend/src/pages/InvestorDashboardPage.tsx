@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/api-client";
 import { SECTORS, STAGES, COUNTRIES, GEOGRAPHY_OPTIONS, TagSelect } from "./AuthPage";
 import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
 import { ThesisFits } from "@/components/investor/ThesisFits";
+import { YourList } from "@/components/investor/YourList";
 import { YourMarket } from "@/components/investor/YourMarket";
 import { DealFlowCard, FundCard, LookingForYou, SentRequests } from "@/components/investor/InvestorPanels";
 import { dealflow } from "@/lib/investor-dealflow";
@@ -125,6 +126,7 @@ export default function InvestorDashboardPage() {
 
       {/* ── 1. New rounds that fit the thesis (and the thesis alert) ── */}
       <ThesisFits onEdit={() => setEditing(true)} />
+      <YourList />
 
       {/* ── 2–3. The market through the thesis, and founders on VenturePrep. Angels and
              accelerators see founders first: the press rarely covers the rounds they join. ── */}
