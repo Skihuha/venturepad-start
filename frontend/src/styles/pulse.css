@@ -26,3 +26,6 @@
 /* Ranked bars grow once on first view. */
 .pv-grow { transition: width 600ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .pv-grow { transition: none; } }
+/* The co-investor network moves into place once. */
+.pv-net { transition: transform 600ms ease-out, opacity 600ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .pv-net { transition: none; } }

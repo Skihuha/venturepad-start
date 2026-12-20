@@ -342,3 +342,13 @@ tab is tracked (`market_*` funnel events), so we learn which views investors com
   No change against the year before is shown on this tab: the new news sources name leads less
   often, so the lead share fell from 76% to 48% because of our reading, not the market. Counts
   of "new" leads are labelled "first lead in our records" for the same reason.
+- **Co-investors** (Tab 3), complete: fund picker (the investor's claimed fund first, search for
+  any fund, suggestions otherwise; `?fund=` in the URL), tiles (funds alongside, its rounds and
+  how many it led, most frequent partner, share of rounds with a repeat partner), the network of
+  its 15 most frequent partners (line thickness = shared rounds, colour = who led, moves into place
+  once, tap a partner → every round with both and each fund's role), who joins its leads, whose
+  leads it joins, syndicate size, repeat syndicates, partners by stage, the space's lead →
+  follower grid (8 × 8, last 24 months; tap a column to open that fund), and new partners this
+  year. Norrsken22 on 20 Dec 2026: 16 rounds, 10 led, 69 partners, 75% with a repeat partner; by
+  stage shows (15 of 16 have a stage); Africa vs abroad waits (5 of 69 partners have a known home
+  country).
