@@ -58,7 +58,7 @@ export const newsSources = {
   },
   /** sme: the SME list and up to 20 of its articles; feeds: look for news sites' feeds;
    *  history: list more of the news archives and read up to 20 old articles. */
-  run: async (action: "sme" | "feeds" | "history" | "backfill" | "fx" | "scope" | "queue") => {
+  run: async (action: "sme" | "feeds" | "history" | "backfill" | "fx" | "scope" | "queue" | "types") => {
     const { data, error } = await supabase.functions.invoke("deal-radar", { headers: functionRegionHeaders(), body: { action, limit: 20 } });
     if (error) {
       const ctx = (error as { context?: Response }).context;

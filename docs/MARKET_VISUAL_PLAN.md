@@ -272,11 +272,12 @@ A chart ships only when its data passes its bar. The background work below raise
 
 | Gap | Fix | Bar to show the chart |
 |---|---|---|
-| Stage missing (49% in 12 months) | The model fills stage from the article we already cite (same pass as the scope check: deal-radar reads the words behind the round, a rule maps them, unsure → review). Remaining blanks shown as "Not stated" | Rounds tab and stage splits: ≥ 80% of rounds in the window have a stage |
+| Stage missing (49% in 12 months) | The newer reader (extractor v2) re-reads the article we already cite, rounds missing stage or instrument first; it records the stage only when the article states it. Remaining blanks shown as "Not stated" | Stage splits: ≥ 80% of rounds in the window have a stage, **or** ≥ 80% have been re-read (what is still blank is blank in the article, and shows as its own "Not stated" band). Rounds tab: ≥ 80% stated |
 | Instrument missing (73%) | Same pass: equity, SAFE, convertible, debt, grant from the article text | Instruments chart: ≥ 70% filled |
-| Investor type unknown (897) | The model types investors from their own website and name (fund, angel network, DFI, bank, corporate, accelerator); unsure → review | "By investor type" splits: ≥ 80% of rounds' investors typed |
+| Investor type unknown (897) | The model types investors from their name, website, description and the articles' words about them (fund, angel network, DFI, bank, corporate, accelerator); unsure stays unknown and isn't asked again | "By investor type" splits: ≥ 80% of rounds' investors typed |
 | Coverage before 2022 | The history reader keeps going (already running) | Year-over-year views start at 2022; earlier years carry "thin coverage" |
 | Exits (4) | The history reader and fund sites look for acquisitions and listings | Exits list: ≥ 20 exits |
+| Lead's home country (most leads have none on file) | Look up where lead investors are based | Local vs foreign lead split: ≥ 50% of rounds name a lead whose base is known |
 | Duplicates (23 in review) | An admin merges them (Admin › Data quality) | Pulse and Leads: no open duplicates in the window |
 
 ---
@@ -316,3 +317,19 @@ tab is tracked (`market_*` funnel events), so we learn which views investors com
 - Dark and light modes each get their own checked palette (run through the palette check before
   shipping).
 - Text is at least 12px. Taps are at least 40px. Tooltips open on tap on phones.
+
+---
+
+## 8. Built (December 2026)
+
+- **Data fill.** Re-reads put rounds from the last 24 months that miss stage or instrument first,
+  hourly, 20 articles a run. Investor types come from the model every 20 minutes (sure answers
+  only). Each deal-radar action has its own hourly limit, so the scope check no longer starves
+  news reading. Progress against each bar: Admin › Data quality › "Data for the Market charts".
+- **Pulse** (Tab 1), complete: filter bar shared with Deals through the URL, focus chips,
+  "Updated … · n added this week", tiles, "What changed", the main chart (rounds or dollars, 3-month
+  average, this month shaded, exits row, tap a month → its rounds in Deals), breakdowns (countries,
+  sectors, size, first-time raisers, exits; stage, instrument, debt vs equity and local vs foreign
+  lead appear as their data passes its bar), and the new and largest rounds.
+- On 20 Dec 2026 (432 rounds in 24 months): stage stated 54%, re-read 14%, instrument 30%, lead
+  base known on 6% of rounds. Those four charts wait in "Coming as the data fills".

@@ -1,7 +1,8 @@
 // ── Market › Deals: the filter bar ────────────────────────────────────────────
 // Desktop: one row of controls. Phones: a "Filters (n)" button opening a sheet, with
 // search and the exits switch kept outside so the two choices people make most are
-// one tap away. Every change goes straight into the URL (see DealsExplorer).
+// one tap away. Every change goes straight into the URL (see DealsExplorer). Pulse uses the
+// same bar without "When", sorting and exits (it always covers the last 24 months).
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -100,8 +101,8 @@ function InvestorPick({ value, name, onPick }: { value?: string; name: string | 
   );
 }
 
-function Controls({ f, set, options, investorName, setInvestorName }: {
-  f: Filters; set: (f: Filters) => void; options?: FilterOptions; investorName: string | null; setInvestorName: (n: string | null) => void;
+function Controls({ f, set, options, investorName, setInvestorName, pulse }: {
+  f: Filters; set: (f: Filters) => void; options?: FilterOptions; investorName: string | null; setInvestorName: (n: string | null) => void; pulse?: boolean;
 }) {
   const when = whenOf(f);
   const toggleStage = (s: string) => {
@@ -120,12 +121,12 @@ function Controls({ f, set, options, investorName, setInvestorName }: {
         <option value="">All sectors</option>
         {(options?.sectors ?? []).map((s) => <option key={s.value} value={s.value}>{s.value} ({s.rounds})</option>)}
       </select>
-      <select className={SELECT} value={when === "custom" ? "custom" : when} onChange={(e) => set(withWhen(f, e.target.value))} aria-label="When">
+      {!pulse && <select className={SELECT} value={when === "custom" ? "custom" : when} onChange={(e) => set(withWhen(f, e.target.value))} aria-label="When">
         <option value="">Any time</option>
         <option value="12m">Last 12 months</option>
         {(options?.years ?? []).map((y) => <option key={y} value={String(y)}>{y}</option>)}
         {when === "custom" && <option value="custom">{f.from ?? "…"} to {f.to ?? "now"}</option>}
-      </select>
+      </select>}
       <select className={SELECT} value={bandOf(f)} onChange={(e) => { const b = AMOUNT_BANDS[Number(e.target.value)]; set({ ...f, min_usd: b.min, max_usd: b.max }); }} aria-label="Amount">
         {AMOUNT_BANDS.map((b, i) => <option key={b.label} value={i}>{b.label}</option>)}
       </select>
@@ -157,12 +158,12 @@ function Controls({ f, set, options, investorName, setInvestorName }: {
   );
 }
 
-export function ExplorerFilters({ f, set, investorName, setInvestorName }: {
-  f: Filters; set: (f: Filters) => void; investorName: string | null; setInvestorName: (n: string | null) => void;
+export function ExplorerFilters({ f, set, investorName, setInvestorName, pulse }: {
+  f: Filters; set: (f: Filters) => void; investorName: string | null; setInvestorName: (n: string | null) => void; pulse?: boolean;
 }) {
   const { data: options } = useQuery({ queryKey: ["market-filter-options"], queryFn: explorer.options, staleTime: 30 * 60_000 });
   const [open, setOpen] = useState(false);
-  const n = filterCount({ ...f, q: undefined, exits: undefined });
+  const n = filterCount({ ...f, q: undefined, exits: undefined, ...(pulse ? { from: undefined, to: undefined } : {}) });
   return (
     <div className="space-y-3" data-gee="explorer-filters">
       <div className="flex flex-wrap items-center gap-2">
@@ -170,24 +171,24 @@ export function ExplorerFilters({ f, set, investorName, setInvestorName }: {
         <Button variant="outline" className="h-10 md:hidden gap-2" onClick={() => setOpen(true)} data-testid="filters-open">
           <Filter className="h-4 w-4" /> Filters{n ? ` (${n})` : ""}
         </Button>
-        <select className={`${SELECT} md:hidden`} value={f.sort ?? "date"} onChange={(e) => set({ ...f, sort: e.target.value === "amount" ? "amount" : undefined })} aria-label="Sort">
+        {!pulse && <select className={`${SELECT} md:hidden`} value={f.sort ?? "date"} onChange={(e) => set({ ...f, sort: e.target.value === "amount" ? "amount" : undefined })} aria-label="Sort">
           <option value="date">Newest</option><option value="amount">Largest</option>
-        </select>
+        </select>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ExitsSwitch value={f.exits ?? "include"} onChange={(v) => set({ ...f, exits: v })} />
-        <select className={`${SELECT} hidden md:block`} value={f.sort ?? "date"} onChange={(e) => set({ ...f, sort: e.target.value === "amount" ? "amount" : undefined })} aria-label="Sort">
+        {!pulse && <ExitsSwitch value={f.exits ?? "include"} onChange={(v) => set({ ...f, exits: v })} />}
+        {!pulse && <select className={`${SELECT} hidden md:block`} value={f.sort ?? "date"} onChange={(e) => set({ ...f, sort: e.target.value === "amount" ? "amount" : undefined })} aria-label="Sort">
           <option value="date">Newest first</option><option value="amount">Largest first</option>
-        </select>
+        </select>}
         {filterCount(f) > 0 && <Button variant="ghost" className="h-10" onClick={() => { setInvestorName(null); set({}); }}>Clear all</Button>}
       </div>
       <div className="hidden md:flex flex-wrap items-center gap-2">
-        <Controls f={f} set={set} options={options} investorName={investorName} setInvestorName={setInvestorName} />
+        <Controls f={f} set={set} options={options} investorName={investorName} setInvestorName={setInvestorName} pulse={pulse} />
       </div>
       <ResponsiveModal open={open} onOpenChange={setOpen} title="Filters"
-        footer={<Button className="w-full h-11" onClick={() => setOpen(false)}>Show rounds</Button>}>
+        footer={<Button className="w-full h-11" onClick={() => setOpen(false)}>{pulse ? "Show the market" : "Show rounds"}</Button>}>
         <div className="flex flex-col gap-3 pb-2 [&>select]:w-full">
-          <Controls f={f} set={set} options={options} investorName={investorName} setInvestorName={setInvestorName} />
+          <Controls f={f} set={set} options={options} investorName={investorName} setInvestorName={setInvestorName} pulse={pulse} />
         </div>
       </ResponsiveModal>
     </div>

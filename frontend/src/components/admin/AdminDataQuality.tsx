@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink, Loader2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { newsSources } from "@/lib/news-sources";
+import { BARS, pulseApi } from "@/lib/market-pulse";
 import { CHECK_FIELDS, dataQuality, pct, TARGETS, yearCoverage, type ReviewRow, type SampleRound } from "@/lib/data-quality";
 
 const usd = (n: number | null) => (n == null ? "undisclosed" : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}m` : `$${Math.round(n / 1e3)}k`);
@@ -24,8 +25,10 @@ export function AdminDataQuality() {
     onSuccess: (r, action) => {
       toast.success(action === "fx"
         ? `Exchange rates: ${r.saved ?? 0} saved, ${r.rounds_converted ?? 0} rounds given a dollar value.`
+        : action === "types" ? `Typed ${r.typed ?? 0} of ${r.tried ?? 0} investors (unsure ones stay unknown).`
         : `Re-read ${r.articles ?? 0} old articles: ${r.deals ?? 0} rounds updated.`);
       qc.invalidateQueries({ queryKey: ["admin-data-quality"] });
+      qc.invalidateQueries({ queryKey: ["market-fill"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -69,6 +72,8 @@ export function AdminDataQuality() {
           </Button>
         </div>
       </Card>
+
+      <FillCard busy={run.isPending} onTypes={() => run.mutate("types")} />
 
       <Card className="p-4 space-y-3">
         <h2 className="font-semibold">Startups funded per year</h2>
@@ -244,6 +249,44 @@ function AccuracyCheck({ accuracy }: { accuracy: Record<string, { checked: numbe
           <Button size="sm" className="min-h-10" disabled={save.isPending} onClick={() => save.mutate(r)}>Save check</Button>
         </div>
       ))}
+    </Card>
+  );
+}
+
+// ── Data before charts: how close each Market chart is to its bar ──────────────
+// (docs/MARKET_VISUAL_PLAN.md §5). Last 24 months, startup rounds; Pulse shows a chart
+// once its share passes the bar. Re-reads run hourly, investor types every 20 minutes.
+function FillCard({ busy, onTypes }: { busy: boolean; onTypes: () => void }) {
+  const { data: s } = useQuery({ queryKey: ["market-fill"], queryFn: pulseApi.fill, staleTime: 60_000 });
+  if (!s) return null;
+  const rows: { label: string; part: number; whole: number; bar: number; note: string }[] = [
+    { label: "Read again by the new reader", part: s.read_v2, whole: s.rounds, bar: BARS.stage, note: `${s.rereads_left.toLocaleString()} old articles left in the queue` },
+    { label: "Stage stated", part: s.stage, whole: s.rounds, bar: BARS.stage, note: "Stage chart: 80% stated, or 80% read again (the rest shown as Not stated)" },
+    { label: "Instrument stated", part: s.instrument, whole: s.rounds, bar: BARS.instrument, note: "Instrument and debt-against-equity charts" },
+    { label: "Investors typed (per round)", part: s.investor_typed, whole: s.investor_slots, bar: 0.8, note: `${s.types_left.toLocaleString()} unknown investors not yet asked` },
+  ];
+  return (
+    <Card className="p-4 space-y-3" data-testid="fill-status">
+      <h2 className="font-semibold">Data for the Market charts</h2>
+      <p className="text-sm text-muted-foreground">Last 24 months, {s.rounds.toLocaleString()} startup rounds. A chart appears in Market › Pulse when its bar is passed.</p>
+      <ul className="space-y-3">
+        {rows.map((r) => {
+          const share = r.whole ? r.part / r.whole : 0;
+          return (
+            <li key={r.label} className="space-y-1">
+              <div className="flex justify-between text-sm gap-2">
+                <span>{r.label}</span>
+                <span className={cn("tabular-nums", share >= r.bar ? "text-emerald-700 dark:text-emerald-400 font-medium" : "text-muted-foreground")}>
+                  {pct(r.part, r.whole)} · bar {Math.round(r.bar * 100)}%{share >= r.bar ? " · passed" : ""}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, share * 100)}%` }} /></div>
+              <p className="text-xs text-muted-foreground">{r.note}</p>
+            </li>
+          );
+        })}
+      </ul>
+      <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={onTypes}>Type 20 investors now</Button>
     </Card>
   );
 }

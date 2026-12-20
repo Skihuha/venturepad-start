@@ -4,6 +4,8 @@
 //   backfill {limit}  → articles of rounds already in `deals`, read again with extractor v2
 //                       (roles, instrument, original currency, the words behind each fact),
 //                       rounds with an unknown role first (deal_v2_reread_next)
+//   types {limit}     → investors still typed "unknown": the model types them from name, site
+//                       and the articles' words; only sure answers are kept (_shared/investor-type.ts)
 //   fx                → exchange rates (fx_rates): today's, missing days back to March 2024,
 //                       and one year of ECB rates back to 2015 per run; then rounds reported
 //                       in other currencies get their dollar value (_shared/fx.ts). No AI.
@@ -35,6 +37,7 @@ import { nairobiDay } from "../_shared/tz.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
+import { cleanTypes, typePrompt, type TypeRow } from "../_shared/investor-type.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
 import {
@@ -141,12 +144,15 @@ serveWithCors(async (req) => {
       return json({ error: "Exchange rates failed" }, 500);
     }
   }
-  // At most 6 runs an hour, whoever starts them (each run makes up to `limit` AI calls).
-  if (!(await allow(admin, { key: "deal-radar:run", limit: 6, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
+  // At most 6 runs an hour of each kind, whoever starts them (each run makes up to `limit` AI
+  // calls). Kinds count apart, so the frequent scope and types runs never starve news reading.
+  const kind = ["feeds", "scope", "queue", "history", "sme", "backfill", "types"].includes(body.action) ? body.action : "run";
+  if (!(await allow(admin, { key: `deal-radar:${kind}`, limit: 6, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
   deadline = Date.now() + BUDGET_MS;
   try {
     if (body.action === "feeds") return json(await checkFeeds(admin, Math.min(limit, 30)));
     if (body.action === "scope") return json(await scopeRun(admin, Math.min(limit, 25)));
+    if (body.action === "types") return json(await typesRun(admin, Math.min(limit, 25)));
     if (body.action === "queue") {
       const q = await queueItems(admin, Math.min(limit, 15));
       const r = await readAll(admin, q);
@@ -558,6 +564,28 @@ async function scopeRun(admin: SupabaseClient, limit: number) {
   const answers = cleanScopes(raw, rows);
   const { data: applied, error: e2 } = await admin.rpc("deal_scope_apply", { _rows: answers });
   if (e2) throw new Error(`scope apply: ${e2.message}`);
+  return { asked: rows.length, answered: answers.length, ...(applied as Record<string, unknown>) };
+}
+
+// ── Investor types: unknown investors typed by the model (sure answers only) ──
+async function typesRun(admin: SupabaseClient, limit: number) {
+  const { data, error } = await admin.rpc("investor_type_next", { _n: limit });
+  if (error) throw new Error(`types list: ${error.message}`);
+  const rows = (data ?? []) as TypeRow[];
+  if (!rows.length) return { typed: 0, left: 0 };
+  let raw: unknown;
+  try {
+    const p = typePrompt(rows);
+    const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
+      { maxTokens: 2000, temperature: 0, json: true, timeoutMs: 40_000, maxWaitS: 8 });
+    raw = parseJson(out.text);
+  } catch (e) {
+    await logError("deal-radar", "types: AI unavailable", String(e));
+    return { typed: 0, ai_down: true };
+  }
+  const answers = cleanTypes(raw, rows);
+  const { data: applied, error: e2 } = await admin.rpc("investor_type_apply", { _rows: answers, _ids: rows.map((r) => r.id) });
+  if (e2) throw new Error(`types apply: ${e2.message}`);
   return { asked: rows.length, answered: answers.length, ...(applied as Record<string, unknown>) };
 }
 
