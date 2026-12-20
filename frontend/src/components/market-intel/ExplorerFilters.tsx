@@ -42,7 +42,7 @@ export function ExitsSwitch({ value, onChange }: { value: Exits; onChange: (v: E
     <div role="radiogroup" aria-label="Exits" className="inline-flex rounded-md border p-0.5 bg-muted/40">
       {EXIT_CHOICES.map((c) => (
         <button key={c.value} type="button" role="radio" aria-checked={value === c.value} onClick={() => onChange(c.value)}
-          className={`h-9 px-3 rounded text-xs sm:text-sm whitespace-nowrap ${value === c.value ? "bg-background shadow font-semibold" : "text-muted-foreground"}`}>
+          className={`h-10 px-3 rounded text-xs sm:text-sm whitespace-nowrap ${value === c.value ? "bg-background shadow font-semibold" : "text-muted-foreground"}`}>
           {c.label}
         </button>
       ))}
