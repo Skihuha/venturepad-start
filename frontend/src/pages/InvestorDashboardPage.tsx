@@ -15,6 +15,10 @@ import { YourMarket } from "@/components/investor/YourMarket";
 import { DealFlowCard, FundCard, LookingForYou, SentRequests } from "@/components/investor/InvestorPanels";
 import { dealflow } from "@/lib/investor-dealflow";
 import { FundRoundsPanel } from "@/components/investor/FundRoundsPanel";
+import {
+  INVESTOR_TYPES, THESIS_STAGES, THESIS_MODELS, THESIS_INSTRUMENTS, THESIS_IMPACT,
+  investorKind, stagesFromSignup, keywordList, labelOf,
+} from "@/lib/thesis-options";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 type InvestorProfile = {
@@ -30,6 +34,12 @@ type InvestorProfile = {
   target_stages: string[];
   target_geographies: string[];
   target_business_models: string[];
+  investor_type: string | null;
+  thesis_stages: string[];
+  thesis_instruments: string[];
+  thesis_impact: string[];
+  thesis_keywords: string[];
+  invests_via_funds: boolean;
 };
 type AppStatus = { status: string; rejection_reason?: string | null };
 
@@ -64,6 +74,18 @@ export default function InvestorDashboardPage() {
   const { data: ov } = useQuery({ queryKey: ["investor-overview"], queryFn: dealflow.overview, enabled: verified, retry: false });
   const pending = !verified && appStatus?.status === "pending";
   const rejected = !verified && appStatus?.status === "rejected";
+  const kind = investorKind(profile?.investor_type);
+  const earlyKind = kind === "angel" || kind === "accelerator";
+
+  const market = <YourMarket thesis={profile} onEdit={() => setEditing(true)} />;
+  const founders = (
+    <section className="space-y-4" aria-labelledby="home-founders-h">
+      <h2 id="home-founders-h" className="text-lg font-semibold">{earlyKind ? "Founders on VenturePrep raising now" : "Founders"}</h2>
+      {ov && <LookingForYou ov={ov} />}
+      <DealFlowCard verified={verified} />
+      {ov && <SentRequests ov={ov} />}
+    </section>
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
@@ -104,16 +126,9 @@ export default function InvestorDashboardPage() {
       {/* ── 1. New rounds that fit the thesis (and the thesis alert) ── */}
       <ThesisFits onEdit={() => setEditing(true)} />
 
-      {/* ── 2. The market through the investor's thesis ── */}
-      <YourMarket thesis={profile} onEdit={() => setEditing(true)} />
-
-      {/* ── 3. Founders: who is looking for you, deal flow, intros you asked for ── */}
-      <section className="space-y-4" aria-labelledby="home-founders-h">
-        <h2 id="home-founders-h" className="text-lg font-semibold">Founders</h2>
-        {ov && <LookingForYou ov={ov} />}
-        <DealFlowCard verified={verified} />
-        {ov && <SentRequests ov={ov} />}
-      </section>
+      {/* ── 2–3. The market through the thesis, and founders on VenturePrep. Angels and
+             accelerators see founders first: the press rarely covers the rounds they join. ── */}
+      {earlyKind ? <>{founders}{market}</> : <>{market}{founders}</>}
 
       {/* ── 4. Your fund: claim, confirm its rounds, its co-investors ── */}
       <section className="space-y-4" aria-labelledby="home-fund-h">
@@ -137,9 +152,16 @@ export default function InvestorDashboardPage() {
           <div className="h-16 rounded-lg bg-muted animate-pulse" />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <ThesisField label="Investor type" values={profile?.investor_type ? [profile.investor_type] : []} />
             <ThesisField label="Sectors" values={profile?.target_sectors} />
-            <ThesisField label="Stages" values={profile?.target_stages?.map((s) => STAGE_LABEL[s] ?? s)} />
+            <ThesisField label="Stages" values={profile?.thesis_stages?.length
+              ? profile.thesis_stages.map((s) => labelOf(THESIS_STAGES, s))
+              : profile?.target_stages?.map((s) => STAGE_LABEL[s] ?? s)} />
             <ThesisField label="Geographies" values={profile?.target_geographies} />
+            <ThesisField label="Business model" values={profile?.target_business_models?.map((s) => labelOf(THESIS_MODELS, s.toLowerCase()))} />
+            <ThesisField label="Instruments" values={profile?.thesis_instruments?.map((s) => labelOf(THESIS_INSTRUMENTS, s))} />
+            <ThesisField label="Impact" values={profile?.thesis_impact?.map((s) => labelOf(THESIS_IMPACT, s))} />
+            <ThesisField label="Words you look for" values={profile?.thesis_keywords} />
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cheque size</p>
               <p className={profile && chequeText(profile) ? "" : "text-muted-foreground"}>
@@ -179,19 +201,31 @@ function EditThesisDialog({ profile, onClose }: { profile?: InvestorProfile; onC
   const [firm, setFirm] = useState(profile?.firm_name?.trim() ?? "");
   const [title, setTitle] = useState(profile?.title ?? "");
   const [linkedin, setLinkedin] = useState(profile?.linkedin_url ?? "");
+  const [type, setType] = useState(profile?.investor_type ?? "");
   const [sectors, setSectors] = useState<string[]>(profile?.target_sectors ?? []);
-  const [stages, setStages] = useState<string[]>((profile?.target_stages ?? []).map((s) => STAGE_LABEL[s] ?? s));
+  // Precise stages; a thesis saved before them starts from its sign-up stages, same rounds.
+  const [stages, setStages] = useState<string[]>(profile?.thesis_stages?.length ? profile.thesis_stages : stagesFromSignup(profile?.target_stages));
   const [geos, setGeos] = useState<string[]>(profile?.target_geographies ?? []);
+  const [models, setModels] = useState<string[]>((profile?.target_business_models ?? []).map((m) => m.toLowerCase()).filter((m) => THESIS_MODELS.some((x) => x.value === m)));
+  const [instruments, setInstruments] = useState<string[]>(profile?.thesis_instruments ?? []);
+  const [impact, setImpact] = useState<string[]>(profile?.thesis_impact ?? []);
+  const [words, setWords] = useState((profile?.thesis_keywords ?? []).join(", "));
+  const [viaFunds, setViaFunds] = useState(!!profile?.invests_via_funds);
   const [min, setMin] = useState(profile?.check_size_min_usd?.toString() ?? "");
   const [max, setMax] = useState(profile?.check_size_max_usd?.toString() ?? "");
+  const kind = investorKind(type);
 
-  const labelToValue = Object.fromEntries(STAGES.map((s) => [s.label, s.value]));
   const save = useMutation({
     mutationFn: () => apiClient.put<InvestorProfile>("/investor/profile", {
-      firm_name: firm, title, linkedin_url: linkedin,
+      firm_name: firm, title, linkedin_url: linkedin, investor_type: type,
       target_sectors: sectors,
-      target_stages: stages.map((s) => labelToValue[s] ?? s),
       target_geographies: geos,
+      target_business_models: models,
+      thesis_stages: stages,
+      thesis_instruments: instruments,
+      thesis_impact: impact,
+      thesis_keywords: keywordList(words),
+      invests_via_funds: viaFunds,
       check_size_min_usd: min === "" ? "" : Number(min),
       check_size_max_usd: max === "" ? "" : Number(max),
     }),
@@ -206,10 +240,9 @@ function EditThesisDialog({ profile, onClose }: { profile?: InvestorProfile; onC
 
   const minN = min === "" ? null : Number(min), maxN = max === "" ? null : Number(max);
   const chequeError = (minN != null && minN < 0) || (maxN != null && maxN < 0) || (minN != null && maxN != null && minN > maxN);
-  // Stages the investor saved that aren't in today's list are kept, not dropped.
-  const stageOptions = Array.from(new Set([...STAGES.map((s) => s.label), ...stages]));
   const sectorOptions = Array.from(new Set([...SECTORS, ...sectors]));
   const geoOptions = Array.from(new Set([...GEO_OPTIONS, ...geos]));
+  const typeOptions = Array.from(new Set([...INVESTOR_TYPES, ...(type ? [type] : [])]));
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -219,13 +252,34 @@ function EditThesisDialog({ profile, onClose }: { profile?: InvestorProfile; onC
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Firm"><Input value={firm} onChange={(e) => setFirm(e.target.value)} maxLength={200} /></Field>
             <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></Field>
-            <Field label="LinkedIn" className="sm:col-span-2">
+            <Field label="Investor type">
+              <select value={type} onChange={(e) => setType(e.target.value)}
+                className="w-full min-h-10 rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Choose…</option>
+                {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+            <Field label="LinkedIn">
               <Input value={linkedin} onChange={(e) => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/…" maxLength={300} />
             </Field>
           </div>
           <TagSelect label="Sectors" options={sectorOptions} selected={sectors} onChange={setSectors} />
-          <TagSelect label="Stages" options={stageOptions} selected={stages} onChange={setStages} />
+          <Chips label="Stages" hint="Rounds at these stages only. Debt and grant rounds don't have a stage." options={THESIS_STAGES} selected={stages} onChange={setStages} />
           <TagSelect label="Geographies" options={geoOptions} selected={geos} onChange={setGeos} />
+          <Chips label="Business model" hint="Used when we know the company's model; others still show." options={THESIS_MODELS} selected={models} onChange={setModels} />
+          <Chips label="Instruments" hint="None picked: equity rounds, plus debt and grants when no stage is set." options={THESIS_INSTRUMENTS} selected={instruments} onChange={setInstruments} />
+          <Chips label="Impact you look for" hint="Shown as a reason, never a filter. Only what the company's own sources say." options={THESIS_IMPACT} selected={impact} onChange={setImpact} />
+          <Field label={kind === "cvc" ? "Strategic words (what your company cares about)" : "Words you look for (optional)"}>
+            <Input value={words} onChange={(e) => setWords(e.target.value)} maxLength={400}
+              placeholder="payments, cold chain, logistics" />
+            <span className="block text-xs text-muted-foreground">Comma separated, up to 10. We look for them in what each company does.</span>
+          </Field>
+          {(kind === "dfi" || kind === "family_office" || kind === "impact_fund") && (
+            <label className="flex min-h-10 items-center gap-2 text-sm">
+              <input type="checkbox" className="h-5 w-5" checked={viaFunds} onChange={(e) => setViaFunds(e.target.checked)} />
+              We also invest in funds (show new fund closes)
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Cheque min (USD)"><Input type="number" min={0} inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} /></Field>
             <Field label="Cheque max (USD)"><Input type="number" min={0} inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value)} /></Field>
@@ -240,6 +294,29 @@ function EditThesisDialog({ profile, onClose }: { profile?: InvestorProfile; onC
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Chips({ label, hint, options, selected, onChange }: {
+  label: string; hint?: string; options: { value: string; label: string }[]; selected: string[]; onChange: (v: string[]) => void;
+}) {
+  const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const on = selected.includes(o.value);
+          return (
+            <button key={o.value} type="button" aria-pressed={on} onClick={() => toggle(o.value)}
+              className={`min-h-10 rounded-full border px-3 text-sm ${on ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border hover:bg-muted"}`}>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </fieldset>
   );
 }
 

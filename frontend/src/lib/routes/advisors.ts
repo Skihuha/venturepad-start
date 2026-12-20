@@ -417,6 +417,11 @@ export function shapeInvestorProfile(row: any) {
     target_stages: asList(row?.target_stages),
     target_geographies: asList(row?.target_geographies),
     target_business_models: asList(row?.target_business_models),
+    thesis_stages: asList(row?.thesis_stages),
+    thesis_instruments: asList(row?.thesis_instruments),
+    thesis_impact: asList(row?.thesis_impact),
+    thesis_keywords: asList(row?.thesis_keywords),
+    invests_via_funds: !!row?.invests_via_funds,
   };
 }
 

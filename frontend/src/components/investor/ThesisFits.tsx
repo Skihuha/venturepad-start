@@ -3,16 +3,22 @@
 // first, each with why it fits and whether a lead is named; companies whose latest round
 // was 12–24 months ago (timing only, from our records); and the thesis alert (daily, weekly
 // or off). Numbers and reasons come from investor_fits (lib/investor-fits.ts).
-import { useState } from "react";
+// By kind of investor (kindSections): angels and accelerators see small and early rounds
+// first; DFIs see rounds DFIs joined and who sat next to them, and new funds; corporates see
+// companies that match their strategic words first.
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
-import { Bell, Clock, Loader2 } from "@/components/icons";
+import { Bell, Clock, ExternalLink, Landmark, Loader2, Seedling, Target } from "@/components/icons";
 import { stageText, usd } from "@/lib/market-explorer";
 import { countryName } from "@/lib/investor-agent";
-import { companyHref } from "@/lib/profile-links";
-import { fitChips, fitsApi, gapLine, thesisLine, type AlertFrequency, type FitRound, type RaisedBefore } from "@/lib/investor-fits";
+import { companyHref, investorHref } from "@/lib/profile-links";
+import {
+  fitChips, fitsApi, gapLine, kindSections, thesisLine,
+  type AlertFrequency, type DfiRounds, type EarlyRound, type FitRound, type FundClose, type RaisedBefore, type StrategicMatch,
+} from "@/lib/investor-fits";
 
 const roundHref = (id: string) => `/market-intelligence?tab=deals&round=${encodeURIComponent(id)}`;
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -52,11 +58,17 @@ export function ThesisFits({ onEdit }: { onEdit: () => void }) {
         </Card>
       )}
 
-      {f?.has_thesis && (
-        <>
-          <Card className="p-0 overflow-hidden">
+      {f?.has_thesis && kindSections(f.kind).map((k) => {
+        if (k === "early" && f.early) return <EarlyCard key={k} rows={f.early} />;
+        if (k === "dfi" && f.dfi_rounds) return <DfiCard key={k} d={f.dfi_rounds} />;
+        if (k === "funds" && f.fund_closes) return <FundClosesCard key={k} rows={f.fund_closes} />;
+        if (k === "strategic" && f.strategic) return <StrategicCard key={k} rows={f.strategic} />;
+        if (k === "raised") return <RaisedBeforeCard key={k} rows={f.raised_before ?? []} total={f.raised_before_total ?? 0} gap={gapLine(f.gap)} />;
+        if (k !== "rounds") return null;
+        return (
+          <Card key={k} className="p-0 overflow-hidden">
             <p className="px-4 pt-3 pb-2 text-sm text-muted-foreground" data-testid="fits-summary">
-              {f.total ? <><strong className="text-foreground">{f.total}</strong> {f.total === 1 ? "round" : "rounds"} in 30 days{f.this_week ? ` (${f.this_week} this week)` : ""} · <strong className="text-foreground">{f.no_lead}</strong> with no lead named</> : "No new rounds in your thesis in the last 30 days."}
+              {f.total ? <><strong className="text-foreground">{f.total}</strong> {f.total === 1 ? "round" : "rounds"} in 30 days{f.this_week ? ` (${f.this_week} this week)` : ""} · <strong className="text-foreground">{f.no_lead}</strong> where the article names no lead</> : "No new rounds in your thesis in the last 30 days."}
             </p>
             {!!f.rounds?.length && (
               <ul className="divide-y">
@@ -71,9 +83,8 @@ export function ThesisFits({ onEdit }: { onEdit: () => void }) {
               </div>
             )}
           </Card>
-          <RaisedBeforeCard rows={f.raised_before ?? []} total={f.raised_before_total ?? 0} gap={gapLine(f.gap)} />
-        </>
-      )}
+        );
+      })}
     </section>
   );
 }
@@ -96,6 +107,25 @@ function AlertSwitch({ value, busy, onChange }: { value: AlertFrequency | null; 
   );
 }
 
+function Chips({ why }: { why: FitRound["fit"] }) {
+  return (
+    <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Why it fits">
+      {fitChips(why).map((c) => (
+        <li key={c.text} className={`text-xs rounded-full px-2 py-0.5 border ${c.flag ? "border-amber-600/40 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100 font-medium" : "bg-muted/50 text-foreground"}`}>{c.text}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Head({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <div className="px-4 pt-3 pb-2">
+      <h3 className="font-medium inline-flex items-center gap-1.5">{icon} {title}</h3>
+      <p className="text-sm text-muted-foreground mt-0.5">{children}</p>
+    </div>
+  );
+}
+
 function FitRow({ r }: { r: FitRound }) {
   return (
     <li>
@@ -104,12 +134,9 @@ function FitRow({ r }: { r: FitRound }) {
           <span className="font-medium">{r.company}</span>
           <span className="text-sm tabular-nums text-muted-foreground">{usd(r.amount_usd)} · {day(r.date)}</span>
         </div>
-        <p className="text-sm text-muted-foreground mt-0.5">{r.leads ? `Led by ${r.leads}` : "No lead named in the article"}</p>
-        <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Why it fits">
-          {fitChips(r.fit).map((c) => (
-            <li key={c.text} className={`text-xs rounded-full px-2 py-0.5 border ${c.flag ? "border-amber-600/40 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100 font-medium" : "bg-muted/50 text-foreground"}`}>{c.text}</li>
-          ))}
-        </ul>
+        {r.one_liner && <p className="text-sm mt-0.5">{r.one_liner}</p>}
+        <p className="text-sm text-muted-foreground mt-0.5">{r.leads ? `Led by ${r.leads}` : "The article names no lead"}</p>
+        <Chips why={r.fit} />
       </Link>
     </li>
   );
@@ -143,6 +170,117 @@ function RaisedBeforeCard({ rows, total, gap }: { rows: RaisedBefore[]; total: n
         </ul>
       ) : <p className="px-4 pb-3 text-sm text-muted-foreground">None in our records yet.</p>}
       {total > rows.length && <p className="px-4 py-2 border-t text-sm text-muted-foreground">Showing the {rows.length} best fits of {total}.</p>}
+    </Card>
+  );
+}
+
+const names = (xs: { name: string }[] | null) => (xs ?? []).map((x) => x.name).join(", ");
+
+function EarlyCard({ rows }: { rows: EarlyRound[] }) {
+  return (
+    <Card className="p-0 overflow-hidden" data-testid="early-rounds">
+      <Head icon={<Seedling className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Small and early rounds">
+        Last 90 days in your sectors and places: rounds of $1M or less, Pre-Seed rounds and grants, and companies founded in the last two years. The press covers few of these, so founders raising on VenturePrep are listed below too.
+      </Head>
+      {rows.length ? (
+        <ul className="divide-y">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link to={companyHref(r.slug)} className="block px-4 py-3 hover:bg-muted min-h-11">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="font-medium">{r.company}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{usd(r.amount_usd)} · {day(r.date)}</span>
+                </div>
+                {r.one_liner && <p className="text-sm mt-0.5">{r.one_liner}</p>}
+                {r.founded_year && <p className="text-sm text-muted-foreground mt-0.5">Founded {r.founded_year}</p>}
+                <Chips why={r.fit} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="px-4 pb-3 text-sm text-muted-foreground">None in our records in the last 90 days.</p>}
+    </Card>
+  );
+}
+
+function DfiCard({ d }: { d: DfiRounds }) {
+  return (
+    <Card className="p-0 overflow-hidden" data-testid="dfi-rounds">
+      <Head icon={<Landmark className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Rounds DFIs joined">
+        {d.total
+          ? `${d.total} ${d.total === 1 ? "round" : "rounds"} with a DFI in the last 12 months in your places · ${d.with_private} with private investors alongside · ${d.debt} debt.`
+          : "No rounds with a DFI in your places in the last 12 months in our records."}
+      </Head>
+      {!!d.rows.length && (
+        <ul className="divide-y">
+          {d.rows.map((r) => (
+            <li key={r.id} className="px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <Link to={roundHref(r.id)} className="font-medium text-base hover:underline min-h-10 inline-flex items-center">{r.company}</Link>
+                <span className="tabular-nums text-muted-foreground">{[usd(r.amount_usd), r.instrument && r.instrument !== "equity" ? r.instrument : null, day(r.date)].filter(Boolean).join(" · ")}</span>
+              </div>
+              <p className="text-muted-foreground">DFI: {names(r.dfis)}</p>
+              <p className="text-muted-foreground">{r.private?.length ? `Private investors alongside: ${names(r.private)}` : "No private investor named alongside"}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function FundClosesCard({ rows }: { rows: FundClose[] }) {
+  return (
+    <Card className="p-0 overflow-hidden" data-testid="fund-closes">
+      <Head icon={<Landmark className="h-4 w-4 text-muted-foreground" aria-hidden />} title="New funds">
+        Funds announced in the last six months, from the news we read: managers you might back, or co-invest with.
+      </Head>
+      {rows.length ? (
+        <ul className="divide-y">
+          {rows.map((r, i) => (
+            <li key={`${r.title}-${i}`} className="px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                {r.slug
+                  ? <Link to={investorHref(r.slug)} className="font-medium text-base hover:underline min-h-10 inline-flex items-center">{r.investor}</Link>
+                  : <span className="font-medium text-base">{r.investor ?? "Fund"}</span>}
+                <span className="tabular-nums text-muted-foreground">{[usd(r.amount_usd), r.date ? day(r.date) : null].filter(Boolean).join(" · ")}</span>
+              </div>
+              <p>{r.title}</p>
+              {r.url && (
+                <a href={r.url} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center gap-1 text-primary hover:underline">
+                  Read the article <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="px-4 pb-3 text-sm text-muted-foreground">No new funds in our records in the last six months.</p>}
+    </Card>
+  );
+}
+
+function StrategicCard({ rows }: { rows: StrategicMatch[] }) {
+  return (
+    <Card className="p-0 overflow-hidden" data-testid="strategic">
+      <Head icon={<Target className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Companies that match your words">
+        Companies with a round in the last three years whose description mentions your words, newest round first. Matching words, not a judgement of fit.
+      </Head>
+      {rows.length ? (
+        <ul className="divide-y">
+          {rows.map((r) => (
+            <li key={r.slug}>
+              <Link to={companyHref(r.slug)} className="block px-4 py-3 hover:bg-muted min-h-11">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="font-medium">{r.company}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{[r.stage, usd(r.amount_usd), day(r.date)].filter(Boolean).join(" · ")}</span>
+                </div>
+                {r.one_liner && <p className="text-sm mt-0.5">{r.one_liner}</p>}
+                <p className="text-sm text-muted-foreground mt-0.5">{[r.words?.length ? `mentions ${r.words.join(", ")}` : null, r.country ? countryName(r.country) : null].filter(Boolean).join(" · ")}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="px-4 pb-3 text-sm text-muted-foreground">No company descriptions mention your words yet. We fill descriptions as we read each company's articles and website.</p>}
     </Card>
   );
 }

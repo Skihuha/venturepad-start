@@ -4,6 +4,7 @@
 // region keys, ISO country codes). A thesis value with no match (Hardware / IoT, Global) is
 // left out, never guessed. Home lets the investor switch between their sectors and places.
 import type { Filters } from "@/lib/market-explorer";
+import { THESIS_STAGES, THESIS_STAGE_DEALS } from "@/lib/thesis-options";
 
 const SECTOR: Record<string, string | null> = {
   Agtech: "Agritech", "Climate/Cleantech": "Climate & Energy", "SaaS / B2B": "Enterprise & SaaS",
@@ -27,13 +28,18 @@ export const THESIS_WORDS = { SECTOR, STAGE, STAGE_LABEL, PLACE };
 export interface Option { label: string; value: string }
 export interface ThesisSpace { sectors: Option[]; places: Option[]; stages: string[]; stageLabels: string[] }
 
-export function thesisSpace(t: { target_sectors?: string[] | null; target_stages?: string[] | null; target_geographies?: string[] | null } | null | undefined): ThesisSpace {
+export function thesisSpace(t: { target_sectors?: string[] | null; target_stages?: string[] | null; target_geographies?: string[] | null; thesis_stages?: string[] | null } | null | undefined): ThesisSpace {
   const uniq = (xs: Option[]) => xs.filter((x, i) => xs.findIndex((y) => y.value === x.value) === i);
   const sectors = uniq((t?.target_sectors ?? []).flatMap((s) => {
     const v = s in SECTOR ? SECTOR[s] : s;
     return v ? [{ label: s, value: v }] : [];
   }));
   const places = uniq((t?.target_geographies ?? []).flatMap((g) => (PLACE[g] ? [{ label: g, value: PLACE[g]! }] : [])));
+  // Precise stages (thesis v2) win over the four sign-up stages.
+  const precise = THESIS_STAGES.filter((s) => t?.thesis_stages?.includes(s.value));
+  if (precise.length) {
+    return { sectors, places, stages: [...new Set(precise.flatMap((s) => THESIS_STAGE_DEALS[s.value]))], stageLabels: precise.map((s) => s.label) };
+  }
   const keys = (t?.target_stages ?? []).map((s) => STAGE_LABEL[s] ?? s).filter((k) => STAGE[k]);
   const stages = [...new Set(keys.flatMap((k) => STAGE[k]))];
   const labels: Record<string, string> = { idea: "Idea", mvp: "MVP", seed: "Seed", series_a: "Series A+" };
