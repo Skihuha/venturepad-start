@@ -16,6 +16,8 @@ import { stageText, usd } from "@/lib/market-explorer";
 import { countryName } from "@/lib/investor-agent";
 import { companyHref, investorHref } from "@/lib/profile-links";
 import { programmeLine, programmesApi } from "@/lib/programmes";
+import { marksApi, visible } from "@/lib/company-marks";
+import { RowActions, useMarks } from "./RowActions";
 import {
   fitChips, fitsApi, gapLine, kindSections, thesisLine,
   type AlertFrequency, type DfiRounds, type EarlyRound, type FitRound, type FundClose, type RaisedBefore, type StrategicMatch,
@@ -27,6 +29,7 @@ const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB"
 export function ThesisFits({ onEdit }: { onEdit: () => void }) {
   const [page, setPage] = useState(0);
   const qc = useQueryClient();
+  const { index: marks } = useMarks();
   const { data: f, isLoading, isError } = useQuery({
     queryKey: ["investor-fits", page], queryFn: () => fitsApi.get(page), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
   });
@@ -74,7 +77,7 @@ export function ThesisFits({ onEdit }: { onEdit: () => void }) {
             </p>
             {!!f.rounds?.length && (
               <ul className="divide-y">
-                {f.rounds.map((r) => <FitRow key={r.id} r={r} />)}
+                {visible(f.rounds, marks).map((r) => <FitRow key={r.id} r={r} />)}
               </ul>
             )}
             {(f.total ?? 0) > 20 && (
@@ -140,11 +143,19 @@ function FitRow({ r }: { r: FitRound }) {
         <p className="text-sm text-muted-foreground mt-0.5">{r.leads ? `Led by ${r.leads}` : "The article names no lead"}</p>
         <Chips why={r.fit} />
       </Link>
+      <RowActions slug={r.slug} company={r.company} path={roundHref(r.id)} />
     </li>
   );
 }
 
-function RaisedBeforeCard({ rows, total, gap }: { rows: RaisedBefore[]; total: number; gap: string | null }) {
+function RaisedBeforeCard({ rows: all, total, gap }: { rows: RaisedBefore[]; total: number; gap: string | null }) {
+  const { index: marks } = useMarks();
+  const rows = visible(all, marks);
+  // What happened since each company's last round: a programme picked it, a backer raised a new fund.
+  const { data: signals } = useQuery({
+    queryKey: ["investor-fits", "signals", rows.map((r) => r.slug).join(",")],
+    queryFn: () => marksApi.signals(rows.map((r) => r.slug)), enabled: rows.length > 0, staleTime: 10 * 60_000,
+  });
   return (
     <Card className="p-0 overflow-hidden" data-testid="raised-before">
       <div className="px-4 pt-3 pb-2">
@@ -166,7 +177,15 @@ function RaisedBeforeCard({ rows, total, gap }: { rows: RaisedBefore[]; total: n
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {[stageText(r) ?? "Stage not stated", usd(r.amount_usd), day(r.date), r.country ? countryName(r.country) : null, r.leads ? `led by ${r.leads}` : null].filter(Boolean).join(" · ")}
                 </p>
+                {!!signals?.[r.slug]?.length && (
+                  <ul className="mt-1 space-y-0.5" aria-label="Since its last round">
+                    {signals[r.slug].slice(0, 3).map((g) => (
+                      <li key={`${g.kind}-${g.date}-${g.text}`} className="text-sm text-foreground">Since then: {g.text} ({day(g.date)})</li>
+                    ))}
+                  </ul>
+                )}
               </Link>
+              <RowActions slug={r.slug} company={r.company} path={companyHref(r.slug)} />
             </li>
           ))}
         </ul>
@@ -178,7 +197,9 @@ function RaisedBeforeCard({ rows, total, gap }: { rows: RaisedBefore[]; total: n
 
 const names = (xs: { name: string }[] | null) => (xs ?? []).map((x) => x.name).join(", ");
 
-function EarlyCard({ rows }: { rows: EarlyRound[] }) {
+function EarlyCard({ rows: all }: { rows: EarlyRound[] }) {
+  const { index: marks } = useMarks();
+  const rows = visible(all, marks);
   return (
     <Card className="p-0 overflow-hidden" data-testid="early-rounds">
       <Head icon={<Seedling className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Small and early rounds">
@@ -197,6 +218,7 @@ function EarlyCard({ rows }: { rows: EarlyRound[] }) {
                 {r.founded_year && <p className="text-sm text-muted-foreground mt-0.5">Founded {r.founded_year}</p>}
                 <Chips why={r.fit} />
               </Link>
+              <RowActions slug={r.slug} company={r.company} path={companyHref(r.slug)} />
             </li>
           ))}
         </ul>
@@ -261,7 +283,9 @@ function FundClosesCard({ rows }: { rows: FundClose[] }) {
   );
 }
 
-function StrategicCard({ rows }: { rows: StrategicMatch[] }) {
+function StrategicCard({ rows: all }: { rows: StrategicMatch[] }) {
+  const { index: marks } = useMarks();
+  const rows = visible(all, marks);
   return (
     <Card className="p-0 overflow-hidden" data-testid="strategic">
       <Head icon={<Target className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Companies that match your words">
@@ -279,6 +303,7 @@ function StrategicCard({ rows }: { rows: StrategicMatch[] }) {
                 {r.one_liner && <p className="text-sm mt-0.5">{r.one_liner}</p>}
                 <p className="text-sm text-muted-foreground mt-0.5">{[r.words?.length ? `mentions ${r.words.join(", ")}` : null, r.country ? countryName(r.country) : null].filter(Boolean).join(" · ")}</p>
               </Link>
+              <RowActions slug={r.slug} company={r.company} path={companyHref(r.slug)} />
             </li>
           ))}
         </ul>
@@ -289,6 +314,7 @@ function StrategicCard({ rows }: { rows: StrategicMatch[] }) {
 
 function ProgrammePicks() {
   const [page, setPage] = useState(0);
+  const { index: marks } = useMarks();
   const { data } = useQuery({ queryKey: ["investor-fits", "picks", page], queryFn: () => programmesApi.picks(page), staleTime: 5 * 60_000, placeholderData: keepPreviousData });
   if (!data) return null;
   return (
@@ -300,7 +326,7 @@ function ProgrammePicks() {
       </Head>
       {!!data.rows.length && (
         <ul className="divide-y">
-          {data.rows.map((r) => (
+          {visible(data.rows, marks).map((r) => (
             <li key={`${r.slug}-${r.url}`}>
               <Link to={companyHref(r.slug)} className="block px-4 py-3 hover:bg-muted min-h-11">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -312,6 +338,7 @@ function ProgrammePicks() {
                   {[programmeLine(r, usd), r.hq_country ? countryName(r.hq_country) : null, r.sector, r.has_round ? "has a reported round" : null].filter(Boolean).join(" · ")}
                 </p>
               </Link>
+              <RowActions slug={r.slug} company={r.name} path={companyHref(r.slug)} />
             </li>
           ))}
         </ul>
