@@ -1,0 +1,19 @@
+/* ── Market › Pulse chart colours ─────────────────────────────────────────────
+   Categorical slots in a fixed order (a group keeps its colour whatever the filters),
+   checked with the dataviz palette validator: light on #ffffff (four slots under 3:1, so
+   every chart has labelled legends and "Show as table"), dark on the card #1b2027 (all pass).
+   "Not stated" is a neutral grey, never a series colour. */
+.pulse-viz {
+  --pv-1: #257de0; --pv-2: #f47230; --pv-3: #00b894; --pv-4: #f2a600; --pv-5: #ee7fac; --pv-6: #008a17;
+  --pv-none: #c9ccd1; --pv-grid: #e7e7e7; --pv-axis: #c2c2c2; --pv-ink: #191919; --pv-ink-2: #666666;
+  --pv-surface: hsl(var(--card)); --pv-band: rgba(37, 125, 224, 0.08);
+}
+.dark .pulse-viz {
+  --pv-1: #338ced; --pv-2: #e76624; --pv-3: #00a888; --pv-4: #d28e05; --pv-5: #e24d8b; --pv-6: #0aac23;
+  --pv-none: #4a5260; --pv-grid: #303742; --pv-axis: #4a5260; --pv-ink: #efefef; --pv-ink-2: #9c9c9c;
+  --pv-band: rgba(51, 140, 237, 0.12);
+}
+/* New rounds since the last visit pulse once; nothing loops. */
+@keyframes pv-pulse { 0% { box-shadow: 0 0 0 0 rgba(37, 125, 224, 0.45); } 100% { box-shadow: 0 0 0 10px rgba(37, 125, 224, 0); } }
+.pv-new { animation: pv-pulse 1.2s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .pv-new { animation: none; } }

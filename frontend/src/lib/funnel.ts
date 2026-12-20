@@ -29,7 +29,7 @@ export type FunnelEvent =
   | "onboard_step" | "onboard_skip" | "goal_set" | "gee_point" | "gee_walk" | "gee_follow" | "gee_colour" | "onboard_voice"
   | "gee_page_view" | "gee_install_click" | "gee_uninstalled" | "gee_web_draft"
   | "review_link_made" | "shared_review_view" | "shared_review_signup" | "shared_review_download"
-  | "market_explore" | "market_round" | "market_export" | "market_save" | "market_ask" | "market_public_view" | "market_coinvest"
+  | "market_explore" | "market_pulse" | "market_focus" | "market_round" | "market_export" | "market_save" | "market_ask" | "market_public_view" | "market_coinvest"
   | "dna_context_done" | "dna_chapter_done" | "dna_story_done" | "dna_gate_shown" | "dna_report_viewed" | "dna_is_this_you" | "dna_counter_clicked";
 
 export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
