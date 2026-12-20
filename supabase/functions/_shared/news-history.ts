@@ -12,6 +12,7 @@
 // then deal-radar reads them like any other article. An article that is gone is read
 // from its Internet Archive copy, which is then the cited source.
 import { FUNDING_RE, isAfricaText } from "./investor-edge.ts";
+import { isCohortHeadline } from "./cohorts.ts";
 
 export const HISTORY_FIRST_YEAR = 2015;
 export const HISTORY_LAST_YEAR = 2025;   // the current year comes from the daily feeds
@@ -83,8 +84,9 @@ export function slugTitle(url: string): string {
   } catch { return ""; }
 }
 
-/** A funding headline (and about Africa, when the site isn't African). */
+/** A funding headline, or a programme naming startups (cohorts.ts), about Africa when the site isn't African. */
 export function isCandidate(title: string, africaSite: boolean): boolean {
+  if (isCohortHeadline(title, africaSite)) return true;
   if (!FUNDING_RE.test(title)) return false;
   return africaSite || isAfricaText(title);
 }

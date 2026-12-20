@@ -15,6 +15,7 @@ import { Bell, Clock, ExternalLink, Landmark, Loader2, Seedling, Target } from "
 import { stageText, usd } from "@/lib/market-explorer";
 import { countryName } from "@/lib/investor-agent";
 import { companyHref, investorHref } from "@/lib/profile-links";
+import { programmeLine, programmesApi } from "@/lib/programmes";
 import {
   fitChips, fitsApi, gapLine, kindSections, thesisLine,
   type AlertFrequency, type DfiRounds, type EarlyRound, type FitRound, type FundClose, type RaisedBefore, type StrategicMatch,
@@ -60,6 +61,7 @@ export function ThesisFits({ onEdit }: { onEdit: () => void }) {
 
       {f?.has_thesis && kindSections(f.kind).map((k) => {
         if (k === "early" && f.early) return <EarlyCard key={k} rows={f.early} />;
+        if (k === "picks") return <ProgrammePicks key={k} />;
         if (k === "dfi" && f.dfi_rounds) return <DfiCard key={k} d={f.dfi_rounds} />;
         if (k === "funds" && f.fund_closes) return <FundClosesCard key={k} rows={f.fund_closes} />;
         if (k === "strategic" && f.strategic) return <StrategicCard key={k} rows={f.strategic} />;
@@ -281,6 +283,46 @@ function StrategicCard({ rows }: { rows: StrategicMatch[] }) {
           ))}
         </ul>
       ) : <p className="px-4 pb-3 text-sm text-muted-foreground">No company descriptions mention your words yet. We fill descriptions as we read each company's articles and website.</p>}
+    </Card>
+  );
+}
+
+function ProgrammePicks() {
+  const [page, setPage] = useState(0);
+  const { data } = useQuery({ queryKey: ["investor-fits", "picks", page], queryFn: () => programmesApi.picks(page), staleTime: 5 * 60_000, placeholderData: keepPreviousData });
+  if (!data) return null;
+  return (
+    <Card className="p-0 overflow-hidden" data-testid="programme-picks">
+      <Head icon={<Seedling className="h-4 w-4 text-muted-foreground" aria-hidden />} title="Picked by programmes">
+        {data.total
+          ? `${data.total} ${data.total === 1 ? "startup" : "startups"} picked by ${data.programmes} ${data.programmes === 1 ? "programme" : "programmes"} (accelerators, competitions, grants) in the last six months, in your places and sectors. Most have no reported round yet.`
+          : "Startups picked by accelerators, competitions and grant programmes in your places and sectors show here. None in the last six months yet: we've just started reading these announcements."}
+      </Head>
+      {!!data.rows.length && (
+        <ul className="divide-y">
+          {data.rows.map((r) => (
+            <li key={`${r.slug}-${r.url}`}>
+              <Link to={companyHref(r.slug)} className="block px-4 py-3 hover:bg-muted min-h-11">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="font-medium">{r.name}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{day(r.dt)}</span>
+                </div>
+                {r.one_liner && <p className="text-sm mt-0.5">{r.one_liner}</p>}
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  {[programmeLine(r, usd), r.hq_country ? countryName(r.hq_country) : null, r.sector, r.has_round ? "has a reported round" : null].filter(Boolean).join(" · ")}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.total > 20 && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2 border-t text-sm">
+          <button type="button" className="min-h-10 px-2 font-medium text-primary disabled:text-muted-foreground" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>Previous</button>
+          <span className="text-muted-foreground">{page * 20 + 1}–{Math.min((page + 1) * 20, data.total)} of {data.total}</span>
+          <button type="button" className="min-h-10 px-2 font-medium text-primary disabled:text-muted-foreground" disabled={(page + 1) * 20 >= data.total} onClick={() => setPage((p) => p + 1)}>Next</button>
+        </div>
+      )}
     </Card>
   );
 }

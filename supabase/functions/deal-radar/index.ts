@@ -42,9 +42,10 @@ import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
 import { agreeCountries, cleanTypes, countryPrompt, typePrompt, type TypeRow } from "../_shared/investor-type.ts";
-import { cleanCompany, companyPrompt, pickWebsite, type CompanyAnswer, type EnrichRow, type Source } from "../_shared/company-enrich.ts";
+import { cleanCompany, companyPrompt, guessDomains, homeIsCompany, pickWebsite, type CompanyAnswer, type EnrichRow, type Source } from "../_shared/company-enrich.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
+import { cleanCohort, cohortPrompt, isCohortHeadline } from "../_shared/cohorts.ts";
 import {
   feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, smeDate, smeNews, smeSummary, type SmeNews,
 } from "../_shared/news-sources.ts";
@@ -183,7 +184,7 @@ serveWithCors(async (req) => {
 
 /** sme: the SME entry behind this article (read instead of the article if the article is gone).
  *  year: an archive article's year (its Internet Archive copy is looked up near it). */
-type Item = FeedItem & { source: string; sme?: SmeNews; year?: number };
+type Item = FeedItem & { source: string; sme?: SmeNews; year?: number; cohort?: boolean };
 type Feed = { url: string; source: string; africa: boolean };
 
 /** Active feeds from news_sources; the built-in list if the table can't be read or has none. */
@@ -206,10 +207,12 @@ async function newItems(admin: SupabaseClient, limit: number): Promise<Item[]> {
     let funding = 0;
     if (xml) {
       for (const it of parseRss(xml)) {
-        if (!FUNDING_RE.test(it.title)) continue;
+        // Programme cohorts (accelerators, competitions, grants) are read with their own prompt.
+        const cohort = isCohortHeadline(it.title, f.africa);
+        if (!FUNDING_RE.test(it.title) && !cohort) continue;
         if (!f.africa && !isAfricaText(it.title)) continue;
         funding++;
-        found.push({ ...it, source: f.source });
+        found.push({ ...it, source: f.source, cohort });
       }
     } else console.warn("deal-radar feed", f.source, why);
     // What each site gave today, for Admin › News sources.
@@ -284,7 +287,7 @@ async function fxRun(admin: SupabaseClient) {
 
 async function readAll(admin: SupabaseClient, items: Item[]) {
   const started = Date.now();
-  let deals = 0, funds = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, fromSmeEntry = 0, fromArchive = 0, aiDown = false;
+  let deals = 0, funds = 0, cohorts = 0, people = 0, none = 0, unreadable = 0, fromFeed = 0, fromSmeEntry = 0, fromArchive = 0, aiDown = false;
   const { tries } = await alreadySeen(admin, items.map((x) => x.link));
   for (const it of items) {
     if (deadline - Date.now() < 20_000) break;   // the rest are read next run
@@ -324,6 +327,12 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
       none++;
       await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "flagged", tried_at: new Date().toISOString(), detail: `held: instructions aimed at AI ("${orders[0].slice(0, 80)}")` });
       await logError("deal-radar", "article held: instructions aimed at AI", { url: it.link, signal: orders[0] });
+      continue;
+    }
+    if (it.cohort) {
+      const r = await readCohort(admin, it, title, text, cite);
+      if (r === "ai_down") { aiDown = true; break; }
+      if (r) cohorts++; else none++;
       continue;
     }
     let raw: unknown;
@@ -366,7 +375,35 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
       detail: fromSme ? `article unreachable (${why || "no text"}): read from the funding-news list entry`.slice(0, 200)
         : cite !== it.link ? `article unreachable (${why || "no text"}): read from the Internet Archive copy` .slice(0, 200) : null });
   }
-  return { articles: items.length, deals, funds, people, none, unreadable, from_feed: fromFeed, from_sme_entry: fromSmeEntry, from_archive: fromArchive, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
+  return { articles: items.length, deals, funds, cohorts, people, none, unreadable, from_feed: fromFeed, from_sme_entry: fromSmeEntry, from_archive: fromArchive, ai_down: aiDown, seconds: Math.round((Date.now() - started) / 1000) };
+}
+
+/** A programme article: the startups it names, kept apart from rounds. null = nothing kept. */
+async function readCohort(admin: SupabaseClient, it: Item, title: string, text: string, cite: string): Promise<number | null | "ai_down"> {
+  let raw: unknown;
+  try {
+    const p = cohortPrompt(title, text);
+    const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
+      { maxTokens: 2500, temperature: 0, json: true, timeoutMs: 40_000, maxWaitS: 8 });
+    raw = parseJson(out.text);
+  } catch (e) {
+    await logError("deal-radar", "AI unavailable", String(e));
+    return "ai_down";
+  }
+  const c = cleanCohort(raw, `${title}\n${text}`, it.date && /^\d{4}-\d{2}-\d{2}$/.test(it.date) ? it.date : null);
+  if (!c) {
+    await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: "programme headline: no startups named" });
+    return null;
+  }
+  const { data, error } = await admin.rpc("cohort_ingest", { _url: cite, _source: it.source, _p: c });
+  if (error) {
+    await logError("deal-radar", "cohort ingest failed", { url: it.link, error: error.message });
+    return null;   // not marked seen: tried again next run
+  }
+  const n = Number((data as { companies?: number } | null)?.companies ?? 0);
+  await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "cohort", tried_at: new Date().toISOString(),
+    detail: `${c.programme}: ${n} startups`.slice(0, 200) });
+  return n;
 }
 
 // ── SME Support Centre funding-news list ─────────────────────────────────────
@@ -515,7 +552,7 @@ async function historyItems(admin: SupabaseClient, limit: number): Promise<{ ite
   const { data: next, error: e2 } = await admin.rpc("history_next", { _limit: allowed });
   if (e2) throw new Error(`history next: ${e2.message}`);
   const items = ((next ?? []) as { url: string; domain: string; year: number; title: string | null; published_on: string | null }[])
-    .map((r) => ({ title: r.title ?? "", link: r.url, date: r.published_on, source: r.domain, year: r.year }));
+    .map((r) => ({ title: r.title ?? "", link: r.url, date: r.published_on, source: r.domain, year: r.year, cohort: !!r.title && isCohortHeadline(r.title, true) }));
   return { items, listed };
 }
 
@@ -613,13 +650,14 @@ async function typesRun(admin: SupabaseClient, limit: number) {
 }
 
 // ── Company profiles: the newest article and the homepage, facts kept with their words ──
+const regionName = (cc: string) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(cc.toUpperCase()) ?? cc; } catch { return cc; } };
 async function companiesRun(admin: SupabaseClient, limit: number) {
   const { data, error } = await admin.rpc("company_enrich_next", { _n: limit });
   if (error) throw new Error(`companies list: ${error.message}`);
   const rows = (data ?? []) as EnrichRow[];
   if (!rows.length) return { read: 0, left: 0 };
   const answers: CompanyAnswer[] = [], asked: string[] = [];
-  let sites = 0, noText = 0, aiDown = false;
+  let sites = 0, guessed = 0, noText = 0, aiDown = false;
   for (const row of rows) {
     if (deadline - Date.now() < 25_000) break;   // the rest are read next run
     asked.push(row.id);
@@ -634,9 +672,19 @@ async function companiesRun(admin: SupabaseClient, limit: number) {
       website ??= pickWebsite(row.name, html!, url);
       break;
     }
+    // No link in the article: try the likely domains, kept only when the homepage is clearly the company.
+    let guessedHtml: string | null = null;
+    if (!website && sources.length) {
+      const place = row.hq_country ? [regionName(row.hq_country)] : [];
+      for (const home of guessDomains(row.name, row.hq_country)) {
+        if (deadline - Date.now() < 40_000) break;
+        const { text: html } = await get(home, "text/html", 8_000);
+        if (html && homeIsCompany(row.name, html, place)) { website = home; guessedHtml = html; guessed++; break; }
+      }
+    }
     if (website && deadline - Date.now() > 30_000) {
       const home = website.startsWith("http") ? website : `https://${website}`;
-      const { text: html } = await get(home, "text/html", 15_000);
+      const { text: html } = guessedHtml ? { text: guessedHtml } : await get(home, "text/html", 15_000);
       const meta = html?.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? "";
       const text = html ? `${meta} ${htmlText(html)}`.trim() : "";
       if (text.length >= 120 && !injectionSignals(text).length) { sources.push({ label: "website", url: home, text }); sites++; }
@@ -657,7 +705,7 @@ async function companiesRun(admin: SupabaseClient, limit: number) {
   if (!asked.length) return { read: 0, ai_down: aiDown };
   const { data: applied, error: e2 } = await admin.rpc("company_enrich_apply", { _rows: answers, _ids: asked });
   if (e2) throw new Error(`companies apply: ${e2.message}`);
-  return { asked: asked.length, answered: answers.length, sites_read: sites, no_text: noText, ai_down: aiDown, ...(applied as Record<string, unknown>) };
+  return { asked: asked.length, answered: answers.length, sites_read: sites, sites_guessed: guessed, no_text: noText, ai_down: aiDown, ...(applied as Record<string, unknown>) };
 }
 
 // ── Articles queued by a person or by a recall-test miss ─────────────────────

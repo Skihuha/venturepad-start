@@ -60,9 +60,9 @@ export function fitChips(fit: Fit): { text: string; flag: boolean }[] {
 }
 
 /** Which extra sections Home shows, in order, for each kind of investor. */
-export function kindSections(kind: ThesisKind | undefined): ("early" | "rounds" | "raised" | "dfi" | "funds" | "strategic")[] {
+export function kindSections(kind: ThesisKind | undefined): ("early" | "picks" | "rounds" | "raised" | "dfi" | "funds" | "strategic")[] {
   switch (kind) {
-    case "angel": case "accelerator": return ["early", "rounds", "strategic", "raised"];
+    case "angel": case "accelerator": return ["early", "picks", "rounds", "strategic", "raised"];
     case "dfi": case "impact_fund": return ["rounds", "dfi", "funds", "strategic", "raised"];
     case "family_office": return ["rounds", "funds", "strategic", "raised"];
     case "cvc": return ["strategic", "rounds", "raised"];
