@@ -7,8 +7,8 @@ import type { ToolSlug } from "@/lib/tools";
 const keys = (s: { keys: string[] }[]) => s.map((x) => x.keys[0]);
 
 describe("Show me around", () => {
-  it("founders without a goal: Home, the tools, funding, the Vault, then Gee chat", () => {
-    expect(keys(tourStops({ role: "founder", phone: false }))).toEqual(["nav-dashboard", "nav-agents", "nav-opportunities", "nav-vault", "venture-chat"]);
+  it("founders without a goal: Home, the tools, then Gee chat (3 stops)", () => {
+    expect(keys(tourStops({ role: "founder", phone: false }))).toEqual(["nav-dashboard", "nav-agents", "venture-chat"]);
   });
   it("a grant founder sees Funding before the tools, with their plan named", () => {
     const s = tourStops({ role: "founder", phone: false, goal: { goal: "grant", win_30d: "shortlist_calls" } });
@@ -26,14 +26,14 @@ describe("Show me around", () => {
   });
   it("advisors and investors get their own menus and a welcome", () => {
     const a = tourStops({ role: "advisor", phone: false });
-    expect(keys(a)).toEqual(["nav-my-panel", "nav-insights", "nav-market-intel", "venture-chat"]);
+    expect(keys(a)).toEqual(["nav-my-panel", "nav-insights", "venture-chat"]);
     expect(a[0].text.startsWith("Welcome.")).toBe(true);
-    expect(keys(tourStops({ role: "investor", phone: false }))).toEqual(["nav-investor-home", "nav-market-deals", "nav-market-trends", "nav-market-coinvestors", "venture-chat"]);
+    expect(keys(tourStops({ role: "investor", phone: false }))).toEqual(["nav-investor-home", "nav-market-deals", "venture-chat"]);
   });
-  it("never more than five stops, every stop has a line and right-click notes", () => {
+  it("never more than three stops, every stop has a line and right-click notes", () => {
     for (const role of ["founder", "advisor", "investor"]) for (const phone of [true, false]) {
       const s = tourStops({ role, phone, goal: role === "founder" ? { goal: "raise_first", win_30d: "first_meetings" } : null });
-      expect(s.length).toBeLessThanOrEqual(5);
+      expect(s.length).toBeLessThanOrEqual(3);
       for (const st of s) { expect(st.text.length).toBeGreaterThan(10); expect(GEE_ANCHORS[st.keys[0]], st.keys[0]).toBeTruthy(); }
     }
   });

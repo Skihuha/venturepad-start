@@ -45,7 +45,7 @@ type Via = "right_click" | "key" | "tap" | "walk";
 interface Shown extends PointedAt {
   via: Via; from: { x: number; y: number } | null;
   /** Walk mode: Gee's line, an optional title, and where this stop is in the walk. */
-  walkText?: string; walkTitle?: string; step?: { i: number; n: number };
+  walkText?: string; walkTitle?: string; step?: { i: number; n: number; prev: number | null };
 }
 interface Walk extends WalkRequest { i: number; reported: boolean }
 
@@ -172,8 +172,9 @@ export function GeePointer() {
       const present = walk.stops.map((s, idx) => ({ idx, ok: idx === walk.i || !!findStop(s) })).filter((x) => x.ok);
       if (!walk.reported) { walk.onResult?.(true); setWalk((w) => (w ? { ...w, reported: true } : w)); }
       show({ key: found.key, el: found.el }, "walk", geeAtRef.current);
+      const at = present.findIndex((x) => x.idx === walk.i);
       setShown((sh) => sh && ({ ...sh, walkText: stop.text, walkTitle: stop.title,
-        step: { i: present.findIndex((x) => x.idx === walk.i) + 1, n: present.length } }));
+        step: { i: at + 1, n: present.length, prev: at > 0 ? present[at - 1].idx : null } }));
     }, 100);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,6 +223,7 @@ export function GeePointer() {
   const body = walking ? shown?.walkText : note?.what;
   const last = !!shown?.step && shown.step.i >= shown.step.n;
   const nextStop = () => { if (last) close(); else setWalk((w) => (w ? { ...w, i: w.i + 1 } : w)); };
+  const prevStop = () => { const p = shown?.step?.prev; if (p != null) setWalk((w) => (w ? { ...w, i: p } : w)); };
   // Phones: the card sits at the bottom, or at the top when the part is in the lower half.
   const phoneTop = isMobile && !!rect && rect.top > window.innerHeight / 2;
   const goalLine = note && goal ? note.goal?.[goal.goal] : undefined;
@@ -281,6 +283,12 @@ export function GeePointer() {
           {goalLine && <p className="mt-2 text-sm rounded-md bg-accent/10 border border-accent/30 px-2.5 py-1.5"><span className="font-semibold">{C.forYourGoal}</span> {goalLine}</p>}
           {walking ? (
             <div className="mt-3 flex items-center gap-2">
+              {shown.step?.prev != null && (
+                <button type="button" onClick={prevStop} data-testid="gee-walk-back"
+                  className="inline-flex items-center min-h-[40px] px-3 rounded-full border border-border text-sm font-semibold hover:border-accent/60">
+                  {W.back}
+                </button>
+              )}
               <button type="button" onClick={nextStop} autoFocus data-testid="gee-walk-next"
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold">
                 {last ? W.done : W.next} {!last && <ArrowRight className="h-4 w-4" />}

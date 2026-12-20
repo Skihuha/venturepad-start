@@ -32,8 +32,10 @@ export async function playBack(step: "goal" | "win", text: string, goalLabel?: s
 
 export class VoiceError extends Error {}
 
-export async function transcribeAnswer(audio: Blob): Promise<string> {
+/** purpose "chat": hold to talk in Ask Gee and Gee chat (its own limits on the server). */
+export async function transcribeAnswer(audio: Blob, purpose: "onboard" | "chat" = "onboard"): Promise<string> {
   const fd = new FormData();
+  if (purpose === "chat") fd.append("purpose", "chat");
   const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
   fd.append("file", audio, `answer.${ext}`);
   const { data, error } = await supabase.functions.invoke("gee-onboard", { headers: functionRegionHeaders(), body: fd });

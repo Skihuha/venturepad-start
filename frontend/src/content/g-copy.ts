@@ -357,9 +357,10 @@ export const G_COLOUR = {
 
 export const G_WALK = {
   next: "Next",
+  back: "Back",
   done: "Got it",
   skip: "Skip",
-  count: (i: number, n: number) => `${i} of ${n}`,
+  count: (i: number, n: number) => `${i}/${n}`,
   yourPlan: (tools: string) => `Your plan uses ${tools}.`,
   /** One line per menu item, by its data-tour name. */
   stops: {
@@ -388,6 +389,18 @@ export const G_WALK = {
   welcomeInvestor: "Welcome. Here's where to see founders getting ready to raise and where deals are happening.",
   /** The Gee follower (desktop). */
   followLabel: "Gee follows my cursor",
+  /** "Need a hand?" at the top of Ask Gee */
+  handTitle: "Need a hand?",
+  handNext: (step: string) => `Go to my next step: ${step}`,
+  handTour: "Show me around (3 stops)",
+  handAsk: "Ask Gee a question",
+  /** Hold to talk (phones) */
+  holdLabel: "Hold to talk to Gee",
+  holdHint: "Hold the microphone, speak, let go.",
+  holding: "Listening… let go when you're done.",
+  holdWriting: "Writing that down…",
+  holdBlocked: "The microphone is blocked. Allow it in your browser, or type instead.",
+  holdNothing: "I didn't catch that. Hold a little longer and try again.",
   followHelp: "Gee stays quiet. Right-click anything to ask about it.",
 };
 
