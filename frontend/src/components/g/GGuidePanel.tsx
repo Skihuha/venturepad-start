@@ -3,8 +3,14 @@
 // Radix Dialog underneath: focus moves in, Esc closes, focus returns to the
 // button, and the page behind keeps its state (nothing is unmounted).
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { ArrowRight, Target } from "@/components/icons";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, MessageCircle, Target } from "@/components/icons";
+import { useAuthStore } from "@/stores/auth-store";
+import { loadFounderPath } from "@/lib/founder-path";
+import { startTourFromAnywhere } from "@/lib/gee-walk";
+import { askGee } from "./GeePointer";
+import { HoldToTalk, canHoldToTalk } from "./HoldToTalk";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -48,6 +54,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
           </div>
           <SheetDescription className="text-sm text-foreground">{g.intro}</SheetDescription>
         </SheetHeader>
+        {open !== false && <NeedAHand close={() => onOpenChange?.(false)} />}
         <ul className="space-y-2.5">
           {g.tips.map((t) => (
             <li key={t} className="flex gap-2.5 text-sm leading-relaxed">
@@ -94,6 +101,40 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
         <p className="text-xs text-muted-foreground mt-auto">{G_PERSONA.tagline} Your decisions stay yours.</p>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** "Need a hand?": the three ways out of being stuck, at the top of Ask Gee. */
+function NeedAHand({ close }: { close: () => void }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const user = useAuthStore((s) => s.user);
+  const founder = user?.role === "founder";
+  const { data: path } = useQuery({ queryKey: ["founder-path"], queryFn: loadFounderPath, staleTime: 60_000, enabled: founder });
+  const next = founder ? path?.next ?? null : null;
+  const goNext = next && !pathname.startsWith(next.href.split("?")[0]) ? next : null;
+  const talk = canHoldToTalk();
+  const row = "w-full flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 min-h-[44px] text-sm font-semibold text-left hover:border-accent/60 hover:bg-accent/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  if (!user) return null;
+  return (
+    <div className="rounded-xl border border-accent/40 bg-accent/5 p-3 space-y-2" data-testid="need-a-hand">
+      <p className="text-sm font-black">{G_WALK.handTitle}</p>
+      {goNext && (
+        <button type="button" className={row} data-testid="hand-next" onClick={() => { close(); navigate(goNext.href); }}>
+          <span className="min-w-0">{G_WALK.handNext(goNext.label)}</span> <ArrowRight className="h-4 w-4 text-accent shrink-0" />
+        </button>
+      )}
+      <button type="button" className={row} data-testid="hand-tour" onClick={() => { close(); setTimeout(startTourFromAnywhere, 300); }}>
+        {G_WALK.handTour} <ArrowRight className="h-4 w-4 text-accent shrink-0" />
+      </button>
+      <div className="flex items-center gap-2">
+        <button type="button" className={row} data-testid="hand-ask" onClick={() => { close(); setTimeout(() => askGee(""), 250); }}>
+          <span className="inline-flex items-center gap-2"><MessageCircle className="h-4 w-4 text-accent" /> {G_WALK.handAsk}</span>
+        </button>
+        {talk && <HoldToTalk where="ask" showNote={false} onText={(t) => { close(); setTimeout(() => askGee(t), 250); }} />}
+      </div>
+      {talk && <p className="text-xs text-muted-foreground">{G_WALK.holdHint}</p>}
+    </div>
   );
 }
 

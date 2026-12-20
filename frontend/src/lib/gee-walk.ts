@@ -1,8 +1,9 @@
 // ── Gee walks you round: which stops, in which order ─────────────────────────
 // Pure. components/g/GeePointer.tsx shows the stops; stops whose element isn't
 // on screen (a feature switched off, a phone without that menu) are skipped.
-//   • "Show me around" (tourStops): the menus for the person's role. For a
-//     founder with a goal, the menus that hold their plan's tools come first.
+//   • "Show me around" (tourStops): 3 stops at most (1/3, Back, Next, Skip):
+//     Home, the menu that matters most for the person (for a founder with a
+//     goal, the menu holding their plan's first tool), and Gee chat.
 //   • First visit to a tool (firstVisitStop): the control that starts the
 //     tool, with the tool's opening line.
 import { G_TOOL_INTRO, G_WALK } from "@/content/g-copy";
@@ -34,13 +35,13 @@ export function tourStops(o: { role: string | undefined; phone: boolean; goal?: 
   if (o.role === "advisor") {
     const s = o.phone ? [stop("m-tab-home"), stop("m-tab-more")] : [stop("nav-my-panel"), stop("nav-insights"), stop("nav-market-intel")];
     s[0] = { ...s[0], text: `${G_WALK.welcomeAdvisor} ${s[0].text}` };
-    return [...s, chat];
+    return [s[0], s[1], chat];
   }
   if (o.role === "investor") {
     const s = o.phone ? [{ keys: ["m-tab-home"], text: say("nav-investor-home") }, stop("m-tab-trends"), { keys: ["m-tab-more"], text: say("m-tab-more-investor") }]
       : [stop("nav-investor-home"), stop("nav-market-deals"), stop("nav-market-trends"), stop("nav-market-coinvestors")];
     s[0] = { ...s[0], text: `${G_WALK.welcomeInvestor} ${s[0].text}` };
-    return [...s, chat];
+    return [s[0], s[1], chat];
   }
 
   // Founders: Home, then the menus that hold the plan's tools, then the rest.
@@ -54,11 +55,9 @@ export function tourStops(o: { role: string | undefined; phone: boolean; goal?: 
   const order: string[] = [];
   for (const m of [...toolsAt.keys(), ...base]) if (!order.includes(m)) order.push(m);
   const home = stop(o.phone ? "m-tab-home" : "nav-dashboard");
-  const menus = order.slice(0, 3).map((m) => {
-    const tools = toolsAt.get(m);
-    return stop(m, tools ? G_WALK.yourPlan(tools.join(" and ")) : "");
-  });
-  return [home, ...menus, chat];
+  const m = order[0];
+  const tools = toolsAt.get(m);
+  return [home, stop(m, tools ? G_WALK.yourPlan(tools.join(" and ")) : ""), chat];
 }
 
 /** The control a tool starts from; several names when the page has more than one state. */
@@ -71,6 +70,10 @@ const START_AT: Partial<Record<ToolSlug, string[]>> = {
   funding: ["opps-saved"],
   crm: ["crm-empty", "crm-import"],
 };
+
+/** Asks AppLayout (which knows the role and goal) to start "Show me around". */
+export const GEE_TOUR_EVENT = "vp:gee-tour";
+export function startTourFromAnywhere() { window.dispatchEvent(new Event(GEE_TOUR_EVENT)); }
 
 export function firstVisitStop(slug: ToolSlug): WalkStop | null {
   const keys = START_AT[slug];

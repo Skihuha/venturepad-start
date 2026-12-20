@@ -22,6 +22,7 @@ import { HUMAN_LINK } from "@/lib/contact";
 import { useQuery } from "@tanstack/react-query";
 import { loadFounderPath } from "@/lib/founder-path";
 import { GAvatar } from "@/components/g/GAvatar";
+import { HoldToTalk, canHoldToTalk } from "@/components/g/HoldToTalk";
 
 // ── SECTION: Constants ───────────────────────────────────────────────────────
 const WA_LINK: string | null = HUMAN_LINK;
@@ -74,6 +75,8 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [voiceLine, setVoiceLine] = useState("");
+  const canTalk = useRef(canHoldToTalk()).current;
   const [loading, setLoading] = useState(false);
   const [pulsing, setPulsing] = useState(false);
   // Phones: tuck the button away while the founder types in a page field or scrolls down,
@@ -378,6 +381,10 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     aria-label="Message Gee"
                     className="flex-1 bg-transparent border-none px-4 py-3 text-[16px] sm:text-[13px] outline-none text-foreground placeholder:text-muted-foreground/50"
                   />
+                  {member && canTalk && (
+                    <HoldToTalk where="chat" showNote={false} onStatus={setVoiceLine} className="mr-0.5"
+                      onText={(t) => { setInput((prev) => (prev ? `${prev} ${t}` : t).slice(0, 2000)); inputRef.current?.focus(); }} />
+                  )}
                   <button
                     onClick={() => sendMessage()}
                     disabled={loading || !input.trim()}
@@ -388,6 +395,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   </button>
                 </div>
               )}
+              {voiceLine && <p className="px-0.5 text-xs text-muted-foreground" aria-live="polite" data-testid="chat-voice-line">{voiceLine}</p>}
               <div className="flex items-center justify-between px-0.5">
                 <p className="text-xs text-muted-foreground/60">{member ? "Private to your account" : "Guest mode · nothing is saved"}</p>
                 {WA_LINK && (

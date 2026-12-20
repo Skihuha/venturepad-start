@@ -48,10 +48,13 @@ serveWithCors(async (req) => {
 
   // ── Spoken answer → text
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
-    if (!(await allow(admin, { key: `gee-onboard-voice:${user.id}`, limit: 10, windowS: 3600 }, daily("gee-onboard-voice", user.id, 30)))) {
-      return json({ error: "That's a lot of recordings for now. Type your answer instead." }, 429);
-    }
     const form = await req.formData().catch(() => null);
+    // "chat": hold to talk in Ask Gee and Gee chat on phones; its own, larger allowance
+    const chat = form?.get("purpose") === "chat";
+    const lim = chat ? { key: `gee-chat-voice:${user.id}`, hour: 20, day: 60, name: "gee-chat-voice" } : { key: `gee-onboard-voice:${user.id}`, hour: 10, day: 30, name: "gee-onboard-voice" };
+    if (!(await allow(admin, { key: lim.key, limit: lim.hour, windowS: 3600 }, daily(lim.name, user.id, lim.day)))) {
+      return json({ error: chat ? "That's a lot of talking for now. Type instead, or try again later." : "That's a lot of recordings for now. Type your answer instead." }, 429);
+    }
     const file = form?.get("file");
     if (!(file instanceof File)) return json({ error: "No audio received" }, 400);
     const r = await speechToText(file, { maxBytes: 2 * 1024 * 1024, tooLong: "That recording is too long. Keep it under a minute." });

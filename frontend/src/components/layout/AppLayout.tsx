@@ -29,7 +29,7 @@ import { VentureChat } from "@/components/layout/VentureChat";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { GeeFollower } from "@/components/g/GeeFollower";
 import { walkWithGee } from "@/components/g/GeePointer";
-import { tourStops } from "@/lib/gee-walk";
+import { GEE_TOUR_EVENT, tourStops } from "@/lib/gee-walk";
 import { NetworkBackground } from "@/components/graph/NetworkBackground";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
@@ -432,6 +432,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, [user, accountSettings, goalFetched, founderGoal, userGoalFetched, userGoal, invFetched]);
 
   const handleRestartTour = () => startTour();
+  // "Show me around" from Ask Gee's "Need a hand?" (it doesn't know the role or goal)
+  useEffect(() => {
+    const on = () => startTour();
+    window.addEventListener(GEE_TOUR_EVENT, on);
+    return () => window.removeEventListener(GEE_TOUR_EVENT, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.role, founderGoal]);
 
   const handleLogout = async () => {
     // React Query's cache is keyed like ["accountSettings"], not scoped per-user --
