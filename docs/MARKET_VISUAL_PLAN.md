@@ -33,9 +33,20 @@ Totals appear only as context, with the coverage line next to them.
 ## 2. Principles: how it stays clear and doesn't overwhelm
 
 1. **One question per tab.** The tab's name is the question.
-2. **One hero chart per tab, with one sentence above it** that says what the chart shows, written
-   from the data (for example: "Seed rounds in Kenyan fintech were led by N funds this year; M led
-   more than one", with the real numbers filled in). Two or three supporting charts below it. Nothing else.
+2. **Each tab is a dashboard, in the same order every time:**
+   1. **Tiles.** Four numbers that answer the tab's question, each showing the change since the
+      period before.
+   2. **What changed.** Three sentences picked from the charts below by the size of the change,
+      for example "Debt's share of rounds went from 18% to 31% this quarter". Each opens the
+      chart it came from.
+   3. **The main chart**, with one sentence above it saying what it shows, written from the
+      numbers.
+   4. **Breakdowns.** Six to nine smaller charts. Each splits the main chart's measure one way: by
+      stage, instrument, size, country, sector, investor type, or local vs foreign.
+   5. **Lists.** Ranked names, at most 10, with "See all" opening Deals.
+
+   The breakdowns are what make it interesting. The main chart says *how much*; the breakdowns say
+   *what it's made of*.
 3. **One filter bar for all tabs** (region/country, sector, stage, period, exits on/off). It sits
    above the tabs and keeps its values as you move between them. The filters people already use
    in Deals become the filters for every chart.
@@ -60,7 +71,10 @@ Totals appear only as context, with the coverage line next to them.
    - Long lists become ranked bars of at most 10, with "See all" opening Deals.
    - No chart scrolls sideways.
    - Tooltips work by tap.
-10. **Over years: shares, not totals.** A chart over years shows the mix (share of rounds by stage,
+10. **Tap to focus the whole tab.** Tapping a part of any breakdown (Seed, Kenya, venture debt)
+    redraws every chart on the tab for that part, with a chip at the top ("Seed ×") to undo it.
+    Tapping it again, or "See rounds", opens Deals.
+11. **Over years: shares, not totals.** A chart over years shows the mix (share of rounds by stage,
     sector or country), which stays true while our coverage grows. Totals by year appear only next
     to the trackers' counts and our coverage line ("we have about 1 in 2 of the rounds Disrupt
     Africa counts").
@@ -74,14 +88,154 @@ founder/advisor/investor switch, and the investor view is four cards. This plan 
 investor side with six tabs. Founders and advisors keep their own Signals view: their questions
 are different, and the founder's "Your market" view works.
 
-| # | Tab | The question | Hero chart | Supporting | Taps open |
-|---|---|---|---|---|---|
-| 1 | **Pulse** | What's moving now? | Rounds per month over 24 months: a line that draws in, ending in a "today" dot, with a 3-month average line and the coverage band shaded behind | Sectors heating up and cooling down (dumbbell: last 6 months vs the 6 before); countries ranked (bars, top 8) | the month's or sector's rounds |
-| 2 | **Leads** | Who sets the terms in my space? | Lead leaderboard for the filters: horizontal bars of rounds led in 12 months, split by stage, with a sparkline of each lead's pace | New leads this year (first lead in the space); gone quiet (led before, nothing in 12 months); lead mix by investor type (once types are filled) | that investor's led rounds |
-| 3 | **Co-investors** | Who would I be in a round with? | Network around a chosen fund: its 15 most frequent co-investors, line thickness = shared rounds, colour = who led | "Lead → follower" pairs (who joins when X leads); syndicates (groups of 3+ that keep appearing together) | the shared rounds, with roles |
-| 4 | **Rounds** | What does a round look like? | Round size by stage: for each stage a strip of rounds (one dot per round), median and middle half marked, n shown | Time between rounds (Seed → A, A → B, median months); instruments (equity, SAFE, debt, grant) once filled | rounds at that size and stage |
-| 5 | **Outcomes** | What happened after the cheque? | Seed graduation: of companies that raised a seed in year X, how many raised a Series A within 24 months (bars per cohort, n) | Funds whose seed companies raised again most often (min. 5 companies); exits and acquirers (list, growing) | the companies in that cohort |
-| 6 | **Reports** | What changed this month? | The published monthly/quarterly report as a page | Trackers' numbers compared with ours | — |
+Every tab follows the same layout:
+- **Computers:** tiles in one row, then "What changed", then the main chart across the full width,
+  then the breakdowns three to a row, then the lists.
+- **Phones:** everything stacked. The first four breakdowns show, then "Show 5 more signals".
+
+In the tables below, **Ready** means our data is good enough today. **After the fill** means it
+waits for the stage, instrument or investor-type pass in section 5. Until then that chart doesn't
+show.
+
+### Tab 1 · Pulse: what's moving now?
+
+**Tiles:**
+- rounds in the last 90 days;
+- dollars disclosed in them;
+- median round;
+- companies raising for the first time.
+
+Each tile shows the change against the 90 days before.
+
+**Main chart:** rounds per month over 24 months. The line draws in and ends in a "today" dot,
+with a 3-month average and the coverage band behind it. A switch changes it to dollars per month.
+Rounds and dollars are never shown on two axes at once.
+
+| Breakdown | Chart | Data |
+|---|---|---|
+| By stage | share of rounds per quarter, stacked to 100% (Pre-Seed → Growth, plus "Not stated") | After the fill |
+| By instrument | share of rounds per quarter: equity, SAFE / note, venture debt, grant | After the fill |
+| By size | share of rounds per quarter: under $1M, $1–5M, $5–20M, over $20M | Ready (about 230 rounds with an amount in the last 12 months) |
+| By country | top 8 countries ranked by rounds, each with its own 24-month sparkline | Ready |
+| By sector | heating up and cooling down: last 6 months against the 6 before, one dumbbell per sector | Ready |
+| Debt vs equity money | dollars per quarter, venture debt beside equity (side by side, one axis) | After the fill |
+| Local vs foreign lead | share of rounds led by an African-based fund, per quarter | Ready (`local_foreign` pattern) |
+| First-time raisers | share of rounds that are the company's first on record, per quarter | Ready |
+| Exits | exits per quarter, as markers on their own row under the main chart | Ready, few (4) |
+
+**Lists:** the week's new rounds, live, with "new" on ones since your last visit; the month's
+largest rounds.
+
+### Tab 2 · Leads: who sets the terms in my space?
+
+**Tiles:**
+- funds that led a round in 12 months;
+- share of rounds with a named lead;
+- the top 5 leads' share of all leads (how concentrated it is);
+- leads new this year.
+
+**Main chart:** lead ranking for the filters. Horizontal bars of rounds led in 12 months, each
+bar split by stage, each fund with a small line of its pace.
+
+| Breakdown | Chart | Data |
+|---|---|---|
+| Top leads per stage | four small ranked lists side by side: Pre-Seed, Seed, Series A, Series B+ (top 5 each) | After the fill |
+| By investor type | who leads: VC, DFI, accelerator, angel network, bank, corporate (share of rounds) | After the fill (types) |
+| African vs foreign leads | share of rounds per quarter | Ready |
+| How concentrated | the top 5 leads' share of all leads, per year | Ready |
+| Round size each fund leads | one row per top fund: dots for its led rounds, median marked | Ready |
+| Funds × countries | grid: top 10 funds by top 8 countries, shade = rounds led | Ready |
+| Funds × sectors | the same grid by sector | Ready |
+| New leads | funds whose first lead in this space was this year, by quarter | Ready |
+| Gone quiet | led before, nothing in 12 months: when they last led | Ready |
+
+**Lists:** the most active leads this quarter; new leads; gone quiet.
+
+### Tab 3 · Co-investors: who would I be in a round with?
+
+**Fund picker.** It starts on the investor's own fund when they have claimed it; anyone can search
+for a fund.
+
+**Tiles:**
+- funds it has invested alongside;
+- shared rounds;
+- its most frequent partner;
+- the share of its rounds with a repeat partner.
+
+**Main chart:** a network around the fund. Its 15 most frequent co-investors, line thickness for
+shared rounds, colour for who led. It moves into place on load; tap a line to see the rounds.
+
+| Breakdown | Chart | Data |
+|---|---|---|
+| Partners by stage | who it invests with at Seed, Series A and Series B+ (three short ranked lists) | After the fill |
+| Who follows its leads | when this fund leads, who joins, ranked | Ready (576 lead roles) |
+| Whose leads it follows | when it joins, who led, ranked | Ready |
+| Lead → follower grid | the space's top 8 leads × top 8 followers, shade = times together | Ready |
+| Round size of the syndicate | investors per round, by stage (count bars) | Ready |
+| African vs foreign partners | share of its partners, per year | Ready |
+| Repeat syndicates | groups of 3+ funds that keep appearing together, with how often | Ready (`syndicates` pattern) |
+| New partners this year | funds it hadn't invested alongside before | Ready |
+
+**Lists:** shared rounds with the selected partner, with each fund's role.
+
+### Tab 4 · Rounds: what does a round cost?
+
+**Tiles:**
+- median Seed;
+- median Series A;
+- Seed → Series A step-up;
+- median months from Seed to Series A.
+
+**Main chart:** round size by stage. One dot per round, the median and middle half marked, n
+under each stage, on a log scale for dollars (marked clearly).
+
+| Breakdown | Chart | Data |
+|---|---|---|
+| Size by country | the same chart for the top 6 countries, one small chart each | After the fill |
+| Size by sector | median by sector at Seed and at Series A | After the fill |
+| Size over time | median Seed and median Series A per year since 2022, one line each | After the fill |
+| Equity vs debt sizes | the same stage, equity rounds beside debt rounds | After the fill |
+| Investors per round | count by stage | Ready |
+| Months between rounds | spread of Seed → A and A → B gaps | Ready (`time_between` pattern) |
+| Written in local currency | share of rounds announced in KES, NGN, ZAR, EGP… against USD | Ready |
+| Size bands per stage | how many rounds are under $1M, $1–5M, and so on at each stage | After the fill |
+
+**Lists:** the largest rounds at each stage this year.
+
+### Tab 5 · Outcomes: what happened after the cheque?
+
+**Tiles:**
+- share of seed companies that raised a Series A within 24 months;
+- median months to do it;
+- exits on record;
+- the share of seed backers who came back in the next round.
+
+**Main chart:** seed graduation. For each seed year from 2022, the share of companies that raised
+again within 24 months, with n per year.
+
+| Breakdown | Chart | Data |
+|---|---|---|
+| By country | graduation rate for the top 6 countries (n shown; hidden under 10) | Ready, small n |
+| By sector | the same by sector | Ready, small n |
+| By seed size | did bigger seeds graduate more? (size bands) | Ready |
+| By who led the seed | African vs foreign seed lead | Ready |
+| Funds whose companies raise again | per fund, at least 5 seed companies | Ready (`graduation` pattern) |
+| Who leads the next round | after this fund's seed, who led the Series A | Ready (`lead_follower` pattern) |
+| Time to next round | spread of months | Ready |
+| Exits | by sector and by type (acquisition, listing), with acquirers listed | Waits for ≥ 20 exits |
+
+**Lists:** recent exits; the companies in the cohort you tapped.
+
+### Tab 6 · Reports: what changed this month?
+
+**Main chart:** this month against last month and the same month last year, on rounds, dollars
+and median round.
+
+**Breakdowns:**
+- the month's top 5 countries, sectors and leads, each with its own small chart;
+- the trackers' numbers against ours, a pair of bars per tracker per year, with each definition.
+
+**List:** past monthly and quarterly reports.
 
 Deals (the explorer) stays first: it is where every tap lands.
 
@@ -137,7 +291,8 @@ A chart ships only when its data passes its bar. The background work below raise
    - Drill-through from any chart into Deals.
    - One chart frame component with: the title as a question, the one-sentence takeaway, n, "how
      we count", "Report an error", and the animation rules.
-3. **Pulse and Leads.** Their data is ready today.
+3. **Pulse and Leads, complete:** tiles, "What changed", the main chart, every breakdown marked
+   Ready, and the lists. Breakdowns that wait for the fill show up as their data passes its bar.
 4. **Co-investors.** We have the relationships. The network view reuses the graph page's layout,
    scoped to one fund.
 5. **Rounds**, once stage passes 80%. **Outcomes**, once graduation has n ≥ 10 per cohort.
