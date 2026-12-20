@@ -57,22 +57,23 @@ export function roughCircle(cx: number, cy: number, r: number, seed: number): st
 // custom stages count as "contacted": we know they moved past "lead", not more.
 const MEETING_STAGES = new Set(["first-call", "due-diligence", "term-sheet", "closed"]);
 
-export interface Funnel { listed: number; contacted: number; meetings: number }
+export interface Funnel { listed: number; contacted: number; meetings: number; termSheets: number }
 
 /** Pure: counts from tracker rows. null when the tracker is empty (draw no numbers). */
 export function funnelFrom(rows: { stage_id: string | null }[]): Funnel | null {
   if (!rows.length) return null;
-  let contacted = 0, meetings = 0;
+  let contacted = 0, meetings = 0, termSheets = 0;
   for (const r of rows) {
     const s = r.stage_id ?? "lead";
     if (s !== "lead") contacted++;
     if (MEETING_STAGES.has(s)) meetings++;
+    if (s === "term-sheet" || s === "closed") termSheets++;
   }
-  return { listed: rows.length, contacted, meetings };
+  return { listed: rows.length, contacted, meetings, termSheets };
 }
 
 /** Pure: band widths for the funnel drawing (the top band is always full width). */
-export function funnelWidths(f: Funnel | null, full: number, min: number): [number, number, number] {
+export function funnelWidths(f: Pick<Funnel, "listed" | "contacted" | "meetings"> | null, full: number, min: number): [number, number, number] {
   if (!f || f.listed === 0) return [full, full * 0.7, full * 0.45];
   const w = (n: number) => Math.max(min, Math.round((n / f.listed) * full));
   return [full, w(f.contacted), w(f.meetings)];

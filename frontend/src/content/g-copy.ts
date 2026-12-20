@@ -326,6 +326,36 @@ export const G_SKETCH_UI = {
   done: "Done",
 };
 
+// ── Gee draws the answer (components/g/GeeDrawing.tsx, lib/gee-draw.ts) ─────
+// Drawings from real data only; when the data isn't there, Gee says so.
+export const G_DRAW = {
+  funnelTitle: "Your investor funnel",
+  funnelBands: ["In your tracker", "Contacted", "Meetings", "Term sheets"] as const,
+  funnelEmpty: "Your tracker is empty, so there's nothing to draw yet. Add the investors you're talking to and I'll draw where each one stands.",
+  funnelOpen: "Open your tracker",
+  timelineTitle: "Your deadlines from today",
+  today: "Today",
+  days: (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`),
+  timelineEmpty: "No deadlines coming up. Save a funding call or check one with Gee and it lands here.",
+  timelineOpen: "Find funding calls",
+  dilutionTitle: "Your round, before and after",
+  before: "Before",
+  after: "After",
+  existing: "You and today's shareholders",
+  newInvestors: "New investors",
+  dilutionNote: "Simple maths: raise ÷ (pre-money + raise). An option pool, notes or SAFEs change it; the Deal Room works those in.",
+  dilutionAsk: "Tell me the raise and the pre-money valuation, like \"raise 500k at a 2M pre-money\", and I'll draw it.",
+  dilutionOpen: "Open the Deal Room",
+  investorTitle: (name: string) => `${name}: who it invests with`,
+  investorTogether: (n: number) => `${n} round${n === 1 ? "" : "s"} together`,
+  investorSizes: (n: number) => `Round sizes it joined (${n} with an amount)`,
+  investorNone: (name: string) => `${name} isn't in VenturePrep's records yet, so I can't draw it.`,
+  investorNoPartners: "No co-investors in our records yet.",
+  investorOpen: "See the full profile",
+  source: "From VenturePrep's published rounds",
+  loading: "Drawing it…",
+};
+
 // ── "Ask Gee about this" (components/g/GeePointer.tsx) ──────────────────────
 // What each part of the app is lives in content/gee-anchors.ts.
 export const G_POINT = {

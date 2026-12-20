@@ -24,7 +24,7 @@ describe("sketch: the tracker funnel uses only the founder's own rows", () => {
       { stage_id: "lead" }, { stage_id: "outreach" }, { stage_id: "my-custom" },
       { stage_id: "first-call" }, { stage_id: "term-sheet" }, { stage_id: null },
     ]);
-    expect(f).toEqual({ listed: 6, contacted: 4, meetings: 2 });
+    expect(f).toEqual({ listed: 6, contacted: 4, meetings: 2, termSheets: 1 });
   });
   it("band widths shrink with the numbers but never vanish", () => {
     expect(funnelWidths({ listed: 20, contacted: 5, meetings: 0 }, 200, 20)).toEqual([200, 50, 20]);
