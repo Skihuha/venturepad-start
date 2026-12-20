@@ -14,4 +14,5 @@ export * from "./handlers/tracking.ts";
 export * from "./handlers/facts.ts";
 export * from "./handlers/investors.ts";
 export * from "./handlers/capture.ts";
+export * from "./handlers/voice.ts";
 export * from "./handlers/team.ts";

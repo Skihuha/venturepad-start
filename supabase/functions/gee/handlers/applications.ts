@@ -139,7 +139,7 @@ export async function generateRun(ctx: Ctx) {
   const excerpts = rankPages(b.question, b.help, kb.pages);
   const topical = rt.facts.filter((f) => !["company_name", "country", "sector", "stage"].includes(f.key));
   const closeMemory = memory.some((m) => m.similarity >= 0.6 && !m.outdated);
-  if (!topical.length && !excerpts.length && !closeMemory && !chosen) {
+  if (!topical.length && !excerpts.length && !closeMemory && !chosen && !b.spoken) {
     return {
       status: "insufficient_information", question: b.question,
       message: "Your Vault doesn't have what this question asks for yet. Add it and Gee will write the answer from it.",
@@ -163,7 +163,7 @@ export async function generateRun(ctx: Ctx) {
   try {
     run = await runJson(AnswerSchema, answerMessages({
       question: b.question, help: b.help, limitText: lt, facts: factsForPrompt(rt.facts), snippets: snippetText, opportunity: oppText,
-      previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language],
+      previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language], spoken: b.spoken || undefined,
     }), PROMPT_VERSIONS.answer, { maxTokens: Math.min(3000, 300 + Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.4 });
   } catch (e) {
     await refund(ctx, "gee_answer", "ai_failed");
@@ -187,7 +187,7 @@ export async function generateRun(ctx: Ctx) {
   const usedIds = run.data.used_fact_ids.filter((id) => known.has(id));
   warnings.push(...checkAnswer({ answer, facts, usedFactIds: usedIds, conflicts: rt.conflicts, supportText: supportFor({ snippets: snippetText, amount: opp?.amount_text, deadline: opp?.deadline, question: b.question }) }));
   // sentences the files and facts don't back (generic filler) are shown, never hidden
-  const unbacked = unsupportedSentences(answer, [factsForPrompt(rt.facts), snippetText, oppText, b.question, b.help, reuse?.answer ?? ""].join("\n"));
+  const unbacked = unsupportedSentences(answer, [factsForPrompt(rt.facts), snippetText, oppText, b.question, b.help, reuse?.answer ?? "", b.spoken ?? ""].join("\n"));
   if (unbacked.length) {
     warnings.push({ type: "not_in_vault", message: `Gee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
   }

@@ -28,7 +28,9 @@ export function openapi(routes: RouteLike[]) {
       "x-access": rt.access,
       security: [{ bearer: [] }],
       parameters: [...params, ...headers, ...idem],
-      ...(rt.upload ? { requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: {
+      ...(rt.upload ? { requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: rt.path.startsWith("/v1/voice/") ? {
+        file: { type: "string", format: "binary", description: "Audio (webm/ogg/mp4); up to 3 MB" },
+        language: { type: "string", enum: ["en", "fr", "pt", "sw", "ar"], description: "Language spoken, if known" } } : {
         file: { type: "string", format: "binary", description: "PDF, PPTX, DOCX, XLSX, CSV, TXT or MD; up to 20 MB" },
         slot: { type: "string", enum: ["pitch_deck", "financial_model", "cap_table", "other"] },
         replace_id: { type: "string", format: "uuid", description: "Vault file this is a new version of" } } } } } } } : {}),

@@ -70,7 +70,8 @@ await vite({
   configFile: false, logLevel: "warn", root: join(root, "src/panel"), base: "./", publicDir: join(root, "public"),
   plugins: [react()], define, mode: test ? "test" : "production",
   build: { outDir: out, emptyOutDir: false, sourcemap: false, target: "chrome116", minify: !test, assetsInlineLimit: 0, modulePreload: false,
-    rollupOptions: { input: { index: join(root, "src/panel/index.html"), popup: join(root, "src/panel/popup.html") } } },
+    rollupOptions: { input: { index: join(root, "src/panel/index.html"), popup: join(root, "src/panel/popup.html"),
+      offscreen: join(root, "src/panel/offscreen.html"), mic: join(root, "src/panel/mic.html") } } },
 });
 
 // content script and service worker (single files, no imports)
@@ -103,7 +104,7 @@ const manifest = {
   action: { default_title: "Gee", default_popup: "popup.html", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
   side_panel: { default_path: "index.html" },
   background: { service_worker: "sw.js" },
-  permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity"],
+  permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity", "offscreen"],
   optional_host_permissions: ["https://*/*", "http://*/*"],
   host_permissions: [...FORM_SITES, ...(test ? ["http://127.0.0.1/*", "http://localhost/*"] : [])],
   content_scripts: [{ matches: FORM_SITES, js: ["content.js"], all_frames: true, run_at: "document_idle" }],

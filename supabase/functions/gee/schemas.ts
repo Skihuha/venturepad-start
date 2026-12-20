@@ -46,6 +46,8 @@ export const GenerateBody = z.object({
   language: z.enum(["auto", "en", "fr", "pt", "sw", "ar"]).default("auto"),
   // the page the form is on: links the answer to the funder Gee already checked there
   page_url: s(2000).optional(),
+  // what the founder said for this answer ("Say it" in the answer box), transcribed
+  spoken: s(3000).default(""),
 });
 export const FunderBody = z.object({ page_url: s(2000).min(8), top_url: s(2000).optional() });
 export const TeamInviteBody = z.object({ label: s(80).optional() });

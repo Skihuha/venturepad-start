@@ -34,7 +34,7 @@ export interface DetectedQuestion {
   can_write: boolean; memory_matches: Array<{ id: string; similarity: number; outdated: boolean }>;
 }
 export interface Detection { questions: DetectedQuestion[]; total: number; embedded_forms: string[] }
-export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string }
+export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string; spoken?: string }
 export interface Warning { type: string; message: string; detail?: string }
 export interface Generated {
   status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string; language?: "en" | "fr" | "pt" | "sw" | "ar";

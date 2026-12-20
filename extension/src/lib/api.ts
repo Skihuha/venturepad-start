@@ -96,6 +96,12 @@ export const api = {
   pageAnalyse: (page: T.Snapshot, signal?: AbortSignal) => request<T.PageAnalysis>("POST", "/page/analyse", { page }, { signal }),
   analyse: (page: T.Snapshot, force: boolean, signal?: AbortSignal) => request<T.Analysis>("POST", "/opportunities/analyse", { page, force }, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
   detect: (page: T.Snapshot, application_id?: string) => request<T.Detection>("POST", "/applications/detect", { page, application_id }, { timeoutMs: 20_000 }),
+  transcribe: (audio: Blob, language?: string) => {
+    const fd = new FormData();
+    fd.append("file", audio, "answer.webm");
+    if (language) fd.append("language", language);
+    return request<{ text: string }>("POST", "/voice/transcribe", fd, { timeoutMs: 60_000 });
+  },
   generate: (b: T.GenerateRequest, signal?: AbortSignal) => request<T.Generated | T.Insufficient>("POST", "/applications/generate-answer", b, { timeoutMs: AI, signal, idempotencyKey: crypto.randomUUID() }),
   suggest: (b: { question: string; help?: string; field: T.FieldLimits & { options?: string[] }; page_url?: string; top_url?: string }) => request<T.Suggestion>("POST", "/applications/suggest", b, { timeoutMs: 20_000 }),
   funder: (page_url: string, top_url?: string) => request<{ funder: import("../shared/messages").Funder | null }>("POST", "/page/funder", { page_url, top_url }),
