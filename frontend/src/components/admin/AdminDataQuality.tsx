@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink, Loader2 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { newsSources } from "@/lib/news-sources";
+import { supabase } from "@/lib/supabase";
 import { BARS, pulseApi } from "@/lib/market-pulse";
 import { CHECK_FIELDS, dataQuality, pct, TARGETS, yearCoverage, type ReviewRow, type SampleRound } from "@/lib/data-quality";
 
@@ -26,9 +27,11 @@ export function AdminDataQuality() {
       toast.success(action === "fx"
         ? `Exchange rates: ${r.saved ?? 0} saved, ${r.rounds_converted ?? 0} rounds given a dollar value.`
         : action === "types" ? `Typed ${r.typed ?? 0} of ${r.tried ?? 0} investors (unsure ones stay unknown).`
+        : action === "companies" ? `Read ${r.asked ?? 0} companies: ${r.filled ?? 0} profiles got facts, ${r.facts ?? 0} facts kept.`
         : `Re-read ${r.articles ?? 0} old articles: ${r.deals ?? 0} rounds updated.`);
       qc.invalidateQueries({ queryKey: ["admin-data-quality"] });
       qc.invalidateQueries({ queryKey: ["market-fill"] });
+      qc.invalidateQueries({ queryKey: ["company-fill"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -74,6 +77,7 @@ export function AdminDataQuality() {
       </Card>
 
       <FillCard busy={run.isPending} onTypes={() => run.mutate("types")} />
+      <CompanyFillCard busy={run.isPending} onRead={() => run.mutate("companies")} />
 
       <Card className="p-4 space-y-3">
         <h2 className="font-semibold">Startups funded per year</h2>
@@ -289,6 +293,37 @@ function FillCard({ busy, onTypes }: { busy: boolean; onTypes: () => void }) {
         })}
       </ul>
       <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={onTypes}>Ask about 20 investors now</Button>
+    </Card>
+  );
+}
+
+// ── Company profiles: how many funded companies have each field ──────────────
+type CompanyFill = Record<"companies" | "read" | "what_it_does" | "website" | "founded" | "country" | "business_model" | "customers" | "founders", number>;
+function CompanyFillCard({ busy, onRead }: { busy: boolean; onRead: () => void }) {
+  const { data: s } = useQuery({
+    queryKey: ["company-fill"], staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_company_fill" as never);
+      if (error) throw new Error(error.message);
+      return data as unknown as CompanyFill;
+    },
+  });
+  if (!s) return null;
+  const rows: [string, number][] = [["Read (articles and website)", s.read], ["What it does", s.what_it_does], ["Website", s.website], ["Head office country", s.country],
+    ["Founded year", s.founded], ["Business model", s.business_model], ["Customers", s.customers], ["Founders", s.founders]];
+  return (
+    <Card className="p-4 space-y-3" data-testid="company-fill">
+      <h2 className="font-semibold">Company profiles</h2>
+      <p className="text-sm text-muted-foreground">{s.companies.toLocaleString()} companies with a round. Read 8 at a time every 20 minutes; a fact is kept only with the words it came from.</p>
+      <ul className="space-y-2">
+        {rows.map(([label, n]) => (
+          <li key={label} className="space-y-1">
+            <div className="flex justify-between text-sm gap-2"><span>{label}</span><span className="tabular-nums text-muted-foreground">{pct(n, s.companies)} ({n.toLocaleString()})</span></div>
+            <div className="h-2 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-primary" style={{ width: `${s.companies ? Math.min(100, (n / s.companies) * 100) : 0}%` }} /></div>
+          </li>
+        ))}
+      </ul>
+      <Button size="sm" variant="outline" className="min-h-10" disabled={busy} onClick={onRead}>Read 8 companies now</Button>
     </Card>
   );
 }
