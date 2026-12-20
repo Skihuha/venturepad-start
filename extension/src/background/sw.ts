@@ -110,6 +110,15 @@ const plain = (e: unknown): InlineReply => {
   return { kind: "error", message: "Gee couldn't do that. Try again." };
 };
 
+/** Gee's offscreen recorder page ("Say it"), made when first needed. */
+async function recorder() {
+  const url = chrome.runtime.getURL("offscreen.html");
+  const have = await chrome.runtime.getContexts?.({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT], documentUrls: [url] }).catch(() => []);
+  if (have?.length) return;
+  await chrome.offscreen.createDocument({ url, reasons: [chrome.offscreen.Reason.USER_MEDIA], justification: "Record the founder's spoken answer when they press Say it" })
+    .catch((e) => { if (!/single offscreen/i.test(String(e?.message ?? e))) throw e; });
+}
+
 async function inline(msg: InlineRequest): Promise<InlineReply> {
   switch (msg.type) {
     case "gee:inline:suggest": {
@@ -117,12 +126,31 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       return { kind: "suggest", direct: s.direct, saved: s.saved ? { id: s.saved.id, answer: s.saved.answer } : null, can_draft: s.can_draft, missing: s.missing, basis: s.basis, gaps: s.gaps, pages: s.pages ?? [], funder: s.funder ?? null };
     }
     case "gee:inline:draft": {
-      const r = await api.generate({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url }) as Generated | Insufficient;
+      const r = await api.generate({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url, ...(msg.spoken ? { spoken: msg.spoken } : {}) }) as Generated | Insufficient;
       if (r.status === "insufficient_information") return { kind: "insufficient", message: r.message, missing: r.missing_information.map((m) => m.label), gaps: r.gaps ?? [] };
       const from = [...new Set(r.vault_sources.map((v) => (v.from ? `${v.label} (${v.from})` : v.label)))];
       return { kind: "draft", answer_id: r.answer_id, answer: r.generated_answer, character_count: r.character_count, word_count: r.word_count, from, pages: r.pages_used ?? [],
         missing: r.missing_information, gaps: r.gaps ?? [], warnings: r.verification_warnings.map((w) => w.message) };
     }
+    case "gee:inline:voice-start": {
+      await recorder();
+      const r = await chrome.runtime.sendMessage({ target: "gee-offscreen", type: "start" }) as { ok: boolean; reason?: string };
+      if (r?.ok) return { kind: "ok" };
+      if (r?.reason === "denied") return { kind: "data", data: { needs_mic: true } };
+      return { kind: "error", message: r?.reason === "no_mic" ? "Chrome can't find a microphone. Plug one in and try again." : "Gee is already listening in another box." };
+    }
+    case "gee:inline:voice-stop": {
+      const r = await chrome.runtime.sendMessage({ target: "gee-offscreen", type: "stop" }) as { ok: boolean; audio?: string };
+      if (!r?.ok || !r.audio) return { kind: "error", message: "Gee didn't get the recording. Try again." };
+      const bytes = Uint8Array.from(atob(r.audio), (c) => c.charCodeAt(0));
+      return { kind: "data", data: await api.transcribe(new Blob([bytes], { type: "audio/webm" }), msg.language) };
+    }
+    case "gee:inline:voice-cancel":
+      await chrome.runtime.sendMessage({ target: "gee-offscreen", type: "cancel" }).catch(() => undefined);
+      return { kind: "ok" };
+    case "gee:inline:mic-allow":
+      await chrome.tabs.create({ url: chrome.runtime.getURL("mic.html") });
+      return { kind: "ok" };
     case "gee:inline:event":
       trackEvent(msg.name);
       return { kind: "ok" };

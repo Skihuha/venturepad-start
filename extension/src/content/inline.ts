@@ -112,6 +112,11 @@ const CSS = `
 .btn { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #2F7D32; background: #2F7D32; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .btn.ghost { background: #fff; color: #2F7D32; }
 .btn:disabled { opacity: .5; cursor: default; }
+.said { width: 100%; min-height: 90px; border: 1px solid #DCE5DC; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; margin: 0 0 6px; }
+.rec { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-weight: 600; }
+.rec i { width: 10px; height: 10px; border-radius: 50%; background: #C62828; animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .rec i { animation: none; } }
 a { color: #2F7D32; }
 `;
 
@@ -259,7 +264,10 @@ async function prefetch(f: FieldCtx) {
 }
 
 // ── the card ────────────────────────────────────────────────────────────────
-function closeCard() { card?.remove(); card = null; }
+function closeCard() {
+  card?.remove(); card = null;
+  if (listening) { stopListening(); void ask({ type: "gee:inline:voice-cancel" }); }
+}
 
 function shell(title: string): HTMLDivElement {
   closeCard();
@@ -330,6 +338,7 @@ function render(f: FieldCtx, s: InlineReply) {
     for (const g of s.gaps.slice(0, 2)) line("note", g);
     // short boxes too: "Raising" or "Post-money valuation" can need a sentence from the deck
     if (s.can_draft && (f.long || (!s.direct && !s.saved))) btn(drafts.has(key(f)) ? "Show my draft" : f.long ? "Draft it (1 use)" : "Write it (1 use)", () => draft(f), !!(s.direct || s.saved));
+    if (f.long) btn("Say it", () => sayIt(f), true);
   } else if (s.kind === "draft") {
     const p = document.createElement("p"); p.className = "draft"; p.textContent = s.answer; body.append(p);
     const lim = f.limits;
@@ -342,10 +351,13 @@ function render(f: FieldCtx, s: InlineReply) {
     for (const w of s.warnings.slice(0, 3)) line("warn", w);
     btn(valueOf(f.el).trim() ? "Replace my text" : "Insert", () => insert(f, s.answer, s.answer_id));
     btn("Redo (1 use)", () => { drafts.delete(key(f)); draft(f, true); }, true);
+    if (f.long) btn("Say it instead", () => sayIt(f), true);
   } else if (s.kind === "insufficient") {
     line("", s.message);
     if (s.missing.length) line("muted", `Missing: ${s.missing.join(", ")}`);
     for (const g of s.gaps) line("note", g);
+    line("muted", "Or say the answer in your own words and Gee will write it up.");
+    btn("Say it", () => sayIt(f), true);
   }
   // where the text goes, and whether VenturePrep knows the funder, before any Insert
   if (funder && (s.kind === "suggest" || s.kind === "draft")) {
@@ -369,17 +381,79 @@ async function openCard(f: FieldCtx) {
   if (current === f) render(f, suggestions.get(k)!);
 }
 
-async function draft(f: FieldCtx, again = false) {
+async function draft(f: FieldCtx, again = false, spoken = "") {
   const k = key(f);
-  if (!again && drafts.has(k)) return render(f, drafts.get(k)!);
+  if (!again && !spoken && drafts.has(k)) return render(f, drafts.get(k)!);
   const c = shell("Gee");
   c.querySelector(".body")!.append(el("p", "muted", "Gee is writing from your Vault and files… (up to a minute the first time, while it reads your deck)"));
   placeCard(f.el.getBoundingClientRect());
   badge?.classList.add("busy");
-  const r = await ask({ type: "gee:inline:draft", ...req(f) });
+  const r = await ask({ type: "gee:inline:draft", ...req(f), ...(spoken ? { spoken } : {}) });
   badge?.classList.remove("busy");
   if (r.kind === "draft") drafts.set(k, r);
   if (current === f) render(f, r);
+}
+
+// ── Say it: the founder speaks, Gee writes it down ─────────────────────────
+// Recorded in Gee's offscreen page (the website never hears it); the words come
+// back to edit, insert as said (free), or have Gee write the answer from them
+// and the Vault (1 use).
+let listening: { f: FieldCtx; t0: number; tick: ReturnType<typeof setInterval> } | null = null;
+function stopListening() { if (listening) { clearInterval(listening.tick); listening = null; } }
+
+async function sayIt(f: FieldCtx) {
+  if (listening) return;
+  const c = shell("Gee is listening");
+  const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
+  body.append(el("p", "muted", "Getting the microphone ready…"));
+  placeCard(f.el.getBoundingClientRect());
+  const r = await ask({ type: "gee:inline:voice-start" });
+  if (current !== f) { void ask({ type: "gee:inline:voice-cancel" }); return; }
+  body.textContent = "";
+  if (r.kind === "data" && (r.data as { needs_mic?: boolean }).needs_mic) {
+    c.querySelector(".head span")!.textContent = "Gee";
+    body.append(el("p", "", "Gee needs your microphone once. Chrome will ask in a new tab; after that, Say it works on every site."));
+    const b = el("button", "btn", "Allow the microphone"); b.type = "button";
+    b.addEventListener("click", () => { void ask({ type: "gee:inline:mic-allow" }); closeCard(); });
+    row.append(b);
+    return;
+  }
+  if (r.kind !== "ok") { body.append(el("p", "warn", r.kind === "error" ? r.message : "Sign in to Gee first: click the Gee icon in your Chrome toolbar.")); return; }
+  const rec = el("div", "rec");
+  rec.append(el("i"), el("span", "", "0:00"));
+  body.append(rec, el("p", "", "Say your answer in your own words, as you'd tell a friend. Press Done when you've finished."));
+  listening = { f, t0: Date.now(), tick: setInterval(() => {
+    const s = Math.floor((Date.now() - (listening?.t0 ?? Date.now())) / 1000);
+    rec.querySelector("span")!.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    if (s >= 180) void finishSaying(f);
+  }, 500) };
+  const done = el("button", "btn", "Done"); done.type = "button"; done.addEventListener("click", () => void finishSaying(f));
+  const cancel = el("button", "btn ghost", "Cancel"); cancel.type = "button";
+  cancel.addEventListener("click", () => { stopListening(); void ask({ type: "gee:inline:voice-cancel" }); closeCard(); f.el.focus(); });
+  row.append(done, cancel);
+}
+
+async function finishSaying(f: FieldCtx) {
+  if (!listening) return;
+  stopListening();
+  const c = shell("Gee");
+  const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
+  body.append(el("p", "muted", "Writing down what you said…"));
+  placeCard(f.el.getBoundingClientRect());
+  const r = await ask({ type: "gee:inline:voice-stop" });
+  body.textContent = "";
+  if (r.kind !== "data") {
+    body.append(el("p", "warn", r.kind === "error" ? r.message : "Gee couldn't write that down. Try again."));
+    const again = el("button", "btn ghost", "Try again"); again.type = "button"; again.addEventListener("click", () => sayIt(f)); row.append(again);
+    return;
+  }
+  const said = el("textarea", "said");
+  said.value = (r.data as { text: string }).text;
+  said.setAttribute("aria-label", "What you said");
+  body.append(el("p", "muted", "What you said (fix any words Gee misheard):"), said);
+  const b = (label: string, on: () => void, ghost = false) => { const x = el("button", `btn${ghost ? " ghost" : ""}`, label); x.type = "button"; x.addEventListener("click", on); row.append(x); };
+  b("Write it from this (1 use)", () => { const t = said.value.trim(); if (t) void draft(f, true, t); });
+  b("Insert as I said it", () => { const t = said.value.trim(); if (t) void insert(f, t, null); }, true);
 }
 
 async function insert(f: FieldCtx, text: string, answerId: string | null) {

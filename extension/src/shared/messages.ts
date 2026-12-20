@@ -23,7 +23,12 @@ export interface Funder { status: "known" | "seen" | "unknown"; name: string | n
 export interface InlineField { question: string; help: string; page_url: string; top_url?: string; field: { tag?: string; type?: string; maxlength?: number | null; char_limit?: number | null; word_limit?: number | null; options?: string[] } }
 export type InlineRequest =
   | ({ type: "gee:inline:suggest" } & InlineField)
-  | ({ type: "gee:inline:draft" } & InlineField)
+  | ({ type: "gee:inline:draft"; spoken?: string } & InlineField)
+  // "Say it": record in Gee's offscreen page, then the words
+  | { type: "gee:inline:voice-start" }
+  | { type: "gee:inline:voice-stop"; language?: string }
+  | { type: "gee:inline:voice-cancel" }
+  | { type: "gee:inline:mic-allow" }
   | { type: "gee:inline:inserted"; answer_id: string | null; answer_text: string; matched: boolean }
   | { type: "gee:inline:open-panel" }
   | { type: "gee:inline:event"; name: "gee_inline_opened" | "gee_funder_warning_shown" }

@@ -104,6 +104,7 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/capture/read", "premium", H.captureRead, "Circle with Gee: what the founder circled on a page (person, fund, funding call), checked against the text, and whether it's an investor in VenturePrep's records", { body: "CaptureReadBody", ai: true }),
   r("POST", "/v1/capture/track", "premium", H.captureTrack, "Add a circled person or fund to the Investor tracker", { body: "CaptureTrackBody" }),
   r("POST", "/v1/explain", "premium", H.explain, "Ask Gee about this: selected text in plain words, and what it means for the founder's startup", { body: "ExplainBody", ai: true }),
+  r("POST", "/v1/voice/transcribe", "premium", H.transcribe, "Say it: the founder's spoken answer as text (multipart: file, language; not stored; no use)", { upload: true, ai: true }),
   r("DELETE", "/v1/vault/facts/{id}", "open", H.deleteFact, "Delete a fact the founder added"),
 ];
 
