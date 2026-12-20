@@ -18,7 +18,8 @@ SELECT set_config('test.t', public.thesis_terms('["Thesistech", "Agtech", "Hardw
 SELECT pg_temp.check(current_setting('test.t')::jsonb->'sectors' = '["agritech", "climate", "thesistech"]', 'sectors: synonyms folded, Hardware / IoT left out');
 SELECT pg_temp.check(current_setting('test.t')::jsonb->'stages' @> '["Pre-Seed", "Seed", "Pre-Series A"]' AND NOT current_setting('test.t')::jsonb->'stages' ? 'Series A', 'stages: MVP and Seed, not Series A');
 SELECT pg_temp.check(current_setting('test.t')::jsonb->'places' = '["EAST_AFRICA", "NG"]', 'places: region key and country code, Pan-Africa left out');
-SELECT pg_temp.check(public.thesis_sector_key('AgriTech') = 'agritech' AND public.thesis_sector_key('Climate & Energy') = 'climate' AND public.thesis_sector_key('Enterprise & SaaS') = 'saas',
+SELECT pg_temp.check(public.thesis_sector_key('AgriTech') = 'agritech' AND public.thesis_sector_key('Climate & Energy') = 'climate' AND public.thesis_sector_key('Enterprise & SaaS') = 'saas'
+  AND public.thesis_sector_key('SaaS / B2B') = 'saas' AND public.thesis_sector_key('Climate/Cleantech') = 'climate' AND public.thesis_sector_key('E-commerce') = 'ecommerce',
   'deal sector spellings meet the thesis words');
 
 INSERT INTO public.companies (slug, name, hq_country, sectors) VALUES
