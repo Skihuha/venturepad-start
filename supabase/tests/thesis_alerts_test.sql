@@ -63,7 +63,7 @@ SELECT set_config('test.f', public.investor_fits(0)::text, true);
 SELECT pg_temp.check((SELECT array_agg(x->>'company' ORDER BY x->>'company') FROM jsonb_array_elements(current_setting('test.f')::jsonb->'rounds') x) = ARRAY['TA Big', 'TA Fit'],
   'only rounds in the thesis sectors, places and stages (a round with no stage is kept)');
 SELECT pg_temp.check((SELECT x->'fit'->>'why' FROM jsonb_array_elements(current_setting('test.f')::jsonb->'rounds') x WHERE x->>'company' = 'TA Fit')
-  = 'ThesisTech · Kenya · Seed · your cheque would be up to 25% of the round · no lead named', 'why: sector, place, stage, cheque share, no lead named');
+  = 'ThesisTech · Kenya · Seed · your cheque would be up to 25% of the round · the article names no lead', 'why: sector, place, stage, cheque share, no lead named');
 SELECT pg_temp.check((SELECT (x->'fit'->>'no_lead')::boolean = false AND x->'fit'->>'why' LIKE '%stage not stated%' AND x->>'leads' = 'TA Lead'
   FROM jsonb_array_elements(current_setting('test.f')::jsonb->'rounds') x WHERE x->>'company' = 'TA Big'), 'a named lead is shown; a missing stage is said');
 SELECT pg_temp.check((current_setting('test.f')::jsonb->'rounds'->0->>'company') = 'TA Fit', 'better fits first');
@@ -88,7 +88,7 @@ UPDATE public.deals SET created_at = now() WHERE source_url LIKE 'https://ta.tes
 SELECT set_config('test.d', (SELECT jsonb_agg(u) FROM jsonb_array_elements(public.data_alerts_due()) u WHERE u->>'user_id' = '00000000-0000-0000-0000-0000000020a1')::text, true);
 SELECT pg_temp.check((SELECT count(*) FROM jsonb_array_elements(current_setting('test.d')::jsonb->0->'items') i WHERE i->>'kind' = 'thesis' AND i->>'source_url' LIKE 'https://ta.test/%') = 2,
   'the email lists the rounds that fit, announced in the last 30 days (old rounds found in archives are not news)');
-SELECT pg_temp.check((SELECT i->>'why' FROM jsonb_array_elements(current_setting('test.d')::jsonb->0->'items') i WHERE i->>'company' = 'TA Fit') LIKE '%no lead named', 'each round says why');
+SELECT pg_temp.check((SELECT i->>'why' FROM jsonb_array_elements(current_setting('test.d')::jsonb->0->'items') i WHERE i->>'company' = 'TA Fit') LIKE '%the article names no lead', 'each round says why');
 SELECT pg_temp.check((SELECT count(*) FROM jsonb_array_elements(public.data_alerts_due()) u WHERE u->>'user_id' = '00000000-0000-0000-0000-0000000020a1') = 0, 'sent once');
 SELECT pg_temp.check(NOT has_function_privilege('anon', 'public.investor_fits(integer)', 'execute')
   AND NOT has_function_privilege('authenticated', 'public.thesis_fit(jsonb, public.deals, public.companies, boolean)', 'execute'), 'grants');

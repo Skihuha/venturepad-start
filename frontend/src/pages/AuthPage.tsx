@@ -1035,6 +1035,8 @@ export default function AuthPage() {
                     <option value="DFI">DFI</option>
                     <option value="Family Office">Family Office</option>
                     <option value="Accelerator">Accelerator</option>
+                    <option value="Corporate">Corporate / CVC</option>
+                    <option value="Impact fund">Impact fund</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
