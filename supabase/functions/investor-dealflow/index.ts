@@ -62,10 +62,10 @@ Deno.serve(async (req) => {
     switch (b.action) {
       case "overview": return json(await overview(admin, user.id, inv));
       case "dealflow": return json(await dealflow(admin, user.id, inv, Number(b.offset) || 0));
-      case "request_intro": return json(await requestIntro(admin, user.id, inv, b));
+      case "request_intro": await notTest(admin, user.id); return json(await requestIntro(admin, user.id, inv, b));
       case "search_funds": return json(await searchFunds(admin, String(b.q ?? "")));
-      case "claim": return json(await claim(admin, user.id, user.email ?? "", inv, String(b.listing_id ?? "")));
-      case "update_fund": return json(await updateFund(admin, user.id, inv, b));
+      case "claim": await notTest(admin, user.id); return json(await claim(admin, user.id, user.email ?? "", inv, String(b.listing_id ?? "")));
+      case "update_fund": await notTest(admin, user.id); return json(await updateFund(admin, user.id, inv, b));
       default: return json({ error: "Unknown action" }, 400);
     }
   } catch (e) {
@@ -339,4 +339,10 @@ async function decideClaim(admin: SupabaseClient, b: Any) {
     link: "/investor/dashboard",
   });
   return { ok: true };
+}
+
+/** Test investor accounts (Admin › Users) look around but never reach founders or claim funds. */
+async function notTest(admin: SupabaseClient, uid: string) {
+  const { data } = await admin.rpc("is_test_account", { _uid: uid });
+  if (data === true) throw new HttpError(403, "This is a test account: it can look around, but can't contact founders or claim a fund.");
 }
