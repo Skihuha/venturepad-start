@@ -3,7 +3,7 @@
 // text colour, legends that are also the tap targets (≥ 40px) for "tap to focus".
 import { useMemo } from "react";
 import {
-  Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { usd } from "@/lib/market-explorer";
@@ -24,56 +24,6 @@ const TIP = {
 export const STAGE_COLOUR: Record<string, string> = {
   "Pre-Seed": "var(--pv-1)", Seed: "var(--pv-2)", "Series A": "var(--pv-3)", "Series B+": "var(--pv-4)", Other: "var(--pv-5)", "Not stated": "var(--pv-none)",
 };
-
-// ── Main chart by stage: stacked bars per month, 24 months ───────────────────
-export function StageMonths({ stages, months, mode, onPick, picked, hidden, onToggle }: {
-  stages: PulseStages; months: PulseMonth[]; mode: "rounds" | "usd"; onPick: (m: string) => void; picked: string | null;
-  hidden: string[]; onToggle: (stage: string) => void;
-}) {
-  const draw = useDraw();
-  const shown = STAGE_STACK.filter((s) => !hidden.includes(s));
-  const data = useMemo(() => stages.months.map((m) => ({
-    month: m.month, label: monthLabel(m.month, true),
-    ...Object.fromEntries(STAGE_STACK.map((s) => [s, (mode === "rounds" ? m.rounds[s] : m.usd[s]) ?? 0])),
-  })), [stages, mode]);
-  const last = data[data.length - 1];
-  const fmt = (v: number) => (mode === "usd" ? usd(v) : String(v));
-  return (
-    <div className="space-y-2">
-      <div className="h-56 sm:h-72 -ml-2" role="img" aria-label={`${mode === "rounds" ? "Rounds" : "Dollars disclosed"} per month by stage, 24 months`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 12, right: 8, bottom: 0, left: 0 }} barCategoryGap="18%"
-            onClick={(e) => { const p = (e as { activePayload?: { payload: { month: string } }[] } | null)?.activePayload?.[0]?.payload; if (p) onPick(p.month); }}>
-            <CartesianGrid vertical={false} stroke="var(--pv-grid)" />
-            <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" minTickGap={24} />
-            <YAxis {...AXIS} width={mode === "usd" ? 52 : 32} allowDecimals={false} tickFormatter={(v: number) => fmt(v)} axisLine={false} />
-            {last && <ReferenceArea x1={last.label} x2={last.label} fill="var(--pv-band)" ifOverflow="extendDomain"
-              label={{ value: "so far", position: "insideTop", fill: "var(--pv-ink-2)", fontSize: 12 }} />}
-            {picked && <ReferenceArea x1={monthLabel(picked, true)} x2={monthLabel(picked, true)} fill="var(--pv-band)" />}
-            <Tooltip {...TIP} labelFormatter={(_l, p) => (p?.[0] ? monthLabel((p[0].payload as { month: string }).month) : "")}
-              formatter={(v: number, name: string) => [fmt(Math.round(v)), name]} itemSorter={(i) => -STAGE_STACK.indexOf(i.dataKey as (typeof STAGE_STACK)[number])} />
-            {shown.map((s, i) => (
-              <Bar key={s} dataKey={s} name={s} stackId="st" fill={STAGE_COLOUR[s]} stroke="var(--pv-surface)" strokeWidth={1}
-                radius={i === shown.length - 1 ? [3, 3, 0, 0] : 0} cursor="pointer" {...draw} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <ExitsRow months={months} />
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Stages shown">
-        {STAGE_STACK.map((s) => {
-          const on = !hidden.includes(s);
-          return (
-            <button key={s} type="button" aria-pressed={on} onClick={() => onToggle(s)}
-              className={`min-h-10 inline-flex items-center gap-1.5 rounded-md px-2 text-xs ${on ? "text-foreground" : "text-muted-foreground line-through"} hover:bg-muted`}>
-              <span className="w-3 h-3 rounded-sm" style={{ background: on ? STAGE_COLOUR[s] : "transparent", border: `2px solid ${STAGE_COLOUR[s]}` }} />{s}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 // ── Main chart: rounds (or dollars) per month, 24 months ─────────────────────
 export function MainChart({ months, mode, onPick, picked }: {
@@ -306,13 +256,19 @@ export function QuarterShare({ quarters, value, label }: { quarters: PulseQuarte
   return (
     <div className="h-44 -ml-2">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+        <AreaChart data={rows} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+          <defs>
+            <linearGradient id="pv-qs-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--pv-3)" stopOpacity={0.45} />
+              <stop offset="100%" stopColor="var(--pv-3)" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
           <CartesianGrid vertical={false} stroke="var(--pv-grid)" />
           <XAxis dataKey="quarter" {...AXIS} interval="preserveStartEnd" minTickGap={12} tickFormatter={(q: string) => q.replace(" 20", " '")} />
           <YAxis {...AXIS} width={36} domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v: number) => `${v}%`} axisLine={false} />
           <Tooltip {...TIP} formatter={(v: number, _n, item) => [`${v}% (${(item.payload as { n: number }).n} of ${(item.payload as { of: number }).of})`, label]} />
-          <Bar dataKey="share" fill="var(--pv-3)" radius={[4, 4, 0, 0]} {...draw} />
-        </BarChart>
+          <Area type="monotone" dataKey="share" stroke="var(--pv-3)" strokeWidth={2} fill="url(#pv-qs-fill)" dot={{ r: 4, fill: "var(--pv-3)", stroke: "var(--pv-surface)", strokeWidth: 2 }} activeDot={{ r: 6 }} {...draw} />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );
