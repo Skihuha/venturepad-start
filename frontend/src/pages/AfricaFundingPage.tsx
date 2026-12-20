@@ -18,7 +18,13 @@ import { useAuthStore } from "@/stores/auth-store";
 interface Headline {
   from: string; to: string; rounds: number; usd: number; sized: number; median_seed: number | null; median_series_a: number | null;
   exits: number; exits_usd: number; investors: number; recall: { checks: number; found: number };
+  in_window?: number; checked?: number; duplicates_open?: number;
 }
+
+/** Totals are shown once 90% of the window's rounds have had their scope checked. */
+export const READY_SHARE = 0.9;
+export const headlineReady = (h: Pick<Headline, "in_window" | "checked">) =>
+  !h.in_window || (h.checked ?? 0) / h.in_window >= READY_SHARE;
 interface BenchRow {
   year: number; source: string; url: string; definition: string | null; note: string | null;
   their_count: number | null; their_unit: string; their_usd: number | null; ours: { count: number; usd: number; unit: string } | null;
@@ -143,14 +149,21 @@ export default function AfricaFundingPage() {
         <section className="space-y-3">
           <h2 className="text-xl font-bold">The last 12 months</h2>
           <p className="text-sm text-muted-foreground">{roundDate(h.from)} to {end ? roundDate(end) : ""}, from published rounds.</p>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <Stat label="Startup rounds" value={h.rounds.toLocaleString()} note={`${h.sized.toLocaleString()} with a known amount`} />
-            <Stat label="Disclosed" value={usd(h.usd)} note="sum of rounds with a known amount" />
-            <Stat label="Investors in them" value={h.investors.toLocaleString()} />
-            <Stat label="Median seed round" value={h.median_seed != null ? usd(h.median_seed) : "–"} />
-            <Stat label="Median Series A" value={h.median_series_a != null ? usd(h.median_series_a) : "–"} />
-            <Stat label="Exits (apart)" value={h.exits.toLocaleString()} note={h.exits_usd ? `${usd(h.exits_usd)} disclosed` : "acquisitions and listings"} />
-          </div>
+          {headlineReady(h) ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <Stat label="Startup rounds" value={h.rounds.toLocaleString()} note={`${h.sized.toLocaleString()} with a known amount`} />
+              <Stat label="Disclosed" value={usd(h.usd)} note="sum of rounds with a known amount" />
+              <Stat label="Investors in them" value={h.investors.toLocaleString()} />
+              <Stat label="Median seed round" value={h.median_seed != null ? usd(h.median_seed) : "–"} />
+              <Stat label="Median Series A" value={h.median_series_a != null ? usd(h.median_series_a) : "–"} />
+              <Stat label="Exits (apart)" value={h.exits.toLocaleString()} note={h.exits_usd ? `${usd(h.exits_usd)} disclosed` : "acquisitions and listings"} />
+            </div>
+          ) : (
+            <Card className="p-4 space-y-1" data-testid="headline-checking">
+              <p className="font-semibold">Totals are being checked</p>
+              <p className="text-sm text-muted-foreground">We are checking every round in this period: is it a startup round, an exit, or not startup funding at all, and is it reported twice? {(h.checked ?? 0).toLocaleString()} of {(h.in_window ?? 0).toLocaleString()} checked so far. The totals appear here when the check is done.</p>
+            </Card>
+          )}
           {h.recall.checks >= 10 && (
             <p className="text-sm">How complete: of {h.recall.checks.toLocaleString()} rounds that other trackers named publicly, we had {h.recall.found.toLocaleString()} ({Math.round((h.recall.found / h.recall.checks) * 100)}%). We check this every night and add the ones we missed.</p>
           )}

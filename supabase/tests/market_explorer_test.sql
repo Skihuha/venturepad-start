@@ -193,7 +193,7 @@ SELECT pg_temp.check(public.market_answers_due() @> jsonb_build_array(jsonb_buil
 -- Public: benchmarks and headline for anyone.
 SET LOCAL ROLE anon;
 SELECT pg_temp.check(jsonb_array_length(public.market_benchmarks(2025)) >= 4, 'anyone sees the trackers'' numbers with definitions');
-SELECT pg_temp.check((public.market_public_headline() ? 'rounds') AND (public.market_public_headline() ? 'exits'), 'anyone sees the headline, exits apart');
+SELECT pg_temp.check((public.market_public_headline() ? 'rounds') AND (public.market_public_headline() ? 'exits') AND (public.market_public_headline() ? 'checked'), 'anyone sees the headline, exits apart, with how much is checked');
 SELECT pg_temp.check(jsonb_typeof(public.market_public_reports()) = 'array', 'published reports are public');
 RESET ROLE;
 

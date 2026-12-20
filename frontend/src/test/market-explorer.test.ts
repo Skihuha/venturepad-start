@@ -69,3 +69,12 @@ group("CSV", () => {
     expect(toCsv([])).toBe("");
   });
 });
+
+import { headlineReady } from "@/pages/AfricaFundingPage";
+group("public totals", () => {
+  it("wait until 90% of the window is checked", () => {
+    expect(headlineReady({ in_window: 300, checked: 100 })).toBe(false);
+    expect(headlineReady({ in_window: 300, checked: 270 })).toBe(true);
+    expect(headlineReady({})).toBe(true);
+  });
+});
