@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Landmark, Clock, CheckCircle, Pencil, Loader2, Network, ArrowRight } from "@/components/icons";
@@ -60,7 +61,8 @@ function chequeText(p: InvestorProfile) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function InvestorDashboardPage() {
-  const [editing, setEditing] = useState(false);
+  // ?thesis=edit (Gee's plan after onboarding) opens the thesis editor.
+  const [editing, setEditing] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("thesis") === "edit");
   const { data: profile, isLoading } = useQuery({
     queryKey: ["investorProfile"],
     queryFn: () => apiClient.get<InvestorProfile>("/investor/profile"),
@@ -123,6 +125,7 @@ export default function InvestorDashboardPage() {
       </div>
 
       <ApplicationStatusCard kind="investor" verified={verified} />
+      <RoleGoalCard />
 
       {/* ── 1. New rounds that fit the thesis (and the thesis alert) ── */}
       <ThesisFits onEdit={() => setEditing(true)} />
@@ -174,7 +177,7 @@ export default function InvestorDashboardPage() {
         )}
       </Card>
 
-      {editing && <EditThesisDialog profile={profile} onClose={() => setEditing(false)} />}
+      {editing && !isLoading && <EditThesisDialog profile={profile} onClose={() => setEditing(false)} />}
     </div>
   );
 }

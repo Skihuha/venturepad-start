@@ -172,7 +172,7 @@ export function toRow(userId: string, a: GoalAnswers) {
 }
 
 // ── SECTION: Read and save ───────────────────────────────────────────────────
-export type FounderGoal = GoalAnswers & { updated_at: string };
+export type FounderGoal = GoalAnswers & { updated_at: string; practice_days?: number[] | null; practice_time?: string | null };
 
 export async function loadGoal(): Promise<FounderGoal | null> {
   const { data: { user } } = await supabase.auth.getUser();

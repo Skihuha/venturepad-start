@@ -16,7 +16,9 @@ import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
 import { ToolIntro, WhatsNext } from "@/components/tools/ToolIntro";
 import { toolForPath } from "@/lib/tools";
-import { OnboardingFlow, welcomeDone } from "@/components/onboarding/OnboardingFlow";
+import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
+import { RoleOnboarding } from "@/components/onboarding/RoleOnboarding";
+import { audienceFor, useUserGoal, type Audience } from "@/lib/role-goals";
 import { GeePointer } from "@/components/g/GeePointer";
 
 /** Set once a person has had (or skipped) "Show me around"; kept from the old tour so nobody sees it twice. */
@@ -375,7 +377,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   });
   const enabledFeatures = accountSettings?.enabled_features;
   // The founder's goal (founder_goals): set in the first-sign-in interview.
-  const { data: founderGoal, isFetched: goalFetched } = useFounderGoal(!!user && user.role === "founder");
+  const { data: founderGoal, isFetched: goalFetched, isError: goalError } = useFounderGoal(!!user && user.role === "founder");
+  // Investors, accelerators and advisors answer Gee's questions too (user_goals).
+  const otherRole = !!user && (user.role === "investor" || user.role === "advisor");
+  const { data: userGoal, isFetched: userGoalFetched, isError: userGoalError } = useUserGoal(otherRole);
+  const { data: invProfile, isFetched: invFetched } = useQuery({
+    queryKey: ["investorProfile"],
+    queryFn: () => apiClient.get<{ investor_type?: string | null }>("/investor/profile"),
+    enabled: !!user && user.role === "investor", retry: false,
+  });
+  const [roleWelcome, setRoleWelcome] = useState<Audience | null>(null);
   // "Show me around": Gee walks across the menus for this role, founders' ordered by their goal.
   const startTour = () => {
     try { localStorage.setItem(TOUR_DONE_KEY, "1"); } catch { /* storage blocked */ }
@@ -398,19 +409,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       if (accountSettings?.enabled_features == null && !saveDefaultFeatures.isPending && !saveDefaultFeatures.isSuccess) {
         saveDefaultFeatures.mutate();
       }
-      if (!goalFetched) return; // wait for the goal: a founder who set one on another device skips it
-      if (!founderGoal && !welcomeDone(user.id) && !localStorage.getItem(TOUR_DONE_KEY)) {
+      if (!goalFetched || goalError) return; // wait for the goal: a founder who set one on another device skips it
+      // Every founder needs a goal (it can't be skipped); the server row decides, not this device.
+      if (!founderGoal) {
         const t = setTimeout(() => setShowWelcome(true), 400);
         return () => clearTimeout(t);
       }
       return;
     }
-    if (!localStorage.getItem(TOUR_DONE_KEY)) {
+    if (otherRole) {
+      if (!userGoalFetched || userGoalError || (user.role === "investor" && !invFetched)) return;
+      if (!userGoal) {
+        const aud = audienceFor(user.role, invProfile?.investor_type) as Audience | null;
+        if (aud) { const t = setTimeout(() => setRoleWelcome(aud), 400); return () => clearTimeout(t); }
+      }
+    }
+    if (user.role === "admin" && !localStorage.getItem(TOUR_DONE_KEY)) {
       const t = setTimeout(startTour, 800);
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, accountSettings, goalFetched, founderGoal]);
+  }, [user, accountSettings, goalFetched, founderGoal, userGoalFetched, userGoal, invFetched]);
 
   const handleRestartTour = () => startTour();
 
@@ -728,6 +747,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {user && <GeeFollower />}
 
       
+      {roleWelcome && user && (
+        <RoleOnboarding
+          userId={user.id}
+          firstName={(user.full_name || "").split(" ")[0]}
+          startAudience={roleWelcome}
+          investorType={invProfile?.investor_type ?? null}
+          onTour={localStorage.getItem(TOUR_DONE_KEY) ? undefined : () => setTimeout(startTour, 400)}
+          onClose={() => setRoleWelcome(null)}
+        />
+      )}
       {showWelcome && user && (
         <OnboardingFlow
           userId={user.id}

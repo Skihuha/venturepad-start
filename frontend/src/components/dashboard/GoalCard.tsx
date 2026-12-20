@@ -7,7 +7,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Flag, Pencil } from "@/components/icons";
+import { CalendarPlus, Flag, Pencil } from "@/components/icons";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { PracticeStep } from "@/components/onboarding/PracticeStep";
+import { slotText } from "@/lib/practice";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { GSketchCard } from "@/components/g/GSketchCard";
@@ -21,6 +25,8 @@ export function GoalCard() {
   const { data: goal, isLoading, isError } = useFounderGoal(!!user);
   const { data: path } = useQuery({ queryKey: ["founder-path"], queryFn: loadFounderPath, staleTime: 30_000, enabled: !!goal });
   const [editing, setEditing] = useState(false);
+  const [slot, setSlot] = useState(false);
+  const qc = useQueryClient();
   if (!user || isLoading || isError) return null;
 
   const flow = editing && (
@@ -69,6 +75,22 @@ export function GoalCard() {
           </li>
         ))}
       </ol>
+      {(() => {
+        const when = slotText(goal.practice_days, goal.practice_time);
+        return (
+          <button type="button" onClick={() => setSlot(true)} data-testid="home-goal-practice"
+            className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] text-sm font-semibold text-primary hover:underline">
+            <CalendarPlus className="h-4 w-4" /> {when ? `${C.homePractice} ${when}` : C.homePracticeAdd}
+          </button>
+        );
+      })()}
+      <Dialog open={slot} onOpenChange={setSlot}>
+        <DialogContent className="max-w-lg">
+          <DialogTitle className="sr-only">{C.practiceQ.founder}</DialogTitle>
+          <DialogDescription className="sr-only">{C.practiceHow}</DialogDescription>
+          <PracticeStep audience="founder" userId={user.id} onDone={() => { setSlot(false); qc.invalidateQueries({ queryKey: ["founder-goal"] }); }} />
+        </DialogContent>
+      </Dialog>
       {flow}
     </Card>
   );
