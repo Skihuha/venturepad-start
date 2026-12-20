@@ -585,6 +585,7 @@ async function typesRun(admin: SupabaseClient, limit: number) {
     return { typed: 0, ai_down: true };
   }
   let answers = cleanTypes(raw, rows);
+  const countriesSure = answers.filter((x) => x.country_sure).length;
   // Countries need a second opinion that never saw the articles (they name the startup's country).
   const toCheck = rows.filter((r) => answers.some((x) => x.id === r.id && x.country_sure));
   if (toCheck.length) {
@@ -599,9 +600,11 @@ async function typesRun(admin: SupabaseClient, limit: number) {
     }
     answers = agreeCountries(answers, second);
   }
+  const countriesKept = answers.filter((x) => x.country_sure).length;
   const { data: applied, error: e2 } = await admin.rpc("investor_type_apply", { _rows: answers, _ids: rows.map((r) => r.id) });
   if (e2) throw new Error(`types apply: ${e2.message}`);
-  return { asked: rows.length, answered: answers.length, ...(applied as Record<string, unknown>) };
+  // countries_sure: first call's sure countries; countries_kept: those the second opinion confirmed.
+  return { asked: rows.length, answered: answers.length, countries_sure: countriesSure, countries_kept: countriesKept, ...(applied as Record<string, unknown>) };
 }
 
 // ── Articles queued by a person or by a recall-test miss ─────────────────────
