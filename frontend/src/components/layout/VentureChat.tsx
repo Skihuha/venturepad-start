@@ -23,6 +23,9 @@ import { useQuery } from "@tanstack/react-query";
 import { loadFounderPath } from "@/lib/founder-path";
 import { GAvatar } from "@/components/g/GAvatar";
 import { HoldToTalk, canHoldToTalk } from "@/components/g/HoldToTalk";
+import { GeeDrawing } from "@/components/g/GeeDrawing";
+import { drawFor, type DrawRequest } from "@/lib/gee-draw";
+import { trackEvent } from "@/lib/funnel";
 
 // ── SECTION: Constants ───────────────────────────────────────────────────────
 const WA_LINK: string | null = HUMAN_LINK;
@@ -63,6 +66,8 @@ interface Message {
   content: string;
   showEscalate?: boolean;
   signInPrompt?: boolean;
+  /** Gee draws the answer (lib/gee-draw.ts) from real data, under the reply. */
+  draw?: DrawRequest;
 }
 
 /** `aboveTabBar`: inside the signed-in app, where phones have the bottom tab bar. */
@@ -196,9 +201,13 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
     setInput("");
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", content: msg }]);
 
+    // guests only get drawings that need no account (dilution maths)
+    const want = drawFor(msg);
+    const draw = want && (member || want.kind === "dilution") ? want : undefined;
+    if (draw) trackEvent("gee_draw", { kind: draw.kind });
     if (!member) {
       const r = veeGuestAnswer(msg);
-      setMessages((prev) => [...prev, { id: `g-${Date.now()}`, role: "assistant", content: r.reply, signInPrompt: r.suggest_sign_in }]);
+      setMessages((prev) => [...prev, { id: `g-${Date.now()}`, role: "assistant", content: r.reply, signInPrompt: r.suggest_sign_in, draw }]);
       return;
     }
 
@@ -206,7 +215,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
     try {
       const res = await askVee({ message: msg, conversationId, page: location.pathname, pageLabel: pageLabel(location.pathname) });
       if (res.conversation_id) setConversationId(res.conversation_id);
-      setMessages((prev) => [...prev, { id: `b-${Date.now()}`, role: "assistant", content: res.reply, showEscalate: !!res.escalate_whatsapp }]);
+      setMessages((prev) => [...prev, { id: `b-${Date.now()}`, role: "assistant", content: res.reply, showEscalate: !!res.escalate_whatsapp, draw }]);
     } catch (err) {
       const e = err instanceof VeeError ? err : new VeeError("Gee hit an unexpected problem — please try again.", "unavailable");
       if (e.code === "auth_required") setSessionEnded(true);
@@ -337,6 +346,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   )}>
                     {m.content}
                   </div>
+                  {m.draw && <GeeDrawing req={m.draw} />}
                   {m.signInPrompt && (
                     <button onClick={goToSignIn} className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline ml-1 mt-0.5">
                       <LogIn className="h-3.5 w-3.5" /> {sessionEnded ? "Sign in again" : "Sign in for personal advice"}
