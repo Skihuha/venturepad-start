@@ -3,8 +3,9 @@
 //   POST { action: "list", page }             → { users: [...], page, has_more }
 //   POST { action: "suspend", user_id }       → bans sign-in and ends their sessions
 //   POST { action: "unsuspend", user_id }
-//   POST { action: "test_investor", email, type } → a verified test investor of that type with a
-//        ready-made thesis (admin_test_investor_setup); signs in with the normal email code.
+//   POST { action: "test_investor", email, type, password } → a verified test investor of that type
+//        with a ready-made thesis (admin_test_investor_setup); signs in with that email and password.
+//   POST { action: "test_password", user_id, password } → a new password, for test accounts only.
 //        Test accounts can't contact founders or claim funds (20261231450000_test_investors.sql).
 // Suspending uses Supabase Auth's ban: the person can't sign in or refresh a
 // session; a token already in hand stops working when it expires (≤ 1 hour).
@@ -22,6 +23,8 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const PER_PAGE = 20;
+const PASSWORD_RULE = "Use a password of at least 10 characters";
+const passwordOk = (p: string) => p.length >= 10 && p.length <= 72;
 const TEST_TYPES = ["VC", "Angel", "DFI", "Family Office", "Accelerator", "Corporate", "Impact fund"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,7 +40,7 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Sign in as an admin", code: "auth" }, 401);
   if (!(await isAdminSession(admin, user.id, auth))) return json({ error: "Admins only", code: "forbidden" }, 403);
 
-  let body: { action?: string; page?: number; user_id?: string; email?: string; type?: string } = {};
+  let body: { action?: string; page?: number; user_id?: string; email?: string; type?: string; password?: string } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
   if (body.action === "list") {
@@ -91,11 +94,19 @@ Deno.serve(async (req) => {
     const type = String(body.type ?? "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json({ error: "Enter an email you can read", code: "bad_request" }, 400);
     if (!TEST_TYPES.includes(type)) return json({ error: "Pick an investor type", code: "bad_request" }, 400);
+    const password = String(body.password ?? "");
+    if (!passwordOk(password)) return json({ error: PASSWORD_RULE, code: "bad_request" }, 400);
     let uid: string | null = null;
     const { data: found } = await admin.rpc("admin_user_id_by_email", { _email: email });
     uid = (found as string | null) ?? null;
-    if (!uid) {
-      const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: `Test ${type} investor`, role: "investor" } });
+    if (uid) {
+      // Only an existing test account may be set up again: a real person's account is never touched.
+      const { data: isTest } = await admin.rpc("is_test_account", { _uid: uid });
+      if (isTest !== true) return json({ error: "That email already has an account. Use a new address, e.g. with +vc before the @.", code: "exists" }, 400);
+      const { error } = await admin.auth.admin.updateUserById(uid, { password, email_confirm: true } as never);
+      if (error) return json({ error: "Couldn't set the password", code: "password" }, 500);
+    } else {
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: `Test ${type} investor`, role: "investor" } });
       if (error || !data.user) return json({ error: "Couldn't create that sign-in", code: "create" }, 500);
       uid = data.user.id;
     }
@@ -105,6 +116,21 @@ Deno.serve(async (req) => {
       admin_id: user.id, action: "test_investor", target: uid, table_name: "test_accounts", details: { type }, by_admin: true,
     });
     return json({ ok: true, ...(made as Record<string, unknown>), email });
+  }
+
+  if (body.action === "test_password") {
+    const target = String(body.user_id ?? "");
+    const password = String(body.password ?? "");
+    if (!UUID.test(target)) return json({ error: "Pick a test account", code: "bad_request" }, 400);
+    if (!passwordOk(password)) return json({ error: PASSWORD_RULE, code: "bad_request" }, 400);
+    const { data: isTest } = await admin.rpc("is_test_account", { _uid: target });
+    if (isTest !== true) return json({ error: "Passwords can be set here for test accounts only", code: "forbidden" }, 403);
+    const { error } = await admin.auth.admin.updateUserById(target, { password } as never);
+    if (error) return json({ error: "Couldn't set the password", code: "password" }, 500);
+    await admin.from("admin_audit_log").insert({
+      admin_id: user.id, action: "test_password", target, table_name: "auth.users", details: {}, by_admin: true,
+    });
+    return json({ ok: true });
   }
 
   return json({ error: "Unknown action", code: "bad_request" }, 400);
