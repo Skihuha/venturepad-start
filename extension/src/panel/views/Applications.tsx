@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import type { ApplicationDetail, ApplicationRow } from "../../lib/types";
 import { Busy, Confirm, ErrorBox, fmtDate, STATUS_LABEL, useAction } from "../ui";
+import { ApplicationsDrawing } from "./Drawings";
 
 const SETTABLE = ["considering", "in_progress", "awaiting_documents", "successful", "unsuccessful", "withdrawn"];
 
@@ -27,6 +28,7 @@ export function Applications() {
       {load.busy && rows.length === 0 && <Busy label="Loading…" />}
       <ErrorBox error={load.error ?? view.error} onRetry={() => load.run(1)} />
       {!load.busy && rows.length === 0 && !load.error && <p className="muted">When you check an opportunity with Gee, it's tracked here.</p>}
+      <ApplicationsDrawing rows={rows} more={more} />
       {rows.map((r) => (
         <button key={r.id} className="card tight col" style={{ textAlign: "left", cursor: "pointer" }} onClick={() => view.run(r.id)}>
           <strong>{r.name}</strong>

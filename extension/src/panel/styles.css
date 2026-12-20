@@ -93,3 +93,16 @@ ul.files .grow { flex: 1; min-width: 0; }
 ul.files .fname { font-weight: 600; font-size: 13px; }
 ul.files .ok { color: var(--green-d); }
 ul.files .ftitle { overflow-wrap: anywhere; }
+
+/* Gee draws it (views/Drawings.tsx): hand-drawn, no motion */
+.drawing { gap: 6px; }
+svg.sketch { width: 100%; height: auto; display: block; overflow: visible; }
+.sketch .sk-label { font-size: 12px; fill: var(--ink); }
+.sketch .sk-num { font-size: 12px; fill: var(--muted); }
+.sketch .sk-strong { fill: var(--ink); font-weight: 700; }
+.sketch .sk-fill { fill: #CDEFBE; }
+.sketch .sk-pen { fill: none; stroke: var(--navy); stroke-width: 1.6; stroke-linecap: round; }
+.sketch .sk-axis { fill: none; stroke: #C9D1D9; stroke-width: 1.4; stroke-linecap: round; }
+.sketch .sk-mark { fill: none; stroke: var(--navy); stroke-width: 2.4; stroke-linecap: round; }
+.sketch .sk-dot { fill: #fff; stroke: var(--navy); stroke-width: 1.6; }
+.sketch .sk-end { fill: var(--green); stroke: var(--navy); stroke-width: 1.6; }

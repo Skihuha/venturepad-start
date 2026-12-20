@@ -79,6 +79,8 @@ export interface InvestorAtPage {
   team?: Array<{ name: string; title: string | null; level: string; email: string | null; linkedin: string | null; source: string | null }>;
   fit?: { sector: boolean | null; stage: boolean | null; country: boolean | null } | null;
   in_tracker?: boolean;
+  record?: FundRecord | null;
 }
+export interface FundRecord { co_investors: Array<{ slug: string; name: string; rounds: number; they_led: number; you_led: number }>; round_size: { p25: number; median: number; p75: number; n: number } | null }
 export type Outreach = { status: "ready"; investor_id: string; subject: string; body: string; missing: string[] } | { status: "insufficient_information"; message: string };
 export interface TeamView { role: "solo" | "owner" | "member"; id?: string | null; owner?: { name: string | null }; max_members?: number; members: Array<{ id: string; status: "member" | "invited"; name: string | null; label: string | null; expires_at: string | null }> }

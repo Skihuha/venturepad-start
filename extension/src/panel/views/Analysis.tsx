@@ -3,6 +3,7 @@ import type { Analysis as A, CriterionResult } from "../../lib/types";
 import { fmtDate, Gee, Notice, openSite } from "../ui";
 import { DataRoom } from "./DataRoom";
 import { googleReminderUrl, reminderIcs } from "../../lib/remind";
+import { DeadlineDrawing } from "./Drawings";
 
 const ELIG: Record<string, [string, string]> = {
   eligible: ["good", "You look eligible"], not_eligible: ["bad", "You don't look eligible"], unclear: ["warn", "Eligibility unclear"],
@@ -43,6 +44,7 @@ function SavedCall({ a }: { a: A }) {
   return (
     <div className="card col" data-gee="saved-call">
       <p><strong>Saved.</strong> <span className="muted small">It's in Your applications here and in the deadlines on your VenturePrep Home.</span></p>
+      <DeadlineDrawing deadline={a.deadline} />
       {google ? (
         <>
           <p className="muted small">Remind me 3 days before it closes:</p>
