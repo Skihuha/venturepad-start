@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import type { InvestorAtPage, Outreach } from "../../lib/types";
 import { Busy, ErrorBox, Notice, openSite, useAction } from "../ui";
+import { FundRecordDrawing } from "./Drawings";
 
 const fitLabel = (v: boolean | null | undefined, yes: string, no: string) => (v == null ? null : v ? yes : no);
 
@@ -41,6 +42,7 @@ export function InvestorCard({ url, canAi }: { url: string | undefined; canAi: b
           ))}
         </ul>
       )}
+      <FundRecordDrawing record={found?.record} slug={inv.slug} />
       <div className="row">
         <button className="btn primary" disabled={!canAi || write.busy} onClick={() => write.run()}>Draft an intro email</button>
         <button className="btn ghost" disabled={tracked || add.busy} onClick={() => add.run()}>{tracked ? "In your tracker" : "Add to tracker"}</button>

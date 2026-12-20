@@ -8,6 +8,7 @@ import { factsForPrompt } from "../../_shared/gee/vault.ts";
 import { hostOf, isFormHost } from "../../_shared/gee/funder.ts";
 import { OutreachSchema, outreachMessages, PROMPT_VERSIONS, runJson } from "../../_shared/gee/ai-workflows.ts";
 import { allow, daily } from "../../_shared/rate-limit.ts";
+import { coInvestors, type FundRecord, roundSize } from "../../_shared/gee/record.ts";
 import { aiFailure, loadFacts, parse, refund, take } from "./shared.ts";
 
 const LEVEL_ORDER = ["partner", "leader", "principal", "venture_partner", "associate", "analyst", "scout", "other"];
@@ -43,6 +44,21 @@ async function team(ctx: Ctx, investorId: string) {
     .map((p: Row) => ({ name: p.name, title: p.title, level: p.level, email: p.email ?? null, linkedin: p.linkedin ?? null, source: (p.evidence ?? [])[0]?.url ?? null }));
 }
 
+/** The fund's record in VenturePrep's rounds (same numbers as the web profile). Never fails the card. */
+async function fundRecord(ctx: Ctx, investorId: string): Promise<FundRecord | null> {
+  try {
+    const [rel, rounds] = await Promise.all([
+      ctx.admin.from("investor_relationships").select("rounds,led_other_joined,other_led_joined,last_on,investors!investor_relationships_other_id_fkey(slug,name,is_active)")
+        .eq("investor_id", investorId).order("rounds", { ascending: false }).limit(12),
+      ctx.admin.from("company_rounds").select("amount_usd").contains("investor_ids", [investorId]).not("amount_usd", "is", null).limit(1000),
+    ]);
+    if (rel.error || rounds.error) return null;
+    // deno-lint-ignore no-explicit-any
+    const rec = { co_investors: coInvestors((rel.data ?? []) as any), round_size: roundSize((rounds.data ?? []).map((r: Row) => r.amount_usd)) };
+    return rec.co_investors.length || rec.round_size ? rec : null;
+  } catch { return null; }
+}
+
 async function founderProfile(ctx: Ctx): Promise<Row | null> {
   const { data } = await ctx.admin.from("founder_profiles").select("id,sector,stage,country").eq("user_id", ctx.uid).maybeSingle();
   return data ?? null;
@@ -75,6 +91,7 @@ export async function investorAtPage(ctx: Ctx) {
   return {
     investor: { ...inv, description: (inv.description ?? "").slice(0, 400), profile_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/market-intelligence/investor?slug=${encodeURIComponent(inv.slug)}` },
     team: await team(ctx, inv.id),
+    record: await fundRecord(ctx, inv.id),
     fit, in_tracker: inTracker,
   };
 }
