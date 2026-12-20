@@ -46,6 +46,29 @@ export const coinvestApi = {
   },
 };
 
+/** Who invests together across the market (no fund picked), last 24 months. */
+export interface CoinvestOverview {
+  filters: Filters; today: string;
+  tiles: { rounds: number; named: number; syndicated: number; funds: number; repeat_pairs: number; median_investors: number | null };
+  syndicate_size: Record<string, number>;
+  pairs: { a: string; a_slug: string; b: string; b_slug: string; rounds: number }[];
+  connected: { name: string; slug: string; partners: number; rounds: number }[];
+  grid: Grid;
+}
+export const overviewApi = async (f: Filters): Promise<CoinvestOverview> => {
+  const { from: _a, to: _b, exits: _c, sort: _d, investor: _e, lead_only: _g, ...rest } = clean(f);
+  const { data, error } = await supabase.rpc("market_coinvest_overview" as never, { _filters: rest } as never);
+  if (error) throw new Error(error.message || "Something went wrong");
+  return nums(data as unknown as CoinvestOverview);
+};
+/** The overview's sentence. */
+export function overviewTakeaway(o: CoinvestOverview): string | null {
+  const t = o.tiles;
+  if (!t.named) return null;
+  const top = o.pairs[0] ? ` ${o.pairs[0].a} and ${o.pairs[0].b} invested together most (${o.pairs[0].rounds} rounds).` : "";
+  return `${pct(t.syndicated / t.named)} of rounds that name an investor had two or more.${top}`;
+}
+
 /** Who led when the fund and a partner were in a round together. */
 export type LedBy = "fund" | "partner" | "both" | "neither";
 export function ledBy(p: Pick<Partner, "it_led" | "they_led">): LedBy {

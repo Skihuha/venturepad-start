@@ -1,5 +1,8 @@
 // ── Market › Co-investors: who would I be in a round with? (docs/MARKET_VISUAL_PLAN.md, Tab 3) ──
-// A fund picker (?fund=<slug>; an investor starts on the fund they claimed), tiles, the
+// With no fund (or ?fund=all): the whole market first (who invests together, the funds with
+// the most partners, investors per round, who joins whose leads), so anyone can read it before
+// they have a fund in mind. An investor who claimed a fund starts on it; "Whole market" goes back.
+// A fund picker (?fund=<slug>), tiles, the
 // network around the fund (15 partners, line thickness = rounds together, colour = who led;
 // moves into place once; tap a partner for the rounds you shared), breakdowns and lists.
 // Same filter bar as Deals, Pulse and Leads (the investor filter is the picker here).
@@ -16,7 +19,9 @@ import { trackEvent } from "@/lib/funnel";
 import { clean, explorer, filtersFromParams, paramsWithFilters, roundDate, usd, ROLE_LABEL, type Filters } from "@/lib/market-explorer";
 import { pct, type Readiness } from "@/lib/market-pulse";
 import type { LeadRef } from "@/lib/market-leads";
-import { coinvestApi, coinvestReadiness, ledBy, networkTakeaway, ring, type Coinvestors, type LedBy, type Partner } from "@/lib/market-coinvestors";
+import {
+  coinvestApi, coinvestReadiness, ledBy, networkTakeaway, overviewApi, overviewTakeaway, ring, type Coinvestors, type LedBy, type Partner,
+} from "@/lib/market-coinvestors";
 import { ChartFrame } from "./ChartFrame";
 import { FocusChips } from "./PulseTab";
 import { HeatGrid, PeriodBars } from "./LeadsCharts";
@@ -29,11 +34,13 @@ export function CoinvestorsTab() {
   const [params, setParams] = useSearchParams();
   const f = useMemo(() => filtersFromParams(params), [params]);
   const fundParam = params.get("fund");
+  const whole = fundParam === "all";
   const [selected, setSelected] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const key = useMemo(() => { const { from: _a, to: _b, exits: _c, sort: _d, investor: _e, lead_only: _g, ...rest } = clean(f); return rest; }, [f]);
   const { data: c, isLoading, isFetching, error } = useQuery({
     queryKey: ["market-coinvestors", fundParam, key], queryFn: () => coinvestApi.get(fundParam, f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
+    enabled: !whole,
   });
   useEffect(() => { trackEvent("market_coinvestors", { own: !fundParam, filters: Object.keys(key).length }); }, [fundParam, key]);
   useEffect(() => setSelected(null), [fundParam]);
@@ -41,6 +48,19 @@ export function CoinvestorsTab() {
   const set = (next: Filters) => setParams((cur) => { const n = paramsWithFilters(cur, clean({ ...next, investor: undefined, lead_only: undefined })); n.set("tab", "coinvestors"); return n; }, { replace: true });
   const pick = (slug: string | null) => setParams((cur) => { const n = new URLSearchParams(cur); if (slug) n.set("fund", slug); else n.delete("fund"); n.set("tab", "coinvestors"); return n; });
 
+  const bar = (
+    <>
+      <ExplorerFilters f={{ ...f, investor: undefined, lead_only: undefined }} set={set} investorName={null} setInvestorName={() => undefined} pulse />
+      <FocusChips f={{ ...f, investor: undefined, lead_only: undefined }} set={set} clearInvestor={() => undefined} investorName={null} />
+    </>
+  );
+  if (whole) return (
+    <div className="space-y-6 pulse-viz" data-testid="coinvestors">
+      {bar}
+      <FundPicker c={null} pick={pick} />
+      <Overview f={f} filterKey={key} pick={pick} />
+    </div>
+  );
   if (isLoading) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   if (error) return (
     <div className="space-y-4">
@@ -49,17 +69,11 @@ export function CoinvestorsTab() {
     </div>
   );
   if (!c) return null;
-
-  const bar = (
-    <>
-      <ExplorerFilters f={{ ...f, investor: undefined, lead_only: undefined }} set={set} investorName={null} setInvestorName={() => undefined} pulse />
-      <FocusChips f={{ ...f, investor: undefined, lead_only: undefined }} set={set} clearInvestor={() => undefined} investorName={null} />
-    </>
-  );
   if (!c.fund) return (
     <div className="space-y-6 pulse-viz" data-testid="coinvestors">
       {bar}
       <FundPicker c={c} pick={pick} />
+      <Overview f={f} filterKey={key} pick={pick} />
     </div>
   );
 
@@ -197,6 +211,69 @@ export function CoinvestorsTab() {
   );
 }
 
+// ── The whole market: who invests together (no fund picked) ──────────────────
+function Overview({ f, filterKey, pick }: { f: Filters; filterKey: Record<string, unknown>; pick: (slug: string | null) => void }) {
+  const { data: o, isLoading } = useQuery({
+    queryKey: ["market-coinvest-overview", filterKey], queryFn: () => overviewApi(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
+  });
+  if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!o) return <Card className="p-6 text-sm text-muted-foreground">We couldn't load the market just now. Try again in a minute.</Card>;
+  const t = o.tiles;
+  const sizes = ["2", "3", "4", "5+"].map((k) => ({ period: k === "5+" ? "5 or more" : k, value: o.syndicate_size[k] ?? 0 }));
+  const solo = o.syndicate_size["1"] ?? 0;
+  return (
+    <section className="space-y-4" aria-labelledby="co-market-h" data-testid="co-overview">
+      <div>
+        <h2 id="co-market-h" className="text-lg font-semibold">Who invests together across the market</h2>
+        <p className="text-sm text-muted-foreground">Startup rounds in the last 24 months for the filters above. A fund's vehicles count as the fund. Tap a fund to see its own partners.</p>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="co-overview-tiles">
+        <Tile label="Rounds with 2+ investors" value={t.named ? pct(t.syndicated / t.named) : "–"} note={`${t.syndicated} of ${t.named} that name an investor`} />
+        <Tile label="Investors in a typical round" value={t.median_investors != null ? String(Math.round(t.median_investors)) : "–"} note="median, as articles name them" />
+        <Tile label="Funds in these rounds" value={t.funds.toLocaleString()} note={`${t.rounds} rounds`} />
+        <Tile label="Pairs that came back together" value={t.repeat_pairs.toLocaleString()} note="in 2 or more rounds" />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <ChartFrame id="co-pairs" question="Which funds invest together most?" n={t.syndicated} takeaway={overviewTakeaway(o)}
+          how="Pairs of funds named in the same startup round, at least twice in 24 months. A round with several investors makes several pairs."
+          table={{ head: ["Fund", "And", "Rounds together"], rows: o.pairs.map((x) => [x.a, x.b, x.rounds]) }}>
+          {o.pairs.length ? (
+            <ul className="divide-y">
+              {o.pairs.map((x) => (
+                <li key={x.a_slug + x.b_slug} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    <button type="button" className="min-h-10 hover:underline" onClick={() => pick(x.a_slug)}>{x.a}</button> + <button type="button" className="min-h-10 hover:underline" onClick={() => pick(x.b_slug)}>{x.b}</button>
+                  </span>
+                  <span className="tabular-nums text-xs text-muted-foreground shrink-0">{x.rounds} rounds</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">No pair has invested together twice yet for these filters.</p>}
+        </ChartFrame>
+        <ChartFrame id="co-connected" question="Which funds have the most partners?" n={t.rounds}
+          takeaway={o.connected[0] ? `${o.connected[0].name} was in rounds with ${o.connected[0].partners} different funds.` : null}
+          how="Different funds named alongside each fund in startup rounds, last 24 months. The well-connected funds are the ones most likely to bring others into a round."
+          table={{ head: ["Fund", "Different partners", "Rounds"], rows: o.connected.map((x) => [x.name, x.partners, x.rounds]) }}>
+          <RankBars rows={o.connected.map((x) => ({ name: x.name, slug: x.slug, rounds: x.partners }))} empty="No fund with partners yet." onPick={(slug) => pick(slug)} unit="partners" />
+        </ChartFrame>
+        <ChartFrame id="co-size-all" question="How many investors are in a round?" n={t.named}
+          takeaway={t.named ? `${pct(solo / t.named)} of rounds name a single investor; ${pct((o.syndicate_size["5+"] ?? 0) / t.named)} name five or more.` : null}
+          how="Investors the article names in each startup round. Articles don't always list every investor, so these are floors."
+          table={{ head: ["Investors named", "Rounds"], rows: [["1", solo], ...sizes.map((x) => [x.period, x.value] as [string, number])] }}>
+          <PeriodBars kind="count" label="Rounds" rows={[{ period: "1", value: solo }, ...sizes]} />
+        </ChartFrame>
+      </div>
+      {o.grid.rows.length > 0 && o.grid.columns.length > 0 && (
+        <ChartFrame id="co-grid-all" question="Who joins whose leads?" n={o.grid.rows.reduce((s, r) => s + r.cells.reduce((a, b) => a + b, 0), 0)}
+          how="The 8 funds that led most against the 8 that joined led rounds most, last 24 months. Each cell: rounds where the row fund led and the column fund joined. Tap a column to see that fund's partners."
+          table={{ head: ["Lead", ...o.grid.columns.map((x) => x.label)], rows: o.grid.rows.map((r) => [r.name, ...r.cells]) }}>
+          <HeatGrid grid={o.grid} dealsFor={(slug) => `/market-intelligence?tab=coinvestors&fund=${encodeURIComponent(slug)}`} onColumn={(slug) => pick(slug)} />
+        </ChartFrame>
+      )}
+    </section>
+  );
+}
+
 // ── Picking a fund ───────────────────────────────────────────────────────────
 function FundPicker({ c, pick }: { c: Coinvestors | null; pick: (slug: string | null) => void }) {
   const [q, setQ] = useState("");
@@ -211,11 +288,12 @@ function FundPicker({ c, pick }: { c: Coinvestors | null; pick: (slug: string | 
           <Link to={profile(c.fund.slug)} className="font-semibold hover:underline">{c.fund.name}</Link>
           {c.own && c.own.slug !== c.fund.slug && <Button variant="outline" className="h-10" onClick={() => pick(null)}>Back to {c.own.name}</Button>}
           {c.own?.slug === c.fund.slug && <span className="text-xs text-muted-foreground">your fund</span>}
+          <Button variant="outline" className="h-10" onClick={() => pick("all")}>Whole market</Button>
         </div>
       ) : (
         <div>
-          <h2 className="font-semibold">Pick a fund</h2>
-          <p className="text-sm text-muted-foreground">See who it invests with. Investors who have claimed their fund start on it.</p>
+          <h2 className="font-semibold">Look at one fund</h2>
+          <p className="text-sm text-muted-foreground">Search for a fund to see who it invests with, who joins its leads and whose leads it joins. Below: the whole market.</p>
         </div>
       )}
       <div className="relative max-w-md">
@@ -233,7 +311,7 @@ function FundPicker({ c, pick }: { c: Coinvestors | null; pick: (slug: string | 
       </div>
       {!c?.fund && (c?.suggestions?.length ?? 0) > 0 && (
         <div>
-          <p className="text-xs text-muted-foreground mb-1">Busiest in this space (last 2 years)</p>
+          <p className="text-xs text-muted-foreground mb-1">Busiest funds in this space (last 2 years)</p>
           <div className="flex flex-wrap gap-2">
             {c!.suggestions!.map((s) => (
               <button key={s.slug} type="button" onClick={() => pick(s.slug)} className="min-h-10 rounded-full border px-3 text-sm hover:bg-muted">
@@ -328,7 +406,8 @@ function SharedRounds({ fundId, fundName, partner, onClose }: { fundId: string; 
 }
 
 // ── Small pieces ─────────────────────────────────────────────────────────────
-function RankBars({ rows, empty, onPick }: { rows: LeadRef[]; empty: string; onPick: (slug: string) => void }) {
+/** Ranked bars. With `unit` (the overview), tapping a name opens that fund here instead of its profile. */
+function RankBars({ rows, empty, onPick, unit }: { rows: LeadRef[]; empty: string; onPick: (slug: string) => void; unit?: string }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
   const max = Math.max(1, ...rows.map((r) => r.rounds));
   return (
@@ -336,8 +415,10 @@ function RankBars({ rows, empty, onPick }: { rows: LeadRef[]; empty: string; onP
       {rows.map((r) => (
         <li key={r.slug}>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 min-h-10">
-            <Link to={profile(r.slug)} onClick={() => onPick(r.slug)} className="truncate text-sm hover:underline">{r.name}</Link>
-            <span className="tabular-nums text-xs text-muted-foreground">{r.rounds}</span>
+            {unit
+              ? <button type="button" onClick={() => onPick(r.slug)} className="truncate text-left text-sm hover:underline min-h-10">{r.name}</button>
+              : <Link to={profile(r.slug)} onClick={() => onPick(r.slug)} className="truncate text-sm hover:underline">{r.name}</Link>}
+            <span className="tabular-nums text-xs text-muted-foreground">{r.rounds}{unit ? ` ${unit}` : ""}</span>
             <span className="col-span-2 h-2 rounded-sm" style={{ width: `${(r.rounds / max) * 100}%`, background: "var(--pv-1)" }} />
           </div>
         </li>

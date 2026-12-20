@@ -352,3 +352,24 @@ tab is tracked (`market_*` funnel events), so we learn which views investors com
   year. Norrsken22 on 20 Dec 2026: 16 rounds, 10 led, 69 partners, 75% with a repeat partner; by
   stage shows (15 of 16 have a stage); Africa vs abroad waits (5 of 69 partners have a known home
   country).
+
+## 9. Investor experience (December 2026)
+
+An investor (angel, VC, DFI) comes to answer: what is happening in my space, who leads, who
+would I invest with, and which founders want me. So:
+
+- **Menu = the views.** Home · Deals · Funding trends · Lead investors · Co-investors · Reports
+  (phones: Home · Deals · Trends · More). The page drops its tab strip for investors. "Market
+  Signals" (an older per-role summary that the views now cover) and the news list are gone.
+- **Names people understand.** Pulse → Funding trends; Leads → Lead investors.
+- **Home reads the market through the thesis**: tiles, rounds per month by stage, new rounds and
+  who leads in that space, one sector and place at a time; then founders looking for you and deal
+  flow, then the fund (claim, confirm rounds, its co-investors), then the thesis.
+- **Funding trends** opens on rounds (or dollars) per month split by stage, with the total and its
+  3-month average one tap away; then the latest and largest rounds; then "Where is the money
+  going?" and "What kind of rounds?"; exits last. 45% of rounds didn't state a stage on 20 Dec
+  2026, shown in grey rather than hidden.
+- **Co-investors starts with the whole market** (59% of rounds that name an investor had two or
+  more; 126 pairs came back together), so it is useful before anyone has a fund in mind. A
+  claimed fund still opens on itself, with "Whole market" one tap away.
+

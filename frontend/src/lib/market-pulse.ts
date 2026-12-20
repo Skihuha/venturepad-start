@@ -45,12 +45,30 @@ export const pulseApi = {
     if (error) throw new Error(error.message || "Something went wrong");
     return nums(data as unknown as Pulse);
   },
+  /** Startup rounds per month for 24 months, by stage group (rounds and dollars). */
+  stages: async (f: Filters): Promise<PulseStages> => {
+    const { from: _a, to: _b, exits: _c, sort: _d, ...rest } = clean(f);
+    const { data, error } = await supabase.rpc("market_pulse_stages" as never, { _filters: rest } as never);
+    if (error) throw new Error(error.message || "Something went wrong");
+    return nums(data as unknown as PulseStages);
+  },
   fill: async () => {
     const { data, error } = await supabase.rpc("market_fill_status" as never);
     if (error) throw new Error(error.message || "Something went wrong");
     return nums(data as unknown as FillStatus);
   },
 };
+export interface PulseStages { months: { month: string; rounds: Record<string, number>; usd: Record<string, number> }[] }
+/** Stage groups bottom to top in the stacked chart; "Not stated" last, in grey. */
+export const STAGE_STACK = ["Pre-Seed", "Seed", "Series A", "Series B+", "Other", "Not stated"] as const;
+/** Each stage's share of rounds (or dollars) over the months given. */
+export function stageShares(months: PulseStages["months"], measure: "rounds" | "usd"): { stage: string; value: number; share: number }[] {
+  const tot: Record<string, number> = {};
+  for (const m of months) for (const [k, v] of Object.entries(m[measure])) tot[k] = (tot[k] ?? 0) + v;
+  const all = Object.values(tot).reduce((s, v) => s + v, 0);
+  return STAGE_STACK.map((stage) => ({ stage, value: tot[stage] ?? 0, share: all ? (tot[stage] ?? 0) / all : 0 }));
+}
+
 export interface FillStatus {
   rounds: number; read_v2: number; stage: number; instrument: number;
   investor_slots: number; investor_typed: number; rereads_left: number; types_left: number;

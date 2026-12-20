@@ -3,7 +3,8 @@ import { useState, useEffect } from "react";
 import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
-import { LayoutDashboard, Mail, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare } from "@/components/icons";
+import { LayoutDashboard, Mail, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare, TrendingUp, Activity, Users2 } from "@/components/icons";
+import { navActive } from "@/lib/nav-active";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadBilling, packageSummary } from "@/lib/billing";
@@ -103,7 +104,7 @@ function useLayoutPref() {
 }
 
 // ── SECTION: Navigation Items Definition ─────────────────────────────────────
-interface NavItem { label: string; href: string; icon: React.ElementType; key?: string; alwaysOn?: boolean; }
+interface NavItem { label: string; href: string; icon: React.ElementType; key?: string; alwaysOn?: boolean; onHome?: boolean; /** phone tab label */ short?: string }
 
 // Derived from the shared feature registry (frontend/src/lib/feature-registry.ts) --
 // the one source of truth for both this nav and the first-login FeaturePicker, so
@@ -119,7 +120,7 @@ const advisorNav: NavItem[] = [
   { label: "My Panel",         href: "/advisor/panel",            icon: BarChart3     },
   { label: "Optimize Profile", href: "/advisor/panel?tab=profile",icon: PenLine       },
   { label: "Insights",         href: "/advisor/panel?tab=insights",icon: BookOpen     },
-  { label: "Market Signals",   href: "/market-intelligence",       icon: BarChart3     },
+  { label: "Market",           href: "/market-intelligence",       icon: BarChart3, key: "market-intel" },
   { label: "Events",         href: "/sessions",                 icon: Users         },
 ];
 
@@ -131,9 +132,16 @@ const adminNav: NavItem[] = [
   { label: "Simulator", href: "/admin/simulator",         icon: Target    },
 ];
 
+// Investors: the Market views are the menu itself (no tab strip on the page). Phones show
+// Home · Deals · Trends and put the rest under More.
 const investorNav: NavItem[] = [
-  { label: "Dashboard", href: "/investor/dashboard", icon: LayoutDashboard },
-  { label: "Market Signals", href: "/market-intelligence", icon: BarChart3 },
+  { label: "Home", short: "Home", href: "/investor/dashboard", icon: LayoutDashboard, key: "investor-home" },
+  { label: "Deals", short: "Deals", href: "/market-intelligence?tab=deals", icon: TrendingUp, key: "market-deals" },
+  { label: "Funding trends", short: "Trends", href: "/market-intelligence?tab=pulse", icon: Activity, key: "market-trends" },
+  { label: "Lead investors", href: "/market-intelligence?tab=leads", icon: Target, key: "market-leads" },
+  { label: "Co-investors", href: "/market-intelligence?tab=coinvestors", icon: Users2, key: "market-coinvestors" },
+  { label: "Reports", href: "/market-intelligence?tab=patterns", icon: Newspaper, key: "market-reports" },
+  { label: "Investor graph", href: "/market-intelligence/graph", icon: Network, key: "market-graph", onHome: true },
 ];
 
 function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
@@ -426,16 +434,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
     const items = barNav.map((item) => {
-      // Support hrefs with ?tab= params (e.g. /advisor/panel?tab=profile)
-      const [hrefPath, hrefQuery] = item.href.split("?");
-      const hrefParams = hrefQuery ? new URLSearchParams(hrefQuery) : null;
-      const isActive =
-        (location.pathname === hrefPath &&
-          (!hrefParams ||
-            [...hrefParams.entries()].every(([k, v]) => new URLSearchParams(location.search).get(k) === v)
-          )
-        ) ||
-        (!hrefQuery && hrefPath.length > 1 && location.pathname.startsWith(hrefPath + "/"));
+      // Hrefs may carry ?tab= params (e.g. /advisor/panel?tab=profile): lib/nav-active.ts
+      const isActive = navActive(location.pathname, location.search, item.href);
       const Icon = item.icon;
 
       // Special case: Toolbox — rendered as dropdown with all 5 calculators

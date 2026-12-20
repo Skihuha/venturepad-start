@@ -78,9 +78,9 @@ describe("Gee's notes", () => {
   it("name only parts that exist", () => {
     const missing = Object.keys(GEE_ANCHORS).filter((k) => {
       if (k.startsWith("page:")) return false;
-      // desktop menu items are named nav-<feature key>, or nav-<label> for advisor and investor menus
-      if (k.startsWith("nav-")) return !navKeys.has(k) && !src.includes(`data-tour="${k}"`) && !["nav-my-panel", "nav-insights", "nav-market-signals"].includes(k);
-      if (k.startsWith("m-tab-")) return !src.includes(`testId="${k.slice(2)}"`) && !["m-tab-funding", "m-tab-market", "m-tab-investors"].includes(k);
+      // desktop menu items are named nav-<feature key>, or nav-<key> for advisor and investor menus
+      if (k.startsWith("nav-")) return !navKeys.has(k) && !src.includes(`data-tour="${k}"`) && !src.includes(`key: "${k.slice(4)}"`) && !["nav-my-panel", "nav-insights"].includes(k);
+      if (k.startsWith("m-tab-")) return !src.includes(`testId="${k.slice(2)}"`) && !["m-tab-funding", "m-tab-market", "m-tab-investors", "m-tab-deals", "m-tab-trends"].includes(k);
       return !new RegExp(`data-(testid|tour|gee)="${k}"`).test(src);
     });
     expect(missing).toEqual([]);
