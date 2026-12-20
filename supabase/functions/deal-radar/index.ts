@@ -4,6 +4,9 @@
 //   backfill {limit}  → articles of rounds already in `deals`, read again with extractor v2
 //                       (roles, instrument, original currency, the words behind each fact),
 //                       rounds with an unknown role first (deal_v2_reread_next)
+//   companies {limit} → funded companies with thin profiles: the newest article and the company's
+//                       own homepage are read, and the facts a profile needs are kept only with the
+//                       words they came from (_shared/company-enrich.ts, company_enrich_apply)
 //   types {limit}     → investors still typed "unknown" or with no head office country: the model
 //                       types them and names the country from name, site and the articles' words;
 //                       only sure answers are kept (_shared/investor-type.ts); recent leads first
@@ -39,6 +42,7 @@ import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
 import { agreeCountries, cleanTypes, countryPrompt, typePrompt, type TypeRow } from "../_shared/investor-type.ts";
+import { cleanCompany, companyPrompt, pickWebsite, type CompanyAnswer, type EnrichRow, type Source } from "../_shared/company-enrich.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
 import {
@@ -147,13 +151,14 @@ serveWithCors(async (req) => {
   }
   // At most 6 runs an hour of each kind, whoever starts them (each run makes up to `limit` AI
   // calls). Kinds count apart, so the frequent scope and types runs never starve news reading.
-  const kind = ["feeds", "scope", "queue", "history", "sme", "backfill", "types"].includes(body.action) ? body.action : "run";
+  const kind = ["feeds", "scope", "queue", "history", "sme", "backfill", "types", "companies"].includes(body.action) ? body.action : "run";
   if (!(await allow(admin, { key: `deal-radar:${kind}`, limit: 6, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
   deadline = Date.now() + BUDGET_MS;
   try {
     if (body.action === "feeds") return json(await checkFeeds(admin, Math.min(limit, 30)));
     if (body.action === "scope") return json(await scopeRun(admin, Math.min(limit, 25)));
     if (body.action === "types") return json(await typesRun(admin, Math.min(limit, 25)));
+    if (body.action === "companies") return json(await companiesRun(admin, Math.min(limit, 12)));
     if (body.action === "queue") {
       const q = await queueItems(admin, Math.min(limit, 15));
       const r = await readAll(admin, q);
@@ -605,6 +610,54 @@ async function typesRun(admin: SupabaseClient, limit: number) {
   if (e2) throw new Error(`types apply: ${e2.message}`);
   // countries_sure: first call's sure countries; countries_kept: those the second opinion confirmed.
   return { asked: rows.length, answered: answers.length, countries_sure: countriesSure, countries_kept: countriesKept, ...(applied as Record<string, unknown>) };
+}
+
+// ── Company profiles: the newest article and the homepage, facts kept with their words ──
+async function companiesRun(admin: SupabaseClient, limit: number) {
+  const { data, error } = await admin.rpc("company_enrich_next", { _n: limit });
+  if (error) throw new Error(`companies list: ${error.message}`);
+  const rows = (data ?? []) as EnrichRow[];
+  if (!rows.length) return { read: 0, left: 0 };
+  const answers: CompanyAnswer[] = [], asked: string[] = [];
+  let sites = 0, noText = 0, aiDown = false;
+  for (const row of rows) {
+    if (deadline - Date.now() < 25_000) break;   // the rest are read next run
+    asked.push(row.id);
+    const sources: Source[] = [];
+    let website = row.website;
+    for (const url of row.urls ?? []) {
+      const { text: html, why } = await get(url, "text/html", 20_000);
+      if (why === OUT_OF_TIME) break;
+      const text = html ? htmlText(html) : "";
+      if (text.length < 200 || injectionSignals(text).length) continue;
+      sources.push({ label: "article", url, text });
+      website ??= pickWebsite(row.name, html!, url);
+      break;
+    }
+    if (website && deadline - Date.now() > 30_000) {
+      const home = website.startsWith("http") ? website : `https://${website}`;
+      const { text: html } = await get(home, "text/html", 15_000);
+      const meta = html?.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? "";
+      const text = html ? `${meta} ${htmlText(html)}`.trim() : "";
+      if (text.length >= 120 && !injectionSignals(text).length) { sources.push({ label: "website", url: home, text }); sites++; }
+    }
+    if (!sources.length) { noText++; continue; }
+    try {
+      const p = companyPrompt({ ...row, website }, sources);
+      const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
+        { maxTokens: 1500, temperature: 0, json: true, timeoutMs: 30_000, maxWaitS: 8 });
+      answers.push(cleanCompany(parseJson(out.text), { ...row, website }, sources));
+    } catch (e) {
+      await logError("deal-radar", "companies: AI unavailable", String(e));
+      aiDown = true;
+      asked.pop();   // not counted as a try
+      break;
+    }
+  }
+  if (!asked.length) return { read: 0, ai_down: aiDown };
+  const { data: applied, error: e2 } = await admin.rpc("company_enrich_apply", { _rows: answers, _ids: asked });
+  if (e2) throw new Error(`companies apply: ${e2.message}`);
+  return { asked: asked.length, answered: answers.length, sites_read: sites, no_text: noText, ai_down: aiDown, ...(applied as Record<string, unknown>) };
 }
 
 // ── Articles queued by a person or by a recall-test miss ─────────────────────

@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Bell, Clock, Loader2 } from "@/components/icons";
 import { stageText, usd } from "@/lib/market-explorer";
 import { countryName } from "@/lib/investor-agent";
+import { companyHref } from "@/lib/profile-links";
 import { fitChips, fitsApi, gapLine, thesisLine, type AlertFrequency, type FitRound, type RaisedBefore } from "@/lib/investor-fits";
 
 const roundHref = (id: string) => `/market-intelligence?tab=deals&round=${encodeURIComponent(id)}`;
@@ -128,7 +129,7 @@ function RaisedBeforeCard({ rows, total, gap }: { rows: RaisedBefore[]; total: n
         <ul className="divide-y">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link to={roundHref(r.id)} className="block px-4 py-3 hover:bg-muted min-h-11">
+              <Link to={companyHref(r.slug)} className="block px-4 py-3 hover:bg-muted min-h-11">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="font-medium">{r.company}</span>
                   <span className="text-sm tabular-nums text-muted-foreground">{r.months} months ago</span>
