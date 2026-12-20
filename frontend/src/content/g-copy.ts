@@ -255,6 +255,49 @@ export const G_ONBOARD = {
   homeChange: "Change",
   homeNone: "Tell Gee what you're working towards, and Home will put the right tools first.",
   homeNoneCta: "Set my goal (1 minute)",
+  /** The goal can't be skipped on first sign-in; this is the only way out. */
+  signOut: "Sign out",
+  goalRequired: "Pick one to continue. You can change it any time.",
+  /** Gee draws the plan (components/g/GeePlanScene.tsx). */
+  sceneGoal: "Your goal",
+  /** The weekly slot in the calendar (components/onboarding/PracticeStep.tsx). */
+  practiceQ: {
+    founder: "Investors push hardest on the questions you haven't practised. Want Pitch Simulator practice in your calendar?",
+    investor: "Want a weekly deal review in your calendar? I'll have the rounds that fit you ready.",
+    accelerator: "Want a weekly cohort check-in in your calendar?",
+    advisor: "Want weekly office hours in your calendar, to answer founders?",
+  } as Record<string, string>,
+  practiceHow: "How often?",
+  practiceAt: "At (Nairobi time)",
+  practiceGoogle: "Add to Google Calendar",
+  practiceIcs: "Other calendars (.ics)",
+  practiceSkip: "Not now",
+  practiceDone: "Done",
+  practiceSaved: (when: string) => `Saved: ${when}. When your calendar opens, tap Save, then come back here.`,
+  practiceDetails: {
+    founder: "A practice meeting with an investor character who pushes on your numbers. 20 minutes.",
+    investor: "Rounds of the last week that fit your thesis, and what changed in your list.",
+    accelerator: "How your cohort is doing, and investors active at their stage.",
+    advisor: "Founders' requests and the reports shared with you.",
+  } as Record<string, string>,
+  homePractice: "Pitch practice:",
+  homePracticeAdd: "Add pitch practice to my calendar",
+  /** Investors, accelerators and advisors (components/onboarding/RoleOnboarding.tsx). */
+  roleHelloBody: "I'll set VenturePrep up around what you're here to do. A few quick questions, about a minute.",
+  kindQ: "What kind of investor are you?",
+  roleGoalQ: "What's the main thing you want from VenturePrep?",
+  afterRoleGoal: (label: string) => `${label}. I'll put that first.`,
+  thesisQ: "What do you invest in? Say it the way you'd tell a founder: sectors, stages, countries, cheque size.",
+  thesisAccelQ: "Which startups do you take into your programme? Sectors, stage, countries, what you offer.",
+  thesisHint: "e.g. Pre-seed and seed fintech in Kenya and Nigeria, $25k to $100k, mostly B2B",
+  thesisDraft: "Draft it for me",
+  thesisDrafting: "Reading what you invest in…",
+  thesisReview: "Here's your thesis as I read it. Change anything that's off, then save.",
+  thesisNone: "I couldn't turn that into a thesis. Add a sector, stage or country, or fill it in yourself later.",
+  thesisSave: "Save my thesis",
+  thesisSelf: "I'll fill it in myself",
+  thesisSaved: "Saved. Home's lists now read it.",
+  thesisSummaryLead: "So:",
 };
 
 // ── Sketch cards: the founder's plan drawn as questions ─────────────────────

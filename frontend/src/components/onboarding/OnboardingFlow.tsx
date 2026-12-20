@@ -10,17 +10,21 @@
 // founder's first three tools (lib/goals.ts planFor), saved to founder_goals so
 // Home, Gee chat and every agent know the goal. Opened again from Home's
 // "Your goal" card in "edit" mode (no hello, no "how did you find us").
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
+import { Chip, TypeBox } from "@/components/onboarding/parts";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ArrowLeft, ArrowRight, Gift, Loader2, Mic, Send, StopCircle } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Gift } from "@/components/icons";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GCelebrate } from "@/components/g/GCelebrate";
 import { GCharacter } from "@/components/g/GCharacter";
 import { GSketchCard } from "@/components/g/GSketchCard";
 import { GeeColourPicker } from "@/components/g/GeeColourPicker";
-import { playBack, transcribeAnswer, voiceAnswersOn, VoiceError } from "@/lib/gee-onboard";
+import { GeePlanScene } from "@/components/g/GeePlanScene";
+import { PracticeStep } from "@/components/onboarding/PracticeStep";
+import { supabase } from "@/lib/supabase";
+import { playBack } from "@/lib/gee-onboard";
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
 import { G_ONBOARD as C } from "@/content/g-copy";
 import { trackEvent } from "@/lib/funnel";
@@ -40,90 +44,7 @@ function markDone(userId: string) {
   try { localStorage.setItem(WELCOME_DONE_PREFIX + userId, "1"); } catch { /* storage blocked */ }
 }
 
-type Step = "hello" | "heard" | "goal" | "win" | "raising" | "plan";
-
-function Chip({ label, onClick, selected }: { label: string; onClick: () => void; selected?: boolean }) {
-  return (
-    <button type="button" onClick={onClick}
-      className={cn("min-h-[44px] rounded-full border px-4 py-2 text-sm font-semibold text-left transition-colors",
-        selected ? "border-primary bg-primary/10 text-primary" : "border-border bg-card hover:border-primary/50 hover:bg-primary/5")}>
-      {label}
-    </button>
-  );
-}
-
-const MAX_RECORDING_MS = 45_000;
-
-function TypeBox({ placeholder, onSend, max = 300, busy = false, step }: {
-  placeholder: string; onSend: (text: string) => void; max?: number; busy?: boolean; step: string;
-}) {
-  const [text, setText] = useState("");
-  const [voice, setVoice] = useState<"off" | "listening" | "writing">("off");
-  const [voiceNote, setVoiceNote] = useState("");
-  const rec = useRef<{ mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; timer: number } | null>(null);
-  const canSpeak = useRef(voiceAnswersOn()).current;
-  useEffect(() => () => { const r = rec.current; if (r) { clearTimeout(r.timer); r.stream.getTracks().forEach((t) => t.stop()); } }, []);
-
-  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t && !busy && voice === "off") onSend(t); };
-
-  const stop = () => { const r = rec.current; if (r && r.mr.state !== "inactive") { clearTimeout(r.timer); r.mr.stop(); } };
-  const start = async () => {
-    setVoiceNote("");
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { setVoiceNote(C.micBlocked); trackEvent("onboard_voice", { step, ok: false, why: "blocked" }); return; }
-    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported?.(t));
-    const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
-    const chunks: Blob[] = [];
-    mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-    mr.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      rec.current = null;
-      const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-      if (blob.size < 2000) { setVoice("off"); setVoiceNote(C.noSpeech); return; }
-      setVoice("writing");
-      try {
-        const said = await transcribeAnswer(blob);
-        if (said) setText((prev) => (prev ? `${prev} ${said}` : said).slice(0, max));
-        else setVoiceNote(C.noSpeech);
-        trackEvent("onboard_voice", { step, ok: !!said });
-      } catch (e) {
-        setVoiceNote(e instanceof VoiceError ? e.message : C.noSpeech);
-        trackEvent("onboard_voice", { step, ok: false, why: "server" });
-      } finally {
-        setVoice("off");
-      }
-    };
-    rec.current = { mr, stream, chunks, timer: window.setTimeout(stop, MAX_RECORDING_MS) };
-    mr.start();
-    setVoice("listening");
-  };
-
-  return (
-    <div className="mt-3">
-      <form onSubmit={submit} className="flex items-center gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value.slice(0, max))} placeholder={voice === "listening" ? C.listening : placeholder} aria-label={placeholder}
-          disabled={busy || voice !== "off"}
-          className="flex-1 min-w-0 h-11 rounded-full border border-border bg-background px-4 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60" />
-        {canSpeak && (
-          <button type="button" onClick={voice === "listening" ? stop : () => void start()} disabled={busy || voice === "writing"}
-            aria-label={voice === "listening" ? C.stop : C.speak} aria-pressed={voice === "listening"} data-testid="onboard-voice"
-            className={cn("h-11 w-11 shrink-0 rounded-full border inline-flex items-center justify-center disabled:opacity-40",
-              voice === "listening" ? "border-destructive text-destructive bg-destructive/10" : "border-border text-foreground")}>
-            {voice === "writing" ? <Loader2 className="h-4 w-4 animate-spin" /> : voice === "listening" ? <StopCircle className="h-5 w-5" /> : <Mic className="h-4 w-4" />}
-          </button>
-        )}
-        <button type="submit" disabled={!text.trim() || busy || voice !== "off"} aria-label={C.send}
-          className="h-11 w-11 shrink-0 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center disabled:opacity-40">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-        </button>
-      </form>
-      <p className="mt-1.5 min-h-[1rem] text-xs text-muted-foreground" aria-live="polite" data-testid="onboard-voice-note">
-        {voice === "writing" ? C.transcribing : voice === "listening" ? C.listening : voiceNote}
-      </p>
-    </div>
-  );
-}
+type Step = "hello" | "heard" | "goal" | "win" | "raising" | "plan" | "practice";
 
 export function OnboardingFlow({ userId, firstName, mode = "first", initial, onTour, onClose }: {
   userId: string;
@@ -142,6 +63,10 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
   const [saveFailed, setSaveFailed] = useState(false);
   const [thinking, setThinking] = useState(false);
   const beginRef = useRef<HTMLButtonElement>(null);
+  const [nextHref, setNextHref] = useState<string>("/dashboard");
+  // First sign-in: the goal can't be skipped. Until the plan shows there's no
+  // close button, Escape and clicks outside do nothing, and only Sign out leaves.
+  const locked = mode === "first" && step !== "plan" && step !== "practice";
 
   const { data: billing } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false, enabled: mode === "first" });
   const gift = billing?.passes.find((p) => p.product_id === "welcome");
@@ -162,7 +87,9 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
     setStep(prev);
   };
 
+  const signOut = async () => { qc.clear(); await supabase.auth.signOut({ scope: "local" }); navigate("/", { replace: true }); };
   const close = (href?: string) => {
+    if (locked) return;
     markDone(userId);
     if (step !== "plan") trackEvent("onboard_skip", { step, mode });
     onClose();
@@ -225,15 +152,21 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent className="max-w-lg max-h-[92vh] overflow-y-auto p-5 sm:p-6" data-testid="onboarding-flow"
+      <DialogContent hideClose={locked} className="max-w-lg max-h-[92vh] overflow-y-auto p-5 sm:p-6" data-testid="onboarding-flow"
+        onEscapeKeyDown={(e) => { if (locked) e.preventDefault(); }} onPointerDownOutside={(e) => { if (locked) e.preventDefault(); }}
+        onInteractOutside={(e) => { if (locked) e.preventDefault(); }}
         onOpenAutoFocus={(e) => { if (beginRef.current) { e.preventDefault(); beginRef.current.focus(); } }}>
         <div className="flex items-center justify-between min-h-[40px] pr-8">
-          {history.length > 0 && step !== "plan" ? (
+          {history.length > 0 && step !== "plan" && step !== "practice" ? (
             <button type="button" onClick={back} disabled={thinking} className="inline-flex items-center gap-1 min-h-[40px] text-sm font-semibold text-muted-foreground hover:text-foreground">
               <ArrowLeft className="h-4 w-4" /> {C.back}
             </button>
           ) : <span />}
-          {step !== "plan" && (
+          {locked ? (
+            <button type="button" onClick={() => void signOut()} className="min-h-[40px] text-sm text-muted-foreground hover:text-foreground" data-testid="onboard-signout">
+              {C.signOut}
+            </button>
+          ) : mode === "edit" && step !== "plan" && (
             <button type="button" onClick={() => close()} className="min-h-[40px] text-sm text-muted-foreground hover:text-foreground" data-testid="onboard-skip">
               {C.skip}
             </button>
@@ -254,19 +187,27 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
               {C.helloCta} <ArrowRight className="h-5 w-5" />
             </button>
           </div>
+        ) : step === "practice" ? (
+          <>
+            <DialogTitle className="sr-only">{C.practiceQ.founder}</DialogTitle>
+            <DialogDescription className="sr-only">{C.practiceHow}</DialogDescription>
+            <PracticeStep audience="founder" userId={userId} onDone={() => close(nextHref)} />
+          </>
         ) : step === "plan" ? (
           <div className="g-rise" data-testid="onboard-plan">
             <DialogTitle className="text-xl font-extrabold">{C.planTitle(name)}</DialogTitle>
             <DialogDescription className="mt-1 text-sm text-muted-foreground">{C.planBody}</DialogDescription>
             {lastEcho && <GSpeechBubble message={lastEcho} className="mt-3" testId="onboard-echo" />}
             {saveFailed && <p className="mt-3 text-sm text-destructive" role="alert">{C.saveError}</p>}
-            {plan[0] && <GSketchCard step={plan[0]} className="mt-4" />}
+            {mode === "first"
+              ? <GeePlanScene className="mt-4" steps={plan.map((k) => STEPS[k].tool)} goal={a.goal_text || GOALS.find((g) => g.key === a.goal)?.label || C.sceneGoal} />
+              : plan[0] && <GSketchCard step={plan[0]} className="mt-4" />}
             <ol className="mt-4 space-y-2">
               {plan.map((k, i) => {
                 const s = STEPS[k];
                 return (
                   <li key={k}>
-                    <button type="button" onClick={() => close(s.href)} data-testid={`onboard-plan-${k}`}
+                    <button type="button" onClick={() => { if (mode === "first") { setNextHref(s.href); go("practice"); } else close(s.href); }} data-testid={`onboard-plan-${k}`}
                       className={cn("w-full flex items-center gap-3 rounded-[10px] border p-3 min-h-[56px] text-left transition-colors",
                         i === 0 ? "border-2 border-primary bg-primary/5" : "border-border hover:border-primary/50")}>
                       <span className={cn("h-7 w-7 shrink-0 rounded-full inline-flex items-center justify-center text-sm font-bold",
@@ -292,6 +233,12 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
               </div>
             )}
             {mode === "first" && <div className="mt-3"><WeeklyOptIn variant="tick" /></div>}
+            {mode === "first" && (
+              <button type="button" onClick={() => { setNextHref(plan[0] ? STEPS[plan[0]].href : "/dashboard"); go("practice"); }} data-testid="onboard-plan-next"
+                className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2">
+                {C.helloCta} <ArrowRight className="h-5 w-5" />
+              </button>
+            )}
             <div className="flex flex-col sm:flex-row gap-2 pt-3">
               {mode === "first" && onTour && (
                 <button type="button" onClick={() => { close(); onTour(); }} className="flex-1 min-h-[40px] text-sm font-semibold text-primary hover:underline">

@@ -1,6 +1,13 @@
 # Gee everywhere: a goal for every user, and Gee on any funding page
 
-*Product plan, 2026-12-20. Status: proposed. Follows `docs/GEE_GUIDE_PLAN.md` (Phases 1–5 built).*
+*Product plan, 2026-12-20. Status: Release 1 built; Releases 2–5 in progress. Follows `docs/GEE_GUIDE_PLAN.md` (Phases 1–5 built).*
+
+**Decisions (2026-12-20).** "Ex-director" means accelerators. Investors can fill in the thesis
+themselves or have Gee draft it from their own words. The funding-page badge is on by default.
+Founders are offered Pitch Simulator practice in their calendar (3 times a week by default, not
+daily). Gee draws the plan on computers and phones (upright layout on phones). The extension is
+for everyday browsing too, not only applications: on LinkedIn or any site, circle a person or a
+fund and Gee adds them to the Investor tracker.
 
 Sources: HeyClicky's launch email (talk and get unstuck anywhere, dictation that reads the screen,
 graphics drawn on screen, an agent that does things) and a Gĩkũyũ learning app's first run

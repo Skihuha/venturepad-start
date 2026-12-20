@@ -1,6 +1,7 @@
 // ── Admin: funnel, tool feedback, excluded accounts ──────────────────────────
 // Reads admin_funnel() (team and excluded accounts left out), tool_feedback and
 // analytics_excluded. Admins only (RLS + the RPC check the role too).
+import { ROLE_GOALS, type Audience } from "@/lib/role-goals";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ThumbsUp, ThumbsDown, Trash2 } from "@/components/icons";
@@ -12,6 +13,13 @@ import { supabase } from "@/lib/supabase";
 import AgentUsageCard from "@/components/admin/AgentUsageCard";
 import AdminDnaQuality from "@/components/admin/AdminDnaQuality";
 import { GOALS, HEARD_FROM } from "@/lib/goals";
+
+/** "investor:find_deals" → "Investor: Find deals that fit my thesis". */
+const roleGoalLabel = (key: string): string | null => {
+  const [aud, g] = key.split(":");
+  const hit = ROLE_GOALS[aud as Audience]?.find((x) => x.key === g);
+  return hit ? `${aud.charAt(0).toUpperCase()}${aud.slice(1)}: ${hit.label}` : null;
+};
 
 const STEPS: { event: string; label: string }[] = [
   { event: "home_visit", label: "Visited the homepage" },
@@ -139,7 +147,7 @@ export default function AdminFunnelPage() {
                 <li className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{kind === "goal" ? "Goal" : "Found us through"}</li>
                 {goals.data.filter((r) => r.kind === kind).map((r) => (
                   <li key={r.key} className="flex justify-between gap-3">
-                    <span>{(kind === "goal" ? GOALS : HEARD_FROM).find((x) => x.key === r.key)?.label ?? (r.key === "not_said" ? "Didn't say" : r.key)}</span>
+                    <span>{(kind === "goal" ? GOALS : HEARD_FROM).find((x) => x.key === r.key)?.label ?? roleGoalLabel(r.key) ?? (r.key === "not_said" ? "Didn't say" : r.key)}</span>
                     <span className="font-semibold tabular-nums">{r.people}</span>
                   </li>
                 ))}

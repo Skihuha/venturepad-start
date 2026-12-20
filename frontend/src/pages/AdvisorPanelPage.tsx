@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams } from "react-router-dom";
 import { Award, Clock, DollarSign, TrendingUp, BarChart3, CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft, PauseCircle, PlayCircle, Star, Shield, RefreshCw, Loader2, Send, Paperclip, FileText, Upload, Video, Mic, Link2, CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen, PenLine, Trash2, ExternalLink, Heart, Lightbulb, Target, Banknote, CreditCard, Flame, Rocket, Timer } from "@/components/icons";
@@ -820,6 +821,7 @@ export default function AdvisorPanelPage() {
       </div>
 
       <ApplicationStatusCard kind="advisor" />
+      <RoleGoalCard />
       <AdvisorSetupChecklist advisor={advisor} onOpenTab={setActiveTab} />
 
       {/* Avg Rating */}

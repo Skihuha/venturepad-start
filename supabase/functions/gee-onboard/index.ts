@@ -1,18 +1,24 @@
 // ── gee-onboard: Gee plays back a typed or spoken onboarding answer ───────────
-// Signed-in founders only (verify_jwt = false; the user is checked here).
+// Signed-in users (verify_jwt = false; the user is checked here).
 //   JSON {step: "goal"|"win", text, goal_label?} → {line, goal}
 //     line: one plain sentence playing the answer back, checked by
 //     _shared/onboard-core.ts (no invented numbers, links or promises); goal: the
 //     closest goal key for a typed goal. Both null when the model is unavailable,
 //     busy or its reply fails the checks: the web app then uses its template line.
+//   JSON {step: "thesis", text, kind?} → {draft}: an investor's own description of
+//     what they back, mapped onto the thesis form's options and checked by
+//     _shared/thesis-draft.ts (known options only; keywords and cheque sizes only
+//     when their words contain them). Null when unavailable. Nothing is saved here.
 //   multipart {file} → {text}: a spoken answer on a phone, as text (not stored).
-// Limits: 12 play-backs and 10 recordings an hour, 30 of each a day, per founder.
+// Limits: 6 thesis drafts an hour, 15 a day; 12 play-backs and 10 recordings an hour, 30 of each a day, per founder.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
 import { MAX_INPUT, onboardMessages, parsePlayback, skipModel, type OnboardStep } from "../_shared/onboard-core.ts";
+import { MAX_THESIS_INPUT, parseThesisDraft, thesisMessages } from "../_shared/thesis-draft.ts";
+import { injectionSignals } from "../_shared/untrusted.ts";
 import { speechToText } from "../_shared/stt.ts";
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
@@ -55,6 +61,25 @@ serveWithCors(async (req) => {
 
   // ── Typed answer → play-back line
   const body = await req.json().catch(() => ({}));
+
+  // ── Investor's own words → thesis draft
+  if (body.step === "thesis") {
+    const said = typeof body.text === "string" ? body.text.trim() : "";
+    const kind = typeof body.kind === "string" ? body.kind.slice(0, 40) : null;
+    if (said.length < 10 || said.length > MAX_THESIS_INPUT) return json({ error: "Tell Gee in a sentence or two (up to 600 characters)." }, 400);
+    if (injectionSignals(said).length) return json({ draft: null });
+    if (!(await allow(admin, { key: `gee-thesis:${user.id}`, limit: 6, windowS: 3600 }, daily("gee-thesis", user.id, 15)))) {
+      return json({ error: "That's a lot of drafts for now. Fill in the thesis yourself, or try again in an hour." }, 429);
+    }
+    try {
+      const r = await aiChain(CHAIN(), thesisMessages(said, kind),
+        { maxTokens: 500, temperature: 0.1, json: true, timeoutMs: 12000, maxWaitS: 2, user: user.id });
+      return json({ draft: parseThesisDraft(r.text, said) });
+    } catch (e) {
+      await logError("gee-onboard", `Thesis draft failed: ${(e as Error).message}`, {}, user.id);
+      return json({ draft: null });
+    }
+  }
   const step: OnboardStep | null = body.step === "goal" || body.step === "win" ? body.step : null;
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const goalLabel = typeof body.goal_label === "string" ? body.goal_label.slice(0, 80) : null;

@@ -51,3 +51,31 @@ export function voiceAnswersOn(): boolean {
   return !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined"
     && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches === true;
 }
+
+// ── Investors: Gee drafts the thesis from their own words ────────────────────
+export interface ThesisDraft {
+  investor_type: string | null;
+  target_sectors: string[];
+  target_geographies: string[];
+  thesis_stages: string[];
+  target_business_models: string[];
+  thesis_instruments: string[];
+  thesis_impact: string[];
+  thesis_keywords: string[];
+  check_size_min_usd: number | null;
+  check_size_max_usd: number | null;
+  summary: string | null;
+}
+
+/** Null when Gee couldn't read a thesis from the words; throws VoiceError-style messages on limits. */
+export async function draftThesis(text: string, kind?: string | null): Promise<ThesisDraft | null> {
+  const { data, error } = await supabase.functions.invoke("gee-onboard", { headers: functionRegionHeaders(), body: { step: "thesis", text, kind: kind ?? undefined } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    let detail = "";
+    try { detail = ctx ? (await ctx.clone().json())?.error ?? "" : ""; } catch { /* not JSON */ }
+    throw new VoiceError(detail || "I couldn't read that just now. Fill in the thesis yourself, or try again.");
+  }
+  const d = (data as { draft?: ThesisDraft | null })?.draft;
+  return d && Array.isArray(d.target_sectors) ? d : null;
+}
