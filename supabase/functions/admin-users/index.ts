@@ -3,6 +3,9 @@
 //   POST { action: "list", page }             → { users: [...], page, has_more }
 //   POST { action: "suspend", user_id }       → bans sign-in and ends their sessions
 //   POST { action: "unsuspend", user_id }
+//   POST { action: "test_investor", email, type } → a verified test investor of that type with a
+//        ready-made thesis (admin_test_investor_setup); signs in with the normal email code.
+//        Test accounts can't contact founders or claim funds (20261231450000_test_investors.sql).
 // Suspending uses Supabase Auth's ban: the person can't sign in or refresh a
 // session; a token already in hand stops working when it expires (≤ 1 hour).
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -19,6 +22,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const PER_PAGE = 20;
+const TEST_TYPES = ["VC", "Angel", "DFI", "Family Office", "Accelerator", "Corporate", "Impact fund"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
@@ -33,7 +37,7 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Sign in as an admin", code: "auth" }, 401);
   if (!(await isAdminSession(admin, user.id, auth))) return json({ error: "Admins only", code: "forbidden" }, 403);
 
-  let body: { action?: string; page?: number; user_id?: string } = {};
+  let body: { action?: string; page?: number; user_id?: string; email?: string; type?: string } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
   if (body.action === "list") {
@@ -80,6 +84,27 @@ Deno.serve(async (req) => {
       details: {}, by_admin: true,
     });
     return json({ ok: true, suspended: suspend });
+  }
+
+  if (body.action === "test_investor") {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const type = String(body.type ?? "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json({ error: "Enter an email you can read", code: "bad_request" }, 400);
+    if (!TEST_TYPES.includes(type)) return json({ error: "Pick an investor type", code: "bad_request" }, 400);
+    let uid: string | null = null;
+    const { data: found } = await admin.rpc("admin_user_id_by_email", { _email: email });
+    uid = (found as string | null) ?? null;
+    if (!uid) {
+      const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: `Test ${type} investor`, role: "investor" } });
+      if (error || !data.user) return json({ error: "Couldn't create that sign-in", code: "create" }, 500);
+      uid = data.user.id;
+    }
+    const { data: made, error } = await admin.rpc("admin_test_investor_setup", { _uid: uid, _type: type, _by: user.id });
+    if (error) return json({ error: error.code === "22023" ? error.message : "Couldn't set up the test investor", code: "setup" }, error.code === "22023" ? 400 : 500);
+    await admin.from("admin_audit_log").insert({
+      admin_id: user.id, action: "test_investor", target: uid, table_name: "test_accounts", details: { type }, by_admin: true,
+    });
+    return json({ ok: true, ...(made as Record<string, unknown>), email });
   }
 
   return json({ error: "Unknown action", code: "bad_request" }, 400);

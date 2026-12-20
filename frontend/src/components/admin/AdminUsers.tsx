@@ -57,6 +57,8 @@ export function AdminUsers() {
   const users = data?.users ?? [];
 
   return (
+    <div className="space-y-4">
+    <TestInvestors />
     <Card className="overflow-hidden">
       {!users.length ? (
         <p className="p-8 text-center text-muted-foreground">No users on this page.</p>
@@ -97,6 +99,68 @@ export function AdminUsers() {
         <span className="text-sm text-muted-foreground">Page {page}</span>
         <Button variant="outline" className="h-10" disabled={!data?.has_more} onClick={() => setPage((p) => p + 1)}>Next</Button>
       </div>
+    </Card>
+    </div>
+  );
+}
+
+// ── Test investor accounts: one per type, to check investor Home ─────────────
+const TEST_TYPES = ["VC", "Angel", "DFI", "Family Office", "Accelerator", "Corporate", "Impact fund"];
+interface TestAccount { user_id: string; email: string; type: string; created_at: string; last_sign_in_at: string | null }
+
+function TestInvestors() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [email, setEmail] = useState("");
+  const [type, setType] = useState("VC");
+  const { data: list } = useQuery({
+    queryKey: ["admin-test-accounts"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_test_accounts" as never);
+      if (error) throw new Error(humanDetail(error.message, 500));
+      return (data as unknown as TestAccount[]) ?? [];
+    },
+  });
+  const make = useMutation({
+    mutationFn: () => call<{ email: string; type: string }>({ action: "test_investor", email, type }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["admin-test-accounts"] });
+      toast({ title: `Test ${r.type} investor ready`, description: `Sign in as ${r.email} with the email code.` });
+      setEmail("");
+    },
+    onError: (e: Error) => toast({ title: "Couldn't make it", description: e.message, variant: "destructive" }),
+  });
+  return (
+    <Card className="p-4 space-y-3" data-testid="test-investors">
+      <div>
+        <h2 className="font-semibold">Test investor accounts</h2>
+        <p className="text-sm text-muted-foreground">
+          One verified investor per type, with a ready-made thesis, to check what each type sees on Home. Use an email you can read
+          (for example your own address with +vc before the @). Sign in with the email code. Test accounts are left out of analytics and
+          can't contact founders or claim a fund.
+        </p>
+      </div>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you+vc@example.com" aria-label="Email for the test account"
+          className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Investor type" className="min-h-10 rounded-md border border-input bg-background px-3 text-sm">
+          {TEST_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <Button className="min-h-10" disabled={make.isPending || !email.includes("@")} onClick={() => make.mutate()}>
+          {make.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Make test investor
+        </Button>
+      </div>
+      {!!list?.length && (
+        <ul className="divide-y text-sm">
+          {list.map((a) => (
+            <li key={a.user_id} className="py-2 flex flex-wrap justify-between gap-2">
+              <span className="font-medium">{a.type}</span>
+              <span className="text-muted-foreground break-all">{a.email}</span>
+              <span className="text-muted-foreground">{a.last_sign_in_at ? `last signed in ${day(a.last_sign_in_at)}` : "not signed in yet"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
