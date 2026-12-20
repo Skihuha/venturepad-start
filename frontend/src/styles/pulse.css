@@ -29,3 +29,24 @@
 /* The co-investor network moves into place once. */
 .pv-net { transition: transform 600ms ease-out, opacity 600ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .pv-net { transition: none; } }
+
+/* ── Moving charts (pulse/Visuals.tsx). Every animation is off under reduced motion. ── */
+@keyframes pv-draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pv-ping { 0% { transform: scale(1); opacity: .7; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes pv-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes pv-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pv-fade-up { from { transform: translateY(-18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes pv-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.pv-line-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: pv-draw-line 1400ms ease-out both; }
+.pv-ping { transform-box: fill-box; transform-origin: center; animation: pv-ping 2.2s cubic-bezier(0, 0, .2, 1) infinite; }
+.pv-pop { transform-box: fill-box; transform-origin: center; animation: pv-pop 600ms cubic-bezier(.2, .9, .3, 1.3) both; }
+.pv-fade-up { animation: pv-fade-up 500ms ease-out both; }
+.pv-reveal { animation: pv-reveal 1200ms ease-out both; }
+.pv-marquee { display: flex; width: max-content; animation: pv-marquee 60s linear infinite; }
+.pv-marquee:hover, .pv-marquee:focus-within { animation-play-state: paused; }
+.pv-band-path { transition: opacity 200ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .pv-line-draw, .pv-ping, .pv-pop, .pv-fade-up, .pv-reveal { animation: none; }
+  .pv-ping { display: none; }
+  .pv-marquee { animation: none; flex-wrap: wrap; width: auto; }
+}

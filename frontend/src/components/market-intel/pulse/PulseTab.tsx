@@ -21,7 +21,9 @@ import {
   type Group, type Pulse, type PulseRound,
 } from "@/lib/market-pulse";
 import { ChartFrame } from "./ChartFrame";
-import { CountrySparks, DebtEquity, MainChart, QuarterShare, SectorDumbbell, ShareChart, shareRows, StageMonths, Toggle, type ShareKind } from "./PulseCharts";
+import { CountrySparks, DebtEquity, MainChart, QuarterShare, SectorDumbbell, ShareChart, shareRows, Toggle, type ShareKind } from "./PulseCharts";
+import { Heartbeat, PulseMap, SizeSwarm, StageStream } from "./Visuals";
+import { mapTakeaway, visualsApi } from "@/lib/market-visuals";
 
 type Section = "where" | "kind" | "exits";
 const SECTIONS: { key: Section; title: string; sub: string }[] = [
@@ -45,6 +47,9 @@ export function PulseTab() {
   });
   const { data: st } = useQuery({
     queryKey: ["market-pulse-stages", pulseKey], queryFn: () => pulseApi.stages(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
+  });
+  const { data: vis } = useQuery({
+    queryKey: ["market-visuals", pulseKey], queryFn: () => visualsApi(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
   });
   useEffect(() => { trackEvent("market_pulse", { filters: Object.keys(pulseKey).length }); }, [pulseKey]);
 
@@ -89,8 +94,17 @@ export function PulseTab() {
     );
   };
 
-  const breakdowns: { id: string; node: ReactNode; section?: Section }[] = [];
-  if (p.countries.length) {
+  const breakdowns: { id: string; node: ReactNode; section?: Section; wide?: boolean }[] = [];
+  if (vis?.countries.length) {
+    breakdowns.push({ id: "countries", section: "where", wide: true, node: (
+      <ChartFrame id="countries" question="Where are the rounds, and where is it busy now?" n={vis.count_12m.rounds}
+        takeaway={mapTakeaway(vis.countries)}
+        how="Startup rounds in the last 12 months by the company's home country, one bubble each, sized by rounds. A ring pulses on countries with a round in the last 30 days. Tap a country to focus the tab on it."
+        table={{ head: ["Country", "Rounds (12 months)", "Last 30 days", "Dollars disclosed"], rows: vis.countries.map((c) => [c.name, c.rounds, c.recent, usd(c.usd)]) }}>
+        <PulseMap countries={vis.countries} active={f.country} onFocus={(c) => focus({ ...f, country: c }, "country")} />
+      </ChartFrame>
+    ) });
+  } else if (p.countries.length) {
     breakdowns.push({ id: "countries", section: "where", node: (
       <ChartFrame id="countries" question="Where are the rounds?" n={p.countries.reduce((s, c) => s + c.rounds, 0)}
         takeaway={`${p.countries[0].name} had the most rounds in the last 12 months (${p.countries[0].rounds}).`}
@@ -111,7 +125,19 @@ export function PulseTab() {
       </ChartFrame>
     ) });
   }
-  breakdowns.push({ id: "size", node: shareFrame("size", "size", "How big are the rounds?",
+  if (vis && vis.dots.length >= 10) {
+    const amounts = vis.dots.map((d) => d.amount_usd).sort((a, b) => a - b);
+    const med = amounts[Math.floor(amounts.length / 2)];
+    const noAmount = vis.count_12m.rounds - vis.count_12m.sized;
+    breakdowns.push({ id: "size", wide: true, node: (
+      <ChartFrame id="size" question="How big are the rounds?" n={vis.dots.length}
+        takeaway={`Half the rounds with a published amount raised under ${usd(med)} in the last 12 months.${noAmount > 0 ? ` ${noAmount} more didn't publish one.` : ""}`}
+        how={`Every startup round of the last 12 months that published an amount, one dot each, in US dollars at the announcement date, on a scale where each step is ten times the last. Colour is the stage. ${noAmount} ${noAmount === 1 ? "round" : "rounds"} with no amount aren't shown. Tap a dot to open the round.`}
+        table={{ head: ["Company", "Amount", "Stage", "Country", "Date"], rows: [...vis.dots].sort((a, b) => b.amount_usd - a.amount_usd).map((d) => [d.company, usd(d.amount_usd), d.stage, d.country ?? "", roundDate(d.date)]) }}>
+        <SizeSwarm dots={vis.dots} />
+      </ChartFrame>
+    ) });
+  } else breakdowns.push({ id: "size", node: shareFrame("size", "size", "How big are the rounds?",
     "Share of rounds per quarter in each size band, in US dollars at the announcement date. Rounds with no amount published are the grey band.", activeSize) });
   if (ready.lead.ok) breakdowns.push({ id: "lead", section: "where", node: shareFrame("lead", "lead", "Who leads: investors based in Africa or abroad?",
     "A round counts as led from Africa when any named lead is based in Africa. Grey: no lead named in the article, or the lead's base isn't known yet.", null) });
@@ -176,6 +202,15 @@ export function PulseTab() {
         <span>· Last 24 months, startup rounds; exits counted apart</span>
       </div>
 
+      {vis && vis.weeks.length > 0 && (
+        <ChartFrame id="heartbeat" question="Is the market moving this week?" n={vis.weeks.reduce((s, w) => s + w.rounds, 0)}
+          takeaway={null}
+          how="Startup rounds per Nairobi week (Monday to Sunday) over the last 52 weeks, by the date the round was announced. This week is still filling in as articles are read. The strip below scrolls the newest rounds; point at it to stop it."
+          table={{ head: ["Week starting", "Rounds", "Dollars disclosed"], rows: vis.weeks.map((w) => [roundDate(w.week), w.rounds, usd(w.usd)]) }}>
+          <Heartbeat weeks={vis.weeks} newest={p.newest} />
+        </ChartFrame>
+      )}
+
       <Tiles p={p} />
 
       {changes.length > 0 && (
@@ -200,10 +235,10 @@ export function PulseTab() {
           return (
             <ChartFrame id="main" question={mode === "rounds" ? "How many rounds each month, and at which stage?" : "How many dollars each month, and at which stage?"} n={total}
               takeaway={takeaway}
-              how={`Startup rounds by the month they were announced, split by the stage the article states. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+. Grey: the article didn't say${mode === "usd" ? "; dollars only where an amount was published" : ""}. Tap a stage below to hide it, a month to see its rounds.`}
+              how={`Startup rounds by the month they were announced, split by the stage the article states, drawn as a stream: the thicker a colour, the more of that stage. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+. Grey: the article didn't say${mode === "usd" ? "; dollars only where an amount was published" : ""}. Tap a stage below to hide it, a month to see its rounds.`}
               table={{ head: ["Month", ...STAGE_STACK], rows: st.months.map((m) => [monthLabel(m.month), ...STAGE_STACK.map((k) => (mode === "rounds" ? m.rounds[k] ?? 0 : usd(m.usd[k] ?? 0)))]) }}>
               <MainToggles />
-              <StageMonths stages={st} months={p.months} mode={mode} picked={picked} onPick={setPicked} hidden={hidden}
+              <StageStream stages={st} mode={mode} onPick={setPicked} hidden={hidden}
                 onToggle={(k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : h.length < STAGE_STACK.length - 1 ? [...h, k] : h))} />
               <Picked />
             </ChartFrame>
@@ -241,7 +276,7 @@ export function PulseTab() {
               <p className="text-sm text-muted-foreground">{sec.sub}</p>
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {items.map((b) => <div key={b.id} id={`pulse-${b.id}`}>{b.node}</div>)}
+              {items.map((b) => <div key={b.id} id={`pulse-${b.id}`} className={b.wide ? "md:col-span-2 lg:col-span-3" : undefined}>{b.node}</div>)}
               {wait && <Waiting keys={waiting} ready={ready} />}
             </div>
           </section>

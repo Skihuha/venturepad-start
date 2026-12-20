@@ -22,6 +22,7 @@ import { ChartFrame } from "./ChartFrame";
 import { FocusChips } from "./PulseTab";
 import { ShareChart } from "./PulseCharts";
 import { HeatGrid, PeriodBars, Ranking, SizeDots } from "./LeadsCharts";
+import { LeadBubbles, TYPE_GROUP } from "./Visuals";
 
 const PHONE_FIRST = 4;
 
@@ -123,6 +124,15 @@ export function LeadsTab() {
         <Tile label="Top 5 leads' share" value={pct(t.slots ? t.top5_slots / t.slots : 0)} note={`${t.top5_slots} of ${t.slots} leads`} />
         <Tile label={`First lead in our records, ${t.year}`} value={t.new_this_year.toLocaleString()} note="Includes funds that led before our records begin" />
       </div>
+
+      {l.ranking.length >= 3 && (
+        <ChartFrame id="leads-bubbles" question="Who are the lead investors, and what kind are they?" n={t.with_lead}
+          takeaway={rankingTakeaway(l)}
+          how="One bubble per fund that led a round in the last 12 months, as the article names the lead (co-leads each count), sized by rounds led. Colour is the kind of investor; grey where we don't know it yet. Fund vehicles count as their fund. Tap a bubble for the fund's profile."
+          table={{ head: ["Fund", "Rounds led", "Kind of investor"], rows: l.ranking.map((r) => [r.name, r.rounds, (TYPE_GROUP[r.type] ?? TYPE_GROUP.other).label]) }}>
+          <LeadBubbles rows={l.ranking.slice(0, 30)} />
+        </ChartFrame>
+      )}
 
       <ChartFrame id="leads-ranking" question="Who led the most rounds?" n={t.with_lead} takeaway={rankingTakeaway(l)}
         how={`Rounds each fund led in the last 12 months, where the article names it as lead (co-leads each count). ${ready.stage.ok ? "Each bar is split by the round's stage." : "Bars split by stage once 80% of led rounds have a stage."} Tap a fund to see its rounds.`}

@@ -24,7 +24,8 @@ import {
 } from "@/lib/market-coinvestors";
 import { ChartFrame } from "./ChartFrame";
 import { FocusChips } from "./PulseTab";
-import { HeatGrid, PeriodBars } from "./LeadsCharts";
+import { PeriodBars } from "./LeadsCharts";
+import { FlowBands } from "./Visuals";
 
 const PHONE_FIRST = 4;
 const LED_COLOUR: Record<LedBy, string> = { fund: "var(--pv-1)", partner: "var(--pv-2)", both: "var(--pv-3)", neither: "var(--pv-none)" };
@@ -148,9 +149,9 @@ export function CoinvestorsTab() {
   ) });
   if (c.grid.rows.length && c.grid.columns.length) breakdowns.push({ id: "grid", wide: true, node: (
     <ChartFrame id="co-grid" question="In this space, who joins whose leads?" n={c.grid.rows.reduce((s, r) => s + r.cells.reduce((a, b) => a + b, 0), 0)}
-      how="For the filters above (not just this fund), the 8 funds that led most against the 8 that joined led rounds most, last 24 months. Each cell: rounds where the row fund led and the column fund joined. Tap a column to see that fund's partners."
+      how="For the filters above (not just this fund), the 8 funds that led most against the 8 that joined led rounds most, last 24 months. Each band: rounds where the fund on the left led and the fund on the right joined; the wider, the more rounds. Tap a fund to see its partners."
       table={{ head: ["Lead", ...c.grid.columns.map((x) => x.label)], rows: c.grid.rows.map((r) => [r.name, ...r.cells]) }}>
-      <HeatGrid grid={c.grid} dealsFor={(slug) => `/market-intelligence?tab=coinvestors&fund=${encodeURIComponent(slug)}`} onColumn={(slug) => pick(slug)} />
+      <FlowBands grid={c.grid} onPick={(slug) => pick(slug)} />
     </ChartFrame>
   ) });
   const small = breakdowns.filter((b) => !b.wide), wide = breakdowns.filter((b) => b.wide);
@@ -265,9 +266,9 @@ function Overview({ f, filterKey, pick }: { f: Filters; filterKey: Record<string
       </div>
       {o.grid.rows.length > 0 && o.grid.columns.length > 0 && (
         <ChartFrame id="co-grid-all" question="Who joins whose leads?" n={o.grid.rows.reduce((s, r) => s + r.cells.reduce((a, b) => a + b, 0), 0)}
-          how="The 8 funds that led most against the 8 that joined led rounds most, last 24 months. Each cell: rounds where the row fund led and the column fund joined. Tap a column to see that fund's partners."
+          how="The 8 funds that led most against the 8 that joined led rounds most, last 24 months. Each band: rounds where the fund on the left led and the fund on the right joined; the wider, the more rounds. Tap a fund to see its partners."
           table={{ head: ["Lead", ...o.grid.columns.map((x) => x.label)], rows: o.grid.rows.map((r) => [r.name, ...r.cells]) }}>
-          <HeatGrid grid={o.grid} dealsFor={(slug) => `/market-intelligence?tab=coinvestors&fund=${encodeURIComponent(slug)}`} onColumn={(slug) => pick(slug)} />
+          <FlowBands grid={o.grid} onPick={(slug) => pick(slug)} />
         </ChartFrame>
       )}
     </section>

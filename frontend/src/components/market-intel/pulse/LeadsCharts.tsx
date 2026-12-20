@@ -160,6 +160,19 @@ export function SizeDots({ rows, dealsFor }: { rows: { name: string; slug: strin
 }
 
 // ── Simple bars: a share per period, or a count per period ───────────────────
+/** A lollipop in place of a bar: a 2px stem and a dot at the value. */
+function Lollipop(props: { x?: number; y?: number; width?: number; height?: number; fill?: string }) {
+  const { x = 0, y = 0, width = 0, height = 0, fill } = props;
+  if (height <= 0) return null;
+  const cx = x + width / 2;
+  return (
+    <g>
+      <line x1={cx} x2={cx} y1={y + height} y2={y + 7} stroke={fill} strokeWidth={2} strokeLinecap="round" />
+      <circle cx={cx} cy={y + 7} r={7} fill={fill} stroke="var(--pv-surface)" strokeWidth={2} />
+    </g>
+  );
+}
+
 export function PeriodBars({ rows, kind, label }: { rows: { period: string; value: number; n?: number; of?: number }[]; kind: "share" | "count"; label: string }) {
   const draw = useDraw();
   return (
@@ -174,7 +187,7 @@ export function PeriodBars({ rows, kind, label }: { rows: { period: string; valu
             const p = item.payload as { n?: number; of?: number };
             return [kind === "share" ? `${v}%${p.of != null ? ` (${p.n} of ${p.of})` : ""}` : String(v), label];
           }} />
-          <Bar dataKey="value" fill="var(--pv-1)" radius={[4, 4, 0, 0]} {...draw} />
+          <Bar dataKey="value" fill="var(--pv-1)" shape={Lollipop} {...draw} />
         </BarChart>
       </ResponsiveContainer>
     </div>

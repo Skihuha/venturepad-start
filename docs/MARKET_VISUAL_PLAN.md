@@ -373,3 +373,22 @@ would I invest with, and which founders want me. So:
   more; 126 pairs came back together), so it is useful before anyone has a fund in mind. A
   claimed fund still opens on itself, with "Whole market" one tap away.
 
+
+## 10. Moving charts (December 2026)
+
+Bars said little. The views now lead with charts that show shape and motion, drawn in SVG at
+the real width (text stays 12px), moving once on load with CSS only and still under reduced
+motion. Data: `market_visuals(filters)` (52 Nairobi weeks; every country's rounds in 12 months
+and the last 30 days; up to 600 rounds with an amount).
+
+| Chart | Where | Replaces |
+|-------|-------|----------|
+| Heartbeat: rounds per week, the line draws itself, last week pulses, ticker of newest rounds | Funding trends top, investor Home | nothing (new) |
+| Stage stream: 24 months by stage as a streamgraph, stages switch on and off | Funding trends main chart, investor Home | stacked bars |
+| Africa pulse map: bubble per country by rounds, ring on countries with a round in 30 days | Funding trends › Where | top-8 sparkline list (kept as fallback) |
+| Size swarm: one dot per round on a log scale, colour = stage, median line, no-amount count stated | Funding trends › What kind | size-band share bars |
+| Lead bubbles: packed by rounds led, colour = kind of investor | Lead investors top | nothing (ranking kept below) |
+| Flow bands: lead → follower, point at a fund to follow its bands | Co-investors (whole market and a fund's space) | 8×8 heat grid |
+
+Count charts are lollipops; first-time raisers is an area. Every chart keeps its table,
+How we count and Report an error.

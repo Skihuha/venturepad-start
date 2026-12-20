@@ -14,7 +14,8 @@ import { pulseApi } from "@/lib/market-pulse";
 import { leadsApi } from "@/lib/market-leads";
 import { homeFilters, thesisSpace, type Option } from "@/lib/investor-home";
 import { RoundList, Tiles } from "@/components/market-intel/pulse/PulseTab";
-import { StageMonths } from "@/components/market-intel/pulse/PulseCharts";
+import { Heartbeat, StageStream } from "@/components/market-intel/pulse/Visuals";
+import { visualsApi } from "@/lib/market-visuals";
 import { ChartFrame } from "@/components/market-intel/pulse/ChartFrame";
 
 type Thesis = { target_sectors?: string[] | null; target_stages?: string[] | null; target_geographies?: string[] | null };
@@ -34,10 +35,10 @@ export function YourMarket({ thesis, onEdit }: { thesis?: Thesis | null; onEdit:
   const f = useMemo(() => homeFilters(space, sec, plc), [space, sec, plc]);
   const key = JSON.stringify(f);
   const [hidden, setHidden] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string | null>(null);
 
   const { data: p, isLoading } = useQuery({ queryKey: ["market-pulse", key], queryFn: () => pulseApi.get(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData });
   const { data: st } = useQuery({ queryKey: ["market-pulse-stages", key], queryFn: () => pulseApi.stages(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData });
+  const { data: vis } = useQuery({ queryKey: ["market-visuals", key], queryFn: () => visualsApi(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData });
   const { data: l } = useQuery({ queryKey: ["market-leads", key], queryFn: () => leadsApi.get(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData });
 
   const noThesis = !space.sectors.length && !space.places.length && !space.stages.length;
@@ -64,12 +65,19 @@ export function YourMarket({ thesis, onEdit }: { thesis?: Thesis | null; onEdit:
 
       {isLoading || !p ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div> : (
         <>
+          {vis && vis.weeks.length > 0 && (
+            <ChartFrame id="ym-pulse" question="Is your space moving this week?" n={vis.weeks.reduce((s, w) => s + w.rounds, 0)}
+              how="Startup rounds in your space per Nairobi week over the last 52 weeks. This week is still filling in. The strip scrolls the newest rounds; point at it to stop it."
+              table={{ head: ["Week starting", "Rounds"], rows: vis.weeks.map((w) => [w.week, w.rounds]) }}>
+              <Heartbeat weeks={vis.weeks} newest={p.newest.slice(0, 10)} />
+            </ChartFrame>
+          )}
           <Tiles p={p} />
           {st && (
             <ChartFrame id="ym-stage" question="How many rounds each month, and at which stage?" n={p.fill.rounds}
               how="Startup rounds in your space by the month they were announced, split by the stage the article states. Grey: the article didn't say. Tap a stage to hide it."
               table={{ head: ["Month", "Rounds"], rows: p.months.map((m) => [m.month, m.rounds]) }}>
-              <StageMonths stages={st} months={p.months} mode="rounds" picked={picked} onPick={setPicked} hidden={hidden}
+              <StageStream stages={st} mode="rounds" hidden={hidden} height={220}
                 onToggle={(k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]))} />
             </ChartFrame>
           )}
