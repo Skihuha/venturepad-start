@@ -14,6 +14,8 @@ const FIELD_LABEL: Record<string, string> = {
   amount: "Amount", amount_usd: "Amount", stage: "Stage", round_label: "Round", instrument: "Instrument",
   date: "Date", date_announced: "Date", lead: "Lead", country: "Country", scope: "Kind of deal", valuation: "Valuation",
 };
+/** Amounts in a disagreement are stored as plain numbers: show them as money. */
+const shown = (field: string, v: string | null) => (v != null && field === "amount_usd" && /^\d+(\.\d+)?$/.test(v) ? usd(Number(v)) : v);
 const siteOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -84,7 +86,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
               <h3 className="font-semibold">Where sources disagree</h3>
               <ul className="space-y-1 text-sm">
                 {r.disagreements.map((d, k) => (
-                  <li key={k}>{FIELD_LABEL[d.field] ?? d.field}: we show <b>{d.ours ?? "nothing"}</b>, another source says <b>{d.other ?? "nothing"}</b>
+                  <li key={k}>{FIELD_LABEL[d.field] ?? d.field}: we show <b>{shown(d.field, d.ours) ?? "nothing"}</b>, another source says <b>{shown(d.field, d.other) ?? "nothing"}</b>
                     {d.source && <> (<a href={d.source} target="_blank" rel="noopener noreferrer" className="underline">{siteOf(d.source)}</a>)</>}. Being checked.</li>
                 ))}
               </ul>
