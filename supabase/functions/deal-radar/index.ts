@@ -38,7 +38,7 @@ import { nairobiDay } from "../_shared/tz.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
-import { cleanTypes, typePrompt, type TypeRow } from "../_shared/investor-type.ts";
+import { agreeCountries, cleanTypes, countryPrompt, typePrompt, type TypeRow } from "../_shared/investor-type.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
 import {
@@ -584,7 +584,21 @@ async function typesRun(admin: SupabaseClient, limit: number) {
     await logError("deal-radar", "types: AI unavailable", String(e));
     return { typed: 0, ai_down: true };
   }
-  const answers = cleanTypes(raw, rows);
+  let answers = cleanTypes(raw, rows);
+  // Countries need a second opinion that never saw the articles (they name the startup's country).
+  const toCheck = rows.filter((r) => answers.some((x) => x.id === r.id && x.country_sure));
+  if (toCheck.length) {
+    let second: unknown = null;
+    try {
+      const p = countryPrompt(toCheck);
+      const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
+        { maxTokens: 1500, temperature: 0, json: true, timeoutMs: 40_000, maxWaitS: 8 });
+      second = parseJson(out.text);
+    } catch (e) {
+      await logError("deal-radar", "types: country check unavailable", String(e));
+    }
+    answers = agreeCountries(answers, second);
+  }
   const { data: applied, error: e2 } = await admin.rpc("investor_type_apply", { _rows: answers, _ids: rows.map((r) => r.id) });
   if (e2) throw new Error(`types apply: ${e2.message}`);
   return { asked: rows.length, answered: answers.length, ...(applied as Record<string, unknown>) };

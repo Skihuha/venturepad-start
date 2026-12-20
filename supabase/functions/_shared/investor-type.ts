@@ -3,7 +3,9 @@
 // model in one batch, with their name, website, description and the article's words about
 // them, and stores only sure answers (investor_type_apply, source 'ai'). Unsure stays unknown.
 // The same call asks where each investor's head office is (two-letter country code), so the
-// charts can say whether a round was led from Africa; again only sure answers are kept.
+// charts can say whether a round was led from Africa. A country is kept only when a second call,
+// which sees the name, website and description but no article words (so it can't take the
+// startup's country), gives the same country and both are sure (agreeCountries).
 import { fence, UNTRUSTED_GUARD } from "./untrusted.ts";
 
 export const INVESTOR_TYPES = [
@@ -66,4 +68,29 @@ export function cleanTypes(raw: unknown, rows: TypeRow[]): TypeAnswer[] {
     out.push({ id: row.id, type, sure, reason, country, country_sure: country != null && x?.country_sure === true });
   }
   return out;
+}
+
+// ── Second opinion on head office countries ──────────────────────────────────
+export const COUNTRY_SYSTEM = `For each investor below, give the country of its head office: where the firm that manages it is based (for a person, where they live and work), as a two-letter ISO code, or null if you don't know.
+Answer with JSON only: {"investors":[{"id":"the id given","country":"XX"|null,"sure":true|false}]}
+"sure": true only when you know this investor and its head office; otherwise false.`;
+
+export function countryPrompt(rows: TypeRow[]): { system: string; user: string } {
+  const lines = rows.map((r) => [
+    `id: ${r.id}`,
+    `name: ${r.name}${r.website ? ` (${r.website})` : ""}`,
+    r.description ? `about: ${r.description}` : null,
+  ].filter(Boolean).join("\n")).join("\n---\n");
+  return { system: `${COUNTRY_SYSTEM}\n${UNTRUSTED_GUARD}`, user: fence("investors", lines.slice(0, 10000)) };
+}
+
+/** Keeps a country only where the second call names the same country and is sure too. */
+export function agreeCountries(answers: TypeAnswer[], raw: unknown): TypeAnswer[] {
+  const list = Array.isArray((raw as any)?.investors) ? (raw as any).investors : Array.isArray(raw) ? raw : [];
+  const second = new Map<string, string>();
+  for (const x of list) {
+    const cc = typeof x?.country === "string" ? x.country.trim().toUpperCase() : "";
+    if (x?.sure === true && /^[A-Z]{2}$/.test(cc) && !second.has(String(x?.id ?? ""))) second.set(String(x.id), cc);
+  }
+  return answers.map((a) => ({ ...a, country_sure: a.country_sure && a.country != null && second.get(a.id) === a.country }));
 }
