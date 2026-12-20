@@ -21,6 +21,9 @@ const PLACE: Record<string, string | null> = {
   Senegal: "SN", Egypt: "EG", Morocco: "MA", "Côte d'Ivoire": "CI", Cameroon: "CM", Zimbabwe: "ZW", Mozambique: "MZ", Zambia: "ZM",
 };
 
+/** The word lists, for the test that keeps thesis_terms (SQL) equal to them. */
+export const THESIS_WORDS = { SECTOR, STAGE, STAGE_LABEL, PLACE };
+
 export interface Option { label: string; value: string }
 export interface ThesisSpace { sectors: Option[]; places: Option[]; stages: string[]; stageLabels: string[] }
 

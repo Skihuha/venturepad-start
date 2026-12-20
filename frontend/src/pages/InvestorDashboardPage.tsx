@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/api-client";
 import { SECTORS, STAGES, COUNTRIES, GEOGRAPHY_OPTIONS, TagSelect } from "./AuthPage";
 import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
+import { ThesisFits } from "@/components/investor/ThesisFits";
 import { YourMarket } from "@/components/investor/YourMarket";
 import { DealFlowCard, FundCard, LookingForYou, SentRequests } from "@/components/investor/InvestorPanels";
 import { dealflow } from "@/lib/investor-dealflow";
@@ -100,10 +101,13 @@ export default function InvestorDashboardPage() {
 
       <ApplicationStatusCard kind="investor" verified={verified} />
 
-      {/* ── 1. The market through the investor's thesis ── */}
+      {/* ── 1. New rounds that fit the thesis (and the thesis alert) ── */}
+      <ThesisFits onEdit={() => setEditing(true)} />
+
+      {/* ── 2. The market through the investor's thesis ── */}
       <YourMarket thesis={profile} onEdit={() => setEditing(true)} />
 
-      {/* ── 2. Founders: who is looking for you, deal flow, intros you asked for ── */}
+      {/* ── 3. Founders: who is looking for you, deal flow, intros you asked for ── */}
       <section className="space-y-4" aria-labelledby="home-founders-h">
         <h2 id="home-founders-h" className="text-lg font-semibold">Founders</h2>
         {ov && <LookingForYou ov={ov} />}
@@ -111,7 +115,7 @@ export default function InvestorDashboardPage() {
         {ov && <SentRequests ov={ov} />}
       </section>
 
-      {/* ── 3. Your fund: claim, confirm its rounds, its co-investors ── */}
+      {/* ── 4. Your fund: claim, confirm its rounds, its co-investors ── */}
       <section className="space-y-4" aria-labelledby="home-fund-h">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 id="home-fund-h" className="text-lg font-semibold">Your fund</h2>
@@ -193,6 +197,7 @@ function EditThesisDialog({ profile, onClose }: { profile?: InvestorProfile; onC
     }),
     onSuccess: (data) => {
       qc.setQueryData(["investorProfile"], data);
+      qc.invalidateQueries({ queryKey: ["investor-fits"] });
       toast({ title: "Thesis saved" });
       onClose();
     },
