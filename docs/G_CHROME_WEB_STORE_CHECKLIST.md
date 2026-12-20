@@ -42,10 +42,11 @@ Status as of 15 December 2026. ☐ = still to do, ☑ = done in the code. Items 
   - form-builder hosts: show Gee in the answer box the founder clicks into on those form sites
   - `sidePanel`: the interface
   - `storage`: the sign-in and settings
-  - `contextMenus`: "Write this answer with Gee"
+  - `contextMenus`: "Write this answer with Gee", "Circle with Gee" and "Ask Gee about this" on the right-click menu
+  - `offscreen`: record the founder's voice for "Say it" in a long answer box, only while they press record (the microphone is allowed once for Gee, never per site; audio is turned into words and not stored)
   - `identity`: "Continue with Google" sign-in
   - optional host access: other sites the founder chooses to allow
-- ☐ Data disclosure: authentication information, personally identifiable information (name, email), website content (pages the founder opens Gee on). Not sold, not used for credit decisions, not used for unrelated purposes
+- ☐ Data disclosure: authentication information, personally identifiable information (name, email), website content (pages the founder opens Gee on, and words they circle or select), audio (voice recordings for "Say it", turned into text and not stored). Not sold, not used for credit decisions, not used for unrelated purposes
 
 ## Product decisions
 
