@@ -253,7 +253,7 @@ function Tiles({ p }: { p: Pulse }) {
 }
 
 // ── Chips for each filter set, × to remove it ────────────────────────────────
-function FocusChips({ f, set, clearInvestor, investorName }: { f: Filters; set: (f: Filters) => void; clearInvestor: () => void; investorName: string | null }) {
+export function FocusChips({ f, set, clearInvestor, investorName }: { f: Filters; set: (f: Filters) => void; clearInvestor: () => void; investorName: string | null }) {
   const chips: { label: string; drop: Partial<Filters> }[] = [];
   if (f.country) chips.push({ label: REGIONS.find((r) => r.value === f.country)?.label ?? f.country, drop: { country: undefined } });
   if (f.sector) chips.push({ label: f.sector, drop: { sector: undefined } });
