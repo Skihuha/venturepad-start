@@ -113,6 +113,7 @@ function TestInvestors() {
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [type, setType] = useState("VC");
+  const [password, setPassword] = useState("");
   const { data: list } = useQuery({
     queryKey: ["admin-test-accounts"],
     queryFn: async () => {
@@ -122,11 +123,11 @@ function TestInvestors() {
     },
   });
   const make = useMutation({
-    mutationFn: () => call<{ email: string; type: string }>({ action: "test_investor", email, type }),
+    mutationFn: () => call<{ email: string; type: string }>({ action: "test_investor", email, type, password }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["admin-test-accounts"] });
-      toast({ title: `Test ${r.type} investor ready`, description: `Sign in as ${r.email} with the email code.` });
-      setEmail("");
+      toast({ title: `Test ${r.type} investor ready`, description: `Sign in as ${r.email} with the password you set.` });
+      setEmail(""); setPassword("");
     },
     onError: (e: Error) => toast({ title: "Couldn't make it", description: e.message, variant: "destructive" }),
   });
@@ -135,18 +136,21 @@ function TestInvestors() {
       <div>
         <h2 className="font-semibold">Test investor accounts</h2>
         <p className="text-sm text-muted-foreground">
-          One verified investor per type, with a ready-made thesis, to check what each type sees on Home. Use an email you can read
-          (for example your own address with +vc before the @). Sign in with the email code. Test accounts are left out of analytics and
-          can't contact founders or claim a fund.
+          One verified investor per type, with a ready-made thesis, to check what each type sees on Home. Use a new email address
+          (for example your own with +vc before the @) and a password of at least 10 characters, then sign in on the login page with
+          them. Making it again with the same email sets a new password. Test accounts are left out of analytics and can't contact
+          founders or claim a fund.
         </p>
       </div>
       <div className="flex flex-col sm:flex-row gap-2">
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you+vc@example.com" aria-label="Email for the test account"
           className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (10+ characters)" aria-label="Password for the test account"
+          autoComplete="new-password" className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
         <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Investor type" className="min-h-10 rounded-md border border-input bg-background px-3 text-sm">
           {TEST_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <Button className="min-h-10" disabled={make.isPending || !email.includes("@")} onClick={() => make.mutate()}>
+        <Button className="min-h-10" disabled={make.isPending || !email.includes("@") || password.length < 10} onClick={() => make.mutate()}>
           {make.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Make test investor
         </Button>
       </div>
@@ -157,10 +161,30 @@ function TestInvestors() {
               <span className="font-medium">{a.type}</span>
               <span className="text-muted-foreground break-all">{a.email}</span>
               <span className="text-muted-foreground">{a.last_sign_in_at ? `last signed in ${day(a.last_sign_in_at)}` : "not signed in yet"}</span>
+              <SetTestPassword userId={a.user_id} />
             </li>
           ))}
         </ul>
       )}
     </Card>
+  );
+}
+
+function SetTestPassword({ userId }: { userId: string }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState("");
+  const save = useMutation({
+    mutationFn: () => call<{ ok: boolean }>({ action: "test_password", user_id: userId, password: pw }),
+    onSuccess: () => { toast({ title: "Password set" }); setPw(""); setOpen(false); },
+    onError: (e: Error) => toast({ title: "Couldn't set it", description: e.message, variant: "destructive" }),
+  });
+  if (!open) return <button type="button" className="min-h-10 text-sm text-primary hover:underline" onClick={() => setOpen(true)}>Set password</button>;
+  return (
+    <span className="flex w-full gap-2">
+      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password (10+ characters)" aria-label="New password"
+        autoComplete="new-password" className="min-h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
+      <Button className="min-h-10" disabled={save.isPending || pw.length < 10} onClick={() => save.mutate()}>Save</Button>
+    </span>
   );
 }
