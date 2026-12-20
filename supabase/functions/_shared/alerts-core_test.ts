@@ -26,3 +26,11 @@ Deno.test("alerts email: one round names it in the subject; long lists are cut",
   const many = Array.from({ length: 35 }, (_, i) => item({ company: `Co ${i}` }));
   assert(alertsEmail("", many).text.includes("And 5 more"));
 });
+
+Deno.test("alerts email: thesis rounds say why they fit and link to Home", () => {
+  const e = alertsEmail("Amina", [item({ alert: "Rounds that fit your thesis", kind: "thesis", leads: null, why: "Fintech · Kenya · Seed · no lead named <x>" })]);
+  assert(e.html.includes("Fits: Fintech · Kenya · Seed · no lead named &lt;x&gt;"));
+  assert(e.html.includes(encodeURIComponent("/investor/dashboard#fits")));
+  assert(e.text.includes("  Fits: Fintech · Kenya · Seed · no lead named <x>"));
+  assert(!alertsEmail("Amina", [item()]).html.includes("Fits:"));
+});

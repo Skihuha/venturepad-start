@@ -5,10 +5,12 @@
 import { appLink, baseHtml, escapeHtml, H_STYLE, P_STYLE, type RenderedEmail } from "./email.ts";
 
 export interface AlertItem {
-  alert: string; kind: "sector" | "country" | "investor" | "company" | "search"; company: string; company_slug: string;
+  alert: string; kind: "sector" | "country" | "investor" | "company" | "search" | "thesis"; company: string; company_slug: string;
   stage: string | null; amount_usd: number | null; date: string | null; leads: string | null; source_url: string | null;
   /** An acquisition or listing, not a funding round. */
   exit?: boolean;
+  /** Thesis alerts: why the round fits ("Fintech · Kenya · Seed · no lead named"). */
+  why?: string | null;
 }
 
 export function usd(n: number | null): string | null {
@@ -37,13 +39,13 @@ export function alertsEmail(firstName: string, items: AlertItem[]): RenderedEmai
     ${[...groups].map(([alert, rows]) => `
       <p style="${P_STYLE}margin-bottom:6px;"><strong>${escapeHtml(alert)}</strong></p>
       <ul style="padding-left:18px;margin:0 0 16px;font-family:Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;">
-        ${rows.map((i) => `<li style="margin:0 0 8px;"><a href="${companyLink(i.company_slug)}" style="color:#0F1419;font-weight:700;">${escapeHtml(i.company)}</a> · ${escapeHtml(roundLine(i))}${i.date ? ` · ${escapeHtml(i.date)}` : ""}${i.source_url ? ` · <a href="${escapeHtml(i.source_url)}" style="color:#0F1419;">article</a>` : ""}</li>`).join("")}
+        ${rows.map((i) => `<li style="margin:0 0 8px;"><a href="${companyLink(i.company_slug)}" style="color:#0F1419;font-weight:700;">${escapeHtml(i.company)}</a> · ${escapeHtml(roundLine(i))}${i.date ? ` · ${escapeHtml(i.date)}` : ""}${i.source_url ? ` · <a href="${escapeHtml(i.source_url)}" style="color:#0F1419;">article</a>` : ""}${i.why ? `<br><span style="color:#555;font-size:14px;">Fits: ${escapeHtml(i.why)}</span>` : ""}</li>`).join("")}
       </ul>`).join("")}
     ${items.length > shown.length ? `<p style="${P_STYLE}">And ${items.length - shown.length} more in Market Intelligence.</p>` : ""}
-    <p style="${P_STYLE}font-size:14px;">Change your alerts: <a href="${appLink("/market-intelligence?tab=deals#alerts")}" style="color:#0F1419;">Market › Deals</a>.</p>`,
+    <p style="${P_STYLE}font-size:14px;">Change your alerts: <a href="${appLink("/market-intelligence?tab=deals#alerts")}" style="color:#0F1419;">Market › Deals</a>${shown.some((i) => i.kind === "thesis") ? ` · thesis alert: <a href="${appLink("/investor/dashboard#fits")}" style="color:#0F1419;">Home</a>` : ""}.</p>`,
     subject);
   const text = `Hi ${firstName || "there"}, new rounds for your alerts:\n\n` +
-    [...groups].map(([alert, rows]) => `${alert}\n` + rows.map((i) => `- ${i.company}: ${roundLine(i)}${i.date ? ` (${i.date})` : ""}${i.source_url ? `\n  ${i.source_url}` : ""}`).join("\n")).join("\n\n") +
+    [...groups].map(([alert, rows]) => `${alert}\n` + rows.map((i) => `- ${i.company}: ${roundLine(i)}${i.date ? ` (${i.date})` : ""}${i.why ? `\n  Fits: ${i.why}` : ""}${i.source_url ? `\n  ${i.source_url}` : ""}`).join("\n")).join("\n\n") +
     (items.length > shown.length ? `\n\nAnd ${items.length - shown.length} more in Market Intelligence.` : "") +
     `\n\nChange your alerts: ${appLink("/market-intelligence?tab=deals#alerts")}\n\n— Gee, VenturePrep`;
   return { subject, html, text };
