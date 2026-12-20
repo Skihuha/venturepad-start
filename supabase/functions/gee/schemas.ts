@@ -21,7 +21,7 @@ export const PageSnapshot = z.object({
 });
 
 export const ClientErrorBody = z.object({ where: s(60).min(1), code: s(60).default("error"), message: s(300).default(""), request_id: s(64).optional(), route: s(120).optional() });
-export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
+export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open", "gee_every_page_on", "gee_circle"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
 export const RegisterSession = z.object({ device_label: s(80).default("Chrome"), extension_version: s(20).optional() });
 
 export const PageBody = z.object({ page: PageSnapshot });
@@ -52,6 +52,16 @@ export const TeamInviteBody = z.object({ label: s(80).optional() });
 export const TeamJoinBody = z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/, "That code doesn't look right") });
 export const InvestorAtPageBody = z.object({ page_url: s(2000).min(8) });
 export const OutreachBody = z.object({ investor_id: uuid, to: s(120).optional(), tone: z.enum(["plain", "formal", "warm", "concise"]).default("plain") });
+export const CaptureReadBody = z.object({
+  text: s(4000).min(3), page_url: s(2000).default(""), page_title: s(300).default(""),
+  links: z.array(z.string().max(500)).max(30).default([]),
+});
+export const CaptureTrackBody = z.object({
+  person_name: s(120).optional(), person_title: s(160).optional(), firm: s(160).optional(),
+  email: z.string().trim().email().max(200).optional(), linkedin_url: s(300).regex(/^https:\/\/www\.linkedin\.com\//).optional(),
+  website: s(300).optional(), investor_id: uuid.optional(), page_url: s(2000).optional(),
+});
+export const ExplainBody = z.object({ text: s(3000).min(3), page_url: s(2000).default(""), page_title: s(300).default(""), question: s(300).default("") });
 export const InvestorTrackBody = z.object({ investor_id: uuid, contact: s(120).optional(), email: z.string().trim().email().max(200).optional() });
 export const SuggestBody = z.object({ question: s(2000).min(2), help: s(1000).default(""), field: FieldLimits.default({}), page_url: s(2000).optional(), top_url: s(2000).optional() });
 export const ValidateBody = z.object({ answer: z.string().max(20000), question: s(2000).default(""), help: s(1000).default(""), field: FieldLimits.default({}) });

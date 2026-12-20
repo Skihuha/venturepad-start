@@ -14,6 +14,8 @@ import type { Generated, Insufficient } from "../lib/types";
 import type { InlineReply, InlineRequest } from "../shared/messages";
 
 const MENU_ID = "gee-write-answer";
+const EXPLAIN_ID = "gee-explain";
+const CIRCLE_ID = "gee-circle";
 
 // The toolbar icon (and Alt+G) opens Gee's small popup (popup.html): Gee on this
 // site, the founder's files, and "Open the full Gee panel" for anyone who wants it.
@@ -24,6 +26,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await ownClick();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: MENU_ID, title: "Write this answer with Gee", contexts: ["editable"] });
+    chrome.contextMenus.create({ id: EXPLAIN_ID, title: "Ask Gee about this", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: CIRCLE_ID, title: "Circle with Gee (add a person or fund to your tracker)", contexts: ["page", "link", "image"] });
   });
   if (details.reason === "install") {
     await chrome.storage.session.set({ "gee.welcome": true });
@@ -33,6 +37,24 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 
 chrome.runtime.onStartup.addListener(() => { ownClick(); });
+
+// ── Gee's scout: "Ask Gee about this" and "Circle with Gee" ─────────────────
+// The click (or Alt+Shift+C) grants activeTab, so Gee can step into this page even
+// on a site the founder hasn't allowed; the card appears in the page itself.
+async function scout(tabId: number, msg: { type: "gee:circle" } | { type: "gee:explain"; text: string }) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+    await chrome.tabs.sendMessage(tabId, msg, { frameId: 0 });
+  } catch { /* a page Chrome doesn't let extensions into (the Web Store, chrome:// pages) */ }
+}
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!tab?.id) return;
+  if (info.menuItemId === EXPLAIN_ID && info.selectionText) scout(tab.id, { type: "gee:explain", text: info.selectionText.slice(0, 3000) });
+  if (info.menuItemId === CIRCLE_ID) scout(tab.id, { type: "gee:circle" });
+});
+chrome.commands?.onCommand.addListener((command, tab) => {
+  if (command === "gee-circle" && tab?.id) scout(tab.id, { type: "gee:circle" });
+});
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== MENU_ID || !tab?.id || tab.windowId === undefined) return;
@@ -104,6 +126,16 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
     case "gee:inline:event":
       trackEvent(msg.name);
       return { kind: "ok" };
+    case "gee:inline:capture":
+      return { kind: "data", data: await api.capture({ text: msg.text, links: msg.links, page_url: msg.page_url, page_title: msg.page_title }) };
+    case "gee:inline:capture-track":
+      return { kind: "data", data: await api.captureTrack(msg.body) };
+    case "gee:inline:explain":
+      return { kind: "data", data: await api.explain({ text: msg.text, page_url: msg.page_url, page_title: msg.page_title, question: msg.question }) };
+    case "gee:inline:investor-at":
+      return { kind: "data", data: await api.investorAtPage(msg.page_url) };
+    case "gee:inline:track-investor":
+      return { kind: "data", data: await api.trackInvestor(msg.investor_id) };
     case "gee:inline:inserted":
       await api.insertLog({ answer_id: msg.answer_id ?? undefined, answer_text: msg.answer_text, matched: msg.matched }).catch(() => undefined);
       return { kind: "ok" };

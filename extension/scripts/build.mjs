@@ -107,7 +107,10 @@ const manifest = {
   optional_host_permissions: ["https://*/*", "http://*/*"],
   host_permissions: [...FORM_SITES, ...(test ? ["http://127.0.0.1/*", "http://localhost/*"] : [])],
   content_scripts: [{ matches: FORM_SITES, js: ["content.js"], all_frames: true, run_at: "document_idle" }],
-  commands: { _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee's popup" } },
+  commands: {
+    _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee's popup" },
+    "gee-circle": { suggested_key: { default: "Alt+Shift+C" }, description: "Circle something on the page: Gee adds the person or fund to your tracker" },
+  },
   content_security_policy: {
     extension_pages: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src ${api}; img-src 'self' data:; style-src 'self'`,
   },
