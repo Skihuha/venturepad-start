@@ -105,12 +105,12 @@ SELECT c.id, ARRAY[p.id, ip.id], 'Article named the two funds as one'
 ON CONFLICT (combined_id) DO NOTHING;
 
 -- ── Fixes found by hand ──────────────────────────────────────────────────────
-UPDATE public.investors SET hq_country = 'FR', hq_source = 'person', hq_checked_at = now()
+UPDATE public.investors SET hq_country = 'FR', hq_source = 'admin', hq_checked_at = now()
  WHERE slug IN ('proparco', 'proparco-groupe-afd') AND hq_country IS DISTINCT FROM 'FR';
-UPDATE public.investors SET hq_country = 'FR', hq_source = 'person', hq_checked_at = now()
+UPDATE public.investors SET hq_country = 'FR', hq_source = 'admin', hq_checked_at = now()
  WHERE slug = 'investisseurs-partenaires-i-p' AND hq_country IS NULL;
 
-UPDATE public.deals d SET scope = 'out_of_scope', scope_source = 'person', scope_checked_at = now(),
+UPDATE public.deals d SET scope = 'out_of_scope', scope_source = 'admin', scope_checked_at = now(),
        scope_reason = CASE c.name WHEN 'KPC' THEN 'Listing of a state-owned company, not a startup'
                                   WHEN 'Fin' THEN 'Not an African company'
                                   ELSE 'A listed company raising, not a startup round or exit' END
