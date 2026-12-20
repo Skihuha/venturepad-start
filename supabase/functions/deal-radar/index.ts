@@ -42,7 +42,7 @@ import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
 import { agreeCountries, cleanTypes, countryPrompt, typePrompt, type TypeRow } from "../_shared/investor-type.ts";
-import { cleanCompany, companyPrompt, guessDomains, homeIsCompany, pickWebsite, type CompanyAnswer, type EnrichRow, type Source } from "../_shared/company-enrich.ts";
+import { cleanCompany, companyPrompt, guessDomains, homeIsCompany, pickWebsite, siteDescription, withSiteFacts, type CompanyAnswer, type EnrichRow, type Source } from "../_shared/company-enrich.ts";
 import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RETRY_TRIES, type FeedItem } from "../_shared/investor-edge.ts";
 import { fetchTable } from "../_shared/sme-centre.ts";
 import { cleanCohort, cohortPrompt, isCohortHeadline } from "../_shared/cohorts.ts";
@@ -674,6 +674,7 @@ async function companiesRun(admin: SupabaseClient, limit: number) {
     }
     // No link in the article: try the likely domains, kept only when the homepage is clearly the company.
     let guessedHtml: string | null = null;
+    let siteDesc: string | null = null, siteUrl: string | null = null;
     if (!website && sources.length) {
       const place = row.hq_country ? [regionName(row.hq_country)] : [];
       for (const home of guessDomains(row.name, row.hq_country)) {
@@ -685,16 +686,20 @@ async function companiesRun(admin: SupabaseClient, limit: number) {
     if (website && deadline - Date.now() > 30_000) {
       const home = website.startsWith("http") ? website : `https://${website}`;
       const { text: html } = guessedHtml ? { text: guessedHtml } : await get(home, "text/html", 15_000);
-      const meta = html?.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? "";
+      const meta = html ? siteDescription(html) ?? "" : "";
       const text = html ? `${meta} ${htmlText(html)}`.trim() : "";
-      if (text.length >= 120 && !injectionSignals(text).length) { sources.push({ label: "website", url: home, text }); sites++; }
+      if (text.length >= 120 && !injectionSignals(text).length) {
+        sources.push({ label: "website", url: home, text }); sites++;
+        if (meta) { siteDesc = meta; siteUrl = home; }
+      }
     }
     if (!sources.length) { noText++; continue; }
     try {
       const p = companyPrompt({ ...row, website }, sources);
       const out = await aiChain(CHAIN(), [{ role: "system", content: p.system }, { role: "user", content: p.user }],
         { maxTokens: 1500, temperature: 0, json: true, timeoutMs: 30_000, maxWaitS: 8 });
-      answers.push(cleanCompany(parseJson(out.text), { ...row, website }, sources));
+      // row.website is what was on file; website is what we found and checked by name.
+      answers.push(withSiteFacts(cleanCompany(parseJson(out.text), { ...row, website }, sources), row, website, siteDesc, siteUrl));
     } catch (e) {
       await logError("deal-radar", "companies: AI unavailable", String(e));
       aiDown = true;

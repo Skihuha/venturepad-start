@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { cleanCompany, companyPrompt, guessDomains, homeIsCompany, pickWebsite, quoteIn, type EnrichRow, type Source } from "./company-enrich.ts";
+import { cleanCompany, companyPrompt, guessDomains, homeIsCompany, pickWebsite, quoteIn, siteDescription, withSiteFacts, type EnrichRow, type Source } from "./company-enrich.ts";
 
 const row: EnrichRow = { id: "c1", name: "Shamba Pride", slug: "shamba-pride", website: null, domain: null, hq_country: null, sectors: ["Agritech"], urls: [] };
 const article: Source = { label: "article", url: "https://news.test/a", text:
@@ -78,4 +78,24 @@ Deno.test("homeIsCompany: name in the title and a place in the text", () => {
   assertEquals(homeIsCompany("Port443", page("Port443 | Security automation", "Based in Johannesburg, South Africa"), ["South Africa"]), true);
   assertEquals(homeIsCompany("Port443", page("Port443", "Security for Ohio businesses"), ["South Africa"]), false);
   assertEquals(homeIsCompany("Port443", page("Domain for sale", "port443 africa"), ["South Africa"]), false);
+});
+
+Deno.test("siteDescription: the homepage's own words, not filler", () => {
+  assertEquals(siteDescription(`<meta name="description" content="Port443 builds security automations &amp; integrations for African banks.">`),
+    "Port443 builds security automations & integrations for African banks.");
+  assertEquals(siteDescription(`<meta content="Cold storage for farmers across Kenya and Uganda" name="description">`), "Cold storage for farmers across Kenya and Uganda");
+  assertEquals(siteDescription(`<meta property="og:description" content="Just another WordPress site">`), null);
+  assertEquals(siteDescription(`<title>x</title>`), null);
+});
+
+Deno.test("withSiteFacts: keeps the found website and fills what it does from the homepage", () => {
+  const empty = cleanCompany({}, row, [article]);
+  const a = withSiteFacts(empty, row, "https://www.shambapride.com", "Shamba Pride connects farmers to quality inputs through agro-dealers.", "https://shambapride.com");
+  assertEquals(a.website, "https://shambapride.com");
+  assertEquals(a.one_liner, "Shamba Pride connects farmers to quality inputs through agro-dealers.");
+  assertEquals(a.facts.at(-1)?.source_url, "https://shambapride.com");
+  // A website already on file is never replaced; a one-liner from the model wins.
+  const b = withSiteFacts({ ...empty, one_liner: "From the article" }, { ...row, website: "https://old.test" }, "https://new.test", "Some description of five words here", "https://new.test");
+  assertEquals(b.website, null);
+  assertEquals(b.one_liner, "From the article");
 });

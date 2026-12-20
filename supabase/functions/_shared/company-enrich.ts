@@ -182,3 +182,31 @@ export function cleanCompany(raw: unknown, row: EnrichRow, sources: Source[]): C
   }
   return out;
 }
+
+// ── What the company's own homepage says ─────────────────────────────────────
+const GENERIC_DESC = /just another wordpress|coming soon|under construction|default description|lorem ipsum|welcome to (our|my) (website|site)|^home$|^homepage$/i;
+const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#0?39;|&apos;|&rsquo;/g, "'").replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/&nbsp;/g, " ").replace(/&[a-z]+;/g, " ");
+
+/** The homepage's own one-line description (meta description, else og:description), or null when it says nothing useful. */
+export function siteDescription(html: string): string | null {
+  const pick = (re: RegExp) => html.match(re)?.[1] ?? "";
+  const raw = pick(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
+    || pick(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i)
+    || pick(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
+  const d = decode(raw).replace(/\s+/g, " ").trim();
+  if (d.length < 25 || d.length > 400 || GENERIC_DESC.test(d) || d.split(" ").length < 5) return null;
+  return d;
+}
+
+/** After the model: keep the website we found (checked by name), and when the model gave no
+ *  "what it does", use the homepage's own description, quoted with the page it came from. */
+export function withSiteFacts(ans: CompanyAnswer, row: EnrichRow, found: string | null, desc: string | null, home: string | null): CompanyAnswer {
+  const out = { ...ans, facts: [...ans.facts] };
+  const host = found ? hostOf(found.startsWith("http") ? found : `https://${found}`) : null;
+  if (!row.website && !out.website && host) out.website = `https://${host}`;
+  if (!out.one_liner && desc && home) {
+    out.one_liner = desc.split(/\s+/).slice(0, 24).join(" ").slice(0, 200);
+    out.facts.push({ field: "what_it_does", value: out.one_liner, quote: desc.slice(0, 400), source_url: home });
+  }
+  return out;
+}
