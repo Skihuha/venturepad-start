@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { cleanCompany, companyPrompt, pickWebsite, quoteIn, type EnrichRow, type Source } from "./company-enrich.ts";
+import { cleanCompany, companyPrompt, guessDomains, homeIsCompany, pickWebsite, quoteIn, type EnrichRow, type Source } from "./company-enrich.ts";
 
 const row: EnrichRow = { id: "c1", name: "Shamba Pride", slug: "shamba-pride", website: null, domain: null, hq_country: null, sectors: ["Agritech"], urls: [] };
 const article: Source = { label: "article", url: "https://news.test/a", text:
@@ -65,4 +65,17 @@ Deno.test("prompt fences the texts", () => {
   const p = companyPrompt(row, [article]);
   assert(p.user.includes("company: Shamba Pride"));
   assert(p.user.includes("https://news.test/a"));
+});
+
+Deno.test("guessDomains: likely homepages, none for short names", () => {
+  assertEquals(guessDomains("Port443", "ZA"), ["https://port443.com", "https://port443.co.za", "https://port443.africa", "https://port443.co", "https://port443.io"]);
+  assertEquals(guessDomains("Leta", "KE"), []);
+  assertEquals(guessDomains("Tawfeer Market Ltd", "EG")[0], "https://tawfeermarket.com");
+});
+
+Deno.test("homeIsCompany: name in the title and a place in the text", () => {
+  const page = (title: string, body: string) => `<html><head><title>${title}</title></head><body>${body}</body></html>`;
+  assertEquals(homeIsCompany("Port443", page("Port443 | Security automation", "Based in Johannesburg, South Africa"), ["South Africa"]), true);
+  assertEquals(homeIsCompany("Port443", page("Port443", "Security for Ohio businesses"), ["South Africa"]), false);
+  assertEquals(homeIsCompany("Port443", page("Domain for sale", "port443 africa"), ["South Africa"]), false);
 });

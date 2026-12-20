@@ -18,6 +18,7 @@ import { BUSINESS_MODEL_LABEL, companyProfile, factFor, host, timingLine, word, 
 import { companyHref, investorHref } from "@/lib/profile-links";
 import { TYPE_LABEL } from "@/lib/market-leads";
 import { usd } from "@/lib/market-explorer";
+import { programmeLine, programmesApi } from "@/lib/programmes";
 const REGION = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 /** "GB" → "United Kingdom" (any country, not only African ones). */
 const countryName = (code: string) => { try { return REGION?.of(code.toUpperCase()) ?? code; } catch { return code; } };
@@ -44,6 +45,7 @@ export default function CompanyProfilePage() {
       <RoundHistory companyId={c.id} />
       <Investors p={p} />
       {p.founders.length > 0 && <Founders p={p} />}
+      <Programmes id={c.slug ?? c.id} />
       {p.similar.length > 0 && <Similar p={p} />}
       {p.articles.length > 0 && <Articles p={p} />}
       <Unknowns p={p} />
@@ -137,6 +139,14 @@ function Funding({ p }: { p: CompanyProfile }) {
     ["Investors", String(s.investors), `${s.leads} led a round`],
   ];
   const t = timingLine(s);
+  if (!s.rounds) {
+    return (
+      <section aria-labelledby="cp-funding" className="space-y-1">
+        <h2 id="cp-funding" className="text-lg font-semibold">Funding</h2>
+        <p className="text-sm text-muted-foreground">No funding round in our records yet. Seen a round we missed? Tell us below.</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="cp-funding" className="space-y-2">
       <h2 id="cp-funding" className="text-lg font-semibold">Funding</h2>
@@ -212,6 +222,32 @@ function Similar({ p }: { p: CompanyProfile }) {
                 {s.last_round.leads?.length ? <> · led by {s.last_round.leads.map((l, n) => <span key={l.slug}>{n ? ", " : ""}<Link to={investorHref(l.slug)} className="underline">{l.name}</Link></span>)}</> : null}
               </p>
             )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Accelerators, competitions and grant programmes that picked the company (not rounds). */
+function Programmes({ id }: { id: string }) {
+  const { data } = useQuery({ queryKey: ["company-programmes", id], queryFn: () => programmesApi.company(id), staleTime: 5 * 60_000 });
+  if (!data?.length) return null;
+  return (
+    <Card className="p-4" data-testid="company-programmes">
+      <h2 className="text-lg font-semibold mb-1">Programmes</h2>
+      <p className="text-sm text-muted-foreground mb-2">Accelerators, competitions and grant programmes that picked it. These are not funding rounds.</p>
+      <ul className="divide-y">
+        {data.map((g) => (
+          <li key={`${g.url}-${g.programme}`} className="py-2 text-sm">
+            <p>{programmeLine(g, usd)}</p>
+            <p className="text-muted-foreground">
+              {day(g.date)} ·{" "}
+              <a href={g.url} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center gap-1 hover:underline">
+                {host(g.url)} <ExternalLink className="h-3 w-3" aria-hidden />
+              </a>
+            </p>
+            {g.quote && <blockquote className="border-l-2 pl-2 text-xs italic text-muted-foreground">“{g.quote}”</blockquote>}
           </li>
         ))}
       </ul>

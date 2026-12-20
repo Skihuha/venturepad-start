@@ -221,7 +221,7 @@ const s = (x: unknown, max = 200) => (typeof x === "string" ? x.replace(/\s+/g, 
 const lower = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const flat = (x: string) => lower(x).replace(/[^a-z0-9]+/g, " ").trim();
 /** Appears in the text, ignoring case, accents and punctuation. */
-const inText = (needle: string, hay: string) => needle.length >= 2 && ` ${flat(hay)} `.includes(` ${flat(needle)} `);
+export const inText = (needle: string, hay: string) => needle.length >= 2 && ` ${flat(hay)} `.includes(` ${flat(needle)} `);
 
 export function dealPrompt(title: string, text: string): { system: string; user: string } {
   return { system: `${DEAL_SYSTEM}\n${UNTRUSTED_GUARD}`, user: `Headline: ${fence("headline", title.slice(0, 300))}\n\nArticle:\n${fence("article", text.slice(0, 12000))}` };

@@ -53,6 +53,34 @@ export function pickWebsite(name: string, html: string, articleUrl: string): str
   return null;
 }
 
+// Most articles don't link the company's site. Then we try the likely domains of its name
+// and keep one only when the homepage is clearly the same company (homeIsCompany).
+const CC_TLD: Record<string, string[]> = {
+  KE: ["co.ke"], NG: ["com.ng", "ng"], ZA: ["co.za"], GH: ["com.gh"], EG: ["com.eg"], UG: ["co.ug"], TZ: ["co.tz"],
+  RW: ["rw"], MA: ["ma"], SN: ["sn"], CI: ["ci"], ET: ["com.et"], TN: ["tn"], ZM: ["co.zm"],
+};
+/** Up to 5 likely homepages: name.com, name.africa, name.co, name.io, then the country's own ending. */
+export function guessDomains(name: string, country: string | null): string[] {
+  const base = name.toLowerCase().normalize("NFKD").replace(/\b(limited|ltd|inc|plc|group|holdings|technologies|technology)\b/g, "")
+    .replace(/[^a-z0-9]/g, "");
+  if (base.length < 5) return [];   // "Leta", "Bento": short names are too often someone else's
+  const tlds = ["com", ...(CC_TLD[(country ?? "").toUpperCase()] ?? []), "africa", "co", "io"];
+  return [...new Set(tlds)].slice(0, 5).map((t) => `https://${base}.${t}`);
+}
+
+/** The homepage names the company in its title or site name, and says where it works
+ *  (Africa, or the country / city on file), so a same-named business elsewhere isn't taken. */
+export function homeIsCompany(name: string, html: string, place: string[]): boolean {
+  const head = [
+    html.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i)?.[1] ?? "",
+    html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? "",
+  ].join(" ").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const squashed = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+  if (squashed.length < 5 || !head.includes(squashed)) return false;
+  const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").toLowerCase();
+  return /\bafrica/.test(body) || place.some((p) => p.length >= 3 && body.includes(p.toLowerCase()));
+}
+
 export const COMPANY_SYSTEM = `You read texts about one African startup (a news article, and sometimes its own website) and pull out facts for its profile.
 Answer with JSON only:
 {"website":"https://..."|null,"one_liner":"what it does, at most 20 words, plain words"|null,"description":"2-3 plain sentences"|null,

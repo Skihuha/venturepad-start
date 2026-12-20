@@ -17,7 +17,7 @@ describe("thesis fits", () => {
     expect(v2).toContain("'the article names no lead'");
   });
   it("each kind gets its sections", () => {
-    expect(kindSections("angel")[0]).toBe("early");
+    expect(kindSections("angel").slice(0, 2)).toEqual(["early", "picks"]);
     expect(kindSections("cvc")[0]).toBe("strategic");
     expect(kindSections("dfi")).toContain("dfi");
     expect(kindSections(undefined)).toEqual(["rounds", "raised", "funds", "strategic"]);
