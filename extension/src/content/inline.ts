@@ -13,9 +13,11 @@
 // page can't read Gee's suggestions or restyle them, and Gee never changes the
 // page's own elements except to insert the text the founder chose. Calls to
 // VenturePrep go through the service worker; this script holds no tokens.
-import { describe } from "./fields";
-import { insertText } from "./insert";
-import type { InlineReply, InlineRequest } from "../shared/messages";
+import { describe, fieldElement, findFields, type FieldInfo } from "./fields";
+import { chooseOptions, insertText, replaceBeforeCaret, textBeforeCaret } from "./insert";
+import { countLine, ghostText, looksLikeApplication, orderOptions, type Picks, shortcutMatches, slashAt, type Style } from "./assist-core";
+import { SITE_URL } from "../lib/config";
+import type { AssistSettings, InlineReply, InlineRequest } from "../shared/messages";
 
 declare const __GEE_FACE_SVG__: string;
 declare const __GEE_FACE_CSS__: string;
@@ -118,6 +120,23 @@ const CSS = `
 @keyframes blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .rec i { animation: none; } }
 a { color: #2F7D32; }
+.opt { display: block; width: 100%; text-align: left; border: 1px solid #DCE5DC; background: #fff; border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; cursor: pointer; font: inherit; color: inherit; }
+.opt.on { border-color: #2F7D32; background: #F3FAF3; box-shadow: inset 3px 0 0 #2F7D32; }
+.opt:focus-visible { outline: 2px solid #2F7D32; outline-offset: 1px; }
+.opt-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.opt-top small { color: #5B6470; font-size: 12px; }
+.opt-top small.over { color: #9B1C1C; font-weight: 600; }
+.opt-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; font-size: 13px; color: #27303A; }
+.opt.on .opt-text { display: block; -webkit-line-clamp: unset; }
+.opt.slash { display: flex; gap: 10px; align-items: center; min-height: 40px; margin: 0 0 6px; }
+.pick.on { border-color: #2F7D32; background: #F3FAF3; }
+kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: #EEF1EE; border-radius: 6px; padding: 2px 6px; color: #1B4D1E; }
+.hint { font-size: 12px; color: #1B4D1E; background: #EEF5EE; border-radius: 8px; padding: 6px 8px; margin: 8px 0 0; }
+.ghost-text { position: fixed; z-index: 2147483645; pointer-events: none; align-items: center; gap: 8px; color: #8A939C; white-space: nowrap; overflow: hidden; }
+.ghost-text .g-text { overflow: hidden; text-overflow: ellipsis; }
+.ghost-text .g-key { flex: none; font: 600 12px system-ui, sans-serif; line-height: 18px; color: #1B4D1E; background: #EEF5EE; border: 1px solid #CFE3CF; border-radius: 5px; padding: 0 5px; }
+.card.fill { top: 12px; right: 12px; width: 340px; }
+.card.fill .body { max-height: 60vh; }
 `;
 
 /** Gee's face as an SVG node: parsed once from the build-time markup, never from page or server text. */
@@ -178,6 +197,7 @@ function ensureLayer() {
 }
 
 function hideAll() {
+  hideGhost();
   if (badge) badge.style.display = "none";
   if (counter) counter.style.display = "none";
   closeCard();
@@ -212,6 +232,7 @@ function place() {
     counter.style.left = `${Math.max(2, left - (current.long ? counter.offsetWidth + 6 : counter.offsetWidth - size))}px`;
   } else counter.style.display = "none";
   if (card) placeCard(r);
+  placeGhost();
 }
 const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
 
@@ -265,11 +286,12 @@ async function prefetch(f: FieldCtx) {
 
 // ── the card ────────────────────────────────────────────────────────────────
 function closeCard() {
-  card?.remove(); card = null;
+  card?.remove(); card = null; view = null;
   if (listening) { stopListening(); void ask({ type: "gee:inline:voice-cancel" }); }
 }
 
 function shell(title: string): HTMLDivElement {
+  view = null;
   closeCard();
   card = document.createElement("div");
   card.className = "card";
@@ -309,9 +331,12 @@ function render(f: FieldCtx, s: InlineReply) {
   } else if (s.kind === "error") {
     line("warn", s.message);
     btn("Try again", () => { suggestions.delete(key(f)); openCard(f); }, true);
+  } else if (s.kind === "options") {
+    return renderOptions(f, s);
   } else if (s.kind === "suggest") {
     if (s.funder) funder = s.funder;
     const empty = !valueOf(f.el).trim();
+    const pickButtons: HTMLButtonElement[] = [];
     if (s.direct) {
       line("muted", s.direct.values.length > 1 ? `Your files give different answers for ${s.direct.label.toLowerCase()}. Pick the right one (and fix the other in your Vault):` : `From your Vault:`);
       for (const v of s.direct.values) {
@@ -321,9 +346,14 @@ function render(f: FieldCtx, s: InlineReply) {
         span.append(el("small", "", v.from));
         b.append(span);
         b.addEventListener("click", () => insert(f, v.value, null));
+        onHover(b, () => { sel = pickButtons.indexOf(b); markPicks(); });
+        pickButtons.push(b);
         body.append(b);
       }
+      if (empty) hint(body, s.direct.values.length === 1 && f.el.tagName === "INPUT" ? "Tab puts it in · Esc closes · type // in any box" : "↓ ↑ choose · Enter or Tab puts it in · Esc closes");
+      void ask({ type: "gee:inline:event", name: "gee_help_shown", props: { kind: "fact" } });
     }
+    const markPicks = () => pickButtons.forEach((b, i) => b.classList.toggle("on", i === sel));
     if (s.saved) {
       line("muted", "An answer you approved before for a similar question:");
       const p = document.createElement("p"); p.className = "draft"; p.textContent = s.saved.answer; body.append(p);
@@ -337,8 +367,11 @@ function render(f: FieldCtx, s: InlineReply) {
     else if (s.basis) line("muted", s.basis);
     for (const g of s.gaps.slice(0, 2)) line("note", g);
     // short boxes too: "Raising" or "Post-money valuation" can need a sentence from the deck
-    if (s.can_draft && (f.long || (!s.direct && !s.saved))) btn(drafts.has(key(f)) ? "Show my draft" : f.long ? "Draft it (1 use)" : "Write it (1 use)", () => draft(f), !!(s.direct || s.saved));
+    if (s.can_draft && f.long) btn(optionCache.has(key(f)) ? "Show the 3 options" : "Write 3 options", () => void showOptions(f), !!(s.direct || s.saved));
+    else if (s.can_draft && !s.direct && !s.saved) btn(drafts.has(key(f)) ? "Show my draft" : "Write it", () => draft(f));
     if (f.long) btn("Say it", () => sayIt(f), true);
+    if (s.can_draft && isApplication()) line("muted", "One Gee use covers every answer on this application.");
+    if (pickButtons.length && empty) { sel = 0; markPicks(); view = { kind: "picks", count: pickButtons.length, act: (i) => pickButtons[i]?.click(), mark: markPicks }; }
   } else if (s.kind === "draft") {
     const p = document.createElement("p"); p.className = "draft"; p.textContent = s.answer; body.append(p);
     const lim = f.limits;
@@ -350,7 +383,7 @@ function render(f: FieldCtx, s: InlineReply) {
     for (const g of s.gaps) line("note", g);
     for (const w of s.warnings.slice(0, 3)) line("warn", w);
     btn(valueOf(f.el).trim() ? "Replace my text" : "Insert", () => insert(f, s.answer, s.answer_id));
-    btn("Redo (1 use)", () => { drafts.delete(key(f)); draft(f, true); }, true);
+    btn("Write again", () => { drafts.delete(key(f)); draft(f, true); }, true);
     if (f.long) btn("Say it instead", () => sayIt(f), true);
   } else if (s.kind === "insufficient") {
     line("", s.message);
@@ -452,7 +485,7 @@ async function finishSaying(f: FieldCtx) {
   said.setAttribute("aria-label", "What you said");
   body.append(el("p", "muted", "What you said (fix any words Gee misheard):"), said);
   const b = (label: string, on: () => void, ghost = false) => { const x = el("button", `btn${ghost ? " ghost" : ""}`, label); x.type = "button"; x.addEventListener("click", on); row.append(x); };
-  b("Write it from this (1 use)", () => { const t = said.value.trim(); if (t) void draft(f, true, t); });
+  b("Write it from this", () => { const t = said.value.trim(); if (t) void draft(f, true, t); });
   b("Insert as I said it", () => { const t = said.value.trim(); if (t) void insert(f, t, null); }, true);
 }
 
@@ -467,7 +500,421 @@ async function insert(f: FieldCtx, text: string, answerId: string | null) {
     placeCard(f.el.getBoundingClientRect());
   }
   ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: res.ok }).catch(() => undefined);
+  if (res.ok) void ask({ type: "gee:inline:event", name: "gee_inserted_inline", props: { kind: f.long ? "answer" : "fact" } });
+  hideGhost();
   schedule();
+}
+
+// ── Gee writes as soon as you click (applications) ──────────────────────────
+// On an application, clicking into a box is the request: short boxes show the
+// value from the Vault (grey text inside the box, Tab takes it, or pick below);
+// long boxes show three ways to answer, written ahead while the founder reads.
+// One Gee use covers the whole application (the server counts it). Elsewhere
+// Gee waits for its face, "//" or the right-click menu. Nothing goes in without
+// a key or a click, and Gee never submits.
+let settings: AssistSettings = { auto: true, autodraft: true, slash: true, hidden: [], paused: false };
+const optionCache = new Map<string, InlineReply>(); // per question: options, insufficient or error
+const inflight = new Map<string, Promise<InlineReply>>();
+let view: { kind: "options" | "picks" | "slash"; count: number; act: (i: number) => void; mark: () => void } | null = null;
+let sel = 0;
+let ghost: HTMLDivElement | null = null;
+let slash: { f: FieldCtx; query: string; len: number } | null = null;
+let appCache: { at: number; yes: boolean } | null = null;
+let ahead = false;
+let signedOutShown = false;
+let filling = false;
+let fillCard: HTMLDivElement | null = null;
+let hints = 0;
+let picks: Picks = {};
+
+async function loadSettings() {
+  const r = await ask({ type: "gee:inline:settings" });
+  if (r.kind === "data") settings = r.data as AssistSettings;
+  try {
+    const v = await chrome.storage.local.get(["gee.hints", "gee.style.picks"]);
+    hints = Number(v["gee.hints"] ?? 0);
+    picks = (v["gee.style.picks"] as Picks | undefined) ?? {};
+  } catch { /* cut off */ }
+}
+
+/** VenturePrep's own site has its own Gee; only the practice form there gets this one. */
+const ownSite = () => { try { const u = new URL(SITE_URL); return location.host.replace(/^www\./, "") === u.host.replace(/^www\./, "") && !location.pathname.startsWith("/gee/try"); } catch { return false; } };
+const blockedHere = () => settings.paused || settings.hidden.includes(location.hostname) || ownSite();
+
+function isApplication(): boolean {
+  if (appCache && Date.now() - appCache.at < 5000) return appCache.yes;
+  const fs = findFields(document).filter((f) => f.label && f.label.length >= 2 && !f.accepts_file);
+  const long = fs.filter((f) => f.tag === "textarea" || (f.tag !== "input" && f.tag !== "select" && f.type === "")).length;
+  const headings = Array.from(document.querySelectorAll("h1,h2,h3,legend")).slice(0, 12).map((h) => h.textContent ?? "").join(" ").slice(0, 600);
+  const yes = looksLikeApplication({ host: location.hostname, path: location.pathname, title: document.title, headings, questions: fs.length, long });
+  appCache = { at: Date.now(), yes };
+  return yes;
+}
+const codeEditor = (el: Element) => !!el.closest(".cm-editor,.CodeMirror,.monaco-editor,.ace_editor,pre,code,[data-gramm='false'][spellcheck='false']");
+
+function getSuggest(f: FieldCtx): Promise<InlineReply> {
+  const k = key(f);
+  if (suggestions.has(k)) return Promise.resolve(suggestions.get(k)!);
+  return ask({ type: "gee:inline:suggest", ...req(f) }).then((r) => { if (r.kind !== "error") suggestions.set(k, r); return r; });
+}
+function getOptions(f: FieldCtx, opts: { ahead?: boolean; again?: boolean } = {}): Promise<InlineReply> {
+  const k = key(f);
+  if (opts.again) optionCache.delete(k);
+  if (optionCache.has(k)) return Promise.resolve(optionCache.get(k)!);
+  if (inflight.has(k)) return inflight.get(k)!;
+  const p = ask({ type: "gee:inline:draft", ...req(f), options: true, ...(opts.ahead ? { ahead: true } : {}) }).then((r) => {
+    inflight.delete(k);
+    // errors aren't kept: the next click asks again
+    if (r.kind === "options" || r.kind === "insufficient" || r.kind === "draft") optionCache.set(k, r);
+    return r;
+  });
+  inflight.set(k, p);
+  return p;
+}
+
+/** The founder clicked (or tabbed) into a box. */
+async function onEngage(f: FieldCtx) {
+  if (filling || blockedHere()) return;
+  if (!settings.auto || !isApplication()) { void prefetch(f); return; }
+  const r = await getSuggest(f);
+  if (current !== f) return;
+  if (r.kind === "signed_out") { if (!signedOutShown) { signedOutShown = true; render(f, r); } return; }
+  if (r.kind !== "suggest") { render(f, r); return; }
+  if (r.funder) funder = r.funder;
+  const empty = !valueOf(f.el).trim();
+  if (!f.long) {
+    if (r.direct && empty) { showGhost(f, r.direct.values.map((v) => v.value)); render(f, r); }
+    else badge?.classList.toggle("has", !!r.direct || !!r.saved);
+    return;
+  }
+  if (!empty) { badge?.classList.toggle("has", true); return; }
+  if (!r.can_draft) { render(f, r); return; }
+  if (!settings.autodraft) { render(f, r); return; }
+  await showOptions(f);
+  startAhead(f);
+}
+
+/** Three ways to answer this box: shown when ready (already written ahead, or now). */
+async function showOptions(f: FieldCtx, again = false) {
+  const k = key(f);
+  if (!optionCache.has(k) || again) {
+    const c = shell("Gee");
+    c.querySelector(".body")!.append(el("p", "muted", inflight.has(k) && !again ? "Gee is finishing three ways to answer this…" : "Gee is writing three ways to answer this from your files… (a few seconds)"));
+    placeCard(f.el.getBoundingClientRect());
+    badge?.classList.add("busy");
+  }
+  const r = await getOptions(f, { again });
+  badge?.classList.remove("busy");
+  if (current !== f) return;
+  render(f, r);
+}
+
+/** Once per page: write the other long answers in the background (two at a time). */
+function startAhead(from: FieldCtx) {
+  if (ahead || !settings.autodraft) return;
+  ahead = true;
+  const queue: FieldCtx[] = [];
+  for (const info of findFields(document)) {
+    if (queue.length >= 12) break;
+    const node = fieldElement(info.field_id);
+    const t = node ? editable(node) : null;
+    if (!t || t === from.el || valueOf(t).trim()) continue;
+    const f = contextFor(t);
+    if (f && f.long) queue.push(f);
+  }
+  const next = async (): Promise<void> => {
+    const f = queue.shift();
+    if (!f) return;
+    await getOptions(f, { ahead: true });
+    return next();
+  };
+  void Promise.all([next(), next()]);
+}
+
+// ── the three options card ──────────────────────────────────────────────────
+function renderOptions(f: FieldCtx, s: Extract<InlineReply, { kind: "options" }>) {
+  const c = shell("Gee · 3 ways to answer");
+  const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
+  const list = orderOptions(s.options, picks);
+  sel = 0;
+  const empty = !valueOf(f.el).trim();
+  const buttons: HTMLButtonElement[] = [];
+  const detail = el("div", "detail");
+  list.forEach((o, i) => {
+    const b = el("button", "opt");
+    b.type = "button";
+    const top = el("span", "opt-top");
+    top.append(el("strong", "", o.label), el("small", o.within_limit ? "" : "over", countLine(o.word_count, o.character_count, f.limits) + (o.within_limit ? "" : " · over the limit")));
+    b.append(top, el("span", "opt-text", o.answer));
+    onHover(b, () => { sel = i; mark(); });
+    b.addEventListener("click", () => choose(i));
+    buttons.push(b);
+    body.append(b);
+  });
+  body.append(detail);
+  function mark() {
+    buttons.forEach((b, i) => { b.classList.toggle("on", i === sel); b.setAttribute("aria-selected", String(i === sel)); });
+    detail.textContent = "";
+    const o = list[sel];
+    if (o.missing.length) detail.append(el("p", "note", `Not in your Vault, so left in [brackets]: ${o.missing.slice(0, 3).join("; ")}`));
+    for (const w of o.warnings.slice(0, 2)) detail.append(el("p", "warn", w));
+  }
+  function choose(i: number) {
+    const o = list[i];
+    picks = { ...picks, [o.style]: (picks[o.style as Style] ?? 0) + 1 };
+    void chrome.storage.local.set({ "gee.style.picks": picks }).catch(() => undefined);
+    void ask({ type: "gee:inline:event", name: "gee_option_picked", props: { style: o.style, rank: i } });
+    void insert(f, o.answer, o.answer_id);
+  }
+  mark();
+  if (s.pages.length) body.append(el("p", "muted", `From your files: ${s.pages.slice(0, 3).join("; ")}`));
+  if (s.charged) body.append(el("p", "muted", "One Gee use covers every answer on this application."));
+  for (const g of s.gaps.slice(0, 1)) body.append(el("p", "note", g));
+  hint(body, "Tab inserts the highlighted answer · ↓ ↑ choose · Esc closes · type // in any box");
+  const btn = (label: string, on: () => void, ghostBtn = false) => { const x = el("button", `btn${ghostBtn ? " ghost" : ""}`, label); x.type = "button"; x.addEventListener("click", on); row.append(x); return x; };
+  btn(empty ? "Insert" : "Replace my text", () => choose(sel));
+  btn("Write again", () => void showOptions(f, true), true);
+  if (f.long) btn("Say it", () => sayIt(f), true);
+  if (isApplication()) btn("Fill the whole form", () => void fillAll(), true);
+  view = { kind: "options", count: list.length, act: choose, mark };
+  void ask({ type: "gee:inline:event", name: "gee_options_shown", props: { n: list.length } });
+  void ask({ type: "gee:inline:event", name: "gee_help_shown", props: { kind: "options" } });
+}
+
+/** A tip at the bottom of Gee's card, the first few times. */
+/** Hover picks an option only when the mouse really moves: Chrome sends a mouse-over when a
+ *  card appears under a still cursor, which would move the highlight behind the founder's back. */
+function onHover(b: HTMLElement, pick: () => void) {
+  b.addEventListener("mousemove", (e) => { if (e.isTrusted && (e.movementX || e.movementY)) pick(); });
+}
+
+function hint(body: Element, text: string) {
+  if (hints >= 3) return;
+  hints += 1;
+  void chrome.storage.local.set({ "gee.hints": hints }).catch(() => undefined);
+  body.append(el("p", "hint", text));
+}
+
+// ── grey text inside a short box ────────────────────────────────────────────
+function showGhost(f: FieldCtx, values: string[]) {
+  hideGhost();
+  if (f.el.tagName !== "INPUT" || !root) return;
+  const text = ghostText(valueOf(f.el), values);
+  if (!text) return;
+  ghost = el("div", "ghost-text");
+  ghost.append(el("span", "g-text", text), el("span", "g-key", "Tab"));
+  root.append(ghost);
+  placeGhost();
+}
+function placeGhost() {
+  if (!ghost || !current) return;
+  if (valueOf(current.el).trim()) { hideGhost(); return; }
+  const r = current.el.getBoundingClientRect();
+  const cs = getComputedStyle(current.el);
+  const padL = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+  Object.assign(ghost.style, {
+    top: `${r.top}px`, left: `${r.left + padL}px`, height: `${r.height}px`, width: `${Math.max(40, r.width - padL - 40)}px`,
+    lineHeight: `${r.height}px`, fontSize: cs.fontSize, fontFamily: cs.fontFamily, display: "flex",
+  });
+}
+function hideGhost() { ghost?.remove(); ghost = null; }
+async function takeGhost(f: FieldCtx) {
+  const text = ghost?.querySelector(".g-text")?.textContent ?? "";
+  hideGhost();
+  if (text) { void ask({ type: "gee:inline:event", name: "gee_shortcut_used", props: { kind: "tab" } }); await insert(f, text, null); }
+}
+
+// ── "//" in any box ─────────────────────────────────────────────────────────
+function onTyped(e: Event) {
+  schedule();
+  if (!e.isTrusted || !current || filling) return;
+  const f = current;
+  if (valueOf(f.el).trim()) hideGhost(); else if (!ghost) { const s = suggestions.get(key(f)); if (s?.kind === "suggest" && s.direct && !f.long) showGhost(f, s.direct.values.map((v) => v.value)); }
+  if (settings.slash && !blockedHere() && !codeEditor(f.el)) {
+    const tok = slashAt(textBeforeCaret(f.el));
+    if (tok) { slash = { f, query: tok.query, len: 2 + tok.query.length }; renderSlash(); return; }
+  }
+  if (slash) { slash = null; closeCard(); return; }
+  // the founder is writing it themselves: get out of the way (Gee's face brings the card back)
+  if (card && view && view.kind !== "slash" && valueOf(f.el).trim()) closeCard();
+}
+
+function renderSlash() {
+  if (!slash) return;
+  const s = slash;
+  const c = shell("Gee shortcuts");
+  const body = c.querySelector(".body")!;
+  const list = shortcutMatches(s.query).slice(0, 7);
+  sel = 0;
+  const buttons: HTMLButtonElement[] = [];
+  if (!list.length) body.append(el("p", "muted", `No shortcut starts with //${s.query}. Try //co, //web or //write.`));
+  list.forEach((sc, i) => {
+    const b = el("button", "opt slash");
+    b.type = "button";
+    b.append(el("kbd", "", `//${sc.code}`), el("span", "", sc.label));
+    onHover(b, () => { sel = i; mark(); });
+    b.addEventListener("click", () => void run(i));
+    buttons.push(b);
+    body.append(b);
+  });
+  function mark() { buttons.forEach((b, i) => b.classList.toggle("on", i === sel)); }
+  async function run(i: number) {
+    const sc = list[i];
+    slash = null;
+    await replaceBeforeCaret(s.f.el, s.len, "");
+    void ask({ type: "gee:inline:event", name: "gee_shortcut_used", props: { kind: sc.code } });
+    if (sc.kind === "fill") { closeCard(); return void fillAll(); }
+    if (sc.kind === "write") {
+      if (!s.f.long) return void draft(s.f);
+      return void showOptions(s.f);
+    }
+    const r = await ask({ type: "gee:inline:suggest", question: sc.question!, help: "", page_url: location.href, top_url: topUrl(), field: { tag: "input", type: "text" } });
+    if (r.kind !== "suggest") return render(s.f, r);
+    if (!r.direct?.values.length) {
+      const c2 = shell("Gee");
+      c2.querySelector(".body")!.append(el("p", "", `Your Vault doesn't have your ${sc.label.toLowerCase()} yet. Add it in your Founder Vault and //${sc.code} will fill it.`));
+      return placeCard(s.f.el.getBoundingClientRect());
+    }
+    if (r.direct.values.length === 1) { closeCard(); await replaceBeforeCaret(s.f.el, 0, r.direct.values[0].value); schedule(); return; }
+    // two values in the files: the founder picks
+    const c3 = shell("Gee");
+    const b3 = c3.querySelector(".body")!;
+    b3.append(el("p", "muted", `Your files give different answers for ${r.direct.label.toLowerCase()}. Pick one:`));
+    for (const v of r.direct.values) {
+      const p = el("button", "pick"); p.type = "button"; p.append(el("span", "", v.value));
+      p.addEventListener("click", async () => { closeCard(); await replaceBeforeCaret(s.f.el, 0, v.value); });
+      b3.append(p);
+    }
+    placeCard(s.f.el.getBoundingClientRect());
+  }
+  if (list.length) hint(body, "↓ ↑ choose · Enter or Tab picks · Esc closes");
+  mark();
+  view = { kind: "slash", count: list.length, act: (i) => void run(i), mark };
+  placeCard(s.f.el.getBoundingClientRect());
+}
+
+/** Keys while Gee's card or grey text is showing. Only when Gee has something to offer:
+ *  options and picks take Tab and the arrows only in an empty box, so typing is never hijacked. */
+function onAssistKey(e: KeyboardEvent): boolean {
+  if (!current || e.altKey || e.ctrlKey || e.metaKey || !e.isTrusted) return false;
+  const empty = !valueOf(current.el).trim();
+  const live = view && card && (view.kind === "slash" || empty);
+  if (live && view!.count > 0) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { sel = (sel + (e.key === "ArrowDown" ? 1 : view!.count - 1)) % view!.count; view!.mark(); return true; }
+    if ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && (view!.kind !== "picks" || current.el.tagName !== "TEXTAREA"))) {
+      if (view!.kind !== "slash") void ask({ type: "gee:inline:event", name: "gee_shortcut_used", props: { kind: e.key === "Tab" ? "tab" : "enter" } });
+      view!.act(sel);
+      return true;
+    }
+  }
+  if (ghost && empty && e.key === "Tab" && !e.shiftKey) { void takeGhost(current); return true; }
+  if (e.key === "Escape" && slash) { slash = null; closeCard(); return true; }
+  return false;
+}
+
+// ── Fill this application ───────────────────────────────────────────────────
+/** Every empty box in this frame: facts from the Vault, the founder's favourite of the three
+ *  options for long answers, dropdowns when the Vault names the option. Never submits. */
+export async function fillAll() {
+  if (filling || blockedHere()) return;
+  const infos = findFields(document).filter((i) => i.label && !i.accepts_file);
+  if (!infos.length) return; // frames with no questions stay silent
+  filling = true;
+  closeCard(); hideGhost();
+  ensureLayer();
+  fillCard?.remove();
+  fillCard = el("div", "card fill");
+  const head = el("div", "head"); head.append(face(), el("span", "", "Gee is filling this application"));
+  const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", () => { fillCard?.remove(); fillCard = null; });
+  head.append(x);
+  const body = el("div", "body"), row = el("div", "row");
+  const status = el("p", "", "Reading the questions…");
+  body.append(status);
+  fillCard.append(head, body, row);
+  root!.append(fillCard);
+  const done: Array<{ label: string; el: Element; prev: string }> = [];
+  const left: Array<{ label: string; el: Element | null; why: string }> = [];
+  const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}…` : s);
+  let n = 0;
+  const one = async (info: FieldInfo) => {
+    const node = fieldElement(info.field_id);
+    if (!node) return;
+    if (info.type === "radio" || info.type === "checkbox") { left.push({ label: info.label, el: node, why: "a choice: pick it yourself" }); return; }
+    if (info.tag === "select") {
+      if ((node as HTMLSelectElement).value) return;
+      const r = await ask({ type: "gee:inline:suggest", question: info.label, help: info.help, page_url: location.href, top_url: topUrl(), field: { tag: "select", type: "select", options: info.options.slice(0, 50) } });
+      const v = r.kind === "suggest" && r.direct?.values.length === 1 ? r.direct.values[0].value : null;
+      if (v && (await chooseOptions(node, [v])).ok) done.push({ label: info.label, el: node, prev: "" });
+      else left.push({ label: info.label, el: node, why: "a list: pick it yourself" });
+      return;
+    }
+    const t = editable(node);
+    if (!t) return;
+    if (valueOf(t).trim()) return; // the founder's own text stays
+    const f = contextFor(t);
+    if (!f) return;
+    let text: string | null = null, answerId: string | null = null, why = "not in your Vault yet";
+    if (!f.long) {
+      const s = await getSuggest(f);
+      if (s.kind === "suggest" && s.direct?.values.length === 1) text = s.direct.values[0].value;
+      else if (s.kind === "suggest" && s.direct && s.direct.values.length > 1) why = "your files give two answers: pick one";
+      else if (s.kind === "suggest" && s.saved) text = s.saved.answer;
+      else if (s.kind === "suggest" && s.can_draft) {
+        const d = await ask({ type: "gee:inline:draft", ...req(f) });
+        if (d.kind === "draft") { text = d.answer; answerId = d.answer_id; } else if (d.kind === "error") why = d.message;
+      } else if (s.kind === "error" || s.kind === "signed_out") why = s.kind === "error" ? s.message : "sign in to Gee first";
+    } else {
+      const r = await getOptions(f);
+      if (r.kind === "options" && r.options.length) { const o = orderOptions(r.options, picks)[0]; text = o.answer; answerId = o.answer_id; }
+      else if (r.kind === "draft") { text = r.answer; answerId = r.answer_id; }
+      else if (r.kind === "insufficient") why = r.missing.length ? `not in your Vault yet (${r.missing[0].toLowerCase()})` : "not in your Vault yet";
+      else if (r.kind === "error") why = r.message;
+      else if (r.kind === "signed_out") why = "sign in to Gee first";
+    }
+    if (text) {
+      const res = await insertText(t, text);
+      if (res.ok) {
+        done.push({ label: f.question, el: t, prev: "" });
+        ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: true }).catch(() => undefined);
+        const h = t as HTMLElement, o = h.style.outline;
+        h.style.outline = "2px solid #7ED957"; setTimeout(() => { h.style.outline = o; }, 2500);
+      } else left.push({ label: f.question, el: t, why: "this box didn't take the text" });
+    } else left.push({ label: f.question, el: t, why });
+  };
+  // short facts first (quick), then the long answers, a few at a time
+  const ordered = [...infos].sort((a, b) => Number(a.tag === "textarea") - Number(b.tag === "textarea"));
+  const total = ordered.length;
+  const worker = async (): Promise<void> => {
+    const info = ordered.shift();
+    if (!info) return;
+    try { await one(info); } catch { left.push({ label: info.label, el: fieldElement(info.field_id), why: "Gee couldn't do this one" }); }
+    n += 1;
+    status.textContent = `Filling ${Math.min(n, total)} of ${total}…`;
+    return worker();
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  filling = false;
+  body.textContent = "";
+  head.querySelector("span")!.textContent = "Gee filled this application";
+  body.append(el("p", "", `Gee filled ${done.length} of ${done.length + left.length} ${done.length + left.length === 1 ? "box" : "boxes"}. Read every answer before you submit: Gee never submits.`));
+  if (left.length) {
+    body.append(el("p", "muted", "Left for you:"));
+    for (const l of left.slice(0, 12)) {
+      const b = el("button", "pick"); b.type = "button";
+      const sp = el("span", "", short(l.label)); sp.append(el("small", "", l.why)); b.append(sp);
+      b.addEventListener("click", () => { (l.el as HTMLElement | null)?.scrollIntoView({ block: "center" }); (l.el as HTMLElement | null)?.focus(); });
+      body.append(b);
+    }
+  }
+  if (done.length) {
+    const u = el("button", "btn ghost", "Undo"); u.type = "button";
+    u.addEventListener("click", async () => { for (const d of done) { if (d.el.tagName === "SELECT") continue; await insertText(d.el, d.prev); } fillCard?.remove(); fillCard = null; });
+    row.append(u);
+  }
+  const close = el("button", "btn", "Done"); close.type = "button"; close.addEventListener("click", () => { fillCard?.remove(); fillCard = null; });
+  row.append(close);
+  void ask({ type: "gee:inline:event", name: "gee_application_filled", props: { filled: done.length, left: left.length } });
+  if (done.length) void ask({ type: "gee:inline:event", name: "gee_inserted_inline", props: { kind: "fill" } });
 }
 
 // ── following focus ─────────────────────────────────────────────────────────
@@ -484,10 +931,12 @@ function track(el: Target | null) {
   if (!f) return;
   ensureLayer();
   closeCard();
+  hideGhost();
+  slash = null;
   current = f;
   badge?.classList.remove("has");
   schedule();
-  if (userDriven()) void prefetch(f);
+  if (userDriven() && !filling) void onEngage(f);
 }
 
 function onBlur() {
@@ -497,18 +946,21 @@ function onBlur() {
     if (!current) return;
     if (a === current.el || (host && a === host) || (a && current.el.contains(a))) return;
     current = null;
+    slash = null;
     hideAll();
   }, 150);
 }
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === "Escape" && card) { closeCard(); e.stopPropagation(); }
+  if (onAssistKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (e.key === "Escape" && card) { closeCard(); hideGhost(); e.stopPropagation(); }
   // Alt+Shift+G: open Gee's card for this box from the keyboard
   if (e.key.toLowerCase() === "g" && e.altKey && e.shiftKey && current) { e.preventDefault(); openCard(current); }
 }
 
 const onStorage = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {
   if (area === "local" && "gee.inline.off" in ch) { enabled = !ch["gee.inline.off"].newValue; if (!enabled) { current = null; hideAll(); } }
+  if (["gee.inline.off", "gee.auto", "gee.autodraft", "gee.slash", "gee.scout.hidden"].some((k) => k in ch)) void loadSettings();
 };
 const onUser = (e: Event) => { if (e.isTrusted) lastUserInput = Date.now(); };
 const onDown = (e: PointerEvent) => { if (card && host && !e.composedPath().includes(host) && !(current && e.composedPath().includes(current.el))) closeCard(); };
@@ -523,7 +975,7 @@ const onRetire = () => { if (cutOff()) stop(); };
 function stop() {
   document.removeEventListener("focusin", onFocusGuarded, true);
   document.removeEventListener("focusout", onBlur, true);
-  document.removeEventListener("input", schedule, true);
+  document.removeEventListener("input", onTyped, true);
   document.removeEventListener("keydown", onKey, true);
   document.removeEventListener("pointerdown", onDown, true);
   document.removeEventListener("pointerdown", onUser, true);
@@ -549,9 +1001,10 @@ export function startInline() {
   document.addEventListener("keydown", onUser, true);
   chrome.storage?.local?.get("gee.inline.off").then((v) => { enabled = !v["gee.inline.off"]; }).catch(() => undefined);
   chrome.storage?.onChanged?.addListener(onStorage);
+  void loadSettings();
   document.addEventListener("focusin", onFocusGuarded, true);
   document.addEventListener("focusout", onBlur, true);
-  document.addEventListener("input", schedule, true);
+  document.addEventListener("input", onTyped, true);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
   window.addEventListener("scroll", schedule, true);

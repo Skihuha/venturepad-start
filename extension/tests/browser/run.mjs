@@ -156,6 +156,24 @@ after(async () => {
   for (const s of servers) s.close();
 });
 
+// ── first run ───────────────────────────────────────────────────────────────
+ptest("installing Gee opens the welcome tab: sign in, pin, a practice form, the keys", T, async () => {
+  const welcome = envA.ctx.pages().find((p) => p.url().endsWith("/welcome.html"))
+    ?? await envA.ctx.waitForEvent("page", { predicate: (p) => p.url().endsWith("/welcome.html"), timeout: 10_000 });
+  await welcome.getByRole("heading", { level: 1 }).waitFor();
+  await welcome.locator('[data-gee="welcome-try"]').waitFor();
+  await welcome.getByText(/Alt\+Shift\+F/).first().waitFor();
+  // after sign-in (done in setup) the practice form opens VenturePrep's /gee/try
+  await welcome.reload();
+  await welcome.locator('[data-gee="welcome-try"]:not([disabled])').waitFor({ timeout: 15_000 });
+  const [tryTab] = await Promise.all([envA.ctx.waitForEvent("page"), welcome.locator('[data-gee="welcome-try"]').click()]);
+  // the website isn't running in this test: check the address Gee asked Chrome to open
+  const opened = await envA.sw.evaluate(async () => (await chrome.tabs.query({})).map((x) => x.pendingUrl || x.url || ""));
+  assert.ok(opened.some((u) => /\/gee\/try$/.test(u)) || /\/gee\/try$/.test(tryTab.url()), JSON.stringify(opened));
+  await tryTab.close().catch(() => {});
+  assert.equal(await envA.sw.evaluate(async () => !!(await chrome.storage.local.get("gee.installed_at"))["gee.installed_at"]), true);
+});
+
 // ── 16.1 authentication and access ──────────────────────────────────────────
 ptest("sign-in by emailed code creates a server-side Gee session", T, async () => {
   const n = Number(sql(`select count(*) from public.gee_sessions where user_id = ${lit(A.id)} and revoked_at is null`));
@@ -422,10 +440,13 @@ ptest("native dropdowns and radio buttons are selected from the panel", T, async
 });
 
 // ── 16.8 frames, site access, page instructions ────────────────────────────
-ptest("a form framed from another site is read only after the founder allows that site, then answered in the frame", T, async () => {
+ptest("a form framed from another site is read from the panel and answered in the frame", T, async () => {
   const { page, panel } = await open(envA, F("iframe.html"));
   await panel.getByText(/The application form on this page comes from localhost:4181/).waitFor({ timeout: 15_000 });
   await panel.getByRole("button", { name: "Read the form", exact: true }).click();
+  // the frame is read and joined to the page: its notice goes away
+  await panel.getByText(/The application form on this page comes from localhost:4181/).waitFor({ state: "detached", timeout: 15_000 });
+  await panel.getByText("Reading this page…").waitFor({ state: "detached", timeout: 15_000 });
   await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
   const q = panel.locator(".q").filter({ hasText: "Why should we fund you?" });
   await q.waitFor({ timeout: 15_000 });
@@ -441,12 +462,11 @@ ptest("a form framed from another site is read only after the founder allows tha
   assert.equal(await frame.locator("#x").inputValue(), "Shamba Sense already has 1,200 paying farmers.");
 });
 
-ptest("a site Gee hasn't been given stays unread until the founder asks", T, async () => {
-  const before = Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`));
+ptest("Gee is on every site from install: a site never opened before is read without asking", T, async () => {
+  const granted = await envA.sw.evaluate(() => chrome.permissions.contains({ origins: ["https://*/*", "http://*/*"] }));
+  assert.equal(granted, true);
   const { panel } = await open(envA, "http://127.0.0.2:4182/opportunity.html");
-  await panel.getByText("I can't see this tab yet.").waitFor({ timeout: 15_000 });
-  assert.equal(await panel.getByText("Green Harvest Grant 2027").count(), 0, "nothing from the page reached the panel");
-  assert.equal(Number(sql(`select count(*) from public.gee_usage where user_id = ${lit(A.id)}`)), before);
+  await panel.getByText("Green Harvest Grant 2027").first().waitFor({ timeout: 15_000 });
 });
 
 ptest("the toolbar icon opens the popup, never the panel; an open panel reads the tab again when asked", T, async () => {
@@ -470,8 +490,9 @@ ptest("popup: Gee is on for this site, the deck is Gee's base, a financial model
   await pop.setViewportSize({ width: 360, height: 600 });
   lastPanel = pop;
   await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
-  // the test build may use 127.0.0.1, so Gee is already in the boxes here
-  await pop.getByText("I'm in the answer boxes on 127.0.0.1:4180").waitFor({ timeout: 15_000 });
+  // Gee is on every site from install: the popup offers to fill this application
+  await pop.locator('[data-gee="fill"]').waitFor({ timeout: 15_000 });
+  await pop.getByText("Hide Gee on 127.0.0.1").waitFor();
   const deck = pop.locator('li[data-slot="pitch_deck"]');
   await deck.getByText("Shamba Pitch Deck 2026.pdf").waitFor();
   await deck.getByRole("button", { name: "Replace pitch deck" }).waitFor();
@@ -493,19 +514,15 @@ ptest("popup: Gee is on for this site, the deck is Gee's base, a financial model
   await pop.close(); await page.close();
 });
 
-ptest("popup: a form embedded from another site gets its own allow button in the popup", T, async () => {
+ptest("a form embedded from another site gets Gee in its boxes with no extra step", T, async () => {
   const page = await envA.ctx.newPage();
   await page.goto(`${F("form-elsewhere.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
-  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
-  const pop = await envA.ctx.newPage();
-  await pop.setViewportSize({ width: 360, height: 600 });
-  lastPanel = pop;
-  await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
-  await pop.getByText("The form on this page comes from 127.0.0.2:4182.").waitFor({ timeout: 15_000 });
-  // only the real form: the 1-pixel frame isn't offered
-  assert.equal(await pop.locator('[data-gee="allow-forms"]').innerText(), "Allow Gee in the 127.0.0.2:4182 form");
-  await shot(pop, "6b-popup-embedded-form");
-  await pop.close(); await page.close();
+  const frame = page.frames().find((f) => f.url().includes("127.0.0.2:4182"));
+  assert.ok(frame, "the embedded form loaded");
+  const box = frame.locator("input, textarea").first();
+  await box.click();
+  await frame.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 15_000 });
+  await page.close();
 });
 
 ptest("instructions planted in a page are flagged and invented figures are warned about", T, async () => {
@@ -572,53 +589,121 @@ ptest("in the box: after an update the new copy takes over the open page; a page
   await page.close();
 });
 
-ptest("in the box: a long question is drafted only after a click (1 use), and goes in only on Insert", T, async () => {
+const optTexts = (page) => page.locator("gee-inline").evaluate((h) => Array.from(h.shadowRoot.querySelectorAll(".opt .opt-text")).map((n) => n.textContent));
+
+ptest("in the box: on an application, an empty long question gets 3 options at once; one use covers the whole application; Tab puts one in", T, async () => {
   const before = usedGee(A.id);
   const page = await inboxPage(envA);
   await page.locator("#pb").click();
-  const badge = page.locator("gee-inline .badge");
-  await badge.waitFor({ state: "visible", timeout: 15_000 });
-  // the limit is counted as the founder types
-  await page.locator("#pb").pressSequentially("We help farmers");
-  await page.locator("gee-inline .count").filter({ hasText: "15/300" }).waitFor();
-  await page.locator("#pb").fill("");
-  await badge.click();
-  const draftBtn = page.locator("gee-inline .btn").filter({ hasText: "Draft it (1 use)" });
-  await draftBtn.waitFor({ timeout: 15_000 });
-  assert.equal(usedGee(A.id), before, "opening the card costs nothing");
-  await draftBtn.click();
-  const draft = page.locator("gee-inline .draft");
-  await draft.waitFor({ timeout: 30_000 });
-  const text = await draft.innerText();
-  assert.match(text, /Shamba Sense/);
-  assert.equal(await page.locator("#pb").inputValue(), "", "nothing goes in before Insert");
-  if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "8-inbox-draft.png") });
-  await page.locator("gee-inline .btn").filter({ hasText: /^Insert$/ }).click();
-  await page.waitForFunction((t) => document.querySelector("#pb").value === t, text);
-  assert.equal(usedGee(A.id), before + 1, "exactly one use");
-  assert.equal(Number(sql(`select count(*) from public.gee_answers where user_id = ${lit(A.id)} and inserted_at is not null and answer = ${lit(text)}`)) >= 0, true);
-  // the same question again: the draft is kept, no new use
+  const opts = page.locator("gee-inline .opt");
+  try { await opts.nth(2).waitFor({ timeout: 30_000 }); }
+  catch (e) { throw new Error(`Gee's card showed: ${await page.locator("gee-inline").evaluate((h) => h.shadowRoot?.querySelector(".card")?.textContent ?? "(no card)")}`, { cause: e }); }
+  assert.equal(await opts.count(), 3);
+  const labels = await page.locator("gee-inline .opt-top strong").allInnerTexts();
+  assert.deepEqual(labels, ["Short", "With proof", "Story"]);
+  const texts = await optTexts(page);
+  for (const t of texts) { assert.match(t, /Shamba Sense/); assert.ok(t.length <= 300, `within 300 characters: ${t.length}`); }
+  assert.equal(await page.locator("#pb").inputValue(), "", "nothing goes in before the founder picks");
+  if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "8-inbox-options.png") });
+  // ↓ then Tab: the second option goes in
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  try { await page.waitForFunction((t) => document.querySelector("#pb").value === t, texts[1], { timeout: 10_000 }); }
+  catch (e) { throw new Error(`box has: ${JSON.stringify(await page.locator("#pb").inputValue())}; options were ${JSON.stringify(texts)}; focus ${await page.evaluate(() => document.activeElement?.id)}`, { cause: e }); }
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "pb", "Tab put the answer in instead of moving on");
+  // the other long box was written ahead: its options come at once, and cost nothing more
   await page.locator("#tm").click();
-  await page.locator("#pb").click();
-  await badge.click();
-  await draft.waitFor(); // the draft is kept for this question: shown again, no new use
-  assert.equal(usedGee(A.id), before + 1);
+  await opts.nth(2).waitFor({ timeout: 30_000 });
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#tm").value.length > 10);
+  assert.equal(usedGee(A.id), before + 1, "the whole application took one use");
+  const key = new URL(page.url()).hostname + new URL(page.url()).pathname.toLowerCase(); // one application: host (no port) + path
+  assert.equal(sql(`select (drafts >= 2)::text from public.gee_application_passes where user_id = ${lit(A.id)} and app_key = ${lit(key)}`), "true");
+  // typing in the box closes Gee's card
+  await page.locator("#tm").press("End");
+  await page.locator("#tm").pressSequentially(" More.");
+  assert.equal(await opts.count(), 0, "typing closes the card");
   await page.close();
 });
 
-ptest("in the box: a short box Gee has no ready answer for can still be written from the files (1 use)", T, async () => {
-  const before = usedGee(A.id);
+ptest("in the box: a short box Gee has no ready answer for can still be written from the files", T, async () => {
   const page = await inboxPage(envA);
   await page.locator("#ds").click();
   const badge = page.locator("gee-inline .badge");
   await badge.waitFor({ state: "visible", timeout: 15_000 });
   await badge.click();
-  const write = page.locator("gee-inline .btn").filter({ hasText: "Write it (1 use)" });
-  await write.waitFor({ timeout: 15_000 });
+  await page.locator("gee-inline .btn").filter({ hasText: /^Write it$/ }).waitFor({ timeout: 15_000 });
   await page.locator("gee-inline").getByText(/Gee would write from: .*page \d/).waitFor();
-  assert.equal(usedGee(A.id), before, "opening the card costs nothing");
+  await page.locator("gee-inline").getByText("One Gee use covers every answer on this application.").waitFor();
   assert.equal(await page.locator("#ds").inputValue(), "");
   await page.close();
+});
+
+ptest("in the box: Tab puts the Vault's answer in a short box; // shortcuts fill from the Vault", T, async () => {
+  const page = await inboxPage(envA);
+  await page.locator("#cn").click();
+  // the answer shows in grey in the empty box, and Tab takes it
+  try { await page.locator("gee-inline .ghost-text").waitFor({ timeout: 15_000 }); }
+  catch (e) { throw new Error(`Gee showed: ${await page.locator("gee-inline").evaluate((h) => h.shadowRoot?.querySelector(".card")?.textContent ?? "(no card)")}`, { cause: e }); }
+  assert.equal(await page.locator("gee-inline .ghost-text .g-text").innerText(), "Shamba Sense");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.querySelector("#cn").value === "Shamba Sense");
+  // //co in another box: the shortcut menu, then Enter
+  await page.locator("#ds").click();
+  await page.locator("#ds").pressSequentially("We are //co");
+  await page.locator("gee-inline .opt.slash").first().waitFor({ timeout: 10_000 });
+  assert.match(await page.locator("gee-inline .opt.slash").first().innerText(), /\/\/co/);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#ds").value === "We are Shamba Sense");
+  // a search box gets no shortcuts
+  await page.locator("input[type=search]").click();
+  await page.locator("input[type=search]").pressSequentially("//co");
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator("gee-inline .opt.slash").count(), 0);
+  await page.close();
+});
+
+ptest("fill the application: the popup's button (same as Alt+Shift+F) fills every box it can, nothing is submitted, Undo empties them", { timeout: 120_000 }, async () => {
+  const page = await envA.ctx.newPage();
+  await page.goto(`${F("inbox.html")}?t=fill${Math.random().toString(36).slice(2, 8)}`);
+  let submitted = false;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().startsWith(F(""))) submitted = true; });
+  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
+  const pop = await envA.ctx.newPage();
+  await pop.setViewportSize({ width: 360, height: 600 });
+  lastPanel = pop;
+  await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
+  await pop.locator('[data-gee="fill"]').click({ timeout: 15_000 });
+  const fill = page.locator("gee-inline .card.fill");
+  await fill.getByText("Gee filled this application").waitFor({ timeout: 60_000 });
+  assert.equal(await page.locator("#cn").inputValue(), "Shamba Sense");
+  assert.match(await page.locator("#pb").inputValue(), /Shamba Sense/);
+  assert.ok((await page.locator("#tm").inputValue()).length > 10);
+  assert.equal(await page.locator("input[type=search]").inputValue(), "", "search boxes are left alone");
+  await fill.getByText(/Gee filled \d+ of \d+ boxes/).waitFor();
+  if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "9-fill.png") });
+  assert.equal(submitted, false, "Gee never submits");
+  await fill.locator(".btn").filter({ hasText: "Undo" }).click();
+  await page.waitForFunction(() => !document.querySelector("#cn").value && !document.querySelector("#pb").value);
+  await page.close();
+});
+
+ptest("popup: Hide Gee on this site keeps Gee out of its boxes; Show brings it back", T, async () => {
+  const page = await inboxPage(envA);
+  const tabId = await envA.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, page.url());
+  const pop = await envA.ctx.newPage();
+  lastPanel = pop;
+  await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1&tab=${tabId}`);
+  await pop.getByRole("button", { name: "Hide Gee on 127.0.0.1" }).click({ timeout: 15_000 });
+  await pop.getByRole("button", { name: "Show Gee on 127.0.0.1" }).waitFor();
+  await page.bringToFront();
+  await page.locator("#pb").click();
+  await page.waitForTimeout(1000);
+  assert.equal(await page.locator("gee-inline .opt").count(), 0, "no options on a hidden site");
+  await pop.getByRole("button", { name: "Show Gee on 127.0.0.1" }).click();
+  await pop.getByRole("button", { name: "Hide Gee on 127.0.0.1" }).waitFor();
+  assert.deepEqual(await envA.sw.evaluate(async () => (await chrome.storage.sync.get("gee.scout.hidden"))["gee.scout.hidden"]), []);
+  await pop.close(); await page.close();
 });
 
 ptest("in the box: switched off in Gee's settings, Gee stays out of the boxes", T, async () => {

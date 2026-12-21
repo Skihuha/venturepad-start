@@ -21,7 +21,8 @@ export const PageSnapshot = z.object({
 });
 
 export const ClientErrorBody = z.object({ where: s(60).min(1), code: s(60).default("error"), message: s(300).default(""), request_id: s(64).optional(), route: s(120).optional() });
-export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open", "gee_every_page_on", "gee_circle"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
+export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open", "gee_every_page_on", "gee_circle",
+  "gee_installed", "gee_welcome_done", "gee_first_help", "gee_first_insert", "gee_options_shown", "gee_option_picked", "gee_shortcut_used", "gee_application_filled"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
 export const RegisterSession = z.object({ device_label: s(80).default("Chrome"), extension_version: s(20).optional() });
 
 export const PageBody = z.object({ page: PageSnapshot });
@@ -48,6 +49,10 @@ export const GenerateBody = z.object({
   page_url: s(2000).optional(),
   // what the founder said for this answer ("Say it" in the answer box), transcribed
   spoken: s(3000).default(""),
+  // three ways to answer (Short, With proof, Story) in one call; long answers only
+  options: z.boolean().default(false),
+  // drafted ahead, when the founder opened the application (not on a click)
+  ahead: z.boolean().default(false),
 });
 export const FunderBody = z.object({ page_url: s(2000).min(8), top_url: s(2000).optional() });
 export const TeamInviteBody = z.object({ label: s(80).optional() });

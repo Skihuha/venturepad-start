@@ -34,7 +34,7 @@ export interface DetectedQuestion {
   can_write: boolean; memory_matches: Array<{ id: string; similarity: number; outdated: boolean }>;
 }
 export interface Detection { questions: DetectedQuestion[]; total: number; embedded_forms: string[] }
-export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string; spoken?: string }
+export interface GenerateRequest { question: string; help?: string; field: FieldLimits; page_url?: string; application_id?: string; opportunity_id?: string; tone?: string; instruction?: string; reuse_memory_id?: string; spoken?: string; options?: boolean; ahead?: boolean }
 export interface Warning { type: string; message: string; detail?: string }
 export interface Generated {
   status: "ready"; answer_id: string; kind: "generated" | "reused"; question: string; generated_answer: string; language?: "en" | "fr" | "pt" | "sw" | "ar";
@@ -42,6 +42,8 @@ export interface Generated {
   counting_rule: string; vault_sources: Array<{ fact_id: string; key: string; label: string; value: string; verification: string; outdated: boolean; from?: string }>;
   missing_information: string[]; verification_warnings: Warning[]; memory_suggestions: Array<{ id: string; question: string; similarity: number; outdated: boolean }>;
   basis?: string | null; gaps?: string[]; pages_used?: string[];
+  charged?: boolean;
+  options?: AnswerOption[];
   requires_founder_review: true;
 }
 export interface Insufficient { status: "insufficient_information"; message: string; missing_information: Array<{ key: string; label: string }>; ask_founder: Array<{ key: string; prompt: string }>; basis?: string | null; gaps?: string[] }
@@ -84,3 +86,6 @@ export interface InvestorAtPage {
 export interface FundRecord { co_investors: Array<{ slug: string; name: string; rounds: number; they_led: number; you_led: number }>; round_size: { p25: number; median: number; p75: number; n: number } | null }
 export type Outreach = { status: "ready"; investor_id: string; subject: string; body: string; missing: string[] } | { status: "insufficient_information"; message: string };
 export interface TeamView { role: "solo" | "owner" | "member"; id?: string | null; owner?: { name: string | null }; max_members?: number; members: Array<{ id: string; status: "member" | "invited"; name: string | null; label: string | null; expires_at: string | null }> }
+
+/** One of three ways to answer (Short, With proof, Story), from generate-answer with options. */
+export interface AnswerOption { style: "short" | "proof" | "story"; label: string; answer_id: string; answer: string; character_count: number; word_count: number; within_limit: boolean; warnings: Warning[]; missing_information: string[] }

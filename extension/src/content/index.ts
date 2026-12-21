@@ -1,15 +1,15 @@
 // ── Gee content script ──────────────────────────────────────────────────────
-// Runs where the founder asked: on a tab they opened Gee on (side panel, right-click
-// menu, shortcut), and on sites they allowed Gee on (registered by the service
-// worker; "Gee on every page" in the popup allows all). Never declared for all
-// sites in the manifest. It reads the page, shows Gee in the answer box the founder
+// Declared for every site in the manifest (since 1.2.0, like a writing assistant), and
+// put into tabs already open when Gee is installed or updated. On most pages it only
+// listens: it acts on an application, a funding call or an investor page, or when the
+// founder asks (a click into a box, "//", the right-click menu, a shortcut). It reads the page, shows Gee in the answer box the founder
 // clicks into (inline.ts), shows Gee's badge on funding calls, investor pages and
 // LinkedIn profiles, and lets the founder circle or ask about anything (scout.ts).
 // It inserts text only when the founder clicks, and never submits anything.
 import { describe, fieldElement, findFields } from "./fields";
 import { chooseOptions, insertText, readOptions } from "./insert";
 import { snapshot } from "./reader";
-import { startInline } from "./inline";
+import { fillAll, startInline } from "./inline";
 import { explain, startCircle, startScout } from "./scout";
 import type { ContentRequest } from "../shared/messages";
 
@@ -92,6 +92,7 @@ export async function handle(msg: ContentRequest): Promise<unknown> {
     case "gee:ping": return { ok: true };
     case "gee:circle": startCircle(); return { ok: true };
     case "gee:explain": void explain(msg.text); return { ok: true };
+    case "gee:fill": void fillAll(); return { ok: true };
   }
 }
 

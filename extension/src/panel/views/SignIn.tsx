@@ -50,6 +50,7 @@ export function SignIn({ onSignedIn, reason, viaWorker, compact }: { onSignedIn:
                 <div><button className="btn ghost" onClick={() => openSite("/auth")}>Finish on VenturePrep</button></div>
               </Notice>
             ) : google.error ? <Notice tone="bad">{(google.error as Error).message}</Notice> : null}
+            {google.busy && <p className="muted small" data-gee="google-help">Finish in the Google window. If it takes you to the VenturePrep website instead of back here, close that window and use a code by email below: this copy of Gee isn't set up for Google sign-in yet.</p>}
             <p className="or"><span>or get a code by email</span></p>
           </>
         )}

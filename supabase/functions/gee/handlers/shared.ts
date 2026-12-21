@@ -2,6 +2,7 @@
 //    reads to ctx.vaultUid: the founder's own, or the team owner's for a team member) ──
 // deno-lint-ignore-file no-unused-vars
 import { ApiError, audit, clientVersion, track, versionInfo, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "../http.ts";
+import { appKeyOf } from "../../_shared/gee/app-key.ts";
 import * as S from "../schemas.ts";
 import { entitlementView } from "../../_shared/gee/entitlement.ts";
 import { checkLimits, fitToLimit, questionKey, resolveLimits } from "../../_shared/gee/text.ts";
@@ -273,8 +274,30 @@ export async function ownedOpportunity(ctx: Ctx, id: string | undefined): Promis
 export async function take(ctx: Ctx, feature: "gee_analyse" | "gee_answer"): Promise<string> {
   const { data, error } = await ctx.admin.rpc("gee_take", { _user: ctx.uid, _feature: feature });
   dbFail(ctx, "take", error);
-  if (!data?.ok) throw new ApiError(402, "allowance_used", "You have no Gee answers left. More come with a VenturePrep package.");
+  if (!data?.ok) throw new ApiError(402, "allowance_used", NO_USES);
   return data.pass_id;
+}
+const NO_USES = "You have no Gee uses left. One use covers a whole application. More come with a VenturePrep package.";
+
+/** A draft on an application: the first one in 30 days takes one use, the rest are free
+ *  (gee_application_use). A draft with no page to tie it to takes a use as before. */
+export interface DraftCharge { passId: string | null; key: string | null; charged: boolean }
+export async function chargeDraft(ctx: Ctx, pageUrl: string | null | undefined): Promise<DraftCharge> {
+  const key = appKeyOf(pageUrl);
+  if (!key) return { passId: await take(ctx, "gee_answer"), key: null, charged: true };
+  const { data, error } = await ctx.admin.rpc("gee_application_use", { _user: ctx.uid, _key: key });
+  dbFail(ctx, "application.use", error);
+  if (!data?.ok) {
+    if (data?.reason === "application_cap") throw new ApiError(429, "application_cap", "That's a lot of drafts for one application. Edit the ones you have, or come back to it next month.");
+    throw new ApiError(402, "allowance_used", NO_USES);
+  }
+  return { passId: data.pass_id ?? null, key, charged: !!data.charged };
+}
+/** The AI failed: give back the draft (and the use, when this draft took it). */
+export async function releaseDraft(ctx: Ctx, c: DraftCharge) {
+  if (!c.key) return refund(ctx, "gee_answer", "ai_failed");
+  const { error } = await ctx.admin.rpc("gee_application_release", { _user: ctx.uid, _key: c.key, _charged: c.charged });
+  if (error) console.error(JSON.stringify({ rid: ctx.rid, where: "release", msg: error.message }));
 }
 export async function refund(ctx: Ctx, feature: string, reason: string) {
   const { error } = await ctx.admin.rpc("gee_refund", { _user: ctx.uid, _feature: feature, _reason: reason });

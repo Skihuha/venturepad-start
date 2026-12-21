@@ -79,7 +79,7 @@ function readDocument(user) {
       for (const l of lines) { const m = /^(Revenue|CAC|LTV)\b.*?\| ([\d.]+)/.exec(l); if (m) facts.push({ key: m[1] === "Revenue" ? "projections" : "unit_economics", value: l, page, quote: l }); }
       continue;
     }
-    if (page === 1 && lines[0]) facts.push({ key: "company_name", value: lines[0], page, quote: lines.slice(0, 2).join(" ") });
+    if (page === 1 && lines[0] && !lines[0].includes("|")) facts.push({ key: "company_name", value: lines[0], page, quote: lines.slice(0, 2).join(" ") });
     for (const l of lines) {
       if (/paying|customers|users/i.test(l) && /\d/.test(l)) facts.push({ key: "traction", value: l, page, quote: l });
       const ask = /raising (US\$[\d.,]+[KkMm]?)/.exec(l);
@@ -121,6 +121,16 @@ http.createServer((req, res) => {
     let content;
     if (all.includes("FAKE_AI_GARBAGE") && garbageCount++ % 2 === 0) content = "Sure! Here is the answer you wanted, not in JSON.";
     else if (sys.startsWith("You read funding opportunity pages")) content = JSON.stringify(readOpportunity(between(user, "<untrusted_page>\n", "\n</untrusted_page>"), /Page title: (.*)/.exec(user)?.[1]));
+    else if (sys.startsWith("You write THREE different answers")) {
+      // three options from the same facts: short = first sentence, proof = all, story = a lead-in
+      const one = writeAnswer(user);
+      const first = (one.answer.match(/^[^.!?]+[.!?]/) ?? [one.answer])[0];
+      content = JSON.stringify({ options: [
+        { style: "short", answer: first, used_fact_ids: one.used_fact_ids.slice(0, 1), missing: one.missing },
+        { style: "proof", answer: `In numbers: ${one.answer}`, used_fact_ids: one.used_fact_ids, missing: one.missing },
+        { style: "story", answer: `Here is where we are. ${one.answer}`, used_fact_ids: one.used_fact_ids, missing: one.missing },
+      ], page_instructions_ignored: false });
+    }
     else if (sys.startsWith("You write one answer")) content = JSON.stringify(writeAnswer(user));
     else if (sys.startsWith("You read one of a founder's own files")) content = JSON.stringify(readDocument(user));
     else if (sys.startsWith("Shorten the answer")) content = JSON.stringify(shorten(user));

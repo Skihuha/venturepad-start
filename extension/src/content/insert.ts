@@ -160,3 +160,45 @@ export async function readOptions(el: Element | null): Promise<string[]> {
   await settle(win);
   return out;
 }
+
+// ── "//" shortcuts: replace what was typed with a value, where the caret is ──
+/** The text before the caret in a box (input, textarea or rich editor). */
+export function textBeforeCaret(el: Element): string {
+  if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+    const i = el as HTMLInputElement;
+    return i.value.slice(0, i.selectionStart ?? i.value.length);
+  }
+  const sel = el.ownerDocument.defaultView?.getSelection();
+  if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return "";
+  const r = el.ownerDocument.createRange();
+  r.selectNodeContents(el);
+  r.setEnd(sel.anchorNode!, sel.anchorOffset);
+  return r.toString();
+}
+
+/** Replaces the `count` characters before the caret with `text` (an empty text deletes them). */
+export async function replaceBeforeCaret(el: Element, count: number, text: string): Promise<boolean> {
+  const win = el.ownerDocument.defaultView!;
+  if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+    const i = el as HTMLInputElement;
+    const end = i.selectionStart ?? i.value.length;
+    const start = Math.max(0, end - count);
+    const next = i.value.slice(0, start) + text + i.value.slice(end);
+    if (i.maxLength > 0 && next.length > i.maxLength) return false;
+    i.focus();
+    setNative(i, next);
+    i.dispatchEvent(new win.InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+    i.dispatchEvent(new win.Event("change", { bubbles: true }));
+    try { i.setSelectionRange(start + text.length, start + text.length); } catch { /* number inputs */ }
+    await settle(win);
+    return i.value === next;
+  }
+  (el as HTMLElement).focus();
+  const sel = win.getSelection();
+  if (!sel) return false;
+  for (let n = 0; n < count; n++) sel.modify("extend", "backward", "character");
+  let ok = false;
+  try { ok = el.ownerDocument.execCommand(text ? "insertText" : "delete", false, text); } catch { ok = false; }
+  await settle(win);
+  return ok;
+}
