@@ -134,6 +134,35 @@ export function labelFor(el: Element): string {
   return clean(el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name")?.replace(/[_-]+/g, " "));
 }
 
+/** The element that shows the field's question, when it is a separate element
+ *  (a <label>, the aria-labelledby element or the text just before the field), so
+ *  Gee's card can stay off it. */
+export function labelElementFor(el: Element): Element | null {
+  const doc = rootOf(el);
+  if (el.tagName === "BODY" && el.ownerDocument.defaultView?.frameElement) return null;
+  const id = el.getAttribute("id");
+  const explicit = id ? Array.from(doc.querySelectorAll("label")).find((l) => l.htmlFor === id) : undefined;
+  if (explicit && textOf(explicit)) return explicit;
+  const wrap = el.closest("label");
+  if (wrap && textOf(wrap)) return wrap;
+  const ids = (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean);
+  const byId = ids.length ? doc.querySelector(`#${CSS.escape(ids[0])}`) : null;
+  if (byId && textOf(byId)) return byId;
+  let node: Element | null = el;
+  for (let depth = 0; depth < 4 && node?.parentElement; depth++) {
+    const parent: Element = node.parentElement;
+    let last: Element | null = null;
+    for (const sib of Array.from(parent.children)) {
+      if (sib === node || sib.contains(el)) break;
+      if (sib.matches(CONTROL) || sib.querySelector(CONTROL)) { last = null; continue; }
+      if (textOf(sib)) last = sib;
+    }
+    if (last) return last;
+    node = parent;
+  }
+  return null;
+}
+
 /** Help text: described-by, hints and character counters near the field. */
 export function helpFor(el: Element, label: string): string {
   // an editor's body inside a frame: its hints and counters sit around the frame

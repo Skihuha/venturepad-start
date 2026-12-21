@@ -13,11 +13,11 @@
 // page can't read Gee's suggestions or restyle them, and Gee never changes the
 // page's own elements except to insert the text the founder chose. Calls to
 // VenturePrep go through the service worker; this script holds no tokens.
-import { describe, fieldElement, findFields, type FieldInfo } from "./fields";
+import { describe, fieldElement, findFields, type FieldInfo, labelElementFor } from "./fields";
 import { chooseOptions, insertText, replaceBeforeCaret, textBeforeCaret } from "./insert";
 import { countLine, ghostText, looksLikeApplication, orderOptions, type Picks, shortcutMatches, slashAt, type Style } from "./assist-core";
 import { SITE_URL } from "../lib/config";
-import type { AssistSettings, InlineReply, InlineRequest } from "../shared/messages";
+import { FEEDBACK_REASONS, type AssistSettings, type FeedbackReason, type InlineReply, type InlineRequest } from "../shared/messages";
 
 declare const __GEE_FACE_SVG__: string;
 declare const __GEE_FACE_CSS__: string;
@@ -117,6 +117,9 @@ const CSS = `
 .btn { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #2F7D32; background: #2F7D32; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .btn.ghost { background: #fff; color: #2F7D32; }
 .btn:disabled { opacity: .5; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.btn.chip { font-weight: 500; font-size: 13px; padding: 0 12px; border-color: #C9D8C9; color: #1F3A20; }
+.btn.chip[aria-pressed="true"] { background: #E7F4E4; border-color: #2F7D32; color: #1F3A20; font-weight: 600; }
 .said { width: 100%; min-height: 90px; border: 1px solid #DCE5DC; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; margin: 0 0 6px; }
 .rec { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-weight: 600; }
 .rec i { width: 10px; height: 10px; border-radius: 50%; background: #C62828; animation: blink 1.2s ease-in-out infinite; }
@@ -248,17 +251,31 @@ function placeCard(r?: DOMRect) {
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
   const w = Math.min(340, vw - 16);
   const gap = 8;
-  const roomBelow = vh - rect.bottom - gap * 2, roomAbove = rect.top - gap * 2;
+  // above the box means above its question too: the founder needs to read it
+  const top0 = questionTop(rect);
+  const roomBelow = vh - rect.bottom - gap * 2, roomAbove = top0 - gap * 2;
   card.style.maxHeight = "";
   const h = card.scrollHeight || 220;
   const side = h <= roomBelow ? "below" : h <= roomAbove ? "above" : roomBelow >= roomAbove ? "below" : "above";
   const room = Math.max(160, side === "below" ? roomBelow : roomAbove);
   if (h > room) card.style.maxHeight = `${room}px`;
   const shown = Math.min(h, room);
-  const top = side === "below" ? rect.bottom + gap : rect.top - gap - shown;
+  const top = side === "below" ? rect.bottom + gap : top0 - gap - shown;
   card.style.top = `${Math.max(gap, Math.min(vh - shown - gap, top))}px`;
   card.style.left = `${Math.max(gap, Math.min(vw - w - gap, rect.right - w))}px`;
   card.dataset.side = side;
+}
+/** The top of the box's question label when it sits just above the box, else the box's top. */
+const labels = new WeakMap<HTMLElement, Element | null>();
+function questionTop(rect: DOMRect): number {
+  if (!cardFor) return rect.top;
+  if (!labels.has(cardFor)) { let l: Element | null = null; try { l = labelElementFor(cardFor); } catch { /* none */ } labels.set(cardFor, l); }
+  const l = labels.get(cardFor);
+  if (!l || !l.isConnected) return rect.top;
+  const lr = l.getBoundingClientRect();
+  // only a label above the box and close to it (not one beside it or far up the page)
+  if (!lr.height || lr.top >= rect.top || rect.top - lr.top > 160 || lr.right < rect.left - 40 || lr.left > rect.right) return rect.top;
+  return lr.top;
 }
 /** The box the card belongs to, and a watcher that re-places the card when its content changes size. */
 let cardFor: HTMLElement | null = null;
@@ -535,10 +552,74 @@ async function insert(f: FieldCtx, text: string, answerId: string | null) {
       el("p", "draft", text));
     placeCard(f.el.getBoundingClientRect());
   }
-  ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: res.ok }).catch(() => undefined);
+  void ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: res.ok }).then((r) => {
+    // after the 5th answer (and the 25th, 75th): how are Gee's answers?
+    if (r.kind === "feedback" && res.ok && !card) feedbackCard(f, r.round, r.answer_ids);
+  }, () => undefined);
   if (res.ok) void ask({ type: "gee:inline:event", name: "gee_inserted_inline", props: { kind: f.long ? "answer" : "fact" } });
   hideGhost();
   schedule();
+}
+
+// ── Gee asks how its answers are (after 5, 25 and 75 used answers) ──────────
+// What the founder says becomes standing guidance for every later answer; they can
+// change it in the popup ("Your wishes"). Nothing here is shown to anyone else.
+function feedbackCard(f: FieldCtx, round: number, answerIds: string[]) {
+  const c = shell("How are Gee's answers?");
+  c.closest(".card")?.setAttribute("data-feedback", String(round));
+  const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
+  void ask({ type: "gee:inline:event", name: "gee_feedback_shown", props: { round } });
+  body.append(el("p", "", round === 1
+    ? "You've used 5 of Gee's answers. Tell Gee what to change, and every answer after this follows it."
+    : "A quick check: are Gee's answers still what you want? What you say shapes every answer after this."));
+  let verdict: "good" | "mixed" | "poor" | null = null;
+  const picked = new Set<FeedbackReason>();
+  const verdicts = el("div", "chips");
+  verdicts.setAttribute("role", "group"); verdicts.setAttribute("aria-label", "How are the answers?");
+  const vb: HTMLButtonElement[] = [];
+  for (const [k, label] of [["good", "Spot on"], ["mixed", "Some miss"], ["poor", "Not good"]] as const) {
+    const b = el("button", "btn ghost chip", label); b.type = "button"; b.dataset.verdict = k; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => {
+      verdict = k; for (const x of vb) x.setAttribute("aria-pressed", String(x === b)); send.disabled = false;
+      // what to change only matters when something missed
+      why.hidden = k === "good";
+      if (k === "good") { picked.clear(); for (const c of Array.from(reasons.children)) c.setAttribute("aria-pressed", "false"); }
+    });
+    vb.push(b); verdicts.append(b);
+  }
+  const reasons = el("div", "chips");
+  reasons.setAttribute("role", "group"); reasons.setAttribute("aria-label", "What to change");
+  for (const r of FEEDBACK_REASONS) {
+    const b = el("button", "btn ghost chip", r.label); b.type = "button"; b.dataset.reason = r.key; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => { if (picked.has(r.key)) picked.delete(r.key); else picked.add(r.key); b.setAttribute("aria-pressed", String(picked.has(r.key))); });
+    reasons.append(b);
+  }
+  const note = el("textarea", "said");
+  note.maxLength = 600; note.rows = 3;
+  note.placeholder = "e.g. Always mention our pilot with Kisumu County. Don't use the word \"innovative\".";
+  note.setAttribute("aria-label", "Anything Gee should always include or avoid?");
+  const why = el("div", "");
+  why.hidden = true;
+  why.append(el("p", "muted", "What should change? (pick any)"), reasons);
+  body.append(verdicts, why, el("p", "muted", "Anything Gee should always include or avoid?"), note);
+  const send = el("button", "btn", "Send"); send.type = "button"; send.disabled = true;
+  const skip = el("button", "btn ghost", "Not now"); skip.type = "button";
+  skip.addEventListener("click", () => { closeCard(); f.el.focus(); });
+  send.addEventListener("click", async () => {
+    if (!verdict) return;
+    send.disabled = true; send.textContent = "Sending…";
+    const r = await ask({ type: "gee:inline:feedback", body: { verdict, reasons: [...picked], note: note.value.trim() || undefined, answer_ids: answerIds } });
+    const c2 = shell("Thank you");
+    const b2 = c2.querySelector(".body")!;
+    if (r.kind === "ok") {
+      b2.append(el("p", "", picked.size || note.value.trim()
+        ? "Gee will follow this in every answer from now on. You can change it any time: Gee's menu › Your wishes for answers."
+        : "Good to hear. Gee will keep writing this way."));
+    } else b2.append(el("p", "warn", r.kind === "error" ? r.message : "Sign in to Gee to send this."));
+    placeCard(f.el.getBoundingClientRect());
+  });
+  row.append(send, skip);
+  placeCard(f.el.getBoundingClientRect());
 }
 
 // ── Gee writes as soon as you click (applications) ──────────────────────────
@@ -911,7 +992,7 @@ export async function fillAll() {
       const res = await insertText(t, text);
       if (res.ok) {
         done.push({ label: f.question, el: t, prev: "" });
-        ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: true }).catch(() => undefined);
+        ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: true, ask: false }).catch(() => undefined);
         const h = t as HTMLElement, o = h.style.outline;
         h.style.outline = "2px solid #7ED957"; setTimeout(() => { h.style.outline = o; }, 2500);
       } else left.push({ label: f.question, el: t, why: "this box didn't take the text" });

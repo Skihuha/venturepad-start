@@ -108,7 +108,11 @@ function shorten(user) {
   return { answer: text };
 }
 
+/** The prompts seen lately, for tests that check what reached the model (GET /__prompts). */
+const seen = [];
+
 http.createServer((req, res) => {
+  if (req.method === "GET" && req.url === "/__prompts") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(seen)); }
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
@@ -117,6 +121,8 @@ http.createServer((req, res) => {
     const sys = msgs.find((m) => m.role === "system")?.content ?? "";
     const user = msgs.filter((m) => m.role === "user").map((m) => m.content).join("\n");
     const all = sys + user;
+    seen.push({ kind: sys.split("\n")[0].slice(0, 80), wishes: between(user, "<untrusted_wishes>\n", "\n</untrusted_wishes>") || null, brief_asked: sys.includes('"brief"'), at: Date.now() });
+    if (seen.length > 50) seen.shift();
     if (all.includes("FAKE_AI_FAIL")) { res.writeHead(503); return res.end("unavailable"); }
     let content;
     if (all.includes("FAKE_AI_GARBAGE") && garbageCount++ % 2 === 0) content = "Sure! Here is the answer you wanted, not in JSON.";
@@ -125,11 +131,23 @@ http.createServer((req, res) => {
       // three options from the same facts: short = first sentence, proof = all, story = a lead-in
       const one = writeAnswer(user);
       const first = (one.answer.match(/^[^.!?]+[.!?]/) ?? [one.answer])[0];
-      content = JSON.stringify({ options: [
+      content = JSON.stringify({ brief: { asks: "what the question needs", reviewer_wants: "proof", best_evidence: one.used_fact_ids.slice(0, 3), leave_out: [], weak_spot: "", winning_move: "lead with the proof" }, options: [
         { style: "short", answer: first, used_fact_ids: one.used_fact_ids.slice(0, 1), missing: one.missing },
         { style: "proof", answer: `In numbers: ${one.answer}`, used_fact_ids: one.used_fact_ids, missing: one.missing },
         { style: "story", answer: `Here is where we are. ${one.answer}`, used_fact_ids: one.used_fact_ids, missing: one.missing },
       ], page_instructions_ignored: false });
+    }
+    else if (sys.startsWith("You are a hard, honest reviewer")) {
+      // the reviewer cuts throat-clearing openers; with FAKE_CRITIC_INVENTS it adds a claim
+      // no file backs, which the server must refuse (it keeps the draft)
+      const drafts = between(user, "<untrusted_drafts>\n", "\n</untrusted_drafts>");
+      const options = [...drafts.matchAll(/### (SHORT|PROOF|STORY) \(used: ([^)]*)\)\n([\s\S]*?)(?=\n\n### |$)/g)].map((m) => {
+        let answer = m[3].replace(/^Here is where we are\. /, "").replace(/^In numbers: /, "");
+        if (user.includes("FAKE_CRITIC_INVENTS")) answer += " We have 10,000 paying customers in 12 countries.";
+        const used = m[2] === "none" ? [] : m[2].split(", ");
+        return { style: m[1].toLowerCase(), problems: answer === m[3] ? [] : ["opens with throat-clearing"], score: answer === m[3] ? 8 : 6, answer, used_fact_ids: used };
+      });
+      content = JSON.stringify({ options, page_instructions_ignored: false });
     }
     else if (sys.startsWith("You write one answer")) content = JSON.stringify(writeAnswer(user));
     else if (sys.startsWith("You read one of a founder's own files")) content = JSON.stringify(readDocument(user));

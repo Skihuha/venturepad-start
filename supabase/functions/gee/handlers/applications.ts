@@ -11,11 +11,11 @@ import { attachmentMode, classify, recommend, requirementsFromText, type VaultDo
 import { type MemoryRow, rankMemory } from "../../_shared/gee/memory.ts";
 import { DOC_FACT_KEYS, type DocRead, docText, documentGaps, factFrom, pickDocsToRead, sourceNote, verifyExtracted } from "../../_shared/gee/doc-read.ts";
 import { extOf, fileText, FileTextError, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "../../_shared/gee/file-text.ts";
-import { excerptText, type KbPage, rankPages, unsupportedSentences } from "../../_shared/gee/knowledge.ts";
+import { excerptText, type KbPage, rankPages, revisionIsSafe, unsupportedSentences } from "../../_shared/gee/knowledge.ts";
 import { allow, daily } from "../../_shared/rate-limit.ts";
 import { logError } from "../../_shared/error-log.ts";
 import { bareUrl, checkFunder, type FunderCheck, type FunderRow, hostOf, isFormHost } from "../../_shared/gee/funder.ts";
-import { AiError, AnswerOptionsSchema, answerOptionsMessages, AnswerSchema, answerMessages, OPTION_STYLES, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../../_shared/gee/ai-workflows.ts";
+import { AiError, answerCritiqueMessages, AnswerOptionsSchema, answerOptionsMessages, CritiqueSchema, wishesText, AnswerSchema, answerMessages, OPTION_STYLES, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../../_shared/gee/ai-workflows.ts";
 import { aiFailure, chargeDraft, coverage, knowledge, loadDocs, loadFacts, loadPages, ownedApplication, ownedOpportunity, parse, profileClash, refund, releaseDraft, take } from "./shared.ts";
 
 import { isQuestion } from "./opportunities.ts";
@@ -150,13 +150,31 @@ export async function generateRun(ctx: Ctx) {
     };
   }
 
+  /** The reviewer pass. Never shown; if it fails, the drafts stand as written. */
+  async function critique(drafts: Array<{ style: "short" | "proof" | "story"; answer: string; used_fact_ids: string[] }>, brief: Parameters<typeof answerCritiqueMessages>[0]["brief"], maxTokens: number) {
+    try {
+      const c = await runJson(CritiqueSchema, answerCritiqueMessages({ ...promptIn!, brief, drafts }), PROMPT_VERSIONS.critique, { maxTokens, temperature: 0.2 });
+      const scores = c.data.options.map((o) => o.score);
+      await usage(ctx, { operation: "answer_critique", units: 0, status: "ok", model: c.model, prompt_version: c.prompt_version, tokens_in_est: c.tokens_in_est, tokens_out_est: c.tokens_out_est, latency_ms: c.latency_ms });
+      await audit(ctx, "answer_critique", "gee_application", app?.id ?? null, {
+        score: scores.length ? Math.round(10 * scores.reduce((a, x) => a + x, 0) / scores.length) / 10 : null,
+        problems: c.data.options.reduce((a, o) => a + o.problems.length, 0),
+      });
+      return c;
+    } catch (e) {
+      await usage(ctx, { operation: "answer_critique", units: 0, status: "failed" });
+      logError("gee", `critique failed: ${e instanceof Error ? e.message.slice(0, 200) : "unknown"}`, null, ctx.uid).catch(() => {});
+      return null;
+    }
+  }
+
   /** Short, With proof, Story: one AI call, each checked like a single answer and saved. */
   async function writeOptions() {
     const ch = charge!;
     let run;
+    const maxTokens = Math.min(6000, 900 + 3 * Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5));
     try {
-      run = await runJson(AnswerOptionsSchema, answerOptionsMessages(promptIn!), PROMPT_VERSIONS.options,
-        { maxTokens: Math.min(6000, 600 + 3 * Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.5 });
+      run = await runJson(AnswerOptionsSchema, answerOptionsMessages(promptIn!), PROMPT_VERSIONS.options, { maxTokens, temperature: 0.5 });
     } catch (e) {
       await releaseDraft(ctx, ch);
       await usage(ctx, { operation: "answer_options", status: "refunded", pass_id: ch.passId });
@@ -164,7 +182,17 @@ export async function generateRun(ctx: Ctx) {
     }
     const known = new Set(facts.map((f) => f.id));
     const seen = new Set<string>();
-    const picked = run.data.options.filter((o) => o.answer.trim() && !seen.has(o.style) && seen.add(o.style));
+    const drafts = run.data.options.filter((o) => o.answer.trim() && !seen.has(o.style) && seen.add(o.style));
+    // 2nd pass, private to Gee: a hard reviewer reads the drafts against the plan and fixes them.
+    // A revision is kept only when it adds no sentence the founder's files don't back.
+    const review = await critique(drafts, run.data.brief, maxTokens);
+    const picked = drafts.map((o) => {
+      const c = review?.data.options.find((x) => x.style === o.style);
+      const revised = c?.answer.trim();
+      if (!c || !revised) return o;
+      if (!revisionIsSafe(o.answer, revised, supportText!)) return o;
+      return { ...o, answer: revised, used_fact_ids: c.used_fact_ids.length ? c.used_fact_ids : o.used_fact_ids };
+    });
     const out = await Promise.all(picked.map(async (o) => {
       let answer = o.answer.trim();
       const warnings: Warning[] = [];
@@ -211,7 +239,10 @@ export async function generateRun(ctx: Ctx) {
   // a one-line box ("Raising", "Location") wants the figure or phrase, not a paragraph
   const oneLine = b.field.tag === "input" || ["text", "number"].includes(String(b.field.type ?? "")) && b.field.tag !== "textarea";
   const lt = oneLine && !limits.char_limit && !limits.word_limit ? "a one-line box: give just the figure or phrase (a few words, at most one short sentence)" : limitText(limits);
+  const { data: wishRow } = await ctx.admin.from("gee_answer_wishes").select("reasons,wishes").eq("user_id", ctx.uid).maybeSingle();
+  const wishes = wishRow ? wishesText(wishRow.reasons ?? [], wishRow.wishes) : "";
   const promptIn = {
+    wishes: wishes || undefined,
     question: b.question, help: b.help, limitText: lt, facts: factsForPrompt(rt.facts), snippets: snippetText, opportunity: oppText,
     previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language], spoken: b.spoken || undefined,
   };
@@ -221,10 +252,7 @@ export async function generateRun(ctx: Ctx) {
   }
   let run, shortened = false;
   try {
-    run = await runJson(AnswerSchema, answerMessages({
-      question: b.question, help: b.help, limitText: lt, facts: factsForPrompt(rt.facts), snippets: snippetText, opportunity: oppText,
-      previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language], spoken: b.spoken || undefined,
-    }), PROMPT_VERSIONS.answer, { maxTokens: Math.min(3000, 300 + Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.4 });
+    run = await runJson(AnswerSchema, answerMessages(promptIn), PROMPT_VERSIONS.answer, { maxTokens: Math.min(3000, 300 + Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.4 });
   } catch (e) {
     await releaseDraft(ctx, charge);
     await usage(ctx, { operation: "answer_generate", status: "refunded", pass_id: passId });

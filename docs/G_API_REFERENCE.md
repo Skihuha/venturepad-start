@@ -49,7 +49,10 @@ VenturePrep Edge Functions use). Database and model errors are never passed thro
 | POST | `/v1/applications/detect` | premium | DetectBody | Application questions on a page, with limits and Vault readiness |
 | POST | `/v1/applications/generate-answer` | metered | GenerateBody | Write one answer from the Vault (1 Gee use; reusing a saved answer is free) (AI) |
 | POST | `/v1/applications/validate-answer` | premium | ValidateBody | Exact counts, limits and Vault consistency of any answer |
-| POST | `/v1/applications/insert-log` | open | InsertLogBody | Record that the founder inserted an answer (never submits) |
+| POST | `/v1/applications/insert-log` | open | InsertLogBody | Record that the founder inserted an answer (never submits); `ask_feedback` / `feedback_round` after the 5th, 25th and 75th |
+| POST | `/v1/answers/feedback` | open | AnswerFeedbackBody | What the founder thinks of Gee's answers; reasons and note become standing wishes |
+| GET | `/v1/answers/wishes` | open |  | The founder's standing wishes for every answer |
+| PUT | `/v1/answers/wishes` | open | WishesBody | Change the standing wishes (empty clears them) |
 | GET | `/v1/applications/history` | open |  | Applications (paged; ?status=) |
 | GET | `/v1/applications/{id}` | open |  | One application with questions and answers |
 | POST | `/v1/memory/save-answer` | premium | SaveMemoryBody | Save an answer the founder approved |

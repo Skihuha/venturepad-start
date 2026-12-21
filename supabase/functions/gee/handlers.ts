@@ -12,6 +12,7 @@ export * from "./handlers/documents.ts";
 export * from "./handlers/rooms.ts";
 export * from "./handlers/tracking.ts";
 export * from "./handlers/facts.ts";
+export * from "./handlers/feedback.ts";
 export * from "./handlers/investors.ts";
 export * from "./handlers/capture.ts";
 export * from "./handlers/voice.ts";

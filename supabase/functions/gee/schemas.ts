@@ -22,7 +22,7 @@ export const PageSnapshot = z.object({
 
 export const ClientErrorBody = z.object({ where: s(60).min(1), code: s(60).default("error"), message: s(300).default(""), request_id: s(64).optional(), route: s(120).optional() });
 export const ClientEventBody = z.object({ name: z.enum(["gee_popup_opened", "gee_panel_opened", "gee_inline_opened", "gee_funder_warning_shown", "gee_first_open", "gee_every_page_on", "gee_circle",
-  "gee_installed", "gee_welcome_done", "gee_first_help", "gee_first_insert", "gee_options_shown", "gee_option_picked", "gee_shortcut_used", "gee_application_filled"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
+  "gee_installed", "gee_welcome_done", "gee_first_help", "gee_first_insert", "gee_options_shown", "gee_option_picked", "gee_shortcut_used", "gee_application_filled", "gee_feedback_shown"]), props: z.record(z.union([z.string().max(80), z.number(), z.boolean()])).default({}) });
 export const RegisterSession = z.object({ device_label: s(80).default("Chrome"), extension_version: s(20).optional() });
 
 export const PageBody = z.object({ page: PageSnapshot });
@@ -75,6 +75,18 @@ export const ValidateBody = z.object({ answer: z.string().max(20000), question: 
 export const InsertLogBody = z.object({
   answer_id: uuid.optional(), application_id: uuid.optional(), field_id: s(100).optional(),
   answer_text: z.string().max(20000), matched: z.boolean(),
+});
+
+export const FEEDBACK_REASONS = ["generic", "off_topic", "wrong_facts", "too_long", "too_short", "not_my_voice", "missing_key_point"] as const;
+export const AnswerFeedbackBody = z.object({
+  verdict: z.enum(["good", "mixed", "poor"]),
+  reasons: z.array(z.enum(FEEDBACK_REASONS)).max(7).default([]),
+  note: z.string().max(600).optional(),
+  answer_ids: z.array(uuid).max(20).default([]),
+});
+export const WishesBody = z.object({
+  reasons: z.array(z.enum(FEEDBACK_REASONS)).max(7).default([]),
+  wishes: z.string().max(600).default(""),
 });
 
 export const SaveMemoryBody = z.object({ question: s(2000).min(3), answer: z.string().trim().min(1).max(20000), application_id: uuid.optional(), answer_id: uuid.optional() });

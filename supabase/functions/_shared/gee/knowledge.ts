@@ -113,3 +113,17 @@ export function unsupportedSentences(answer: string, support: string): string[] 
   }
   return out;
 }
+
+/** Figures in `text` (1,200 / 4.5 / 30%) that appear nowhere in `against`. */
+export function newFigures(text: string, against: string): string[] {
+  const nums = (t: string) => (t.replace(/\[[^\]]*\]/g, " ").match(/\d[\d,.]*\d|\d/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.$/, ""));
+  const have = new Set(nums(against));
+  return [...new Set(nums(text))].filter((n) => !have.has(n));
+}
+
+/** The reviewer's rewrite is kept only when it adds no figure and no sentence that the
+ *  draft and the founder's material don't already back. */
+export function revisionIsSafe(draft: string, revised: string, support: string): boolean {
+  if (newFigures(revised, `${draft}\n${support}`).length) return false;
+  return unsupportedSentences(revised, support).length <= unsupportedSentences(draft, support).length;
+}

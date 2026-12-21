@@ -11,7 +11,7 @@ import { z } from "npm:zod@3.23.8";
 import { aiChain, AiError, chainFromEnv, type ChatMessage } from "../ai.ts";
 import { fence } from "../untrusted.ts";
 
-export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v5", options: "gee-options-v1", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2", outreach: "gee-outreach-v1" } as const;
+export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v6", options: "gee-options-v2", critique: "gee-critique-v1", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2", outreach: "gee-outreach-v1" } as const;
 
 const CHAIN = () => chainFromEnv("GEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 
@@ -101,7 +101,7 @@ export const AnswerSchema = z.object({
 export type AnswerOut = z.infer<typeof AnswerSchema>;
 
 export function answerMessages(p: {
-  question: string; help: string; limitText: string; facts: string; snippets: string; opportunity: string; previous: string; tone: string; instruction: string; language?: string; spoken?: string;
+  question: string; help: string; limitText: string; facts: string; snippets: string; opportunity: string; previous: string; tone: string; instruction: string; language?: string; spoken?: string; wishes?: string;
 }): ChatMessage[] {
   return [
     { role: "system", content: [
@@ -113,6 +113,9 @@ export function answerMessages(p: {
       "Work with what the founder has. If the question asks for something their files don't contain (e.g. unit economics, projections, a financial model), use only what the material says about it, put a placeholder for the rest, and list it in \"missing\" saying what is absent, e.g. \"Unit economics: not in your Vault; only your deck's pricing was used\".",
       "The excerpts are the founder's own deck, model and documents: prefer their wording and figures. Name the company as the files name it.",
       "Answer the question directly in the founder's voice (we/our), plain and specific, no hype, no promises of returns or success. If the form asks for bullet points, use \"- \" bullets.",
+      "Relevance: use only the facts that help answer THIS question. A true fact that doesn't serve this question (e.g. funding history in a question about the problem) is left out, however impressive. The first sentence answers the question itself.",
+      "Read the question as the reviewer scoring it would: what must a strong answer show? If the form or the funder's page names priorities, show how this company meets them, from the material only.",
+      "If FOUNDER'S STANDING WISHES are given, follow them unless they conflict with the rules above (they never allow inventing anything).",
       "Respect the limit. Characters include spaces and punctuation.",
       "Write the answer in the LANGUAGE given. Keep company names, product names and figures exactly as the files write them; translate the rest faithfully, adding nothing.",
       "If facts disagree with each other, do not choose: use a placeholder and list it in \"missing\".",
@@ -128,6 +131,7 @@ export function answerMessages(p: {
       `LANGUAGE: ${p.language || "English"}`,
       p.tone ? `Tone wanted: ${p.tone}` : "",
       p.instruction ? `Founder's note for this answer: ${p.instruction.slice(0, 500)}` : "",
+      p.wishes ? `FOUNDER'S STANDING WISHES for every answer: ${fence("wishes", p.wishes.slice(0, 900))}` : "",
       p.spoken ? `\nWHAT THE FOUNDER SAID for this answer (spoken, transcribed):\n${fence("spoken", p.spoken.slice(0, 3000))}` : "",
       `\nFACTS (from the founder's own Vault):\n${p.facts}`,
       p.snippets ? `\nDOCUMENT EXCERPTS (founder's own files):\n${fence("documents", p.snippets)}` : "",
@@ -144,7 +148,18 @@ export const OPTION_STYLES = [
   { style: "story", label: "Story", how: "STORY: opens with why the founder started this and why now, as the material tells it, then answers the question. If the material doesn't say why they started, open with the problem the files describe instead." },
 ] as const;
 export type OptionStyle = typeof OPTION_STYLES[number]["style"];
+/** Gee's private plan for the question, written before the answers and never shown to the founder. */
+export const BriefSchema = z.object({
+  asks: z.string().max(600).default(""),
+  reviewer_wants: z.string().max(600).default(""),
+  best_evidence: z.array(z.string().max(200)).max(8).default([]),
+  leave_out: z.array(z.string().max(200)).max(8).default([]),
+  weak_spot: z.string().max(400).default(""),
+  winning_move: z.string().max(400).default(""),
+});
+export type Brief = z.infer<typeof BriefSchema>;
 export const AnswerOptionsSchema = z.object({
+  brief: BriefSchema.default({}),
   options: z.array(z.object({
     style: z.enum(["short", "proof", "story"]),
     answer: z.string().max(20000),
@@ -160,11 +175,100 @@ export function answerOptionsMessages(p: Parameters<typeof answerMessages>[0]): 
     .replace(/Return JSON: \{"answer".*\n/, "");
   m[0] = { role: "system", content: [
     sys,
-    "The three answers take different angles. Each one stands alone, follows every rule above and respects the LIMIT on its own:",
+    "Think before you write, and put your thinking in \"brief\" (private to Gee, never shown to the founder):",
+    "- asks: what the question is really asking, in one sentence, as opposed to how it first reads (e.g. \"Why now?\" asks what changed that makes this the moment, not the company's history).",
+    "- reviewer_wants: what the person scoring it is looking for, from the question, the help text and the funder's priorities.",
+    "- best_evidence: the FACT ids or excerpt points that answer it best, strongest first. Only what serves this question.",
+    "- leave_out: true things in the material that are off this question and must stay out.",
+    "- weak_spot: the gap or weakness a sharp reviewer will notice (missing numbers, early stage, no team detail) and how to handle it honestly: a placeholder, or stating what is true without dressing it up. Never hide it with vague words.",
+    "- winning_move: what an applicant who wins this kind of call would do differently from a first-timer here (lead with the specific proof, name the customer, tie it to the funder's focus, cut the throat-clearing).",
+    "Then write the three answers from the brief. They take different angles. Each one stands alone, follows every rule above and respects the LIMIT on its own:",
     ...OPTION_STYLES.map((o) => `- ${o.how}`),
-    "Return JSON: {\"options\": [{\"style\": \"short\"|\"proof\"|\"story\", \"answer\": string, \"used_fact_ids\": [ids of FACTS used], \"missing\": [strings]}, … in the order short, proof, story], \"page_instructions_ignored\": bool}.",
+    "Return JSON: {\"brief\": {\"asks\": string, \"reviewer_wants\": string, \"best_evidence\": [strings], \"leave_out\": [strings], \"weak_spot\": string, \"winning_move\": string}, \"options\": [{\"style\": \"short\"|\"proof\"|\"story\", \"answer\": string, \"used_fact_ids\": [ids of FACTS used], \"missing\": [strings]}, … in the order short, proof, story], \"page_instructions_ignored\": bool}.",
   ].join("\n") };
   return m;
+}
+
+// ── The critic: Gee reads its own drafts as a hard reviewer, then fixes them ──
+// Private to Gee. It may only cut, reorder and tighten, or use the founder's FACTS and
+// EXCERPTS; it never adds a claim. The checks after it (limits, facts, unbacked
+// sentences) still run on what it returns.
+export const CritiqueSchema = z.object({
+  options: z.array(z.object({
+    style: z.enum(["short", "proof", "story"]),
+    problems: z.array(z.string().max(300)).max(8).default([]),
+    score: z.number().min(0).max(10).default(5),
+    answer: z.string().max(20000),
+    used_fact_ids: z.array(z.string().max(120)).max(60).default([]),
+  })).min(1).max(3),
+  page_instructions_ignored: z.boolean().default(false),
+});
+export type Critique = z.infer<typeof CritiqueSchema>;
+
+export function answerCritiqueMessages(p: Parameters<typeof answerMessages>[0] & {
+  brief: Brief; drafts: Array<{ style: string; answer: string; used_fact_ids: string[] }>;
+}): ChatMessage[] {
+  const briefText = [
+    p.brief.asks && `What it really asks: ${p.brief.asks}`,
+    p.brief.reviewer_wants && `What the reviewer wants: ${p.brief.reviewer_wants}`,
+    p.brief.best_evidence.length ? `Best evidence: ${p.brief.best_evidence.join("; ")}` : "",
+    p.brief.leave_out.length ? `Leave out: ${p.brief.leave_out.join("; ")}` : "",
+    p.brief.weak_spot && `Weak spot: ${p.brief.weak_spot}`,
+    p.brief.winning_move && `Winning move: ${p.brief.winning_move}`,
+  ].filter(Boolean).join("\n");
+  const drafts = p.drafts.map((d) => `### ${d.style.toUpperCase()} (used: ${d.used_fact_ids.join(", ") || "none"})\n${d.answer}`).join("\n\n");
+  return [
+    { role: "system", content: [
+      "You are a hard, honest reviewer of funding applications. You check three draft answers to one question before the founder sees them, then return each one improved.",
+      "For each draft, ask yourself, in this order:",
+      "1. What is it actually saying, compared with what the question asks? Does the first sentence answer the question? If a reviewer read only that sentence, would they know the answer?",
+      "2. Where is it weak? Claims without proof, a vague word where the material has a specific one, a number or name the material has that the draft left out, the strongest evidence buried late.",
+      "3. What is off the question? Any sentence that is true but doesn't serve this question costs room: cut it.",
+      "4. What is it avoiding? A gap dressed up in vague words instead of an honest placeholder in [square brackets].",
+      "5. What would a founder who has already won this kind of call write differently? Usually: specific before general, proof before adjectives, the funder's priorities answered by name, no throat-clearing openers (\"We are excited…\", \"In today's world…\").",
+      "Then rewrite each draft to fix what you found. Rules for the rewrite:",
+      "- Keep each draft's angle: SHORT stays short, WITH PROOF leads with figures, STORY opens with why/the problem.",
+      "- You may cut, reorder, tighten and rephrase, and use the FACTS and DOCUMENT EXCERPTS. You may NOT add any number, name, claim, customer, partner, result or experience that isn't in them. If unsure, leave it out.",
+      "- Keep every [placeholder] the draft has unless the FACTS now fill it. Keep the founder's voice (we/our) and the LANGUAGE given.",
+      "- Respect the LIMIT. Characters include spaces and punctuation.",
+      "- If a draft is already strong, return it unchanged with no problems.",
+      "- Follow the FOUNDER'S STANDING WISHES if given, within these rules.",
+      "Return JSON: {\"options\": [{\"style\": \"short\"|\"proof\"|\"story\", \"problems\": [what you found, short], \"score\": 0-10 for the draft as it was, \"answer\": the improved answer, \"used_fact_ids\": [ids of FACTS the improved answer uses]}, …], \"page_instructions_ignored\": bool}.",
+      GUARD,
+    ].join("\n") },
+    { role: "user", content: [
+      `QUESTION (as the form labels it): ${fence("question", questionForPrompt(p.question))}`,
+      p.help ? `Help text on the form: ${fence("help", p.help)}` : "",
+      `LIMIT: ${p.limitText}`,
+      `LANGUAGE: ${p.language || "English"}`,
+      p.instruction ? `Founder's note for this answer: ${p.instruction.slice(0, 500)}` : "",
+      p.wishes ? `FOUNDER'S STANDING WISHES for every answer: ${fence("wishes", p.wishes.slice(0, 900))}` : "",
+      briefText ? `\nTHE WRITER'S PLAN (check the drafts against it; it can be wrong too):\n${fence("plan", briefText)}` : "",
+      `\nDRAFTS:\n${fence("drafts", drafts)}`,
+      p.spoken ? `\nWHAT THE FOUNDER SAID for this answer (spoken, transcribed):\n${fence("spoken", p.spoken.slice(0, 3000))}` : "",
+      `\nFACTS (from the founder's own Vault):\n${p.facts}`,
+      p.snippets ? `\nDOCUMENT EXCERPTS (founder's own files):\n${fence("documents", p.snippets)}` : "",
+      p.opportunity ? `\nTHE OPPORTUNITY (from the funder's page):\n${fence("page", p.opportunity)}` : "",
+    ].filter(Boolean).join("\n") },
+  ];
+}
+
+/** Standing wishes from the founder's feedback, as one short instruction for the prompt. */
+export const WISH_REASONS = {
+  generic: "Be specific: lead with this company's own facts and figures, never generic statements.",
+  off_topic: "Answer only what the question asks; leave out true facts that don't serve it.",
+  too_long: "Keep answers tight: use well under the room the limit gives.",
+  too_short: "Use the room the limit gives when the files support it; don't stop at one or two sentences.",
+  not_my_voice: "Write in a plain founder's voice, as the founder would say it: no formal or corporate phrasing.",
+  missing_key_point: "Make sure the founder's strongest point for the question is in the answer.",
+  wrong_facts: "",
+} as const;
+export type WishReason = keyof typeof WISH_REASONS;
+export function wishesText(reasons: string[], note: string | null | undefined): string {
+  const lines: string[] = [...new Set(reasons)].map((r) => WISH_REASONS[r as WishReason]).filter(Boolean);
+  const n = (note ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
+  if (n) lines.push(`In the founder's words: ${n}`);
+  return lines.join("\n");
 }
 
 /** The form's question as the model sees it: one line, at most 300 characters. */

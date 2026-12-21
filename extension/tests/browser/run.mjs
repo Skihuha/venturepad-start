@@ -76,6 +76,8 @@ async function launch() {
   let [sw] = ctx.serviceWorkers();
   sw ??= await ctx.waitForEvent("serviceworker");
   const extId = new URL(sw.url()).host;
+  // Gee's "how are the answers?" card only where a test asks for it
+  await sw.evaluate(() => chrome.storage.local.set({ "gee.feedback.asked": 99 }));
   return { ctx, sw, extId };
 }
 
@@ -714,7 +716,7 @@ const cardBox = (page) => page.locator("gee-inline").evaluate((h) => {
   return { n: cards.length, top: r.top, bottom: r.bottom, height: r.height, mark: c.dataset.testMark ?? null, side: c.dataset.side };
 });
 
-ptest("the card opens above a box near the bottom of the screen, fully on screen", T, async () => {
+ptest("the card opens above a box near the bottom of the screen, off its question, fully on screen", T, async () => {
   const page = await envA.ctx.newPage();
   await page.goto(`${F("bottom.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
   // the box sits at the bottom of the window, like a long form scrolled down
@@ -729,6 +731,9 @@ ptest("the card opens above a box near the bottom of the screen, fully on screen
   assert.equal(c.n, 1, "one card");
   assert.equal(c.side, "above");
   assert.ok(c.bottom <= box.y + 1, `card ends above the box (${c.bottom} vs ${box.y})`);
+  // and above its question: the founder can still read what is asked
+  const label = await page.locator("label[for=use]").boundingBox();
+  assert.ok(c.bottom <= label.y + 1, `card stays off the question label (${c.bottom} vs ${label.y})`);
   assert.ok(c.top >= 0 && c.bottom <= vh, `card is on screen (${c.top}–${c.bottom} of ${vh})`);
   if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "10-card-above.png") });
   await page.close();
@@ -756,6 +761,55 @@ ptest("\"Write 3 options\" changes the same card in place: no second card, no ju
     assert.ok(after.top >= box.y + box.height - 1, `still under the box (${after.top} vs ${box.y + box.height})`);
     await page.close();
   } finally { await envA.sw.evaluate(() => chrome.storage.sync.remove("gee.autodraft")); }
+});
+
+ptest("after the 5th answer used, Gee asks how its answers are; the reply becomes wishes the popup can change", { timeout: 90_000 }, async () => {
+  sql(`delete from public.gee_answer_feedback where user_id = ${lit(A.id)}`);
+  sql(`delete from public.gee_answer_wishes where user_id = ${lit(A.id)}`);
+  // four answers used already: the next one Gee puts in is the 5th
+  sql(`update public.gee_answers set inserted_at = null where user_id = ${lit(A.id)}`);
+  sql(`insert into public.gee_answers (user_id, kind, answer, char_count, word_count, inserted_at) select ${lit(A.id)}, 'generated', 'Used answer ' || g, 13, 3, now() from generate_series(1, 4) g`);
+  await envA.sw.evaluate(() => chrome.storage.local.set({ "gee.feedback.asked": 0 }));
+  try {
+    const page = await envA.ctx.newPage();
+    await page.goto(`${F("bottom.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+    await page.locator("#pb").click();
+    await page.locator("gee-inline .opt").nth(2).waitFor({ timeout: 30_000 });
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector("#pb").value.length > 10);
+    const card = page.locator("gee-inline .card[data-feedback='1']");
+    await card.waitFor({ timeout: 15_000 });
+    assert.match(await card.innerText(), /How are Gee's answers\?/);
+    if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "11-feedback.png") });
+    const send = card.locator(".btn").filter({ hasText: /^Send$/ });
+    assert.equal(await send.isDisabled(), true, "Send waits for a verdict");
+    await card.locator("[data-verdict=mixed]").click();
+    await card.locator("[data-reason=generic]").click();
+    await card.locator("[data-reason=too_long]").click();
+    await card.locator("[data-reason=too_long]").click(); // tapped again: off
+    await card.locator("textarea").fill("Always mention our Nakuru pilot.");
+    await send.click();
+    await page.locator("gee-inline .card").filter({ hasText: "Gee will follow this in every answer" }).waitFor({ timeout: 15_000 });
+    assert.equal(sql(`select verdict || ' ' || array_to_string(reasons, ',') || ' ' || note from public.gee_answer_feedback where user_id = ${lit(A.id)}`), "mixed generic Always mention our Nakuru pilot.");
+    assert.equal(sql(`select wishes from public.gee_answer_wishes where user_id = ${lit(A.id)}`), "Always mention our Nakuru pilot.");
+    await page.close();
+    // the popup shows the wishes and saves changes
+    const pop = await envA.ctx.newPage();
+    await pop.goto(`chrome-extension://${envA.extId}/popup.html?window=1`);
+    await pop.locator("[data-gee=wishes] summary").click();
+    const box = pop.locator("#gee-wishes");
+    await box.waitFor({ timeout: 15_000 });
+    assert.equal(await box.inputValue(), "Always mention our Nakuru pilot.");
+    assert.equal(await pop.locator("[data-gee=wishes] [data-reason=generic]").getAttribute("aria-pressed"), "true");
+    await pop.locator("[data-gee=wishes] [data-reason=not_my_voice]").click();
+    await box.fill("Always mention our Nakuru pilot. Never say \"disrupt\".");
+    await pop.locator("[data-gee=wishes] .btn").filter({ hasText: /^Save$/ }).click();
+    await pop.getByText("Saved. Gee's next answers follow this.").waitFor({ timeout: 10_000 });
+    assert.equal(sql(`select array_to_string(reasons, ',') from public.gee_answer_wishes where user_id = ${lit(A.id)}`), "generic,not_my_voice");
+    await pop.close();
+  } finally {
+    await envA.sw.evaluate(() => chrome.storage.local.set({ "gee.feedback.asked": 99 }));
+  }
 });
 
 ptest("in the box: switched off in Gee's settings, Gee stays out of the boxes", T, async () => {

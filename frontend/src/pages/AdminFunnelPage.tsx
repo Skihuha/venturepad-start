@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import AgentUsageCard from "@/components/admin/AgentUsageCard";
 import AdminDnaQuality from "@/components/admin/AdminDnaQuality";
+import { AdminGeeFeedback } from "@/components/admin/AdminGeeFeedback";
 import { GOALS, HEARD_FROM } from "@/lib/goals";
 
 /** "investor:find_deals" → "Investor: Find deals that fit my thesis". */
@@ -157,6 +158,8 @@ export default function AdminFunnelPage() {
         <p className="text-sm text-muted-foreground">People who reached each step once, and the median time from install.</p>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_FIRST_STEPS} byEvent={byEvent} minutes={minutes} />}
       </Card>
+
+      <AdminGeeFeedback days={days} />
 
       <AdminDnaQuality days={days} />
 

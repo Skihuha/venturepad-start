@@ -5,6 +5,7 @@
 import { API_BASE, VERSION } from "./config";
 import { currentSession, geeSessionId, setGeeSessionId } from "./auth";
 import type * as T from "./types";
+import type { AnswerFeedback, AnswerWishes, FeedbackReason } from "../shared/messages";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public extra: Record<string, unknown> = {}) { super(message); }
@@ -36,7 +37,7 @@ export function reportError(where: string, code: string, message = "", extra: { 
 }
 /** A product event (allowed names only; the server refuses any other). */
 export type ClientEvent = "gee_popup_opened" | "gee_panel_opened" | "gee_inline_opened" | "gee_funder_warning_shown" | "gee_first_open" | "gee_every_page_on" | "gee_circle"
-  | "gee_installed" | "gee_welcome_done" | "gee_first_help" | "gee_first_insert" | "gee_options_shown" | "gee_option_picked" | "gee_shortcut_used" | "gee_application_filled";
+  | "gee_installed" | "gee_welcome_done" | "gee_first_help" | "gee_first_insert" | "gee_options_shown" | "gee_option_picked" | "gee_shortcut_used" | "gee_application_filled" | "gee_feedback_shown";
 export function trackEvent(name: ClientEvent, props: Record<string, string | number | boolean> = {}) {
   request("POST", "/client/event", { name, props }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
 }
@@ -117,7 +118,10 @@ export const api = {
   },
   readVault: () => request<T.VaultRead>("POST", "/vault/read", {}, { timeoutMs: AI }),
   validate: (b: { answer: string; question: string; help?: string; field: T.FieldLimits }, signal?: AbortSignal) => request<T.Validation>("POST", "/applications/validate-answer", b, { signal }),
-  insertLog: (b: { answer_id?: string; application_id?: string; field_id?: string; answer_text: string; matched: boolean }) => request<{ ok: true }>("POST", "/applications/insert-log", b),
+  insertLog: (b: { answer_id?: string; application_id?: string; field_id?: string; answer_text: string; matched: boolean }) => request<{ ok: true; ask_feedback?: boolean; feedback_round?: number }>("POST", "/applications/insert-log", b),
+  answerFeedback: (b: AnswerFeedback) => request<{ ok: true; wishes: AnswerWishes }>("POST", "/answers/feedback", b),
+  wishes: () => request<AnswerWishes>("GET", "/answers/wishes"),
+  putWishes: (b: { reasons: FeedbackReason[]; wishes: string }) => request<AnswerWishes>("PUT", "/answers/wishes", b),
   history: (page = 1, status?: string) => request<T.Paged<T.ApplicationRow>>("GET", `/applications/history?page=${page}${status ? `&status=${status}` : ""}`),
   application: (id: string) => request<T.ApplicationDetail>("GET", `/applications/${id}`),
   patchTracking: (id: string, b: Record<string, unknown>) => request<T.ApplicationRow>("PATCH", `/tracking/${id}`, b),
