@@ -45,12 +45,18 @@ if [ -s "$DIR/extras.sql" ]; then
 else echo "::warning::no extras.sql: file access rules and scheduled jobs are not in this backup"; fi
 errors=$(cat "$WORK"/{schema,data}.err | grep -c 'ERROR:' || true)
 
+# Supabase's own bookkeeping tables may be newer on the hosted project than in the CLI's copy, so a
+# shortfall there is only a warning. Everything of ours, sign-ins and file records must be complete.
+must='^(public\..*|auth\.(users|identities|mfa_factors)|storage\.(objects|buckets))$'
 # every table in the dump must hold as many rows as the dump gave it
 awk '/^COPY /{t=$2; n=0; on=1; next} on&&/^\\\.$/{print t"\t"n; on=0; next} on{n++}' "$DIR/data.sql" | sed 's/"//g' > "$WORK/want.tsv"
-short=0; rows=0
+short=0; rows=0; own=0
 while IFS=$'\t' read -r t n; do
   got=$(q "SELECT count(*) FROM \"${t%%.*}\".\"${t#*.}\"" 2>/dev/null || echo -1); rows=$((rows + n))
-  if [ "$got" -lt "$n" ]; then short=$((short + 1)); echo "short: $t"; fi
+  [[ "$t" =~ $must ]] && own=$((own + 1))
+  if [ "$got" -lt "$n" ]; then
+    if [[ "$t" =~ $must ]]; then short=$((short + 1)); echo "short: $t"; else echo "short (Supabase's own, not counted): $t"; fi
+  fi
 done < "$WORK/want.tsv"
 
 want_tables=$(grep -c '^CREATE TABLE IF NOT EXISTS "public"' "$DIR/schema.sql" || true)
@@ -61,13 +67,14 @@ norls=$(q "SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespa
 nologin=$(q "SELECT count(*) FROM public.profiles p WHERE NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p.id)")
 gotjobs=$(q "SELECT count(*) FROM cron.job"); gotobjects=$(q "SELECT count(*) FROM pg_policies WHERE schemaname='storage'")
 minutes=$(( ($(date +%s) - started + 59) / 60 ))
-echo "tables with data: $(wc -l < "$WORK/want.tsv"), short: $short"
+echo "tables that must be complete: $own, short: $short"
 echo "public tables: $tables of $want_tables; policies: $policies of $want_policies; tables without row-level security: $norls"
 echo "profiles that lost their sign-in: $nologin"
 echo "scheduled jobs: $gotjobs of $jobs; file access rules: $gotobjects of $objects"
 echo "restore time: $minutes min"
 fail=0
 [ "$rows" -gt 0 ]                       || { echo "::error::the backup holds no rows"; fail=1; }
+grep -q '^auth.users' "$WORK/want.tsv" || { echo "::error::the backup holds no accounts"; fail=1; }
 [ "$short" -eq 0 ]                      || { echo "::error::$short tables came back with fewer rows than the backup holds"; fail=1; }
 [ "$tables" -ge "$want_tables" ]        || { echo "::error::tables are missing"; fail=1; }
 [ "$policies" -ge "$want_policies" ]    || { echo "::error::security policies are missing"; fail=1; }

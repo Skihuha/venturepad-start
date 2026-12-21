@@ -96,6 +96,10 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
   counters, payment status and reports are written by Edge Functions or SQL, never by the
   browser; guard triggers (`guard_server_columns`) revert browser writes to them. Add a
   test in `supabase/tests/` when you add such a column.
+- **New functions and tables are closed to visitors.** A function a signed-out page calls needs an
+  explicit `GRANT EXECUTE … TO anon`. `supabase/tests/rls_isolation_test.sql` attacks every table and every
+  callable function as another person; list a deliberate exception there with its reason.
+- **Vault paths** (`vault_files.storage_path` and versions, voice notes) must start with the owner's id.
 - **Admin writes** go through RPCs or Edge Functions that check `has_role` /
   `isAdminSession` (`_shared/admin-check.ts`, which applies the two-step rule). Admin
   changes are logged automatically (`admin_audit_log`).
@@ -161,7 +165,8 @@ Vitest (frontend unit tests) needs the pinned runner, as in CI:
 `npm install --no-save vitest@3.2.4 @vitejs/plugin-react-swc@3.11.0 jsdom@29.0.1 && npx vitest run`.
 
 Database rules (RLS, guards, billing, limits, retention) are tested against a throwaway
-Postgres in Docker: `supabase/tests/run.sh` (applies every migration, then `tests/*_test.sql`).
+Postgres 17 (as production) in Docker: `supabase/tests/run.sh` (applies every migration, then `tests/*_test.sql`).
+Nightly data-quality checks: `data_quality_checks()`; restore test: `scripts/db/restore-test.sh`.
 Smoke test of the built app: `npx vite preview --host 127.0.0.1 --port 4173 &` then
 `node e2e/smoke.mjs http://127.0.0.1:4173` (in `frontend/`). `scripts/check-secrets.sh`
 must stay clean. All of these run in CI.
@@ -172,6 +177,7 @@ must stay clean. All of these run in CI.
 - Text is 12px minimum (no `text-[10px]` etc.). Errors shown to people go through `lib/human-error.ts`.
 - Section anchors: grep `// ── ` (TypeScript) or `# ── ` (Python) to jump to named blocks.
 - Plans and incident notes: `docs/` (older PRDs and docs in `docs/archive/`).
+- Every table and column: `docs/DATA_DICTIONARY.md` (generated: `scripts/db/data-dictionary.py`); who owns data, how long it is kept: `docs/DATA_GOVERNANCE.md`.
 - Runbook: `docs/RUNBOOK.md` (backups and restore, health check, admin safety, limits, CSP).
 - The Content-Security-Policy in `vercel.json` (and `frontend/vercel.json`) is enforced: a new script, font or API host must be added there. Funnel events are sent only from a tab a person has touched and never from automated browsers (`whenHuman` in `lib/funnel.ts`).
 - Review of Dec 2026 and what was fixed: `docs/REVIEW_2026-12.md`.
