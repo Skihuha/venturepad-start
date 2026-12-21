@@ -49,7 +49,7 @@ describe("sign-up completeness", () => {
   });
 
   it("checks the login step", () => {
-    expect(stepMissing({ ...base, password: "short" }, 4)).toEqual(["Password (8+ characters)"]);
+    expect(stepMissing({ ...base, password: "short" }, 4)).toEqual(["Password (10+ characters)"]);
     expect(stepMissing({ ...base, email: "nope" }, 4)).toEqual(["Email address"]);
   });
 });

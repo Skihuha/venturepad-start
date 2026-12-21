@@ -102,3 +102,20 @@ Deno.test("a backup provider is appended to every chain only when configured", a
   assertEquals(withBackup(chain, { backup: "lovable:google/gemini-2.5-flash", anthropicKey: "k" }), [...chain, "lovable:google/gemini-2.5-flash"]);
   assertEquals(withBackup([...chain, DEFAULT_BACKUP], { backup: null, anthropicKey: "k" }), [...chain, DEFAULT_BACKUP]);
 });
+
+Deno.test("a smaller Groq model backs up every Groq chain", async () => {
+  const { withBackup, DEFAULT_BACKUP, DEFAULT_GROQ_BACKUP } = await import("./ai.ts");
+  const chain = ["groq:openai/gpt-oss-120b"];
+  assertEquals(withBackup(chain, { groqKey: "g" }), [...chain, DEFAULT_GROQ_BACKUP]);
+  assertEquals(withBackup(chain, { groqKey: "g", anthropicKey: "k" }), [...chain, DEFAULT_GROQ_BACKUP, DEFAULT_BACKUP]);
+  assertEquals(withBackup([DEFAULT_GROQ_BACKUP], { groqKey: "g" }), [DEFAULT_GROQ_BACKUP]);
+  assertEquals(withBackup(chain, { groqKey: "g", sameProvider: "none" }), chain);
+  assertEquals(withBackup(["anthropic:x"], { groqKey: "g" }), ["anthropic:x"]);
+});
+
+Deno.test("background jobs have their own AI budget inside the total", async () => {
+  const { aiBudgets, BACKGROUND_AI_AGENTS } = await import("./rate-limit.ts");
+  assertEquals(aiBudgets(() => undefined), { total: 3500, background: 2000 });
+  assertEquals(aiBudgets((k) => ({ AI_DAILY_CALLS: "1000", AI_BACKGROUND_DAILY_CALLS: "5000" } as Record<string, string>)[k]), { total: 1000, background: 1000 });
+  assertEquals(BACKGROUND_AI_AGENTS.has("deal-radar") && !BACKGROUND_AI_AGENTS.has("founder-dna"), true);
+});

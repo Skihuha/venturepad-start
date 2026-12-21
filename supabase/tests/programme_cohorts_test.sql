@@ -4,6 +4,12 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+-- Looks a row up as the database owner: the tables behind the Market are closed to
+-- signed-in users (20261231500000_data_access.sql), and tests still need ids.
+CREATE FUNCTION pg_temp.lookup(_t text, _col text, _where text, _val text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $lk$
+DECLARE r text; BEGIN EXECUTE format('SELECT %I::text FROM public.%I WHERE %I = $1 LIMIT 1', _col, _t, _where) INTO r USING _val; RETURN r; END $lk$;
+GRANT EXECUTE ON FUNCTION pg_temp.lookup(text, text, text, text) TO anon, authenticated;
+
 CREATE FUNCTION pg_temp.as_user(_u text) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims', json_build_object('sub', _u, 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', _u, true) $$;
 
@@ -36,8 +42,8 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('00000000-0000-0000-0000-0000000023d2');
 DO $$ BEGIN PERFORM public.cohort_ingest('https://pc.test/x', 'x', '{}'::jsonb); RAISE EXCEPTION 'FAILED: a founder wrote a cohort';
 EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  only the server writes cohorts'; END $$;
-SELECT pg_temp.check(jsonb_array_length(public.company_programmes((SELECT slug FROM public.companies WHERE name = 'PC Farmtrack'))) = 1
-  AND public.company_programmes((SELECT slug FROM public.companies WHERE name = 'PC Farmtrack'))->0->>'programme' = 'PC Seed Lab', 'profile lists the programme');
+SELECT pg_temp.check(jsonb_array_length(public.company_programmes(pg_temp.lookup('companies', 'slug', 'name', 'PC Farmtrack'))) = 1
+  AND public.company_programmes(pg_temp.lookup('companies', 'slug', 'name', 'PC Farmtrack'))->0->>'programme' = 'PC Seed Lab', 'profile lists the programme');
 DO $$ BEGIN PERFORM public.programme_picks(0); RAISE EXCEPTION 'FAILED: a founder read programme picks';
 EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  picks are for investors'; END $$;
 

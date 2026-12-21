@@ -12,6 +12,7 @@ import { snapshot } from "./reader";
 import { fillAll, startInline } from "./inline";
 import { explain, startCircle, startScout } from "./scout";
 import type { ContentRequest } from "../shared/messages";
+import { catchGeeCrashes } from "./crash";
 
 declare global { interface Window { __geeContent?: boolean; __gee?: unknown } }
 declare const __GEE_TEST__: boolean;
@@ -98,6 +99,7 @@ export async function handle(msg: ContentRequest): Promise<unknown> {
 
 if (!window.__geeContent) {
   window.__geeContent = true;
+  catchGeeCrashes();
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((msg: ContentRequest, _sender, send) => {
       if (!msg || typeof msg.type !== "string" || !msg.type.startsWith("gee:")) return false;

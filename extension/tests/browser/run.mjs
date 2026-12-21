@@ -189,7 +189,7 @@ ptest("an account without a Gee package or free answers sees the gate and can't 
   const env = await launch();
   const { panel } = await open(env, F("opportunity.html"));
   await signIn(panel, NOPASS.email);
-  await panel.getByText("You've used your free Gee answers").first().waitFor();
+  await panel.getByText("You've used your free Gee uses").first().waitFor();
   await panel.getByRole("button", { name: "See VenturePrep packages" }).first().waitFor();
   await shot(panel, "4-no-package-gate");
   const check = panel.getByRole("button", { name: /Check this opportunity/ });

@@ -5,6 +5,12 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+-- Looks a row up as the database owner: the tables behind the Market are closed to
+-- signed-in users (20261231500000_data_access.sql), and tests still need ids.
+CREATE FUNCTION pg_temp.lookup(_t text, _col text, _where text, _val text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $lk$
+DECLARE r text; BEGIN EXECUTE format('SELECT %I::text FROM public.%I WHERE %I = $1 LIMIT 1', _col, _t, _where) INTO r USING _val; RETURN r; END $lk$;
+GRANT EXECUTE ON FUNCTION pg_temp.lookup(text, text, text, text) TO anon, authenticated;
+
 
 SELECT pg_temp.check((SELECT bool_and(NOT public) FROM public.billing_products WHERE id LIKE 'data_%'), 'data plans start not for sale');
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000011d9', 'dp-admin@test.local');
@@ -40,9 +46,9 @@ SELECT pg_temp.check((SELECT max(ends_at) > now() + interval '729 days' FROM pub
 INSERT INTO public.companies (slug, name, hq_country, sectors) VALUES ('dp-co', 'Plan Test Co', 'KE', '{Fintech}');
 INSERT INTO public.investors (slug, name) VALUES ('dp-inv', 'Plan Test Ventures');
 INSERT INTO public.deals (company_id, stage, amount_usd, date_announced, status, source_url)
-  SELECT (SELECT id FROM public.companies WHERE slug = 'dp-co'), 'Seed', 1000000, ('2025-0' || g || '-01')::date, 'published', 'https://dp.test/' || g FROM generate_series(1, 3) g;
+  SELECT pg_temp.lookup('companies', 'id', 'slug', 'dp-co')::uuid, 'Seed', 1000000, ('2025-0' || g || '-01')::date, 'published', 'https://dp.test/' || g FROM generate_series(1, 3) g;
 INSERT INTO public.deal_investors (deal_id, investor_id, role)
-  SELECT d.id, (SELECT id FROM public.investors WHERE slug = 'dp-inv'), 'lead' FROM public.deals d WHERE d.source_url LIKE 'https://dp.test/%';
+  SELECT d.id, pg_temp.lookup('investors', 'id', 'slug', 'dp-inv')::uuid, 'lead' FROM public.deals d WHERE d.source_url LIKE 'https://dp.test/%';
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000011d1","role":"authenticated"}', true);
@@ -50,7 +56,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000011d1
 SELECT pg_temp.check((public.data_plan()->>'seats')::int = 5 AND (public.data_plan()->>'export_limit')::int = 5000, 'the owner sees the team plan');
 SELECT public.data_seat_set('DP-Seat@test.local', true);
 SELECT pg_temp.check((SELECT (x->>'count')::int = 3 AND x->'rows'->0->>'leads' = 'Plan Test Ventures' AND x->'rows'->0->>'sources' LIKE 'https://dp.test/%'
-  FROM public.data_export_deals(_investor => (SELECT id FROM public.investors WHERE slug = 'dp-inv'), _lead_only => true) x), 'export with leads and sources');
+  FROM public.data_export_deals(_investor => pg_temp.lookup('investors', 'id', 'slug', 'dp-inv')::uuid, _lead_only => true) x), 'export with leads and sources');
 SELECT pg_temp.check((public.billing_invoice('00000000-0000-0000-0000-0000000011e1')->>'item') = 'Market Team (year)', 'the payer reads their invoice');
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000011d2","role":"authenticated"}', true);

@@ -11,15 +11,27 @@ const RULES: RegExp[] = [
   /^https:\/\/(www\.)?ventureprep\.app$/,
   /^https:\/\/venture-?prep[a-z0-9-]*\.lovable\.app$/,
   /^https:\/\/[a-z0-9-]+\.lovableproject\.com$/,
-  /^https:\/\/venture-?pad[a-z0-9-]*\.vercel\.app$|^https:\/\/venture-?prep[a-z0-9-]*\.vercel\.app$/,
+  // Vercel: the production names, and previews in our own team only (…-skihuha-2554s-projects.vercel.app);
+  // anyone can name a Vercel project "venturepad-…", so a bare prefix isn't enough (review 2026-12, B6).
+  /^https:\/\/venture-?(pad|prep)(-start)?\.vercel\.app$/,
+  /^https:\/\/venture-?(pad|prep)[a-z0-9-]*-skihuha-2554s-projects\.vercel\.app$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
-  /^chrome-extension:\/\/[a-p]{32}$/,
 ];
+
+// Gee's Chrome extension. Until it has a Web Store id every extension origin passes (each call
+// still needs the founder's token); set EXTENSION_IDS (comma-separated ids) to allow only those.
+const EXTENSION = /^chrome-extension:\/\/([a-p]{32})$/;
+function extensionAllowed(origin: string): boolean {
+  const m = origin.match(EXTENSION);
+  if (!m) return false;
+  const ids = (Deno.env.get("EXTENSION_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return !ids.length || ids.includes(m[1]);
+}
 
 export function originAllowed(origin: string | null, extra = Deno.env.get("ALLOWED_ORIGINS") ?? ""): boolean {
   if (!origin) return false;
   if (extra.split(",").map((s) => s.trim()).filter(Boolean).includes(origin)) return true;
-  return RULES.some((r) => r.test(origin));
+  return RULES.some((r) => r.test(origin)) || extensionAllowed(origin);
 }
 
 /** Rewrites Access-Control-Allow-Origin on every response: the caller's origin when allowed, none otherwise. */

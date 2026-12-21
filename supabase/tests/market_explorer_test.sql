@@ -5,6 +5,12 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+-- Looks a row up as the database owner: the tables behind the Market are closed to
+-- signed-in users (20261231500000_data_access.sql), and tests still need ids.
+CREATE FUNCTION pg_temp.lookup(_t text, _col text, _where text, _val text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $lk$
+DECLARE r text; BEGIN EXECUTE format('SELECT %I::text FROM public.%I WHERE %I = $1 LIMIT 1', _col, _t, _where) INTO r USING _val; RETURN r; END $lk$;
+GRANT EXECUTE ON FUNCTION pg_temp.lookup(text, text, text, text) TO anon, authenticated;
+
 
 SELECT pg_temp.check(public.deal_scope_rule('Acquisition', NULL, 'KE') = 'exit' AND public.deal_scope_rule(NULL, 'IPO on the NSE', 'KE') = 'exit'
   AND public.deal_scope_rule('Seed', NULL, 'GB') = 'out_of_scope' AND public.deal_scope_rule('Seed', NULL, 'KE') IS NULL
@@ -47,8 +53,8 @@ SELECT pg_temp.check((SELECT scope = 'out_of_scope' AND status = 'rejected' AND 
 -- The model's answers: a sure "out of scope" is applied, an unsure one waits for a person.
 SELECT pg_temp.check(public.deal_scope_next(40) @> jsonb_build_array(jsonb_build_object('company', 'MX Refinery')), 'unchecked rounds go to the model, biggest first');
 SELECT public.deal_scope_apply(jsonb_build_array(
-  jsonb_build_object('id', (SELECT id FROM public.deals WHERE source_url = 'https://mx.test/mx-refinery1'), 'scope', 'out_of_scope', 'sure', false, 'reason', 'Refinery project finance'),
-  jsonb_build_object('id', (SELECT id FROM public.deals WHERE source_url = 'https://mx.test/mx-farm1'), 'scope', 'startup', 'sure', true, 'reason', 'Agritech Series A'),
+  jsonb_build_object('id', pg_temp.lookup('deals', 'id', 'source_url', 'https://mx.test/mx-refinery1')::uuid, 'scope', 'out_of_scope', 'sure', false, 'reason', 'Refinery project finance'),
+  jsonb_build_object('id', pg_temp.lookup('deals', 'id', 'source_url', 'https://mx.test/mx-farm1')::uuid, 'scope', 'startup', 'sure', true, 'reason', 'Agritech Series A'),
   jsonb_build_object('id', '00000000-0000-0000-0000-000000000000', 'scope', 'exit', 'sure', true)));
 SELECT pg_temp.check((SELECT status = 'published' AND scope_checked_at IS NOT NULL FROM public.deals WHERE source_url = 'https://mx.test/mx-refinery1')
   AND EXISTS (SELECT 1 FROM public.deal_review r JOIN public.deals d ON d.id = r.deal_id WHERE d.source_url = 'https://mx.test/mx-refinery1' AND r.field = 'scope' AND r.status = 'open'),
@@ -57,7 +63,7 @@ SELECT pg_temp.check((SELECT status = 'published' AND scope_checked_at IS NOT NU
 -- Duplicates: MX Pay's two seed rounds six weeks apart, 2.5% apart in amount.
 SELECT public.deal_duplicates_scan();
 SELECT pg_temp.check((SELECT count(*) = 1 FROM public.deal_review r JOIN public.deals d ON d.id = r.deal_id
-  WHERE r.field = 'duplicate' AND d.source_url = 'https://mx.test/mx-pay2' AND r.other_value = (SELECT id::text FROM public.deals WHERE source_url = 'https://mx.test/mx-pay1')),
+  WHERE r.field = 'duplicate' AND d.source_url = 'https://mx.test/mx-pay2' AND r.other_value = pg_temp.lookup('deals', 'id', 'source_url', 'https://mx.test/mx-pay1')),
   'the later copy is flagged against the first');
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.deal_review r JOIN public.deals d ON d.id = r.deal_id
   WHERE r.field = 'duplicate' AND d.source_url IN ('https://mx.test/mx-farm2', 'https://mx.test/mx-farm1')), 'different rounds of one company are not duplicates');
@@ -120,12 +126,12 @@ SELECT pg_temp.check((public.market_explore('{"q":"MX ","country":"EAST_AFRICA"}
 SELECT pg_temp.check((public.market_explore('{"q":"MX ","investor":"mx-lead","lead_only":true}'::jsonb)->>'total')::int = 2, 'rounds an investor led');
 SELECT pg_temp.check((public.market_explore('{"q":"MX ","stage":["Seed","Series A"],"min_usd":"5000000"}'::jsonb)->>'total')::int = 1, 'stages and amount range');
 SELECT pg_temp.check((public.market_explore('{"q":"MX ","from":"not a date","sector":"fintech"}'::jsonb)->>'total')::int = 2, 'bad filters are dropped, sector ignores case');
-SELECT pg_temp.check((public.market_round((SELECT id FROM public.deals WHERE source_url = 'https://mx.test/mx-pay1'))->'sources') @> '[{"url":"https://mx.test/mx-pay2"}]'::jsonb,
+SELECT pg_temp.check((public.market_round(pg_temp.lookup('deals', 'id', 'source_url', 'https://mx.test/mx-pay1')::uuid)->'sources') @> '[{"url":"https://mx.test/mx-pay2"}]'::jsonb,
   'a round lists every article behind it');
-SELECT pg_temp.check(jsonb_array_length(public.investor_shared_rounds((SELECT id FROM public.investors WHERE slug = 'mx-lead'), (SELECT id FROM public.investors WHERE slug = 'mx-angel'))) = 2,
+SELECT pg_temp.check(jsonb_array_length(public.investor_shared_rounds(pg_temp.lookup('investors', 'id', 'slug', 'mx-lead')::uuid, pg_temp.lookup('investors', 'id', 'slug', 'mx-angel')::uuid)) = 2,
   'the rounds two investors shared');
 DO $$ BEGIN
-  BEGIN PERFORM public.market_round((SELECT id FROM public.deals WHERE source_url = 'https://mx.test/mx-uk1')); RAISE EXCEPTION 'FAILED: an out-of-scope round is shown';
+  BEGIN PERFORM public.market_round(pg_temp.lookup('deals', 'id', 'source_url', 'https://mx.test/mx-uk1')::uuid); RAISE EXCEPTION 'FAILED: an out-of-scope round is shown';
   EXCEPTION WHEN no_data_found THEN RAISE NOTICE 'ok  out-of-scope rounds are not shown'; END;
 END $$;
 

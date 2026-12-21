@@ -12,6 +12,7 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { nairobiDay } from "../_shared/tz.ts";
 
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 setAiAgent("opportunities-verify");
 const INCONCLUSIVE = new Set([401, 403, 405, 429, 503]);
 
@@ -19,9 +20,8 @@ async function checkLink(url: string): Promise<{ status: number | null; ok: bool
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 10_000);
   try {
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       method: "GET",
-      redirect: "follow",
       signal: ctrl.signal,
       headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" },
     });
@@ -41,7 +41,7 @@ async function fetchPageText(url: string): Promise<{ status: number | null; text
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12_000);
   try {
-    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
+    const res = await safeFetch(url, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
     if (res.status >= 400) { await res.body?.cancel(); return { status: res.status, text: "" }; }
     const text = (await res.text()).slice(0, 1_500_000).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
     return { status: res.status, text };

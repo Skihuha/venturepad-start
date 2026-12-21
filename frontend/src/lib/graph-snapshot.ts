@@ -16,9 +16,11 @@ export interface GraphSnapshot {
   e: number[];       // flat pairs a0,b0,a1,b1…
   ek: number[];      // 0 spoke from VenturePrep · 1 invested · 2 affiliation
   stats: { investors: number; companies: number; links: number; rings: number; core_rings: number };
+  /** false: names and slugs are blank and are looked up a few at a time (fillNames, searchGraph). */
+  named?: boolean;
 }
 
-const CACHE_KEY = "vp-graph-snapshot-v1";
+const CACHE_KEY = "vp-graph-snapshot-v2";
 
 function readCache(): GraphSnapshot | null {
   try {
@@ -68,3 +70,38 @@ export const nodeHref = (snap: GraphSnapshot, i: number): string | null => {
     ? companyHref(snap.sl[i])
     : investorHref(snap.sl[i]);
 };
+
+// ── Names on demand ──────────────────────────────────────────────────────────
+// Without a data plan the snapshot has no names (review 2026-12, D1): the canvas
+// asks for the ones it shows, at most 60 at a time, from a daily allowance.
+const asked = new Set<string>();
+
+/** Fills in names and slugs of these nodes (in place). True when any arrived. */
+export async function fillNames(snap: GraphSnapshot, idxs: number[]): Promise<boolean> {
+  const want = idxs.filter((i) => i > 0 && i < snap.n && !snap.nm[i] && !asked.has(snap.id[i])).slice(0, 60);
+  if (!want.length) return false;
+  want.forEach((i) => asked.add(snap.id[i]));
+  const { data, error } = await supabase.rpc("graph_node_names" as never, { _ids: want.map((i) => snap.id[i]) } as never);
+  if (error || !data) { want.forEach((i) => asked.delete(snap.id[i])); return false; }
+  const names = data as Record<string, [string, string]>;
+  let any = false;
+  for (const i of want) {
+    const hit = names[snap.id[i]];
+    if (hit) { snap.nm[i] = hit[0] ?? ""; snap.sl[i] = hit[1] ?? ""; any = true; }
+  }
+  return any;
+}
+
+/** Nodes whose name contains q, found on the server (names filled in). */
+export async function searchGraph(snap: GraphSnapshot, byId: Map<string, number>, q: string): Promise<number[]> {
+  const { data, error } = await supabase.rpc("graph_name_search" as never, { _q: q } as never);
+  if (error || !Array.isArray(data)) return [];
+  const out: number[] = [];
+  for (const r of data as { id: string; name: string; slug: string }[]) {
+    const i = byId.get(r.id);
+    if (i == null) continue;
+    snap.nm[i] = r.name; snap.sl[i] = r.slug;
+    out.push(i);
+  }
+  return out;
+}

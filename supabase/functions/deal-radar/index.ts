@@ -56,6 +56,7 @@ import {
 import { withErrorCode } from "../_shared/respond.ts";
 import { serveWithCors } from "../_shared/cors.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 setAiAgent("deal-radar");
 const UA = "VenturePrepDealRadar/1.0 (+https://ventureprepservices.com; startup-funding research)";
 const CHAIN = () => chainFromEnv("DEAL_RADAR_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
@@ -95,7 +96,7 @@ async function fetchOnce(url: string, accept: string, wait: number): Promise<{ t
   const ms = Math.min(wait, deadline - Date.now());
   if (ms < 3_000) return { text: null, why: OUT_OF_TIME };
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: accept }, redirect: "follow", signal: AbortSignal.timeout(ms) });
+    const res = await safeFetch(url, { headers: { "User-Agent": UA, Accept: accept }, signal: AbortSignal.timeout(ms) });
     if (!res.ok) { await res.body?.cancel(); return { text: null, why: `HTTP ${res.status}` }; }
     return { text: (await res.text()).slice(0, 1_500_000), why: "" };
   } catch (e) {
@@ -444,7 +445,7 @@ async function wpPage(url: string): Promise<{ posts: ReturnType<typeof parseWpPo
   const ms = Math.min(30_000, deadline - Date.now());
   if (ms < 3_000) return { posts: null, total: null, why: OUT_OF_TIME };
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
+    const res = await safeFetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(ms) });
     const body = (await res.text()).slice(0, 3_000_000);
     // Past the last page WordPress answers 400 rest_post_invalid_page_number: the year is done.
     if (res.status === 400 && /invalid_page_number/.test(body)) return { posts: [], total: 0, why: "" };
@@ -500,7 +501,7 @@ async function listStep(site: HistorySite): Promise<{ cursor: Cursor | null; fou
 }
 
 /** How many articles the history run may read now: it uses the day's spare AI calls only
- *  (HISTORY_AI_DAILY, default 1800 of the app's 3000), so founders' tools always have room. */
+ *  (HISTORY_AI_DAILY, default 1800, inside the background budget of 2000), so founders' tools always have room. */
 async function historyAllowance(admin: SupabaseClient, limit: number): Promise<number> {
   const ceiling = Number(Deno.env.get("HISTORY_AI_DAILY") ?? "1800") || 1800;
   const { count, error } = await admin.from("ai_calls").select("id", { count: "exact", head: true })

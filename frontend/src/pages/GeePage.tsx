@@ -36,7 +36,7 @@ export default function GeePage() {
         <Badge variant="outline">Gee by VenturePrep</Badge>
         <h1 className="text-3xl md:text-4xl font-bold">Fill funding applications from your own files</h1>
         <p className="text-muted-foreground max-w-2xl">Gee drafts answers to grant, accelerator and investor forms from the documents in your Founder Vault, within each question's word limit. You stay in charge of every word.</p>
-        <p className="text-sm">Every signed-in founder gets free answers to try it. Saved answers you reuse never count.</p>
+        <p className="text-sm">Every signed-in founder gets free uses to try it; one application counts as one use. Saved answers you reuse never count.</p>
         <div className="flex flex-wrap gap-2 pt-1">
           {GEE_STORE_URL ? (
             <Button asChild className="h-11 gap-1" data-testid="gee-install">

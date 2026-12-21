@@ -4,7 +4,7 @@
 // allowed, and makes the API calls for that in-box helper (the content script on
 // the page never sees a token: it asks here, and this worker uses the founder's
 // sign-in from extension storage).
-import { api, ApiError, trackEvent } from "../lib/api";
+import { api, ApiError, reportError, trackEvent } from "../lib/api";
 import { reportCrashes } from "../lib/telemetry";
 import { SITE_URL } from "../lib/config";
 
@@ -219,6 +219,9 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       else if (msg.name === "gee_inserted_inline") await firstTime("insert", "gee_first_insert", msg.props);
       else if (msg.name === "gee_application_filled") { trackEvent(msg.name, msg.props); await firstTime("filled", "gee_application_filled", { ...msg.props, first: true }); }
       else await sometimes(msg.name, msg.props);
+      return { kind: "ok" };
+    case "gee:inline:crash":
+      reportError("content", msg.code, String(msg.message ?? "").slice(0, 200));
       return { kind: "ok" };
     case "gee:inline:settings":
       return { kind: "data", data: await assistSettings() };

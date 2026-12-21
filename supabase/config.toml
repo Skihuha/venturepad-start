@@ -118,3 +118,6 @@ verify_jwt = false
 
 [functions.data-api]
 verify_jwt = false
+
+[functions.market-read]
+verify_jwt = false

@@ -209,12 +209,32 @@ async def lifespan(app: FastAPI):
         pass
     print("VenturePrep shutting down.")
 
+# ── Legacy gate ──────────────────────────────────────────────────────────────
+# No live screen uses this API since December 2026 (the web app runs on
+# Supabase). It still holds every key, so it is closed by default: only /health
+# answers, and the API docs are off. LEGACY_API_ENABLED=1 opens it again
+# (tests set it; a parked screen brought back would need it).
+import os as _os
+LEGACY_API_ENABLED = _os.environ.get("LEGACY_API_ENABLED", "") == "1"
+
 app = FastAPI(
     title="VenturePrep API",
     version="1.5",
     description="Backend API for the VenturePrep Platform",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs" if LEGACY_API_ENABLED else None,
+    redoc_url="/redoc" if LEGACY_API_ENABLED else None,
+    openapi_url="/openapi.json" if LEGACY_API_ENABLED else None,
 )
+
+
+@app.middleware("http")
+async def _legacy_gate(request, call_next):
+    if not LEGACY_API_ENABLED and request.url.path not in ("/health", "/"):
+        from fastapi.responses import JSONResponse as _J
+        return _J(status_code=410, content={"detail": "This API has moved."})
+    return await call_next(request)
+
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 

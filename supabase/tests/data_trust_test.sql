@@ -5,6 +5,12 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+-- Looks a row up as the database owner: the tables behind the Market are closed to
+-- signed-in users (20261231500000_data_access.sql), and tests still need ids.
+CREATE FUNCTION pg_temp.lookup(_t text, _col text, _where text, _val text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $lk$
+DECLARE r text; BEGIN EXECUTE format('SELECT %I::text FROM public.%I WHERE %I = $1 LIMIT 1', _col, _t, _where) INTO r USING _val; RETURN r; END $lk$;
+GRANT EXECUTE ON FUNCTION pg_temp.lookup(text, text, text, text) TO anon, authenticated;
+
 
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000010c1', 'tr-founder@test.local'),
   ('00000000-0000-0000-0000-0000000010c2', 'tr-admin@test.local'), ('00000000-0000-0000-0000-0000000010c3', 'tr-fund@test.local');
@@ -13,12 +19,12 @@ INSERT INTO public.user_roles (user_id, role) VALUES ('00000000-0000-0000-0000-0
 INSERT INTO public.investors (slug, name, claimed_by) VALUES ('tr-fund', 'Trust Test Fund', '00000000-0000-0000-0000-0000000010c3'), ('tr-other', 'Trust Other Fund', NULL);
 INSERT INTO public.companies (slug, name) VALUES ('tr-co', 'Trust Co');
 INSERT INTO public.deals (company_id, stage, date_announced, status, source_url)
-  VALUES ((SELECT id FROM public.companies WHERE slug = 'tr-co'), 'Seed', '2024-02-01', 'published', 'https://t.test/1');
+  VALUES (pg_temp.lookup('companies', 'id', 'slug', 'tr-co')::uuid, 'Seed', '2024-02-01', 'published', 'https://t.test/1');
 INSERT INTO public.deal_investors (deal_id, investor_id, role)
 SELECT d.id, i.id, 'participant' FROM public.deals d, public.investors i WHERE d.source_url = 'https://t.test/1' AND i.slug IN ('tr-fund', 'tr-other');
-SELECT set_config('test.deal', (SELECT id::text FROM public.deals WHERE source_url = 'https://t.test/1'), true);
-SELECT set_config('test.fund', (SELECT id::text FROM public.investors WHERE slug = 'tr-fund'), true);
-SELECT set_config('test.other', (SELECT id::text FROM public.investors WHERE slug = 'tr-other'), true);
+SELECT set_config('test.deal', pg_temp.lookup('deals', 'id', 'source_url', 'https://t.test/1'), true);
+SELECT set_config('test.fund', pg_temp.lookup('investors', 'id', 'slug', 'tr-fund'), true);
+SELECT set_config('test.other', pg_temp.lookup('investors', 'id', 'slug', 'tr-other'), true);
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000010c1","role":"authenticated"}', true);
@@ -49,7 +55,7 @@ SELECT public.admin_resolve_error(current_setting('test.report')::uuid, 'fixed',
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000010c1","role":"authenticated"}', true);
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000010c1', true);
-SELECT pg_temp.check(public.data_corrections_for('company', (SELECT id::text FROM public.companies WHERE slug = 'tr-co'))->0->>'note' LIKE 'Amount corrected%',
+SELECT pg_temp.check(public.data_corrections_for('company', pg_temp.lookup('companies', 'id', 'slug', 'tr-co'))->0->>'note' LIKE 'Amount corrected%',
   'a fixed report is logged on the company''s page');
 
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000010c3","role":"authenticated"}', true);

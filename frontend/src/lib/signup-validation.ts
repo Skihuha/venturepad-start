@@ -74,7 +74,7 @@ export function founderDetailsMissing(d: Pick<SignupData,
 export function credentialsMissing(d: Pick<SignupData, "email" | "password">): string[] {
   const m: string[] = [];
   if (blank(d.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) m.push("Email address");
-  if ((d.password || "").length < 8) m.push("Password (8+ characters)");
+  if ((d.password || "").length < 10) m.push("Password (10+ characters)");
   return m;
 }
 

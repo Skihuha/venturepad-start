@@ -4,6 +4,12 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+-- Looks a row up as the database owner: the tables behind the Market are closed to
+-- signed-in users (20261231500000_data_access.sql), and tests still need ids.
+CREATE FUNCTION pg_temp.lookup(_t text, _col text, _where text, _val text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $lk$
+DECLARE r text; BEGIN EXECUTE format('SELECT %I::text FROM public.%I WHERE %I = $1 LIMIT 1', _col, _t, _where) INTO r USING _val; RETURN r; END $lk$;
+GRANT EXECUTE ON FUNCTION pg_temp.lookup(text, text, text, text) TO anon, authenticated;
+
 CREATE FUNCTION pg_temp.as_user(_u text) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims', json_build_object('sub', _u, 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', _u, true) $$;
 
@@ -25,13 +31,13 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('00000000-0000-0000-0000-0000000024e1');
 SELECT pg_temp.check(public.company_mark_set('im-co', 'saved', ' first look ') = 'saved', 'save a company');
 SELECT pg_temp.check(public.company_mark_set('im-co', 'pipeline') = 'pipeline', 'move it to the pipeline');
-SELECT pg_temp.check((SELECT mark || '|' || note FROM public.investor_company_marks WHERE company_id = (SELECT id FROM public.companies WHERE slug = 'im-co')) = 'pipeline|first look', 'the note is kept');
+SELECT pg_temp.check((SELECT mark || '|' || note FROM public.investor_company_marks WHERE company_id = pg_temp.lookup('companies', 'id', 'slug', 'im-co')::uuid) = 'pipeline|first look', 'the note is kept');
 SELECT public.company_mark_set('im-quiet', 'not_fit');
 SELECT pg_temp.check((SELECT string_agg(x->>'slug' || ':' || (x->>'mark'), ',' ORDER BY x->>'slug') FROM jsonb_array_elements(public.my_company_marks()) x) = 'im-co:pipeline,im-quiet:not_fit', 'my marks');
 SELECT pg_temp.check(public.my_company_marks()->0->'last_round'->>'stage' = 'Seed', 'marks carry the latest round');
 DO $$ BEGIN PERFORM public.company_mark_set('im-co', 'love'); RAISE EXCEPTION 'FAILED: odd mark';
 EXCEPTION WHEN invalid_parameter_value THEN RAISE NOTICE 'ok  marks are one of three'; END $$;
-DO $$ BEGIN INSERT INTO public.investor_company_marks (user_id, company_id, mark) VALUES (auth.uid(), (SELECT id FROM public.companies WHERE slug = 'im-co'), 'saved'); RAISE EXCEPTION 'FAILED: direct write';
+DO $$ BEGIN INSERT INTO public.investor_company_marks (user_id, company_id, mark) VALUES (auth.uid(), pg_temp.lookup('companies', 'id', 'slug', 'im-co')::uuid, 'saved'); RAISE EXCEPTION 'FAILED: direct write';
 EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  marks are written through the function'; END $$;
 
 SELECT pg_temp.as_user('00000000-0000-0000-0000-0000000024e2');

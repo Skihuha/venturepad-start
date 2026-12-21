@@ -7,6 +7,18 @@ Deno.test("our sites, local dev and extensions are allowed; other sites aren't",
   assert(originAllowed("https://staging.example", "https://staging.example"));
 });
 
+Deno.test("Vercel: our team's previews only; extensions pinned by EXTENSION_IDS when set", () => {
+  assert(originAllowed("https://venturepad-start-git-claude-great-de85fa-skihuha-2554s-projects.vercel.app", ""));
+  assert(originAllowed("https://venturepad-start.vercel.app", ""));
+  assert(!originAllowed("https://venturepad-evil.vercel.app", ""));
+  assert(!originAllowed("https://venture-prep-x-other-team.vercel.app", ""));
+  Deno.env.set("EXTENSION_IDS", "algiceeelbknbelopohdhihoeaijhnda");
+  try {
+    assert(originAllowed("chrome-extension://algiceeelbknbelopohdhihoeaijhnda", ""));
+    assert(!originAllowed("chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ""));
+  } finally { Deno.env.delete("EXTENSION_IDS"); }
+});
+
 Deno.test("withCors echoes allowed origins and drops the header for others", async () => {
   const h = withCors(() => new Response("{}", { headers: { "Access-Control-Allow-Origin": "*" } }));
   const ok = await h(new Request("https://x/f", { headers: { origin: "https://ventureprepservices.com" } }));

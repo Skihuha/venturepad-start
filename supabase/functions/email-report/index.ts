@@ -4,6 +4,7 @@
 // used to send spam). Body: { kind: dna|sim|deck|agent|deal, id?, to? }
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { sendLogged } from "../_shared/mailer.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
 import { buildReport, REPORT_KINDS, REPORT_NAME, type ReportKind } from "../_shared/report-emails.ts";
 import { createLink } from "../_shared/report-links.ts";
 import { siteUrl } from "../_shared/email.ts";
@@ -20,6 +21,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 export const SHARES_PER_DAY = 3;
+export const EMAILS_PER_HOUR = 10;
+export const EMAILS_PER_DAY = 30;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,6 +43,10 @@ Deno.serve(async (req) => {
   const id = typeof b.id === "string" && UUID_RE.test(b.id) ? b.id : null;
   const to = typeof b.to === "string" ? b.to.trim().toLowerCase() : "";
   const sharing = !!to && to !== user.email.toLowerCase();
+  // Every send, to oneself too, counts against 10 an hour and 30 a day (review 2026-12, B5).
+  if (!(await allow(admin, { key: `email_report:${user.id}`, limit: EMAILS_PER_HOUR, windowS: 3600 }, daily("email_report", user.id, EMAILS_PER_DAY)))) {
+    return json({ error: "You've sent a lot of reports today. Try again later.", code: "rate_limited" }, 429);
+  }
 
   if (sharing) {
     if (!EMAIL_RE.test(to) || to.length > 254) return json({ error: "Enter a valid email address", code: "bad_email" }, 400);

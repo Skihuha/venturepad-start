@@ -32,7 +32,7 @@ export const CHECKLIST: ChecklistItem[] = [
     why: "The first thing every investor opens. PDF gives page-by-page analytics." },
   { key: "one_pager", label: "One-pager / executive summary", folder: "Pitch", stages: ALL,
     why: "Gets forwarded inside the fund; partners often read only this." },
-  { key: "pitch_video", label: "Pitch or demo video (≤ 100 MB, or a Loom/YouTube link)", folder: "Pitch", stages: ALL,
+  { key: "pitch_video", label: "Pitch or demo video (≤ 50 MB, or a Loom/YouTube link)", folder: "Pitch", stages: ALL,
     why: "Lets investors meet the founder before a call." },
   { key: "incorporation", label: "Certificate of incorporation (CAC, BRS, CIPC, ORC…)", folder: "Company & Legal", stages: ALL, critical: true,
     why: "Proves the company exists and who owns it." },

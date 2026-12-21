@@ -5,6 +5,7 @@
 import { aiChain } from "./ai.ts";
 import { fence, injectionSignals, UNTRUSTED_GUARD } from "./untrusted.ts";
 import { parseJson } from "./deal-core.ts";
+import { safeFetch } from "./safe-fetch.ts";
 import {
   applyLinks, htmlText, pageLinks, parseTicket, type Person, type SiteFacts, siteEmails, stagesIn, teamPages, verifyPeople, verifyQuotes,
 } from "./investor-match.ts";
@@ -14,7 +15,7 @@ const UA = "Mozilla/5.0 (compatible; VenturePrepBot/1.0; +https://ventureprep.ap
 export async function fetchPage(u: string, ms = 7000): Promise<{ html: string; url: string } | null> {
   try {
     const target = /^https?:\/\//i.test(u) ? u : `https://${u}`;
-    const res = await fetch(target, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
+    const res = await safeFetch(target, { headers: { "User-Agent": UA, Accept: "text/html" }, signal: AbortSignal.timeout(ms) });
     if (!res.ok || !/html/i.test(res.headers.get("content-type") ?? "html")) return null;
     const html = (await res.text()).slice(0, 600_000);
     return { html, url: res.url || target };

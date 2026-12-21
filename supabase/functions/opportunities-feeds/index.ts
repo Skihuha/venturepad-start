@@ -23,6 +23,7 @@ import { duplicateCalls, fetchTable, fundingTitle, type ListedCall, SME_FUNDING_
 import { nairobiDay } from "../_shared/tz.ts";
 
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 setAiAgent("opportunities-feeds");
 // WordPress feeds show 10 posts per page, so read a few pages of each, plus the
 // sites' entrepreneurship categories (most relevant, so read deeper).
@@ -131,7 +132,7 @@ async function fetchArticle(url: string): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12_000);
   try {
-    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0)" } });
+    const res = await safeFetch(url, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0)" } });
     if (!res.ok) { await res.body?.cancel(); return ""; }
     const html = await res.text();
     const start = html.search(/<(article|div[^>]+class=["'][^"']*(entry-content|post-content|td-post-content)[^"']*["'])/i);
@@ -146,7 +147,7 @@ async function checkLink(url: string): Promise<boolean | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 10_000);
   try {
-    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
+    const res = await safeFetch(url, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
     await res.body?.cancel();
     if (res.status < 400) return true;
     if ([401, 403, 405, 429, 503].includes(res.status)) return null;
@@ -199,7 +200,7 @@ async function resolveShortLink(url: string): Promise<string> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 10_000);
-    const res = await fetch(url, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
+    const res = await safeFetch(url, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepLinkCheck/1.0)" } });
     clearTimeout(t);
     if (!/lnkd\.in|linkedin\.com/i.test(new URL(res.url).hostname)) { await res.body?.cancel(); return res.url; }
     // "You're leaving LinkedIn" page: the destination is the one external link on it.
@@ -425,7 +426,7 @@ Deno.serve(async (req) => {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 15_000);
-      const res = await fetch(f, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0)", Accept: "application/rss+xml, application/xml, text/xml" } });
+      const res = await safeFetch(f, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepFeeds/1.0)", Accept: "application/rss+xml, application/xml, text/xml" } });
       clearTimeout(t);
       if (!res.ok) { summary.feeds[f] = `HTTP ${res.status}`; await res.body?.cancel(); return; }
       const got = parseFeed(await res.text(), f);

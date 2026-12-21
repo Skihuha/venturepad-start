@@ -12,7 +12,7 @@ const REASONS = [
   ["not_useful", "The answers weren't useful"],
   ["wrong_facts", "It got facts about my company wrong"],
   ["no_forms", "It didn't work on the forms I use"],
-  ["cost", "I ran out of free answers"],
+  ["cost", "I ran out of free uses"],
   ["privacy", "I was worried about privacy"],
   ["done", "I finished my applications"],
   ["other", "Something else"],

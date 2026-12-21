@@ -8,7 +8,7 @@
 
 import { aiBudgetOk } from "./rate-limit.ts";
 import { logError } from "./error-log.ts";
-import { recordCall, usageFrom, type CallUsage } from "./ai-usage.ts";
+import { currentAgent, recordCall, usageFrom, type CallUsage } from "./ai-usage.ts";
 
 export type AiProvider = "groq" | "lovable";
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
@@ -56,7 +56,7 @@ export async function aiChat(
 ): Promise<{ text?: string; response?: Response; provider: AiProvider; model: string }> {
   const picked = pickProvider(opts.provider);
   if (!picked) throw new AiError("No AI key configured (set GROQ_API_KEY)", 503);
-  if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
+  if (!(await aiBudgetOk(opts.agent ?? currentAgent()))) throw new AiError("The app's AI allowance for today is used up", 429);
   const { provider, key } = picked;
   const model = opts.model || Deno.env.get("AI_MODEL") || DEFAULT_MODEL[provider];
 
@@ -181,7 +181,7 @@ export interface ChainOpts { maxTokens?: number; temperature?: number; json?: bo
 
 export async function aiChain(chain: string[], messages: ChatMessage[],
   opts: ChainOpts = {}): Promise<ChainResult> {
-  if (!(await aiBudgetOk())) throw new AiError("The app's AI allowance for today is used up", 429);
+  if (!(await aiBudgetOk(opts.agent ?? currentAgent()))) throw new AiError("The app's AI allowance for today is used up", 429);
   return runChain(chain, messages, opts);
 }
 
@@ -237,10 +237,19 @@ export function chainFromEnv(name: string, fallback: string[]): string[] {
  * Entries whose provider has no key are skipped by runChain, so this costs nothing unset.
  */
 export const DEFAULT_BACKUP = "anthropic:claude-haiku-5-5";
-export function withBackup(chain: string[], env: { backup?: string | null; anthropicKey?: string | null } = {
+/** On Groq each model has its own limits, so a smaller model behind every chain keeps agents
+ *  answering when the main one is busy or withdrawn (review 2026-12, B4). AI_SAME_PROVIDER_BACKUP
+ *  changes it; "none" turns it off. */
+export const DEFAULT_GROQ_BACKUP = "groq:openai/gpt-oss-20b";
+export function withBackup(chain: string[], env: { backup?: string | null; anthropicKey?: string | null; groqKey?: string | null; sameProvider?: string | null } = {
   backup: Deno.env.get("AI_BACKUP_CHAIN"), anthropicKey: Deno.env.get("ANTHROPIC_API_KEY"),
+  groqKey: Deno.env.get("GROQ_API_KEY"), sameProvider: Deno.env.get("AI_SAME_PROVIDER_BACKUP"),
 }): string[] {
   const backup = (env.backup ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const extra = backup.length ? backup : env.anthropicKey ? [DEFAULT_BACKUP] : [];
-  return [...chain, ...extra.filter((e) => !chain.includes(e))];
+  const same = env.sameProvider === "none" ? null : (env.sameProvider || (env.groqKey ? DEFAULT_GROQ_BACKUP : null));
+  if (same && chain.some((c) => c.startsWith("groq:"))) extra.unshift(same);
+  const out = [...chain];
+  for (const e of extra) if (!out.includes(e)) out.push(e);
+  return out;
 }
