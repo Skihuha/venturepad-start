@@ -57,6 +57,7 @@ const SIGNED_URL_TTL_S = 300;
 const PAGE_URL_TTL_S = 600;
 const VIDEO_URL_TTL_S = 3600; // seeking re-requests the URL, so it has to outlive the viewing
 const MAX_FAILED_PASSWORDS = 8; // per link + IP, per 15 minutes
+const MAX_FAILED_PASSWORDS_PER_LINK = 50; // per link regardless of IP — the client IP (x-forwarded-for) is forgeable, so a per-link ceiling backs up the per-IP one (review 2026-12, S-5)
 const MAX_PAGES_PER_CALL = 12;
 const NDA_TEXT =
   "All materials in this data room are confidential and proprietary. I agree not to disclose, copy, or use " +
@@ -184,7 +185,22 @@ async function viewer(admin: SupabaseClient, body: Body): Promise<{ share: Share
 }
 
 /** The documents this link exposes: one deck, a room's items, or (old links) the filtered vault. */
+/** A storage object may only be signed when it lives under the share owner's own folder.
+ *  (A row's user_id is the owner, but storage_path is user-writable, so an attacker could
+ *  point their own vault_files row at another founder's object — review 2026-12, §2.
+ *  The vault_files_path_guard trigger makes this impossible going forward; this is the
+ *  belt-and-braces check at the one place that signs with the service role.) */
+function ownsPath(f: { storage_path?: string | null; kind?: string }, uid: string): boolean {
+  const p = f.storage_path ?? "";
+  if (!p || f.kind === "link") return true; // links carry no storage object
+  return p.split("/")[0] === uid;
+}
+
 async function visibleFiles(admin: SupabaseClient, share: Share): Promise<VaultFile[]> {
+  return (await visibleFilesRaw(admin, share)).filter((f) => ownsPath(f, share.user_id));
+}
+
+async function visibleFilesRaw(admin: SupabaseClient, share: Share): Promise<VaultFile[]> {
   if (share.file_id) {
     const { data, error } = await admin.from("vault_files").select(FILE_COLS).eq("id", share.file_id).eq("user_id", share.user_id);
     if (error) throw error;
@@ -262,7 +278,7 @@ async function welcomeVideo(admin: SupabaseClient, share: Share, room: RoomInfo 
   if (room.video_file_id) {
     const { data: f } = await admin.from("vault_files").select("storage_path,file_type,kind").eq("id", room.video_file_id)
       .eq("user_id", share.user_id).maybeSingle();
-    if (f && f.kind === "video") {
+    if (f && f.kind === "video" && ownsPath(f as { storage_path?: string | null; kind?: string }, share.user_id)) {
       const { data: s } = await admin.storage.from("vault").createSignedUrl(f.storage_path as string, VIDEO_URL_TTL_S);
       if (s?.signedUrl) return { embed_url: null, url: s.signedUrl, type: f.file_type as string };
     }
@@ -588,9 +604,15 @@ async function access(admin: SupabaseClient, req: Request, body: Body, isBot: bo
 
   if (share.password_hash && !remembered) {
     const since = new Date(Date.now() - 15 * 60_000).toISOString();
-    const { count } = await admin.from("dataroom_access_attempts").select("id", { count: "exact", head: true })
-      .eq("share_id", share.id).eq("ip_hash", ipHash).gte("created_at", since);
-    if ((count ?? 0) >= MAX_FAILED_PASSWORDS) return err("Too many wrong passwords. Try again in 15 minutes.", "rate_limited", 429);
+    const [{ count }, { count: perLink }] = await Promise.all([
+      admin.from("dataroom_access_attempts").select("id", { count: "exact", head: true })
+        .eq("share_id", share.id).eq("ip_hash", ipHash).gte("created_at", since),
+      admin.from("dataroom_access_attempts").select("id", { count: "exact", head: true })
+        .eq("share_id", share.id).gte("created_at", since),
+    ]);
+    if ((count ?? 0) >= MAX_FAILED_PASSWORDS || (perLink ?? 0) >= MAX_FAILED_PASSWORDS_PER_LINK) {
+      return err("Too many wrong passwords. Try again in 15 minutes.", "rate_limited", 429);
+    }
     const password = typeof body.password === "string" ? body.password.slice(0, 128) : "";
     const { data: ok, error } = await admin.rpc("dataroom_check_password", { p_share_id: share.id, p_password: password });
     if (error) throw error;
