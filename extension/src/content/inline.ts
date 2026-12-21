@@ -15,7 +15,7 @@
 // VenturePrep go through the service worker; this script holds no tokens.
 import { describe, fieldElement, findFields, type FieldInfo, labelElementFor } from "./fields";
 import { chooseOptions, insertText, replaceBeforeCaret, textBeforeCaret } from "./insert";
-import { countLine, ghostText, looksLikeApplication, orderOptions, type Picks, shortcutMatches, slashAt, type Style } from "./assist-core";
+import { countLine, ghostText, isOpenShortcut, looksLikeApplication, orderOptions, type Picks, shortcutMatches, slashAt, type Style } from "./assist-core";
 import { SITE_URL } from "../lib/config";
 import { FEEDBACK_REASONS, type AssistSettings, type FeedbackReason, type InlineReply, type InlineRequest } from "../shared/messages";
 
@@ -1069,10 +1069,12 @@ function onBlur() {
 }
 
 function onKey(e: KeyboardEvent) {
+  // autofill (saved passwords, addresses) sends keydown events without a key: not ours
+  if (typeof e.key !== "string") return;
   if (onAssistKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (e.key === "Escape" && card) { closeCard(); hideGhost(); e.stopPropagation(); }
   // Alt+Shift+G: open Gee's card for this box from the keyboard
-  if (e.key.toLowerCase() === "g" && e.altKey && e.shiftKey && current) { e.preventDefault(); openCard(current); }
+  if (isOpenShortcut(e) && current) { e.preventDefault(); openCard(current); }
 }
 
 const onStorage = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {

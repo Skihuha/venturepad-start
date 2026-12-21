@@ -86,3 +86,9 @@ export function countLine(words: number, chars: number, limits: { words: number 
   if (limits.chars) return `${chars} of ${limits.chars} characters`;
   return `${words} word${words === 1 ? "" : "s"}`;
 }
+
+/** Alt+Shift+G. Chrome's password and address autofill sends keydown events with no
+ *  `key` at all, so a missing key is never Gee's shortcut (and never an error). */
+export function isOpenShortcut(e: { key?: string | null; altKey: boolean; shiftKey: boolean }): boolean {
+  return typeof e.key === "string" && e.key.toLowerCase() === "g" && e.altKey && e.shiftKey;
+}
