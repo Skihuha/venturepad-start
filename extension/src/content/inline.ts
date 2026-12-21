@@ -97,12 +97,15 @@ const CSS = `
 .count { position: fixed; z-index: 2147483646; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: #EEF5EE; color: #1B4D1E; pointer-events: none; }
 .count.over { background: #FDECEC; color: #9B1C1C; font-weight: 600; }
 .card { position: fixed; z-index: 2147483647; width: 340px; max-width: calc(100vw - 16px); background: #fff; color: #0F1419; border-radius: 12px;
-  box-shadow: 0 8px 28px rgba(15,20,25,.22); border: 1px solid #E3E8E3; font-size: 14px; line-height: 1.45; overflow: hidden; }
+  box-shadow: 0 8px 28px rgba(15,20,25,.22); border: 1px solid #E3E8E3; font-size: 14px; line-height: 1.45; overflow: hidden;
+  display: flex; flex-direction: column; }
+.card > .head, .card > .row { flex: none; }
+.card:focus { outline: none; }
 .head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid #EEF1EE; font-weight: 600; }
 .head svg { width: 22px; height: 22px; flex: none; }
 .head .x { margin-left: auto; width: 32px; height: 32px; border: 0; background: none; font-size: 20px; cursor: pointer; border-radius: 8px; color: #555; }
 .head .x:hover { background: #F2F4F2; }
-.body { padding: 10px 12px; max-height: 300px; overflow: auto; }
+.body { padding: 10px 12px; max-height: 420px; overflow: auto; flex: 1 1 auto; min-height: 0; }
 .draft { white-space: pre-wrap; background: #F7FAF7; border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
 .muted { color: #5B6470; font-size: 12px; margin: 4px 0; }
 .note { font-size: 12px; background: #FFF7E6; color: #6B4A00; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
@@ -236,15 +239,31 @@ function place() {
 }
 const schedule = () => { if (!raf) raf = requestAnimationFrame(place); };
 
-function placeCard(r: DOMRect) {
+/** Puts the card next to its box: below when it fits, else above; when neither side has
+ *  room, on the roomier side with its body scrolling. Never off the screen. */
+function placeCard(r?: DOMRect) {
   if (!card) return;
+  const rect = r ?? cardFor?.getBoundingClientRect();
+  if (!rect) return;
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
   const w = Math.min(340, vw - 16);
-  const h = card.offsetHeight || 220;
-  const below = r.bottom + 8 + h <= vh || r.top < h + 8;
-  card.style.top = `${Math.max(8, below ? r.bottom + 8 : r.top - h - 8)}px`;
-  card.style.left = `${Math.max(8, Math.min(vw - w - 8, r.right - w))}px`;
+  const gap = 8;
+  const roomBelow = vh - rect.bottom - gap * 2, roomAbove = rect.top - gap * 2;
+  card.style.maxHeight = "";
+  const h = card.scrollHeight || 220;
+  const side = h <= roomBelow ? "below" : h <= roomAbove ? "above" : roomBelow >= roomAbove ? "below" : "above";
+  const room = Math.max(160, side === "below" ? roomBelow : roomAbove);
+  if (h > room) card.style.maxHeight = `${room}px`;
+  const shown = Math.min(h, room);
+  const top = side === "below" ? rect.bottom + gap : rect.top - gap - shown;
+  card.style.top = `${Math.max(gap, Math.min(vh - shown - gap, top))}px`;
+  card.style.left = `${Math.max(gap, Math.min(vw - w - gap, rect.right - w))}px`;
+  card.dataset.side = side;
 }
+/** The box the card belongs to, and a watcher that re-places the card when its content changes size. */
+let cardFor: HTMLElement | null = null;
+const cardSize = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (card && !placing) { placing = true; requestAnimationFrame(() => { placing = false; placeCard(); }); } }) : null;
+let placing = false;
 
 // ── talking to Gee (through the service worker) ─────────────────────────────
 const STALE: InlineReply = { kind: "error", message: "Gee was updated. Reload this page to use the new Gee here." };
@@ -286,17 +305,35 @@ async function prefetch(f: FieldCtx) {
 
 // ── the card ────────────────────────────────────────────────────────────────
 function closeCard() {
-  card?.remove(); card = null; view = null;
+  if (card) cardSize?.unobserve(card);
+  card?.remove(); card = null; view = null; cardFor = null;
   if (listening) { stopListening(); void ask({ type: "gee:inline:voice-cancel" }); }
 }
 
 function shell(title: string): HTMLDivElement {
   view = null;
-  closeCard();
-  card = document.createElement("div");
-  card.className = "card";
-  card.setAttribute("role", "dialog");
-  card.setAttribute("aria-label", "Gee's suggestion");
+  if (listening) { stopListening(); void ask({ type: "gee:inline:voice-cancel" }); }
+  const anchor = current?.el ?? cardFor;
+  // the card that's already open changes in place (same spot, same box), so "Show the 3
+  // options" or "Write again" never opens a second card somewhere else
+  if (card && card.isConnected && anchor && anchor === cardFor) {
+    // a button in the card was pressed: keep focus in the card while it changes, or the
+    // page would think the founder left the box and Gee would close
+    const hadFocus = !!root?.activeElement && card.contains(root.activeElement);
+    card.replaceChildren();
+    if (hadFocus) card.focus({ preventScroll: true });
+  } else {
+    closeCard();
+    card = document.createElement("div");
+    card.className = "card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-label", "Gee's suggestion");
+    card.tabIndex = -1;
+    card.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) e.preventDefault(); });
+    root!.append(card);
+    cardSize?.observe(card);
+  }
+  cardFor = anchor ?? null;
   const head = el("div", "head");
   const x = el("button", "x", "×");
   x.type = "button";
@@ -306,9 +343,8 @@ function shell(title: string): HTMLDivElement {
   const body = el("div", "body");
   body.setAttribute("aria-live", "polite");
   card.append(head, body, el("div", "row"));
-  card.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) e.preventDefault(); });
-  root!.append(card);
   raise(); // above anything the page opened since
+  placeCard();
   return card;
 }
 

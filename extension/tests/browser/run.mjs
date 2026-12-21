@@ -706,6 +706,58 @@ ptest("popup: Hide Gee on this site keeps Gee out of its boxes; Show brings it b
   await pop.close(); await page.close();
 });
 
+// ── where Gee's card sits ───────────────────────────────────────────────────
+const cardBox = (page) => page.locator("gee-inline").evaluate((h) => {
+  const cards = Array.from(h.shadowRoot.querySelectorAll(".card:not(.fill)"));
+  const c = cards[0]; if (!c) return null;
+  const r = c.getBoundingClientRect();
+  return { n: cards.length, top: r.top, bottom: r.bottom, height: r.height, mark: c.dataset.testMark ?? null, side: c.dataset.side };
+});
+
+ptest("the card opens above a box near the bottom of the screen, fully on screen", T, async () => {
+  const page = await envA.ctx.newPage();
+  await page.goto(`${F("bottom.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+  // the box sits at the bottom of the window, like a long form scrolled down
+  await page.evaluate(() => { const r = document.querySelector("#use").getBoundingClientRect(); window.scrollBy(0, r.bottom - innerHeight + 20); });
+  await page.locator("#use").click();
+  try { await page.locator("gee-inline .opt").nth(2).waitFor({ timeout: 30_000 }); }
+  catch (e) { throw new Error(`Gee showed: ${await page.locator("gee-inline").evaluate((h) => Array.from(h.shadowRoot.querySelectorAll(".card")).map((c) => c.textContent).join(" || "))}`, { cause: e }); }
+  await page.waitForTimeout(300);
+  const box = await page.locator("#use").boundingBox();
+  const vh = await page.evaluate(() => innerHeight);
+  const c = await cardBox(page);
+  assert.equal(c.n, 1, "one card");
+  assert.equal(c.side, "above");
+  assert.ok(c.bottom <= box.y + 1, `card ends above the box (${c.bottom} vs ${box.y})`);
+  assert.ok(c.top >= 0 && c.bottom <= vh, `card is on screen (${c.top}–${c.bottom} of ${vh})`);
+  if (process.env.GEE_SCREENSHOTS) await page.screenshot({ path: join(process.env.GEE_SCREENSHOTS, "10-card-above.png") });
+  await page.close();
+});
+
+ptest("\"Write 3 options\" changes the same card in place: no second card, no jump to the corner", T, async () => {
+  await envA.sw.evaluate(() => chrome.storage.sync.set({ "gee.autodraft": false }));
+  try {
+    const page = await envA.ctx.newPage();
+    await page.goto(`${F("bottom.html")}?t=${Math.random().toString(36).slice(2, 8)}`);
+    await page.locator("#pb").click();
+    try { await page.locator("gee-inline .btn").filter({ hasText: /Write 3 options|Show the 3 options/ }).waitFor({ timeout: 15_000 }); }
+    catch (e) { throw new Error(`Gee showed: ${await page.locator("gee-inline").evaluate((h) => Array.from(h.shadowRoot.querySelectorAll(".card")).map((c) => c.textContent).join(" || "))}`, { cause: e }); }
+    await page.locator("gee-inline").evaluate((h) => { h.shadowRoot.querySelector(".card:not(.fill)").dataset.testMark = "first"; });
+    const before = await cardBox(page);
+    await page.locator("gee-inline .btn").filter({ hasText: /Write 3 options|Show the 3 options/ }).click();
+    try { await page.locator("gee-inline .opt").nth(2).waitFor({ timeout: 30_000 }); }
+    catch (e) { throw new Error(`Gee showed: ${await page.locator("gee-inline").evaluate((h) => Array.from(h.shadowRoot.querySelectorAll(".card")).map((c) => c.textContent).join(" || "))}; focus ${await page.evaluate(() => document.activeElement?.id)}`, { cause: e }); }
+    await page.waitForTimeout(300);
+    const after = await cardBox(page);
+    const box = await page.locator("#pb").boundingBox();
+    assert.equal(after.n, 1, "still one card");
+    assert.equal(after.mark, "first", "the same card, changed in place");
+    assert.equal(after.side, before.side, "on the same side of the box");
+    assert.ok(after.top >= box.y + box.height - 1, `still under the box (${after.top} vs ${box.y + box.height})`);
+    await page.close();
+  } finally { await envA.sw.evaluate(() => chrome.storage.sync.remove("gee.autodraft")); }
+});
+
 ptest("in the box: switched off in Gee's settings, Gee stays out of the boxes", T, async () => {
   await envA.sw.evaluate(() => chrome.storage.local.set({ "gee.inline.off": true }));
   const page = await inboxPage(envA);
