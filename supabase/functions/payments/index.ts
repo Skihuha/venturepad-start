@@ -12,6 +12,8 @@ import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, reversalFrom, validSig
 import { receiptEmail } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { logError } from "../_shared/error-log.ts";
+import { allow, daily } from "../_shared/rate-limit.ts";
+import { BodyError, readJson } from "../_shared/body.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
@@ -37,7 +39,10 @@ Deno.serve(async (req) => {
   // Paystack webhook: signed with our secret key. 200 once handled; 500 on failure so Paystack retries.
   const signature = req.headers.get("x-paystack-signature");
   if (signature) {
+    const declared = Number(req.headers.get("content-length") ?? NaN);
+    if (Number.isFinite(declared) && declared > 262_144) return json({ error: "webhook too large" }, 413);
     const raw = await req.text();
+    if (raw.length > 262_144) return json({ error: "webhook too large" }, 413);
     if (!secret || !(await validSignature(raw, signature, secret))) return json({ error: "bad signature" }, 401);
     // deno-lint-ignore no-explicit-any
     let evt: any = null;
@@ -69,12 +74,20 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
   try {
     if (!secret) throw new HttpError(503, "Payments are not switched on yet. Please try again later.", "payments_off");
-    const body = await req.json().catch(() => ({}));
-    if (body.action === "checkout") return json(await checkout(admin, secret, user, body, req));
+    const body = await readJson<{ action?: string; [k: string]: unknown }>(req, 32_000);
+    if (body.action === "checkout") {
+      // Starting a checkout creates a pending payment and calls Paystack; cap how
+      // many a single account can open (Audit 01, B5).
+      if (!(await allow(admin, { key: `pay:checkout:${user.id}`, limit: 12, windowS: 3600 }, daily("pay-checkout", user.id, 40)))) {
+        throw new HttpError(429, "Too many payment attempts. Please wait a little and try again.", "rate_limited");
+      }
+      return json(await checkout(admin, secret, user, body, req));
+    }
     if (body.action === "status") return json(await status(admin, secret, user.id, body));
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
+    if (e instanceof BodyError) return json({ error: e.message, code: e.code }, e.status);
     console.error("payments", e);
     await logError("payments", (e as Error)?.message ?? String(e), null, user.id);
     return json({ error: "Payment could not start. You have not been charged." }, 500);
@@ -93,6 +106,7 @@ const reference = () => `vp_${Date.now().toString(36)}_${crypto.randomUUID().rep
 async function paystack(secret: string, path: string, init: RequestInit = {}) {
   const res = await fetch(`${PAYSTACK}${path}`, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
   });
   const body = await res.json().catch(() => ({}));

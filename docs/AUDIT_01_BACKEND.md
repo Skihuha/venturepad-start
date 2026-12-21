@@ -13,6 +13,42 @@ Verdicts: 🟢 verified good · 🟠 real issue · 🔴 urgent.
 
 ---
 
+## Fixes applied in this pass (2026-12-21)
+
+Code-level findings have been fixed and verified; the remaining open items are the
+dashboard/operational ones that cannot be changed from the repo.
+
+| Finding | Fix | Verified by |
+|---|---|---|
+| **B1** CI red + `deck_reviews` grant drift | `deck_rewrite_test.sql` now asserts the founder UPDATE is refused (`insufficient_privilege`); new migration `…520000_deck_reviews_grants.sql` revokes stray INSERT/UPDATE from anon/authenticated | clean build from 137 migrations → **43/43 DB rule tests pass** (was 42/1) |
+| **F** no circuit breaker, single AI provider | new `_shared/ai-breaker.ts`: per-provider breaker trips on terminal errors (401/402/403/404) or 3 transient fails/timeouts, skips the dead entry for a 60 s cooldown; 429 never trips it; wired into `runChain` and the streaming path | `_shared/ai-breaker_test.ts` (6 cases) + existing `ai_test.ts` still green |
+| **B7** bare `fetch()` could hang; redirect-follow on a user URL | `AbortSignal.timeout` added to Paystack helper, Paystack totals, Resend send + domains, Groq STT; the Google-import `fetch` now goes through `safeFetch` (every redirect hop checked) | `deno check` on all touched functions |
+| **B6** inconsistent body-size caps | new `_shared/body.ts` `readJson(req, maxBytes)`; applied to `vee-chat` (64 KB), `payments` (32 KB + 256 KB webhook cap), `email-prefs` (16 KB) | `_shared/body_test.ts` (5 cases) |
+| **B5** no per-user cap on `payments` checkout | `allow()` cap added: 12/hour, 40/day per user before a checkout is opened | `deno check` |
+| **G** `statement_timeout` not in migrations | new migration `…530000_statement_timeouts.sql` sets anon 3 s / authenticated 8 s / authenticator 8 s + lock 8 s | clean build applies it |
+
+**Verified green after the changes:** 436 `_shared` Deno tests, 43/43 DB rule tests on a
+clean 137-migration build, `deno check` on all 39 functions, 4 agent-evals, secret scan.
+
+**Deliberately not changed (with reasons):**
+- **Admin 2FA / HIBP / CAPTCHA (C)** — Supabase dashboard toggles, not code. Per your
+  instruction, admin 2FA is skipped; the enforcement code is already in place for when it is
+  switched on.
+- **`AI_BACKUP_CHAIN` / `ANTHROPIC_API_KEY` (A12)** — an Edge Function secret, set in the
+  dashboard. The breaker above makes a provider outage fail fast; a second key is still worth
+  setting so it fails *over* instead of just failing fast.
+- **`billing_reverse` admin-notify loop (A10)** — left inside the SQL function. It is 3 rows,
+  and moving it across the SQL→Edge boundary would risk admins missing a refund/dispute notice
+  on a webhook retry. Revisit only if the admin count grows.
+- **CORS `*` on authenticated functions (B8)** — verified *not* exploitable: the API is
+  header-bearer with no cookies, so `*` cannot let another origin act as a user, and the public
+  endpoints (data-api, dataroom, health, latency-ping) require `*`. Pinning the authenticated
+  ones is optional hardening; not done to avoid regressing real preflight behaviour for no
+  security gain.
+- **`pg_stat_statements` + load test (G)** — operational, needs a staging run, not a repo change.
+
+---
+
 ## 0. What I actually ran (so the findings are evidence, not reading)
 
 | Check | How | Result |
