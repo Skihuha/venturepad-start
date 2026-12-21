@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countLine, ghostText, looksLikeApplication, orderOptions, quietHost, shortcutMatches, slashAt } from "../../src/content/assist-core";
+import { countLine, ghostText, isOpenShortcut, looksLikeApplication, orderOptions, quietHost, shortcutMatches, slashAt } from "../../src/content/assist-core";
 
 describe("// shortcuts", () => {
   it("finds // at the start or after a space", () => {
@@ -60,5 +60,17 @@ describe("ghost text", () => {
     expect(ghostText("A", ["Acme"])).toBeNull();
     expect(ghostText("", ["Acme", "ACME Inc"])).toBeNull();
     expect(ghostText("", ["x".repeat(300)])).toBeNull();
+  });
+});
+
+describe("Alt+Shift+G", () => {
+  it("opens Gee's card", () => {
+    expect(isOpenShortcut({ key: "G", altKey: true, shiftKey: true })).toBe(true);
+    expect(isOpenShortcut({ key: "g", altKey: false, shiftKey: true })).toBe(false);
+  });
+  it("ignores autofill's keydown events, which have no key", () => {
+    expect(isOpenShortcut({ altKey: false, shiftKey: false })).toBe(false);
+    expect(isOpenShortcut({ key: undefined, altKey: true, shiftKey: true })).toBe(false);
+    expect(isOpenShortcut({ key: null, altKey: true, shiftKey: true })).toBe(false);
   });
 });

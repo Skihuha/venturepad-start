@@ -812,6 +812,22 @@ ptest("after the 5th answer used, Gee asks how its answers are; the reply become
   }
 });
 
+ptest("a password manager's autofill (keydown with no key) causes no error", T, async () => {
+  const page = await inboxPage(envA);
+  const errors = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.locator("#cn").click();
+  await page.locator("gee-inline .badge").waitFor({ state: "visible", timeout: 15_000 });
+  // what Chrome's autofill sends: a plain keydown Event, no key, no code
+  await page.evaluate(() => { for (const t of [document.querySelector("#cn"), document]) t.dispatchEvent(new Event("keydown", { bubbles: true })); });
+  await page.waitForTimeout(300);
+  assert.deepEqual(errors.filter((e) => /toLowerCase|Cannot read/.test(e)), []);
+  // Gee still works in the box
+  await page.locator("#cn").press("Escape");
+  await page.close();
+});
+
 ptest("in the box: switched off in Gee's settings, Gee stays out of the boxes", T, async () => {
   await envA.sw.evaluate(() => chrome.storage.local.set({ "gee.inline.off": true }));
   const page = await inboxPage(envA);
