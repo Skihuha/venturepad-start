@@ -61,6 +61,9 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/applications/suggest", "premium", H.suggest, "What Gee can offer for one field right away (a Vault fact or a saved answer; no AI, no use)", { body: "SuggestBody" }),
   r("POST", "/v1/applications/validate-answer", "premium", H.validateAnswer, "Exact counts, limits and Vault consistency of any answer", { body: "ValidateBody" }),
   r("POST", "/v1/applications/insert-log", "open", H.insertLog, "Record that the founder inserted an answer (never submits)", { body: "InsertLogBody" }),
+  r("POST", "/v1/answers/feedback", "open", H.answerFeedback, "What the founder thinks of Gee's answers; reasons and note become standing wishes", { body: "AnswerFeedbackBody" }),
+  r("GET", "/v1/answers/wishes", "open", H.getWishes, "The founder's standing wishes for every answer"),
+  r("PUT", "/v1/answers/wishes", "open", H.putWishes, "Change the standing wishes (empty clears them)", { body: "WishesBody" }),
   r("GET", "/v1/applications/history", "open", H.applicationHistory, "Applications (paged; ?status=)"),
   r("GET", "/v1/applications/{id}", "open", H.getApplication, "One application with questions and answers"),
 

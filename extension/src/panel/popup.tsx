@@ -11,6 +11,7 @@ import { SignIn } from "./views/SignIn";
 import { AccessBanner, canUseAi, canUsePremium, UpdateBanner } from "./views/Gate";
 import { InvestorCard } from "./views/InvestorCard";
 import { YourFiles } from "./views/Files";
+import { Wishes } from "./views/Wishes";
 import type { Me } from "../lib/types";
 import "./styles.css";
 import { reportCrashes } from "../lib/telemetry";
@@ -72,6 +73,7 @@ function Popup() {
           <main>
             <InvestorCard url={tab?.url} canAi={canUseAi(boot.me.entitlement)} />
             <ThisSite tab={tab} />
+            <Wishes />
             <YourFiles compact canUpload={canUsePremium(boot.me.entitlement)}
               pickInWindow={SAFE_PICKER ? undefined : () => {
                 chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?window=1${tab?.id ? `&tab=${tab.id}` : ""}`), type: "popup", width: 400, height: 640 });

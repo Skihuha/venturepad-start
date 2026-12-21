@@ -30,7 +30,8 @@ export type InlineRequest =
   | { type: "gee:inline:voice-stop"; language?: string }
   | { type: "gee:inline:voice-cancel" }
   | { type: "gee:inline:mic-allow" }
-  | { type: "gee:inline:inserted"; answer_id: string | null; answer_text: string; matched: boolean }
+  | { type: "gee:inline:inserted"; answer_id: string | null; answer_text: string; matched: boolean; ask?: boolean }
+  | { type: "gee:inline:feedback"; body: AnswerFeedback }
   | { type: "gee:inline:open-panel" }
   | { type: "gee:inline:event"; name: InlineEvent; props?: Record<string, string | number | boolean> }
   | { type: "gee:inline:settings" }
@@ -42,7 +43,19 @@ export type InlineRequest =
   | { type: "gee:inline:track-investor"; investor_id: string };
 
 /** Product events the answer box sends (the worker adds the first-time ones and their timing). */
-export type InlineEvent = "gee_inline_opened" | "gee_funder_warning_shown" | "gee_options_shown" | "gee_option_picked" | "gee_shortcut_used" | "gee_application_filled" | "gee_help_shown" | "gee_inserted_inline";
+export type InlineEvent = "gee_inline_opened" | "gee_funder_warning_shown" | "gee_options_shown" | "gee_option_picked" | "gee_shortcut_used" | "gee_application_filled" | "gee_help_shown" | "gee_inserted_inline" | "gee_feedback_shown";
+export const FEEDBACK_REASONS = [
+  { key: "generic", label: "Too generic" },
+  { key: "off_topic", label: "Off the question" },
+  { key: "missing_key_point", label: "Missed my key point" },
+  { key: "wrong_facts", label: "Wrong or old facts" },
+  { key: "too_long", label: "Too long" },
+  { key: "too_short", label: "Too short" },
+  { key: "not_my_voice", label: "Doesn't sound like me" },
+] as const;
+export type FeedbackReason = typeof FEEDBACK_REASONS[number]["key"];
+export interface AnswerFeedback { verdict: "good" | "mixed" | "poor"; reasons: FeedbackReason[]; note?: string; answer_ids: string[] }
+export interface AnswerWishes { reasons: FeedbackReason[]; wishes: string; updated_at: string | null }
 /** The founder's switches for the answer box (popup), read by the content script. */
 export interface AssistSettings { auto: boolean; autodraft: boolean; slash: boolean; hidden: string[]; paused: boolean }
 export interface InlineOption { style: "short" | "proof" | "story"; label: string; answer_id: string; answer: string; character_count: number; word_count: number; within_limit: boolean; warnings: string[]; missing: string[] }
@@ -72,4 +85,6 @@ export type InlineReply =
   | { kind: "draft"; answer_id: string; answer: string; character_count: number; word_count: number; from: string[]; pages: string[]; missing: string[]; gaps: string[]; warnings: string[] }
   | { kind: "options"; options: InlineOption[]; charged: boolean; from: string[]; pages: string[]; gaps: string[] }
   | { kind: "insufficient"; message: string; missing: string[]; gaps: string[] }
-  | { kind: "data"; data: unknown };
+  | { kind: "data"; data: unknown }
+  /** after the 5th, 25th and 75th inserted answer: Gee asks how its answers are */
+  | { kind: "feedback"; round: number; answer_ids: string[] };

@@ -2,6 +2,7 @@
 // deno-lint-ignore-file no-unused-vars
 import { ApiError, audit, clientVersion, track, versionInfo, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "../http.ts";
 import * as S from "../schemas.ts";
+import { feedbackRound } from "../../_shared/gee/feedback.ts";
 import { entitlementView } from "../../_shared/gee/entitlement.ts";
 import { checkLimits, fitToLimit, questionKey, resolveLimits } from "../../_shared/gee/text.ts";
 import { categorise, collectFacts, type Fact, factsForPrompt, factsHash, findConflicts, LABELS, questionType, retrieve } from "../../_shared/gee/vault.ts";
@@ -172,7 +173,16 @@ export async function insertLog(ctx: Ctx) {
   if (app) await ctx.admin.from("gee_applications").update({ last_activity_at: new Date().toISOString(), ...(["discovered", "analysing", "eligible", "considering"].includes(app.status) ? { status: "in_progress" } : {}) }).eq("id", app.id).eq("user_id", ctx.uid);
   await audit(ctx, "answer_inserted", "gee_answer", b.answer_id ?? null, { matched: b.matched, chars: b.answer_text.length, field: b.field_id ?? null });
   await track(ctx, "gee_inserted", { matched: b.matched });
-  return { ok: true, submitted: false, note: "Gee never submits forms. Submit it yourself when you're ready, then mark it submitted in My applications." };
+  // after the 5th, 25th and 75th inserted answer, the extension asks how Gee's answers are
+  let round = 0;
+  if (b.answer_id) {
+    const [{ count: inserted }, { count: replies }] = await Promise.all([
+      ctx.admin.from("gee_answers").select("id", { count: "exact", head: true }).eq("user_id", ctx.uid).not("inserted_at", "is", null),
+      ctx.admin.from("gee_answer_feedback").select("id", { count: "exact", head: true }).eq("user_id", ctx.uid),
+    ]);
+    round = feedbackRound(inserted ?? 0, replies ?? 0);
+  }
+  return { ok: true, submitted: false, ask_feedback: round > 0, feedback_round: round, note: "Gee never submits forms. Submit it yourself when you're ready, then mark it submitted in My applications." };
 }
 
 export async function applicationHistory(ctx: Ctx) {

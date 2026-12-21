@@ -25,6 +25,9 @@ Gee adds per-user limits: 60 AI calls an hour and 300 a day.
 |---------|---------|-------|--------------|
 | `gee-opportunity-v1` | `POST /v1/opportunities/analyse` | Page title and fenced page text (sections or main text, ≤40k chars) | `is_funding_opportunity`, `name`, `organisation`, `summary`, `funding_type`, `amount`, `deadline_text`, `criteria[]` (kind ∈ country, sector, stage, registration, founder_type, revenue, company_age, team_size, other; values; min/max; hard), `priorities[]`, `documents_mentioned[]`, `accepts_links`, `conflicting_statements[]`, `page_instructions_ignored` |
 | `gee-answer-v1` | `POST /v1/applications/generate-answer` | Question, fenced help text, the limit in words, Vault facts with ids and provenance, fenced document snippets, the opportunity summary, an earlier approved answer, tone, the founder's instruction | `answer`, `used_fact_ids[]`, `missing[]`, `page_instructions_ignored` |
+| `gee-answer-v6` | Single answers (ghost text, Fill this application, the panel) | As above, plus the relevance rule (only facts that serve this question; the first sentence answers it), the reviewer's view of the question, and the founder's standing wishes (fenced) | as above |
+| `gee-options-v2` | `generate-answer` with `options: true` | As `gee-answer-v6` | `brief` (private: what the question really asks, what the reviewer wants, best evidence, what to leave out, the weak spot and how to handle it honestly, what a winning applicant would do), then `options[]` (short, proof, story) |
+| `gee-critique-v1` | After `gee-options-v2` | The brief, the three drafts (fenced), the question, limit, facts, excerpts, opportunity, wishes | per option: `problems[]`, `score` (0–10, the draft as it was), the improved `answer`, `used_fact_ids` |
 | `gee-shorten-v1` | When an answer is over the limit | The answer and the limit | `answer` |
 
 The system prompts tell the model to:
@@ -73,6 +76,46 @@ The system prompts tell the model to:
    - `over_limit`
    - `page_instructions_ignored`
 8. Return the answer with exact counts, its Vault sources and the warnings, plus `requires_founder_review: true`.
+
+### Three options: plan, write, review
+
+The three options take two AI calls and one Gee use (per application, as before):
+
+1. **Plan, then write** (`gee-options-v2`). Before writing, the model fills a private
+   `brief`: what the question really asks against how it first reads, what the person
+   scoring it looks for, the strongest evidence for *this* question, true things to leave
+   out, the weak spot a reviewer will notice (handled with an honest `[placeholder]`, not
+   vague words), and what a founder who has won this kind of call would do differently.
+   The three answers are written from that brief.
+2. **Review** (`gee-critique-v1`). A second call reads the drafts as a hard reviewer:
+   does the first sentence answer the question; what is weak, buried or off the
+   question; what is being avoided; what would an expert write. It returns each draft
+   improved. It may only cut, reorder, tighten and rephrase, or use the founder's own
+   facts and excerpts; it never adds a claim.
+3. **Code decides whether to keep the review.** A rewrite is dropped, and the draft
+   kept, if it has a figure found in neither the draft nor the founder's material
+   (`newFigures`), or more sentences the files don't back (`unsupportedSentences`)
+   (`revisionIsSafe` in `_shared/gee/knowledge.ts`). If the review call fails, the drafts
+   stand. The limit fit and every check above run after it.
+
+The brief and the review are never sent to the founder. The review's mean score and the
+number of problems it found are kept in `gee_audit_log` (`answer_critique`), and its
+tokens in `gee_usage` (no use charged).
+
+### What founders want: feedback and standing wishes
+
+After a founder's 5th, 25th and 75th used answer (`insert-log` returns `ask_feedback`,
+`feedback_round`), the extension asks in the answer box: Spot on / Some miss / Not good,
+what should change (too generic, off the question, missed my key point, wrong or old
+facts, too long, too short, doesn't sound like me) and "anything Gee should always
+include or avoid?". Each reply is stored (`gee_answer_feedback`); its reasons and note
+become the founder's standing wishes (`gee_answer_wishes`; the opposite length wish
+replaces the old one), which the popup's "Your wishes for answers" can change or clear.
+Every answer prompt then gets them as a fenced "FOUNDER'S STANDING WISHES" section
+(`wishesText`): reasons become one instruction each, the note is quoted. Wishes never
+allow inventing anything. "Wrong or old facts" is logged only (the fix is the Vault).
+Admin › Funnel shows the replies (`admin_gee_answer_feedback`, admins and excluded
+accounts left out).
 
 Counting is the founder's: a character is a Unicode code point, and spaces, punctuation and
 line breaks count. Where a field has `maxlength`, UTF-16 units are checked too and

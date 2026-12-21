@@ -610,6 +610,72 @@ Deno.test({ name: "application: three options in one call, one use per applicati
   assertEquals((await sql`select count(*)::int as n from public.gee_application_passes where user_id = ${A.id} and app_key = ${`apply.example.org/fail-${run}`}`)[0].n, 0);
 }});
 
+Deno.test({ name: "application: options are planned, then reviewed; a review that invents a claim is refused", ...T, fn: async () => {
+  const prompts = async () => (await (await fetch("http://127.0.0.1:54333/__prompts")).json()) as Array<{ kind: string; brief_asked: boolean; wishes: string | null; at: number }>;
+  const t0 = Date.now();
+  const r = await call(A, "POST", "/applications/generate-answer", { question: "Describe your traction to date", field: { char_limit: 300, tag: "textarea" }, page_url: `https://apply.example.org/critic-${run}`, options: true });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  const seen = (await prompts()).filter((p) => p.at >= t0);
+  assert(seen.some((p) => p.kind.startsWith("You write THREE") && p.brief_asked), "the writer plans first");
+  assert(seen.some((p) => p.kind.startsWith("You are a hard, honest reviewer")), "then the reviewer reads the drafts");
+  const story = r.body.options.find((o: { style: string }) => o.style === "story");
+  assert(!story.answer.startsWith("Here is where we are."), `the reviewer cut the throat-clearing opener: ${story.answer}`);
+  assert(!JSON.stringify(r.body).includes("winning_move") && !JSON.stringify(r.body).includes("problems"), "the plan and the review are never sent to the founder");
+  // a reviewer that adds a claim the files don't back: the drafts stand
+  const bad = await call(A, "POST", "/applications/generate-answer", { question: "Describe your traction to date FAKE_CRITIC_INVENTS", field: { char_limit: 400, tag: "textarea" }, page_url: `https://apply.example.org/critic-${run}`, options: true });
+  assertEquals(bad.status, 200, JSON.stringify(bad.body));
+  for (const o of bad.body.options) assert(!o.answer.includes("10,000 paying customers"), o.answer);
+  const crit = await sql`select count(*)::int as n from public.gee_usage where user_id = ${A.id} and operation = 'answer_critique' and status = 'ok'`;
+  assert(crit[0].n >= 2, "each review is logged (no use charged)");
+}});
+
+Deno.test({ name: "feedback: asked after the 5th inserted answer; reasons and note shape every later answer", ...T, fn: async () => {
+  const C = await founder("fb", { gee: 30 });
+  await seedVault(C, "A");
+  const url = `https://apply.example.org/fb-${run}`;
+  const ids: string[] = [];
+  for (const q of ["Describe your traction to date", "What problem do you solve?", "Tell us about your team", "What is your business model?", "How much are you raising and what for?", "Who are your customers?", "Describe your product"]) {
+    const g = await call(C, "POST", "/applications/generate-answer", { question: q, field: { char_limit: 300 }, page_url: url });
+    assertEquals(g.status, 200, JSON.stringify(g.body));
+    if (g.body.answer_id) ids.push(g.body.answer_id);
+  }
+  assert(ids.length >= 5, `five answers written (${ids.length})`);
+  const logs = [];
+  for (const id of ids.slice(0, 5)) logs.push(await call(C, "POST", "/applications/insert-log", { answer_id: id, answer_text: "x", matched: true }));
+  assertEquals(logs.slice(0, 4).map((l) => l.body.ask_feedback), [false, false, false, false]);
+  assertEquals(logs[4].body.ask_feedback, true, "the 5th inserted answer asks");
+  assertEquals(logs[4].body.feedback_round, 1);
+  // a bad reason is refused
+  const bad = await call(C, "POST", "/answers/feedback", { verdict: "mixed", reasons: ["made_up"] });
+  assertEquals(bad.status, 400);
+  const fb = await call(C, "POST", "/answers/feedback", { verdict: "mixed", reasons: ["generic", "too_long"], note: "Always mention our Kisumu pilot.", answer_ids: ids.slice(0, 5) });
+  assertEquals(fb.status, 200, JSON.stringify(fb.body));
+  assertEquals(fb.body.wishes.reasons.sort(), ["generic", "too_long"]);
+  assertEquals(fb.body.wishes.wishes, "Always mention our Kisumu pilot.");
+  // answered: not asked again until the 25th
+  const again = await call(C, "POST", "/applications/insert-log", { answer_id: ids[0], answer_text: "x", matched: true });
+  assertEquals(again.body.ask_feedback, false);
+  // the wishes reach the model, fenced, as instructions plus the founder's words
+  const t0 = Date.now();
+  await call(C, "POST", "/applications/generate-answer", { question: "What makes your team the right one?", field: { char_limit: 300 }, page_url: url });
+  const seen = (await (await fetch("http://127.0.0.1:54333/__prompts")).json()).filter((p: { at: number; kind: string }) => p.at >= t0 && p.kind.startsWith("You write one answer"));
+  assert(seen.length, "a single answer was written");
+  const w = seen.at(-1).wishes as string;
+  assert(w.includes("Be specific") && w.includes("Keep answers tight") && w.includes("Kisumu pilot"), w);
+  // the opposite wish replaces the old one; the popup editor can change or clear them
+  const fb2 = await call(C, "POST", "/answers/feedback", { verdict: "mixed", reasons: ["too_short"] });
+  assertEquals(fb2.body.wishes.reasons.sort(), ["generic", "too_short"]);
+  const put = await call(C, "PUT", "/answers/wishes", { reasons: ["not_my_voice"], wishes: "" });
+  assertEquals(put.body.reasons, ["not_my_voice"]);
+  assertEquals(put.body.wishes, "");
+  const cleared = await call(C, "PUT", "/answers/wishes", { reasons: [], wishes: "" });
+  assertEquals(cleared.body.reasons, []);
+  assertEquals((await call(C, "GET", "/answers/wishes")).body.updated_at, null);
+  // each founder's feedback is their own
+  assertEquals((await call(A, "GET", "/answers/wishes")).body.wishes, "");
+  assertEquals((await sql`select count(*)::int as n from public.gee_answer_feedback where user_id = ${C.id}`)[0].n, 2);
+}});
+
 Deno.test({ name: "application: word limit and a too-long draft is shortened and flagged", ...T, fn: async () => {
   const w = await call(A, "POST", "/applications/generate-answer", { question: "What problem are you solving and for whom? Describe the solution.", field: { word_limit: 12 } });
   assert(w.body.within_limit, JSON.stringify(w.body));

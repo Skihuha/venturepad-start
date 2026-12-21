@@ -232,8 +232,23 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       return { kind: "data", data: await api.investorAtPage(msg.page_url) };
     case "gee:inline:track-investor":
       return { kind: "data", data: await api.trackInvestor(msg.investor_id) };
-    case "gee:inline:inserted":
-      await api.insertLog({ answer_id: msg.answer_id ?? undefined, answer_text: msg.answer_text, matched: msg.matched }).catch(() => undefined);
+    case "gee:inline:inserted": {
+      const r = await api.insertLog({ answer_id: msg.answer_id ?? undefined, answer_text: msg.answer_text, matched: msg.matched }).catch(() => undefined);
+      // the last few answers the founder used go with their feedback
+      const got = await chrome.storage.local.get(["gee.feedback.asked", "gee.feedback.recent"]);
+      const recent = [...(msg.answer_id ? [msg.answer_id] : []), ...((got["gee.feedback.recent"] as string[] | undefined) ?? [])].filter((x, i, a) => a.indexOf(x) === i).slice(0, 10);
+      await chrome.storage.local.set({ "gee.feedback.recent": recent });
+      // each round is shown once; Fill this application never stops to ask
+      const round = r?.ask_feedback ? r.feedback_round ?? 0 : 0;
+      const asked = Number(got["gee.feedback.asked"] ?? 0);
+      if (msg.ask !== false && round > asked) {
+        await chrome.storage.local.set({ "gee.feedback.asked": round });
+        return { kind: "feedback", round, answer_ids: recent.slice(0, 5) };
+      }
+      return { kind: "ok" };
+    }
+    case "gee:inline:feedback":
+      await api.answerFeedback(msg.body);
       return { kind: "ok" };
     default:
       return { kind: "error", message: "Unknown request." };
