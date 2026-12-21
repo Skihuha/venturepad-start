@@ -13,6 +13,7 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
 
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 setAiAgent("graph-crawl");
 const UA = "VenturePrepGraphBot/0.1 (+https://ventureprepservices.com; startup-ecosystem research)";
 const MAX_BYTES = 1_500_000;
@@ -44,7 +45,7 @@ async function fetchText(url: URL, ms = 9000): Promise<{ ok: boolean; status: nu
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html,text/plain;q=0.9" }, redirect: "follow", signal: ctrl.signal });
+    const res = await safeFetch(url.toString(), { headers: { "User-Agent": UA, Accept: "text/html,text/plain;q=0.9" }, signal: ctrl.signal });
     const type = res.headers.get("content-type") || "";
     if (!res.ok || !/text\/(html|plain)/i.test(type)) return { ok: false, status: res.status, text: "", finalUrl: res.url };
     const reader = res.body?.getReader();

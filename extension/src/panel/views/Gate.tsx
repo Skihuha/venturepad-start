@@ -13,7 +13,7 @@ export function AccessBanner({ ent }: { ent: Entitlement }) {
     return null;
   }
   if (ent.state === "free") {
-    return <div style={{ padding: "12px 14px 0" }}><Notice tone="info">{ent.message ?? "You're on Gee's free answers."} Reading forms, matching your files and your saved answers are always free.</Notice></div>;
+    return <div style={{ padding: "12px 14px 0" }}><Notice tone="info">{ent.message ?? "You're on Gee's free uses."} Reading forms, matching your files and your saved answers are always free.</Notice></div>;
   }
   return (
     <div style={{ padding: "12px 14px 0" }}>

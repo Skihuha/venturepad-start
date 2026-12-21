@@ -15,7 +15,7 @@ Founder Vault / Data Room, advisors, and Gee (the giraffe from the logo: AI co-f
 | Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` with `npm ci` from the root `package-lock.json` (made on Linux; regenerate it on Linux). Lovable's own Publish → Update still works for the `lovable.app` address |
 | Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`), after the database tests and a fresh backup (`db-backup.yml`, also nightly) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
-| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. No live screen uses it (Dec 2026); only parked screens (`lib/mvp.ts`) still call it. Don't add new calls to it |
+| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. Closed since Dec 2026: every path but `/` and `/health` answers 410 and the docs are off unless `LEGACY_API_ENABLED=1` (`backend/app/main.py`). Don't add calls to it |
 
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
 old REST paths. The route table in `frontend/src/lib/cloud-routes.ts` serves them from Supabase
@@ -32,8 +32,12 @@ the user themselves run with `verify_jwt = false` and call `supabase.auth.getUse
 `aiChain(chain, messages, opts)` tries each `provider:model` in turn;
 `chainFromEnv("NAME_CHAIN", fallback)` lets a function's chain be changed with an
 environment variable. Only `GROQ_API_KEY` is set today; `AI_BACKUP_CHAIN` (or `ANTHROPIC_API_KEY`)
-adds a second provider behind every chain. Every model call is logged to `ai_calls` (agent,
-model, tokens, time, cost from `AI_PRICES`), shown per agent in Admin › Funnel
+adds a second provider behind every chain; Groq chains also fall back to `groq:openai/gpt-oss-20b`
+(`AI_SAME_PROVIDER_BACKUP=none` turns that off). Two daily budgets: people's agents `AI_DAILY_CALLS`
+(3,500) and background jobs (`BACKGROUND_AI_AGENTS` in `_shared/rate-limit.ts`) `AI_BACKGROUND_DAILY_CALLS`
+(2,000), so a busy news day can't use up founders' AI. Every model call is logged to `ai_calls` (agent,
+model, tokens, time, cost from the admin's prices: `app_settings` `ai_prices`, dollars per million tokens
+in/out, edited in Admin › Funnel › Model prices, read by `ai_call_cost`), shown per agent in Admin › Funnel
 (`admin_agent_usage`). What every agent knows about a founder (profile, Vault facts with
 sources, Founder DNA, latest deck review, Simulator gaps) comes from `_shared/founder-context.ts`.
 
@@ -97,7 +101,16 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
   changes are logged automatically (`admin_audit_log`).
 - **Limits:** every new AI or email-sending function uses `_shared/rate-limit.ts`
   (`allow`, `daily`); AI goes through `_shared/ai.ts`, which enforces `AI_DAILY_CALLS`.
-  Log server failures with `_shared/error-log.ts`.
+  Log server failures with `_shared/error-log.ts`. Server-side fetches of a URL a person or an article
+  gives go through `safeFetch` (`_shared/safe-fetch.ts`: http(s) on 80/443, no private or metadata
+  addresses after DNS, every redirect checked). A new Edge Function must check the caller
+  (`function-auth_test.ts` fails otherwise).
+- **Market data is read, not downloaded.** Browsers can't select the graph tables (investors,
+  companies, deals, …); they read through RPCs that are metered by `read_meter` (300 an hour,
+  1,500 a day per person, `read_quota`; admins, jobs and data-plan holders exempt; the work is in
+  `<name>_core`, closed to browsers) or through the `market-read` Edge Function (`_shared/market-read.ts`,
+  150 an hour, 600 a day). The network snapshot has no names for free users; names come 60 at a
+  time from `graph_node_names` / `graph_name_search`.
 - **Dates:** "today" and deadlines are Nairobi days: `nairobiDay()` from `_shared/tz.ts`
   or `lib/tz.ts`, never `toISOString().slice(0, 10)`.
 - **Settings an admin can change** (exchange rate, admin two-step rule) live in
@@ -160,4 +173,6 @@ must stay clean. All of these run in CI.
 - Section anchors: grep `// ── ` (TypeScript) or `# ── ` (Python) to jump to named blocks.
 - Plans and incident notes: `docs/` (older PRDs and docs in `docs/archive/`).
 - Runbook: `docs/RUNBOOK.md` (backups and restore, health check, admin safety, limits, CSP).
+- The Content-Security-Policy in `vercel.json` (and `frontend/vercel.json`) is enforced: a new script, font or API host must be added there. Funnel events are sent only from a tab a person has touched and never from automated browsers (`whenHuman` in `lib/funnel.ts`).
+- Review of Dec 2026 and what was fixed: `docs/REVIEW_2026-12.md`.
 - Audit and its status: `docs/AUDIT_2026-12.md`.

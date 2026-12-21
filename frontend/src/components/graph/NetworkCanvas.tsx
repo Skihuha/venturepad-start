@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Minus, Plus, Search, X, LocateFixed } from "@/components/icons";
-import { nodeHref, prepare, type PreparedGraph, type GraphSnapshot } from "@/lib/graph-snapshot";
+import { fillNames, nodeHref, prepare, searchGraph, type PreparedGraph, type GraphSnapshot } from "@/lib/graph-snapshot";
 
 type Mode = "background" | "explore";
 interface Camera { cx: number; cy: number; z: number; rot: number }
@@ -101,6 +101,33 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
 
   const focusIndex = focusId ? g.byId.get(focusId) ?? -1 : -1;
   const active = interactive && selected >= 0 ? selected : focusIndex;
+
+  // Names on demand when the snapshot has none (no data plan): labels, hover, the open card.
+  const needNames = useRef(new Set<number>());
+  const [, setNamesVersion] = useState(0);
+  const redraw = () => (canvasRef.current as unknown as { __setActive?: (n: number) => void } | null)?.__setActive?.(active);
+  useEffect(() => {
+    if (!interactive || snapshot.named !== false) return;
+    const t = setInterval(async () => {
+      if (!needNames.current.size) return;
+      const ask = [...needNames.current].slice(0, 60);
+      ask.forEach((i) => needNames.current.delete(i));
+      if (await fillNames(snapshot, ask)) { setNamesVersion((v) => v + 1); redraw(); }
+    }, 700);
+    return () => clearInterval(t);
+  }, [interactive, snapshot]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (snapshot.named !== false) return;
+    const want = [hover?.i ?? -1, active].filter((i) => i > 0 && !snapshot.nm[i]);
+    if (want.length) void fillNames(snapshot, want).then((ok) => { if (ok) setNamesVersion((v) => v + 1); });
+  }, [hover?.i, active, snapshot]);
+  const [remote, setRemote] = useState<number[]>([]);
+  useEffect(() => {
+    const q = query.trim();
+    if (snapshot.named !== false || q.length < 2) { setRemote([]); return; }
+    const t = setTimeout(() => { void searchGraph(snapshot, g.byId, q).then(setRemote); }, 350);
+    return () => clearTimeout(t);
+  }, [query, snapshot, g]);
 
   // glide to the focus node (or back to the whole network)
   useEffect(() => {
@@ -270,6 +297,7 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
           if (snapshot.dg[i] < minDeg && i !== f) continue;
           const [sx, sy] = toScreen(snapshot.x[i], snapshot.y[i]);
           if (sx < 0 || sy < 0 || sx > w || sy > h) continue;
+          if (!snapshot.nm[i]) { needNames.current.add(i); continue; }
           const label = snapshot.nm[i].length > 26 ? snapshot.nm[i].slice(0, 25) + "…" : snapshot.nm[i];
           ctx.lineWidth = 3; ctx.strokeStyle = hsl(pal.halo, 0.85); ctx.strokeText(label, sx + 6, sy + 4);
           ctx.fillStyle = hsl(pal.text, 0.9); ctx.fillText(label, sx + 6, sy + 4);
@@ -414,10 +442,11 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
+    if (snapshot.named === false) return remote;
     const out: number[] = [];
     for (let i = 1; i < snapshot.n && out.length < 40; i++) if (snapshot.nm[i].toLowerCase().includes(q)) out.push(i);
     return out.sort((a, b) => snapshot.dg[b] - snapshot.dg[a]).slice(0, 8);
-  }, [query, snapshot]);
+  }, [query, snapshot, remote]);
 
   const kindName = (i: number) => (snapshot.k[i] === 3 ? "Startup" : snapshot.k[i] === 2 ? "Angel" : "Investor");
 
@@ -469,7 +498,7 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
       {hover && hover.i > 0 && (
         <div className="pointer-events-none absolute rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-md"
           style={{ left: Math.min(hover.x + 14, window.innerWidth - 220), top: hover.y + 14 }}>
-          <p className="font-semibold text-sm">{snapshot.nm[hover.i]}</p>
+          <p className="font-semibold text-sm">{snapshot.nm[hover.i] || "…"}</p>
           <p className="text-muted-foreground">{kindName(hover.i)} · {snapshot.dg[hover.i]} connections · ring {snapshot.dp[hover.i]}</p>
           <p className="text-muted-foreground">{active === hover.i ? "Click again to open the profile" : "Click to focus"}</p>
         </div>
@@ -478,7 +507,7 @@ export function NetworkCanvas({ snapshot, mode, focusId, onClose }: {
       {/* selected node card */}
       {active > 0 && (
         <div className="absolute bottom-20 left-3 right-3 sm:right-auto sm:w-80 rounded-lg border bg-card/95 p-3 shadow-lg">
-          <p className="font-semibold">{snapshot.nm[active]}</p>
+          <p className="font-semibold">{snapshot.nm[active] || "…"}</p>
           <p className="text-xs text-muted-foreground">{kindName(active)} · {snapshot.dg[active]} connections · {snapshot.dp[active]} steps from VenturePrep</p>
           {nodeHref(snapshot, active) && (
             <button type="button" onClick={() => { onClose?.(); navigate(nodeHref(snapshot, active)!); }}

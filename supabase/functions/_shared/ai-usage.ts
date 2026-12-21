@@ -46,6 +46,8 @@ export function usageFrom(data: unknown): CallUsage {
 let namedAgent: string | null = null;
 /** Each Edge Function names itself once at load (its folder name), for the usage log. */
 export function setAiAgent(name: string): void { namedAgent = name.slice(0, 60); }
+/** The agent named by setAiAgent (or from the module path). */
+export function currentAgent(): string { return namedAgent || agentFromModule(mainModule()); }
 
 function mainModule(): string | undefined {
   try { return Deno.mainModule; } catch { return undefined; }

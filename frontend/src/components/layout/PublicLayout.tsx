@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
-import { VentureChat } from "@/components/layout/VentureChat";
+import { VentureChatLazy as VentureChat } from "@/components/layout/VentureChatLazy";
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   return (

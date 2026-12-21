@@ -35,6 +35,8 @@ export type InlineRequest =
   | { type: "gee:inline:open-panel" }
   | { type: "gee:inline:event"; name: InlineEvent; props?: Record<string, string | number | boolean> }
   | { type: "gee:inline:settings" }
+  // an uncaught error from Gee's content script (content/crash.ts): name and first line only
+  | { type: "gee:inline:crash"; code: "content_uncaught" | "content_unhandled"; message: string }
   // Gee's scout (content/scout.ts): circle, explain, the badge on investor pages
   | { type: "gee:inline:capture"; text: string; links: string[]; page_url: string; page_title: string }
   | { type: "gee:inline:capture-track"; body: CaptureTrack }

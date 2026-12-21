@@ -541,9 +541,9 @@ async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
     throw new HttpError(403, "We couldn't open that file. In Google, click Share → General access → \"Anyone with the link\" (Viewer), then try again.");
   }
   const size = Number(res.headers.get("content-length") ?? 0);
-  if (size > 100 * 1024 * 1024) throw new HttpError(413, "That file is over 100 MB.");
+  if (size > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
   const blob = await res.blob();
-  if (blob.size > 100 * 1024 * 1024) throw new HttpError(413, "That file is over 100 MB.");
+  if (blob.size > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
   const isPdf = g.ext === "pdf";
   if (isPdf && !type.includes("pdf")) throw new HttpError(415, "That Drive file isn't a PDF. Upload it directly instead.");
   const disposition = res.headers.get("content-disposition") ?? "";

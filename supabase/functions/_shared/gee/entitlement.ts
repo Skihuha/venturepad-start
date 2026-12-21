@@ -45,9 +45,9 @@ export interface Decision { allowed: boolean; status: number; code?: string; mes
 
 const MESSAGES: Record<Exclude<AccountState, "active" | "free">, string> = {
   suspended: "This VenturePrep account is suspended. Contact support if you think that's a mistake.",
-  no_subscription: "You've used your free Gee answers. More come with a VenturePrep package; reading forms, matching files and your saved answers stay free.",
+  no_subscription: "You've used your free Gee uses. More come with a VenturePrep package; reading forms, matching files and your saved answers stay free.",
   expired: "Your VenturePrep package has ended. Renew it for more Gee answers; your saved applications are still here.",
-  no_entitlement: "You've used your free Gee answers, and your current package doesn't include Gee. Choose a package that does.",
+  no_entitlement: "You've used your free Gee uses, and your current package doesn't include Gee. Choose a package that does.",
   allowance_used: "You've used all the Gee answers in your package. Top up on VenturePrep to continue.",
 };
 
@@ -69,7 +69,7 @@ export function entitlementView(db: DbAccountState, state: AccountState) {
     package: db.gee_pass ? { name: db.gee_pass.product_name ?? db.gee_pass.product_id, ends_at: db.gee_pass.ends_at } : null,
     uses: db.gee_pass ? { allowance: db.gee_pass.allowance, used: db.gee_pass.used, remaining: db.gee_pass.remaining } : null,
     message: state === "active" ? null
-      : state === "free" ? `You have ${db.free?.remaining ?? 0} free Gee answer${db.free?.remaining === 1 ? "" : "s"} left.`
+      : state === "free" ? `You have ${db.free?.remaining ?? 0} free Gee use${db.free?.remaining === 1 ? "" : "s"} left. One application counts as one use, however many answers Gee writes in it.`
       : MESSAGES[state],
   };
 }

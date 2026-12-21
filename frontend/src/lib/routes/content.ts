@@ -2,6 +2,7 @@
 import { supabase } from "@/lib/supabase";
 import { nairobiDay } from "@/lib/tz";
 import { type Ctx, fail, asTagList, sessionUser, requireUserId } from "./shared";
+import { isAutomated } from "@/lib/funnel";
 
 // ── Articles & events ────────────────────────────────────────────────────────
 export async function listArticles({ url }: Ctx) {
@@ -131,6 +132,9 @@ export async function deleteEvent({ m }: Ctx) {
 
 // ── Page analytics (RPC track_page_visit; works signed in or not) ───────────
 export async function trackPageVisit({ body }: Ctx) {
+  // Automated browsers are not visitors; real ones are recorded right away (the
+  // first page view comes before any tap, so it isn't held back like funnel events).
+  if (isAutomated()) return { ok: true };
   const { error } = await supabase.rpc("track_page_visit", {
     _token: String(body?.session_token ?? ""),
     _path: String(body?.path ?? "").slice(0, 500),

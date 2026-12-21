@@ -4,6 +4,12 @@
 BEGIN;
 CREATE FUNCTION pg_temp.check(ok boolean, name text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS NOT TRUE THEN RAISE EXCEPTION 'FAILED: %', name; END IF; RAISE NOTICE 'ok  %', name; END $$;
+-- Looks a row up as the database owner: the tables behind the Market are closed to
+-- signed-in users (20261231500000_data_access.sql), and tests still need ids.
+CREATE FUNCTION pg_temp.lookup(_t text, _col text, _where text, _val text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $lk$
+DECLARE r text; BEGIN EXECUTE format('SELECT %I::text FROM public.%I WHERE %I = $1 LIMIT 1', _col, _t, _where) INTO r USING _val; RETURN r; END $lk$;
+GRANT EXECUTE ON FUNCTION pg_temp.lookup(text, text, text, text) TO anon, authenticated;
+
 
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000019e1', 'dg-founder@test.local');
 INSERT INTO public.user_roles (user_id, role) VALUES ('00000000-0000-0000-0000-0000000019e1', 'founder') ON CONFLICT DO NOTHING;
@@ -51,9 +57,9 @@ SELECT pg_temp.check((SELECT role FROM public.deal_investors di JOIN public.inve
 
 -- Investor base from the model: sure answers and real country codes only
 SELECT public.investor_type_apply(jsonb_build_array(
-  jsonb_build_object('id', (SELECT id FROM public.investors WHERE slug = 'dg-x'), 'type', 'vc', 'sure', true, 'country', 'ke', 'country_sure', true),
-  jsonb_build_object('id', (SELECT id FROM public.investors WHERE slug = 'dg-y'), 'type', 'vc', 'sure', false, 'country', 'NG', 'country_sure', false)),
-  ARRAY[(SELECT id FROM public.investors WHERE slug = 'dg-x'), (SELECT id FROM public.investors WHERE slug = 'dg-y')]);
+  jsonb_build_object('id', pg_temp.lookup('investors', 'id', 'slug', 'dg-x')::uuid, 'type', 'vc', 'sure', true, 'country', 'ke', 'country_sure', true),
+  jsonb_build_object('id', pg_temp.lookup('investors', 'id', 'slug', 'dg-y')::uuid, 'type', 'vc', 'sure', false, 'country', 'NG', 'country_sure', false)),
+  ARRAY[pg_temp.lookup('investors', 'id', 'slug', 'dg-x')::uuid, pg_temp.lookup('investors', 'id', 'slug', 'dg-y')::uuid]);
 SELECT pg_temp.check((SELECT hq_country || '/' || hq_source FROM public.investors WHERE slug = 'dg-x') = 'KE/ai', 'a sure base is stored, marked ai');
 SELECT pg_temp.check((SELECT hq_country FROM public.investors WHERE slug = 'dg-y') IS NULL AND (SELECT hq_checked_at FROM public.investors WHERE slug = 'dg-y') IS NOT NULL,
   'an unsure base is not stored, but marked as asked');
@@ -64,7 +70,7 @@ SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000019e1', true);
 SELECT set_config('test.p', public.market_pulse('{"country":"SY"}'::jsonb)::text, true);
 SELECT pg_temp.check((current_setting('test.p')::jsonb->'fill'->>'stage_est')::int = 2, 'Funding trends says how many stages are estimated');
-SELECT pg_temp.check((SELECT (public.market_round(d.id)->>'stage_estimated')::boolean FROM public.deals d WHERE source_url = 'https://dg.test/b2'),
+SELECT pg_temp.check((public.market_round(pg_temp.lookup('deals', 'id', 'source_url', 'https://dg.test/b2')::uuid)->>'stage_estimated')::boolean,
   'a round says its stage is estimated');
 DO $$ BEGIN
   BEGIN PERFORM public.deal_stage_est_refresh(); RAISE EXCEPTION 'FAILED: a founder ran the refresh';

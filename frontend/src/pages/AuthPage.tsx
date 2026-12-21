@@ -101,7 +101,7 @@ export function TagSelect({ options, selected, onChange, label, optional = false
 // ─── Main ─────────────────────────────────────────────────────────────────────
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
-  const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "1");
+  const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "1" || searchParams.get("mode") === "signup");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
   const inAppBrowser = isEmbeddedBrowser();
@@ -358,8 +358,8 @@ export default function AuthPage() {
       toast({ title: "A few details still needed", description: stillNeeded.join(", "), variant: "destructive" });
       return;
     }
-    if (data.password.length < 8) {
-      toast({ title: "Password too short", description: "Use at least 8 characters.", variant: "destructive" });
+    if (data.password.length < 10) {
+      toast({ title: "Password too short", description: "Use at least 10 characters.", variant: "destructive" });
       return;
     }
     setLoading(true);
@@ -811,7 +811,7 @@ export default function AuthPage() {
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 8 chars)</label>
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 10 characters)</label>
                   <Input type="password" placeholder="••••••••" value={data.password}
                     onChange={(e) => set("password", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
@@ -967,7 +967,7 @@ export default function AuthPage() {
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 8 chars)</label>
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 10 characters)</label>
                   <Input type="password" placeholder="••••••••" value={data.password}
                     onChange={(e) => set("password", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
@@ -1128,7 +1128,7 @@ export default function AuthPage() {
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 8 chars)</label>
+                  <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 10 characters)</label>
                   <Input type="password" placeholder="••••••••" value={data.password}
                     onChange={(e) => set("password", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />

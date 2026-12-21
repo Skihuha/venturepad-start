@@ -70,6 +70,7 @@ function Welcome() {
         <div>
           <h1>{name ? `Welcome, ${name}. Gee is ready.` : "Welcome to Gee"}</h1>
           <p className="muted">Gee writes your funding applications from your Founder Vault, right in the form. You read every word, and you submit.</p>
+          <p className="muted">Gee reads a page only when it is an application, a funding call, an investor's page or LinkedIn, or when you ask. It never reads your email, chats, documents or code.</p>
         </div>
       </header>
 

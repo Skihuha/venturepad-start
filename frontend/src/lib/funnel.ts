@@ -32,11 +32,45 @@ export type FunnelEvent =
   | "market_explore" | "market_pulse" | "market_leads" | "market_coinvestors" | "market_focus" | "market_round" | "market_export" | "market_save" | "market_ask" | "market_public_view" | "market_coinvest"
   | "dna_context_done" | "dna_chapter_done" | "dna_story_done" | "dna_gate_shown" | "dna_report_viewed" | "dna_is_this_you" | "dna_counter_clicked";
 
+// ── Real visitors only ───────────────────────────────────────────────────────
+// Scripts and test browsers made most of the early funnel (sign-up steps 2 s apart).
+// Nothing is recorded from an automated browser, and events wait for the first real
+// tap, key, scroll or wheel in this tab; events from a tab nobody touched are dropped.
+const BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|phantom|puppeteer|playwright|selenium/i;
+
+export function isAutomated(): boolean {
+  try {
+    if (typeof navigator === "undefined") return true;
+    return navigator.webdriver === true || BOT_UA.test(navigator.userAgent || "");
+  } catch { return false; }
+}
+
+let human = false;
+const waiting: Array<() => void> = [];
+function markHuman(e: Event) {
+  if (!e.isTrusted || human) return;
+  human = true;
+  for (const ev of ["pointerdown", "keydown", "touchstart", "scroll", "wheel"]) window.removeEventListener(ev, markHuman, true);
+  waiting.splice(0).forEach((f) => f());
+}
+if (typeof window !== "undefined") {
+  for (const ev of ["pointerdown", "keydown", "touchstart", "scroll", "wheel"]) window.addEventListener(ev, markHuman, { capture: true, passive: true });
+}
+
+/** Runs `send` once a real person has used this tab; never for automated browsers. */
+export function whenHuman(send: () => void): void {
+  if (isAutomated()) return;
+  if (human) { send(); return; }
+  if (waiting.length < 50) waiting.push(send);
+}
+
 export function trackEvent(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {
-  const token = getSessionToken();
-  void Promise.resolve(
-    supabase.rpc("track_event" as any, { _token: token.length >= 16 ? token : null, _event: event, _props: props }),
-  ).catch(() => { /* analytics never breaks the page */ });
+  whenHuman(() => {
+    const token = getSessionToken();
+    void Promise.resolve(
+      supabase.rpc("track_event" as any, { _token: token.length >= 16 ? token : null, _event: event, _props: props }),
+    ).catch(() => { /* analytics never breaks the page */ });
+  });
 }
 
 /** Fire once per browser for a key (e.g. the first time a tool is opened). */

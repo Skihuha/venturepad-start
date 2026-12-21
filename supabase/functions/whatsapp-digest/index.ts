@@ -20,6 +20,7 @@ import {
 } from "../_shared/wa-digest.ts";
 
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 setAiAgent("whatsapp-digest");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -158,7 +159,7 @@ async function composeNow(admin: SupabaseClient) {
 async function linkAnswers(u: string | null): Promise<boolean> {
   if (!u) return false;
   try {
-    const res = await fetch(u, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepBot/1.0)" } });
+    const res = await safeFetch(u, { method: "GET", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; VenturePrepBot/1.0)" } });
     await res.body?.cancel();
     return res.status < 400 || [401, 403, 405, 429, 503].includes(res.status);
   } catch { return false; }

@@ -26,20 +26,29 @@ export const daily = (feature: string, userId: string, limit: number): RateRule 
   ({ key: `day:${feature}:${userId}`, limit, windowS: 86_400 });
 
 /**
- * The whole app's AI calls per day (AI_DAILY_CALLS, default 3000): a ceiling on
- * cost if something loops or is abused. Uses the service key from the function's
- * own environment; skipped where there is none (tests, local scripts).
+ * AI calls per day, in two budgets (review 2026-12, B3): background jobs (news reading,
+ * feeds, crawls: BACKGROUND_AI_AGENTS) may use AI_BACKGROUND_DAILY_CALLS (default 2000);
+ * everything together stays under AI_DAILY_CALLS (default 3500). So a busy news day can
+ * never use up what founders' tools need. Uses the function's own service key; skipped
+ * where there is none (tests, local scripts).
  */
-export async function aiBudgetOk(): Promise<boolean> {
-  const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !key) return true;
-  const limit = Number(Deno.env.get("AI_DAILY_CALLS") ?? "3000") || 3000;
+export const BACKGROUND_AI_AGENTS = new Set([
+  "deal-radar", "opportunities-feeds", "opportunities-verify", "events-feed", "graph-crawl", "graph-snapshot",
+  "gee-checks", "whatsapp-digest", "market-alerts", "email-sweep", "founder-nudges", "opportunity-reminders",
+]);
+
+export function aiBudgets(env: (k: string) => string | undefined = (k) => Deno.env.get(k)) {
+  const total = Number(env("AI_DAILY_CALLS") ?? "3500") || 3500;
+  const background = Math.min(total, Number(env("AI_BACKGROUND_DAILY_CALLS") ?? "2000") || 2000);
+  return { total, background };
+}
+
+async function hit(url: string, key: string, rlKey: string, limit: number): Promise<boolean> {
   try {
     const res = await fetch(`${url}/rest/v1/rpc/rl_hit`, {
       method: "POST",
       headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ _key: "ai:day", _limit: limit, _window_seconds: 86_400 }),
+      body: JSON.stringify({ _key: rlKey, _limit: limit, _window_seconds: 86_400 }),
     });
     if (!res.ok) { console.warn("[ai-budget]", res.status); return true; }
     return (await res.json()) !== false;
@@ -47,6 +56,15 @@ export async function aiBudgetOk(): Promise<boolean> {
     console.warn("[ai-budget]", String(e));
     return true;
   }
+}
+
+export async function aiBudgetOk(agent?: string | null): Promise<boolean> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return true;
+  const b = aiBudgets();
+  if (agent && BACKGROUND_AI_AGENTS.has(agent) && !(await hit(url, key, "ai:day:background", b.background))) return false;
+  return hit(url, key, "ai:day", b.total);
 }
 
 /** The caller's address as the gateway passed it on ("unknown" if absent). */

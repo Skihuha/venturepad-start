@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.rpc("health_snapshot");
   if (error) console.error("[health] snapshot:", error.message);
   const snap = (error ? null : data) as Snapshot | null;
-  const aiLimit = Number(Deno.env.get("AI_DAILY_CALLS") ?? "3000") || 3000;
+  const aiLimit = Number(Deno.env.get("AI_DAILY_CALLS") ?? "3500") || 3500;
   const checks = healthChecks(snap, { aiLimit, aiKey: !!Deno.env.get("GROQ_API_KEY") || !!Deno.env.get("ANTHROPIC_API_KEY") });
   const ok = Object.values(checks).every(Boolean);
 

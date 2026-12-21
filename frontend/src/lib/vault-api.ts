@@ -109,13 +109,13 @@ export const VAULT_TYPES: Record<string, string> = {
   mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
 };
 export const VAULT_ACCEPT = Object.keys(VAULT_TYPES).map((e) => `.${e}`).join(",");
-export const VAULT_MAX_BYTES = 100 * 1024 * 1024;
+export const VAULT_MAX_BYTES = 50 * 1024 * 1024;
 
 export function validateUpload(file: File): string {
   const ext = (file.name.split(".").pop() || "").toLowerCase();
   const type = VAULT_TYPES[ext];
   if (!type) throw new VaultError("That file type isn't supported. Upload a PDF, slides, document, spreadsheet, image or MP4/WebM video.");
-  if (file.size > VAULT_MAX_BYTES) throw new VaultError("Files can be up to 100 MB. For longer videos, add a YouTube or Loom link instead.");
+  if (file.size > VAULT_MAX_BYTES) throw new VaultError("Files can be up to 50 MB. For longer videos, add a YouTube or Loom link instead.");
   return type;
 }
 

@@ -22,7 +22,7 @@ export const VAULT_TYPES: Record<string, string> = {
   csv: "text/csv", txt: "text/plain", md: "text/markdown",
   mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
 };
-export const VAULT_MAX_BYTES = 100 * 1024 * 1024;
+export const VAULT_MAX_BYTES = 50 * 1024 * 1024;
 export async function uploadVaultFile({ body }: Ctx) {
   const uid = await requireUserId();
   const fd = body as FormData;
@@ -33,7 +33,7 @@ export async function uploadVaultFile({ body }: Ctx) {
   if (!contentType) {
     throw { detail: "That file type isn't supported. Upload a PDF, slides, document, spreadsheet, image or MP4/WebM video.", status_code: 415 };
   }
-  if (file.size > VAULT_MAX_BYTES) throw { detail: "Files can be up to 100 MB. For longer videos, share a YouTube or Loom link instead.", status_code: 413 };
+  if (file.size > VAULT_MAX_BYTES) throw { detail: "Files can be up to 50 MB. For longer videos, share a YouTube or Loom link instead.", status_code: 413 };
   const path = `${uid}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
   const up = await supabase.storage.from("vault").upload(path, file, { contentType });
   fail(up.error);

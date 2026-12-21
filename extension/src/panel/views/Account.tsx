@@ -8,7 +8,7 @@ import { Team } from "./Team";
 import { canUsePremium } from "./Gate";
 
 const STATE_LABEL: Record<string, string> = {
-  active: "Gee is on", free: "Free answers", allowance_used: "All Gee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include Gee", suspended: "Suspended",
+  active: "Gee is on", free: "Free uses", allowance_used: "All Gee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include Gee", suspended: "Suspended",
 };
 
 export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () => void; onRefresh: () => void }) {
@@ -32,7 +32,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         {me.user.name && <p className="muted">{me.user.email}</p>}
         <div className="row"><span className={`pill ${e.state === "active" ? "good" : "warn"}`}>{STATE_LABEL[e.state] ?? e.state}</span></div>
         {e.package && <p className="small">Package: {e.package.name}, until {fmtDate(e.package.ends_at)}. Packages are one-off; nothing renews automatically.</p>}
-        {e.free && e.state === "free" && <p className="small">Free Gee answers: {e.free.used} of {e.free.allowance} used, {e.free.remaining} left.</p>}
+        {e.free && e.state === "free" && <p className="small">Free Gee uses: {e.free.used} of {e.free.allowance} used, {e.free.remaining} left. One application counts as one use.</p>}
         {e.uses && <p className="small">Gee uses: {e.uses.used} of {e.uses.allowance} used, {e.uses.remaining} left.</p>}
         {e.message && <p className="small">{e.message}</p>}
         {answers && answers.reused > 0 && <Notice tone="good">Last 30 days: {answers.reused} saved {answers.reused === 1 ? "answer" : "answers"} reused at no charge, {answers.drafted} new.</Notice>}

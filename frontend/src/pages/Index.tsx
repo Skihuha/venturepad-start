@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Users, CalendarDays, ChevronDown, Moon, Sun, Wallet, Menu, X, MapPin, MessageCircle } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
-import { VentureChat } from "@/components/layout/VentureChat";
+import { VentureChatLazy as VentureChat } from "@/components/layout/VentureChatLazy";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { nairobiDay } from "@/lib/tz";

@@ -22,6 +22,7 @@ import {
 import { fetchTable, SME_EVENTS_PAGE, smeEvent } from "../_shared/sme-centre.ts";
 
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 setAiAgent("events-feed");
 const UA = "Mozilla/5.0 (compatible; VenturePrepEvents/1.0; +https://ventureprepservices.com)";
 const EB_QUERIES = ["startup", "tech", "technology", "entrepreneurship", "investment", "business", "ai", "fintech", "networking",
@@ -44,7 +45,7 @@ async function get(url: string, timeoutMs = 25_000): Promise<string | null> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: ctrl.signal, redirect: "follow", headers: { "user-agent": UA, accept: "text/html" } });
+    const res = await safeFetch(url, { signal: ctrl.signal, headers: { "user-agent": UA, accept: "text/html" } });
     return res.ok ? await res.text() : null;
   } catch { return null; } finally { clearTimeout(t); }
 }
