@@ -2,11 +2,12 @@
 # Database rule tests: a fresh Supabase Postgres in Docker, every migration in
 # order (exactly as `supabase db push` would), then tests/*_test.sql.
 # Needs Docker. Run from anywhere:  supabase/tests/run.sh
-# KEEP=1 leaves the database running afterwards (container "vp-db-test").
+# KEEP=1 leaves the database running afterwards (container "vp-db-test", or DB_NAME).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-IMAGE="${PG_IMAGE:-supabase/postgres:15.8.1.085}"
-NAME=vp-db-test
+# Same major version as production (17). PG_IMAGE=supabase/postgres:15.8.1.085 runs the old one.
+IMAGE="${PG_IMAGE:-supabase/postgres:17.6.1.063}"
+NAME="${DB_NAME:-vp-db-test}"
 
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -e POSTGRES_PASSWORD=postgres "$IMAGE" >/dev/null
@@ -29,6 +30,8 @@ psql_pg()    { docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q "$@
 dups=$(ls migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
 if [ -n "$dups" ]; then echo "::error::two migrations share a version: $dups (rename one to a new, later number)"; exit 1; fi
 
+# The Postgres 17 image has no storage tables: the storage service makes them on a hosted project.
+if ! psql_admin -tAc "select to_regclass('storage.objects')" | grep -q objects; then psql_admin < tests/storage-schema.sql > /dev/null; fi
 psql_admin < tests/prelude.sql 2>/dev/null
 for f in migrations/*.sql; do
   echo "apply $(basename "$f")"

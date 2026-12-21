@@ -131,8 +131,8 @@ RESET ROLE;
 
 -- ── search stays inside one founder's files ──────────────────────────────────
 INSERT INTO public.vault_files (id, user_id, filename, storage_path) VALUES
-  ('00000000-0000-0000-0000-00000000ef01', '00000000-0000-0000-0000-00000000ee01', 'a.pdf', 'a/a.pdf'),
-  ('00000000-0000-0000-0000-00000000ef02', '00000000-0000-0000-0000-00000000ee02', 'b.pdf', 'b/b.pdf');
+  ('00000000-0000-0000-0000-00000000ef01', '00000000-0000-0000-0000-00000000ee01', 'a.pdf', '00000000-0000-0000-0000-00000000ee01/a.pdf'),
+  ('00000000-0000-0000-0000-00000000ef02', '00000000-0000-0000-0000-00000000ee02', 'b.pdf', '00000000-0000-0000-0000-00000000ee02/b.pdf');
 INSERT INTO public.vault_file_pages (file_id, version, page_no, text) VALUES
   ('00000000-0000-0000-0000-00000000ef01', 1, 1, 'Our irrigation pumps serve farmers.'),
   ('00000000-0000-0000-0000-00000000ef02', 1, 1, 'Secret irrigation strategy of founder B.');
