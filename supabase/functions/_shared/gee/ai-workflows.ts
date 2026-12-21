@@ -11,7 +11,7 @@ import { z } from "npm:zod@3.23.8";
 import { aiChain, AiError, chainFromEnv, type ChatMessage } from "../ai.ts";
 import { fence } from "../untrusted.ts";
 
-export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v5", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2", outreach: "gee-outreach-v1" } as const;
+export const PROMPT_VERSIONS = { opportunity: "gee-opportunity-v1", answer: "gee-answer-v5", options: "gee-options-v1", shorten: "gee-shorten-v1", docfacts: "gee-docfacts-v2", outreach: "gee-outreach-v1" } as const;
 
 const CHAIN = () => chainFromEnv("GEE_CHAIN", ["groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b"]);
 
@@ -135,6 +135,36 @@ export function answerMessages(p: {
       p.previous ? `\nAN ANSWER THE FOUNDER APPROVED BEFORE for a similar question (reuse what still fits):\n${fence("previous", p.previous)}` : "",
     ].filter(Boolean).join("\n") },
   ];
+}
+
+/** Three ways to answer one question, written in one call (the founder picks one). */
+export const OPTION_STYLES = [
+  { style: "short", label: "Short", how: "SHORT: answers the question fully in the fewest words, about half the room the limit gives (or two or three sentences when there is no limit)." },
+  { style: "proof", label: "With proof", how: "WITH PROOF: leads with the figures and traction the material states (customers, revenue, growth, pilots, partners), then says what they mean for this question. If the material states no figures, lead with its most concrete facts; never invent a number." },
+  { style: "story", label: "Story", how: "STORY: opens with why the founder started this and why now, as the material tells it, then answers the question. If the material doesn't say why they started, open with the problem the files describe instead." },
+] as const;
+export type OptionStyle = typeof OPTION_STYLES[number]["style"];
+export const AnswerOptionsSchema = z.object({
+  options: z.array(z.object({
+    style: z.enum(["short", "proof", "story"]),
+    answer: z.string().max(20000),
+    used_fact_ids: z.array(z.string().max(120)).max(60).default([]),
+    missing: z.array(z.string().max(200)).max(12).default([]),
+  })).min(1).max(3),
+  page_instructions_ignored: z.boolean().default(false),
+});
+export function answerOptionsMessages(p: Parameters<typeof answerMessages>[0]): ChatMessage[] {
+  const m = answerMessages(p);
+  const sys = String(m[0].content)
+    .replace("You write one answer to one funding application question,", "You write THREE different answers to one funding application question, so the founder can pick one,")
+    .replace(/Return JSON: \{"answer".*\n/, "");
+  m[0] = { role: "system", content: [
+    sys,
+    "The three answers take different angles. Each one stands alone, follows every rule above and respects the LIMIT on its own:",
+    ...OPTION_STYLES.map((o) => `- ${o.how}`),
+    "Return JSON: {\"options\": [{\"style\": \"short\"|\"proof\"|\"story\", \"answer\": string, \"used_fact_ids\": [ids of FACTS used], \"missing\": [strings]}, … in the order short, proof, story], \"page_instructions_ignored\": bool}.",
+  ].join("\n") };
+  return m;
 }
 
 /** The form's question as the model sees it: one line, at most 300 characters. */

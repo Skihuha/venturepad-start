@@ -106,3 +106,22 @@ svg.sketch { width: 100%; height: auto; display: block; overflow: visible; }
 .sketch .sk-mark { fill: none; stroke: var(--navy); stroke-width: 2.4; stroke-linecap: round; }
 .sketch .sk-dot { fill: #fff; stroke: var(--navy); stroke-width: 1.6; }
 .sketch .sk-end { fill: var(--green); stroke: var(--navy); stroke-width: 1.6; }
+
+/* Welcome tab (welcome.tsx) */
+body.welcome { background: var(--bg); }
+.welcome-wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+.welcome-top { display: flex; gap: 14px; align-items: center; }
+.welcome-top h1 { font-size: 24px; }
+.step-head { display: flex; align-items: center; gap: 10px; }
+.step-head h2 { margin: 0; flex: 1; }
+.step-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--navy); color: #fff; flex: none; }
+.step.done .step-n { background: var(--green); color: var(--navy); }
+table.keys { border-collapse: collapse; width: 100%; }
+table.keys th { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; white-space: nowrap; font-weight: 600; }
+table.keys td { padding: 8px 0; border-top: 1px solid var(--line); }
+table.keys tr:first-child td { border-top: 0; }
+kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: #EEF1F4; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+.welcome-end { justify-content: flex-end; }
+.switch-row { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; cursor: pointer; font-size: 13px; }
+.switch-row input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; flex: none; accent-color: var(--green-d); }
+details.card summary { cursor: pointer; font-weight: 600; min-height: 24px; }

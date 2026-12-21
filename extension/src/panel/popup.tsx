@@ -1,11 +1,11 @@
 // ── Gee's toolbar popup: the everyday way in ────────────────────────────────
-// Light on purpose: Gee on this site (in the answer boxes), the founder's three key
+// Light on purpose: fill this application, Gee on this site, the founder's switches, the three key
 // files, and a way into the full side panel for anyone who wants it. Answers happen
 // in the answer box itself (content/inline.ts), not here.
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { originPattern, unsupportedReason } from "../lib/tabs";
-import { Busy, ErrorBox, Gee, Notice, useAction } from "./ui";
+import { Busy, ErrorBox, Notice, useAction } from "./ui";
 import { useBoot } from "./boot";
 import { SignIn } from "./views/SignIn";
 import { AccessBanner, canUseAi, canUsePremium, UpdateBanner } from "./views/Gate";
@@ -70,7 +70,6 @@ function Popup() {
           <UpdateBanner me={boot.me} required={updateRequired} />
           {boot.me.entitlement.state !== "active" && <AccessBanner ent={boot.me.entitlement} />}
           <main>
-            <EveryPage tab={tab} />
             <InvestorCard url={tab?.url} canAi={canUseAi(boot.me.entitlement)} />
             <ThisSite tab={tab} />
             <YourFiles compact canUpload={canUsePremium(boot.me.entitlement)}
@@ -82,7 +81,7 @@ function Popup() {
               <button className="btn ghost" onClick={openPanel} data-gee="open-panel">Open the full Gee panel</button>
               <button className="link" onClick={signOut}>Sign out</button>
             </div>
-            <p className="muted small">The panel checks a whole funding page and lists every question. You don't need it for answers: click into a question and Gee is there.</p>
+            <p className="muted small">You don't need the panel for answers: click into a question and Gee is there. The panel checks a whole funding page against your files.</p>
           </main>
         </>
       )}
@@ -90,151 +89,109 @@ function Popup() {
   );
 }
 
-/** Gee on every page: the badge on funding calls, investor pages and LinkedIn, and circling.
- *  Recommended and on by default: offered first until the founder allows all sites (Chrome
- *  must ask, so it can't be switched on silently). The badge has its own off switch. */
-function EveryPage({ tab }: { tab: chrome.tabs.Tab | null }) {
-  const [st, setSt] = useState<{ all: boolean; badge: boolean; later: boolean } | null>(null);
-  const refresh = async () => {
-    const [all, v, l] = await Promise.all([
-      chrome.permissions.contains({ origins: ALL }),
-      chrome.storage.sync.get("gee.scout"),
-      chrome.storage.local.get("gee.scout.later"),
-    ]);
-    setSt({ all, badge: v["gee.scout"] !== false, later: !!l["gee.scout.later"] });
-  };
-  useEffect(() => { refresh(); }, []);
-  const allow = useAction(async () => {
-    if (!(await chrome.permissions.request({ origins: ALL }))) throw new Error("Chrome didn't allow it. You can try again any time.");
-    await chrome.storage.sync.set({ "gee.scout": true });
-    trackEvent("gee_every_page_on");
-    if (tab?.id) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => undefined);
-    await refresh();
-  });
-  const setBadge = async (on: boolean) => { await chrome.storage.sync.set({ "gee.scout": on }); await refresh(); };
-  if (!st) return null;
-  if (st.all) {
-    return (
-      <div className="spread small" data-gee="every-page">
-        <span className="muted">{st.badge ? "Gee's badge shows on funding calls, investor pages and LinkedIn." : "Gee's badge is off."}</span>
-        <button className="link" onClick={() => setBadge(!st.badge)}>{st.badge ? "Turn badge off" : "Turn badge on"}</button>
-      </div>
-    );
-  }
-  if (st.later) return null;
-  return (
-    <div className="card col" data-gee="every-page">
-      <p><strong>Gee on every page (recommended)</strong></p>
-      <p className="muted small">On a funding call, an investor's site or LinkedIn, Gee shows a small badge: is this for you, and circle a person or fund to add them to your tracker. Gee reads a page only when it looks like one of these, or when you circle or ask. Chrome asks you once.</p>
-      <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy} data-gee="every-page-on">Turn on Gee everywhere</button>
-      <button className="link" onClick={async () => { await chrome.storage.local.set({ "gee.scout.later": Date.now() }); await refresh(); }}>Not now</button>
-      <ErrorBox error={allow.error} />
-    </div>
-  );
-}
-
-const NOT_FORMS = /(^|\.)(youtube(-nocookie)?\.com|vimeo\.com|maps\.google\.com|doubleclick\.net|facebook\.com|twitter\.com|x\.com|linkedin\.com|instagram\.com|tiktok\.com|spotify\.com|soundcloud\.com|loom\.com|calendly\.com|recaptcha\.net|hcaptcha\.com|stripe\.com|paypal\.com|intercom\.io|hubspot\.com|zendesk\.com|tawk\.to|crisp\.chat)$/;
-
-/** Origins of forms embedded in the page from other sites (the popup's click lets Gee look at the page). */
-async function formFrames(tabId: number, url: string): Promise<string[]> {
-  try {
-    const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: () => [...document.querySelectorAll("iframe")]
-      // a form is a sizeable frame; tracking pixels and tiny widgets aren't
-      .filter((f) => { const r = f.getBoundingClientRect(); return r.width >= 250 && r.height >= 150; }).map((f) => f.src).filter(Boolean) });
-    const own = new URL(url).origin;
-    const out = new Set<string>();
-    for (const src of (r?.result as string[] | undefined) ?? []) {
-      try { const u = new URL(src); if (/^https?:$/.test(u.protocol) && u.origin !== own && !NOT_FORMS.test(u.hostname)) out.add(u.origin); } catch { /* not a URL */ }
-    }
-    return [...out].slice(0, 4);
-  } catch { return []; }
-}
-
 function plan(me: Me): string {
   const e = me.entitlement;
   if (e.state === "active") return `${e.package?.name ?? "Package"}${e.uses ? ` · ${e.uses.remaining} Gee ${e.uses.remaining === 1 ? "use" : "uses"} left` : ""}`;
-  if (e.state === "free" && e.free) return `Free · ${e.free.remaining} Gee ${e.free.remaining === 1 ? "answer" : "answers"} left`;
+  if (e.state === "free" && e.free) return `Free · ${e.free.remaining} Gee ${e.free.remaining === 1 ? "use" : "uses"} left (one per application)`;
   return me.user.email ?? "by VenturePrep";
 }
 
-/** Gee in the answer boxes of the site the founder is on: one switch. */
+/** Gee on this page: fill the application, hide Gee here, and the founder's switches.
+ *  Gee is on every site from install (1.2.0); Chrome's own "Site access" menu can still
+ *  hold it back on a site, and then this offers to allow it again. */
+const SWITCHES: Array<{ key: string; area: "sync" | "local"; label: string; invert?: boolean }> = [
+  { key: "gee.auto", area: "sync", label: "Show answers when I click into a box" },
+  { key: "gee.autodraft", area: "sync", label: "Write long answers as soon as I start an application (one use covers it)" },
+  { key: "gee.slash", area: "sync", label: "// shortcuts in any box" },
+  { key: "gee.scout", area: "sync", label: "Gee's badge on funding calls, investor pages and LinkedIn" },
+  { key: "gee.inline.off", area: "local", label: "Pause Gee everywhere", invert: true },
+];
 function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
   const url = tab?.url;
   const blocked = unsupportedReason(url);
-  const host = (() => { try { return new URL(url ?? "").host; } catch { return ""; } })();
-  const [st, setSt] = useState<{ on: boolean; all: boolean; paused: boolean; frames: string[] } | null>(null);
+  const host = (() => { try { return new URL(url ?? "").hostname; } catch { return ""; } })();
+  const [st, setSt] = useState<{ allowed: boolean; hidden: boolean; values: Record<string, boolean> } | null>(null);
   const refresh = async () => {
-    if (!url || blocked) return;
-    const [on, all, v, frames] = await Promise.all([
-      chrome.permissions.contains({ origins: [originPattern(url)] }),
-      chrome.permissions.contains({ origins: [ALL[0]] }),
-      chrome.storage.local.get("gee.inline.off"),
-      formFrames(tab!.id!, url),
+    const [allowed, sy, lo] = await Promise.all([
+      url && !blocked ? chrome.permissions.contains({ origins: [originPattern(url)] }) : Promise.resolve(true),
+      chrome.storage.sync.get(["gee.auto", "gee.autodraft", "gee.slash", "gee.scout", "gee.scout.hidden"]),
+      chrome.storage.local.get(["gee.inline.off"]),
     ]);
-    // embedded forms from other sites (Airtable, Typeform, a portal…) that Gee may not enter yet
-    const missing: string[] = [];
-    for (const o of frames) if (!(await chrome.permissions.contains({ origins: [`${o}/*`] }))) missing.push(o);
-    setSt({ on, all, paused: !!v["gee.inline.off"], frames: missing });
+    const values: Record<string, boolean> = {};
+    for (const sw of SWITCHES) { const v = (sw.area === "sync" ? sy : lo)[sw.key]; values[sw.key] = sw.invert ? !!v : v !== false; }
+    setSt({ allowed, hidden: ((sy["gee.scout.hidden"] as string[] | undefined) ?? []).includes(host), values });
   };
   useEffect(() => { refresh(); }, [url]);
-
-  /** Into this page now, so the founder doesn't need to reload. */
   const inject = async () => {
     if (!tab?.id) return;
-    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["content.js"] })
-      .catch(() => chrome.scripting.executeScript({ target: { tabId: tab.id! }, files: ["content.js"] }).catch(() => undefined));
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["content.js"] }).catch(() => undefined);
   };
-  const turnOn = useAction(async (origins: string[]) => {
-    // Chrome asks the founder; must be the first thing in the click
-    if (!(await chrome.permissions.request({ origins }))) throw new Error("Chrome didn't allow it. You can try again any time.");
-    await chrome.storage.local.remove("gee.inline.off");
-    await inject();
-    await refresh();
+  const allow = useAction(async () => {
+    if (!(await chrome.permissions.request({ origins: ALL }))) throw new Error("Chrome didn't allow it. You can try again any time.");
+    await inject(); await refresh();
   });
-  const turnOff = useAction(async (origins: string[]) => {
-    await chrome.permissions.remove({ origins });
-    await refresh();
+  const fill = useAction(async () => {
+    if (!tab?.id) return;
+    await chrome.runtime.sendMessage({ type: "gee:fill-tab", tabId: tab.id });
+    window.close();
   });
-  const resume = useAction(async () => { await chrome.storage.local.remove("gee.inline.off"); await inject(); await refresh(); });
-
-  const pageAndForms = () => [originPattern(url!), ...(st?.frames ?? []).map((o) => `${o}/*`)];
-  const formHosts = (st?.frames ?? []).map((o) => o.replace(/^https?:\/\//, ""));
+  const setHidden = async (hide: boolean) => {
+    const v = await chrome.storage.sync.get("gee.scout.hidden");
+    const list = new Set((v["gee.scout.hidden"] as string[] | undefined) ?? []);
+    if (hide) list.add(host); else list.delete(host);
+    await chrome.storage.sync.set({ "gee.scout.hidden": [...list].slice(-200) });
+    await refresh();
+  };
+  const flip = async (sw: typeof SWITCHES[number]) => {
+    const on = !st!.values[sw.key];
+    // Pause is the one local switch: it is on while the key is present.
+    if (sw.area === "sync") await chrome.storage.sync.set({ [sw.key]: on });
+    else if (on) await chrome.storage.local.set({ [sw.key]: Date.now() });
+    else await chrome.storage.local.remove(sw.key);
+    await refresh();
+  };
 
   if (!tab) return null;
-  if (blocked) return <Notice tone="info">Open an application form in a normal tab, then click Gee. {blocked.startsWith("This is a PDF") ? "To use this PDF, add it under Your files." : ""}</Notice>;
   if (!st) return <Busy label="Checking this site…" />;
-  const on = st.on || st.all;
   return (
-    <div className="card col" data-gee="site">
-      {st.paused ? (
-        <>
-          <p><strong>Gee is paused in answer boxes.</strong></p>
-          <button className="btn primary" onClick={() => resume.run()} disabled={resume.busy}>Turn Gee back on</button>
-        </>
-      ) : on && st.frames.length > 0 ? (
-        <>
-          <p><strong>The form on this page comes from {formHosts.join(" and ")}.</strong></p>
-          <p className="muted small">Allow Gee there too, so it can help in that form's answer boxes. Chrome asks once.</p>
-          <button className="btn primary" onClick={() => turnOn.run(st.frames.map((o) => `${o}/*`))} disabled={turnOn.busy} data-gee="allow-forms">Allow Gee in the {formHosts[0]} form</button>
-        </>
-      ) : on ? (
-        <>
-          <Gee>I'm in the answer boxes on {host}. Click into a question and I'll suggest from your files; nothing goes in until you click Insert.</Gee>
-          <p className="muted small">In a box: click my face, or press Alt+Shift+G. Esc closes me.</p>
-          {st.all
-            ? <button className="link" onClick={() => turnOff.run(ALL)}>Turn Gee off for all websites</button>
-            : <button className="link" onClick={() => turnOff.run([originPattern(url!)])}>Turn Gee off on {host}</button>}
-        </>
+    <>
+      {blocked ? <Notice tone="info">Open an application form in a normal tab to use Gee there. {blocked.startsWith("This is a PDF") ? "To use this PDF, add it under Your files." : ""}</Notice> : !st.allowed ? (
+        <div className="card col" data-gee="site">
+          <p><strong>Chrome is keeping Gee off {host}.</strong></p>
+          <p className="muted small">Your Chrome settings limit where Gee can run. Allow it again and Gee is in the answer boxes here and on every application.</p>
+          <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy} data-gee="turn-on">Allow Gee on all sites</button>
+          <ErrorBox error={allow.error} />
+        </div>
       ) : (
-        <>
-          <p><strong>Use Gee on {host}?</strong></p>
-          <p className="muted small">Gee will appear in the answer boxes here{formHosts.length ? ` and in the form from ${formHosts.join(" and ")}` : ""}: your company details from your files, or a draft to edit. Chrome asks you to allow it once.</p>
-          <button className="btn primary" onClick={() => turnOn.run(pageAndForms())} disabled={turnOn.busy} data-gee="turn-on">Turn on Gee for {host}</button>
-          <button className="link" onClick={() => turnOn.run(ALL)} disabled={turnOn.busy}>Turn on for all websites</button>
-        </>
+        <div className="card col" data-gee="site">
+          {st.hidden ? (
+            <>
+              <p><strong>Gee is hidden on {host}.</strong></p>
+              <button className="btn primary" onClick={() => setHidden(false)}>Show Gee on {host}</button>
+            </>
+          ) : (
+            <>
+              <button className="btn primary" onClick={() => fill.run()} disabled={fill.busy || st.values["gee.inline.off"]} data-gee="fill">Fill this application</button>
+              <p className="muted small">Gee fills every box it can from your files. You read it and press submit yourself. Shortcut: <kbd>Alt+Shift+F</kbd></p>
+              <p className="muted small">In a box: <kbd>Tab</kbd> puts Gee's answer in, <kbd>↓</kbd> <kbd>↑</kbd> choose another, <kbd>//</kbd> for shortcuts (<kbd>//co</kbd>, <kbd>//web</kbd>, <kbd>//write</kbd>).</p>
+              <button className="link" onClick={() => setHidden(true)}>Hide Gee on {host}</button>
+            </>
+          )}
+          <ErrorBox error={fill.error} />
+        </div>
       )}
-      <ErrorBox error={turnOn.error ?? turnOff.error ?? resume.error} />
-    </div>
+      <details className="card" data-gee="switches">
+        <summary>Gee's settings</summary>
+        <div className="col" style={{ marginTop: 8 }}>
+          {SWITCHES.map((sw) => (
+            <label key={sw.key} className="switch-row">
+              <input type="checkbox" checked={st.values[sw.key]} onChange={() => flip(sw)} />
+              <span>{sw.label}</span>
+            </label>
+          ))}
+        </div>
+      </details>
+    </>
   );
 }
 

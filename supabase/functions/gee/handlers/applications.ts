@@ -15,8 +15,8 @@ import { excerptText, type KbPage, rankPages, unsupportedSentences } from "../..
 import { allow, daily } from "../../_shared/rate-limit.ts";
 import { logError } from "../../_shared/error-log.ts";
 import { bareUrl, checkFunder, type FunderCheck, type FunderRow, hostOf, isFormHost } from "../../_shared/gee/funder.ts";
-import { AiError, AnswerSchema, answerMessages, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../../_shared/gee/ai-workflows.ts";
-import { aiFailure, coverage, knowledge, loadDocs, loadFacts, loadPages, ownedApplication, ownedOpportunity, parse, profileClash, refund, take } from "./shared.ts";
+import { AiError, AnswerOptionsSchema, answerOptionsMessages, AnswerSchema, answerMessages, OPTION_STYLES, DocFactsSchema, docFactsMessages, OpportunitySchema, opportunityMessages, PROMPT_VERSIONS, runJson, ShortenSchema, shortenMessages } from "../../_shared/gee/ai-workflows.ts";
+import { aiFailure, chargeDraft, coverage, knowledge, loadDocs, loadFacts, loadPages, ownedApplication, ownedOpportunity, parse, profileClash, refund, releaseDraft, take } from "./shared.ts";
 
 import { isQuestion } from "./opportunities.ts";
 // ── Applications ────────────────────────────────────────────────────────────
@@ -150,8 +150,60 @@ export async function generateRun(ctx: Ctx) {
     };
   }
 
-  // 3. Write it.
-  const passId = await take(ctx, "gee_answer");
+  /** Short, With proof, Story: one AI call, each checked like a single answer and saved. */
+  async function writeOptions() {
+    const ch = charge!;
+    let run;
+    try {
+      run = await runJson(AnswerOptionsSchema, answerOptionsMessages(promptIn!), PROMPT_VERSIONS.options,
+        { maxTokens: Math.min(6000, 600 + 3 * Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.5 });
+    } catch (e) {
+      await releaseDraft(ctx, ch);
+      await usage(ctx, { operation: "answer_options", status: "refunded", pass_id: ch.passId });
+      throw aiFailure(e);
+    }
+    const known = new Set(facts.map((f) => f.id));
+    const seen = new Set<string>();
+    const picked = run.data.options.filter((o) => o.answer.trim() && !seen.has(o.style) && seen.add(o.style));
+    const out = await Promise.all(picked.map(async (o) => {
+      let answer = o.answer.trim();
+      const warnings: Warning[] = [];
+      if (!checkLimits(answer, limits).within_limit) {
+        try {
+          const sh = await runJson(ShortenSchema, shortenMessages(answer, lt), PROMPT_VERSIONS.shorten, { maxTokens: 2000, temperature: 0.2 });
+          if (sh.data.answer.trim()) answer = sh.data.answer.trim();
+        } catch { /* deterministic trim below */ }
+        if (!checkLimits(answer, limits).within_limit) {
+          answer = fitToLimit(answer, limits).text;
+          warnings.push({ type: "trimmed", message: "Gee cut the end of this answer to fit the limit. Read it through." });
+        }
+      }
+      const usedIds = o.used_fact_ids.filter((id) => known.has(id));
+      warnings.push(...checkAnswer({ answer, facts, usedFactIds: usedIds, conflicts: rt.conflicts, supportText: supportFor({ snippets: snippetText, amount: opp?.amount_text, deadline: opp?.deadline, question: b.question }) }));
+      const unbacked = unsupportedSentences(answer, supportText!);
+      if (unbacked.length) warnings.push({ type: "not_in_vault", message: `Gee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
+      if (run.data.page_instructions_ignored) warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
+      const used = facts.filter((f) => usedIds.includes(f.id));
+      const full = await respond(answer, "generated", { used, warnings, model: run.model, pv: run.prompt_version, missing: [...new Set([...o.missing, ...rt.missing.map((m) => m.label)])] });
+      return { style: o.style, label: OPTION_STYLES.find((x) => x.style === o.style)!.label, full };
+    }));
+    await usage(ctx, { operation: "answer_options", units: ch.charged ? 1 : 0, status: "ok", pass_id: ch.passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
+    await audit(ctx, "answer_options", "gee_application", app?.id ?? null, { options: out.length, ahead: b.ahead });
+    await track(ctx, "gee_drafted", { options: out.length, ahead: b.ahead });
+    const first = out[0].full;
+    return {
+      ...first, charged: ch.charged,
+      options: out.map((o) => ({
+        style: o.style, label: o.label, answer_id: o.full.answer_id, answer: o.full.generated_answer,
+        character_count: o.full.character_count, word_count: o.full.word_count, within_limit: o.full.within_limit,
+        warnings: o.full.verification_warnings, missing_information: o.full.missing_information,
+      })),
+    };
+  }
+
+  // 3. Write it. One use per application: the first draft on this form takes it.
+  const charge = await chargeDraft(ctx, b.page_url);
+  const passId = charge.passId;
   const reuse = chosen ?? (memory[0] && memory[0].similarity >= 0.6 && !memory[0].outdated ? memory[0] : undefined);
   const snippetText = excerptText(excerpts);
   excerptsUsed = excerpts;
@@ -159,6 +211,14 @@ export async function generateRun(ctx: Ctx) {
   // a one-line box ("Raising", "Location") wants the figure or phrase, not a paragraph
   const oneLine = b.field.tag === "input" || ["text", "number"].includes(String(b.field.type ?? "")) && b.field.tag !== "textarea";
   const lt = oneLine && !limits.char_limit && !limits.word_limit ? "a one-line box: give just the figure or phrase (a few words, at most one short sentence)" : limitText(limits);
+  const promptIn = {
+    question: b.question, help: b.help, limitText: lt, facts: factsForPrompt(rt.facts), snippets: snippetText, opportunity: oppText,
+    previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language], spoken: b.spoken || undefined,
+  };
+  const supportText = [factsForPrompt(rt.facts), snippetText, oppText, b.question, b.help, reuse?.answer ?? "", b.spoken ?? ""].join("\n");
+  if (b.options && !oneLine) {
+    return await writeOptions();
+  }
   let run, shortened = false;
   try {
     run = await runJson(AnswerSchema, answerMessages({
@@ -166,7 +226,7 @@ export async function generateRun(ctx: Ctx) {
       previous: reuse ? `Q: ${reuse.question}\nA: ${reuse.answer}` : "", tone: b.tone, instruction: b.instruction, language: LANGUAGE_NAMES[language], spoken: b.spoken || undefined,
     }), PROMPT_VERSIONS.answer, { maxTokens: Math.min(3000, 300 + Math.ceil((limits.char_limit ?? (limits.word_limit ?? 150) * 7) / 2.5)), temperature: 0.4 });
   } catch (e) {
-    await refund(ctx, "gee_answer", "ai_failed");
+    await releaseDraft(ctx, charge);
     await usage(ctx, { operation: "answer_generate", status: "refunded", pass_id: passId });
     throw aiFailure(e);
   }
@@ -195,10 +255,10 @@ export async function generateRun(ctx: Ctx) {
     warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
   }
   const used = facts.filter((f) => usedIds.includes(f.id));
-  await usage(ctx, { operation: "answer_generate", units: 1, status: "ok", pass_id: passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
+  await usage(ctx, { operation: "answer_generate", units: charge.charged ? 1 : 0, status: "ok", pass_id: passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
   await audit(ctx, "answer_generate", "gee_application", app?.id ?? null, { chars: answer.length, warnings: warnings.length, shortened });
   await track(ctx, "gee_drafted", { warnings: warnings.length });
-  return respond(answer, "generated", { used, warnings, model: run.model, pv: run.prompt_version, missing: [...new Set([...run.data.missing, ...rt.missing.map((m) => m.label)])] });
+  return { ...(await respond(answer, "generated", { used, warnings, model: run.model, pv: run.prompt_version, missing: [...new Set([...run.data.missing, ...rt.missing.map((m) => m.label)])] })), charged: charge.charged };
 }
 
 /** The gaps worth saying for this question: money gaps for money questions, and so on. */

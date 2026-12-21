@@ -3,7 +3,7 @@
 // first line only: never page text, answers or Vault content.
 import { reportError } from "./api";
 
-export function reportCrashes(where: "popup" | "panel" | "worker") {
+export function reportCrashes(where: "popup" | "panel" | "worker" | "welcome") {
   const scope = globalThis as unknown as { addEventListener: (t: string, f: (e: unknown) => void) => void };
   const line = (v: unknown) => String((v as Error)?.message ?? v ?? "").split("\n")[0].slice(0, 200);
   scope.addEventListener("error", (e) => reportError(where, "uncaught", line((e as ErrorEvent).error ?? (e as ErrorEvent).message)));

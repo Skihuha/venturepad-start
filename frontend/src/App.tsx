@@ -99,6 +99,7 @@ const AfricaFundingPage = lazy(() => import("./pages/AfricaFundingPage"));
 const InvoicePage = lazy(() => import("./pages/InvoicePage"));
 const GeePage = lazy(() => import("./pages/GeePage"));
 const GeeUninstalledPage = lazy(() => import("./pages/GeeUninstalledPage"));
+const GeeTryPage = lazy(() => import("./pages/GeeTryPage"));
 const GeeHelperPage = lazy(() => import("./pages/GeeHelperPage"));
 const ToolPreviewPage = lazy(() => import("./pages/ToolPreviewPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
@@ -528,6 +529,13 @@ const App = () => {
               <PublicLayout>
                 <Suspense fallback={<PageSkeleton full />}>
                   <GeePage />
+                </Suspense>
+              </PublicLayout>
+            } />
+            <Route path="/gee/try" element={
+              <PublicLayout>
+                <Suspense fallback={<PageSkeleton full />}>
+                  <GeeTryPage />
                 </Suspense>
               </PublicLayout>
             } />

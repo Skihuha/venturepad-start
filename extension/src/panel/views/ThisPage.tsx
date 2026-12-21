@@ -224,7 +224,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             const name = formPlatform(f.origin);
             return (
               <Notice key={i} tone="info">
-                The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. Gee can read it once you allow {fhost}.
+                The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. Gee reads it on its own: click below, or just click into its boxes.
                 <div className="row">
                   <button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the ${name === fhost ? "form" : `${name} form`}`}</button>
                   {(() => {

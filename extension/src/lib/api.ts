@@ -35,7 +35,9 @@ export function reportError(where: string, code: string, message = "", extra: { 
   request("POST", "/client/error", { where: where.slice(0, 60), code: code.slice(0, 60), message: message.slice(0, 300), ...extra }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
 }
 /** A product event (allowed names only; the server refuses any other). */
-export function trackEvent(name: "gee_popup_opened" | "gee_panel_opened" | "gee_inline_opened" | "gee_funder_warning_shown" | "gee_first_open" | "gee_every_page_on" | "gee_circle", props: Record<string, string | number | boolean> = {}) {
+export type ClientEvent = "gee_popup_opened" | "gee_panel_opened" | "gee_inline_opened" | "gee_funder_warning_shown" | "gee_first_open" | "gee_every_page_on" | "gee_circle"
+  | "gee_installed" | "gee_welcome_done" | "gee_first_help" | "gee_first_insert" | "gee_options_shown" | "gee_option_picked" | "gee_shortcut_used" | "gee_application_filled";
+export function trackEvent(name: ClientEvent, props: Record<string, string | number | boolean> = {}) {
   request("POST", "/client/event", { name, props }, { timeoutMs: 8000, noReport: true }).catch(() => undefined);
 }
 

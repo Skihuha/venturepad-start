@@ -11,7 +11,7 @@ import { SITE_URL } from "../lib/config";
 reportCrashes("worker");
 import { NewAccountError, signInWithGoogle } from "../lib/auth";
 import type { Generated, Insufficient } from "../lib/types";
-import type { InlineReply, InlineRequest } from "../shared/messages";
+import type { AssistSettings, InlineReply, InlineRequest } from "../shared/messages";
 
 const MENU_ID = "gee-write-answer";
 const EXPLAIN_ID = "gee-explain";
@@ -30,7 +30,9 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     chrome.contextMenus.create({ id: CIRCLE_ID, title: "Circle with Gee (add a person or fund to your tracker)", contexts: ["page", "link", "image"] });
   });
   if (details.reason === "install") {
-    await chrome.storage.session.set({ "gee.welcome": true });
+    await chrome.storage.local.set({ "gee.installed_at": Date.now() });
+    // the welcome tab: sign in, pin Gee, try it on a practice form, the shortcuts
+    await chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") }).catch(() => undefined);
   }
   // a short "why did you remove Gee?" page (anonymous; one tap)
   try { chrome.runtime.setUninstallURL(`${SITE_URL}/gee/uninstalled?v=${chrome.runtime.getManifest().version}`); } catch { /* not in tests */ }
@@ -54,6 +56,57 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 chrome.commands?.onCommand.addListener((command, tab) => {
   if (command === "gee-circle" && tab?.id) scout(tab.id, { type: "gee:circle" });
+  if (command === "gee-fill" && tab?.id) fillTab(tab.id);
+});
+
+/** "Fill this application" (Alt+Shift+F, the popup, or "//fill"): every frame fills its own boxes. */
+export async function fillTab(tabId: number) {
+  // Gee is declared on every site; a tab opened before Gee was installed or updated has
+  // no copy yet, so add one there and ask again.
+  const sent = await chrome.tabs.sendMessage(tabId, { type: "gee:fill" }).then(() => true, () => false);
+  if (sent) return;
+  await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["content.js"] }).catch(() => undefined);
+  await chrome.tabs.sendMessage(tabId, { type: "gee:fill" }).catch(() => undefined);
+}
+chrome.runtime.onMessage.addListener((msg: { type?: string; tabId?: number }, sender, send) => {
+  // only Gee's own pages (the popup, the panel): never a web page's content script
+  if (msg?.type !== "gee:fill-tab" || sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL("")) || typeof msg.tabId !== "number") return false;
+  fillTab(msg.tabId).then(() => send({ ok: true }), () => send({ ok: false }));
+  return true;
+});
+
+// ── Everyday events (options shown, an option picked, a shortcut used) ──────
+// Sent at most once every 10 minutes per kind, with how many happened since, so a busy
+// application doesn't spend the founder's per-minute request limit on counting.
+async function sometimes(name: string, props: Record<string, string | number | boolean> = {}) {
+  const k = `gee.ev.${name}`;
+  const v = (await chrome.storage.session.get(k))[k] as { at: number; n: number } | undefined;
+  const n = (v?.n ?? 0) + 1;
+  if (v && Date.now() - v.at < 10 * 60_000) { await chrome.storage.session.set({ [k]: { at: v.at, n } }); return; }
+  await chrome.storage.session.set({ [k]: { at: Date.now(), n: 0 } });
+  trackEvent(name as Parameters<typeof trackEvent>[0], { ...props, n });
+}
+
+// ── First steps: what a new founder gets to, and how long it took ───────────
+async function minutesSinceInstall(): Promise<number> {
+  const v = await chrome.storage.local.get("gee.installed_at");
+  let at = Number(v["gee.installed_at"]);
+  if (!at) { at = Date.now(); await chrome.storage.local.set({ "gee.installed_at": at }); }
+  return Math.max(0, Math.round((Date.now() - at) / 6000) / 10);
+}
+async function firstTime(flag: string, event: Parameters<typeof trackEvent>[0], props: Record<string, string | number | boolean> = {}) {
+  const k = `gee.first.${flag}`;
+  if ((await chrome.storage.local.get(k))[k]) return;
+  await chrome.storage.local.set({ [k]: Date.now() });
+  trackEvent(event, { ...props, after_min: await minutesSinceInstall() });
+}
+/** Signed in (any way): count the install once, and read the Vault files now so the first draft is quick. */
+async function afterSignIn() {
+  await firstTime("installed", "gee_installed");
+  api.readVault().catch(() => undefined);
+}
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "local" && ch["gee.auth"] && ch["gee.auth"].newValue && !ch["gee.auth"].oldValue) void afterSignIn();
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -81,12 +134,9 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 // opens it.
 const INLINE_ID = "gee-inline";
 async function syncInline() {
-  const { origins = [] } = await chrome.permissions.getAll();
-  const matches = origins.filter((o) => /^https?:\/\//.test(o));
+  // Gee is declared for every site in the manifest (since 1.2.0), so the per-site
+  // registration of older versions is only removed here.
   await chrome.scripting.unregisterContentScripts({ ids: [INLINE_ID] }).catch(() => undefined);
-  if (!matches.length) return;
-  await chrome.scripting.registerContentScripts([{ id: INLINE_ID, matches, js: ["content.js"], allFrames: true, runAt: "document_idle", persistAcrossSessions: true }])
-    .catch((e) => console.warn("Gee: couldn't turn on the in-box helper", e));
 }
 chrome.permissions.onAdded.addListener(() => { syncInline(); });
 chrome.permissions.onRemoved.addListener(() => { syncInline(); });
@@ -119,6 +169,13 @@ async function recorder() {
     .catch((e) => { if (!/single offscreen/i.test(String(e?.message ?? e))) throw e; });
 }
 
+/** The founder's answer-box switches (popup). Defaults: everything on. */
+async function assistSettings(): Promise<AssistSettings> {
+  const [l, sy] = await Promise.all([chrome.storage.local.get(["gee.inline.off"]), chrome.storage.sync.get(["gee.auto", "gee.autodraft", "gee.slash", "gee.scout.hidden"])]);
+  return { auto: sy["gee.auto"] !== false, autodraft: sy["gee.autodraft"] !== false, slash: sy["gee.slash"] !== false,
+    hidden: Array.isArray(sy["gee.scout.hidden"]) ? sy["gee.scout.hidden"] : [], paused: !!l["gee.inline.off"] };
+}
+
 async function inline(msg: InlineRequest): Promise<InlineReply> {
   switch (msg.type) {
     case "gee:inline:suggest": {
@@ -126,9 +183,15 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       return { kind: "suggest", direct: s.direct, saved: s.saved ? { id: s.saved.id, answer: s.saved.answer } : null, can_draft: s.can_draft, missing: s.missing, basis: s.basis, gaps: s.gaps, pages: s.pages ?? [], funder: s.funder ?? null };
     }
     case "gee:inline:draft": {
-      const r = await api.generate({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url, ...(msg.spoken ? { spoken: msg.spoken } : {}) }) as Generated | Insufficient;
+      const r = await api.generate({ question: msg.question, help: msg.help, field: msg.field, page_url: msg.page_url, ...(msg.spoken ? { spoken: msg.spoken } : {}),
+        ...(msg.options ? { options: true } : {}), ...(msg.ahead ? { ahead: true } : {}) }) as Generated | Insufficient;
       if (r.status === "insufficient_information") return { kind: "insufficient", message: r.message, missing: r.missing_information.map((m) => m.label), gaps: r.gaps ?? [] };
       const from = [...new Set(r.vault_sources.map((v) => (v.from ? `${v.label} (${v.from})` : v.label)))];
+      if (r.options?.length) {
+        return { kind: "options", charged: !!r.charged, from, pages: r.pages_used ?? [], gaps: r.gaps ?? [],
+          options: r.options.map((o) => ({ style: o.style, label: o.label, answer_id: o.answer_id, answer: o.answer, character_count: o.character_count, word_count: o.word_count,
+            within_limit: o.within_limit, warnings: o.warnings.map((w) => w.message), missing: o.missing_information })) };
+      }
       return { kind: "draft", answer_id: r.answer_id, answer: r.generated_answer, character_count: r.character_count, word_count: r.word_count, from, pages: r.pages_used ?? [],
         missing: r.missing_information, gaps: r.gaps ?? [], warnings: r.verification_warnings.map((w) => w.message) };
     }
@@ -152,8 +215,13 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       await chrome.tabs.create({ url: chrome.runtime.getURL("mic.html") });
       return { kind: "ok" };
     case "gee:inline:event":
-      trackEvent(msg.name);
+      if (msg.name === "gee_help_shown") await firstTime("help", "gee_first_help", msg.props);
+      else if (msg.name === "gee_inserted_inline") await firstTime("insert", "gee_first_insert", msg.props);
+      else if (msg.name === "gee_application_filled") { trackEvent(msg.name, msg.props); await firstTime("filled", "gee_application_filled", { ...msg.props, first: true }); }
+      else await sometimes(msg.name, msg.props);
       return { kind: "ok" };
+    case "gee:inline:settings":
+      return { kind: "data", data: await assistSettings() };
     case "gee:inline:capture":
       return { kind: "data", data: await api.capture({ text: msg.text, links: msg.links, page_url: msg.page_url, page_title: msg.page_title }) };
     case "gee:inline:capture-track":

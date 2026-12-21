@@ -6,9 +6,10 @@
 
 | Gee does | Gee never |
 |----------|-----------|
-| Read a page after the founder opens Gee on it, or on a site where Gee works in the answer boxes: the 10 form builders funders use (Airtable, Typeform, Google Forms, Microsoft Forms, Jotform, Tally, Fillout, Zoho Forms, Paperform), granted at install and listed by Chrome, and sites the founder allows with one click | Read any other site without the founder's click; fetch or pop up a suggestion when a page moves focus by script (only after a real click or key) |
+| From 1.2.0, run on every https and http site (granted at install, listed by Chrome), but act only on an application form, a funding call, an investor's page or LinkedIn, or when the founder asks (a click into a box, `//`, the right-click menu, Alt+Shift+F) | Act on email, chat, documents or code sites (Gmail, Outlook, WhatsApp, Slack, Google Docs editors, GitHub, …), on VenturePrep's own site, on a site the founder hid, or while paused; fetch or pop up anything when a page moves focus by script (only after a real click or key); send a page to the server before the founder clicks into one of its boxes |
 | Write answers from the founder's own Vault | Invent facts: with nothing in the Vault it says what's missing instead |
-| Insert text after the founder presses Insert and confirms | Submit a form, press Enter, or click a page button |
+| Insert text after the founder picks it (Insert, Tab or Enter on a highlighted option), or fill every box after the founder presses "Fill this application" / Alt+Shift+F, with Undo | Submit a form, press Enter in the page, click a page button, or choose a radio button or checkbox for the founder |
+| On an application, once the founder clicks into one long box, write the other long answers ahead (at most 12, two at a time) so they are ready; nothing goes in until picked | Write ahead anywhere that isn't an application, or charge more than one use for one application |
 | Share a Data Room after the founder ticks "I want to share these documents" | Share without that confirmation, or make a link without an expiry |
 | Mark an application submitted when the founder says so | Infer submission from page activity |
 
@@ -36,8 +37,8 @@ The in-box layer is in the browser's top layer (a manual popover), so no page el
 
 ## Least privilege in Chrome
 
-- **Permissions.** `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`. No `tabs`, no `<all_urls>`, no host permissions at install.
-- **Page access** comes from `activeTab`: the toolbar click, the right-click menu, or Alt+G on that page. Optionally the founder can allow a specific site with one click (`optional_host_permissions`), and can remove it in Chrome's settings. From 1.0.9 Gee also asks at install for the common form builders only (Airtable, Typeform, Google Forms, Microsoft Forms, Jotform, Tally, Fillout, Zoho Forms, Paperform), so application forms embedded from them work without another prompt; Chrome lists these sites when Gee is added. Gee reads them only to help in their answer boxes, and never submits.
+- **Permissions.** `sidePanel`, `storage`, `activeTab`, `scripting`, `contextMenus`, `identity`, `offscreen`, and host access to `https://*/*` and `http://*/*` (no `<all_urls>`, no `file://`, no `tabs`). The packaging step refuses any other host pattern, local test hosts or optional host permissions (`scripts/package.mjs`).
+- **Page access.** Up to 1.1 Gee asked site by site. From 1.2.0 (owner's decision, December 2026) it asks once at install for every site, because founders apply on many sites and the per-site prompt stopped most of them; Chrome shows this when Gee is added, and the founder can still limit it in Chrome's "Site access" menu (the popup then offers to allow it again). What keeps this narrow is the content script itself: it is quiet unless the page looks like an application (`looksLikeApplication` in `src/content/assist-core.ts`: a known form builder, or application words with enough questions), a funding call, an investor's site or LinkedIn; it never runs on mail, chat, document-editor or code sites (`quietHost`, `quietPath`) or VenturePrep's own site (except the practice form `/gee/try`); the founder can hide it on any site or pause it from the popup. Nothing from a page goes to the server until the founder clicks into one of its boxes.
 - **CSP for extension pages:**
 
   ```

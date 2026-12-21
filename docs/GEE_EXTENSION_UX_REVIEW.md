@@ -59,6 +59,29 @@ Underneath it are three causes:
 
 Founders will judge Gee against these, not against what we planned.
 
+## Built in 1.2.0 (21 December 2026)
+
+Everything below is built except publishing on the Web Store (item 3, in progress). Where the
+build differs from the plan, it says so.
+
+| # | Item | Status |
+|---|------|--------|
+| 1 | All sites at install | ☑ `host_permissions` `https://*/*`, `http://*/*`; content script on every site, quiet unless the page looks like an application (`looksLikeApplication`), never on mail, chat, docs or code sites; popup: Hide Gee on this site, Pause Gee everywhere |
+| 2 | Welcome tab | ☑ `welcome.html` opens on install: sign in, pin (checks Chrome's pin state), practice form at `/gee/try`, the keys |
+| 3 | Web Store | ☐ in progress (owner) |
+| 4 | Google sign-in that can't come back | ☑ the sign-in card says to use the email code if Google opens the website instead |
+| 5 | Read the whole application ahead | ☑ *changed:* starts at the first click into a long box (not on page open), so nothing from a page reaches the server before the founder engages; then the other long boxes are written two at a time (12 at most) |
+| 6 | Answers on click | ☑ short boxes: the Vault's value with ↓ ↑, Enter/Tab; long boxes: three options (Short, With proof, Story) from one AI call, each limit-checked and fact-checked, count against the limit, Tab inserts the highlighted one |
+| 7 | Ghost text | ☑ one-line boxes show the Vault's value in grey; Tab takes it |
+| 8 | `//` shortcuts | ☑ `//co`, `//web`, `//name`, `//country`, `//sector`, `//stage`, `//ask`, `//raised`, `//team`, `//customers`, `//write`, `//fill`; off in code editors and search boxes; switch in the popup |
+| 9 | Fill this application | ☑ popup button and Alt+Shift+F (and `//fill`): short facts, drafts in long boxes, select boxes from the Vault, radio buttons and checkboxes left for the founder, a list of what's left, Undo; never submits |
+| 10 | Speed | ☑ the Vault's files are read when the founder signs in to the extension |
+| 11 | Shortcuts on the card | ☑ the first three times |
+| 12 | Side panel off the main path | ☑ the popup leads with "Fill this application"; the panel is "Open the full Gee panel" |
+| 13 | Learn the founder's style | ☑ picks are counted per style and the most-picked style comes first |
+| 14 | Funnel with timing | ☑ Admin › Funnel › "Gee extension: first steps after install" with median minutes from install (`admin_gee_timing`) |
+| D2 | One use per application | ☑ `gee_application_passes`: the first draft on an application (host + path) takes one use for 30 days; later drafts there are free up to 80; refunded if the model fails. Free accounts' 10 uses are 10 applications |
+
 ## What to change, in order
 
 ### P0: make Gee simply be there (about a week)

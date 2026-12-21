@@ -71,7 +71,7 @@ await vite({
   plugins: [react()], define, mode: test ? "test" : "production",
   build: { outDir: out, emptyOutDir: false, sourcemap: false, target: "chrome116", minify: !test, assetsInlineLimit: 0, modulePreload: false,
     rollupOptions: { input: { index: join(root, "src/panel/index.html"), popup: join(root, "src/panel/popup.html"),
-      offscreen: join(root, "src/panel/offscreen.html"), mic: join(root, "src/panel/mic.html") } } },
+      offscreen: join(root, "src/panel/offscreen.html"), mic: join(root, "src/panel/mic.html"), welcome: join(root, "src/panel/welcome.html") } } },
 });
 
 // content script and service worker (single files, no imports)
@@ -85,13 +85,6 @@ const api = new URL(SUPABASE_URL).origin;
 // redirect list). Not a secret. The Web Store assigns its own ID: when publishing, take the
 // store's public key from the developer dashboard, put it here and allow that ID's address too.
 const EXTENSION_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvlzHaAPOmnjjk8C7yGtdeB+9DqKNG7HUaNiN9JGLqqPKtGFOG2KbucyYWGouJbvBm12e9qE3WAiXk1bqldOktl43MaSZh1/as3Aixaof3slQszo/8cbA6q4WoJ2Q2e6LgMwmm9/NEXaBqz3OB6NtFM3uCXoEIhZ4K+lWEd3GllrmWlbp3Irjxdpi6gVTqfLREvEKy/IW/6xMjuJqDsphCTd2iffLIALLlwmVsrPKVtMNGx52PV81NNo4lQFlRvXX29AZ1vp3eiM5Vr1WmCVv5QfxPpHb0tBDTqORtONO9IM218TKfzX6ZrG6fGW8pKfpKCOh/kD6ZlY5pHr+oOEfeQIDAQAB";
-// Form builders funders use: Gee is in their answer boxes from install (Chrome lists these
-// sites when Gee is added), including when the form is embedded in a funder's own page.
-// Any other site is the founder's choice, one click in Gee's popup.
-const FORM_SITES = [
-  "https://airtable.com/*", "https://*.typeform.com/*", "https://docs.google.com/forms/*", "https://forms.office.com/*", "https://forms.cloud.microsoft/*",
-  "https://form.jotform.com/*", "https://tally.so/*", "https://*.fillout.com/*", "https://forms.zohopublic.com/*", "https://*.paperform.co/*",
-];
 const manifest = {
   manifest_version: 3,
   name: test ? "Gee by VenturePrep (test build)" : "Gee by VenturePrep",
@@ -105,12 +98,15 @@ const manifest = {
   side_panel: { default_path: "index.html" },
   background: { service_worker: "sw.js" },
   permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity", "offscreen"],
-  optional_host_permissions: ["https://*/*", "http://*/*"],
-  host_permissions: [...FORM_SITES, ...(test ? ["http://127.0.0.1/*", "http://localhost/*"] : [])],
-  content_scripts: [{ matches: FORM_SITES, js: ["content.js"], all_frames: true, run_at: "document_idle" }],
+  // Every site at install (since 1.2.0), like a writing assistant: Gee is in the answer boxes of
+  // any application without the founder allowing sites one by one. It reads a page only when it
+  // looks like an application, a funding call or an investor page, or when the founder asks.
+  host_permissions: ["https://*/*", "http://*/*"],
+  content_scripts: [{ matches: ["https://*/*", "http://*/*"], js: ["content.js"], all_frames: true, run_at: "document_idle" }],
   commands: {
     _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee's popup" },
     "gee-circle": { suggested_key: { default: "Alt+Shift+C" }, description: "Circle something on the page: Gee adds the person or fund to your tracker" },
+    "gee-fill": { suggested_key: { default: "Alt+Shift+F" }, description: "Fill this application from your Founder Vault (you read it and submit it yourself)" },
   },
   content_security_policy: {
     extension_pages: `script-src 'self'; object-src 'self'; base-uri 'none'; frame-ancestors 'none'; connect-src ${api}; img-src 'self' data:; style-src 'self'`,

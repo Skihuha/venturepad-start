@@ -16,6 +16,7 @@ const sql = postgres(ENV.DATABASE_URL, { max: 2, onnotice: () => {} });
 const admin = createClient(URL_, ENV.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const run = crypto.randomUUID().slice(0, 8);
 const T = { sanitizeOps: false, sanitizeResources: false };
+const PER_MINUTE = 300; // GEE_RATE_PER_MINUTE in up.sh (the browser suite needs the headroom)
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 interface Founder { id: string; email: string; client: SupabaseClient; token: string; refresh: string; session: string }
@@ -572,6 +573,43 @@ Deno.test({ name: "application: answer within a character limit, exact count, fr
   assertEquals(app[0].status, "in_progress");
 }});
 
+Deno.test({ name: "application: three options in one call, one use per application, later drafts there free", ...T, fn: async () => {
+  const before = await geeLeft(A.id);
+  const url = `https://apply.example.org/seed-${run}/form?step=2`;
+  const r = await call(A, "POST", "/applications/generate-answer", { question: "Describe your traction to date", field: { char_limit: 200, tag: "textarea" }, page_url: url, options: true });
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  assertEquals(r.body.charged, true);
+  const opts = r.body.options as Array<{ style: string; label: string; answer: string; answer_id: string; within_limit: boolean; character_count: number }>;
+  assertEquals(opts.map((o) => o.style), ["short", "proof", "story"]);
+  for (const o of opts) {
+    assert(o.within_limit && o.character_count <= 200, JSON.stringify(o));
+    assertEquals(o.character_count, Array.from(o.answer).length);
+    assert(o.answer_id && o.label);
+  }
+  assertEquals(new Set(opts.map((o) => o.answer_id)).size, 3, "each option is its own saved answer");
+  assertEquals(r.body.generated_answer, opts[0].answer);
+  assertEquals(await geeLeft(A.id), before - 1, "three options cost one use");
+  // another box on the same application (same page, other query string, www, trailing slash): free
+  const r2 = await call(A, "POST", "/applications/generate-answer", { question: "Tell us about your team", field: { tag: "textarea" }, page_url: `https://www.apply.example.org/seed-${run}/form/`, options: true });
+  assertEquals(r2.status, 200, JSON.stringify(r2.body));
+  assertEquals(r2.body.charged, false);
+  const one = await call(A, "POST", "/applications/generate-answer", { question: "Describe your traction to date", field: { char_limit: 200 }, page_url: url });
+  assertEquals(one.body.charged, false);
+  assertEquals(await geeLeft(A.id), before - 1, "the whole application took one use");
+  const pass = await sql`select drafts from public.gee_application_passes where user_id = ${A.id} and app_key = ${`apply.example.org/seed-${run}/form`}`;
+  assertEquals(pass[0].drafts, 3);
+  // a different application is a new use
+  const other = await call(A, "POST", "/applications/generate-answer", { question: "Describe your traction to date", field: { char_limit: 200 }, page_url: `https://apply.example.org/other-${run}` });
+  assertEquals(other.body.charged, true);
+  assertEquals(await geeLeft(A.id), before - 2);
+  // the model failing gives the use back and forgets the application
+  const failUrl = `https://apply.example.org/fail-${run}`;
+  const f = await call(A, "POST", "/applications/generate-answer", { question: "Describe your traction to date FAKE_AI_FAIL", field: { char_limit: 200 }, page_url: failUrl, options: true });
+  assert(f.status >= 500, JSON.stringify(f.body));
+  assertEquals(await geeLeft(A.id), before - 2, "refunded");
+  assertEquals((await sql`select count(*)::int as n from public.gee_application_passes where user_id = ${A.id} and app_key = ${`apply.example.org/fail-${run}`}`)[0].n, 0);
+}});
+
 Deno.test({ name: "application: word limit and a too-long draft is shortened and flagged", ...T, fn: async () => {
   const w = await call(A, "POST", "/applications/generate-answer", { question: "What problem are you solving and for whom? Describe the solution.", field: { word_limit: 12 } });
   assert(w.body.within_limit, JSON.stringify(w.body));
@@ -773,9 +811,9 @@ Deno.test({ name: "isolation: every id-taking route returns 404 for another foun
 Deno.test({ name: "rate limit: a burst over the per-minute limit gets 429", ...T, fn: async () => {
   const f = await founder("burst", { gee: 1 });
   const codes: number[] = [];
-  for (let i = 0; i < 160; i++) codes.push((await call(f, "GET", "/auth/status")).status);
-  assert(codes.includes(429), "the 151st call in a minute is refused");
-  assertEquals(codes.slice(0, 140).filter((c) => c !== 200).length, 0);
+  for (let i = 0; i < PER_MINUTE + 10; i++) codes.push((await call(f, "GET", "/auth/status")).status);
+  assert(codes.includes(429), `call ${PER_MINUTE + 1} in a minute is refused`);
+  assertEquals(codes.slice(0, PER_MINUTE - 10).filter((c) => c !== 200).length, 0);
 }});
 
 // ── usage, audit, docs ──────────────────────────────────────────────────────
@@ -793,7 +831,7 @@ Deno.test({ name: "usage and audit are recorded without private content", ...T, 
 Deno.test({ name: "limits: too many requests are refused, but signing out always works", ...T, fn: async () => {
   const f = await founder("ratelimit", { gee: 1 });
   let refused = 0;
-  for (let i = 0; i < 160 && !refused; i++) if ((await call(f, "GET", "/auth/me")).status === 429) refused++; // the local stack allows 150 a minute
+  for (let i = 0; i < PER_MINUTE + 10 && !refused; i++) if ((await call(f, "GET", "/auth/me")).status === 429) refused++;
   assertEquals(refused, 1, "the per-minute limit applies");
   const out = await call(f, "POST", "/auth/logout", {});
   assertEquals(out.status, 200, JSON.stringify(out.body));

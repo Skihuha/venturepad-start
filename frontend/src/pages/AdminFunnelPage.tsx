@@ -42,6 +42,14 @@ const GEE_STEPS: { event: string; label: string }[] = [
   { event: "gee_inserted", label: "Inserted an answer" },
   { event: "gee_submitted", label: "Marked an application submitted" },
 ];
+// The extension's first steps after install (1.2.0): sent once each, with the minutes since install.
+const GEE_FIRST_STEPS: { event: string; label: string }[] = [
+  { event: "gee_installed", label: "Installed and signed in" },
+  { event: "gee_welcome_done", label: "Finished the welcome tab" },
+  { event: "gee_first_help", label: "Gee came up in an answer box" },
+  { event: "gee_first_insert", label: "Put a first answer in" },
+  { event: "gee_application_filled", label: "Filled a whole application" },
+];
 const PERIODS = [7, 30, 90];
 
 type Row = { event: string; people: number; total: number };
@@ -86,7 +94,17 @@ export default function AdminFunnelPage() {
     },
   });
 
+  // Median minutes from install to each first step (admin_gee_timing).
+  const timing = useQuery({
+    queryKey: ["admin-gee-timing", days],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_gee_timing" as never, { _since: new Date(Date.now() - days * 86_400_000).toISOString() } as never);
+      if (error) throw error;
+      return (data ?? []) as { event: string; people: number; median_min: number | null }[];
+    },
+  });
   const byEvent = new Map((funnel.data ?? []).map((r) => [r.event, r]));
+  const minutes = new Map((timing.data ?? []).map((r) => [r.event, r.median_min]));
   const perTool = new Map<string, { yes: number; no: number }>();
   for (const f of feedback.data ?? []) {
     const t = perTool.get(f.tool) ?? { yes: 0, no: 0 };
@@ -132,6 +150,12 @@ export default function AdminFunnelPage() {
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee">
         <h2 className="font-bold">Gee</h2>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
+      </Card>
+
+      <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee-first">
+        <h2 className="font-bold">Gee extension: first steps after install</h2>
+        <p className="text-sm text-muted-foreground">People who reached each step once, and the median time from install.</p>
+        {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_FIRST_STEPS} byEvent={byEvent} minutes={minutes} />}
       </Card>
 
       <AdminDnaQuality days={days} />
@@ -206,7 +230,9 @@ export default function AdminFunnelPage() {
   );
 }
 
-function Steps({ steps, byEvent }: { steps: { event: string; label: string }[]; byEvent: Map<string, Row> }) {
+const fmtMin = (m: number) => m < 60 ? `${Math.round(m)} min` : m < 2880 ? `${Math.round(m / 6) / 10} h` : `${Math.round(m / 1440)} days`;
+
+function Steps({ steps, byEvent, minutes }: { steps: { event: string; label: string }[]; byEvent: Map<string, Row>; minutes?: Map<string, number | null> }) {
   const top = Math.max(1, ...steps.map((s) => Number(byEvent.get(s.event)?.people ?? 0)));
   return (
     <ol className="space-y-2.5">
@@ -216,7 +242,7 @@ function Steps({ steps, byEvent }: { steps: { event: string; label: string }[]; 
         return (
           <li key={s.event}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span>{s.label}</span>
+              <span>{s.label}{minutes?.get(s.event) != null ? <span className="text-muted-foreground text-xs"> · median {fmtMin(Number(minutes.get(s.event)))} after install</span> : null}</span>
               <span className="tabular-nums font-bold">{n}{i > 0 && prev > 0 ? <span className="font-normal text-muted-foreground text-xs"> · {Math.round((n / prev) * 100)}% of previous</span> : null}</span>
             </div>
             <div className="h-2 rounded-full bg-border mt-1"><div className="h-full rounded-full bg-accent" style={{ width: `${(n / top) * 100}%` }} /></div>
