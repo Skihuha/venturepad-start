@@ -11,6 +11,7 @@
 //   verify          {investor_id}                         → does the email's domain take mail? (saved)
 // Every prompt gets only the founder's own profile; the model is told to leave a
 // [placeholder] rather than invent a number, customer or result.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { loadFounderContext } from "../_shared/founder-context.ts";
@@ -21,6 +22,7 @@ import { peopleFrom } from "../_shared/site-people.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
 setAiAgent("crm-ai");
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -98,7 +100,7 @@ function investorFacts(e: Row): string {
 }
 
 async function ask<T>(system: string, user: string, maxTokens = 900): Promise<T> {
-  const r = await aiChain(CHAIN(), [{ role: "system", content: `${system}\n${TRUTH}` }, { role: "user", content: user }],
+  const r = await aiChain(CHAIN(), [{ role: "system", content: `${system}\n${TRUTH}\n${UNTRUSTED_GUARD}` }, { role: "user", content: user }],
     { json: true, maxTokens, temperature: 0.4, timeoutMs: 30_000 });
   const out = parseJson(r.text) as T | null;
   if (!out) throw new HttpError(502, "The writing help didn't answer properly. Try again.");
@@ -114,7 +116,7 @@ async function outreach(admin: SupabaseClient, uid: string, b: Row) {
   await limit(admin, uid, "crm_outreach");
   const out = await ask<Row>(
     "You help African founders write short, direct fundraising outreach. No clichés, no flattery.",
-    `${founderFacts(f)}\n\n${investorFacts(row)}\n\nReturn JSON: {"linkedin_note": "LinkedIn connection note under 300 characters", ` +
+    `${fence("founder", founderFacts(f))}\n\n${fence("investor", investorFacts(row))}\n\nReturn JSON: {"linkedin_note": "LinkedIn connection note under 300 characters", ` +
       `"forwardable_blurb": "an intro email of at most 150 words a mutual contact can forward: problem, solution, traction, why this firm, a small ask", ` +
       `"follow_up_email": "a 3-line follow-up for a week later"}`,
   );
@@ -128,7 +130,7 @@ async function customOutreach(admin: SupabaseClient, uid: string, b: Row) {
   await limit(admin, uid, "crm_custom_outreach");
   const out = await ask<Row>(
     "You help African founders write personalised fundraising outreach. No clichés, no flattery.",
-    `${founderFacts(f)}\n\n${investorFacts(row)}\n\nChannel: ${channel}\nTone: ${str(b.tone).slice(0, 60) || "direct"}\n` +
+    `${fence("founder", founderFacts(f))}\n\n${fence("investor", investorFacts(row))}\n\nChannel: ${channel}\nTone: ${str(b.tone).slice(0, 60) || "direct"}\n` +
       `Focus on: ${str(b.focus).slice(0, 200) || "traction"}\n\nReturn JSON: {"subject": ${channel === "email" ? '"a subject line"' : "null"}, ` +
       `"body": "${channel === "linkedin" ? "under 300 characters" : "at most 150 words"}", "follow_up": "a 2-3 line follow-up with one clear ask"}`,
   );
@@ -142,7 +144,7 @@ async function update(admin: SupabaseClient, uid: string, b: Row) {
   await limit(admin, uid, "crm_update");
   const out = await ask<Row>(
     "You write monthly investor update emails for early-stage founders: short, skimmable, confident, honest.",
-    `${founderFacts(f)}\n\nWhat happened (founder's own bullets):\n${bullets.map((x) => `- ${x}`).join("\n")}\nTone: ${str(b.tone).slice(0, 60) || "confident"}\n\n` +
+    `${fence("founder", founderFacts(f))}\n\nWhat happened (founder's own bullets):\n${bullets.map((x) => `- ${x}`).join("\n")}\nTone: ${str(b.tone).slice(0, 60) || "confident"}\n\n` +
       `Sections: TL;DR, What we did, Runway, Asks (1-2), Next month. Only use the bullets and facts above.\n` +
       `Return JSON: {"subject": "...", "body": "the email in plain text with the section headings"}`,
     1200,
@@ -158,7 +160,7 @@ async function debrief(admin: SupabaseClient, uid: string, b: Row) {
   await limit(admin, uid, "crm_debrief");
   const out = await ask<Row>(
     "You turn a founder's raw notes from an investor call into a clear debrief. Only use what the notes say.",
-    `Call with ${row.name || "the investor"} at ${row.organization || "their firm"}.\nNotes:\n"""\n${notes}\n"""\n\n` +
+    `Call with ${row.name || "the investor"} at ${row.organization || "their firm"}.\nNotes:\n${fence("notes", notes)}\n\n` +
       `Return JSON: {"summary": "2 sentences", "sentiment": "positive|neutral|negative", "objections": ["concerns the investor raised"], ` +
       `"action_items": ["the founder's next steps"], "suggested_stage_id": one of ${JSON.stringify(STAGES)}, "suggested_follow_up_days": 3|7|14|30}`,
   );
@@ -190,7 +192,7 @@ async function objection(admin: SupabaseClient, uid: string, b: Row) {
   await limit(admin, uid, "crm_objection");
   const out = await ask<Row>(
     "You coach founders to answer hard investor objections in 2-3 sentences each.",
-    `${founderFacts(f)}\n\nObjection: "${text}"\n\nReturn JSON: {"data_backed_reframe": "answer with evidence (use [placeholders] for numbers the founder must fill in)", ` +
+    `${fence("founder", founderFacts(f))}\n\nObjection: "${text}"\n\nReturn JSON: {"data_backed_reframe": "answer with evidence (use [placeholders] for numbers the founder must fill in)", ` +
       `"visionary_reframe": "answer with the bigger picture", "low_friction_reframe": "answer that proposes a small way to test the risk"}`,
   );
   return { data_backed_reframe: str(out.data_backed_reframe), visionary_reframe: str(out.visionary_reframe), low_friction_reframe: str(out.low_friction_reframe) };
@@ -297,7 +299,7 @@ async function match(admin: SupabaseClient, uid: string, b: Row) {
   await limit(admin, uid, "crm_match");
   const out = await ask<Row>(
     "You judge how well a startup fits an investor's mandate, like a fund analyst. Be blunt about gaps.",
-    `STARTUP\n${founderFacts(f)}\n\nINVESTOR\n${mandate}\n\nReturn JSON: {"relevance_score": integer 0-100 (sector, stage, geography and cheque fit; low when facts are missing), ` +
+    `STARTUP\n${fence("founder", founderFacts(f))}\n\nINVESTOR\n${fence("investor", mandate)}\n\nReturn JSON: {"relevance_score": integer 0-100 (sector, stage, geography and cheque fit; low when facts are missing), ` +
       `"match_rationale": "up to 4 short markdown bullets: stage/sector fit, geography, similar portfolio companies (only ones listed above), likely concerns"}`,
   );
   const raw = Number(out.relevance_score);
@@ -335,10 +337,10 @@ serveWithCors(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const b = await req.json().catch(() => ({}));
   const actions: Record<string, (a: SupabaseClient, u: string, b: Row) => Promise<unknown>> = {
     outreach, custom_outreach: customOutreach, update, debrief, objection, connections, enrich, match, verify,

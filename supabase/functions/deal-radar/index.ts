@@ -29,6 +29,7 @@
 // company, deal, every investor with its role, people at the investors with their
 // title and quote (investor_team), and new-fund news (fund_news).
 // Manners: identifies itself, one request at a time, public pages only, no logins.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { injectionSignals } from "../_shared/untrusted.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
@@ -134,11 +135,11 @@ serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   // The scheduler's secret, or a signed-in admin.
   if (authenticateScheduledRequest(req) !== null) {
     const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user || !(await isAdminSession(admin, user.id, authHeader))) return json({ error: "Not allowed" }, 403);
   }

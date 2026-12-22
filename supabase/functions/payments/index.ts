@@ -7,8 +7,9 @@
 //   Paystack webhook (x-paystack-signature) → charge.success fulfils the payment.
 // Fulfilment (pass for a package; held money + advisor split for a job) happens in
 // the database function billing_fulfil, which is idempotent.
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, reversalFrom, validSignature } from "../_shared/payments-core.ts";
 import { receiptEmail } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
@@ -30,11 +31,11 @@ class HttpError extends Error { constructor(public status: number, message: stri
 
 const PAYSTACK = "https://api.paystack.co";
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const secret = Deno.env.get("PAYSTACK_SECRET_KEY") ?? "";
 
   // Paystack webhook: signed with our secret key. 200 once handled; 500 on failure so Paystack retries.
@@ -70,7 +71,7 @@ serve(async (req) => {
 
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to pay", code: "auth_required" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
   try {

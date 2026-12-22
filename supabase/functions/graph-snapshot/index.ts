@@ -7,6 +7,7 @@
 // Clusters not reachable from the directory form an outer halo.
 // Each branch gets angular space in proportion to its size; small deterministic
 // offsets keep it organic. Output: one compact JSON document in graph_snapshots.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
@@ -153,7 +154,7 @@ serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const t0 = Date.now();
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const { data: src, error } = await admin.rpc("graph_snapshot_source");
   if (error) return new Response(JSON.stringify({ error: error.message, code: "server_error" }), { status: 500 });
   const snap = build(src as Src);

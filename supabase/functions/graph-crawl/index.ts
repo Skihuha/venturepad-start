@@ -8,6 +8,7 @@
 //
 // Manners: obeys robots.txt, identifies itself, one request at a time, small
 // pages only, no logins, no bot-check circumvention. AI is a fallback only.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
@@ -354,7 +355,7 @@ serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const started = Date.now();
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   let n = 6; let debug = false; let only: string[] = [];
   try {
     const b = await req.json();

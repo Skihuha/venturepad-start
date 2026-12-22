@@ -23,7 +23,7 @@
 // Scheduled (Bearer CRON_SECRET): resume_renders (every 5 min), purge_old_renders (nightly),
 // resume_render {file_id, handoff: true} (a render handing its remaining pages to a new run).
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { baseHtml, button, dataroomLink, escapeHtml, siteUrl } from "../_shared/email.ts";
@@ -33,6 +33,9 @@ import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport
 import { safeFetch } from "../_shared/safe-fetch.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { serveWithCors } from "../_shared/cors.ts";
+import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
+import { ownVaultPath } from "../_shared/vault-path.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
 setAiAgent("dataroom-intel");
 const CORS = {
@@ -123,7 +126,7 @@ async function rateLimit(admin: SupabaseClient, uid: string, kind: string) {
   }
 }
 async function ai<T>(system: string, user: string, maxTokens = 1800): Promise<T> {
-  const res = await aiChain(CHAIN(), [{ role: "system", content: system }, { role: "user", content: user }],
+  const res = await aiChain(CHAIN(), [{ role: "system", content: `${system}\n${UNTRUSTED_GUARD}` }, { role: "user", content: fence("documents", user) }],
     { json: true, maxTokens, temperature: 0.2, timeoutMs: 45_000 });
   const parsed = extractJson<T>(res.text);
   if (!parsed) throw new HttpError(502, "The AI reply couldn't be read. Try again.");
@@ -546,8 +549,15 @@ async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
   }
   const size = Number(res.headers.get("content-length") ?? 0);
   if (size > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
-  const blob = await res.blob();
-  if (blob.size > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
+  // Google often leaves the size out: count while reading and stop at the limit.
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  for await (const chunk of res.body ?? []) {
+    got += chunk.byteLength;
+    if (got > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
+    parts.push(chunk);
+  }
+  const blob = new Blob(parts as BlobPart[], { type });
   const isPdf = g.ext === "pdf";
   if (isPdf && !type.includes("pdf")) throw new HttpError(415, "That Drive file isn't a PDF. Upload it directly instead.");
   const disposition = res.headers.get("content-disposition") ?? "";
@@ -595,6 +605,7 @@ async function renderableDoc(admin: SupabaseClient, uid: string, fileId: unknown
   const { data } = await admin.from("vault_files").select(`${DOC_COLS},storage_path`).eq("id", fileId).eq("user_id", uid).maybeSingle();
   if (!data) throw new HttpError(404, "Document not found.");
   const d = data as unknown as RenderDoc;
+  if (!ownVaultPath(uid, d.storage_path)) throw new HttpError(404, "Document not found.");
   if (!["pdf", "slides", "doc"].includes(d.kind)) throw new HttpError(415, "Only PDF, PowerPoint and Word files are prepared this way.");
   return d;
 }
@@ -636,6 +647,7 @@ async function handOff(fileId: string) {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
       body: JSON.stringify({ action: "resume_render", file_id: fileId, handoff: true }),
+      signal: AbortSignal.timeout(20_000),
     });
   } catch (e) { console.error("[dataroom-intel] hand-off:", (e as Error).message); }
 }
@@ -647,6 +659,7 @@ async function continueRender(admin: SupabaseClient, fileId: string, force: bool
   const { data } = await admin.from("vault_files").select(`${DOC_COLS},storage_path,render_job`).eq("id", fileId).maybeSingle();
   if (!data?.render_job) return;
   const d = data as unknown as RenderDoc;
+  if (!ownVaultPath(d.user_id, d.storage_path)) return;
   const job = { ...(data.render_job as RenderJob) };
   const uid = d.user_id;
   const save = (extra: Record<string, unknown> = {}) =>
@@ -799,7 +812,8 @@ async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i + 1, 1) - 1);
     const q = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
-    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${key}` } });
+    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) })
+      .catch(() => { throw new HttpError(504, "Paystack didn't answer. Try again in a minute."); });
     if (res.status === 401) throw new HttpError(401, "Paystack didn't accept that key. Copy the live secret key from Settings → API Keys.");
     if (!res.ok) throw new HttpError(502, "Paystack didn't answer. Try again in a minute.");
     const j = await res.json();
@@ -819,7 +833,7 @@ async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
   return json({ verification: row });
 }
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -828,7 +842,7 @@ serve(async (req) => {
   if (body.action === "resume_renders" || body.action === "purge_old_renders" || (body.action === "resume_render" && body.handoff === true)) {
     const denied = authenticateScheduledRequest(req);
     if (denied) return denied;
-    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
     try {
       if (body.action === "resume_renders") return await resumeRenders(admin);
       if (body.action === "purge_old_renders") return await purgeOldRenders(admin);
@@ -842,10 +856,10 @@ serve(async (req) => {
   }
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   try {
     switch (body.action) {
       case "decks": return await decks(admin, user.id);

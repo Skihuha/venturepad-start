@@ -4,6 +4,7 @@
 // the founder's own words; numbers the deck doesn't contain become "[your number]"),
 // and the deck-health score. Shared with the app (frontend/src/lib/deck-doctor.ts),
 // so no Deno-only APIs here.
+import { fence, UNTRUSTED_GUARD } from "./untrusted.ts";
 
 export type Stage = "pre_seed" | "seed" | "series_a";
 export type Job =
@@ -167,13 +168,14 @@ export function deckHealth(cards: SlideCard[], rows: MapRow[], stage: Stage): nu
 
 // ── 4. Prompts ───────────────────────────────────────────────────────────────
 export const SLIDE_SYSTEM = `You are a seasoned early-stage investor in Africa reviewing a founder's pitch deck slide by slide, as a tough but constructive coach.
-For every problem you raise, give the founder the exact replacement words. Quote the founder's words exactly when you replace them. Never invent facts or numbers: if a number is needed and the deck doesn't give it, write [your number] and say what to measure. Answer with JSON only.`;
+For every problem you raise, give the founder the exact replacement words. Quote the founder's words exactly when you replace them. Never invent facts or numbers: if a number is needed and the deck doesn't give it, write [your number] and say what to measure. Answer with JSON only.
+${UNTRUSTED_GUARD}`;
 
 export function slidesPrompt(o: { stage: Stage; company: string; slides: Array<{ n: number; text: string }> }): string {
   return `Stage: ${o.stage}. Company context: ${o.company || "not given"}.
 Slide jobs: ${JOBS.map((j) => `${j.id} (${j.does})`).join("; ")}.
 Slides:
-${o.slides.map((s) => `--- Slide ${s.n} ---\n${s.text.slice(0, 1800) || "(no readable text)"}`).join("\n")}
+${fence("deck", o.slides.map((s) => `--- Slide ${s.n} ---\n${s.text.slice(0, 1800) || "(no readable text)"}`).join("\n"))}
 
 For EACH slide return an item:
 {"n": slide number,
@@ -195,7 +197,7 @@ Return {"slides": [ ... ]}.`;
 export function deckPrompt(o: { stage: Stage; company: string; outline: string; missing: string[]; ask: string }): string {
   return `Stage: ${o.stage}. Company context: ${o.company || "not given"}. ${o.ask}
 The deck, slide by slide (job: headline / key words):
-${o.outline}
+${fence("deck", o.outline)}
 Missing standard slides for this stage: ${o.missing.join(", ") || "none"}.
 
 Return JSON:

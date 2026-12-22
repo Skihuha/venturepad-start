@@ -22,6 +22,7 @@
 // Scheduled (CRON_SECRET) or admin:
 //   data_drive {limit}            → fills missing cheque, stages, apply page and public emails for
 //                                   equity investors with an African record, from their own sites.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { logError } from "../_shared/error-log.ts";
@@ -49,14 +50,14 @@ serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   const authHeader = req.headers.get("Authorization") ?? "";
 
   // The nightly data drive: the scheduler's secret, or an admin.
   if (body.action === "data_drive") {
     if (authenticateScheduledRequest(req) !== null) {
-      const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+      const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
       const { data: { user } } = await userClient.auth.getUser();
       if (!user || !(await isAdminSession(admin, user.id, authHeader))) return json({ error: "Not allowed" }, 403);
     }
@@ -65,7 +66,7 @@ serveWithCors(async (req) => {
   }
 
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to find investors", code: "auth_required" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
   try {

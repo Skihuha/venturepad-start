@@ -4,8 +4,9 @@
 // then the auth user itself (which cascades to profiles, billing, deck
 // reviews, Gee, deal files and the rest). Founder-profile children cascade
 // from founder_profiles.
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
@@ -45,19 +46,19 @@ async function removeFolder(admin: SupabaseClient, bucket: string, prefix: strin
   return removed;
 }
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
   const body = await req.json().catch(() => ({}));
   if (body?.confirm !== "DELETE") return json({ error: "Missing confirmation" }, 400);
 
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const uid = user.id;
   try {
     let files = await removeFolder(admin, "vault", uid) + await removeFolder(admin, "advisor-photos", uid);

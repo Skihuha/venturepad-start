@@ -207,6 +207,10 @@ export function canChangeStatus(
   if (isFounder && !isAssigned && !who.isAdmin && ["accepted", "review_accepted", "declined", "delivered", "in_progress"].includes(newStatus)) {
     return { ok: false, status: 403, error: "Only the advisor can do that." };
   }
+  // Accepting the work releases the money we hold: that is the founder's word (or an admin's), never the advisor's.
+  if (isAssigned && !isFounder && !who.isAdmin && ["completed", "revision_requested"].includes(newStatus)) {
+    return { ok: false, status: 403, error: "Only the founder can do that." };
+  }
   return { ok: true, assign: isClaiming };
 }
 

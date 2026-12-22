@@ -4,6 +4,7 @@
 // The tables behind the Market are closed to browsers (review 2026-12, D1); this
 // function reads them with the service key and limits each person to
 // HOURLY reads an hour and DAILY a day, so nobody can copy the whole database.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
@@ -30,7 +31,7 @@ serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const userDb = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userDb = createClient(url, getAnonKey(), {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
@@ -46,7 +47,7 @@ serveWithCors(async (req) => {
   const key = typeof b.key === "string" ? b.key.slice(0, 200) : "";
   if ((route === "company" || route === "investor") && !key) return json({ error: "Which one?" }, 400);
 
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const ok = await allow(admin, { key: `market_read:${user.id}`, limit: HOURLY, windowS: 3600 }, daily("market_read", user.id, DAILY));
   if (!ok) return json({ error: "You've looked at a lot of the Market today. Try again tomorrow, or ask us about a data plan.", code: "rate_limited" }, 429);
 

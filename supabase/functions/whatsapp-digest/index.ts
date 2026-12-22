@@ -10,6 +10,7 @@
 // Gateway (route A) — an unofficial WhatsApp API provider (e.g. Whapi.Cloud) connected to a
 // SEPARATE number that is an admin of the channel (never the owner's number):
 //   WA_GATEWAY_TOKEN, WA_CHANNEL_ID (…@newsletter), optional WA_GATEWAY_URL.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
@@ -40,7 +41,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   try {
     // Scheduled calls.
@@ -51,7 +52,7 @@ serve(async (req) => {
       return json(await sendToday(admin));
     }
     // Admin calls.
-    const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: "Sign in first" }, 401);
     if (!(await isAdminSession(admin, user.id, req.headers.get("Authorization")))) return json({ error: "Admins only" }, 403);

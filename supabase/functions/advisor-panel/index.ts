@@ -3,8 +3,9 @@
 // POST {action: "status", job_id, status}         → move a job on, notify the other side
 // Runs with the service role because an advisor also sees new requests nobody has
 // claimed yet, which row-level security hides from them.
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { buildPanel, canChangeStatus, statusNotice, type PanelJob } from "../_shared/advisor-panel-core.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 
@@ -139,16 +140,16 @@ async function dispute(admin: SupabaseClient, uid: string, jobId: string, reason
   return json({ ok: true, message: "Sent to the VenturePrep team. We'll contact both sides." });
 }
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   try {
     if (body?.action === "panel") return json(await panel(admin, user.id));

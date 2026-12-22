@@ -73,7 +73,7 @@ export async function uploadVaultFile(ctx: Ctx) {
     const old = replaceId ? await ctx.admin.from("vault_files").select("id,version,storage_path,filename,file_type,file_size,page_count").eq("id", replaceId).eq("user_id", ctx.uid).maybeSingle() : null;
     if (old?.error) dbFail(ctx, "upload.old", old.error);
     if (replaceId && !old?.data) throw notFound("That file");
-    const path = `${ctx.uid}/${crypto.randomUUID()}-${name.replace(/[^\w.\-]/g, "_")}`;
+    const path = `${ctx.uid}/${crypto.randomUUID()}-${name.replace(/[^\w.\-]/g, "_").replace(/\.{2,}/g, ".")}`;
     const up = await ctx.admin.storage.from("vault").upload(path, bytes, { contentType: type.mime, upsert: false });
     if (up.error) throw new Error(`storage: ${up.error.message}`);
     const kind = { pdf: "pdf", slides: "slides", doc: "doc", sheet: "sheet", text: "text" }[type.kind];

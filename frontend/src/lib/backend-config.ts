@@ -74,8 +74,8 @@ export function functionRegionHeaders(): Record<string, string> {
 }
 
 /**
- * Base URL of the retired Python API: empty unless VITE_API_BASE_URL is set (local work on a
- * parked screen). Its server is gone. Never put a freed hosting address here: whoever
+ * Base URL of the retired Python API: empty unless VITE_API_BASE_URL is set in local development
+ * (a parked screen). Its server is gone. Never put a freed hosting address here: whoever
  * registers the name next would receive people's sign-in tokens.
  */
-export const pythonApiBase: string = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/$/, "");
+export const pythonApiBase: string = ((import.meta.env.DEV && (import.meta.env.VITE_API_BASE_URL as string | undefined)) || "").trim().replace(/\/$/, "");

@@ -11,6 +11,7 @@
 // Errors: { error, code, request_id }. Every response carries x-request-id.
 // Full reference: docs/G_API_REFERENCE.md, live spec: GET /v1/openapi.json.
 
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { accountState, type Access, decide, type DbAccountState } from "../_shared/gee/entitlement.ts";
@@ -154,7 +155,7 @@ async function route(req: Request): Promise<Response> {
     }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-    const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const SERVICE = getServiceKey();
     if (!SUPABASE_URL || !SERVICE) throw new ApiError(500, "misconfigured", "Gee isn't set up on the server yet.");
     const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 

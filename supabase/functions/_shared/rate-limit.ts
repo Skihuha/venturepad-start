@@ -5,6 +5,7 @@
 // limiter problem never takes a feature down.
 // deno-lint-ignore-file no-explicit-any
 
+import { serviceKey as getServiceKey } from "./keys.ts";
 export interface RateRule { key: string; limit: number; windowS: number }
 
 /** Records one hit against each rule; false as soon as one is over its limit. */
@@ -60,7 +61,7 @@ async function hit(url: string, key: string, rlKey: string, limit: number): Prom
 
 export async function aiBudgetOk(agent?: string | null): Promise<boolean> {
   const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const key = getServiceKey();
   if (!url || !key) return true;
   const b = aiBudgets();
   if (agent && BACKGROUND_AI_AGENTS.has(agent) && !(await hit(url, key, "ai:day:background", b.background))) return false;
@@ -86,7 +87,7 @@ export async function humanCheck(token: unknown, ip: string): Promise<boolean> {
     const form = new FormData();
     form.set("secret", secret); form.set("response", token);
     if (ip !== "unknown") form.set("remoteip", ip);
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form, signal: AbortSignal.timeout(8_000) });
     const j = await res.json().catch(() => ({}));
     return j?.success === true;
   } catch (e) {

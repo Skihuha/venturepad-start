@@ -14,7 +14,7 @@
     "package:edge": "node scripts/build.mjs --edge && node scripts/package.mjs --edge"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.49.4",
+    "@supabase/supabase-js": "2.99.2",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
@@ -26,7 +26,7 @@
     "esbuild": "0.24.0",
     "jsdom": "25.0.1",
     "typescript": "5.6.3",
-    "vite": "5.4.11",
-    "vitest": "2.1.8"
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
   }
 }

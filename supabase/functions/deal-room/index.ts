@@ -9,6 +9,7 @@
 //   practice_turn   {practice_id, message}         the investor's reply (max 14 founder turns).
 //   practice_end    {practice_id}                  coaching debrief (saved).
 // One use of the package (or old credits) is taken up front and refunded if the AI can't answer.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
@@ -40,10 +41,10 @@ serveWithCors(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to use the Deal Room", code: "auth_required" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
 
   try {
     const body = await req.json().catch(() => ({}));

@@ -1,13 +1,35 @@
 // Routes like the Supabase API gateway: /auth/v1 → Auth, /rest/v1 → PostgREST,
 // /functions/v1/<name>/... → that function (which sees /<name>/...), and /storage/v1/object
-// → a stand-in for Supabase Storage that keeps objects in $GEE_STACK_DIR/storage (service key only).
-import http from "node:http"; import fs from "node:fs";
+// → a stand-in for Supabase Storage that keeps objects in $GEE_STACK_DIR/storage (service key only,
+// except signed URLs, which work without a key until they expire, like the real ones).
+import http from "node:http"; import fs from "node:fs"; import { createHmac } from "node:crypto";
 const [gw, auth, rest, fnBase] = process.argv.slice(2).map(Number);
 const portsFile = `${process.env.GEE_STACK_DIR ?? "/tmp/gee-stack"}/fn-ports.json`;
 const storeDir = `${process.env.GEE_STACK_DIR ?? "/tmp/gee-stack"}/storage`;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+const sign = (path, exp) => createHmac("sha256", SERVICE).update(`${path}|${exp}`).digest("hex");
+const signedUrl = (path, ttl) => { const exp = Math.floor(Date.now() / 1000) + Number(ttl || 60); return `/object/sign/${path}?token=${exp}.${sign(path, exp)}`; };
 function storage(req, res) {
   const send = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+  if (req.url.startsWith("/storage/v1/object/sign/")) {
+    const u = new URL(req.url, "http://x"); const path = decodeURIComponent(u.pathname.slice("/storage/v1/object/sign/".length));
+    const file = `${storeDir}/${path}`;
+    if (path.includes("..")) return send(400, { message: "bad path" });
+    if (req.method === "GET") {
+      const [exp, sig] = (u.searchParams.get("token") ?? "").split(".");
+      if (sig !== sign(path, exp) || Number(exp) < Date.now() / 1000) return send(400, { statusCode: "400", error: "InvalidJWT", message: "expired or bad signature" });
+      if (!fs.existsSync(file)) return send(404, { message: "Object not found" });
+      res.writeHead(200, { "content-type": "application/octet-stream" }); return res.end(fs.readFileSync(file));
+    }
+    if ((req.headers.authorization ?? "") !== `Bearer ${SERVICE}`) return send(403, { message: "service key only in this stand-in" });
+    let raw = ""; req.on("data", (c) => raw += c);
+    return req.on("end", () => {
+      const b = JSON.parse(raw || "{}");
+      if (Array.isArray(b.paths)) return send(200, b.paths.map((p) => fs.existsSync(`${file}/${p}`) ? { path: p, error: null, signedURL: signedUrl(`${path}/${p}`, b.expiresIn) } : { path: p, error: "Either the object does not exist or you do not have access to it", signedURL: null }));
+      if (!fs.existsSync(file)) return send(400, { statusCode: "404", error: "not_found", message: "Object not found" });
+      send(200, { signedURL: signedUrl(path, b.expiresIn) });
+    });
+  }
   if ((req.headers.authorization ?? "") !== `Bearer ${SERVICE}`) return send(403, { statusCode: "403", error: "Unauthorized", message: "service key only in this stand-in" });
   const rest = decodeURIComponent(req.url.split("?")[0].slice("/storage/v1/object/".length));
   if (rest.includes("..")) return send(400, { message: "bad path" });

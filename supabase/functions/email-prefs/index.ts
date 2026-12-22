@@ -5,8 +5,9 @@
 //   POST {t, c, on: true}          turn that kind back on (the page's "Undo")
 //   POST {t, action: "get"}        current switches, for the /unsubscribe page
 // c = reports | reminders | advisor | score | account | weekly | all
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { PREF_COLUMN } from "../_shared/mailer.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
@@ -22,7 +23,7 @@ const json = (body: unknown, status = 200) =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLS = Object.values(PREF_COLUMN);
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = new URL(req.url);
@@ -37,7 +38,7 @@ serve(async (req) => {
   const c = String(body.c ?? url.searchParams.get("c") ?? "");
   if (!UUID.test(t)) return json({ error: "This link isn't valid." }, 400);
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const { data: row } = await admin.from("email_prefs").select("user_id").eq("unsub_token", t).maybeSingle();
   if (!row) return json({ error: "This link isn't valid any more." }, 404);
 

@@ -9,8 +9,9 @@
 //        Test accounts can't contact founders or claim funds (20261231450000_test_investors.sql).
 // Suspending uses Supabase Auth's ban: the person can't sign in or refresh a
 // session; a token already in hand stops working when it expires (≤ 1 hour).
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
@@ -29,14 +30,14 @@ const passwordOk = (p: string) => p.length >= 10 && p.length <= 72;
 const TEST_TYPES = ["VC", "Angel", "DFI", "Family Office", "Accelerator", "Corporate", "Impact fund"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST", code: "method" }, 405);
 
   const supaUrl = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(supaUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(supaUrl, getServiceKey(), { auth: { persistSession: false } });
   const auth = req.headers.get("Authorization") ?? "";
-  const userClient = createClient(supaUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+  const userClient = createClient(supaUrl, getAnonKey(), { global: { headers: { Authorization: auth } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Sign in as an admin", code: "auth" }, 401);
   if (!(await isAdminSession(admin, user.id, auth))) return json({ error: "Admins only", code: "forbidden" }, 403);
@@ -83,6 +84,11 @@ serve(async (req) => {
     // ~100 years; "none" lifts it.
     const { error } = await admin.auth.admin.updateUserById(target, { ban_duration: suspend ? "876000h" : "none" } as never);
     if (error) return json({ error: "Couldn't update that user", code: "update" }, 500);
+    // Sign them out now; otherwise an open session keeps working until its token ends.
+    if (suspend) {
+      const { error: se } = await admin.rpc("end_user_sessions", { _uid: target });
+      if (se) console.error("[admin-users] end sessions:", se.message);
+    }
     await admin.from("admin_audit_log").insert({
       admin_id: user.id, action: suspend ? "suspend_user" : "unsuspend_user", target, table_name: "auth.users",
       details: {}, by_admin: true,

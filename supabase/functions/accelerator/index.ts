@@ -8,8 +8,9 @@
 //   create      {org_name, cohort_name, start_date, end_date, credit_pool?, credit_limit_per_founder?} (app admin)
 // What a founder shares with their cohort is their own choice: founder_profiles.vault_data.sharing
 // {share_dna, share_vault}. Without it, peers see only the name, startup, sector and stage.
-import { serve } from "../_shared/trace.ts";
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { cohortInviteEmail } from "../_shared/digest-core.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
@@ -200,16 +201,16 @@ async function create(admin: SupabaseClient, who: Who, b: Row) {
   return { ok: true, cohort_id: cohort.id, role: "admin" };
 }
 
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const who: Who = { id: user.id, email: user.email ?? "", isAdmin: await isAdminSession(admin, user.id, authHeader) };
   const b = await req.json().catch(() => ({}));
   const actions: Record<string, (a: SupabaseClient, w: Who, b: Row) => Promise<unknown>> = {

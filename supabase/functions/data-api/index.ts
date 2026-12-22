@@ -3,6 +3,7 @@
 // · /v1/patterns/{key}. A key ("Authorization: Bearer vpd_…") is looked up by its SHA-256
 // through data_api_resolve, which also checks the plan still includes the API. 60 calls a
 // minute and 10,000 a day per key (_shared/rate-limit.ts). Only published rounds.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { allow } from "../_shared/rate-limit.ts";
@@ -30,7 +31,7 @@ serve(async (req) => {
     return json(openapi(`${Deno.env.get("SUPABASE_URL")}/functions/v1/data-api`));
   }
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const key = apiKeyFrom(req.headers);
   if (!key) return json({ error: "Send your API key: Authorization: Bearer vpd_…" }, 401);
   const { data: who, error: whoErr } = await admin.rpc("data_api_resolve", { _hash: await sha256Hex(key) });

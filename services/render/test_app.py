@@ -3,6 +3,7 @@ timeouts, and (where LibreOffice and Poppler are installed) a real .pptx drawn t
 import asyncio
 import os
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -43,6 +44,16 @@ def test_a_hung_converter_is_killed_with_its_children():
     time.sleep(0.2)
     stat = Path(f"/proc/{child}/stat")
     assert not stat.exists() or stat.read_text().split(") ")[1].startswith("Z")
+
+
+def test_converters_get_no_secrets():
+    out = svc._run([sys.executable, "-c", "import os; print(dict(os.environ))"], 20)
+    assert out.returncode == 0
+    assert svc.SECRET.encode() not in out.stdout and b"supabase" not in out.stdout
+
+
+def test_memory_is_capped():
+    assert svc._run([sys.executable, "-c", "b = bytearray(5 * 1024 ** 3)"], 20).returncode != 0
 
 
 @pytest.mark.skipif(not (shutil.which("soffice") and shutil.which("pdftoppm") and DECK.exists()), reason="needs LibreOffice, Poppler and the repo")

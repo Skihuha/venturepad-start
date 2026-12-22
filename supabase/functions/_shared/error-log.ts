@@ -4,12 +4,13 @@
 // daily error digest (health function) emails to admins. Never throws, never
 // blocks the request for long, and caps itself at 300 rows an hour.
 
+import { serviceKey as getServiceKey } from "./keys.ts";
 import { log, requestId } from "./trace.ts";
 
 export async function logError(feature: string, message: string, detail?: unknown, userId?: string | null): Promise<void> {
   log("error", "feature_error", { feature: feature.slice(0, 60), message: message.slice(0, 300) });
   const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const key = getServiceKey();
   if (!url || !key) return;
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
   try {

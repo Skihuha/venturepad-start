@@ -21,8 +21,8 @@ Founder Vault / Data Room, advisors, and Gee (the giraffe from the logo: AI co-f
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
 old REST paths. The route table in `frontend/src/lib/cloud-routes.ts` serves them from Supabase
 (tables + Edge Functions); the handlers live by feature in `lib/routes/` (content, crm,
-advisors, admin, vault, simulation, shared). Anything not in the table fails
-with "This feature isn't available". Errors reach pages as one shape `{ detail, error, status_code, code? }`
+advisors, admin, vault, simulation, shared). Anything not in the table is refused in the
+browser (503), so the user's token never goes to another host (`test/api-client-closed.test.ts`). Errors reach pages as one shape `{ detail, error, status_code, code? }`
 (`toApiError`); Edge Functions answer `{ error, code }` (`_shared/respond.ts` fills `code` from the
 status when a handler gives only `error`).
 
@@ -105,6 +105,9 @@ private storage keys there.
   counters, payment status and reports are written by Edge Functions or SQL, never by the
   browser; guard triggers (`guard_server_columns`) revert browser writes to them. Add a
   test in `supabase/tests/` when you add such a column.
+- **Paths to stored files** are checked against the row's owner before the service role signs or reads
+  them: `ownVaultPath` (`_shared/vault-path.ts`) and the `vault_path_guard` trigger. Text from founders,
+  investors or web pages goes into prompts through `fence` with `UNTRUSTED_GUARD` (`_shared/untrusted.ts`).
 - **New functions and tables are closed to visitors.** A function a signed-out page calls needs an
   explicit `GRANT EXECUTE … TO anon`. `supabase/tests/rls_isolation_test.sql` attacks every table and every
   callable function as another person; list a deliberate exception there with its reason.
@@ -139,6 +142,8 @@ private storage keys there.
   (`lib/opportunity-link.ts`); the list shows only in Admin › News sources.
 - **Phones first.** Most users are on phones. Tap targets ≥ 40px, no sideways page
   scroll, long lists paged (20 at a time), nothing hidden behind the tab bar or Gee.
+- **Supabase keys in functions** come from `serviceKey()` / `anonKey()` (`_shared/keys.ts`), never straight from
+  the environment: the old JWT keys are being switched off.
 - **Secrets** never go in code, commits or logs. Supabase production access from tools
   is read-only; schema changes go through a migration.
 - **Never commit `node_modules`** (it is git-ignored).
@@ -176,6 +181,7 @@ Agent evals (golden sets with a stand-in model; nightly with the real model in `
 `cd supabase/functions && deno test --allow-all --no-check --node-modules-dir=none ../tests/agent-evals/`.
 
 Gee extension: `cd extension && npm ci && npx tsc --noEmit -p tsconfig.json && npx vitest run && npm run package` (CI job `extension`).
+Access rules between accounts: `supabase/tests/gee-stack/access_test.ts` (same local stack).
 Its API and browser suites need the local stack: `supabase/tests/gee-stack/up.sh`, then
 `deno test --allow-all --no-check --node-modules-dir=none supabase/tests/gee-stack/e2e_test.ts` and
 `cd extension && node --test --test-concurrency=1 tests/browser/run.mjs` (see `docs/G_TEST_REPORT.md`).

@@ -26,6 +26,7 @@ import io
 import json
 import logging
 import os
+import resource
 import shutil
 import signal
 import subprocess
@@ -52,8 +53,9 @@ LG_WIDTH, SM_WIDTH = 2400, 640
 OFFICE_EXT = {"ppt", "pptx", "odp", "key", "doc", "docx", "odt", "rtf"}
 WORK = Path(tempfile.gettempdir()) / "vp-render"
 WORK.mkdir(exist_ok=True)
+Image.MAX_IMAGE_PIXELS = 60_000_000  # a page is ~10 MP at most; Pillow refuses twice this
 
-app = FastAPI(title="VenturePrep render service", docs_url=None, redoc_url=None)
+app = FastAPI(title="VenturePrep render service", docs_url=None, redoc_url=None, openapi_url=None)
 logger = logging.getLogger("render")
 logger.addHandler(logging.StreamHandler())
 logger.setLevel(logging.INFO)
@@ -92,10 +94,30 @@ def _check_url(url: str) -> str:
     return url
 
 
+# Documents come from strangers, so the converters get no secrets, no proxy to the internet
+# they'd use for linked pictures, and a ceiling on CPU, memory and file size.
+TOOL_ENV = {
+    "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": str(WORK), "TMPDIR": str(WORK), "LANG": "C.UTF-8",
+    "OMP_THREAD_LIMIT": "2", "http_proxy": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9",
+}
+MAX_TOOL_MEMORY = 4 * 1024 ** 3  # address space, not memory used: LibreOffice reserves a lot
+MAX_TOOL_FILE = 512 * 1024 ** 2
+
+
+def _limits(cpu_s: int):
+    def set_limits() -> None:
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s + 5))
+        resource.setrlimit(resource.RLIMIT_AS, (MAX_TOOL_MEMORY, MAX_TOOL_MEMORY))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TOOL_FILE, MAX_TOOL_FILE))
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    return set_limits
+
+
 def _run(cmd: list[str], timeout: int) -> subprocess.CompletedProcess:
     """Runs a converter in its own process group. On a timeout the whole group is killed:
     `soffice` is a launcher, and killing only it leaves soffice.bin holding the memory."""
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=TOOL_ENV,
+                         start_new_session=True, preexec_fn=_limits(timeout))
     try:
         out, err = p.communicate(timeout=timeout)
         return subprocess.CompletedProcess(cmd, p.returncode, out, err)
