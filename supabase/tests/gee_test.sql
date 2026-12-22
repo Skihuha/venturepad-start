@@ -158,7 +158,8 @@ SELECT pg_temp.check((SELECT count(*) = 0 FROM public.gee_document_reads WHERE f
 -- ── billing_unit keeps every earlier mapping ─────────────────────────────────
 SELECT pg_temp.check(public.billing_unit('deck_doctor') = 'deck' AND public.billing_unit('simulation') = 'meeting' AND public.billing_unit('investor') = 'investor'
   AND public.billing_unit('agent0') = 'dna' AND public.billing_unit('gee_answer') = 'gee', 'billing units unchanged, Gee added');
-SELECT pg_temp.check((SELECT count(*) = 0 FROM public.billing_products WHERE allowances ? 'gee'), 'no product includes Gee until the owner decides');
+SELECT pg_temp.check((SELECT count(*) = 0 FROM public.billing_products WHERE public AND allowances ? 'gee'), 'no package on sale includes Gee until the owner decides');
+SELECT pg_temp.check((SELECT NOT public AND price_kes = 0 FROM public.billing_products WHERE id = 'tester'), 'team test access is never on sale');
 
 -- ── retention ────────────────────────────────────────────────────────────────
 INSERT INTO public.gee_idempotency (user_id, key, route, status, response, created_at)
