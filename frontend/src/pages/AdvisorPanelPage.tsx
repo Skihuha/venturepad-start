@@ -1183,7 +1183,7 @@ function InsightsEditor() {
             >
               Write Original Post
             </button>
-            <button aria-pressed={!!(!form.is_native)}
+            <button aria-pressed={!form.is_native}
               onClick={() => setForm({ ...form, is_native: false })}
               className={cn("flex-1 py-2 rounded-lg text-xs font-semibold border transition-all",
                 !form.is_native ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:border-primary/40")}

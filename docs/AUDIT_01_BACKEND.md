@@ -20,7 +20,7 @@ dashboard/operational ones that cannot be changed from the repo.
 
 | Finding | Fix | Verified by |
 |---|---|---|
-| **B1** CI red + `deck_reviews` grant drift | `deck_rewrite_test.sql` now asserts the founder UPDATE is refused (`insufficient_privilege`); new migration `…520000_deck_reviews_grants.sql` revokes stray INSERT/UPDATE from anon/authenticated | clean build from 137 migrations → **43/43 DB rule tests pass** (was 42/1) |
+| **B1** CI red + `deck_reviews` grant drift | `deck_rewrite_test.sql` now asserts the founder UPDATE is refused (`insufficient_privilege`); new migration `…540000_deck_reviews_grants.sql` revokes stray INSERT/UPDATE from anon/authenticated | clean build from 137 migrations → **43/43 DB rule tests pass** (was 42/1) |
 | **F** no circuit breaker, single AI provider | new `_shared/ai-breaker.ts`: per-provider breaker trips on terminal errors (401/402/403/404) or 3 transient fails/timeouts, skips the dead entry for a 60 s cooldown; 429 never trips it; wired into `runChain` and the streaming path | `_shared/ai-breaker_test.ts` (6 cases) + existing `ai_test.ts` still green |
 | **B7** bare `fetch()` could hang; redirect-follow on a user URL | `AbortSignal.timeout` added to Paystack helper, Paystack totals, Resend send + domains, Groq STT; the Google-import `fetch` now goes through `safeFetch` (every redirect hop checked) | `deno check` on all touched functions |
 | **B6** inconsistent body-size caps | new `_shared/body.ts` `readJson(req, maxBytes)`; applied to `vee-chat` (64 KB), `payments` (32 KB + 256 KB webhook cap), `email-prefs` (16 KB) | `_shared/body_test.ts` (5 cases) |
