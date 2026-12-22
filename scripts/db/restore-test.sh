@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DIR=$(cd "${1:?backup folder}" && pwd)
 SB=${SUPABASE_BIN:-supabase}; PORT=${RESTORE_PORT:-55432}
-WORK=$(mktemp -d); URL="postgresql://postgres:postgres@127.0.0.1:$PORT/postgres"
+WORK=$(mktemp -d); export PGPASSWORD=postgres; URL="postgresql://postgres@127.0.0.1:$PORT/postgres"
 cleanup() { [ "${KEEP:-}" = "1" ] || { (cd "$WORK" && "$SB" stop --no-backup >/dev/null 2>&1) || true; rm -rf "$WORK"; }; }
 trap cleanup EXIT
 for f in roles schema data; do test -s "$DIR/$f.sql" || { echo "::error::$f.sql is missing or empty"; exit 1; }; done
@@ -25,7 +25,7 @@ T
 [ "${RESTORE_NO_AUTH:-}" = "1" ] && printf '[auth]\nenabled = false\n' >> supabase/config.toml
 "$SB" db start >/dev/null 2>"$WORK/start.log" || { tail -5 "$WORK/start.log"; exit 1; }
 q() { psql "$URL" -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
-if [ "${RESTORE_NO_AUTH:-}" = "1" ]; then psql "${URL/postgres:/supabase_admin:}" -qX -f "$ROOT/supabase/tests/prelude.sql" >/dev/null 2>&1 || true; fi
+if [ "${RESTORE_NO_AUTH:-}" = "1" ]; then psql "${URL/postgres@/supabase_admin@}" -qX -f "$ROOT/supabase/tests/prelude.sql" >/dev/null 2>&1 || true; fi
 q "CREATE EXTENSION IF NOT EXISTS pg_cron; CREATE EXTENSION IF NOT EXISTS pg_net" >/dev/null
 
 load() { # $1 = name, rest = psql options. Errors are counted by kind; anything that could quote a row is cut.
