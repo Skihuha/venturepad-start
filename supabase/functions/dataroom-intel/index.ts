@@ -30,6 +30,7 @@ import { baseHtml, button, dataroomLink, escapeHtml, siteUrl } from "../_shared/
 import { sendLogged } from "../_shared/mailer.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
@@ -534,7 +535,9 @@ async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 45_000);
   let res: Response;
-  try { res = await fetch(g.url, { signal: ctrl.signal, redirect: "follow" }); }
+  // safeFetch re-checks the address on every redirect hop (the export URL is always a
+  // Google host, but Google can redirect to googleusercontent.com — each hop is checked).
+  try { res = await safeFetch(g.url, { signal: ctrl.signal }); }
   catch { throw new HttpError(504, "Google took too long to send the file. Try again."); }
   finally { clearTimeout(t); }
   const type = (res.headers.get("content-type") ?? "").toLowerCase();
@@ -796,7 +799,7 @@ async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i + 1, 1) - 1);
     const q = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
-    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { headers: { Authorization: `Bearer ${key}` } });
+    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${key}` } });
     if (res.status === 401) throw new HttpError(401, "Paystack didn't accept that key. Copy the live secret key from Settings → API Keys.");
     if (!res.ok) throw new HttpError(502, "Paystack didn't answer. Try again in a minute.");
     const j = await res.json();

@@ -28,7 +28,11 @@ serve(async (req) => {
   const url = new URL(req.url);
   let body: Record<string, unknown> = {};
   const type = req.headers.get("content-type") ?? "";
-  if (type.includes("application/json")) { try { body = await req.json(); } catch { /* empty */ } }
+  if (type.includes("application/json")) {
+    const declared = Number(req.headers.get("content-length") ?? NaN);
+    if (Number.isFinite(declared) && declared > 16_384) return json({ error: "Request too large" }, 413);
+    try { body = await req.json(); } catch { /* empty */ }
+  }
   const t = String(body.t ?? url.searchParams.get("t") ?? "");
   const c = String(body.c ?? url.searchParams.get("c") ?? "");
   if (!UUID.test(t)) return json({ error: "This link isn't valid." }, 400);

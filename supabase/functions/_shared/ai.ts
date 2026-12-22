@@ -9,6 +9,7 @@
 import { aiBudgetOk } from "./rate-limit.ts";
 import { logError } from "./error-log.ts";
 import { currentAgent, recordCall, usageFrom, type CallUsage } from "./ai-usage.ts";
+import { breakerOpen, breakerReset, breakerTrip } from "./ai-breaker.ts";
 
 export type AiProvider = "groq" | "lovable";
 export interface ChatMessage { role: "system" | "user" | "assistant"; content: string }
@@ -84,6 +85,8 @@ export async function aiChat(
   // gpt-oss models reason before answering; keep that short for chat latency.
   if (provider === "groq" && model.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
 
+  const entry = `${provider}:${model}`;
+  if (breakerOpen(entry)) throw new AiError("The AI is unavailable right now — try again shortly", 503);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 30_000);
   let res: Response;
@@ -96,16 +99,19 @@ export async function aiChat(
     });
   } catch {
     clearTimeout(timer);
+    breakerTrip(entry, 504);
     throw new AiError("The AI provider took too long to answer", 504);
   }
   if (!res.ok) {
     clearTimeout(timer);
     const detail = (await res.text()).slice(0, 300);
     console.error(`[ai] ${provider} ${res.status}: ${detail}`);
+    breakerTrip(entry, res.status);
     if (res.status === 429) throw new AiError("The AI is busy right now — try again in a minute", 429);
     if (res.status === 402) throw new AiError("AI credits are used up", 503);
     throw new AiError(`AI provider error (${res.status})`, 502);
   }
+  breakerReset(entry);
   if (opts.stream) {
     // Caller consumes the stream; the timer only guarded the connection. Streamed
     // replies report no token counts here, so only the call and its start time are logged.
@@ -197,6 +203,9 @@ async function runChain(chain: string[], messages: ChatMessage[],
       : provider === "groq" ? Deno.env.get("GROQ_API_KEY")
       : provider === "lovable" ? Deno.env.get("LOVABLE_API_KEY") : undefined;
     if (!key || !model) continue;
+    // A recently-dead entry (billing out, retired model, repeated timeouts) is skipped
+    // for its cooldown so we don't pay a full timeout before falling through to backup.
+    if (breakerOpen(entry)) { last = new AiError(`${entry} skipped (circuit open)`, 503); continue; }
     tried.push(entry);
     for (let attempt = 0; attempt < 2; attempt++) {
       const t0 = Date.now();
@@ -206,11 +215,12 @@ async function runChain(chain: string[], messages: ChatMessage[],
           : await callOpenAiCompatible(ENDPOINT[provider as AiProvider], key, model, messages, { ...o, groq: provider === "groq" });
         recordCall({ agent: opts.agent, user: opts.user, model: entry, ok: !!r.text, ms: Date.now() - t0, tokensIn: r.tokensIn, tokensOut: r.tokensOut });
         const text = r.text;
-        if (text) return { text, model: entry, tried };
+        if (text) { breakerReset(entry); return { text, model: entry, tried }; }
         last = new AiError(`${entry} returned nothing`, 502);
         break;
       } catch (e) {
         last = e instanceof AiError ? e : new AiError(String(e), 502);
+        breakerTrip(entry, last.status);
         recordCall({ agent: opts.agent, user: opts.user, model: entry, ok: false, ms: Date.now() - t0, status: last.status, tokensIn: null, tokensOut: null });
         console.warn(`[aiChain] ${entry} failed: ${last.message}`);
         // A short rate-limit pause is worth waiting out once; anything else moves to the next model.

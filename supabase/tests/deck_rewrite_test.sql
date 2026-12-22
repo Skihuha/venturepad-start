@@ -38,8 +38,12 @@ DO $$ BEGIN
     RAISE EXCEPTION 'FAILED: a founder can create a rewrite without paying';
   EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  a founder cannot insert rewrites'; END;
 END $$;
--- reviews have no update policy: the write reaches no row
-UPDATE public.deck_reviews SET source_path = 'someone-else/file.pptx' WHERE id = '00000000-0000-0000-0000-00000000d001';
+-- reviews are server-owned: no update policy and no update grant for founders
+DO $$ BEGIN
+  BEGIN UPDATE public.deck_reviews SET source_path = 'someone-else/file.pptx' WHERE id = '00000000-0000-0000-0000-00000000d001';
+    RAISE EXCEPTION 'FAILED: a founder can change a review source file';
+  EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'ok  a founder cannot change a review source file'; END;
+END $$;
 RESET ROLE;
 SELECT pg_temp.check((SELECT source_path LIKE '00000000-0000-0000-0000-0000000000a1/%' FROM public.deck_reviews WHERE id = '00000000-0000-0000-0000-00000000d001'), 'a founder cannot change a review''s source file');
 SET LOCAL ROLE authenticated;
