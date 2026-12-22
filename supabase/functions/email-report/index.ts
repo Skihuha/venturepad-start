@@ -2,6 +2,7 @@
 // A signed-in founder emails a finished report: to themselves ("Email me this"),
 // or to a co-founder or advisor (at most SHARES_PER_DAY a day, so it can't be
 // used to send spam). Body: { kind: dna|sim|deck|agent|deal, id?, to? }
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { sendLogged } from "../_shared/mailer.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
@@ -30,12 +31,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userClient = createClient(url, getAnonKey(), {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user?.email) return json({ error: "Sign in to email your reports", code: "auth_required" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
 
   const b = await req.json().catch(() => ({}));
   const kind = String(b.kind ?? "") as ReportKind;

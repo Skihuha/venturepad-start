@@ -9,6 +9,7 @@
 // [USD per million input tokens, USD per million output tokens], set by the owner
 // from the provider's price page. Models without a price get cost null.
 
+import { serviceKey as getServiceKey } from "./keys.ts";
 export interface CallUsage { tokensIn: number | null; tokensOut: number | null }
 
 /** The Edge Function this code runs in, from its entry module path. */
@@ -56,7 +57,7 @@ function mainModule(): string | undefined {
 /** Fire-and-forget write; never slows or breaks the request it measures. */
 export function recordCall(row: { agent?: string; user?: string | null; model: string; ok: boolean; ms: number; status?: number } & CallUsage): void {
   const url = Deno.env.get("SUPABASE_URL");
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const key = getServiceKey();
   if (!url || !key) return;
   const body = {
     agent: (row.agent || namedAgent || agentFromModule(mainModule())).slice(0, 60),

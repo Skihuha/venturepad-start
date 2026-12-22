@@ -23,6 +23,7 @@
 // Scheduled (Bearer CRON_SECRET): resume_renders (every 5 min), purge_old_renders (nightly),
 // resume_render {file_id, handoff: true} (a render handing its remaining pages to a new run).
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { baseHtml, button, dataroomLink, escapeHtml, siteUrl } from "../_shared/email.ts";
@@ -839,7 +840,7 @@ serveWithCors(async (req) => {
   if (body.action === "resume_renders" || body.action === "purge_old_renders" || (body.action === "resume_render" && body.handoff === true)) {
     const denied = authenticateScheduledRequest(req);
     if (denied) return denied;
-    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
     try {
       if (body.action === "resume_renders") return await resumeRenders(admin);
       if (body.action === "purge_old_renders") return await purgeOldRenders(admin);
@@ -853,10 +854,10 @@ serveWithCors(async (req) => {
   }
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   try {
     switch (body.action) {
       case "decks": return await decks(admin, user.id);

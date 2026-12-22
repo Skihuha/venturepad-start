@@ -15,6 +15,7 @@
 //          into the founder's own file (.pptx out), or returns the edits for Google Slides.
 //          Refused while any accepted line still says "[your number]".
 //   remove {id}  Deletes the rewrite and its files.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { contextForPrompt, loadFounderContext } from "../_shared/founder-context.ts";
@@ -68,10 +69,10 @@ serveWithCors(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to rewrite your deck", code: "auth_required" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+  const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   try {
     const body = await req.json().catch(() => ({}));
     switch (body.action) {

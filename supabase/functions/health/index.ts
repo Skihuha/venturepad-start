@@ -5,6 +5,7 @@
 //   GET /health?digest=1   → with the cron secret: emails every admin a summary of
 //                            the last 24 hours if anything went wrong (cron
 //                            'error-digest-daily', 08:41 Nairobi).
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { appLink, baseHtml, escapeHtml, type RenderedEmail } from "../_shared/email.ts";
@@ -27,7 +28,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = new URL(req.url);
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
 
   // ?models=1 — live check of every Groq model the agents use (6 runs an hour, app-wide).
   if (url.searchParams.get("models") === "1") {

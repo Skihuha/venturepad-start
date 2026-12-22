@@ -114,18 +114,23 @@ records on `updates.` alone, or email stops.
 When: the secret may be known to someone else, or as routine hygiene.
 
 People's sessions are signed with the project's ES256 key, and the website and extension use a
-publishable key (`sb_publishable_…`). The older shared secret still matters: whoever has it can make
-tokens the project accepts, including admin ones, until it is revoked. Revoking it also ends the old
-`anon` and `service_role` keys, so move everything off those first.
+publishable key (`sb_publishable_…`). The older shared secret (HS256) still matters: whoever has it can
+make tokens the project accepts, including admin ones, until it is revoked. Revoking it also ends the
+old `anon` and `service_role` keys. Edge Functions read the new keys through `_shared/keys.ts`.
 
-1. In **Project Settings → API Keys**, check that a publishable and a secret key exist.
-2. Find what still uses an old `service_role` key: Supabase function secrets, GitHub Actions secrets,
-   Vercel, Render, anyone's laptop. Replace each with the new secret key and check it works
-   (`/health`, one Edge Function that reads the database, one scheduled job).
-3. In **Project Settings → JWT Keys**, check the current signing key is ES256, then revoke the legacy
-   secret. Do it at a quiet hour: a token it signed stops working at once.
-4. Sign in with a test account, open Home and a data room link, and check Admin › Health.
-5. If something breaks, find what still sends the old key; don't bring the old secret back.
+1. Check that the deployed functions use `_shared/keys.ts`, and that **Project Settings → API Keys**
+   has a publishable and a secret key.
+2. Replace the old `service_role` key anywhere outside Supabase, such as
+   `scripts/linkedin_opportunities/.env`.
+3. **Project Settings → API Keys**: disable the legacy `anon` and `service_role` keys. Check sign-in, a
+   deck review, a data room link, a payment page and Admin › Health. If something breaks, switch
+   the legacy keys back on.
+4. After a day without problems, **Project Settings → JWT Keys**: revoke the previously used HS256
+   key. Leave ES256 alone.
+
+If functions fail right after a deploy with the new keys while the legacy ones are still on, set the
+function secret `USE_LEGACY_KEYS=1` (no deploy needed), then find the cause. Data room visitors reopen
+their link once whenever the key changes, unless `DATAROOM_VIEWER_SECRET` is set.
 
 ---
 

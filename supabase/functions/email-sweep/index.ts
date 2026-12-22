@@ -7,6 +7,7 @@
 //   weekly (Mon 07:13 Nairobi) the weekly market email, opted-in people only
 // Every send goes through sendLogged: preferences, unsubscribe footer, email_log,
 // and a dedupe key so a re-run never sends the same thing twice.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { decisionEmail } from "../_shared/email.ts";
@@ -31,7 +32,7 @@ const tally = (t: Tally, key: string, r: SendResult) => { t[`${key}_${r.status}`
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const { job } = await req.json().catch(() => ({ job: "quick" }));
   const t: Tally = {};
   emailCache.clear(); // a warm instance must not reuse last run's emails

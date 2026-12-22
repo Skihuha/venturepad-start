@@ -129,6 +129,8 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
   (`lib/opportunity-link.ts`); the list shows only in Admin › News sources.
 - **Phones first.** Most users are on phones. Tap targets ≥ 40px, no sideways page
   scroll, long lists paged (20 at a time), nothing hidden behind the tab bar or Gee.
+- **Supabase keys in functions** come from `serviceKey()` / `anonKey()` (`_shared/keys.ts`), never straight from
+  the environment: the old JWT keys are being switched off.
 - **Secrets** never go in code, commits or logs. Supabase production access from tools
   is read-only; schema changes go through a migration.
 - **Never commit `node_modules`** (it is git-ignored).

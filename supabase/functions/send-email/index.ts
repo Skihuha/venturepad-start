@@ -9,6 +9,7 @@
 //        { "action": "missed" }  → how many accounts never got a welcome email
 //        { "action": "catch_up" } → admin only: send it to up to 40 of them (Resend's free
 //                                  plan allows 100 a day, so press again tomorrow for more)
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { EmailError, listDomains, SANDBOX_FROM, siteUrl, welcomeEmail } from "../_shared/email.ts";
@@ -35,8 +36,8 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { /* empty body */ }
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
+  const userClient = createClient(url, getAnonKey(), {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
 

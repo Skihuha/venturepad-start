@@ -9,6 +9,7 @@
 //        Test accounts can't contact founders or claim funds (20261231450000_test_investors.sql).
 // Suspending uses Supabase Auth's ban: the person can't sign in or refresh a
 // session; a token already in hand stops working when it expires (≤ 1 hour).
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
@@ -34,9 +35,9 @@ serveWithCors(async (req) => {
   if (req.method !== "POST") return json({ error: "Use POST", code: "method" }, 405);
 
   const supaUrl = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(supaUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(supaUrl, getServiceKey(), { auth: { persistSession: false } });
   const auth = req.headers.get("Authorization") ?? "";
-  const userClient = createClient(supaUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+  const userClient = createClient(supaUrl, getAnonKey(), { global: { headers: { Authorization: auth } } });
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json({ error: "Sign in as an admin", code: "auth" }, 401);
   if (!(await isAdminSession(admin, user.id, auth))) return json({ error: "Admins only", code: "forbidden" }, 403);

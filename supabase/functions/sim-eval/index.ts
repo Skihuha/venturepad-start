@@ -4,6 +4,7 @@
 // things founders complained about. Results go to sim_eval_runs (admin page).
 //   body: {profile?: "strong"|"vague"|"overconfident"|"first_timer"|"rambler", stage?, difficulty?}
 //   With no profile, rotates through them by hour.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
     pushes_back_on_vagueness: { pass: profile !== "vague" || clarifies > 0, detail: `${clarifies} clarifications` },
   };
   const passed = Object.values(checks).every((c) => c.pass);
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const model_info = { ...state.models, seconds: Math.round((Date.now() - t0) / 1000), score: overallScore(state).score, questions: asked.length };
   await admin.from("sim_eval_runs").insert({ stage, profile, passed, checks, transcript, model_info });
   return new Response(JSON.stringify({ profile, stage, passed, checks, model_info }), { headers: { "Content-Type": "application/json" } });

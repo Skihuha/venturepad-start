@@ -5,6 +5,7 @@
 // days (or tomorrow), one email per founder lists the calls due, then the
 // save is marked so each reminder goes once. Sends go through sendLogged
 // (email_log, the Reminders switch); a failed send isn't marked, so it retries.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
@@ -20,7 +21,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const today = nairobiDay();
   const horizon = nairobiDay(8);
 

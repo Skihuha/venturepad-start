@@ -5,6 +5,7 @@
 //   POST {t, c, on: true}          turn that kind back on (the page's "Undo")
 //   POST {t, action: "get"}        current switches, for the /unsubscribe page
 // c = reports | reminders | advisor | score | account | weekly | all
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { PREF_COLUMN } from "../_shared/mailer.ts";
@@ -33,7 +34,7 @@ serveWithCors(async (req) => {
   const c = String(body.c ?? url.searchParams.get("c") ?? "");
   if (!UUID.test(t)) return json({ error: "This link isn't valid." }, 400);
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   const { data: row } = await admin.from("email_prefs").select("user_id").eq("unsub_token", t).maybeSingle();
   if (!row) return json({ error: "This link isn't valid any more." }, 404);
 

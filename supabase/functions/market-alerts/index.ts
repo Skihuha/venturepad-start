@@ -3,6 +3,7 @@
 // published since their alerts last ran (at most 3 days back) and marks the alerts run.
 // Sends go through sendLogged (email_log, the "Market alerts" switch), one per person per
 // Nairobi day.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
@@ -18,7 +19,7 @@ const json = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   if (!(await allow(admin, { key: "market-alerts:run", limit: 4, windowS: 3600 }))) return json({ error: "Too many runs this hour" }, 429);
   // {"only":"answers"} (hourly cron): send answered questions without running the alerts.
   const body = await req.json().catch(() => ({})) as { only?: string };

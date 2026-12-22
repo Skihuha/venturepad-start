@@ -15,6 +15,7 @@
 //   history   {}                    signed in: trait history for "since last time".
 //   rate      {session_id, rating, note?}   signed in: "Is this you?" (1-5).
 //   followup  (v3 only)             one follow-up question about a written answer.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { aiChain, aiChat, chainFromEnv } from "../_shared/ai.ts";
@@ -56,12 +57,12 @@ serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   // Guests take the quiz too, so the user is optional until the report.
   const authHeader = req.headers.get("Authorization") ?? "";
   let user: { id: string; email?: string | null } | null = null;
   if (authHeader.startsWith("Bearer ")) {
-    const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
     const { data } = await userClient.auth.getUser().catch(() => ({ data: { user: null } }));
     user = data.user ? { id: data.user.id, email: data.user.email } : null;
   }

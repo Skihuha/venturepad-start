@@ -29,6 +29,7 @@
 // A viewer token is an HMAC-signed claim set {share, visit, name, email, password
 // version, nda, expiry}. Turning the link off, letting it expire, changing its
 // password or switching on the NDA cuts existing viewers off immediately.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { appLink, baseHtml, button, dataroomLink, escapeHtml, P_STYLE, siteUrl } from "../_shared/email.ts";
@@ -104,7 +105,7 @@ function hmacKey(): Promise<CryptoKey> {
     // A dedicated secret if set; otherwise one derived from the service-role key with a
     // purpose label, so a viewer token can never be mistaken for anything else.
     const secret = Deno.env.get("DATAROOM_VIEWER_SECRET") ||
-      `dataroom-viewer:${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`;
+      `dataroom-viewer:${getServiceKey()}`;
     keyPromise = crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   }
   return keyPromise;
@@ -1084,7 +1085,7 @@ async function invite(admin: SupabaseClient, body: Body) {
 serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return err("Method not allowed", "bad_request", 405);
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), {
     auth: { persistSession: false },
   });
   const isBot = BOT_UA.test(req.headers.get("user-agent") ?? "");

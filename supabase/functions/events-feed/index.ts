@@ -12,6 +12,7 @@
 //      only what the page says; without an AI key a keyword rule decides
 //   5. insert new events, refresh known ones (by link), and switch off past events
 // POST {"dry_run": true} returns what it would do without writing.
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
@@ -259,7 +260,7 @@ Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const body = await req.json().catch(() => ({}));
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
   try {
     const summary = await run(admin, body?.dry_run === true);
     console.log("[events-feed]", JSON.stringify({ ...summary, dropped: summary.dropped.length }));

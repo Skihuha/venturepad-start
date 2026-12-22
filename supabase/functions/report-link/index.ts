@@ -6,6 +6,7 @@
 //   preview  { token }      anyone: title, score, verdict and three changes
 //   download { token }      signed-in reader: the full review as a PDF
 // PDFs come back as application/octet-stream. Nothing here costs a credit.
+import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { allow, clientIp, daily } from "../_shared/rate-limit.ts";
@@ -44,14 +45,14 @@ serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const admin = createClient(url, getServiceKey(), { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
   const action = String(body.action ?? "");
 
   const authHeader = req.headers.get("Authorization") ?? "";
   const userOf = async () => {
     if (!authHeader.startsWith("Bearer ")) return null;
-    const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    const userClient = createClient(url, getAnonKey(), { global: { headers: { Authorization: authHeader } } });
     const { data: { user } } = await userClient.auth.getUser();
     return user;
   };

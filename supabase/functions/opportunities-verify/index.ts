@@ -7,6 +7,7 @@
 //      - 401/403/405/429/503        -> inconclusive (bot walls), not counted
 //      - anything else / timeout    -> failure; 2 in a row -> status needs_review (hidden)
 //   4. returns a summary, including rolling items not re-confirmed in 90 days
+import { serviceKey as getServiceKey } from "../_shared/keys.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { nairobiDay } from "../_shared/tz.ts";
@@ -70,7 +71,7 @@ Deno.serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), {
     auth: { persistSession: false },
   });
   const today = nairobiDay();
