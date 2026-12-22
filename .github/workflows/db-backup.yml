@@ -71,7 +71,7 @@ jobs:
           rm -rf backup "db-$STAMP.tar.gz"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.check.outputs.ready == 'true'
         with:
           name: db-${{ env.STAMP }}
