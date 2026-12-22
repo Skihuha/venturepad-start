@@ -24,6 +24,6 @@
   },
   "dependencies": {
     "@lovable.dev/cloud-auth-js": "^1.3.0",
-    "@supabase/supabase-js": "^2.117.2"
+    "@supabase/supabase-js": "^2.120.1"
   }
 }
