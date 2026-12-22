@@ -197,7 +197,7 @@ function Pill({
   label, selected, onClick,
 }: { label: string; selected: boolean; onClick: () => void }) {
   return (
-    <button
+    <button aria-pressed={!!selected}
       type="button"
       onClick={onClick}
       className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all duration-150 ${
@@ -220,7 +220,7 @@ function ProviderSelector({ value, onChange, options }: {
     <div className="flex items-center gap-2 flex-wrap bg-background border rounded-full px-1.5 py-1.5 shadow-sm">
       <span className="text-xs uppercase font-bold tracking-widest text-muted-foreground ml-2 mr-1">Engine</span>
       {options.map((opt) => (
-        <button
+        <button aria-pressed={value === opt.id}
           key={opt.id}
           type="button"
           onClick={() => onChange(opt.id)}
@@ -558,7 +558,7 @@ export default function DeckBuildPage() {
             const Icon = t.icon;
             const active = selectedTemplate === t.id;
             return (
-              <button
+              <button aria-pressed={!!active}
                 key={t.id}
                 type="button"
                 onClick={() => setSelectedTemplate(t.id)}
@@ -685,8 +685,8 @@ export default function DeckBuildPage() {
 
         <div className="space-y-8">
           {/* Sector */}
-          <div>
-            <label className="text-sm font-semibold mb-3 block">What sector are you in? *</label>
+          <div role="group" aria-label="What sector are you in?">
+            <p className="text-sm font-semibold mb-3 block">What sector are you in? *</p>
             <div className="flex flex-wrap gap-2">
               {BUSINESS_TYPES.map((b) => (
                 <Pill key={b} label={b} selected={form.business_type === b} onClick={() => setField("business_type", b)} />
@@ -695,8 +695,8 @@ export default function DeckBuildPage() {
           </div>
 
           {/* Investor type */}
-          <div>
-            <label className="text-sm font-semibold mb-3 block">Who are you pitching to? *</label>
+          <div role="group" aria-label="Who are you pitching to?">
+            <p className="text-sm font-semibold mb-3 block">Who are you pitching to? *</p>
             <div className="flex flex-wrap gap-2">
               {INVESTOR_TYPES.map((t) => (
                 <Pill key={t} label={t} selected={form.investor_type === t} onClick={() => setField("investor_type", t)} />
@@ -706,16 +706,16 @@ export default function DeckBuildPage() {
 
           {/* Stage + Geography */}
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-semibold mb-3 block">Funding stage *</label>
+            <div role="group" aria-label="Funding stage">
+              <p className="text-sm font-semibold mb-3 block">Funding stage *</p>
               <div className="flex flex-wrap gap-2">
                 {FUNDING_STAGES.map((s) => (
                   <Pill key={s} label={s} selected={form.funding_stage === s} onClick={() => setField("funding_stage", s)} />
                 ))}
               </div>
             </div>
-            <div>
-              <label className="text-sm font-semibold mb-3 block">Geography</label>
+            <div role="group" aria-label="Geography">
+              <p className="text-sm font-semibold mb-3 block">Geography</p>
               <div className="flex flex-wrap gap-2">
                 {GEOGRAPHIES.slice(0, 5).map((g) => (
                   <Pill key={g} label={g} selected={form.geography === g} onClick={() => setField("geography", g)} />
@@ -726,11 +726,11 @@ export default function DeckBuildPage() {
 
           {/* One-liner */}
           <div>
-            <label className="text-sm font-semibold mb-1.5 block">
+            <label htmlFor="deck-build-what-does-your-company-do" className="text-sm font-semibold mb-1.5 block">
               What does your company do? *
               <span className="text-muted-foreground font-normal ml-2">One honest sentence.</span>
             </label>
-            <Textarea
+            <Textarea id="deck-build-what-does-your-company-do"
               value={form.one_liner}
               onChange={(e) => setField("one_liner", e.target.value)}
               placeholder={
@@ -745,11 +745,11 @@ export default function DeckBuildPage() {
 
           {/* Traction */}
           <div>
-            <label className="text-sm font-semibold mb-1.5 block">
+            <label htmlFor="deck-build-real-traction-numbers" className="text-sm font-semibold mb-1.5 block">
               Real traction numbers
               <span className="text-muted-foreground font-normal ml-2">Even small ones. Be honest.</span>
             </label>
-            <Input
+            <Input id="deck-build-real-traction-numbers"
               value={form.traction_reality}
               onChange={(e) => setField("traction_reality", e.target.value)}
               placeholder="e.g. $12K MRR, 340 paying customers, 22% MoM growth — or 'none yet, 3 LOIs'"
@@ -759,10 +759,10 @@ export default function DeckBuildPage() {
 
           {/* Biggest risk */}
           <div>
-            <label className="text-sm font-semibold mb-1.5 block">
+            <label htmlFor="deck-build-what-s-the-thing-a-smart-inv" className="text-sm font-semibold mb-1.5 block">
               What's the thing a smart investor will immediately question?
             </label>
-            <Input
+            <Input id="deck-build-what-s-the-thing-a-smart-inv"
               value={form.biggest_risk}
               onChange={(e) => setField("biggest_risk", e.target.value)}
               placeholder="e.g. Regulation hasn't approved our model yet / CAC is high before partnerships scale"
@@ -779,23 +779,23 @@ export default function DeckBuildPage() {
             </summary>
             <div className="mt-4 space-y-4 pl-6 border-l-2 border-border">
               <div>
-                <label className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Market size</label>
-                <Input value={form.market_size} onChange={(e) => setField("market_size", e.target.value)}
+                <label htmlFor="deck-build-market-size" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Market size</label>
+                <Input id="deck-build-market-size" value={form.market_size} onChange={(e) => setField("market_size", e.target.value)}
                   placeholder="e.g. $2.4B SAM in East Africa — sourced from GSMA 2024" className="text-sm" />
               </div>
               <div>
-                <label className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Revenue model</label>
-                <Input value={form.revenue_model} onChange={(e) => setField("revenue_model", e.target.value)}
+                <label htmlFor="deck-build-revenue-model" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Revenue model</label>
+                <Input id="deck-build-revenue-model" value={form.revenue_model} onChange={(e) => setField("revenue_model", e.target.value)}
                   placeholder="e.g. 2% transaction fee + $8/month SaaS per enterprise client" className="text-sm" />
               </div>
               <div>
-                <label className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Team background</label>
-                <Input value={form.team_background} onChange={(e) => setField("team_background", e.target.value)}
+                <label htmlFor="deck-build-team-background" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Team background</label>
+                <Input id="deck-build-team-background" value={form.team_background} onChange={(e) => setField("team_background", e.target.value)}
                   placeholder="e.g. Ex-Safaricom CPO, 2× founder with exits, Stanford MBA" className="text-sm" />
               </div>
               <div>
-                <label className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Funding ask</label>
-                <Input value={form.ask_amount} onChange={(e) => setField("ask_amount", e.target.value)}
+                <label htmlFor="deck-build-funding-ask" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Funding ask</label>
+                <Input id="deck-build-funding-ask" value={form.ask_amount} onChange={(e) => setField("ask_amount", e.target.value)}
                   placeholder="e.g. $1.5M pre-seed" className="text-sm" />
               </div>
             </div>
@@ -1015,7 +1015,7 @@ export default function DeckBuildPage() {
         {/* Slide list sidebar */}
         <div className="w-52 border-r flex-shrink-0 overflow-y-auto py-3 space-y-0.5 px-2">
           {slides.map((s, i) => (
-            <button
+            <button aria-current={i === currentSlideIdx ? "true" : undefined}
               key={s.slide_number}
               type="button"
               onClick={() => setCurrentSlideIdx(i)}
@@ -1030,9 +1030,9 @@ export default function DeckBuildPage() {
                 <p className={`text-xs font-medium truncate ${i === currentSlideIdx ? "text-foreground" : "text-muted-foreground"}`}>
                   {s.title || `Slide ${s.slide_number}`}
                 </p>
-                <p className="text-xs text-muted-foreground/60 mt-0.5 capitalize">{s.slide_type || ""}</p>
+                <p className="text-xs text-muted-foreground mt-0.5 capitalize">{s.slide_type || ""}</p>
               </div>
-              <span className="text-xs text-muted-foreground/40 shrink-0">{s.slide_number}</span>
+              <span className="text-xs text-muted-foreground shrink-0">{s.slide_number}</span>
             </button>
           ))}
         </div>
@@ -1050,7 +1050,7 @@ export default function DeckBuildPage() {
                   {/* Slide number + type */}
                   <div className="flex items-center justify-between mb-5">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-muted-foreground/60 uppercase tracking-widest">
+                      <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
                         Slide {slide.slide_number} / {slides.length}
                       </span>
                       {slide.slide_type && (
@@ -1190,7 +1190,7 @@ export default function DeckBuildPage() {
 
                   <div className="flex-1" />
 
-                  <Button
+                  <Button aria-label="Previous slide"
                     size="sm"
                     variant="ghost"
                     disabled={currentSlideIdx === 0}
@@ -1201,7 +1201,7 @@ export default function DeckBuildPage() {
                   <span className="text-xs text-muted-foreground w-12 text-center">
                     {currentSlideIdx + 1} / {slides.length}
                   </span>
-                  <Button
+                  <Button aria-label="Next slide"
                     size="sm"
                     variant="ghost"
                     disabled={currentSlideIdx >= slides.length - 1}

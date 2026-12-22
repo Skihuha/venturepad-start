@@ -541,7 +541,7 @@ function GoogleSlidesStart({ onReady, reopen }: { onReady: (review: DeckReviewRo
       {!reopen && (
         <div className="grid grid-cols-3 gap-2">
           {(["pre_seed", "seed", "series_a"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => setStage(s)} className={cn("rounded-lg border p-2 text-sm font-bold min-h-[40px]", stage === s ? "border-primary bg-primary/5" : "")}>{s === "pre_seed" ? "Pre-seed" : s === "seed" ? "Seed" : "Series A"}</button>
+            <button aria-pressed={stage === s} key={s} type="button" onClick={() => setStage(s)} className={cn("rounded-lg border p-2 text-sm font-bold min-h-[40px]", stage === s ? "border-primary bg-primary/5" : "")}>{s === "pre_seed" ? "Pre-seed" : s === "seed" ? "Seed" : "Series A"}</button>
           ))}
         </div>
       )}

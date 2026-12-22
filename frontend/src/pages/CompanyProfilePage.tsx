@@ -1,8 +1,11 @@
+import { useEffect } from "react";
+import { setPageTitle } from "@/lib/page-title";
 // ── Company profile ──────────────────────────────────────────────────────────
 // Everything we know about a funded company, with where each fact comes from (company_profile,
 // lib/company-profile.ts): what it does, where it is, how it earns, who it sells to, founders,
 // its rounds and every investor across them, similar companies and who backed them, every
 // article, and what we don't know yet (with a way to tell us). One long page, phones first.
+import { safeUrl } from "@/lib/safe-url";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BackToResults } from "@/components/layout/BackToResults";
@@ -31,6 +34,7 @@ export default function CompanyProfilePage() {
   const id = params.id ?? sp.get("id") ?? undefined;
   const { data: p, isLoading, isError } = useQuery({ queryKey: ["company-profile", id], queryFn: () => companyProfile(id!), enabled: !!id, staleTime: 5 * 60_000, retry: 1 });
 
+  useEffect(() => { if (p?.company.name) setPageTitle(p.company.name); }, [p?.company.name]);
   if (isLoading) return <div className="max-w-4xl mx-auto py-24 text-center text-muted-foreground text-sm animate-pulse">Loading company profile…</div>;
   if (!id || isError || !p) {
     return <RedirectWithError title="Company not found" detail="This company profile doesn't exist or has moved." to="/market-intelligence?tab=deals" toLabel="Market · Deals" />;
@@ -60,7 +64,7 @@ function Source({ f }: { f?: CompanyFact }) {
     <details className="text-xs text-muted-foreground mt-1">
       <summary className="cursor-pointer min-h-10 inline-flex items-center">Where this comes from</summary>
       <blockquote className="border-l-2 pl-2 italic">“{f.quote}”</blockquote>
-      <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline min-h-10">{host(f.source_url)} <ExternalLink className="h-3 w-3" /></a>
+      <a href={safeUrl(f.source_url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline min-h-10">{host(f.source_url)} <ExternalLink className="h-3 w-3" /></a>
     </details>
   );
 }
@@ -88,7 +92,7 @@ function Header({ p }: { p: CompanyProfile }) {
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         {c.website && (
-          <a href={c.website} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <a href={safeUrl(c.website)} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
             <Globe className="h-4 w-4" aria-hidden /> {host(c.website)}
           </a>
         )}
@@ -195,7 +199,7 @@ function Founders({ p }: { p: CompanyProfile }) {
         {p.founders.map((f) => (
           <li key={f.name} className="text-sm flex flex-wrap items-center gap-x-2">
             <span className="font-medium">{f.name}</span>{f.role && <span className="text-muted-foreground">{f.role}</span>}
-            {f.source_url && <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="text-xs underline text-muted-foreground min-h-10 inline-flex items-center">{host(f.source_url)}</a>}
+            {f.source_url && <a href={safeUrl(f.source_url)} target="_blank" rel="noopener noreferrer" className="text-xs underline text-muted-foreground min-h-10 inline-flex items-center">{host(f.source_url)}</a>}
           </li>
         ))}
       </ul>
@@ -243,7 +247,7 @@ function Programmes({ id }: { id: string }) {
             <p>{programmeLine(g, usd)}</p>
             <p className="text-muted-foreground">
               {day(g.date)} ·{" "}
-              <a href={g.url} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center gap-1 hover:underline">
+              <a href={safeUrl(g.url)} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center gap-1 hover:underline">
                 {host(g.url)} <ExternalLink className="h-3 w-3" aria-hidden />
               </a>
             </p>
@@ -262,7 +266,7 @@ function Articles({ p }: { p: CompanyProfile }) {
       <ul className="space-y-1">
         {p.articles.slice(0, 20).map((a) => (
           <li key={a.url}>
-            <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-sm min-h-10 inline-flex items-center gap-1 hover:underline">
+            <a href={safeUrl(a.url)} target="_blank" rel="noopener noreferrer" className="text-sm min-h-10 inline-flex items-center gap-1 hover:underline">
               {a.site || host(a.url)}{a.date ? ` · ${day(a.date)}` : ""} <ExternalLink className="h-3 w-3" aria-hidden />
             </a>
           </li>

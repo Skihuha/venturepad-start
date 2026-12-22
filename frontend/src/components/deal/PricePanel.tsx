@@ -38,7 +38,7 @@ export function PricePanel({ terms, cap, saved, onSave, onApply }: {
       <p className="text-xs font-bold text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-1.5">
         {opts.map(([id, l]) => (
-          <button key={id} type="button" onClick={() => up({ [k]: id })} data-testid={`price-${String(k)}-${id}`}
+          <button aria-pressed={value === id} key={id} type="button" onClick={() => up({ [k]: id })} data-testid={`price-${String(k)}-${id}`}
             className={cn("rounded-full border px-3 py-1 text-xs", value === id ? "border-primary bg-primary/10 font-bold" : "hover:bg-secondary")}>{l}</button>
         ))}
       </div>

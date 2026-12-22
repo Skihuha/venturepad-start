@@ -29,7 +29,7 @@ export function EmailPrefs() {
   const rows = PREF_LIST.filter((p) => !p.roles || role === "admin" || p.roles.includes(role as "founder"));
   return (
     <Card className="p-4 sm:p-6" data-testid="email-prefs">
-      <h3 className="font-semibold">Emails</h3>
+      <h2 className="font-semibold">Emails</h2>
       <p className="text-sm text-muted-foreground mb-2">Receipts, sign-in codes and your welcome email always arrive. Choose the rest.</p>
       <ul className="divide-y">
         {rows.map((p) => (

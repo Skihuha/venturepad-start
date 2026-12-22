@@ -22,6 +22,25 @@ export function rerouteAuthCallback(loc: Location = window.location, hist: Histo
   return true;
 }
 
+// ── Password reset links ─────────────────────────────────────────────────────
+// Supabase sends the reset link back with #…&type=recovery and a session. Whichever
+// page it lands on, move it to the page that sets the new password; otherwise the
+// person is simply signed in and still doesn't know their password. A link that is
+// too old comes back with #error… to the same address (?auth=reset).
+export const RESET_PATH = "/reset-password";
+export function passwordResetUrl(origin = window.location.origin): string {
+  return `${origin}/?${AUTH_CALLBACK_PARAM}=reset`;
+}
+
+/** Call once before rendering the app, before rerouteAuthCallback. Returns true if it rewrote the URL. */
+export function rerouteRecovery(loc: Location = window.location, hist: History = window.history): boolean {
+  const recovery = new URLSearchParams(loc.hash.replace(/^#/, "")).get("type") === "recovery";
+  const asked = loc.pathname === "/" && new URLSearchParams(loc.search).get(AUTH_CALLBACK_PARAM) === "reset";
+  if (!recovery && !asked) return false;
+  hist.replaceState(hist.state, "", `${RESET_PATH}${loc.hash}`);
+  return true;
+}
+
 // ── Deep links that survive the host ─────────────────────────────────────────
 // Same host limitation: any path other than "/" answers "Not Found" on a fresh page
 // load. Links that leave the app (investor links, emails, new tabs) therefore point

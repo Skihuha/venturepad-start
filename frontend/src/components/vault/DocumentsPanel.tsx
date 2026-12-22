@@ -159,7 +159,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
           const n = s.key === "all" ? docs.length : docs.filter((d) => (d.section || "other") === s.key).length;
           if (s.key !== "all" && !n) return null;
           return (
-            <button key={s.key} onClick={() => setSection(s.key)}
+            <button aria-pressed={section === s.key} key={s.key} onClick={() => setSection(s.key)}
               className={cn("px-3 py-1 rounded-full text-xs whitespace-nowrap border", section === s.key ? "bg-primary/10 border-primary/30 text-primary" : "border-border/60 text-muted-foreground hover:text-foreground")}>
               {s.label} <span className="opacity-60">{n}</span>
             </button>
@@ -281,10 +281,10 @@ function EditDialog({ doc, onClose, onSaved }: { doc: VaultDoc | null; onClose: 
         <DialogHeader><DialogTitle>Document details</DialogTitle><DialogDescription>Investors see the name and description.</DialogDescription></DialogHeader>
         {d && (
           <div className="space-y-3">
-            <div><Label className="text-xs">Name</Label><Input value={d.display_name ?? ""} placeholder={d.filename} onChange={(e) => setD({ ...d, display_name: e.target.value })} /></div>
-            <div><Label className="text-xs">Description</Label><Textarea rows={2} value={d.description ?? ""} onChange={(e) => setD({ ...d, description: e.target.value })} /></div>
-            <div><Label className="text-xs">Section</Label>
-              <select value={d.section || "other"} onChange={(e) => setD({ ...d, section: e.target.value })} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+            <div><Label htmlFor="documents-panel-name" className="text-xs">Name</Label><Input id="documents-panel-name" value={d.display_name ?? ""} placeholder={d.filename} onChange={(e) => setD({ ...d, display_name: e.target.value })} /></div>
+            <div><Label htmlFor="documents-panel-description" className="text-xs">Description</Label><Textarea id="documents-panel-description" rows={2} value={d.description ?? ""} onChange={(e) => setD({ ...d, description: e.target.value })} /></div>
+            <div><Label htmlFor="documents-panel-section" className="text-xs">Section</Label>
+              <select id="documents-panel-section" value={d.section || "other"} onChange={(e) => setD({ ...d, section: e.target.value })} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
                 {SECTIONS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
               </select>
             </div>
@@ -315,8 +315,8 @@ export function LinkDialog({ open, onClose, onSaved }: { open: boolean; onClose:
           <DialogDescription>Loom, YouTube or Vimeo videos play inside the data room. Notion, Google Drive, Figma and others open in a new tab.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div><Label className="text-xs">Link</Label><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.loom.com/share/…" /></div>
-          <div><Label className="text-xs">Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Product demo (3 min)" /></div>
+          <div><Label htmlFor="documents-panel-link" className="text-xs">Link</Label><Input id="documents-panel-link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.loom.com/share/…" /></div>
+          <div><Label htmlFor="documents-panel-title" className="text-xs">Title</Label><Input id="documents-panel-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Product demo (3 min)" /></div>
           <Button className="w-full" onClick={save} disabled={busy || !url.trim()}>{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Add</Button>
         </div>
       </DialogContent>

@@ -36,11 +36,11 @@ function MultiSelect({
   const toggle = (o: string) =>
     onChange(selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]);
   return (
-    <div className="space-y-2">
-      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</Label>
+    <div role="group" aria-label={label} className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
-          <button
+          <button aria-pressed={!!(selected.includes(o))}
             key={o} type="button" onClick={() => toggle(o)}
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
@@ -278,8 +278,8 @@ export default function AdvisorApplyPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Years of Experience *</Label>
-                  <select value={form.years_experience} onChange={(e) => set("years_experience", e.target.value)}
+                  <Label htmlFor="advisor-apply-years-of-experience" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Years of Experience *</Label>
+                  <select id="advisor-apply-years-of-experience" value={form.years_experience} onChange={(e) => set("years_experience", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
                     <option value="1-3">1–3 years</option>
                     <option value="3-5">3–5 years</option>
@@ -288,8 +288,8 @@ export default function AdvisorApplyPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Geography *</Label>
-                  <select value={form.geography} onChange={(e) => set("geography", e.target.value)}
+                  <Label htmlFor="advisor-apply-geography" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Geography *</Label>
+                  <select id="advisor-apply-geography" value={form.geography} onChange={(e) => set("geography", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
                     {GEOGRAPHY_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
                   </select>

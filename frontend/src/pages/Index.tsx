@@ -95,6 +95,12 @@ export default function Index() {
   const [scrolled, setScrolled] = useState(false);
   const [pastHero, setPastHero] = useState(false);
   const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const on = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [menu]);
   const week = useQuery({ queryKey: ["this-week"], queryFn: loadThisWeek, staleTime: 5 * 60_000 });
   const openCalls = useQuery({ queryKey: ["open-calls-count"], queryFn: countOpenCalls, staleTime: 5 * 60_000 });
   const prices = useQuery({ queryKey: ["public-prices"], queryFn: loadPrices, staleTime: 30 * 60_000 });
@@ -170,7 +176,7 @@ export default function Index() {
       <section id="pricing" className={SECTION}>
         <div className="max-w-6xl mx-auto">
           <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and every new account gets its first deck review and investor meeting free for 7 days. After that, short packages: M-Pesa or card, one payment, nothing renews." />
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:overflow-visible" data-testid="home-prices">
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:overflow-visible" data-testid="home-prices" tabIndex={0} role="group" aria-label="Packages and prices">
             {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-2xl bg-card/60 animate-pulse" />)}
             {(prices.data ?? []).map((p) => (
               <div key={p.id} className={cn("snap-start shrink-0 min-w-[70%] sm:min-w-[45%] md:min-w-0 rounded-2xl border bg-background p-5 flex flex-col", p.id === "pitch" ? "border-accent/60" : "border-border/60")}>
@@ -292,7 +298,7 @@ export default function Index() {
             { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], ["Contact us", HUMAN_LINK]] },
           ].map((col) => (
             <div key={col.h}>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground/70 mb-2">{col.h}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">{col.h}</p>
               <ul>
                 {col.items.map(([l, h]) => (
                   <li key={l}>

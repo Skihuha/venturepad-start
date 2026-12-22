@@ -1,4 +1,5 @@
 // ── Packages: pay as you go, in KES (M-Pesa or card through Paystack) ────────
+import { LoadError } from "@/components/layout/LoadError";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { dataPlan, KES } from "@/lib/data-plan";
@@ -44,7 +45,7 @@ export default function CreditsPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const { data, isLoading, refetch } = useQuery({ queryKey: ["billing"], queryFn: loadBilling });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["billing"], queryFn: loadBilling });
   const [buyId, setBuyId] = useState<string | null>(null);
 
   const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ["creditsBalance"] }); };
@@ -88,8 +89,10 @@ export default function CreditsPage() {
         </p>
       </div>
 
+      {isError && !data && <LoadError what="your packages" onRetry={() => void refetch()} />}
+
       {/* Active passes */}
-      <Card className="p-5">
+      <Card className={cn("p-5", isError && !data && "hidden")}>
         <h2 className="font-semibold flex items-center gap-2"><Clock className="h-4 w-4 text-primary" /> What you have now</h2>
         {isLoading ? <Loader2 className="h-5 w-5 animate-spin mt-3" /> : passes.length === 0 ? (
           <p className="text-sm text-muted-foreground mt-2">

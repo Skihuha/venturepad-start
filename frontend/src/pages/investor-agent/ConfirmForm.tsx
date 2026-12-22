@@ -129,7 +129,7 @@ export function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
         <span className="text-sm font-medium">Is this your stage?</span>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {STAGES.map((s) => (
-            <button key={s.value} type="button" onClick={() => setCr({ ...cr, stage: s.value })} data-testid={`agent-stage-${s.value}`}
+            <button aria-pressed={cr.stage === s.value} key={s.value} type="button" onClick={() => setCr({ ...cr, stage: s.value })} data-testid={`agent-stage-${s.value}`}
               className={cn("rounded-lg border p-3 text-left transition min-h-[44px]", cr.stage === s.value ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
               <div className="font-medium text-sm">{s.label}</div>
               <div className="text-xs text-muted-foreground">{s.hint}</div>
@@ -144,7 +144,7 @@ export function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
           <div className="flex gap-2">
             <div className="flex rounded-md border overflow-hidden shrink-0" role="group" aria-label="Currency">
               {(["KES", "USD"] as const).map((c) => (
-                <button key={c} type="button" data-testid={`agent-currency-${c}`}
+                <button aria-pressed={currency === c} key={c} type="button" data-testid={`agent-currency-${c}`}
                   className={cn("px-3 min-h-[40px] text-sm font-medium", currency === c ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted/50")}
                   onClick={() => { setCurrency(c); setRaise(raiseText, c); }}>{c === "KES" ? "KSh" : "US$"}</button>
               ))}
@@ -162,7 +162,7 @@ export function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
           <span className="text-sm font-medium">What kind of investors?</span>
           <div className="flex flex-wrap gap-2">
             {KINDS.map((k) => (
-              <button key={k.value} type="button" onClick={() => toggleKind(k.value)} data-testid={`agent-kind-${k.value}`}
+              <button aria-pressed={!!(cr.kinds.includes(k.value))} key={k.value} type="button" onClick={() => toggleKind(k.value)} data-testid={`agent-kind-${k.value}`}
                 className={cn("rounded-full border px-3 min-h-[40px] text-sm transition", cr.kinds.includes(k.value) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/50")}>
                 {k.label}
               </button>
@@ -177,7 +177,7 @@ export function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
           <span className="text-sm font-medium">How many?</span>
           <div className="flex gap-2">
             {([5, 10] as const).map((n) => (
-              <button key={n} type="button" onClick={() => setCr({ ...cr, count: n })} data-testid={`agent-count-${n}`}
+              <button aria-pressed={cr.count === n} key={n} type="button" onClick={() => setCr({ ...cr, count: n })} data-testid={`agent-count-${n}`}
                 className={cn("rounded-lg border px-5 min-h-[44px] font-medium transition", cr.count === n ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
                 {n} investors
               </button>
@@ -186,7 +186,7 @@ export function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
           <span className="text-sm font-medium block pt-2">Recent deals means the last</span>
           <div className="flex gap-2" role="group" aria-label="How far back a deal counts as recent">
             {YEARS.map((y) => (
-              <button key={y} type="button" onClick={() => setCr({ ...cr, years: y })} data-testid={`agent-years-${y}`}
+              <button aria-pressed={(cr.years ?? 3) === y} key={y} type="button" onClick={() => setCr({ ...cr, years: y })} data-testid={`agent-years-${y}`}
                 className={cn("rounded-lg border px-4 min-h-[44px] text-sm font-medium transition", (cr.years ?? 3) === y ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50")}>
                 {y} years
               </button>

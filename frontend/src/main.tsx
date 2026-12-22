@@ -1,11 +1,14 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import "./fonts/fonts.css";
 import "./index.css";
-import { rerouteAuthCallback, rerouteDeepLink } from "./lib/auth-redirect";
+import { rerouteAuthCallback, rerouteDeepLink, rerouteRecovery } from "./lib/auth-redirect";
 import { watchForNewVersion } from "./lib/app-version";
 import { installCardWanted } from "./lib/install-card";
 import { initGeeColour } from "./lib/gee-colour";
 
+// A password reset link opens the "choose a new password" page.
+rerouteRecovery();
 // Sign-in providers return to "/?auth=callback" (see lib/auth-redirect.ts).
 rerouteAuthCallback();
 // Links from outside the app point at "/?to=/path" or "/?d=<token>" (same reason).

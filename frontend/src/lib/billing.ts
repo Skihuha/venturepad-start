@@ -97,6 +97,9 @@ export async function loadBilling(): Promise<BillingState> {
     supabase.from("billing_products").select("id, name, tagline, price_kes, hours, allowances, sort").eq("active", true).eq("public", true).order("sort"),
     user ? supabase.from("billing_passes").select("id, product_id, starts_at, ends_at, allowances, used").eq("user_id", user.id).gt("ends_at", nowIso).order("ends_at") : Promise.resolve({ data: [] as Pass[] }),
   ]);
+  // Someone who paid must never read "No active package" because a request failed.
+  const failed = (prods as any).error ?? (passes as any).error;
+  if (failed) throw new Error("Your packages couldn't be loaded.");
   const active = ((passes as any).data ?? []) as Pass[];
   return { products: ((prods as any).data ?? []) as Product[], passes: active, left: remaining(active) };
 }

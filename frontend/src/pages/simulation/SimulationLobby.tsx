@@ -11,6 +11,7 @@
 //               vcSimulatorVisual image
 // ═══════════════════════════════════════════════════════════════════
 
+import { OverlayPanel } from "@/components/ui/overlay-panel";
 import {
   Target, Loader2, ArrowRight, MapPin, DollarSign,
   TrendingUp, CheckCircle2, Briefcase, GraduationCap, Swords, BookOpen, EyeOff, Users, History,
@@ -95,7 +96,7 @@ export default function SimulationLobby({
     const persona = personas.find((p: any) => p.id === selectedPersona);
     const partner = personas.find((p: any) => p.id === panelPersona);
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <OverlayPanel title={`Meeting ${persona?.name || "the investor"}`} onClose={onCloseBrief}>
         <div className="bg-card border border-border rounded-[8px] max-w-md w-full p-5 sm:p-7 space-y-5 shadow-none animate-fade-in max-h-[90vh] overflow-y-auto">
           <div className="space-y-1">
             <p className="text-xs font-black uppercase tracking-widest text-emerald-500">Before you go in</p>
@@ -183,7 +184,7 @@ export default function SimulationLobby({
             </button>
           </div>
         </div>
-      </div>
+      </OverlayPanel>
     );
   }
 
@@ -308,7 +309,7 @@ export default function SimulationLobby({
           <h2 className="font-sans font-bold text-xl">Choose Your Investor</h2>
           {/* Stage filter chips */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button
+            <button aria-pressed={stageFilter === "all"}
               onClick={() => setStageFilter("all")}
               className={cn(
                 "text-xs font-bold px-3 py-1 rounded-full border transition-all",
@@ -356,7 +357,7 @@ export default function SimulationLobby({
             </p>
           </div>
         ) : (
-          <div className="flex md:grid md:grid-cols-3 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0" data-testid="persona-list">
+          <div className="flex md:grid md:grid-cols-3 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0" data-testid="persona-list" tabIndex={0} role="group" aria-label="Investors to practise with">
             {(personas.length > 0
               ? personas
               : [

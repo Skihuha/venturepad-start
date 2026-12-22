@@ -19,6 +19,15 @@ export function nearestRoute(pathname: string, signedIn: boolean, routes: string
   return signedIn ? "/dashboard" : "/";
 }
 
+/** Is this an address the app has? (:params match anything) */
+export function isRoute(pathname: string, routes: string[] = ROUTES): boolean {
+  const parts = pathname.split("/").filter(Boolean);
+  return routes.some((r) => {
+    const want = r.split("/").filter(Boolean);
+    return want.length === parts.length && want.every((w, i) => w.startsWith(":") || w === parts[i]);
+  });
+}
+
 const labelFor = (route: string) => {
   if (route === "/") return "the home page";
   const last = route.split("/").filter(Boolean).pop() ?? "";

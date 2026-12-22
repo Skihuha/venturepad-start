@@ -210,9 +210,9 @@ export default function AdminInvestorScraperPage() {
             onClick={() => scrape.mutate()}
             disabled={scrape.isPending}
             className={cn(
-              "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all",
+              "flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-primary-foreground transition-all",
               scrape.isPending
-                ? "bg-primary/60 cursor-not-allowed"
+                ? "bg-primary opacity-60 cursor-not-allowed"
                 : "bg-primary hover:bg-primary/90 shadow-sm"
             )}
           >
@@ -265,7 +265,7 @@ export default function AdminInvestorScraperPage() {
                 )}
               >
                 {CATEGORY_LABELS[cat] || cat}
-                <span className="ml-1 opacity-60">{count}</span>
+                <span className="ml-1">{count}</span>
               </div>
             ))}
           </div>
@@ -332,7 +332,7 @@ export default function AdminInvestorScraperPage() {
 
           <div className="flex items-center gap-2">
             <input
-              type="number"
+              type="number" aria-label="How many to fetch"
               min={1}
               max={500}
               value={batchSize}
@@ -343,8 +343,8 @@ export default function AdminInvestorScraperPage() {
               onClick={() => enrichment.mutate()}
               disabled={enrichment.isPending || hasRunningJob}
               className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all",
-                enrichment.isPending || hasRunningJob ? "bg-primary/60 cursor-not-allowed" : "bg-primary hover:bg-primary/90 shadow-sm"
+                "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-primary-foreground transition-all",
+                enrichment.isPending || hasRunningJob ? "bg-primary opacity-60 cursor-not-allowed" : "bg-primary hover:bg-primary/90 shadow-sm"
               )}
             >
               <RefreshCw className={cn("h-4 w-4", (enrichment.isPending || hasRunningJob) && "animate-pulse")} />

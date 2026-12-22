@@ -67,9 +67,18 @@ export default function SharedReviewPage() {
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-4" data-testid="shared-review">
       {data && <p className="text-sm text-muted-foreground">{data.own ? "Your shared review: this is what people with the link see." : `${data.shared_by} shared their Deck Doctor review with you.`}</p>}
 
+      {!data && err && (
+        <Card className="p-6 space-y-3 text-center">
+          <h1 className="text-xl font-black">We can't open this review</h1>
+          <p className="text-sm text-muted-foreground" role="alert">{err}</p>
+          <p className="text-sm">Ask the founder for a new link, or see what the review does.</p>
+          <Button asChild variant="outline" className="min-h-[44px]"><Link to="/tools/deck-doctor">What is Deck Doctor?</Link></Button>
+        </Card>
+      )}
+
       {data && data.state !== "ok" && (
         <Card className="p-5 space-y-2">
-          <p className="font-black"><AlertTriangle className="inline h-4 w-4 mr-1 -mt-0.5 text-amber-600" />{data.message}</p>
+          <h1 className="font-black"><AlertTriangle className="inline h-4 w-4 mr-1 -mt-0.5 text-amber-600" />{data.message}</h1>
           <Button asChild variant="outline" className="min-h-[44px]"><Link to="/tools/deck-doctor">What is Deck Doctor?</Link></Button>
         </Card>
       )}
@@ -123,7 +132,7 @@ export default function SharedReviewPage() {
           )}
         </>
       )}
-      {err && <p className="text-sm text-destructive" role="alert">{err}</p>}
+      {data && err && <p className="text-sm text-destructive" role="alert">{err}</p>}
     </div>
   );
 }

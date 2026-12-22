@@ -182,7 +182,7 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
           <div className="space-y-4">
             <div className="flex gap-2">
               <Input readOnly value={url} className="text-xs" onFocus={(e) => e.target.select()} />
-              <Button onClick={copy} className="shrink-0">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</Button>
+              <Button aria-label={copied ? "Copied" : "Copy link"} onClick={copy} className="shrink-0">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</Button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" asChild>
@@ -206,7 +206,7 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
                 {(Object.keys(PRESETS) as Preset[]).map((k) => {
                   const P = PRESETS[k];
                   return (
-                    <button key={k} type="button" onClick={() => choose(k)}
+                    <button aria-pressed={preset === k} key={k} type="button" onClick={() => choose(k)}
                       className={cn("rounded-lg border p-2.5 text-left transition-colors", preset === k ? "border-primary bg-primary/5" : "border-border/60 hover:border-primary/30")}>
                       <p className="text-sm font-semibold flex items-center gap-1.5"><P.icon className="h-3.5 w-3.5 text-primary" /> {P.label}</p>
                       <p className="text-xs text-muted-foreground leading-snug mt-0.5">{P.hint}</p>
@@ -217,8 +217,8 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
             )}
             {form.purpose === "advisor" && !share && (
               <div>
-                <Label className="text-xs">Send it into an advisor job (optional)</Label>
-                <select value={form.advisor_job} onChange={(e) => set("advisor_job", e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
+                <Label htmlFor="share-dialog-send-it-into-an-advisor-job" className="text-xs">Send it into an advisor job (optional)</Label>
+                <select id="share-dialog-send-it-into-an-advisor-job" value={form.advisor_job} onChange={(e) => set("advisor_job", e.target.value)} className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
                   <option value="">Just give me the link</option>
                   {jobs.map((j) => <option key={j.id} value={j.id}>{j.service_type || "Advisor job"}{j.status ? ` · ${j.status}` : ""}</option>)}
                 </select>
@@ -227,8 +227,8 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
             <div className="space-y-2">
               {crm.length > 0 && form.purpose === "investor" && (
                 <div>
-                  <Label className="text-xs">From your investor CRM (optional)</Label>
-                  <select value={form.crm_entry_id} onChange={(e) => pickCrm(e.target.value)}
+                  <Label htmlFor="share-dialog-from-your-investor-crm" className="text-xs">From your investor CRM (optional)</Label>
+                  <select id="share-dialog-from-your-investor-crm" value={form.crm_entry_id} onChange={(e) => pickCrm(e.target.value)}
                     className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm">
                     <option value="">Not linked</option>
                     {crm.map((c) => <option key={c.id} value={c.id}>{c.name}{c.organization ? ` · ${c.organization}` : ""}</option>)}
@@ -236,12 +236,12 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
-                <div><Label className="text-xs">Investor name</Label><Input value={form.investor_name} onChange={(e) => set("investor_name", e.target.value)} placeholder="Amina Yusuf" /></div>
-                <div><Label className="text-xs">Fund</Label><Input value={form.investor_firm} onChange={(e) => set("investor_firm", e.target.value)} placeholder="Savannah Ventures" /></div>
+                <div><Label htmlFor="share-dialog-investor-name" className="text-xs">Investor name</Label><Input id="share-dialog-investor-name" value={form.investor_name} onChange={(e) => set("investor_name", e.target.value)} placeholder="Amina Yusuf" /></div>
+                <div><Label htmlFor="share-dialog-fund" className="text-xs">Fund</Label><Input id="share-dialog-fund" value={form.investor_firm} onChange={(e) => set("investor_firm", e.target.value)} placeholder="Savannah Ventures" /></div>
               </div>
-              <div><Label className="text-xs">Their email (only for your records and forward detection)</Label>
-                <Input type="email" value={form.investor_email} onChange={(e) => set("investor_email", e.target.value)} placeholder="amina@fund.com" /></div>
-              <div><Label className="text-xs">Label for you</Label><Input value={form.label} onChange={(e) => set("label", e.target.value)} placeholder="e.g. Intro via Demo Day" /></div>
+              <div><Label htmlFor="share-dialog-their-email" className="text-xs">Their email (only for your records and forward detection)</Label>
+                <Input id="share-dialog-their-email" type="email" value={form.investor_email} onChange={(e) => set("investor_email", e.target.value)} placeholder="amina@fund.com" /></div>
+              <div><Label htmlFor="share-dialog-label-for-you" className="text-xs">Label for you</Label><Input id="share-dialog-label-for-you" value={form.label} onChange={(e) => set("label", e.target.value)} placeholder="e.g. Intro via Demo Day" /></div>
             </div>
 
             {preset && !share && (
@@ -311,16 +311,16 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
             {more && (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
-                  <div><Label className="text-xs">Password {share?.has_password && "(set; leave blank to keep)"}</Label>
-                    <Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Optional" /></div>
-                  <div><Label className="text-xs">Expires</Label><Input type="date" value={form.expires_at} onChange={(e) => set("expires_at", e.target.value)} /></div>
+                  <div><Label htmlFor="share-dialog-password" className="text-xs">Password {share?.has_password && "(set; leave blank to keep)"}</Label>
+                    <Input id="share-dialog-password" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Optional" /></div>
+                  <div><Label htmlFor="share-dialog-expires" className="text-xs">Expires</Label><Input id="share-dialog-expires" type="date" value={form.expires_at} onChange={(e) => set("expires_at", e.target.value)} /></div>
                 </div>
                 {(form.require_email || form.verify_email) && (
                   <>
-                    <div><Label className="text-xs">Only these emails or domains</Label>
-                      <Input value={form.allow_domains} onChange={(e) => set("allow_domains", e.target.value)} placeholder="fund.com, partner@other.com" /></div>
-                    <div><Label className="text-xs">Block these emails or domains</Label>
-                      <Input value={form.block_domains} onChange={(e) => set("block_domains", e.target.value)} placeholder="competitor.com" /></div>
+                    <div><Label htmlFor="share-dialog-only-these-emails-or-domains" className="text-xs">Only these emails or domains</Label>
+                      <Input id="share-dialog-only-these-emails-or-domains" value={form.allow_domains} onChange={(e) => set("allow_domains", e.target.value)} placeholder="fund.com, partner@other.com" /></div>
+                    <div><Label htmlFor="share-dialog-block-these-emails-or-domain" className="text-xs">Block these emails or domains</Label>
+                      <Input id="share-dialog-block-these-emails-or-domain" value={form.block_domains} onChange={(e) => set("block_domains", e.target.value)} placeholder="competitor.com" /></div>
                   </>
                 )}
                 <div className="rounded-lg border border-border/60 px-3 divide-y divide-border/50">

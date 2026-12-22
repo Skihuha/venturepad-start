@@ -2,6 +2,7 @@
 // Opened by ?round=<id> so a round can be linked. Shows the amount as the article
 // wrote it, every investor with their role and the words that say so, each fact
 // with its source, where two articles disagree, and fixes made after a report.
+import { safeUrl } from "@/lib/safe-url";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
@@ -42,7 +43,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
             <Link to={`/market-intelligence/company?id=${encodeURIComponent(r.company_slug)}`} className="underline font-medium">{r.company}</Link>
             {r.country ? ` · ${r.country}` : ""}{r.sectors.length ? ` · ${r.sectors.slice(0, 3).join(", ")}` : ""}
             {r.company_rounds > 1 ? ` · ${r.company_rounds} rounds on record` : ""}
-            {r.website && <> · <a href={r.website} target="_blank" rel="noopener noreferrer" className="underline">website</a></>}
+            {r.website && <> · <a href={safeUrl(r.website)} target="_blank" rel="noopener noreferrer" className="underline">website</a></>}
           </p>
 
           <section className="space-y-2">
@@ -58,7 +59,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
                   </div>
                   {i.quote && (
                     <p className="mt-1 text-muted-foreground flex gap-1.5"><Quote className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      <span>“{i.quote}”{i.source_url && <> — <a href={i.source_url} target="_blank" rel="noopener noreferrer" className="underline">{siteOf(i.source_url)}</a></>}</span>
+                      <span>“{i.quote}”{i.source_url && <> — <a href={safeUrl(i.source_url)} target="_blank" rel="noopener noreferrer" className="underline">{siteOf(i.source_url)}</a></>}</span>
                     </p>
                   )}
                 </li>
@@ -74,7 +75,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
                   <li key={k}>
                     <span className="font-medium">{FIELD_LABEL[f.field] ?? f.field}:</span> {f.value}
                     {f.quote && <span className="text-muted-foreground"> — “{f.quote}”</span>}
-                    {" "}<a href={f.source_url} target="_blank" rel="noopener noreferrer" className="underline text-muted-foreground">{siteOf(f.source_url)}</a>
+                    {" "}<a href={safeUrl(f.source_url)} target="_blank" rel="noopener noreferrer" className="underline text-muted-foreground">{siteOf(f.source_url)}</a>
                   </li>
                 ))}
               </ul>
@@ -97,7 +98,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
             <section className="space-y-1">
               <h3 className="font-semibold">Corrected after a report</h3>
               <ul className="text-sm space-y-1">
-                {r.corrections.map((c, k) => <li key={k}>{c.note} <span className="text-muted-foreground">({c.date})</span>{c.source_url && <> · <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="underline">source</a></>}</li>)}
+                {r.corrections.map((c, k) => <li key={k}>{c.note} <span className="text-muted-foreground">({c.date})</span>{c.source_url && <> · <a href={safeUrl(c.source_url)} target="_blank" rel="noopener noreferrer" className="underline">source</a></>}</li>)}
               </ul>
             </section>
           )}
@@ -107,7 +108,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
             <ul className="text-sm space-y-1">
               {r.sources.map((s) => (
                 <li key={s.url}>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline min-h-10">
+                  <a href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline min-h-10">
                     {s.site ?? siteOf(s.url)} <ExternalLink className="h-3.5 w-3.5" />
                   </a>{s.date && <span className="text-muted-foreground"> · {roundDate(s.date)}</span>}
                 </li>

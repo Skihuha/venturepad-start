@@ -39,7 +39,7 @@ export default function GeeUninstalledPage() {
           <h2 className="font-semibold">What made you remove it? (optional)</h2>
           <div className="grid gap-2">
             {REASONS.map(([key, label]) => (
-              <Button key={key} variant="outline" className="h-11 justify-start" onClick={() => send(key)} data-testid={`reason-${key}`}>{label}</Button>
+              <Button key={key} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => send(key)} data-testid={`reason-${key}`}>{label}</Button>
             ))}
           </div>
         </Card>

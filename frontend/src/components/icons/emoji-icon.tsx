@@ -4,7 +4,10 @@
 // simulator's mood labels have one too. The site doesn't show emojis: this maps
 // each one to the icon that means the same thing. Unknown emojis show nothing.
 import type { IconProps, Icon } from "./make-icon";
-import * as I from "./glyphs";
+import * as core from "./glyphs-core";
+import * as rest from "./glyphs";
+
+const I = { ...core, ...rest };
 
 const MAP: Record<string, Icon> = {
   "⌨": I.Keyboard, "⏱": I.Timer, "⏸": I.Pause, "⚡": I.Activity, "❌": I.XCircle, "🌙": I.Moon, "🌱": I.Seedling,

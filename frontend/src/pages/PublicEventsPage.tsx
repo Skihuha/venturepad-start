@@ -1,3 +1,4 @@
+import { openUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { Calendar, Globe, ChevronRight, Loader2, CheckCircle, MapPin, Users, Wifi, Handshake, Database, Lightbulb, Star } from "@/components/icons";
 import { Card } from "@/components/ui/card";
@@ -95,9 +96,9 @@ export default function PublicEventsPage() {
           <Handshake className="h-28 w-28 translate-x-8 -translate-y-8" />
         </div>
         <div className="space-y-1 relative z-10">
-          <h3 className="font-sans font-black text-base sm:text-lg text-foreground flex items-center gap-2">
+          <h2 className="font-sans font-black text-base sm:text-lg text-foreground flex items-center gap-2">
             <Handshake className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Going to meet investors?
-          </h3>
+          </h2>
           <p className="text-xs text-muted-foreground max-w-xl">
             Practise your pitch with an AI investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.
           </p>
@@ -143,7 +144,7 @@ export default function PublicEventsPage() {
       ) : displayedEvents.length === 0 ? (
         <Card className="p-12 text-center border">
           <Loader2 className="h-10 w-10 text-muted-foreground mx-auto mb-3 animate-spin opacity-30" />
-          <h3 className="font-semibold text-base mb-1">No events found.</h3>
+          <h2 className="font-semibold text-base mb-1">No events found.</h2>
           <p className="text-muted-foreground text-sm">No events match your current filter.</p>
         </Card>
       ) : (
@@ -170,7 +171,7 @@ export default function PublicEventsPage() {
                   </div>
 
                   <div>
-                    <h3 className="font-sans font-bold text-lg mb-1 leading-tight group-hover:text-brand-500 transition-colors">{ev.title}</h3>
+                    <h2 className="font-sans font-bold text-lg mb-1 leading-tight group-hover:text-brand-500 transition-colors">{ev.title}</h2>
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
                       {ev.is_virtual ? <Wifi className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
                       {ev.venue ? `${ev.venue}, ` : ""}{ev.location}
@@ -251,7 +252,7 @@ export default function PublicEventsPage() {
                   <Button
                     size="sm"
                     className="rounded-lg h-9 text-xs font-black px-5 gap-1.5 bg-foreground text-background hover:bg-foreground/90"
-                    onClick={() => window.open(ev.link, "_blank")}
+                    onClick={() => openUrl(ev.link)}
                   >
                     Get Tickets <ChevronRight className="h-4 w-4" />
                   </Button>

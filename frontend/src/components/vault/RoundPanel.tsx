@@ -41,14 +41,14 @@ export function RoundPanel({ room, onSave }: { room: Room; onSave: (p: Partial<P
           {FIELDS.map((f) => (
             <div key={f.key}>
               <Label className="text-xs">{f.label}</Label>
-              <Input value={round[f.key] ?? ""} placeholder={f.placeholder} maxLength={80}
+              <Input aria-label={f.label} value={round[f.key] ?? ""} placeholder={f.placeholder} maxLength={80}
                 onChange={(e) => setRound((r) => ({ ...r, [f.key]: e.target.value }))} />
             </div>
           ))}
         </div>
         <div>
-          <Label className="text-xs">Use of funds</Label>
-          <Textarea rows={2} maxLength={400} value={round.use_of_funds ?? ""} placeholder="40% engineering, 35% growth in Kenya and Uganda, 25% working capital"
+          <Label htmlFor="round-panel-use-of-funds" className="text-xs">Use of funds</Label>
+          <Textarea id="round-panel-use-of-funds" rows={2} maxLength={400} value={round.use_of_funds ?? ""} placeholder="40% engineering, 35% growth in Kenya and Uganda, 25% working capital"
             onChange={(e) => setRound((r) => ({ ...r, use_of_funds: e.target.value }))} />
         </div>
         <Button size="sm" onClick={save} disabled={busy || !dirty}>{busy && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}Save round card</Button>

@@ -129,8 +129,9 @@ export function InvestorDirectory({ defaultCountry, defaultSector }: { defaultCo
     staleTime: 60_000,
   });
 
-  const onAdd = (inv: DirectoryInvestor) => {
-    addInvestor({ name: inv.name, organization: inv.name, stageId: "lead", website: inv.website ?? undefined, investor_listing_id: inv.id });
+  const onAdd = async (inv: DirectoryInvestor) => {
+    try { await addInvestor({ name: inv.name, organization: inv.name, stageId: "lead", website: inv.website ?? undefined, investor_listing_id: inv.id }); }
+    catch { toast.error(`Couldn't add ${inv.name}`, { description: "Check your connection and try again." }); return; }
     toast.success(`${inv.name} added to your CRM`);
   };
 

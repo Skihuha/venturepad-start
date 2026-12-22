@@ -28,5 +28,5 @@ export default function GraphExplorerPage() {
     else navigate("/market-intelligence", { replace: true });
   }, [explore, navigate]);
 
-  return <p className="sr-only">Opening the VenturePrep network…</p>;
+  return <h1 className="sr-only">Investor graph</h1>;
 }

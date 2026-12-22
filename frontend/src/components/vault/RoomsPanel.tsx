@@ -240,7 +240,7 @@ function Contents({ room, items, docs, setDocs, reload }: {
               const d = it ? docsById.get(it.file_id) : undefined;
               return (
                 <div key={c.key} className={cn("flex items-center gap-3 rounded-lg border p-2.5", d ? "border-border/60" : "border-dashed border-border")}>
-                  {d ? <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> : <Circle className={cn("h-4 w-4 shrink-0", c.critical ? "text-amber-500" : "text-muted-foreground/50")} />}
+                  {d ? <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> : <Circle className={cn("h-4 w-4 shrink-0", c.critical ? "text-amber-500" : "text-muted-foreground")} />}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm">{c.label}{c.critical && !d && <span className="text-xs text-amber-500 ml-1.5">expected</span>}</p>
                     {d ? <p className="text-xs text-muted-foreground truncate flex items-center gap-1"><DocIcon doc={d} className="h-3 w-3" /> {docTitle(d)}</p>
@@ -369,20 +369,20 @@ function Updates({ room }: { room: Room }) {
   if (draft) {
     return (
       <Card className="p-4 space-y-3 mt-2">
-        <div><Label className="text-xs">Title</Label><Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="November update: first bank partner signed" /></div>
-        <div className="space-y-1.5">
-          <Label className="text-xs">Key numbers</Label>
+        <div><Label htmlFor="rooms-panel-title" className="text-xs">Title</Label><Input id="rooms-panel-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="November update: first bank partner signed" /></div>
+        <div role="group" aria-label="Key numbers" className="space-y-1.5">
+          <p className="text-xs">Key numbers</p>
           {draft.kpis.map((k, i) => (
             <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5">
               <Input className="h-8 text-xs" value={k.label} placeholder="Metric" onChange={(e) => setDraft({ ...draft, kpis: draft.kpis.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
               <Input className="h-8 text-xs" value={k.value} placeholder="Value" onChange={(e) => setDraft({ ...draft, kpis: draft.kpis.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} />
               <Input className="h-8 text-xs" value={k.change ?? ""} placeholder="Change (+18% MoM)" onChange={(e) => setDraft({ ...draft, kpis: draft.kpis.map((x, j) => (j === i ? { ...x, change: e.target.value } : x)) })} />
-              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDraft({ ...draft, kpis: draft.kpis.filter((_, j) => j !== i) })}><X className="h-3.5 w-3.5" /></Button>
+              <Button aria-label="Remove this number" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDraft({ ...draft, kpis: draft.kpis.filter((_, j) => j !== i) })}><X className="h-3.5 w-3.5" /></Button>
             </div>
           ))}
           {draft.kpis.length < 8 && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setDraft({ ...draft, kpis: [...draft.kpis, { label: "", value: "", change: "" }] })}><Plus className="h-3 w-3 mr-1" /> Add number</Button>}
         </div>
-        <div><Label className="text-xs">Update</Label><Textarea rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} placeholder="Wins, lowlights, what you need help with…" /></div>
+        <div><Label htmlFor="rooms-panel-update" className="text-xs">Update</Label><Textarea id="rooms-panel-update" rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} placeholder="Wins, lowlights, what you need help with…" /></div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => save("email")} disabled={!!busy || !draft.title.trim()}>{busy === "email" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Send className="h-3.5 w-3.5 mr-1" />} Publish & email</Button>
           <Button size="sm" variant="secondary" onClick={() => save("publish")} disabled={!!busy || !draft.title.trim()}>{busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />}Publish only</Button>
@@ -409,7 +409,7 @@ function Updates({ room }: { room: Room }) {
               <p className="text-xs text-muted-foreground">{u.published_at ? `Published ${fmtDate(u.published_at)}` : "Draft"}{u.emailed_at ? " · emailed" : ""}</p>
             </div>
             {!u.published_at && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDraft({ id: u.id, title: u.title, body: u.body, kpis: u.kpis?.length ? u.kpis : blankKpis() })}>Edit</Button>}
-            <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => del(u)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            <Button aria-label="Delete this update" size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => del(u)}><Trash2 className="h-3.5 w-3.5" /></Button>
           </div>
         ))}
     </div>
@@ -462,30 +462,30 @@ function Brand({ room, onSave, docs, folders }: {
   return (
     <div className="space-y-5 pt-2 max-w-lg">
       <div className="flex items-center gap-3">
-        <Label className="text-xs w-24">Accent colour</Label>
-        <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-10 w-14 rounded border border-input bg-background" />
+        <Label htmlFor="rooms-panel-accent-colour" className="text-xs w-24">Accent colour</Label>
+        <input id="rooms-panel-accent-colour" type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-10 w-14 rounded border border-input bg-background" />
         <span className="text-xs text-muted-foreground">{accent}</span>
       </div>
       <div className="flex items-center gap-3">
         <Label className="text-xs w-24">Logo</Label>
-        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        <input aria-label="Logo" ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         <Button size="sm" variant="outline" className="h-10" onClick={() => input.current?.click()}><Upload className="h-3.5 w-3.5 mr-1" /> {logoPath ? "Replace" : "Upload"}</Button>
         {logoPath && <Button size="sm" variant="ghost" className="h-10" onClick={() => setLogoPath("")}>Remove</Button>}
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs">Welcome message</Label>
-        <Textarea rows={3} value={welcome} maxLength={600} onChange={(e) => setWelcome(e.target.value)}
+        <Label htmlFor="rooms-panel-welcome-message" className="text-xs">Welcome message</Label>
+        <Textarea id="rooms-panel-welcome-message" rows={3} value={welcome} maxLength={600} onChange={(e) => setWelcome(e.target.value)}
           placeholder="Thanks for taking a look. Start with the deck, then the model. Ask me anything with the Ask button." />
         <p className="text-xs text-muted-foreground">Investors see this first. Leave it empty and we write a short welcome from your company profile and this room: your name, sector, country, stage, round and folders. Nothing is made up.</p>
       </div>
       <div className="space-y-1">
-        <Label className="text-xs">About this room</Label>
-        <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Raising $1.5M seed. Closing March 2027." />
+        <Label htmlFor="rooms-panel-about-this-room" className="text-xs">About this room</Label>
+        <Textarea id="rooms-panel-about-this-room" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Raising $1.5M seed. Closing March 2027." />
       </div>
 
-      <div className="space-y-2">
-        <Label className="text-xs">Welcome video (optional)</Label>
+      <div role="group" aria-label="Welcome video (optional)" className="space-y-2">
+        <p className="text-xs">Welcome video (optional)</p>
         <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="YouTube, Loom or Vimeo link" className="h-10" />
         {!videoLinkOk && <p className="text-xs text-destructive">Use a YouTube, Loom or Vimeo link.</p>}
         {videos.length > 0 && !videoUrl.trim() && (
@@ -498,8 +498,8 @@ function Brand({ room, onSave, docs, folders }: {
       </div>
 
       {order.length > 1 && (
-        <div className="space-y-2">
-          <Label className="text-xs">Folder order</Label>
+        <div role="group" aria-label="Folder order" className="space-y-2">
+          <p className="text-xs">Folder order</p>
           <div className="rounded-lg border border-border/60 divide-y divide-border/50">
             {order.map((name, i) => (
               <div key={name} className="flex items-center gap-2 px-3 min-h-[44px]">

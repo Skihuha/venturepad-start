@@ -1,3 +1,5 @@
+import { LoadError } from "@/components/layout/LoadError";
+import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Building2, Plus, MoreVertical, Calendar, Mail, ChevronRight, Filter, Download, Layout, List, Trash2, MessageSquare, Copy, ChevronDown, CheckCircle, ExternalLink, UserPlus, Clock, Info, Linkedin, ShieldCheck, Share2, Send, Users, UserCheck, TrendingUp, User, AlertCircle, ArrowRight, Shield, CheckCircle2, Loader2, Newspaper, Check, FileText, FileEdit, Inbox, Phone, RefreshCw, Route, Target } from "@/components/icons";
@@ -82,11 +84,16 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
   const { addInvestor } = useInvestorCRMStore();
   const [form, setForm] = useState({ name: "", organization: "", email: "", website: "", amount: "", stageId: "lead" });
   const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name) return;
-    await addInvestor(form);
+    if (saving) return;
+    setSaving(true);
+    try { await addInvestor(form); }
+    catch { toast({ variant: "destructive", title: "Couldn't add the investor", description: "Nothing was saved. Check your connection and try again; what you typed is still here." }); return; }
+    finally { setSaving(false); }
     toast({ title: "Investor Added!", description: `${form.name} is now in your pipeline.` });
     setForm({ name: "", organization: "", email: "", website: "", amount: "", stageId: "lead" });
     onClose();
@@ -94,39 +101,39 @@ function AddInvestorModal({ open, onClose, stages }: { open: boolean; onClose: (
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-md rounded-[2.5rem] border-2 border-primary/20 bg-card p-8">
+      <DialogContent className="max-w-md rounded-2xl border-2 border-primary/20 bg-card p-8">
         <DialogHeader className="mb-4">
           <DialogTitle className="text-2xl font-black">Add Lead</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">Add a new target investor to your relationship pipeline.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Investor Name</label>
-            <Input required value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} placeholder="e.g. Sarah Jenkins" className="h-10 rounded-[8px]" />
+            <label htmlFor="investor-crm-investor-name" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Investor Name</label>
+            <Input id="investor-crm-investor-name" required value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} placeholder="e.g. Sarah Jenkins" className="h-10 rounded-[8px]" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Organization / VC</label>
-              <Input value={form.organization} onChange={e => setForm(p => ({...p, organization: e.target.value}))} placeholder="e.g. Accel" className="h-10 rounded-[8px]" />
+              <label htmlFor="investor-crm-organization-vc" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Organization / VC</label>
+              <Input id="investor-crm-organization-vc" value={form.organization} onChange={e => setForm(p => ({...p, organization: e.target.value}))} placeholder="e.g. Accel" className="h-10 rounded-[8px]" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Amount ($)</label>
-              <Input value={form.amount} onChange={e => setForm(p => ({...p, amount: e.target.value}))} placeholder="e.g. 250000" className="h-10 rounded-[8px]" />
+              <label htmlFor="investor-crm-target-amount" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Amount ($)</label>
+              <Input id="investor-crm-target-amount" value={form.amount} onChange={e => setForm(p => ({...p, amount: e.target.value}))} placeholder="e.g. 250000" className="h-10 rounded-[8px]" />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Email</label>
-              <Input type="email" value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))} placeholder="sarah@vc.com" className="h-10 rounded-[8px]" />
+              <label htmlFor="investor-crm-email" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Email</label>
+              <Input id="investor-crm-email" type="email" value={form.email} onChange={e => setForm(p => ({...p, email: e.target.value}))} placeholder="sarah@vc.com" className="h-10 rounded-[8px]" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Website</label>
-              <Input value={form.website} onChange={e => setForm(p => ({...p, website: e.target.value}))} placeholder="http://vc.com" className="h-10 rounded-[8px]" />
+              <label htmlFor="investor-crm-website" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Website</label>
+              <Input id="investor-crm-website" value={form.website} onChange={e => setForm(p => ({...p, website: e.target.value}))} placeholder="http://vc.com" className="h-10 rounded-[8px]" />
             </div>
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</label>
-            <select value={form.stageId} onChange={e => setForm(p => ({...p, stageId: e.target.value}))} className="w-full h-10 px-3 rounded-[8px] border border-border bg-background text-sm font-bold">
+            <label htmlFor="investor-crm-pipeline-stage" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</label>
+            <select id="investor-crm-pipeline-stage" value={form.stageId} onChange={e => setForm(p => ({...p, stageId: e.target.value}))} className="w-full h-10 px-3 rounded-[8px] border border-border bg-background text-sm font-bold">
               {stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
@@ -141,7 +148,7 @@ export default function InvestorCRMPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { 
-    stages, investors, moveInvestor, removeInvestor, updateInvestor, addStage, loaded, loadFromAPI, addInvestor,
+    stages, investors, moveInvestor, removeInvestor, updateInvestor, addStage, loaded, loadFailed, loadFromAPI, addInvestor,
     icp, loadICP, saveICP, triggerMatch, triggerVerify 
   } = useInvestorCRMStore();
   const [view, setView] = useState<"board" | "list">("board");
@@ -300,6 +307,7 @@ export default function InvestorCRMPage() {
 
   return (
     <div className="max-w-full mx-auto space-y-8 animate-fade-in pb-20">
+      {loadFailed && <LoadError what="your tracker" onRetry={() => void loadFromAPI()} />}
 
       {/* ── Header ── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1">
@@ -380,7 +388,7 @@ export default function InvestorCRMPage() {
             placeholder="Search investors..."
             value={searchQ}
             onChange={e => setSearchQ(e.target.value)}
-            className="h-9 w-36 sm:w-48 rounded-lg text-xs sm:text-sm bg-card border-border/80 focus:border-primary placeholder:text-muted-foreground/50 text-foreground"
+            className="h-9 w-36 sm:w-48 rounded-lg text-xs sm:text-sm bg-card border-border/80 focus:border-primary placeholder:text-muted-foreground text-foreground"
           />
 
           {/* Rank 5: Export CSV Pipeline */}
@@ -440,7 +448,7 @@ export default function InvestorCRMPage() {
                           <div className="absolute top-0 right-0 p-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                <Button variant="ghost" size="icon" className="h-9 w-9">
+                                <Button aria-label="More actions" variant="ghost" size="icon" className="h-9 w-9">
                                   <MoreVertical className="h-3.5 w-3.5" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -450,7 +458,7 @@ export default function InvestorCRMPage() {
                                     Move to {s.name}
                                   </DropdownMenuItem>
                                 ))}
-                                <DropdownMenuItem className="text-red-500" onClick={(e) => { e.stopPropagation(); removeInvestor(investor.id); }}>
+                                <DropdownMenuItem className="text-red-500" onClick={(e) => { e.stopPropagation(); if (window.confirm(`Remove ${investor.name} from your tracker? Notes and drafts go with it.`)) removeInvestor(investor.id); }}>
                                   <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
@@ -516,7 +524,7 @@ export default function InvestorCRMPage() {
                   })}
 
                   {filteredInvestors(stage.id).length === 0 && (
-                    <div className="h-20 flex items-center justify-center border-2 border-dashed border-border/20 rounded-[8px] opacity-30 pointer-events-none">
+                    <div className="h-20 flex items-center justify-center border-2 border-dashed border-border/20 rounded-[8px] text-muted-foreground pointer-events-none">
                       <div className="text-center">
                         <Inbox className="h-4 w-4 mx-auto mb-1" />
                         <span className="text-xs uppercase font-black tracking-tighter">Empty</span>
@@ -638,10 +646,10 @@ export default function InvestorCRMPage() {
 
       {/* ── Investor Details Dialog ── */}
       <Dialog open={!!selectedInvestor} onOpenChange={() => setSelectedInvestor(null)}>
-        <DialogContent className="max-w-xl rounded-[2rem] p-0 overflow-y-auto max-h-[90vh] border-2 border-primary/20 bg-card scrollbar-thin">
+        <DialogContent className="max-w-xl rounded-2xl p-0 border-2 border-primary/20 bg-card scrollbar-thin" aria-describedby={undefined}>
           {selectedInvestor && (
             <div className="flex flex-col">
-              <div className="p-8 space-y-6">
+              <div className="p-5 sm:p-8 space-y-6">
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
@@ -649,13 +657,13 @@ export default function InvestorCRMPage() {
                         {stages.find(s => s.id === selectedInvestor.stageId)?.name}
                       </div>
                       {selectedInvestor.website && (
-                        <a href={selectedInvestor.website} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+                        <a aria-label="Open the website" href={safeUrl(selectedInvestor.website)} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-3xl font-black text-foreground">{selectedInvestor.name}</h2>
+                      <DialogTitle className="text-3xl font-black text-foreground break-words">{selectedInvestor.name}</DialogTitle>
                       <Button
                         variant="outline"
                         size="sm"
@@ -723,8 +731,8 @@ export default function InvestorCRMPage() {
                         <Linkedin className="h-4 w-4" />
                       </Button>
                     </div>
-                    <Button size="icon" variant="outline" className="rounded-[8px] h-10 w-10 border-2 text-red-500 hover:bg-red-500/10 border-border"
-                      onClick={() => { removeInvestor(selectedInvestor.id); setSelectedInvestor(null); }}
+                    <Button aria-label="Remove from tracker" size="icon" variant="outline" className="rounded-[8px] h-10 w-10 border-2 text-red-500 hover:bg-red-500/10 border-border"
+                      onClick={() => { if (!window.confirm(`Remove ${selectedInvestor.name} from your tracker? Notes and drafts go with it.`)) return; removeInvestor(selectedInvestor.id); setSelectedInvestor(null); }}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -763,7 +771,7 @@ export default function InvestorCRMPage() {
                             setMatchingId(null);
                           }
                         }}
-                        className="h-7 px-3 text-xs font-black uppercase tracking-widest bg-primary text-white border-none hover:bg-primary/95 gap-1.5"
+                        className="h-7 px-3 text-xs font-black uppercase tracking-widest bg-primary text-primary-foreground border-none hover:bg-primary/95 gap-1.5"
                       >
                         {matchingId === selectedInvestor.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
                         {matchingId === selectedInvestor.id ? "Analyzing Vault..." : "Analyze Match"}
@@ -776,7 +784,7 @@ export default function InvestorCRMPage() {
                       <p className="text-xs font-black uppercase tracking-widest text-primary mb-1.5 flex items-center gap-1.5">
                         <Shield className="h-3.5 w-3.5 text-primary" /> RAG Thesis Alignment Rationale
                       </p>
-                      <div className="text-xs leading-relaxed whitespace-pre-line text-muted-foreground/90 font-medium">
+                      <div className="text-xs leading-relaxed whitespace-pre-line text-muted-foreground font-medium">
                         {selectedInvestor.matchRationale}
                       </div>
                     </div>
@@ -909,11 +917,11 @@ export default function InvestorCRMPage() {
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   {d.linkedin && (
-                                    <Button
+                                    <Button aria-label="Open LinkedIn profile"
                                       variant="ghost"
                                       size="icon"
                                       className="h-7 w-7 rounded-md text-muted-foreground hover:text-blue-500"
-                                      onClick={() => window.open(d.linkedin, "_blank")}
+                                      onClick={() => openUrl(d.linkedin)}
                                     >
                                       <Linkedin className="h-3.5 w-3.5" />
                                     </Button>
@@ -958,7 +966,7 @@ export default function InvestorCRMPage() {
                               variant="ghost"
                               size="sm"
                               className="h-7 px-2.5 text-xs font-black uppercase tracking-widest hover:bg-primary/10 hover:text-primary border border-transparent hover:border-primary/10 gap-1"
-                              onClick={() => window.open(ev.link, "_blank")}
+                              onClick={() => openUrl(ev.link)}
                             >
                               Get Tickets <ExternalLink className="h-2.5 w-2.5" />
                             </Button>
@@ -1062,8 +1070,8 @@ export default function InvestorCRMPage() {
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-border">
-                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Notes</label>
-                  <textarea
+                  <label htmlFor="investor-crm-notes" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Notes</label>
+                  <textarea id="investor-crm-notes"
                     className="w-full h-24 rounded-[8px] bg-secondary/30 border-2 border-transparent focus:border-primary/40 p-4 font-medium text-sm outline-none resize-none text-foreground"
                     placeholder="Last conversation, next steps, investor thesis notes..."
                     defaultValue={selectedInvestor.notes}
@@ -1137,7 +1145,7 @@ export default function InvestorCRMPage() {
                 <div className="grid grid-cols-1 gap-2 pt-2 border-t border-border">
                   <div className="space-y-1">
                     <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pipeline Stage</span>
-                    <select
+                    <select aria-label="Pipeline stage"
                       value={selectedInvestor.stageId}
                       onChange={e => { moveInvestor(selectedInvestor.id, e.target.value); setSelectedInvestor(p => p ? {...p, stageId: e.target.value} : p); }}
                       className="bg-transparent border-none outline-none text-xs font-bold w-full text-foreground"
@@ -1148,7 +1156,7 @@ export default function InvestorCRMPage() {
                 </div>
               </div>
 
-              <div className="bg-secondary/30 p-6 flex items-center justify-between border-t border-border rounded-b-[2rem]">
+              <div className="bg-secondary/30 p-6 flex items-center justify-between border-t border-border rounded-b-2xl">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-full bg-accent/10 flex items-center justify-center">
                     <FileEdit className="h-4 w-4 text-accent" />
@@ -1184,14 +1192,14 @@ export default function InvestorCRMPage() {
 
       {/* ── Templates Dialog ── */}
       <Dialog open={showTemplates} onOpenChange={setShowTemplates}>
-        <DialogContent className="max-w-2xl rounded-[2rem] p-0 overflow-hidden border-2 border-primary/20 bg-card">
-          <div className="flex h-[580px]">
-            <div className="w-1/3 bg-secondary/30 border-r border-border p-6 space-y-2">
-              <h3 className="font-black text-sm uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
+        <DialogContent aria-describedby={undefined} className="max-w-2xl rounded-2xl p-0 border-2 border-primary/20 bg-card">
+          <div className="flex flex-col sm:flex-row sm:min-h-[520px]">
+            <div className="sm:w-1/3 bg-secondary/30 border-b sm:border-b-0 sm:border-r border-border p-4 sm:p-6 space-y-2">
+              <DialogTitle className="font-black text-sm uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
                 <MessageSquare className="h-4 w-4" /> Templates
-              </h3>
+              </DialogTitle>
               {OUTREACH_TEMPLATES.map((t, idx) => (
-                <button
+                <button aria-pressed={activeTemplateIdx === idx}
                   key={idx}
                   onClick={() => setActiveTemplateIdx(idx)}
                   className={cn("w-full text-left p-3 rounded-[8px] border-2 transition-all",
@@ -1203,8 +1211,8 @@ export default function InvestorCRMPage() {
               ))}
             </div>
 
-            <div className="flex-1 p-8 flex flex-col bg-card">
-              <div className="mb-4 flex items-center justify-between">
+            <div className="flex-1 min-w-0 p-4 sm:p-8 flex flex-col bg-card">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:pr-8">
                 <div>
                   <h3 className="text-xl font-black text-foreground">{OUTREACH_TEMPLATES[activeTemplateIdx].title}</h3>
                   {vaultData.startup_name
@@ -1222,13 +1230,13 @@ export default function InvestorCRMPage() {
 
               <div className="space-y-3 flex-1">
                 <div className="space-y-1">
-                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Subject</label>
+                  <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Subject</p>
                   <div className="p-3 bg-muted rounded-lg font-bold text-sm border border-border/50 text-foreground">
                     {fillTemplate(OUTREACH_TEMPLATES[activeTemplateIdx].subject, vaultData, selectedInvestor || { id: "", name: "Investor", organization: "Fund", stageId: "lead" })}
                   </div>
                 </div>
                 <div className="flex-1 flex flex-col space-y-1">
-                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Body</label>
+                  <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Body</p>
                   <pre className="flex-1 p-4 bg-muted/30 rounded-[8px] border-2 border-border/40 text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap font-sans overflow-y-auto" style={{ maxHeight: "260px" }}>
                     {fillTemplate(OUTREACH_TEMPLATES[activeTemplateIdx].body, vaultData, selectedInvestor || { id: "", name: "Investor", organization: "Fund", stageId: "lead" })}
                   </pre>
@@ -1237,7 +1245,7 @@ export default function InvestorCRMPage() {
 
               <div className="mt-4 flex items-start gap-3 p-3 bg-primary/5 border border-primary/20 rounded-[8px]">
                 <Info className="h-4 w-4 text-primary shrink-0" />
-                <p className="text-xs text-muted-foreground leading-normal">Warm intros convert 5× better than cold emails. Use portfolio benchmarks in the investor's profile to find mutual connections.</p>
+                <p className="text-xs text-muted-foreground leading-normal">If someone you know can introduce you, ask them first. The investor's portfolio companies are a good place to look for a shared contact.</p>
               </div>
             </div>
           </div>
@@ -1246,7 +1254,7 @@ export default function InvestorCRMPage() {
 
       {/* ── Outreach Draft Modal ── */}
       <Dialog open={!!outreachModal} onOpenChange={() => setOutreachModal(null)}>
-        <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-2 border-primary/20 bg-card shadow-none">
+        <DialogContent className="max-w-2xl rounded-2xl p-0 border-2 border-primary/20 bg-card shadow-none" aria-describedby={undefined}>
           {outreachModal && (
             <div className="flex flex-col">
               <div className="bg-zinc-900 text-white p-6 flex items-center justify-between">
@@ -1255,7 +1263,7 @@ export default function InvestorCRMPage() {
                     {outreachModal.type === "mail" ? <Mail className="h-5 w-5" /> : <Linkedin className="h-5 w-5" />}
                   </div>
                   <div>
-                    <h3 className="font-black text-lg">{outreachModal.type === "mail" ? "Draft Email" : "LinkedIn Message"}</h3>
+                    <DialogTitle className="font-black text-lg">{outreachModal.type === "mail" ? "Draft email" : "LinkedIn message"}</DialogTitle>
                     <p className="text-xs text-zinc-400">To: {outreachModal.investor.name} · {outreachModal.investor.organization}</p>
                   </div>
                 </div>
@@ -1265,7 +1273,7 @@ export default function InvestorCRMPage() {
                 <div className="flex flex-wrap gap-4 items-center bg-secondary/20 p-4 rounded-lg border border-border/40">
                   <div className="flex flex-col gap-1.5 flex-1 min-w-[120px]">
                     <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Tone</span>
-                    <select 
+                    <select aria-label="Tone"
                       value={outreachTone} 
                       onChange={(e) => setOutreachTone(e.target.value)}
                       className="bg-card border border-border/40 text-xs rounded p-1.5 text-foreground focus:ring-accent"
@@ -1277,7 +1285,7 @@ export default function InvestorCRMPage() {
                   </div>
                   <div className="flex flex-col gap-1.5 flex-1 min-w-[120px]">
                     <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Key Focus</span>
-                    <select 
+                    <select aria-label="Key focus"
                       value={outreachFocus} 
                       onChange={(e) => setOutreachFocus(e.target.value)}
                       className="bg-card border border-border/40 text-xs rounded p-1.5 text-foreground focus:ring-accent"
@@ -1313,8 +1321,8 @@ export default function InvestorCRMPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Message</label>
-                  <textarea
+                  <label htmlFor="investor-crm-message" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Message</label>
+                  <textarea id="investor-crm-message"
                     className="w-full h-64 rounded-[8px] bg-secondary/20 border-2 border-transparent focus:border-primary/30 p-5 font-medium text-sm leading-relaxed outline-none resize-none text-foreground"
                     value={draftBody}
                     onChange={(e) => setDraftBody(e.target.value)}
@@ -1373,7 +1381,7 @@ export default function InvestorCRMPage() {
 
       {/* ── Ideal Investor Profile (ICP) Dialog ── */}
       <Dialog open={showICP} onOpenChange={setShowICP}>
-        <DialogContent className="max-w-md rounded-[2rem] p-8 border-2 border-primary/20 bg-card">
+        <DialogContent className="max-w-md rounded-2xl p-8 border-2 border-primary/20 bg-card">
           <DialogHeader className="mb-4">
             <DialogTitle className="text-2xl font-black flex items-center gap-2">
               <Filter className="h-6 w-6 text-primary" />
@@ -1386,13 +1394,13 @@ export default function InvestorCRMPage() {
 
           {icp ? (
             <div className="space-y-5">
-              <div className="space-y-2">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Stages</label>
+              <div role="group" aria-label="Target Stages" className="space-y-2">
+                <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Stages</p>
                 <div className="flex flex-wrap gap-1.5">
                   {["Pre-seed", "Seed", "Series A", "Series B", "Grants"].map(stage => {
                     const active = icp.targetStages?.includes(stage);
                     return (
-                      <button
+                      <button aria-pressed={!!active}
                         key={stage}
                         type="button"
                         onClick={() => {
@@ -1402,7 +1410,7 @@ export default function InvestorCRMPage() {
                           saveICP({ targetStages: next });
                         }}
                         className={cn("px-3 py-1.5 rounded-full border text-xs font-bold transition-all",
-                          active ? "bg-primary border-primary text-white" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
+                          active ? "bg-primary border-primary text-primary-foreground" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
                         )}
                       >
                         {stage}
@@ -1412,13 +1420,13 @@ export default function InvestorCRMPage() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Sectors</label>
+              <div role="group" aria-label="Target Sectors" className="space-y-2">
+                <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Sectors</p>
                 <div className="flex flex-wrap gap-1.5">
                   {["Fintech", "SaaS", "Healthtech", "Agtech", "Climate", "B2B", "Consumer"].map(sec => {
                     const active = icp.targetSectors?.includes(sec);
                     return (
-                      <button
+                      <button aria-pressed={!!active}
                         key={sec}
                         type="button"
                         onClick={() => {
@@ -1428,7 +1436,7 @@ export default function InvestorCRMPage() {
                           saveICP({ targetSectors: next });
                         }}
                         className={cn("px-3 py-1.5 rounded-full border text-xs font-bold transition-all",
-                          active ? "bg-primary border-primary text-white" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
+                          active ? "bg-primary border-primary text-primary-foreground" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
                         )}
                       >
                         {sec}
@@ -1438,13 +1446,13 @@ export default function InvestorCRMPage() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Geographies</label>
+              <div role="group" aria-label="Target Geographies" className="space-y-2">
+                <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Target Geographies</p>
                 <div className="flex flex-wrap gap-1.5">
                   {["North America", "Europe", "Africa", "Asia", "Latin America", "Global"].map(geo => {
                     const active = icp.targetGeographies?.includes(geo);
                     return (
-                      <button
+                      <button aria-pressed={!!active}
                         key={geo}
                         type="button"
                         onClick={() => {
@@ -1454,7 +1462,7 @@ export default function InvestorCRMPage() {
                           saveICP({ targetGeographies: next });
                         }}
                         className={cn("px-3 py-1.5 rounded-full border text-xs font-bold transition-all",
-                          active ? "bg-primary border-primary text-white" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
+                          active ? "bg-primary border-primary text-primary-foreground" : "bg-secondary/40 border-border hover:bg-secondary text-muted-foreground"
                         )}
                       >
                         {geo}
@@ -1466,8 +1474,8 @@ export default function InvestorCRMPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Min Check ($)</label>
-                  <input
+                  <label htmlFor="investor-crm-min-check" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Min Check ($)</label>
+                  <input id="investor-crm-min-check"
                     type="number"
                     value={icp.minCheckSize || ""}
                     onChange={e => saveICP({ minCheckSize: Number(e.target.value) })}
@@ -1476,8 +1484,8 @@ export default function InvestorCRMPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Max Check ($)</label>
-                  <input
+                  <label htmlFor="investor-crm-max-check" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Max Check ($)</label>
+                  <input id="investor-crm-max-check"
                     type="number"
                     value={icp.maxCheckSize || ""}
                     onChange={e => saveICP({ maxCheckSize: Number(e.target.value) })}
@@ -1502,7 +1510,7 @@ export default function InvestorCRMPage() {
 
       {/* ── Post-Call AI Debrief Dialog ── */}
       <Dialog open={showDebriefDialog} onOpenChange={setShowDebriefDialog}>
-        <DialogContent className="max-w-lg rounded-[2rem] p-8 border-2 border-primary/20 bg-card">
+        <DialogContent className="max-w-lg rounded-2xl p-8 border-2 border-primary/20 bg-card">
           <DialogHeader className="mb-4">
             <DialogTitle className="text-2xl font-black flex items-center gap-2">
               <Phone className="h-6 w-6 text-accent animate-pulse" />
@@ -1516,8 +1524,8 @@ export default function InvestorCRMPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Call Date</label>
-                <input
+                <label htmlFor="investor-crm-call-date" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Call Date</label>
+                <input id="investor-crm-call-date"
                   type="date"
                   value={debriefDate}
                   onChange={(e) => setDebriefDate(e.target.value)}
@@ -1525,8 +1533,8 @@ export default function InvestorCRMPage() {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Duration (Minutes)</label>
-                <input
+                <label htmlFor="investor-crm-duration" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Duration (Minutes)</label>
+                <input id="investor-crm-duration"
                   type="number"
                   value={debriefDuration}
                   onChange={(e) => setDebriefDuration(Number(e.target.value))}
@@ -1536,8 +1544,8 @@ export default function InvestorCRMPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Meeting Notes / Transcript</label>
-              <textarea
+              <label htmlFor="investor-crm-meeting-notes-transcript" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Meeting Notes / Transcript</label>
+              <textarea id="investor-crm-meeting-notes-transcript"
                 value={debriefNotes}
                 onChange={(e) => setDebriefNotes(e.target.value)}
                 placeholder="Paste raw transcript or notes here..."
@@ -1578,7 +1586,7 @@ export default function InvestorCRMPage() {
 
       {/* ── Investor Update Writer Dialog ── */}
       <Dialog open={showUpdateWriter} onOpenChange={setShowUpdateWriter}>
-        <DialogContent className="max-w-4xl rounded-[2.5rem] border-2 border-primary/20 bg-card p-0 overflow-hidden max-h-[90vh]">
+        <DialogContent className="max-w-4xl rounded-2xl border-2 border-primary/20 bg-card p-0" aria-describedby={undefined}>
           <InvestorUpdateWriterDialogContent onClose={() => setShowUpdateWriter(false)} />
         </DialogContent>
       </Dialog>
@@ -1667,7 +1675,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
             <Newspaper className="h-5 w-5 text-accent" />
           </div>
           <div>
-            <h3 className="font-black text-lg">Investor Update Writer</h3>
+            <DialogTitle className="font-black text-lg">Investor update writer</DialogTitle>
             <p className="text-xs text-zinc-400">Craft progress updates for your pipeline</p>
           </div>
         </div>
@@ -1687,7 +1695,7 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
                     onChange={(e) => handleBulletChange(idx, e.target.value)}
                     className="h-9 bg-secondary/15 border-border/60 focus-visible:ring-accent text-xs"
                   />
-                  <Button
+                  <Button aria-label="Remove this line"
                     size="icon"
                     variant="ghost"
                     onClick={() => handleRemoveBullet(idx)}
@@ -1708,8 +1716,8 @@ function InvestorUpdateWriterDialogContent({ onClose }: { onClose: () => void })
             </Button>
 
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Tone Preferences</label>
-              <select
+              <label htmlFor="investor-crm-tone-preferences" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Tone Preferences</label>
+              <select id="investor-crm-tone-preferences"
                 value={tone}
                 onChange={e => setTone(e.target.value)}
                 className="w-full h-9 px-3 rounded-[8px] border border-border bg-background text-xs font-bold text-foreground"

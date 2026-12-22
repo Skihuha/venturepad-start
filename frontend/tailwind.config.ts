@@ -1,4 +1,22 @@
 import type { Config } from "tailwindcss";
+import palette from "tailwindcss/colors";
+
+// ── Text colours that stay readable in both themes ──────────────────────────
+// text-red-500, text-emerald-600, text-accent … are used across the app as "the red
+// one", "the green one". One fixed shade can't pass WCAG AA (4.5:1) on both white and
+// navy, so for TEXT (and the icons that take its colour) the 400–600 shades resolve
+// to a dark shade on light and a light shade on dark. Backgrounds, borders and
+// charts keep the exact shade they ask for.
+const HUES = ["red", "orange", "amber", "yellow", "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "pink", "rose"] as const;
+const triplet = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+const textHues = Object.fromEntries(HUES.map((h) => {
+  const v = `rgb(var(--text-${h}) / <alpha-value>)`;
+  return [h, { 400: v, 500: v, 600: v }];
+}));
+// Yellows and greens are the lightest hues: they need 800 to pass on tinted chips.
+const LIGHT_800 = new Set<string>(["orange", "amber", "yellow", "green", "emerald"]);
+const textVars = (dark: boolean) => Object.fromEntries(HUES.map((h) =>
+  [`--text-${h}`, triplet(palette[h][dark ? 400 : LIGHT_800.has(h) ? 800 : 700])]));
 
 export default {
   darkMode: ["class"],
@@ -16,6 +34,11 @@ export default {
       screens: { "2xl": "1400px" },
     },
     extend: {
+      textColor: {
+        ...textHues,
+        accent: { DEFAULT: "hsl(var(--accent-text) / <alpha-value>)", foreground: "hsl(var(--accent-foreground))" },
+        brand: { DEFAULT: "hsl(var(--accent-text) / <alpha-value>)", 400: "hsl(var(--accent-text) / <alpha-value>)", 500: "hsl(var(--accent-text) / <alpha-value>)", 600: "hsl(var(--accent-text) / <alpha-value>)" },
+      },
       fontFamily: {
         // DM Sans — body and UI text
         sans: ['"DM Sans"', "system-ui", "-apple-system", "sans-serif"],
@@ -132,5 +155,8 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    ({ addBase }: { addBase: (r: Record<string, Record<string, string>>) => void }) => addBase({ ":root": textVars(false), ".dark": textVars(true) }),
+  ],
 } satisfies Config;

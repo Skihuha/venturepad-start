@@ -24,7 +24,7 @@ export function ChartFrame({ id, question, takeaway, n, how, table, children, te
   return (
     <Card className="p-4 space-y-3 min-w-0 pulse-viz" data-testid={testId ?? `pulse-${id}`} data-gee={`pulse-${id}`}>
       <div className="space-y-1">
-        <h3 className="font-semibold leading-snug">{question}</h3>
+        <h2 className="font-semibold leading-snug">{question}</h2>
         {takeaway && <p className="text-sm text-muted-foreground">{takeaway}</p>}
         <p className="text-xs text-muted-foreground">
           n = {n.toLocaleString()} {n === 1 ? "round" : "rounds"}

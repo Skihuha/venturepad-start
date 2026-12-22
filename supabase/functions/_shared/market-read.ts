@@ -78,7 +78,7 @@ function formatUsd(amount: number | null | undefined): string {
 const DEAL_SELECT =
   "id, company_id, round_label, stage, instrument, amount_usd, amount_display, date_announced, date_precision, " +
   "source_url, source_name, corroborating_url, status, " +
-  "companies!inner(id, slug, name, sectors, countries, hq_country, logo_url), " +
+  "companies!deals_company_id_fkey!inner(id, slug, name, sectors, countries, hq_country, logo_url), " +
   "deal_investors(role, investors(id, slug, name, investor_type))";
 
 async function mapDeal(d: any) {
@@ -133,7 +133,7 @@ async function marketIntelDeals({ url }: Ctx) {
 }
 
 /** All published deals (paged under the 1,000-row API cap). */
-async function allPublishedDeals(select = "id, company_id, stage, instrument, amount_usd, date_announced, companies!inner(sectors, countries, hq_country)") {
+async function allPublishedDeals(select = "id, company_id, stage, instrument, amount_usd, date_announced, companies!deals_company_id_fkey!inner(sectors, countries, hq_country)") {
   const out: any[] = [];
   for (let from = 0; from < 20_000; from += 1000) {
     const { data, error } = await supabase.from("deals").select(select).eq("status", "published").range(from, from + 999);
@@ -229,7 +229,7 @@ async function marketIntelRaisingLikeYou({ url }: Ctx) {
   const country = await toIso2(countryRaw);
 
   const rows = await allPublishedDeals(
-    "company_id, stage, amount_usd, date_announced, companies!inner(id, slug, name, description, website, sectors, countries, hq_country), " +
+    "company_id, stage, amount_usd, date_announced, companies!deals_company_id_fkey!inner(id, slug, name, description, website, sectors, countries, hq_country), " +
     "deal_investors(role, investors(id, slug, name))",
   );
   const inSector = (d: any) => !sector || (d.companies?.sectors || []).some((s: string) => sectorMatches(s, sector));
@@ -376,7 +376,7 @@ async function marketIntelInsights({ url }: Ctx) {
 }
 
 async function marketIntelMarketSignals() {
-  const deals = await allPublishedDeals("company_id, amount_usd, date_announced, companies!inner(sectors)");
+  const deals = await allPublishedDeals("company_id, amount_usd, date_announced, companies!deals_company_id_fkey!inner(sectors)");
   const since = new Date();
   since.setMonth(since.getMonth() - 23, 1);
   const sinceKey = since.toISOString().slice(0, 7);
@@ -402,7 +402,7 @@ async function marketIntelMarketSignals() {
  * the counting. ?sector=&country= override the signed-in founder's own profile. */
 async function marketIntelRoleSignals({ url }: Ctx) {
   const rows = await allPublishedDeals(
-    "company_id, stage, instrument, amount_usd, date_announced, companies!inner(sectors, countries, hq_country), " +
+    "company_id, stage, instrument, amount_usd, date_announced, companies!deals_company_id_fkey!inner(sectors, countries, hq_country), " +
     "deal_investors(investors(id, slug, name))",
   );
   const deals: SignalDeal[] = rows.map((d: any) => ({

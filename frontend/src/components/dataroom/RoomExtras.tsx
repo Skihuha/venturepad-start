@@ -75,7 +75,7 @@ export function InviteDialog({ who, onClose }: { who: { token: string; vt: strin
             <p className="text-sm">{done.emailed ? `We emailed the link to ${email}. You can also send it yourself:` : "Send them this link:"}</p>
             <div className="flex gap-2">
               <Input readOnly value={done.url} className="text-xs" onFocus={(e) => e.target.select()} />
-              <Button onClick={() => navigator.clipboard.writeText(done.url).then(() => setCopied(true))}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</Button>
+              <Button aria-label={copied ? "Copied" : "Copy link"} onClick={() => navigator.clipboard.writeText(done.url).then(() => setCopied(true))}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</Button>
             </div>
             <Button className="w-full" variant="secondary" onClick={onClose}>Done</Button>
           </div>

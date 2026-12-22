@@ -43,13 +43,13 @@ export function NotificationDropdown() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="end">
+      <PopoverContent className="w-80 max-w-[calc(100vw-1rem)] p-0" align="end" aria-label="Notifications">
         <div className="flex items-center justify-between p-3 border-b border-border">
-          <h3 className="font-sans font-semibold text-sm">Notifications</h3>
+          <h2 className="font-sans font-semibold text-sm">Notifications</h2>
           {unreadCount > 0 && (
             <button
               onClick={handleMarkAllRead}
-              className="text-xs text-primary hover:underline font-medium"
+              className="min-h-10 px-1 text-xs text-primary hover:underline font-medium"
             >
               Mark all read
             </button>

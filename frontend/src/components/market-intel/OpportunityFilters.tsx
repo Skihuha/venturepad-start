@@ -52,6 +52,7 @@ export function OpportunityFilters({ filters, onChange, countries, sectors }: Op
       <select
         value={filters.sector}
         onChange={(e) => onChange({ ...filters, sector: e.target.value })}
+        aria-label="Sector"
         className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background"
       >
         <option value="">All Sectors</option>
@@ -62,7 +63,7 @@ export function OpportunityFilters({ filters, onChange, countries, sectors }: Op
 
       <div className="flex items-center gap-1 rounded-md border p-0.5">
         {ROLLING_OPTIONS.map((opt) => (
-          <button
+          <button aria-pressed={filters.rolling === opt.value}
             key={opt.value}
             onClick={() => onChange({ ...filters, rolling: opt.value })}
             className={cn(

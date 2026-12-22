@@ -12,7 +12,8 @@ import { trackEvent } from "@/lib/funnel";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { dnaArm, type DnaV4Report } from "@/lib/founder-dna";
-import { ArrowLeft, ArrowRight, Loader2, Award, Dna, EmojiIcon, Lock } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Loader2, Award, Dna, Lock } from "@/components/icons";
+import { EmojiIcon } from "@/components/icons/emoji-icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -233,7 +234,7 @@ function DnaV3Page() {
             <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">Where's your startup today?</h2>
             <div className="grid sm:grid-cols-2 gap-2">
               {STAGES.map((s) => (
-                <button key={s.id} type="button" onClick={() => update({ stage: s.id })}
+                <button aria-pressed={draft.stage === s.id} key={s.id} type="button" onClick={() => update({ stage: s.id })}
                   className={cn("rounded-xl border-2 p-3 text-left text-sm font-bold transition-all", draft.stage === s.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
                   <EmojiIcon emoji={s.emoji} className="inline-block h-5 w-5 mr-2 -mt-0.5 align-middle text-primary" />{s.label}
                 </button>
@@ -244,7 +245,7 @@ function DnaV3Page() {
             <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should Gee talk to you?</h2>
             <div className="grid sm:grid-cols-3 gap-2">
               {TONES.map((t) => (
-                <button key={t.id} type="button" onClick={() => update({ tone: t.id })}
+                <button aria-pressed={draft.tone === t.id} key={t.id} type="button" onClick={() => update({ tone: t.id })}
                   className={cn("rounded-xl border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
                   <div className="font-black text-sm"><EmojiIcon emoji={t.emoji} className="inline-block h-4 w-4 mr-1.5 -mt-0.5 align-middle text-primary" />{t.label}</div>
                   <div className="text-xs text-muted-foreground">{t.sub}</div>

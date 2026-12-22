@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function Chip({ label, onClick, selected }: { label: string; onClick: () => void; selected?: boolean }) {
   return (
-    <button type="button" onClick={onClick}
+    <button aria-pressed={!!selected} type="button" onClick={onClick}
       className={cn("min-h-[44px] rounded-full border px-4 py-2 text-sm font-semibold text-left transition-colors",
         selected ? "border-primary bg-primary/10 text-primary" : "border-border bg-card hover:border-primary/50 hover:bg-primary/5")}>
       {label}

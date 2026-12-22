@@ -71,10 +71,10 @@ export default function ObjectionPracticeDesk() {
           {/* Input Panel */}
           <div className="lg:col-span-5 space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">
+              <label htmlFor="objection-practice-desk-investor-objection-pushback" className="text-xs font-black uppercase tracking-widest text-muted-foreground">
                 Investor Objection / Pushback
               </label>
-              <Textarea
+              <Textarea id="objection-practice-desk-investor-objection-pushback"
                 placeholder='"Your check size is too small for our mandate..." or "You do not have enough traction in the East African region..."'
                 value={objection}
                 onChange={(e) => setObjection(e.target.value)}

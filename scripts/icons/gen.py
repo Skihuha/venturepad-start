@@ -9,6 +9,7 @@ FLIP = {"ThumbsDown"}  # no thumbs-down glyph: the thumbs-up turned over
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '../../frontend/src/components/icons/glyphs.ts')
+OUT_CORE = os.path.join(HERE, '../../frontend/src/components/icons/glyphs-core.ts')
 exec(open(os.path.join(HERE, 'map.py')).read())
 P = 'x/package/css/'
 def codes(css, prefix):
@@ -28,15 +29,17 @@ def path(fkey, cp, flip=False):
     t = (-1,0,0,1,adv,-desc) if flip else (1,0,0,-1,0,asc)
     gs[g].draw(TransformPen(pen, t))
     return pen.getCommands(), adv, h
-out = ['// Generated from Flaticon UIcons (regular rounded; LinkedIn from UIcons brands).',
+HEAD = ['// Generated from Flaticon UIcons (regular rounded; LinkedIn from UIcons brands).',
        '// Icons: "Uicons by Flaticon" — https://www.flaticon.com/uicons (credited in the site footer).',
        '// Regenerate with scripts/icons/gen.py; do not edit by hand.',
        'import { makeIcon } from "./make-icon";', '']
+rest, core = [], []
 for lucide, ui in sorted(MAP.items()):
     if ui.startswith('brands:'):
         d, w, h = path('brands', br[ui[7:]])
     else:
         d, w, h = path('rr', rr[ui], lucide in FLIP)
-    out.append(f'export const {lucide} = /*#__PURE__*/ makeIcon("{lucide}", "{ui}", {w}, {h}, "{d}");')
-open(OUT,'w').write('\n'.join(out)+'\n')
-print(len(MAP), 'icons;', sum(len(l) for l in out)//1024, 'KB')
+    (core if lucide in CORE else rest).append(f'export const {lucide} = /*#__PURE__*/ makeIcon("{lucide}", "{ui}", {w}, {h}, "{d}");')
+open(OUT,'w').write('\n'.join(HEAD+rest)+'\n')
+open(OUT_CORE,'w').write('\n'.join(['// The icons on the homepage, sign-in, Home and the app shell: they load with the app (CORE in map.py).']+HEAD+core)+'\n')
+print(len(MAP), 'icons;', sum(len(l) for l in rest)//1024, 'KB +', sum(len(l) for l in core)//1024, 'KB core')

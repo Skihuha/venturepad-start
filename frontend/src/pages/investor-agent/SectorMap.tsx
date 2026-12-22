@@ -8,6 +8,25 @@ import { type AgentResult, countryName, type Criteria, type Preview, monthYearOf
 import { host } from "./shared";
 
 // ── Companies like yours ───────────────────────────────────────────────────
+const Row = ({ m }: { m: SectorMapRow }) => (
+  <li className="py-2 border-t first:border-t-0 space-y-1">
+    <div className="text-sm flex flex-wrap items-baseline gap-x-2">
+      <b>{m.company}</b>
+      <span className="text-muted-foreground">{[m.country ? countryName(m.country) : null, m.round, m.amount, monthYearOf(m.date)].filter(Boolean).join(" · ")}</span>
+      {m.source && <a href={m.source} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline">source</a>}
+    </div>
+    {m.investors.length > 0 && (
+      <div className="flex flex-wrap gap-1.5">
+        {m.investors.map((i) => (
+          <span key={i.id} className={cn("rounded-full border px-2 py-0.5 text-xs", i.in_list ? "border-primary bg-primary/10 font-medium" : "bg-background")}>
+            {i.name}{i.lead ? " · led" : ""}
+          </span>
+        ))}
+      </div>
+    )}
+  </li>
+);
+
 export function groupTitle(r: AgentResult, prev: AgentResult | undefined, cr: Criteria): string | null {
   const g = (x: AgentResult) => x.tier == null ? 0 : x.tier <= 2 ? 1 : x.tier === 3 ? 3 : 4;
   if (prev && g(prev) === g(r)) return null;
@@ -53,24 +72,6 @@ export function SectorMap({ rows, cr }: { rows: SectorMapRow[]; cr: Criteria }) 
   const near = rows.filter((m) => m.near);
   const years = cr.years ?? 3;
   const where = cr.country ? countryName(cr.country) : "Africa";
-  const Row = ({ m }: { m: SectorMapRow }) => (
-    <li className="py-2 border-t first:border-t-0 space-y-1">
-      <div className="text-sm flex flex-wrap items-baseline gap-x-2">
-        <b>{m.company}</b>
-        <span className="text-muted-foreground">{[m.country ? countryName(m.country) : null, m.round, m.amount, monthYearOf(m.date)].filter(Boolean).join(" · ")}</span>
-        {m.source && <a href={m.source} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground hover:underline">source</a>}
-      </div>
-      {m.investors.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {m.investors.map((i) => (
-            <span key={i.id} className={cn("rounded-full border px-2 py-0.5 text-xs", i.in_list ? "border-primary bg-primary/10 font-medium" : "bg-background")}>
-              {i.name}{i.lead ? " · led" : ""}
-            </span>
-          ))}
-        </div>
-      )}
-    </li>
-  );
   const shownSame = all ? same : same.slice(0, 5);
   return (
     <Card className="p-4 space-y-2" data-testid="agent-sector-map">

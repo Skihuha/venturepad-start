@@ -197,7 +197,7 @@ export default function SolutionsPage() {
                       <t.icon className="h-5 w-5 text-accent" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-base leading-tight mb-1">{t.title}</h4>
+                      <h2 className="font-bold text-base leading-tight mb-1">{t.title}</h2>
                       <p className="text-sm text-muted-foreground leading-relaxed">{t.desc}</p>
                     </div>
                   </div>

@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 const APP_ROUTES = (() => {
   try {
     const app = fs.readFileSync(path.resolve(__dirname, "src/App.tsx"), "utf8");
-    return [...new Set([...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]).filter((r) => !/[:*]/.test(r)))];
+    return [...new Set([...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]).filter((r) => !r.includes("*")))];
   } catch {
     return ["/"];
   }
@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => ({
         // serves it as that folder's index and React Router takes over.
         // Routes with parameters (/market-intelligence/investor/:slug) can't be
         // pre-generated and still rely on in-app navigation.
-        for (const r of APP_ROUTES.filter((x) => x !== "/")) {
+        for (const r of APP_ROUTES.filter((x) => x !== "/" && !x.includes(":"))) {
           const dir = path.join(out, ...r.split("/").filter(Boolean));
           if (!dir.startsWith(out)) continue;
           fs.mkdirSync(dir, { recursive: true });

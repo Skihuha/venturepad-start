@@ -280,7 +280,7 @@ export function AdminInvestorIntelligenceDirectory() {
                     <span className="font-semibold text-foreground">
                       {inv.deals_count} <span className="font-normal text-muted-foreground">deals</span>
                     </span>
-                    <span className="text-muted-foreground/40">•</span>
+                    <span className="text-muted-foreground">•</span>
                     <span className="font-semibold text-foreground">
                       {inv.listed_only_count} <span className="font-normal text-muted-foreground">listed claims</span>
                     </span>

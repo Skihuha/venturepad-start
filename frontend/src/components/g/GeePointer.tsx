@@ -22,6 +22,7 @@ import { G_POINT as C, G_WALK as W } from "@/content/g-copy";
 import type { WalkStop } from "@/lib/gee-walk";
 import { resolvePoint, wantsBrowserMenu, isTyping, cardPosition, type PointedAt } from "@/lib/gee-point";
 import { useFounderGoal } from "@/lib/goals";
+import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/funnel";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuthStore } from "@/stores/auth-store";
@@ -39,6 +40,9 @@ export function walkWithGee(req: WalkRequest) { window.dispatchEvent(new CustomE
 /** Open Gee chat with a question started (not sent: the founder finishes it). */
 export function askGee(text: string) { window.dispatchEvent(new CustomEvent(GEE_ASK_EVENT, { detail: { text } })); }
 
+// A walk steps aside while a dialog is open (.vp-floating in index.css): on a founder's first
+// visit the goal questions open over it, and nothing on top of them could be pressed.
+const ASIDE = "vp-floating";
 const has = (k: string) => k in GEE_ANCHORS;
 const CARD_W = 320;
 type Via = "right_click" | "key" | "tap" | "walk";
@@ -252,20 +256,19 @@ export function GeePointer() {
       )}
 
       {shown && rect && (
-        <div aria-hidden className="pointer-events-none fixed z-[85] rounded-[10px] g-outline transition-[top,left,width,height] duration-200 motion-reduce:transition-none"
+        <div aria-hidden className={cn("pointer-events-none fixed z-[85] rounded-[10px] g-outline transition-[top,left,width,height] duration-200 motion-reduce:transition-none", walking && ASIDE)}
           style={{ top: rect.top - 2, left: rect.left - 2, width: rect.width + 4, height: rect.height + 4 }} data-testid="gee-outline" />
       )}
       {shown && geeAt && !isMobile && (
-        <span aria-hidden className="pointer-events-none fixed z-[86] transition-[top,left] duration-500 ease-out motion-reduce:transition-none" style={{ top: geeAt.y, left: geeAt.x }}>
+        <span aria-hidden className={cn("pointer-events-none fixed z-[86] transition-[top,left] duration-500 ease-out motion-reduce:transition-none", walking && ASIDE)} style={{ top: geeAt.y, left: geeAt.x }}>
           <GAvatar size="sm" facing />
         </span>
       )}
 
       {shown && body && (
         <div data-gee-pointer ref={cardRef} role="dialog" aria-label={title} data-testid={walking ? "gee-walk" : "gee-explain"}
-          className={isMobile
-            ? "fixed z-[90] left-3 right-3 rounded-2xl border border-border bg-card shadow-xl p-4 g-rise"
-            : "fixed z-[90] rounded-[12px] border border-border bg-card shadow-xl p-4 g-rise"}
+          className={cn("fixed z-[90] border border-border bg-card shadow-xl p-4 g-rise", walking && ASIDE,
+            isMobile ? "left-3 right-3 rounded-2xl" : "rounded-[12px]")}
           style={isMobile
             ? (phoneTop ? { top: "calc(12px + env(safe-area-inset-top, 0px))" } : { bottom: "calc(80px + env(safe-area-inset-bottom, 0px))" })
             : { top: pos!.top, left: pos!.left, width: CARD_W }}>
@@ -299,7 +302,7 @@ export function GeePointer() {
                   {C.open(note.tool ?? note.title)}
                 </button>
               )}
-              {!last && <button type="button" onClick={close} className="ml-auto min-h-[40px] px-2 text-sm text-muted-foreground hover:text-foreground">{W.skip}</button>}
+              {!last && <button type="button" onClick={close} className="ml-auto min-h-[40px] min-w-[40px] shrink-0 px-2 text-sm text-muted-foreground hover:text-foreground">{W.skip}</button>}
             </div>
           ) : (
           <div className="mt-3 flex flex-wrap gap-2">
