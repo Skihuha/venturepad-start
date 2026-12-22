@@ -1,5 +1,4 @@
 -- Infrastructure monitoring (docs/INFRASTRUCTURE.md).
--- Apply after 20261231520000 (database hardening): `db push` refuses an older number later.
 --   infra_snapshot()  what the database can see about itself right now: size, connections,
 --                     file storage, background queue, scheduled calls that failed, AI speed.
 --   infra_samples     one snapshot an hour, 180 days, so growth can be read as a trend.
