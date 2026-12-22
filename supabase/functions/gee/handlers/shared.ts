@@ -1,6 +1,7 @@
 // ── gee handlers: shared (split from handlers.ts; every query scoped to ctx.uid, Vault
 //    reads to ctx.vaultUid: the founder's own, or the team owner's for a team member) ──
 // deno-lint-ignore-file no-unused-vars
+import { ownVaultPath } from "../../_shared/vault-path.ts";
 import { ApiError, audit, clientVersion, track, versionInfo, type Ctx, dbFail, idempotent, notFound, paged, paging, Reply, type Row, usage, uuidParam } from "../http.ts";
 import { appKeyOf } from "../../_shared/gee/app-key.ts";
 import * as S from "../schemas.ts";
@@ -166,7 +167,7 @@ export async function loadPages(ctx: Ctx, docs: VaultDoc[]): Promise<KbPage[]> {
 export async function indexVaultDocs(ctx: Ctx, docs: VaultDoc[], pages: KbPage[], reads: Map<string, Row>, max = 2): Promise<number> {
   const withText = new Set(pages.filter((p) => p.text.trim().length >= 20).map((p) => p.file_id));
   const todo = docs.filter((d) => !withText.has(d.id) && TEXT_KINDS.has(String(d.kind ?? "")) && UPLOAD_TYPES[extOf(d.filename)]
-    && d.storage_path && Number(d.file_size ?? 0) <= UPLOAD_MAX_BYTES && d.render_status !== "processing" && !reads.has(d.id)).slice(0, max);
+    && ownVaultPath(ctx.vaultUid, d.storage_path) && Number(d.file_size ?? 0) <= UPLOAD_MAX_BYTES && d.render_status !== "processing" && !reads.has(d.id)).slice(0, max);
   let added = 0;
   for (const d of todo) {
     const version = Number(d.version ?? 1);

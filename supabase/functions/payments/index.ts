@@ -8,6 +8,7 @@
 // Fulfilment (pass for a package; held money + advisor split for a job) happens in
 // the database function billing_fulfil, which is idempotent.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { advisorPriceUsd, kenyanPhone, KES_PER_USD, TIER, reversalFrom, validSignature } from "../_shared/payments-core.ts";
 import { receiptEmail } from "../_shared/email.ts";
 import { sendLogged } from "../_shared/mailer.ts";
@@ -27,7 +28,7 @@ class HttpError extends Error { constructor(public status: number, message: stri
 
 const PAYSTACK = "https://api.paystack.co";
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -92,6 +93,7 @@ const reference = () => `vp_${Date.now().toString(36)}_${crypto.randomUUID().rep
 
 async function paystack(secret: string, path: string, init: RequestInit = {}) {
   const res = await fetch(`${PAYSTACK}${path}`, {
+    signal: AbortSignal.timeout(20_000),
     ...init,
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
   });

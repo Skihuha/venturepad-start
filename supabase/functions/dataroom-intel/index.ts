@@ -31,6 +31,10 @@ import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
+import { serveWithCors } from "../_shared/cors.ts";
+import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
+import { ownVaultPath } from "../_shared/vault-path.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
 setAiAgent("dataroom-intel");
 const CORS = {
@@ -121,7 +125,7 @@ async function rateLimit(admin: SupabaseClient, uid: string, kind: string) {
   }
 }
 async function ai<T>(system: string, user: string, maxTokens = 1800): Promise<T> {
-  const res = await aiChain(CHAIN(), [{ role: "system", content: system }, { role: "user", content: user }],
+  const res = await aiChain(CHAIN(), [{ role: "system", content: `${system}\n${UNTRUSTED_GUARD}` }, { role: "user", content: fence("documents", user) }],
     { json: true, maxTokens, temperature: 0.2, timeoutMs: 45_000 });
   const parsed = extractJson<T>(res.text);
   if (!parsed) throw new HttpError(502, "The AI reply couldn't be read. Try again.");
@@ -533,7 +537,7 @@ async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 45_000);
   let res: Response;
-  try { res = await fetch(g.url, { signal: ctrl.signal, redirect: "follow" }); }
+  try { res = await safeFetch(g.url, { signal: ctrl.signal }); }
   catch { throw new HttpError(504, "Google took too long to send the file. Try again."); }
   finally { clearTimeout(t); }
   const type = (res.headers.get("content-type") ?? "").toLowerCase();
@@ -542,8 +546,15 @@ async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
   }
   const size = Number(res.headers.get("content-length") ?? 0);
   if (size > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
-  const blob = await res.blob();
-  if (blob.size > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
+  // Google often leaves the size out: count while reading and stop at the limit.
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  for await (const chunk of res.body ?? []) {
+    got += chunk.byteLength;
+    if (got > 50 * 1024 * 1024) throw new HttpError(413, "That file is over 50 MB.");
+    parts.push(chunk);
+  }
+  const blob = new Blob(parts as BlobPart[], { type });
   const isPdf = g.ext === "pdf";
   if (isPdf && !type.includes("pdf")) throw new HttpError(415, "That Drive file isn't a PDF. Upload it directly instead.");
   const disposition = res.headers.get("content-disposition") ?? "";
@@ -591,6 +602,7 @@ async function renderableDoc(admin: SupabaseClient, uid: string, fileId: unknown
   const { data } = await admin.from("vault_files").select(`${DOC_COLS},storage_path`).eq("id", fileId).eq("user_id", uid).maybeSingle();
   if (!data) throw new HttpError(404, "Document not found.");
   const d = data as unknown as RenderDoc;
+  if (!ownVaultPath(uid, d.storage_path)) throw new HttpError(404, "Document not found.");
   if (!["pdf", "slides", "doc"].includes(d.kind)) throw new HttpError(415, "Only PDF, PowerPoint and Word files are prepared this way.");
   return d;
 }
@@ -632,6 +644,7 @@ async function handOff(fileId: string) {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
       body: JSON.stringify({ action: "resume_render", file_id: fileId, handoff: true }),
+      signal: AbortSignal.timeout(20_000),
     });
   } catch (e) { console.error("[dataroom-intel] hand-off:", (e as Error).message); }
 }
@@ -643,6 +656,7 @@ async function continueRender(admin: SupabaseClient, fileId: string, force: bool
   const { data } = await admin.from("vault_files").select(`${DOC_COLS},storage_path,render_job`).eq("id", fileId).maybeSingle();
   if (!data?.render_job) return;
   const d = data as unknown as RenderDoc;
+  if (!ownVaultPath(d.user_id, d.storage_path)) return;
   const job = { ...(data.render_job as RenderJob) };
   const uid = d.user_id;
   const save = (extra: Record<string, unknown> = {}) =>
@@ -795,7 +809,8 @@ async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i + 1, 1) - 1);
     const q = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
-    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { headers: { Authorization: `Bearer ${key}` } });
+    const res = await fetch(`https://api.paystack.co/transaction/totals?${q}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) })
+      .catch(() => { throw new HttpError(504, "Paystack didn't answer. Try again in a minute."); });
     if (res.status === 401) throw new HttpError(401, "Paystack didn't accept that key. Copy the live secret key from Settings → API Keys.");
     if (!res.ok) throw new HttpError(502, "Paystack didn't answer. Try again in a minute.");
     const j = await res.json();
@@ -815,7 +830,7 @@ async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
   return json({ verification: row });
 }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

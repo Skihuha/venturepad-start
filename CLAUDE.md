@@ -15,13 +15,13 @@ Founder Vault / Data Room, advisors, and Gee (the giraffe from the logo: AI co-f
 | Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` with `npm ci` from the root `package-lock.json` (made on Linux; regenerate it on Linux). Lovable's own Publish → Update still works for the `lovable.app` address |
 | Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`), after the database tests and a fresh backup (`db-backup.yml`, also nightly) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
-| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. Closed since Dec 2026: every path but `/` and `/health` answers 410 and the docs are off unless `LEGACY_API_ENABLED=1` (`backend/app/main.py`). Don't add calls to it |
+| Legacy Python API (FastAPI) | `backend/` | Not deployed: its Render service is gone and the address may belong to anyone, so nothing in the app may call it or allow it in the CSP |
 
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
 old REST paths. The route table in `frontend/src/lib/cloud-routes.ts` serves them from Supabase
 (tables + Edge Functions); the handlers live by feature in `lib/routes/` (content, crm,
-advisors, admin, vault, simulation, shared). Anything not in the table falls through to the
-Python API. Errors reach pages as one shape `{ detail, error, status_code, code? }`
+advisors, admin, vault, simulation, shared). Anything not in the table is refused in the
+browser (410), so the user's token never goes to another host (`test/api-client-closed.test.ts`). Errors reach pages as one shape `{ detail, error, status_code, code? }`
 (`toApiError`); Edge Functions answer `{ error, code }` (`_shared/respond.ts` fills `code` from the
 status when a handler gives only `error`).
 
@@ -96,6 +96,9 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
   counters, payment status and reports are written by Edge Functions or SQL, never by the
   browser; guard triggers (`guard_server_columns`) revert browser writes to them. Add a
   test in `supabase/tests/` when you add such a column.
+- **Paths to stored files** are checked against the row's owner before the service role signs or reads
+  them: `ownVaultPath` (`_shared/vault-path.ts`) and the `vault_path_guard` trigger. Text from founders,
+  investors or web pages goes into prompts through `fence` with `UNTRUSTED_GUARD` (`_shared/untrusted.ts`).
 - **Admin writes** go through RPCs or Edge Functions that check `has_role` /
   `isAdminSession` (`_shared/admin-check.ts`, which applies the two-step rule). Admin
   changes are logged automatically (`admin_audit_log`).
@@ -153,6 +156,7 @@ Agent evals (golden sets with a stand-in model; nightly with the real model in `
 `cd supabase/functions && deno test --allow-all --no-check --node-modules-dir=none ../tests/agent-evals/`.
 
 Gee extension: `cd extension && npm ci && npx tsc --noEmit -p tsconfig.json && npx vitest run && npm run package` (CI job `extension`).
+Access rules between accounts: `supabase/tests/gee-stack/access_test.ts` (same local stack).
 Its API and browser suites need the local stack: `supabase/tests/gee-stack/up.sh`, then
 `deno test --allow-all --no-check --node-modules-dir=none supabase/tests/gee-stack/e2e_test.ts` and
 `cd extension && node --test --test-concurrency=1 tests/browser/run.mjs` (see `docs/G_TEST_REPORT.md`).

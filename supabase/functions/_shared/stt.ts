@@ -15,7 +15,9 @@ export async function speechToText(file: File, opts: { maxBytes: number; tooLong
   out.append("model", Deno.env.get("SIM_STT_MODEL") || "whisper-large-v3-turbo");
   out.append("response_format", "json");
   if (opts.language) out.append("language", opts.language);
-  const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: out });
+  const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: out, signal: AbortSignal.timeout(45_000) })
+    .catch((e) => { console.error("[stt]", (e as Error).message); return null; });
+  if (!res) return { ok: false, status: 504, error: "Couldn't transcribe that — try again or type your answer" };
   if (!res.ok) {
     console.error("[stt]", res.status, (await res.text()).slice(0, 200));
     return { ok: false, status: res.status === 429 ? 429 : 502, error: "Couldn't transcribe that — try again or type your answer" };

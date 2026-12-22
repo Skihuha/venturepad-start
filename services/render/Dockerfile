@@ -15,6 +15,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py deck_compare.py ./
 
+# Converters read strangers' files: never as root.
+RUN useradd --system --create-home --uid 10001 render
+USER render
+
 ENV PORT=10000
 # One worker: LibreOffice conversions are serialised anyway, and memory stays predictable.
 CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT} --workers 1"]

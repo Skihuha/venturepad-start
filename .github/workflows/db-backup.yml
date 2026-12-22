@@ -22,6 +22,10 @@ concurrency:
   group: db-backup
   cancel-in-progress: false
 
+# The workflow token only reads the code.
+permissions:
+  contents: read
+
 jobs:
   backup:
     runs-on: ubuntu-latest

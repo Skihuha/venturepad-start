@@ -12,6 +12,10 @@ on:
   pull_request:
     branches: [main]
 
+# The workflow token only reads the code.
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -146,6 +150,34 @@ jobs:
 
   # Database rules (RLS, guards, grants): every migration applied to a fresh
   # Supabase Postgres, then supabase/tests/*_test.sql try to break the rules.
+  # The page-picture service: its own guards, and known holes in its packages.
+  render-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/render
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest==8.4.2 pip-audit==2.9.0
+      - run: python -m pytest -q
+      # ignored: ImageMath division, which this service never calls (no fixed version yet)
+      - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
+
+  # What ships to people must have no known serious hole; build tools are Dependabot's job.
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: extension
+
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -153,77 +185,3 @@ jobs:
       - uses: actions/checkout@v4
       - name: Migrations and database rule tests
         run: supabase/tests/run.sh
-
-  # ── CD: deploy the backend, gated on CI passing ─────────────────────────────
-  # Render's own autoDeploy is OFF (see repo notes) — it used to react to the
-  # git push directly, completely independent of this workflow. That meant a
-  # commit could fail CI here and still auto-deploy to production, because
-  # the two systems never talked to each other. This job is what actually
-  # deploys now, and it only runs after `backend` succeeds, so a broken
-  # commit can no longer reach production through this path.
-  deploy-backend:
-    needs: backend
-    # `secrets` can't be used in a job-level `if:` (GitHub rejects the whole
-    # workflow file, which is why CI showed "failed" with no jobs). The secret
-    # check now happens in the first step instead.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    env:
-      RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
-      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-    steps:
-      - name: Check Render secrets
-        id: check
-        run: |
-          if [ -z "$RENDER_SERVICE_ID" ] || [ -z "$RENDER_API_KEY" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::RENDER_SERVICE_ID / RENDER_API_KEY not set — skipping backend deploy."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Trigger Render deploy
-        id: trigger
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          RESPONSE=$(curl -s -X POST "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
-            -H "Authorization: Bearer $RENDER_API_KEY" \
-            -H "Content-Type: application/json")
-          echo "$RESPONSE"
-          DEPLOY_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
-          echo "deploy_id=$DEPLOY_ID" >> "$GITHUB_OUTPUT"
-
-      - name: Wait for deploy to finish
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          DEPLOY_ID="${{ steps.trigger.outputs.deploy_id }}"
-          for i in $(seq 1 60); do
-            STATUS=$(curl -s "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID" \
-              -H "Authorization: Bearer $RENDER_API_KEY" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")
-            echo "deploy status: $STATUS"
-            if [ "$STATUS" = "live" ]; then
-              exit 0
-            fi
-            if [ "$STATUS" = "build_failed" ] || [ "$STATUS" = "update_failed" ] || [ "$STATUS" = "canceled" ] || [ "$STATUS" = "deactivated" ]; then
-              echo "::error::Render deploy failed with status $STATUS"
-              exit 1
-            fi
-            sleep 10
-          done
-          echo "::error::Timed out waiting for Render deploy to go live"
-          exit 1
-
-      - name: Smoke test — confirm the deployed instance actually responds
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          for i in $(seq 1 10); do
-            CODE=$(curl -s -o /dev/null -w "%{http_code}" https://ventureprep-v.onrender.com/health)
-            if [ "$CODE" = "200" ]; then
-              echo "Health check passed"
-              exit 0
-            fi
-            echo "Health check returned $CODE, retrying..."
-            sleep 5
-          done
-          echo "::error::Deployed instance did not pass the post-deploy health check"
-          exit 1

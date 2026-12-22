@@ -19,7 +19,7 @@ export interface BackendConfig {
   googleClientId: string | null;
   /** Run Edge Functions next to the database (null = nearest to the user). */
   functionRegion: string | null;
-  /** Python API (Render). Used when VITE_API_BASE_URL isn't set. */
+  /** Old Python API. Empty: closed, nothing is sent anywhere (VITE_API_BASE_URL turns one on in local development). */
   pythonApiBase: string;
 }
 
@@ -32,7 +32,7 @@ export const BACKENDS: Record<BackendId, BackendConfig> = {
     googleAuth: "supabase",
     googleClientId: "1085915721280-9923kq48n1t6d47tpqmaljtpuc5bodkd.apps.googleusercontent.com",
     functionRegion: "eu-west-1",
-    pythonApiBase: "https://ventureprep-v.onrender.com/api/v1",
+    pythonApiBase: "",
   },
   "lovable-cloud": {
     id: "lovable-cloud",
@@ -61,21 +61,5 @@ export function functionRegionHeaders(): Record<string, string> {
   return backend.functionRegion ? { "x-region": backend.functionRegion } : {};
 }
 
-/** Base URL of the Python API (Render). VITE_API_BASE_URL overrides it. */
-export const pythonApiBase: string = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || backend.pythonApiBase).replace(/\/$/, "");
-
-/**
- * Wake the Python API (Render free plan sleeps after ~15 idle minutes and takes
- * 30–60 s to start). Fired in the background when a signed-in user is present,
- * at most every 10 minutes, so the server is up by the time they start an agent.
- * A no-cors GET to /health: no credentials, no response needed.
- */
-let lastWake = 0;
-export function wakePythonApi(): void {
-  const now = Date.now();
-  if (now - lastWake < 10 * 60_000 || typeof fetch === "undefined") return;
-  lastWake = now;
-  const origin = pythonApiBase.replace(/\/api\/v\d+$/, "");
-  if (!/^https?:\/\//.test(origin)) return; // relative /api (dev proxy): nothing to wake
-  fetch(`${origin}/health`, { mode: "no-cors", cache: "no-store" }).catch(() => { /* best effort */ });
-}
+/** Base URL of the old Python API, or "" (closed). Never point this at a host we don't own: calls carry the user's token. */
+export const pythonApiBase: string = ((import.meta.env.DEV && (import.meta.env.VITE_API_BASE_URL as string | undefined)) || backend.pythonApiBase).replace(/\/$/, "");

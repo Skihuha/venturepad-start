@@ -86,7 +86,7 @@ export async function humanCheck(token: unknown, ip: string): Promise<boolean> {
     const form = new FormData();
     form.set("secret", secret); form.set("response", token);
     if (ip !== "unknown") form.set("remoteip", ip);
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form, signal: AbortSignal.timeout(8_000) });
     const j = await res.json().catch(() => ({}));
     return j?.success === true;
   } catch (e) {

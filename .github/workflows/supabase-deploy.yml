@@ -20,6 +20,10 @@ concurrency:
   group: supabase-deploy
   cancel-in-progress: false
 
+# The workflow token only reads the code.
+permissions:
+  contents: read
+
 jobs:
   # Nothing reaches the live project unless the Edge Functions' tests and type
   # checks pass first (the same checks as the CI workflow's "functions" job).

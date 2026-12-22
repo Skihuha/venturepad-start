@@ -54,7 +54,7 @@ if [ "${FRESH:-}" = "1" ]; then
   ( cd "$STACK/bin" && GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:${LOCAL_PW}@127.0.0.1:$PGPORT/postgres" \
       GOTRUE_DB_MIGRATIONS_PATH="$STACK/bin/migrations" API_EXTERNAL_URL="http://127.0.0.1:$GW_PORT/auth/v1" GOTRUE_SITE_URL="http://127.0.0.1:4173" \
       GOTRUE_JWT_SECRET="$JWT_SECRET" ./auth migrate > "$STACK/log/auth-migrate.log" 2>&1 )
-  $PSQL -c "GRANT USAGE ON SCHEMA auth TO postgres, service_role; GRANT SELECT, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA auth TO postgres, service_role; GRANT INSERT, UPDATE, DELETE ON auth.users TO postgres;"
+  $PSQL -c "GRANT USAGE ON SCHEMA auth TO postgres, service_role; GRANT SELECT, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA auth TO postgres, service_role; GRANT INSERT, UPDATE, DELETE ON auth.users TO postgres; GRANT DELETE ON auth.sessions TO postgres;"
   $PSQL -f "$REPO/supabase/tests/prelude.sql" >/dev/null 2>&1 || true
   for f in "$REPO"/supabase/migrations/*.sql; do
     if ! $PSQL -f "$f" > "$STACK/log/migrate.log" 2>&1; then echo "migration failed: $(basename "$f")"; grep -m3 ERROR "$STACK/log/migrate.log"; exit 1; fi

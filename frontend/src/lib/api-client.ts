@@ -10,6 +10,11 @@ import type { ApiError } from "@/types/api";
 import { pythonApiBase } from "@/lib/backend-config";
 const API_BASE_URL = pythonApiBase;
 
+/** The old Python API is closed: a path no route serves stops here, so the user's token never leaves for another host. */
+function requireBase(baseUrl: string): void {
+  if (!baseUrl) throw { detail: "This feature isn't available any more.", status_code: 410 } satisfies ApiError;
+}
+
 // Default timeout for every API call (milliseconds).
 // AI responses from the backend can take 15-25s on cold starts.
 // 30s is a safe default; AI-heavy calls (simulation) override to 60-90s.
@@ -104,6 +109,7 @@ class ApiClient {
       }
     }
 
+    requireBase(this.baseUrl);
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
 
     if (options?.params) {
@@ -174,6 +180,7 @@ class ApiClient {
 
   /** Plain text / markdown (e.g. partner memo download). */
   async getText(path: string): Promise<string> {
+    requireBase(this.baseUrl);
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
     const headers: Record<string, string> = {};
     const token = this.getToken?.();
@@ -220,6 +227,7 @@ class ApiClient {
     onEvent: (eventType: string, data: any) => void,
     signal?: AbortSignal,
   ): Promise<void> {
+    requireBase(this.baseUrl);
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
     const headers: Record<string, string> = {};
     const token = this.getToken?.();
@@ -271,6 +279,7 @@ class ApiClient {
     onChunk: (data: any) => void,
     signal?: AbortSignal,
   ): Promise<void> {
+    requireBase(this.baseUrl);
     const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const token = this.getToken?.();
@@ -316,6 +325,7 @@ class ApiClient {
   async upload<T>(path: string, formData: FormData, timeoutMs = 30_000): Promise<T> {
     const cloud = matchCloudRoute("POST", path, undefined, formData);
     if (cloud) return (await cloud()) as T;
+    requireBase(this.baseUrl);
     const headers: Record<string, string> = {};
     const token = this.getToken?.();
     if (token) {

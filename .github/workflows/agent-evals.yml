@@ -11,6 +11,10 @@ on:
     - cron: "37 1 * * *"   # 04:37 Nairobi
   workflow_dispatch:
 
+# The workflow token only reads the code.
+permissions:
+  contents: read
+
 jobs:
   eval:
     runs-on: ubuntu-latest

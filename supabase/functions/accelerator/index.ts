@@ -9,6 +9,7 @@
 // What a founder shares with their cohort is their own choice: founder_profiles.vault_data.sharing
 // {share_dna, share_vault}. Without it, peers see only the name, startup, sector and stage.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { cohortInviteEmail } from "../_shared/digest-core.ts";
 import { sendLogged } from "../_shared/mailer.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
@@ -199,7 +200,7 @@ async function create(admin: SupabaseClient, who: Who, b: Row) {
   return { ok: true, cohort_id: cohort.id, role: "admin" };
 }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

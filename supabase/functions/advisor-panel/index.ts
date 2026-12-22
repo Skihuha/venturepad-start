@@ -4,6 +4,7 @@
 // Runs with the service role because an advisor also sees new requests nobody has
 // claimed yet, which row-level security hides from them.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
+import { serveWithCors } from "../_shared/cors.ts";
 import { buildPanel, canChangeStatus, statusNotice, type PanelJob } from "../_shared/advisor-panel-core.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
 
@@ -138,7 +139,7 @@ async function dispute(admin: SupabaseClient, uid: string, jobId: string, reason
   return json({ ok: true, message: "Sent to the VenturePrep team. We'll contact both sides." });
 }
 
-Deno.serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

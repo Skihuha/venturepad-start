@@ -111,32 +111,21 @@ records on `updates.` alone, or email stops.
 
 ## Rotating `SUPABASE_JWT_SECRET`
 
-When: the secret is suspected compromised, or as routine hygiene.
+When: the secret may be known to someone else, or as routine hygiene.
 
-Every session issued before rotation becomes invalid the moment the new
-secret takes effect — every logged-in user gets signed out. There is no way
-to rotate without this; plan for a moment of "everyone logs back in," not a
-seamless swap.
+People's sessions are signed with the project's ES256 key, and the website and extension use a
+publishable key (`sb_publishable_…`). The older shared secret still matters: whoever has it can make
+tokens the project accepts, including admin ones, until it is revoked. Revoking it also ends the old
+`anon` and `service_role` keys, so move everything off those first.
 
-1. In the Supabase dashboard: **Project Settings → API → JWT Settings →
-   Generate new secret** (or rotate via the Supabase CLI/Management API if
-   scripting this). Supabase re-signs new tokens with the new secret
-   immediately — this step alone does not touch VenturePrep's backend yet.
-2. Update `SUPABASE_JWT_SECRET` in Render's environment variables for the
-   `ventureprep-v` service (Render dashboard → Environment, or via the
-   Render API — see the CI/CD deploy job in `.github/workflows/ci.yml` for
-   the API-key pattern used elsewhere in this repo).
-3. Trigger a redeploy so the running process picks up the new env var
-   (Render does not hot-reload env vars into an already-running process).
-   Pushing any commit to `main` does this automatically via the gated
-   `deploy-backend` CI job; a manual redeploy from the Render dashboard also
-   works if there's nothing to push.
-4. Confirm: hit `/health` (see below) to confirm the new process is live,
-   then log in as a test account to confirm the new secret is being used to
-   verify tokens (an old-secret-signed token should now be rejected with
-   401, not silently accepted).
-5. Post in wherever the team/founder tracks this that a forced logout just
-   happened, so it isn't mistaken for a bug report.
+1. In **Project Settings → API Keys**, check that a publishable and a secret key exist.
+2. Find what still uses an old `service_role` key: Supabase function secrets, GitHub Actions secrets,
+   Vercel, Render, anyone's laptop. Replace each with the new secret key and check it works
+   (`/health`, one Edge Function that reads the database, one scheduled job).
+3. In **Project Settings → JWT Keys**, check the current signing key is ES256, then revoke the legacy
+   secret. Do it at a quiet hour: a token it signed stops working at once.
+4. Sign in with a test account, open Home and a data room link, and check Admin › Health.
+5. If something breaks, find what still sends the old key; don't bring the old secret back.
 
 ---
 
@@ -192,6 +181,39 @@ Each migration that changes data carries a `-- Rollback:` note at the top.
   taken just before the deploy (above).
 
 ---
+
+## Handling a security incident
+
+An incident is any sign that someone reached data, money or an account they shouldn't have: a
+leaked key, a founder seeing another founder's file, an admin sign-in nobody recognises, payments
+that don't match Paystack.
+
+1. **Name one person in charge** and start a dated note (what was seen, by whom, when, in Nairobi
+   time). Don't put keys or personal data in it.
+2. **Contain.**
+   - One account: Admin › Users › Suspend. It blocks sign-in and ends open sessions; a token already
+     issued can work for up to an hour.
+   - One data room link: turn it off in Founder Vault. Colleagues' links stop with it.
+   - A leaked key: make a new one at the provider, put it in the Supabase function secrets (or
+     Vercel/Render), redeploy, then revoke the old one. Order for the main ones: Supabase
+     service-role key, JWT secret, database password, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`,
+     `RESEND_API_KEY`, `GROQ_API_KEY`, `DATAROOM_VIEWER_SECRET`, `RENDER_SERVICE_SECRET`,
+     `BACKUP_PASSPHRASE`. Removing a key from git isn't enough: treat it as known.
+   - The AI bill: lower `AI_DAILY_CALLS`.
+   - The whole site: pause the Supabase project. This stops everything, so it's the last resort.
+3. **Keep the evidence** before cleaning up. Export Supabase logs (API, Auth, Edge Functions; they
+   are kept for days, not months), `admin_audit_log`, `error_logs`, `dataroom_events`,
+   `dataroom_access_attempts`, `billing_payments`, `ai_calls`, and the Vercel, Render and GitHub logs.
+4. **Work out who was affected**: which people, which kinds of data, over which dates.
+5. **Tell people.** Kenya's Data Protection Act gives 72 hours from becoming aware to notify the
+   Office of the Data Protection Commissioner where there is a real risk of harm, and the people
+   affected must be told too. Other countries' rules can apply to founders there. Get legal advice early.
+6. **Fix and check**: a test that fails without the fix, then deploy. If data was changed, see
+   "Backups and restoring the database".
+7. **Within a week**, write what happened, why, and what changed in `docs/INCIDENTS.md` (no personal
+   data or keys).
+
+Practise once every six months: pick a key, rotate it, and time how long it takes.
 
 ## Health check and alerts
 

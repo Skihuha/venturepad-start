@@ -21,9 +21,12 @@ short-lived signed download URL and writes page images to signed upload URLs.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import io
 import os
+import resource
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -48,13 +51,14 @@ LG_WIDTH, SM_WIDTH = 2400, 640
 OFFICE_EXT = {"ppt", "pptx", "odp", "key", "doc", "docx", "odt", "rtf"}
 WORK = Path(tempfile.gettempdir()) / "vp-render"
 WORK.mkdir(exist_ok=True)
+Image.MAX_IMAGE_PIXELS = 60_000_000  # a page is ~10 MP at most; Pillow refuses twice this
 
-app = FastAPI(title="VenturePrep render service", docs_url=None, redoc_url=None)
+app = FastAPI(title="VenturePrep render service", docs_url=None, redoc_url=None, openapi_url=None)
 _convert_lock = asyncio.Lock()  # LibreOffice can't run two conversions in one profile
 
 
 def _auth(secret: str | None) -> None:
-    if not SECRET or secret != SECRET:
+    if not SECRET or not hmac.compare_digest((secret or "").encode(), SECRET.encode()):
         raise HTTPException(401, "unauthorised")
 
 
@@ -65,8 +69,36 @@ def _check_url(url: str) -> str:
     return url
 
 
+# Documents come from strangers, so the converters get no secrets, no proxy to the internet
+# they'd use for linked pictures, and a ceiling on CPU, memory and file size. Each runs in
+# its own process group: a timeout ends its children too (soffice starts soffice.bin).
+TOOL_ENV = {
+    "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": str(WORK), "TMPDIR": str(WORK), "LANG": "C.UTF-8",
+    "OMP_THREAD_LIMIT": "2", "http_proxy": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9",
+}
+MAX_TOOL_MEMORY = 4 * 1024 ** 3  # address space, not memory used: LibreOffice reserves a lot
+MAX_TOOL_FILE = 512 * 1024 ** 2
+
+
+def _limits(cpu_s: int):
+    def set_limits() -> None:
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s + 5))
+        resource.setrlimit(resource.RLIMIT_AS, (MAX_TOOL_MEMORY, MAX_TOOL_MEMORY))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TOOL_FILE, MAX_TOOL_FILE))
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    return set_limits
+
+
 def _run(cmd: list[str], timeout: int) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, timeout=timeout, check=False)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=TOOL_ENV,
+                         start_new_session=True, preexec_fn=_limits(timeout))
+    try:
+        out, errs = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        raise HTTPException(422, "this file took too long to read") from None
+    return subprocess.CompletedProcess(cmd, p.returncode, out, errs)
 
 
 def _sweep() -> None:
