@@ -1,3 +1,5 @@
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { safeUrl } from "@/lib/safe-url";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { appUrl, dataroomTokenFrom } from "@/lib/auth-redirect";
@@ -318,7 +320,7 @@ function GateForm({ token, gates, onEnter, onFatal, previewEnter }: {
               </Button>
               {privacy}
             </div>
-            <p className="text-xs text-center text-muted-foreground/70">Shared securely with VenturePrep</p>
+            <p className="text-xs text-center text-muted-foreground">Shared securely with VenturePrep</p>
           </form>
         </div>
       </div>
@@ -617,25 +619,21 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
               </>
             )}
           </div>
-          <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground/60 space-y-1 px-4">
+          <div className="border-t border-border/40 mt-12 py-4 text-center text-xs text-muted-foreground space-y-1 px-4">
             <p>Shared securely with VenturePrep · All materials are confidential</p>
             <p>The founder can see which pages you view and for how long. <a href={appUrl("/dataroom-privacy")} target="_blank" rel="noreferrer" className="underline">Privacy notice</a></p>
           </div>
         </div>
         {qa}
       </div>
-      {aboutOpen && room.cover && (
-        <div className="fixed inset-0 z-40 bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setAboutOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="About this data room"
-            className="w-full sm:max-w-xl max-h-[90vh] overflow-y-auto bg-background rounded-t-2xl sm:rounded-2xl p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end -mb-2">
-              <Button size="icon" variant="ghost" className="h-10 w-10" onClick={() => setAboutOpen(false)} aria-label="Close"><X className="h-4 w-4" /></Button>
-            </div>
+      {room.cover && (
+        <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
+          <DialogContent className="max-w-xl p-5 space-y-4" aria-describedby={undefined}>
+            <DialogTitle className="sr-only">About this data room</DialogTitle>
             <CoverHero cover={room.cover} name={room.startup_name} title={room.title} logoUrl={room.branding?.logo_url ?? null} accent={accent} />
             <Button className="w-full h-11" onClick={() => setAboutOpen(false)} style={accent ? { background: accent, color: "#fff" } : undefined}>Back to the documents</Button>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
       {!room.preview && <TrackingNotice token={token} />}
       {inviteOpen && <InviteDialog who={who} onClose={() => setInviteOpen(false)} />}
@@ -658,7 +656,7 @@ function FileCard({ file, onOpen, status = null, isNew = false }: {
           <span className="ml-auto"><SeenMark status={status} isNew={isNew} /></span>
         </div>
         {file.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{file.description}</p>}
-        <p className="text-xs text-muted-foreground/60 mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           {fileMeta(file)}{file.updated_at ? ` · updated ${new Date(file.updated_at).toLocaleDateString()}` : ""}
         </p>
         {file.preparing && <p className="text-xs text-amber-600 mt-1 flex items-center gap-1"><Hourglass className="h-3 w-3" /> The founder is still preparing this one. Check back shortly.</p>}
@@ -843,7 +841,7 @@ function FileView({ who, file, room, tracker, jump, lite, mark, onPage }: {
             <Link2 className="h-10 w-10 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground max-w-sm">{file.description || "The founder shared a link to an outside page."}</p>
             <Button asChild onClick={() => dataroom.event(who, "link_open", file.id)}>
-              <a href={url} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink className="h-4 w-4 mr-2" /> Open {fileMeta(file)}</a>
+              <a href={safeUrl(url)} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink className="h-4 w-4 mr-2" /> Open {fileMeta(file)}</a>
             </Button>
           </div>
         ))}

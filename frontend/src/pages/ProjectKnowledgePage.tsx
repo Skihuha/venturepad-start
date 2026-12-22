@@ -1,3 +1,4 @@
+import { LoadError } from "@/components/layout/LoadError";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Database, FolderLock, Home, Loader2, MessageSquare, Save, Share2, Files, Fingerprint } from "@/components/icons";
@@ -59,17 +60,20 @@ export default function FounderVaultPage() {
 
   const go = useCallback((t: Tab, extra: Record<string, string> = {}) => setParams({ tab: t, ...extra }, { replace: false }), [setParams]);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
+    setLoading(true); setFailed(false);
     Promise.all([listDocs(), listRooms(), listShares()])
       .then(([d, r, s]) => { if (!cancelled) { setDocs(d); setRooms(r); setShares(s); } })
-      .catch((e) => toast({ variant: "destructive", title: "Couldn't load your vault", description: e instanceof Error ? e.message : undefined }))
+      .catch(() => { if (!cancelled) setFailed(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     listQuestions()
       .then((q) => { if (!cancelled) setOpenQuestions(q.filter((x) => (x.status === "open" || x.status === "ai_draft")).length); }).catch(() => {});
     apiClient.get<{ profile?: { startup_name?: string } }>("/vault/identity").then((r) => { if (!cancelled) setStartupName(r?.profile?.startup_name || ""); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [toast]);
+  }, [attempt]);
 
   // Pages drawn by the old renderer (it painted some gradients pink) are redrawn as soon as the
   // founder opens Founder Vault, whichever tab: one document at a time, still shared meanwhile.
@@ -119,7 +123,7 @@ export default function FounderVaultPage() {
 
       <div className="flex gap-1 border-b border-border/60 overflow-x-auto mobile-scroll-x">
         {tabs.map((t) => (
-          <button key={t.id} id={`vault-tab-${t.id}`} onClick={() => go(t.id)}
+          <button aria-pressed={activeTab === t.id} key={t.id} id={`vault-tab-${t.id}`} onClick={() => go(t.id)}
             className={cn("flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
             <t.icon className="h-4 w-4" /> {t.label}
@@ -130,6 +134,8 @@ export default function FounderVaultPage() {
 
       {loading && tab !== "identity" ? (
         <div className="flex items-center justify-center py-20 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin mr-2" /> Loading your vault…</div>
+      ) : failed && tab !== "identity" ? (
+        <LoadError what="your vault" onRetry={() => setAttempt((n) => n + 1)} />
       ) : (
         <>
           {tab === "home" && (
@@ -147,7 +153,7 @@ export default function FounderVaultPage() {
           {isMobile && activeTab === "activity" && !linkParam && (
             <div className="flex rounded-lg border border-border/60 p-0.5 text-xs font-medium">
               {([["activity", "Links"], ["questions", "Questions"]] as const).map(([id, label]) => (
-                <button key={id} onClick={() => go(id)}
+                <button aria-pressed={tab === id} key={id} onClick={() => go(id)}
                   className={cn("flex-1 rounded-md py-1.5 flex items-center justify-center gap-1", tab === id ? "bg-primary/10 text-primary" : "text-muted-foreground")}>
                   {label}{id === "questions" && openQuestions > 0 && <Badge className="h-4 px-1 text-xs">{openQuestions}</Badge>}
                 </button>
@@ -211,7 +217,7 @@ function IdentityPanel() {
 
   if (loading) return <div className="flex items-center justify-center py-20 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   const text = (k: keyof Dna, label: string) => (
-    <div><Label>{label}</Label><Textarea value={(dna[k] as string) ?? ""} onChange={(e) => setDna((d) => ({ ...d, [k]: e.target.value }))} rows={2} /></div>
+    <div><Label htmlFor="project-knowledge-field">{label}</Label><Textarea id="project-knowledge-field" value={(dna[k] as string) ?? ""} onChange={(e) => setDna((d) => ({ ...d, [k]: e.target.value }))} rows={2} /></div>
   );
   return (
     <Card>
@@ -224,10 +230,10 @@ function IdentityPanel() {
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">Fill this in once (or use "Read into my Startup Identity" on a document) and every coach, simulation and review uses it.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><Label>Startup Name</Label><Input value={profile.startup_name} onChange={(e) => setProfile((p) => ({ ...p, startup_name: e.target.value }))} /></div>
-          <div><Label>Stage</Label><Input value={profile.stage} onChange={(e) => setProfile((p) => ({ ...p, stage: e.target.value }))} placeholder="Pre-seed, Seed, Series A…" /></div>
-          <div><Label>Sector</Label><Input value={profile.sector} onChange={(e) => setProfile((p) => ({ ...p, sector: e.target.value }))} /></div>
-          <div><Label>Country</Label><Input value={profile.country} onChange={(e) => setProfile((p) => ({ ...p, country: e.target.value }))} /></div>
+          <div><Label htmlFor="project-knowledge-startup-name">Startup Name</Label><Input id="project-knowledge-startup-name" value={profile.startup_name} onChange={(e) => setProfile((p) => ({ ...p, startup_name: e.target.value }))} /></div>
+          <div><Label htmlFor="project-knowledge-stage">Stage</Label><Input id="project-knowledge-stage" value={profile.stage} onChange={(e) => setProfile((p) => ({ ...p, stage: e.target.value }))} placeholder="Pre-seed, Seed, Series A…" /></div>
+          <div><Label htmlFor="project-knowledge-sector">Sector</Label><Input id="project-knowledge-sector" value={profile.sector} onChange={(e) => setProfile((p) => ({ ...p, sector: e.target.value }))} /></div>
+          <div><Label htmlFor="project-knowledge-country">Country</Label><Input id="project-knowledge-country" value={profile.country} onChange={(e) => setProfile((p) => ({ ...p, country: e.target.value }))} /></div>
         </div>
         {text("problem", "Problem")}
         {text("solution", "Solution")}
@@ -236,8 +242,8 @@ function IdentityPanel() {
           {text("business_model", "Business Model")}
           {text("traction", "Traction")}
           {text("team", "Team")}
-          <div><Label>Monthly Revenue (USD)</Label><Input type="number" value={dna.revenue_monthly ?? ""} onChange={(e) => setDna((d) => ({ ...d, revenue_monthly: e.target.value ? Number(e.target.value) : null }))} placeholder="0" /></div>
-          <div><Label>Fundraising Ask (USD)</Label><Input type="number" value={dna.fundraising_ask_usd ?? ""} onChange={(e) => setDna((d) => ({ ...d, fundraising_ask_usd: e.target.value ? Number(e.target.value) : null }))} placeholder="0" /></div>
+          <div><Label htmlFor="project-knowledge-monthly-revenue">Monthly Revenue (USD)</Label><Input id="project-knowledge-monthly-revenue" type="number" value={dna.revenue_monthly ?? ""} onChange={(e) => setDna((d) => ({ ...d, revenue_monthly: e.target.value ? Number(e.target.value) : null }))} placeholder="0" /></div>
+          <div><Label htmlFor="project-knowledge-fundraising-ask">Fundraising Ask (USD)</Label><Input id="project-knowledge-fundraising-ask" type="number" value={dna.fundraising_ask_usd ?? ""} onChange={(e) => setDna((d) => ({ ...d, fundraising_ask_usd: e.target.value ? Number(e.target.value) : null }))} placeholder="0" /></div>
         </div>
         {text("use_of_funds", "Use of Funds")}
         <div className="flex justify-end">

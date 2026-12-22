@@ -8,6 +8,7 @@
 //      - anything else / timeout    -> failure; 2 in a row -> status needs_review (hidden)
 //   4. returns a summary, including rolling items not re-confirmed in 90 days
 import { serviceKey as getServiceKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { nairobiDay } from "../_shared/tz.ts";
@@ -67,7 +68,7 @@ function pageShowsDate(text: string, isoDate: string): boolean {
   return patterns.some((p) => new RegExp(p).test(t));
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
 

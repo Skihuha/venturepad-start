@@ -156,7 +156,7 @@ export default function DeckDoctorPage() {
               <p className="text-sm font-bold">What stage are you raising at?</p>
               <div className="grid grid-cols-3 gap-2">
                 {STAGES.map((s) => (
-                  <button key={s.id} type="button" onClick={() => setStage(s.id)} data-testid={`deck-stage-${s.id}`}
+                  <button aria-pressed={stage === s.id} key={s.id} type="button" onClick={() => setStage(s.id)} data-testid={`deck-stage-${s.id}`}
                     className={cn("rounded-lg border p-3 text-left transition", stage === s.id ? "border-primary bg-primary/5" : "hover:bg-secondary/50")}>
                     <div className="font-bold text-sm">{s.label}</div><div className="text-xs text-muted-foreground">{s.hint}</div>
                   </button>
@@ -353,17 +353,18 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
 }
 
 // Gee walks through the review by priority; each item links to its slide card below.
+const Item = ({ f }: { f: DeckFinding }) => (
+  <li className="text-sm">
+    {f.slide ? <a href={`#slide-${f.slide}`} className="font-bold underline-offset-2 hover:underline">{f.title}</a> : <span className="font-bold">{f.title}</span>}
+    <span className="text-muted-foreground"> · {f.detail}</span>
+  </li>
+);
+
 function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: NonNullable<DeckResult["map"]>["rows"] }) {
   const groups = groupDeckFindings(cards, rows);
   const first = firstFinding(groups);
   const order = ["critical", "important", "minor", "strengths"] as const;
   const tone = { critical: "border-red-500/40", important: "border-amber-500/40", minor: "border-border", strengths: "border-emerald-500/40" };
-  const Item = ({ f }: { f: DeckFinding }) => (
-    <li className="text-sm">
-      {f.slide ? <a href={`#slide-${f.slide}`} className="font-bold underline-offset-2 hover:underline">{f.title}</a> : <span className="font-bold">{f.title}</span>}
-      <span className="text-muted-foreground"> · {f.detail}</span>
-    </li>
-  );
   return (
     <section className="space-y-3" aria-label="Findings by priority" data-testid="deck-findings">
       <div className="relative">

@@ -7,9 +7,8 @@
 import { useState } from "react";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { Link } from "react-router-dom";
-import {
-  AlertTriangle, ArrowRight, CheckCircle2, Circle, Download, EmojiIcon, emojiIcon, Dna, History, AlertCircle, RefreshCw, Save, ThumbsUp, Flame, HelpCircle, Coins, ChevronDown,
-} from "@/components/icons";
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Download, Dna, History, AlertCircle, RefreshCw, Save, ThumbsUp, Flame, HelpCircle, Coins, ChevronDown } from "@/components/icons";
+import { EmojiIcon, emojiIcon } from "@/components/icons/emoji-icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

@@ -1,4 +1,4 @@
--- Access rules (20261231530000): vault paths, advisor jobs, colleagues' links, web links,
+-- Access rules (20261231540000): vault paths, advisor jobs, colleagues' links, web links,
 -- error_logs and ending sessions.
 \set ON_ERROR_STOP 1
 BEGIN;

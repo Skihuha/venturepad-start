@@ -164,7 +164,7 @@ export function PulseMap({ countries, active, onFocus }: { countries: VisualCoun
             const rad = d ? Math.max(4, Math.sqrt(d.rounds / max) * (cell * 0.62)) : 0;
             const on = iso === active || iso === hover;
             return (
-              <g key={iso} role={d ? "button" : undefined} tabIndex={d ? 0 : -1} aria-label={d ? `${d.name}: ${d.rounds} rounds, ${d.recent} in 30 days` : undefined}
+              <g key={iso} role={d ? "button" : undefined} tabIndex={d ? 0 : -1} aria-label={d ? `${iso} ${d.name}: ${d.rounds} ${d.rounds === 1 ? "round" : "rounds"}, ${d.recent} in 30 days` : undefined}
                 className={d ? "cursor-pointer focus:outline-none" : undefined}
                 onClick={() => d && onFocus(iso)} onKeyDown={(e) => { if (d && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onFocus(iso); } }}
                 onMouseEnter={() => setHover(iso)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(iso)} onBlur={() => setHover(null)}>
@@ -185,7 +185,7 @@ export function PulseMap({ countries, active, onFocus }: { countries: VisualCoun
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ background: "var(--pv-1)" }} />Bigger: more rounds (12 months)</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full border-2" style={{ borderColor: "var(--pv-2)" }} />Ring: a round in the last 30 days</span>
         </span>
-        {show && <span className="text-foreground text-sm"><b>{show.name}</b>: {show.rounds} rounds · {usd(show.usd)} disclosed · {show.recent} in 30 days</span>}
+        {show && <span className="text-foreground text-sm"><b>{show.name}</b>: {show.rounds} {show.rounds === 1 ? "round" : "rounds"} · {usd(show.usd)} disclosed · {show.recent} in 30 days</span>}
       </div>
     </div>
   );
@@ -270,14 +270,14 @@ export function LeadBubbles({ rows }: { rows: LeadRow[] }) {
             const t = TYPE_GROUP[r.type] ?? TYPE_GROUP.other;
             const fit = Math.floor((rad * 2 - 6) / 6.6);
             return (
-              <Link key={r.slug} to={`/market-intelligence/investor/${encodeURIComponent(r.slug)}`} aria-label={`${r.name}: led ${r.rounds} rounds`}>
+              <Link key={r.slug} to={`/market-intelligence/investor/${encodeURIComponent(r.slug)}`} aria-label={`${r.name}: led ${r.rounds} ${r.rounds === 1 ? "round" : "rounds"}${r.usd ? `, ${usd(r.usd)}` : ""}`}>
                 <g className="pv-pop" style={{ animationDelay: `${i * 50}ms` }}>
                   <circle cx={x} cy={y} r={rad} fill={t.colour} fillOpacity={0.85} stroke="var(--pv-surface)" strokeWidth={2} />
-                  {fit >= 4 && <>
+                  {fit >= 4 && <g aria-hidden="true">
                     <text x={x} y={y - 2} textAnchor="middle" fontSize={12} fontWeight={600} fill="#fff">{short(r.name, fit)}</text>
                     <text x={x} y={y + 13} textAnchor="middle" fontSize={12} fill="#fff" opacity={0.9}>{r.rounds} led</text>
-                  </>}
-                  <title>{`${r.name}: led ${r.rounds} rounds${r.usd ? `, ${usd(r.usd)}` : ""}`}</title>
+                  </g>}
+                  <title>{`${r.name}: led ${r.rounds} ${r.rounds === 1 ? "round" : "rounds"}${r.usd ? `, ${usd(r.usd)}` : ""}`}</title>
                 </g>
               </Link>
             );

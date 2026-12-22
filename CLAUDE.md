@@ -15,17 +15,18 @@ Founder Vault / Data Room, advisors, and Gee (the giraffe from the logo: AI co-f
 | Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` with `npm ci` from the root `package-lock.json` (made on Linux; regenerate it on Linux). Lovable's own Publish → Update still works for the `lovable.app` address |
 | Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`), after the database tests and a fresh backup (`db-backup.yml`, also nightly) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
-| Legacy Python API (FastAPI) | `backend/` | Not deployed: its Render service is gone and the address may belong to anyone, so nothing in the app may call it or allow it in the CSP |
+| Document render service (LibreOffice, Poppler, Tesseract) | `services/render/` on Render (Frankfurt, Docker, no root) | Render, on push to `main`; image built, tested and scanned in `ci.yml` |
+| Legacy Python API (FastAPI) | `backend/`, not deployed (its Render service was deleted Dec 2026) | Nothing. Don't add calls to it: without `VITE_API_BASE_URL` a path missing from the route table stops in the browser |
 
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
 old REST paths. The route table in `frontend/src/lib/cloud-routes.ts` serves them from Supabase
 (tables + Edge Functions); the handlers live by feature in `lib/routes/` (content, crm,
 advisors, admin, vault, simulation, shared). Anything not in the table is refused in the
-browser (410), so the user's token never goes to another host (`test/api-client-closed.test.ts`). Errors reach pages as one shape `{ detail, error, status_code, code? }`
+browser (503), so the user's token never goes to another host (`test/api-client-closed.test.ts`). Errors reach pages as one shape `{ detail, error, status_code, code? }`
 (`toApiError`); Edge Functions answer `{ error, code }` (`_shared/respond.ts` fills `code` from the
 status when a handler gives only `error`).
 
-**Auth.** Supabase email + password (`signInWithPassword` in `AuthPage.tsx`) or Google; there is no email-code sign-in. User tokens are ES256-signed. Functions that check
+**Auth.** Supabase email + password (`signInWithPassword` in `AuthPage.tsx`) or Google; there is no email-code sign-in. Forgotten passwords: "Forgot your password?" on `/login` (`components/auth/ForgotPassword.tsx`) → emailed link → `/reset-password` (`ResetPasswordPage.tsx`; `rerouteRecovery` in `lib/auth-redirect.ts` catches the link wherever it lands). User tokens are ES256-signed. Functions that check
 the user themselves run with `verify_jwt = false` and call `supabase.auth.getUser()`.
 
 **AI.** Edge Functions call models through `supabase/functions/_shared/ai.ts`:
@@ -88,6 +89,14 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
 `auth/GoogleOneTap.tsx` (Google's "Sign in with google.com" prompt for signed-out visitors on public pages; needs the site in the Google client's Authorized JavaScript origins), `OfflineBanner.tsx`, `InstallPrompt.tsx` (PWA, `public/manifest.webmanifest`). Menus use plain names (no agent codes) grouped by job. The desktop bar is Home, Agents, then daily things (Funding, Founder Vault, Market, Events); features marked `onHome` in `lib/feature-registry.ts` (Investor tracker, Advisors) sit in Home's "Your workspace" card instead (phones still list them under More). `ScrollToTop.tsx` opens every new page at the top (Back keeps your place). New founders start with every feature switched on (`DEFAULT_ENABLED_KEYS`). `PublicLayout.tsx` wraps public pages.
 `AppLayout` is lazy-loaded so the homepage stays light.
 
+**Shared page plumbing** (`App.tsx`, audit 03). Every route goes through `Page`: a crash or a page file that didn't
+download shows a message, not a blank screen (`layout/ErrorBoundary.tsx`, `lib/chunk-error.ts` reloads once), and there is
+one `<main id="main">` (don't add another in a page). `RouteAnnouncer` sets the tab title from `lib/page-title.ts` (add new
+routes there) and tells screen readers; `SkipLink`. When data fails to load show `layout/LoadError.tsx`, never an empty list.
+Idle sign-out after 5 minutes warns a minute before (`hooks/use-idle-logout.ts`). `lib/device-data.ts` clears private
+things kept on the device (M-Pesa number, runway figures, drafts) on sign-out and when another account signs in: add new
+private storage keys there.
+
 ---
 
 ## Rules for changes
@@ -144,8 +153,18 @@ the role tour is Gee walking from menu to menu ("Show me around" / Tutorials: `w
   `content/g-copy.ts`; Gee speaks once at the start of a task, after a real result, or when "Ask Gee" is
   pressed — no timed pop-ups, no promises of a raise. Motion is SVG + CSS only and
   respects reduced motion.
+- **Accessible by default.** Dialogs use `ui/dialog`, `ui/sheet`, `ui/responsive-modal` or `ui/overlay-panel` (name, focus
+  in and back, Escape), never a bare `fixed inset-0` div. Every field has a label (`htmlFor`) or `aria-label`; icon buttons
+  have an `aria-label`; toggles `aria-pressed`. Coloured text uses `text-<hue>-400…600` or `text-accent`, which switch shade
+  per theme (`tailwind.config.ts`); text on `bg-primary` is `text-primary-foreground`. Don't define a component inside
+  another component: it is rebuilt on every render and loses focus. Links people typed go through `safeUrl` / `openUrl`
+  (`lib/safe-url.ts`).
+- **A `deals` query that embeds `companies`** must name the link, `companies!deals_company_id_fkey(...)`: there are two
+  (`company_rounds` is the other) and the API refuses a plain `companies(...)`.
 - **Icons** come from `@/components/icons` (Flaticon UIcons as inline SVG, credited in the
-  homepage footer). To add one, put its name in `scripts/icons/map.py` and rerun `gen.py`.
+  homepage footer). To add one, put its name in `scripts/icons/map.py` and rerun `gen.py`
+  (icons used by the homepage, sign-in, Home or the shell also go in `CORE` there, or every visitor downloads all of them;
+  `test/icons-core.test.ts`). `EmojiIcon` is imported from `@/components/icons/emoji-icon`.
   No sparkles, lightning bolts, brains, robots or magic wands: pick the icon for what the
   thing actually does.
 
@@ -183,8 +202,10 @@ must stay clean. All of these run in CI.
 - Text is 12px minimum (no `text-[10px]` etc.). Errors shown to people go through `lib/human-error.ts`.
 - Section anchors: grep `// ── ` (TypeScript) or `# ── ` (Python) to jump to named blocks.
 - Plans and incident notes: `docs/` (older PRDs and docs in `docs/archive/`).
+- Hosting map, pipeline, limits, costs and the production deployment plan: `docs/INFRASTRUCTURE.md`. Every Edge Function is served with `serve` (`_shared/trace.ts`) or `serveWithCors`: request id, JSON log line on failure or over 10 s; `infra_snapshot()` feeds the health check's `capacity` and `background_calls`.
 - Every table and column: `docs/DATA_DICTIONARY.md` (generated: `scripts/db/data-dictionary.py`); who owns data, how long it is kept: `docs/DATA_GOVERNANCE.md`.
 - Runbook: `docs/RUNBOOK.md` (backups and restore, health check, admin safety, limits, CSP).
 - The Content-Security-Policy in `vercel.json` (and `frontend/vercel.json`) is enforced: a new script, font or API host must be added there. Funnel events are sent only from a tab a person has touched and never from automated browsers (`whenHuman` in `lib/funnel.ts`).
 - Review of Dec 2026 and what was fixed: `docs/REVIEW_2026-12.md`.
-- Audit and its status: `docs/AUDIT_2026-12.md`.
+- Audit and its status: `docs/AUDIT_2026-12.md`; frontend, devices and accessibility: `docs/AUDIT_03_FRONTEND_2026-12.md`.
+- Fonts are self-hosted (`frontend/src/fonts/`), not Google Fonts.

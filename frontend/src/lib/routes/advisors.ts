@@ -6,8 +6,9 @@ import { type Ctx, fail, requireUserId, callFunction } from "./shared";
 
 export async function advisorDirectory() {
   let list: any[] = [];
-  try {
-    const { data } = await supabase.from("advisor_profiles").select("*").or("availability_status.is.null,availability_status.neq.hidden").order("avg_rating", { ascending: false });
+  {
+    const { data, error } = await supabase.from("advisor_profiles").select("*").or("availability_status.is.null,availability_status.neq.hidden").order("avg_rating", { ascending: false });
+    fail(error);
     if (data && data.length > 0) {
       list = data.map((a: any) => ({
         id: a.id,
@@ -35,7 +36,7 @@ export async function advisorDirectory() {
         vetting_philosophy: a.vetting_philosophy,
       }));
     }
-  } catch {}
+  }
 
   // Only real advisors. No sample or AI "advisors" (the pitch-deck AI is Deck Doctor).
   return { advisors: list };

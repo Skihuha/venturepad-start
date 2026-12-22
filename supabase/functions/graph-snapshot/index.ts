@@ -8,6 +8,7 @@
 // Each branch gets angular space in proportion to its size; small deterministic
 // offsets keep it organic. Output: one compact JSON document in graph_snapshots.
 import { serviceKey as getServiceKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 
@@ -149,7 +150,7 @@ function build(src: Src) {
   };
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const t0 = Date.now();

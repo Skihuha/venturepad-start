@@ -68,7 +68,7 @@ export function GoalCard() {
       <ol className="mt-3 -mx-1 px-1 pb-1 flex gap-3 overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-3 md:overflow-visible" aria-label="Your plan">
         {plan.map((k, i) => (
           <li key={k} className="snap-start shrink-0 w-[82%] sm:w-[300px] md:w-auto">
-            <Link to={STEPS[k].href} data-testid={`home-goal-step-${k}`} aria-label={`${i + 1}. ${STEPS[k].cta}`}
+            <Link to={STEPS[k].href} data-testid={`home-goal-step-${k}`}
               className="block rounded-[12px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary hover:opacity-95">
               <GSketchCard step={k} seed={11 + i * 37} done={!!path?.done?.[k]} funnel={k === "crm" ? path?.funnel ?? null : null} />
             </Link>

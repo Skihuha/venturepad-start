@@ -1,4 +1,5 @@
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { claimDevice } from "@/lib/device-data";
 import { PageSkeleton } from "@/components/layout/PageSkeleton";
 import { cloudMe } from "@/lib/cloud-me";
 import { lazy, Suspense, useRef } from "react";
@@ -13,7 +14,7 @@ import { PARKED, mvpHref } from "@/lib/mvp";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "./pages/NotFound";
+import NotFound, { isRoute } from "./pages/NotFound";
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/lib/api-client";
@@ -24,6 +25,9 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { GoogleOneTap } from "@/components/auth/GoogleOneTap";
 import { useAnalytics } from "@/hooks/use-analytics";
+import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
+import { RouteAnnouncer } from "@/components/layout/RouteAnnouncer";
+import { SkipLink } from "@/components/layout/SkipLink";
 import { investorHref, companyHref } from "@/lib/profile-links";
 
 // Lazy-loaded module pages
@@ -34,6 +38,7 @@ const AppLayout = lazy(() => import("@/components/layout/AppLayout").then((m) =>
 const SHELL_FALLBACK = <div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading…</div>;
 const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const FounderDnaPage = lazy(() => import("./pages/FounderDnaPage"));
@@ -143,9 +148,34 @@ function Agent0LayoutRoute() {
     </Suspense>
   );
   if (user) {
-    return <Suspense fallback={SHELL_FALLBACK}><AppLayout>{content}</AppLayout></Suspense>;
+    return <ErrorBoundary full><Suspense fallback={SHELL_FALLBACK}><AppLayout>{content}</AppLayout></Suspense></ErrorBoundary>;
   }
   return <PublicLayout>{content}</PublicLayout>;
+}
+
+/** A page outside the signed-in shell. `main={false}` when the page renders its own <main>. */
+function Page({ children, main = true }: { children: React.ReactNode; main?: boolean }) {
+  const { pathname } = useLocation();
+  const body = <ErrorBoundary full resetKey={pathname}><Suspense fallback={<PageSkeleton full />}>{children}</Suspense></ErrorBoundary>;
+  return main ? <main id="main" tabIndex={-1} className="outline-none">{body}</main> : body;
+}
+/** A page with the small public header. */
+function Public({ children }: { children: React.ReactNode }) {
+  return <PublicLayout><Page main={false}>{children}</Page></PublicLayout>;
+}
+/** Everything else lives in the signed-in shell. An address that doesn't exist gets the public
+    header for visitors, so nobody signed out sees a bell and an account button. */
+function SignedInOrNotFound() {
+  const { pathname } = useLocation();
+  const signedOut = useAuthStore((s) => !s.isLoading && !s.isAuthenticated);
+  if (signedOut && !isRoute(pathname)) return <PublicLayout><NotFound /></PublicLayout>;
+  return (
+    <ErrorBoundary full>
+      <Suspense fallback={SHELL_FALLBACK}>
+        <AppLayout><ErrorBoundary resetKey={pathname}><AppRoutes /></ErrorBoundary></AppLayout>
+      </Suspense>
+    </ErrorBoundary>
+  );
 }
 
 function RedirectToCompanyProfile() {
@@ -299,6 +329,7 @@ const App = () => {
       // so without this, the new user would see the previous user's dashboard
       // data (readiness score, Founder DNA report, etc.) until each query's
       // staleTime happened to expire. Clear the whole cache on user switch.
+      claimDevice(session.user.id);
       const previousUserId = useAuthStore.getState().user?.id;
       if (previousUserId && previousUserId !== session.user.id) {
         queryClient.clear();
@@ -319,30 +350,27 @@ const App = () => {
         country: session.user.user_metadata?.country || "",
       };
 
+      // The same person, already confirmed: Supabase says SIGNED_IN again whenever the
+      // tab is looked at again, and TOKEN_REFRESHED every hour. Going back to the
+      // "founder" guess here took investors', advisors' and admins' pages down for a
+      // moment and lost whatever they were typing. Keep who they are; take the new token.
+      const now = useAuthStore.getState();
+      if (now.roleConfirmed && now.user?.id === session.user.id) {
+        now.setUser(now.user, token, true);
+        // A role changed meanwhile (an approval, a promotion) still comes through, quietly.
+        cloudMe().then(async (r) => {
+          if (!r.ok) return;
+          const me = await r.json();
+          const cur = useAuthStore.getState();
+          if (cur.user?.id === session.user.id && me.role && me.role !== cur.user.role) cur.setUser({ ...cur.user, role: me.role }, cur.token, true);
+        }).catch(() => { /* asked again next time */ });
+        return;
+      }
+
       // Set immediately so the UI doesn't block waiting for the backend.
       // roleConfirmed stays false until /auth/me lands below — ProtectedRoute
       // won't bounce a role-gated route on this guess alone.
-      useAuthStore.getState().setUser(metaUser as any, token, false);
-
-      // ── Background prefetch heavy data so pages feel instant ──────────────
-      // Fire-and-forget: errors are silently ignored (they'll retry on page mount)
-      setTimeout(() => {
-        queryClient.prefetchQuery({
-          queryKey: ["investors"],
-          queryFn: () => apiClient.get<any>("/investors/all"),
-          staleTime: 5 * 60_000,
-        }).catch(() => {});
-        queryClient.prefetchQuery({
-          queryKey: ["advisorDirectory"],
-          queryFn: () => apiClient.get<any>("/advisor/directory"),
-          staleTime: 5 * 60_000,
-        }).catch(() => {});
-        queryClient.prefetchQuery({
-          queryKey: ["simulationPersonas", "all"],
-          queryFn: () => apiClient.get<any>("/simulation/personas"),
-          staleTime: 5 * 60_000,
-        }).catch(() => {});
-      }, 2000); // 2s delay so auth/dashboard requests go first
+      now.setUser(metaUser as any, token, false);
 
       // Then upgrade with authoritative DB role (auto-provisions user if new).
       // Hard 5-second timeout so a slow/down backend never hangs the UI.
@@ -419,182 +447,54 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <ScrollToTop />
+          <SkipLink />
+          <RouteAnnouncer />
           <GlobalTracking />
           <GoogleOneTap />
           <Routes>
-            {/* Public routes — no layout */}
-            <Route path="/" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <HomeOrDataroom />
-              </Suspense>
-            } />
-            <Route path="/tools" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <ToolPreviewPage />
-              </Suspense>
-            } />
-            <Route path="/tools/:slug" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <ToolPreviewPage />
-              </Suspense>
-            } />
-            <Route path="/unsubscribe" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <UnsubscribePage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/r/:token" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <SharedReviewPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/africa-funding" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <AfricaFundingPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/methodology" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <MethodologyPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/this-week" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <ThisWeekPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/events" element={
-              <PublicLayout>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading events...</div>}>
-                  <PublicEventsPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/products" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <ProductsPage />
-              </Suspense>
-            } />
-            <Route path="/login" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <AuthPage />
-              </Suspense>
-            } />
-            <Route path="/auth" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <AuthPage />
-              </Suspense>
-            } />
+            {/* Public pages with no layout of their own */}
+            <Route path="/" element={<Page><HomeOrDataroom /></Page>} />
+            <Route path="/tools" element={<Page main={false}><ToolPreviewPage /></Page>} />
+            <Route path="/tools/:slug" element={<Page main={false}><ToolPreviewPage /></Page>} />
+            <Route path="/products" element={<Page><ProductsPage /></Page>} />
+            <Route path="/solutions/:audience" element={<Page><SolutionsPage /></Page>} />
+            <Route path="/login" element={<Page><AuthPage /></Page>} />
+            <Route path="/auth" element={<Page><AuthPage /></Page>} />
+            <Route path="/reset-password" element={<Page main={false}><ResetPasswordPage /></Page>} />
             {/* OAuth callback — must be public, no layout, no ProtectedRoute */}
-            <Route path="/auth/callback" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Completing sign-in…</div>}>
-                <AuthCallbackPage />
-              </Suspense>
-            } />
+            <Route path="/auth/callback" element={<Page><AuthCallbackPage /></Page>} />
             {/* Supabase confirms email itself (sign-in code / link); the old token page is gone. */}
             <Route path="/verify-email" element={<Navigate to="/auth" replace />} />
             {/* Gee says hello on a first visit (homepage Start buttons, once per device). */}
-            <Route path="/welcome" element={<Suspense fallback={<PageSkeleton full />}><WelcomePage /></Suspense>} />
+            <Route path="/welcome" element={<Page main={false}><WelcomePage /></Page>} />
             <Route path="/agent0" element={<Agent0LayoutRoute />} />
-            <Route path="/solutions/:audience" element={
-              <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading solutions...</div>}>
-                <SolutionsPage />
-              </Suspense>
-            } />
-            <Route path="/advisor/apply" element={
-              <PublicLayout>
-                <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading application page...</div>}>
-                  <AdvisorApplyPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/terms" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <TermsPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/gee" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <GeePage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/gee/try" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <GeeTryPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/gee/uninstalled" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <GeeUninstalledPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/privacy" element={
-              <PublicLayout>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <PrivacyPage />
-                </Suspense>
-              </PublicLayout>
-            } />
-            <Route path="/complete-profile" element={
-              <ProtectedRoute allowedRoles={["founder"]}>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <CompleteProfilePage />
-                </Suspense>
-              </ProtectedRoute>
-            } />
-            <Route path="/complete-advisor-application" element={
-              <ProtectedRoute allowedRoles={["advisor"]}>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <CompleteAdvisorApplicationPage />
-                </Suspense>
-              </ProtectedRoute>
-            } />
-            <Route path="/complete-investor-application" element={
-              <ProtectedRoute allowedRoles={["investor"]}>
-                <Suspense fallback={<PageSkeleton full />}>
-                  <CompleteInvestorApplicationPage />
-                </Suspense>
-              </ProtectedRoute>
-            } />
+
+            {/* Public pages with the small public header */}
+            <Route path="/unsubscribe" element={<Public><UnsubscribePage /></Public>} />
+            <Route path="/r/:token" element={<Public><SharedReviewPage /></Public>} />
+            <Route path="/africa-funding" element={<Public><AfricaFundingPage /></Public>} />
+            <Route path="/methodology" element={<Public><MethodologyPage /></Public>} />
+            <Route path="/this-week" element={<Public><ThisWeekPage /></Public>} />
+            <Route path="/events" element={<Public><PublicEventsPage /></Public>} />
+            <Route path="/advisor/apply" element={<Public><AdvisorApplyPage /></Public>} />
+            <Route path="/terms" element={<Public><TermsPage /></Public>} />
+            <Route path="/privacy" element={<Public><PrivacyPage /></Public>} />
+            <Route path="/gee" element={<Public><GeePage /></Public>} />
+            <Route path="/gee/try" element={<Public><GeeTryPage /></Public>} />
+            <Route path="/gee/uninstalled" element={<Public><GeeUninstalledPage /></Public>} />
+
+            <Route path="/complete-profile" element={<Page><ProtectedRoute allowedRoles={["founder"]}><CompleteProfilePage /></ProtectedRoute></Page>} />
+            <Route path="/complete-advisor-application" element={<Page><ProtectedRoute allowedRoles={["advisor"]}><CompleteAdvisorApplicationPage /></ProtectedRoute></Page>} />
+            <Route path="/complete-investor-application" element={<Page><ProtectedRoute allowedRoles={["investor"]}><CompleteInvestorApplicationPage /></ProtectedRoute></Page>} />
 
             {/* Investor view of a shared deck / data room: public, and no app chrome
                 (investors must never see the founder's navigation, chat or account menu). */}
-            <Route path="/dataroom/:token" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <DataRoomViewPage />
-              </Suspense>
-            } />
-            <Route path="/dataroom-privacy" element={
-              <Suspense fallback={<PageSkeleton full />}>
-                <DataRoomPrivacyPage />
-              </Suspense>
-            } />
+            <Route path="/dataroom/:token" element={<Page><DataRoomViewPage /></Page>} />
+            <Route path="/dataroom-privacy" element={<Page main={false}><DataRoomPrivacyPage /></Page>} />
 
             {/* App routes — with sidebar layout */}
             <Route path="/*" element={
-              <Suspense fallback={SHELL_FALLBACK}>
-                <AppLayout>
-                  <AppRoutes />
-                </AppLayout>
-              </Suspense>
+              <SignedInOrNotFound />
             } />
           </Routes>
         </BrowserRouter>

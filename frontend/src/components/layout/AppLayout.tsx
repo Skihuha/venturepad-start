@@ -1,4 +1,5 @@
 import { AppSearch } from "@/components/layout/AppSearch";
+import { clearDeviceData } from "@/lib/device-data";
 import { useState, useEffect } from "react";
 import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
@@ -202,7 +203,7 @@ function AgentsDropdown({
         <button
           data-tour="nav-agents"
           className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none",
+            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
             isSidebar
               ? cn(
                   "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
@@ -211,22 +212,22 @@ function AgentsDropdown({
                     : cn(
                         "border-transparent",
                         theme === "dark"
-                          ? "text-white/50 hover:text-white/85 hover:bg-white/5"
-                            : "text-black/45 hover:text-black/75 hover:bg-black/5"
+                          ? "text-white/70 hover:text-white hover:bg-white/5"
+                            : "text-black/70 hover:text-black hover:bg-black/5"
                       )
                 )
               : isActive
                 ? "text-black"
                 : theme === "dark"
-                  ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                    : "text-black/35 hover:text-black/70 hover:bg-black/5"
+                  ? "text-white/70 hover:text-white hover:bg-white/5"
+                    : "text-black/70 hover:text-black hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
             background: "hsl(var(--accent))",
-            boxShadow:  "0 2px 12px hsl(46 91% 53% / 0.45)",
+            boxShadow:  "0 2px 12px hsl(var(--accent) / 0.45)",
           } : {}}
         >
-          <LayoutDashboard className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
+          <Layers2 className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
           <span className={cn("font-semibold leading-none tracking-wide",
             isSidebar ? "text-sm flex-1" : "text-xs"
           )}>
@@ -282,7 +283,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
       <DropdownMenuTrigger asChild>
         <button
           className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none",
+            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
             isSidebar
               ? cn(
                   "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
@@ -291,19 +292,19 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
                     : cn(
                         "border-transparent",
                         theme === "dark"
-                          ? "text-white/50 hover:text-white/85 hover:bg-white/5"
-                            : "text-black/45 hover:text-black/75 hover:bg-black/5"
+                          ? "text-white/70 hover:text-white hover:bg-white/5"
+                            : "text-black/70 hover:text-black hover:bg-black/5"
                       )
                 )
               : isActive
                 ? "text-black"
                 : theme === "dark"
-                  ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                    : "text-black/35 hover:text-black/70 hover:bg-black/5"
+                  ? "text-white/70 hover:text-white hover:bg-white/5"
+                    : "text-black/70 hover:text-black hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
             background: "hsl(var(--accent))",
-            boxShadow:  "0 2px 12px hsl(46 91% 53% / 0.45)",
+            boxShadow:  "0 2px 12px hsl(var(--accent) / 0.45)",
           } : {}}
         >
           <Wrench className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
@@ -353,7 +354,7 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
 
 // ── SECTION: Component State & Auth / Onboarding Effects ─────────────────────
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  useIdleLogout();
+  const { warning: idleWarning, stay } = useIdleLogout();
   const location = useLocation();
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
@@ -446,6 +447,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     // (no hard reload) could serve the PREVIOUS account's cached enabled_features,
     // nav prefs, etc. for up to staleTime before a background refetch corrects it.
     queryClient.clear();
+    clearDeviceData();
     navigate("/", { replace: true });
     // Wait a brief moment for the page to unmount and transition to a public route
     setTimeout(async () => {
@@ -476,6 +478,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <Link
           key={item.href}
           to={item.href}
+          aria-current={isActive ? "page" : undefined}
           data-tour={`nav-${item.key ?? item.label.toLowerCase().replace(/\s+/g, "-")}`}
           className={cn(
             "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
@@ -487,19 +490,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     : cn(
                         "border-transparent",
                         theme === "dark"
-                          ? "text-white/50 hover:text-white/85 hover:bg-white/5"
-                            : "text-black/45 hover:text-black/75 hover:bg-black/5"
+                          ? "text-white/70 hover:text-white hover:bg-white/5"
+                            : "text-black/70 hover:text-black hover:bg-black/5"
                       )
                 )
               : isActive
                 ? "text-black"
                 : theme === "dark"
-                  ? "text-white/40 hover:text-white/80 hover:bg-white/5"
-                    : "text-black/35 hover:text-black/70 hover:bg-black/5"
+                  ? "text-white/70 hover:text-white hover:bg-white/5"
+                    : "text-black/70 hover:text-black hover:bg-black/5"
           )}
           style={!isSidebar && isActive ? {
             background: "hsl(var(--accent))",
-            boxShadow:  "0 2px 12px hsl(46 91% 53% / 0.45)",
+            boxShadow:  "0 2px 12px hsl(var(--accent) / 0.45)",
           } : {}}
         >
           <Icon className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
@@ -549,7 +552,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <SidebarSeparator className="mx-4 opacity-10" />
               <SidebarContent className="px-3 py-4">
                 <SidebarGroup>
-                  <SidebarGroupLabel className="px-4 text-xs font-black uppercase tracking-widest text-muted-foreground/60 mb-2">
+                  <SidebarGroupLabel className="px-4 text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">
                     Venture Console
                   </SidebarGroupLabel>
                   <SidebarGroupContent className="space-y-0.5">
@@ -562,7 +565,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <Link
                     to="/credits"
                     className="flex items-center gap-2 text-xs font-bold text-accent bg-accent/10 p-2.5 rounded-[8px] border border-accent/20 hover:bg-accent/15 hover:border-accent/30 transition-colors"
-                    style={{ boxShadow: "0 2px 10px hsl(46 91% 53% / 0.12)" }}
+                    style={{ boxShadow: "0 2px 10px hsl(var(--accent) / 0.12)" }}
                   >
                     <Coins className="h-4 w-4" />
                     <CreditsBalance />
@@ -602,7 +605,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <div className="flex items-center gap-2 sm:gap-4 min-w-0">
                 {layout === "sidebar" && user && <SidebarTrigger className="h-9 w-9 bg-secondary/50 rounded-lg hover:bg-accent/10 hover:text-accent shrink-0" />}
-                <Link to="/dashboard" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0 min-h-[40px]", layout === "sidebar" ? "md:hidden" : "")}>
+                <Link to="/dashboard" aria-label="VenturePrep home" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0 min-h-[40px]", layout === "sidebar" ? "md:hidden" : "")}>
                   <VenturePrepLogo size="md" />
                 </Link>
               </div>
@@ -618,7 +621,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     aria-label="Explore the VenturePrep network"
                   >
                     <Network className="h-3.5 w-3.5 shrink-0" />
-                    <span className="text-xs font-black uppercase tracking-wider hidden sm:block">Network</span>
+                    <span className="text-xs font-black uppercase tracking-wider hidden xl:block">Network</span>
                   </button>
                 )}
 
@@ -627,9 +630,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   onClick={handleRestartTour}
                   className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
                   title="Gee shows you around"
+                  aria-label="Tutorials: Gee shows you around"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span className="text-xs font-black uppercase tracking-wider hidden sm:block">Tutorials</span>
+                  <span className="text-xs font-black uppercase tracking-wider hidden xl:block">Tutorials</span>
                 </button>
 
                 {/* Theme toggle: dark, light, match phone */}
@@ -637,12 +641,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   onClick={toggleTheme}
                   className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
                   title={`Theme: ${THEME_LABELS[themePref]}. Click to change`}
+                  aria-label={`Theme: ${THEME_LABELS[themePref]}. Change theme`}
                 >
                   {themePref === "light" ? <Sun className="h-3.5 w-3.5" />
                     : themePref === "dark" ? <Moon className="h-3.5 w-3.5" />
                     : <Smartphone className="h-3.5 w-3.5" />
                   }
-                  <span className="text-xs font-black uppercase tracking-wider hidden sm:block">{THEME_LABELS[themePref]}</span>
+                  <span className="text-xs font-black uppercase tracking-wider hidden xl:block">{THEME_LABELS[themePref]}</span>
                 </button>
 
                 <AppSearch founder={user?.role === "founder"} />
@@ -653,11 +658,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
                 <button
                   onClick={handleLogout}
-                  className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-bold border border-red-500/20 bg-red-500/5 text-red-500 hover:bg-red-500/10 transition-all"
+                  aria-label="Sign out"
+                  className="hidden md:flex items-center gap-2 h-9 px-3 rounded-[8px] text-xs font-bold border border-red-500/20 bg-red-500/5 text-red-500 hover:bg-red-500/10 transition-all"
                   title="Sign Out"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
+                  <span className="hidden lg:inline">Sign Out</span>
                 </button>
 
                 <button
@@ -671,7 +677,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </header>
 
             {/* ── SECTION: Page Content & Pill Nav Render ─────────────────────── */}
-            <main className={cn("flex-1 overflow-x-hidden relative z-10 w-full min-w-0 pb-[calc(88px+env(safe-area-inset-bottom,0px))]", layout === "pill" ? "md:pb-32" : "md:pb-12")}>
+            <main id="main" tabIndex={-1} className={cn("outline-none flex-1 overflow-x-hidden relative z-10 w-full min-w-0 pb-[calc(88px+env(safe-area-inset-bottom,0px))]", layout === "pill" ? "md:pb-32" : "md:pb-12")}>
               <div className="px-3 sm:px-4 md:px-8 py-3 sm:py-4 md:py-6 relative max-w-full">
                  {activeTool && <ToolIntro tool={activeTool} />}
                  {children}
@@ -698,6 +704,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </button>
                 ) : (
                   <nav
+                    aria-label="Main"
                     className="pointer-events-auto pill-nav-scroll flex items-center gap-0.5 px-2 py-1.5 sm:py-2 animate-in fade-in slide-in-from-bottom-3 touch-pan-x"
                     style={{
                       background:   theme === "dark"
@@ -706,8 +713,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       borderRadius: "100px",
                       border:       "1px solid hsl(var(--border) / 0.5)",
                       boxShadow:    theme === "dark"
-                        ? "0 16px 48px rgba(0,0,0,0.6), 0 0 0 1px hsl(46 91% 53% / 0.08)"
-                        : "0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px hsl(46 91% 53% / 0.06)",
+                        ? "0 16px 48px rgba(0,0,0,0.6), 0 0 0 1px hsl(var(--accent) / 0.08)"
+                        : "0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px hsl(var(--accent) / 0.06)",
                       overflowX:    "auto",
                       maxWidth:     "calc(100vw - 16px)",
                     }}
@@ -718,12 +725,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <button
                       onClick={() => setNavCollapsed(true)}
                       className={cn(
-                        "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 outline-none focus:outline-none hover:bg-red-500/10 group"
+                        "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 hover:bg-red-500/10 group"
                       )}
                       title="Collapse Navigation"
                     >
-                      <ChevronDown className="h-[18px] w-[18px] text-red-500/70 group-hover:text-red-500 transition-colors" />
-                      <span className="text-xs font-semibold leading-none tracking-wide text-red-500/70 group-hover:text-red-500 transition-colors">
+                      <ChevronDown className="h-[18px] w-[18px] text-red-500" />
+                      <span className="text-xs font-semibold leading-none tracking-wide text-red-500">
                         Hide
                       </span>
                     </button>
@@ -748,12 +755,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onLogout={handleLogout}
         />
       )}
-      <WhatsAppButton />
+      <aside aria-label="Talk to a person"><WhatsAppButton /></aside>
       <VentureChat aboveTabBar={!!user} />
       {user && <GeePointer />}
       {user && <GeeFollower />}
 
       
+      <Dialog open={idleWarning} onOpenChange={(o) => { if (!o) stay(); }}>
+        <DialogContent className="max-w-sm" data-testid="idle-warning">
+          <DialogHeader>
+            <DialogTitle>Still there?</DialogTitle>
+            <DialogDescription>You haven't used VenturePrep for a few minutes. To keep your account safe, we'll sign you out in under a minute.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter><Button className="h-11" onClick={stay}>Stay signed in</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
       {roleWelcome && user && (
         <RoleOnboarding
           userId={user.id}

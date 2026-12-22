@@ -62,7 +62,7 @@ export function QaPanel({ who, aiEnabled, questions = true, comments = false, co
         {questions && comments && (
           <div className="flex gap-1 text-xs">
             {(["question", "comment"] as const).map((m) => (
-              <button key={m} type="button" onClick={() => setMode(m)}
+              <button aria-pressed={mode === m} key={m} type="button" onClick={() => setMode(m)}
                 className={mode === m ? "px-2 py-0.5 rounded bg-primary/10 text-primary font-medium" : "px-2 py-0.5 rounded text-muted-foreground hover:text-foreground"}>
                 {m === "question" ? "Ask a question" : "Leave a comment"}
               </button>

@@ -23,6 +23,8 @@ from __future__ import annotations
 import asyncio
 import hmac
 import io
+import json
+import logging
 import os
 import resource
 import shutil
@@ -35,7 +37,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from PIL import Image
 from pydantic import BaseModel
 
@@ -54,11 +56,34 @@ WORK.mkdir(exist_ok=True)
 Image.MAX_IMAGE_PIXELS = 60_000_000  # a page is ~10 MP at most; Pillow refuses twice this
 
 app = FastAPI(title="VenturePrep render service", docs_url=None, redoc_url=None, openapi_url=None)
+logger = logging.getLogger("render")
+logger.addHandler(logging.StreamHandler())
+logger.setLevel(logging.INFO)
+logger.propagate = False
+
+
+@app.middleware("http")
+async def _trace(request: Request, call_next):
+    """One JSON log line per request, with the caller's x-request-id. No URLs, names or text."""
+    given = request.headers.get("x-request-id", "")
+    rid = given if 8 <= len(given) <= 64 and given.replace("-", "").replace("_", "").isalnum() else uuid.uuid4().hex
+    t0, status = time.monotonic(), 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["x-request-id"] = rid
+        return response
+    finally:
+        if request.url.path != "/health":
+            logger.info(json.dumps({"level": "error" if status >= 500 else "info", "event": "request", "path": request.url.path,
+                                    "status": status, "ms": round((time.monotonic() - t0) * 1000), "request_id": rid}))
+
+
 _convert_lock = asyncio.Lock()  # LibreOffice can't run two conversions in one profile
 
 
 def _auth(secret: str | None) -> None:
-    if not SECRET or not hmac.compare_digest((secret or "").encode(), SECRET.encode()):
+    if not SECRET or not secret or not hmac.compare_digest(secret.encode(), SECRET.encode()):
         raise HTTPException(401, "unauthorised")
 
 
@@ -70,8 +95,7 @@ def _check_url(url: str) -> str:
 
 
 # Documents come from strangers, so the converters get no secrets, no proxy to the internet
-# they'd use for linked pictures, and a ceiling on CPU, memory and file size. Each runs in
-# its own process group: a timeout ends its children too (soffice starts soffice.bin).
+# they'd use for linked pictures, and a ceiling on CPU, memory and file size.
 TOOL_ENV = {
     "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": str(WORK), "TMPDIR": str(WORK), "LANG": "C.UTF-8",
     "OMP_THREAD_LIMIT": "2", "http_proxy": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9",
@@ -90,15 +114,18 @@ def _limits(cpu_s: int):
 
 
 def _run(cmd: list[str], timeout: int) -> subprocess.CompletedProcess:
+    """Runs a converter in its own process group. On a timeout the whole group is killed:
+    `soffice` is a launcher, and killing only it leaves soffice.bin holding the memory."""
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=TOOL_ENV,
                          start_new_session=True, preexec_fn=_limits(timeout))
     try:
-        out, errs = p.communicate(timeout=timeout)
+        out, err = p.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(cmd, p.returncode, out, err)
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)
-        p.communicate()
-        raise HTTPException(422, "this file took too long to read") from None
-    return subprocess.CompletedProcess(cmd, p.returncode, out, errs)
+        out, err = p.communicate()
+        logger.warning(json.dumps({"level": "warn", "event": "converter_timeout", "tool": cmd[0], "seconds": timeout}))
+        return subprocess.CompletedProcess(cmd, 124, out, err)
 
 
 def _sweep() -> None:

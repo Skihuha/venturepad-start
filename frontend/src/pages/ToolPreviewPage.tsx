@@ -2,6 +2,7 @@
 // What a signed-out visitor sees when they tap a tool on the homepage, instead
 // of the sign-in wall: what you get, a clearly labelled sample, what it costs,
 // and one button to start. Signed-in founders go straight to the tool.
+import { setPageTitle } from "@/lib/page-title";
 import { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Gift, Eye } from "@/components/icons";
@@ -16,7 +17,7 @@ export default function ToolPreviewPage() {
   const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
-    if (tool) document.title = `${tool.name} | VenturePrep`;
+    if (tool) setPageTitle(tool.name);
     if (tool?.sample) trackEvent("sample_viewed", { tool: tool.slug });
   }, [tool]);
 
@@ -34,7 +35,7 @@ export default function ToolPreviewPage() {
         <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-8" data-testid="tool-preview">
+      <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-8" data-testid="tool-preview">
         <Link to="/tools" className="inline-flex items-center gap-1 min-h-[40px] text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> All tools
         </Link>
@@ -108,14 +109,13 @@ export default function ToolPreviewPage() {
 // ── All tools (/tools, and /guide redirects here) ─────────────────────────────
 function ToolsIndex() {
   const user = useAuthStore((s) => s.user);
-  useEffect(() => { document.title = "All tools | VenturePrep"; }, []);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-border/40 max-w-4xl mx-auto">
         <Link to={user ? "/dashboard" : "/"} aria-label="VenturePrep home" className="flex items-center min-h-[44px]"><VenturePrepLogo size="sm" /></Link>
         {!user && <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>}
       </header>
-      <main className="max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-6" data-testid="tools-index">
+      <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-6" data-testid="tools-index">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Every tool, in one place</h1>
           <p className="text-muted-foreground mt-1">What each one does, what it costs, and a sample where there is one.</p>

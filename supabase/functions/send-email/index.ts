@@ -10,6 +10,7 @@
 //        { "action": "catch_up" } → admin only: send it to up to 40 of them (Resend's free
 //                                  plan allows 100 a day, so press again tomorrow for more)
 import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { EmailError, listDomains, SANDBOX_FROM, siteUrl, welcomeEmail } from "../_shared/email.ts";
@@ -28,7 +29,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 

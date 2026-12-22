@@ -5,6 +5,7 @@
 //   GET  /latency-ping?ai=groq    → same via Groq (the fast model the Render simulation uses)
 // AI tests need a signed-in ADMIN, so nobody else can spend AI credits through it.
 import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChat, AiError } from "../_shared/ai.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
@@ -27,7 +28,7 @@ const PROMPT = [
   { role: "user", content: "In one sentence, what is the first thing you want to know about my startup?" },
 ];
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = new URL(req.url);
   const supaUrl = Deno.env.get("SUPABASE_URL")!;

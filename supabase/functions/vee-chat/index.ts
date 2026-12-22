@@ -15,6 +15,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { serveWithCors } from "../_shared/cors.ts";
 import { aiChain, AiError, chainFromEnv } from "../_shared/ai.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
+import { BodyError, readJson } from "../_shared/body.ts";
 import { contextForPrompt, loadFounderContext } from "../_shared/founder-context.ts";
 import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
 
@@ -74,8 +75,9 @@ serveWithCors(async (req) => {
   // ── Input ─────────────────────────────────────────────────────────────────
   let body: { message?: unknown; conversation_id?: unknown; page?: unknown; page_label?: unknown };
   try {
-    body = await req.json();
-  } catch {
+    body = await readJson(req, 64_000);
+  } catch (e) {
+    if (e instanceof BodyError) return json({ error: e.message, code: e.code }, e.status);
     return json({ error: "Invalid JSON" }, 400);
   }
   const message = typeof body.message === "string" ? body.message.trim() : "";

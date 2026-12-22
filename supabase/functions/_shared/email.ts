@@ -196,7 +196,8 @@ export async function sendEmail(to: string, email: RenderedEmail, headers?: Reco
   if (!key) throw new EmailError("RESEND_API_KEY is not set", 503);
   const replyTo = Deno.env.get("EMAIL_REPLY_TO");
   const res = await fetch(`${RESEND_API}/emails`, {
-    method: "POST", signal: AbortSignal.timeout(20_000),
+    method: "POST",
+    signal: AbortSignal.timeout(20_000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: fromHeader(), to: [to], subject: email.subject, html: email.html, text: email.text,
@@ -214,7 +215,7 @@ export async function sendEmail(to: string, email: RenderedEmail, headers?: Reco
 export async function listDomains(): Promise<Array<{ name: string; status: string; region: string }>> {
   const key = Deno.env.get("RESEND_API_KEY");
   if (!key) throw new EmailError("RESEND_API_KEY is not set", 503);
-  const res = await fetch(`${RESEND_API}/domains`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(`${RESEND_API}/domains`, { signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${key}` } });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new EmailError(body?.message || `Resend returned ${res.status}`, res.status);
   return (body?.data ?? []).map((d: { name: string; status: string; region: string }) => ({ name: d.name, status: d.status, region: d.region }));

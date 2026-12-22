@@ -155,7 +155,10 @@ export function toUserGoalRow(userId: string, g: Omit<UserGoal, "updated_at">) {
 }
 
 export async function loadUserGoal(): Promise<UserGoal | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  // "Couldn't check who you are" isn't "no goal": that opened the questions, which can't be
+  // closed, over the app of someone who had already answered them.
+  if (userError) throw userError;
   if (!user) return null;
   const { data, error } = await supabase.from("user_goals" as never).select("*").eq("user_id", user.id).maybeSingle();
   if (error) throw error;

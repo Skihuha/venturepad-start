@@ -802,7 +802,7 @@ export default function DeckReviewPage() {
             }
             return (
               <div key={i} className="h-8 w-8 rounded-full border-2 border-dashed border-muted-foreground/20 bg-muted/20 flex items-center justify-center">
-                <span className="text-xs text-muted-foreground/40">{i + 1}</span>
+                <span className="text-xs text-muted-foreground">{i + 1}</span>
               </div>
             );
           })}
@@ -904,8 +904,8 @@ export default function DeckReviewPage() {
                           <summary className="flex items-center gap-2 cursor-pointer select-none list-none hover:opacity-80">
                             <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                             <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground flex-1">Slide content</span>
-                            <span className="text-xs text-muted-foreground/50 group-open:hidden">▼ show</span>
-                            <span className="text-xs text-muted-foreground/50 hidden group-open:inline">▲ hide</span>
+                            <span className="text-xs text-muted-foreground group-open:hidden">▼ show</span>
+                            <span className="text-xs text-muted-foreground hidden group-open:inline">▲ hide</span>
                           </summary>
                           <div className="mt-3 bg-muted/20 rounded-[8px] border p-4">
                             {hasLayout ? (
@@ -950,7 +950,7 @@ export default function DeckReviewPage() {
                         </div>
                         <div className="p-3 space-y-2">
                           {currentSlide.fixes.map((fix, i) => (
-                            <button
+                            <button aria-pressed={!!fix.resolved}
                               key={fix.id}
                               onClick={() => toggleFix(fix.id)}
                               disabled={togglingFix === fix.id}
@@ -1092,7 +1092,7 @@ export default function DeckReviewPage() {
                             value={rewriteInstructions}
                             onChange={e => setRewriteInstructions(e.target.value)}
                             placeholder="Optional: specific instructions (e.g. 'focus on traction metrics, keep it under 5 bullets')"
-                            className="w-full text-xs p-3 rounded-lg border bg-muted/30 resize-none min-h-[72px] focus:outline-none focus:ring-1 focus:ring-brand-400/60 placeholder:text-muted-foreground/50"
+                            className="w-full text-xs p-3 rounded-lg border bg-muted/30 resize-none min-h-[72px] focus:outline-none focus:ring-1 focus:ring-brand-400/60 placeholder:text-muted-foreground"
                           />
                           <Button
                             size="sm"

@@ -97,7 +97,7 @@ export function TwoStepCard() {
       <div className="flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 mt-0.5 text-primary shrink-0" />
         <div>
-          <h3 className="font-sans font-semibold">Two-step sign-in</h3>
+          <h2 className="font-sans font-semibold">Two-step sign-in</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
             After your email code, also ask for a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).
             {isAdmin && " Admin accounts should keep this on."}

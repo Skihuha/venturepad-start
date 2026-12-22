@@ -8,6 +8,7 @@
 // Every send goes through sendLogged: preferences, unsubscribe footer, email_log,
 // and a dedupe key so a re-run never sends the same thing twice.
 import { serviceKey as getServiceKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { decisionEmail } from "../_shared/email.ts";
@@ -29,7 +30,7 @@ const MAX_PER_RUN = 40;
 type Tally = Record<string, number>;
 const tally = (t: Tally, key: string, r: SendResult) => { t[`${key}_${r.status}`] = (t[`${key}_${r.status}`] ?? 0) + 1; };
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, getServiceKey(), { auth: { persistSession: false } });
@@ -199,7 +200,7 @@ async function weekly(admin: SupabaseClient, t: Tally) {
   const [{ data: calls }, { data: deals }, { data: events }] = await Promise.all([
     admin.from("opportunities").select("id, slug, title, organization, amount_display, deadline, is_rolling, countries, sectors, stages, created_at")
       .in("status", ["open", "upcoming"]).gte("created_at", iso(-7 * DAY)).limit(300),
-    admin.from("deals").select("amount_display, stage, investor_names, source_url, date_announced, companies(name)")
+    admin.from("deals").select("amount_display, stage, investor_names, source_url, date_announced, companies!deals_company_id_fkey(name)")
       .eq("status", "published").gte("date_announced", iso(-14 * DAY).slice(0, 10)).order("date_announced", { ascending: false }).limit(20),
     admin.from("networking_events").select("title, starts_at, event_date, venue, location, is_virtual, link")
       .eq("is_active", true).gte("starts_at", iso(0)).lte("starts_at", iso(8 * DAY)).order("starts_at", { ascending: true }).limit(10),

@@ -253,7 +253,7 @@ export default function CohortDashboardPage() {
             <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-2">
               <Shield className="h-6 w-6" />
             </div>
-            <h2 className="text-xl font-bold text-foreground">Join Accelerator Portal</h2>
+            <h1 className="text-xl font-bold text-foreground">Join Accelerator Portal</h1>
             <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
               If your startup is currently part of an active incubator program, paste the invite link your programme manager sent you.
             </p>
@@ -277,7 +277,7 @@ export default function CohortDashboardPage() {
             <Button
               onClick={handleRedeemInvite}
               disabled={redeeming || !tokenInput.trim()}
-              className="w-full h-11 bg-primary text-white hover:bg-primary/95 text-xs font-bold rounded-[6px] transition-all shadow-none"
+              className="w-full h-11 bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-bold rounded-[6px] transition-all shadow-none"
             >
               {redeeming ? <Loader2 className="h-4 w-4 animate-spin" /> : "Redeem & Link Account"}
             </Button>
@@ -435,7 +435,7 @@ export default function CohortDashboardPage() {
                     </td>
                     <td className="px-4 py-3.5">
                       {s.dna_archetype === "Private" ? (
-                        <span className="inline-flex items-center gap-1 text-muted-foreground/60 text-xs">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
                           <Lock className="h-2.5 w-2.5" /> Gated Private
                         </span>
                       ) : (
@@ -448,7 +448,7 @@ export default function CohortDashboardPage() {
                       {s.target_raise_usd ? (
                         `$${s.target_raise_usd.toLocaleString()}`
                       ) : (
-                        <span className="text-muted-foreground/60 text-xs font-normal flex items-center justify-end gap-1">
+                        <span className="text-muted-foreground text-xs font-normal flex items-center justify-end gap-1">
                           <Lock className="h-2.5 w-2.5" /> Gated Private
                         </span>
                       )}
@@ -523,7 +523,7 @@ export default function CohortDashboardPage() {
               <Button
                 onClick={handleGenerateInvite}
                 disabled={generatingInvite || !inviteEmail.trim()}
-                className="h-10 bg-primary text-white hover:bg-primary/95 text-xs font-bold rounded-[6px] w-full shadow-none transition-all"
+                className="h-10 bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-bold rounded-[6px] w-full shadow-none transition-all"
               >
                 {generatingInvite ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign Invitation Token"}
               </Button>
@@ -532,7 +532,7 @@ export default function CohortDashboardPage() {
               {generatedUrl && (
                 <div className="flex items-center gap-2 bg-background border border-border/60 rounded-[6px] h-10 px-3.5 overflow-hidden w-full transition-all">
                   <span className="text-xs text-muted-foreground truncate flex-1 leading-none">{generatedUrl}</span>
-                  <button
+                  <button aria-label="Copy invite link"
                     onClick={handleCopyUrl}
                     className="h-7 w-7 rounded flex items-center justify-center hover:bg-muted text-muted-foreground shrink-0 transition-colors"
                   >
@@ -618,7 +618,7 @@ export default function CohortDashboardPage() {
               <Button
                 onClick={handleScheduleSession}
                 disabled={scheduling || !sessionTitle.trim() || !sessionDate}
-                className="h-10 bg-primary text-white hover:bg-primary/95 text-xs font-bold rounded-[6px] w-full shadow-none transition-all"
+                className="h-10 bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-bold rounded-[6px] w-full shadow-none transition-all"
               >
                 {scheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : "Schedule Masterclass & Broadcast"}
               </Button>

@@ -1,3 +1,4 @@
+import { openUrl } from "@/lib/safe-url";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
 import { dataroomUrl } from "@/lib/auth-redirect";
@@ -22,8 +23,8 @@ import { cn } from "@/lib/utils";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
-  review_pending: "bg-brand-100 text-brand-700 border-brand-200",
-  pending: "bg-brand-100 text-brand-700 border-brand-200",
+  review_pending: "bg-brand-100 text-brand-800 border-brand-200",
+  pending: "bg-brand-100 text-brand-800 border-brand-200",
   accepted: "bg-blue-100 text-blue-700 border-blue-200",
   in_progress: "bg-purple-100 text-purple-700 border-purple-200",
   revision_requested: "bg-orange-100 text-orange-700 border-orange-200",
@@ -109,7 +110,7 @@ function DeliverableCard({ d }: { d: any }) {
         </div>
       )}
       {url && (
-        <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 w-full" onClick={() => window.open(url, "_blank")}>
+        <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5 w-full" onClick={() => openUrl(url)}>
           <Eye className="h-3 w-3" /> View Deliverable
         </Button>
       )}
@@ -373,7 +374,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
                   {m.file_url && (
                     <div
                       className="mt-2 p-2.5 bg-black/10 dark:bg-white/10 rounded-lg flex items-center gap-2 cursor-pointer hover:opacity-80"
-                      onClick={() => window.open(m.file_url, "_blank")}
+                      onClick={() => openUrl(m.file_url)}
                     >
                       <FileText className="h-4 w-4 shrink-0" />
                       <span className="text-xs font-medium truncate">View attachment</span>
@@ -420,7 +421,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
               className="h-10 flex-1"
               disabled={chatLoading}
             />
-            <Button
+            <Button aria-label="Send message"
               size="icon" className="h-10 w-10 shrink-0"
               onClick={sendMessage}
               disabled={chatLoading || !chatInput.trim()}
@@ -465,7 +466,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
                     {DELIVERABLE_TYPES.map((t) => {
                       const IconT = t.icon;
                       return (
-                        <button
+                        <button aria-pressed={delivType === t.value}
                           key={t.value}
                           onClick={() => setDelivType(t.value)}
                           className={cn(
@@ -746,7 +747,7 @@ export default function AdvisorPanelPage() {
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <p className="font-semibold text-sm">{job.service_type}</p>
                     {job.badges?.map((b: string) => <JobBadge key={b} label={b} />)}
-                    {isOverdue && <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-700">OVERDUE</span>}
+                    {isOverdue && <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-600">OVERDUE</span>}
                     {job.unread_messages > 0 && (
                       <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                         {job.unread_messages}
@@ -799,11 +800,12 @@ export default function AdvisorPanelPage() {
           {/* Availability selector */}
           <div className="relative">
             <select
+              aria-label="Your availability"
               value={currentAvail}
               onChange={(e) => updateAvailability(e.target.value)}
               disabled={availabilityLoading}
               className={cn(
-                "h-9 px-3 pr-8 rounded-lg border text-xs font-semibold bg-card cursor-pointer appearance-none",
+                "h-10 px-3 pr-8 rounded-lg border text-xs font-semibold bg-card cursor-pointer appearance-none",
                 currentAvail === "available" ? "border-green-400 text-green-700 dark:text-green-400" :
                 currentAvail === "on_leave" ? "border-red-400 text-red-600" :
                 "border-brand-400 text-brand-600"
@@ -872,7 +874,7 @@ export default function AdvisorPanelPage() {
                       {perf.response_rate ?? "—"}%
                     </span>
                   </div>
-                  <Progress value={perf.response_rate ?? 0} className="h-2" />
+                  <Progress aria-label="Response rate" value={perf.response_rate ?? 0} className="h-2" />
                 </div>
                 <div>
                   <div className="flex justify-between mb-1.5">
@@ -881,7 +883,7 @@ export default function AdvisorPanelPage() {
                       {perf.delivery_rate ?? "—"}%
                     </span>
                   </div>
-                  <Progress value={perf.delivery_rate ?? 0} className="h-2" />
+                  <Progress aria-label="Delivery rate" value={perf.delivery_rate ?? 0} className="h-2" />
                 </div>
                 <div className="flex justify-between pt-2 border-t">
                   <span className="text-xs text-muted-foreground">Jobs Completed</span>
@@ -991,7 +993,7 @@ export default function AdvisorPanelPage() {
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Capacity</span>
                     <span className="text-xs font-bold">{work.active_count ?? 0} / {advisor?.max_active_jobs || 5} jobs</span>
                   </div>
-                  <Progress value={work.capacity_pct ?? 0} className="h-3" />
+                  <Progress aria-label="Capacity used" value={work.capacity_pct ?? 0} className="h-3" />
                   <p className="text-xs text-muted-foreground mt-1.5">
                     {work.can_take_more ? <><CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" />You can take more work</> : <><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-500" />Near capacity — update availability status</>}
                   </p>
@@ -1174,14 +1176,14 @@ function InsightsEditor() {
       {showForm && (
         <div className="space-y-4 p-4 rounded-[8px] border bg-muted/20">
           <div className="flex gap-2">
-            <button
+            <button aria-pressed={!!form.is_native}
               onClick={() => setForm({ ...form, is_native: true })}
               className={cn("flex-1 py-2 rounded-lg text-xs font-semibold border transition-all",
                 form.is_native ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:border-primary/40")}
             >
               Write Original Post
             </button>
-            <button
+            <button aria-pressed={!form.is_native}
               onClick={() => setForm({ ...form, is_native: false })}
               className={cn("flex-1 py-2 rounded-lg text-xs font-semibold border transition-all",
                 !form.is_native ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:border-primary/40")}
@@ -1191,26 +1193,26 @@ function InsightsEditor() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Title *</Label>
-            <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. The 5 things investors look for in a pitch deck" className="h-9" />
+            <Label htmlFor="advisor-panel-title" className="text-xs font-semibold">Title *</Label>
+            <Input id="advisor-panel-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. The 5 things investors look for in a pitch deck" className="h-9" />
           </div>
 
           {!form.is_native && (
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Article URL *</Label>
-              <Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://..." className="h-9" />
+              <Label htmlFor="advisor-panel-article-url" className="text-xs font-semibold">Article URL *</Label>
+              <Input id="advisor-panel-article-url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://..." className="h-9" />
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Summary / Excerpt</Label>
-            <Textarea value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })} placeholder="Brief summary..." rows={2} className="text-sm" />
+            <Label htmlFor="advisor-panel-summary-excerpt" className="text-xs font-semibold">Summary / Excerpt</Label>
+            <Textarea id="advisor-panel-summary-excerpt" value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })} placeholder="Brief summary..." rows={2} className="text-sm" />
           </div>
 
           {form.is_native && (
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Post Body *</Label>
-              <Textarea
+              <Label htmlFor="advisor-panel-post-body" className="text-xs font-semibold">Post Body *</Label>
+              <Textarea id="advisor-panel-post-body"
                 value={form.body}
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
                 placeholder="Write your insight post here..."
@@ -1227,8 +1229,8 @@ function InsightsEditor() {
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Category</Label>
-              <select
+              <Label htmlFor="advisor-panel-category" className="text-xs font-semibold">Category</Label>
+              <select id="advisor-panel-category"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 className="w-full h-9 px-3 rounded-lg border text-sm bg-card"
@@ -1239,8 +1241,8 @@ function InsightsEditor() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Tags (comma-separated)</Label>
-              <Input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="fundraising, pitch, vc" className="h-9 text-sm" />
+              <Label htmlFor="advisor-panel-tags" className="text-xs font-semibold">Tags (comma-separated)</Label>
+              <Input id="advisor-panel-tags" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="fundraising, pitch, vc" className="h-9 text-sm" />
             </div>
           </div>
 
@@ -1275,14 +1277,14 @@ function InsightsEditor() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {!a.is_native && a.url && (
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => window.open(a.url, "_blank")}>
+                  <Button aria-label="Open article" size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openUrl(a.url)}>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => startEdit(a)}>
+                <Button aria-label="Edit article" size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => startEdit(a)}>
                   <PenLine className="h-3.5 w-3.5" />
                 </Button>
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500 hover:text-red-600" onClick={() => deleteArticle(a.id)}>
+                <Button aria-label="Delete article" size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500 hover:text-red-600" onClick={() => deleteArticle(a.id)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -1408,12 +1410,12 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
           <h3 className="font-sans font-bold text-sm border-b pb-1.5 uppercase tracking-wider text-muted-foreground">Basic Profile & Branding</h3>
           
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Full Name</Label>
-            <Input value={form.full_name} onChange={e => setForm({...form, full_name: e.target.value})} className="h-9" />
+            <Label htmlFor="advisor-panel-full-name" className="text-xs font-semibold">Full Name</Label>
+            <Input id="advisor-panel-full-name" value={form.full_name} onChange={e => setForm({...form, full_name: e.target.value})} className="h-9" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Profile Photo</Label>
+            <Label htmlFor="advisor-panel-profile-photo" className="text-xs font-semibold">Profile Photo</Label>
             <div className="flex items-center gap-3">
               {form.avatar_url ? (
                 <img src={form.avatar_url} alt="avatar" className="h-14 w-14 rounded-full object-cover border-2 border-primary/30 shrink-0" />
@@ -1428,45 +1430,45 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
                   {photoUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                   {photoUploading ? "Uploading…" : "Upload Photo"}
                 </Button>
-                <Input value={form.avatar_url} onChange={e => setForm({...form, avatar_url: e.target.value})} placeholder="or paste image URL..." className="h-8 text-xs" />
+                <Input id="advisor-panel-profile-photo" value={form.avatar_url} onChange={e => setForm({...form, avatar_url: e.target.value})} placeholder="or paste image URL..." className="h-8 text-xs" />
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">LinkedIn Profile URL</Label>
-              <Input value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})} placeholder="https://linkedin.com/in/..." className="h-9" />
+              <Label htmlFor="advisor-panel-linkedin-profile-url" className="text-xs font-semibold">LinkedIn Profile URL</Label>
+              <Input id="advisor-panel-linkedin-profile-url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})} placeholder="https://linkedin.com/in/..." className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Portfolio / Website</Label>
-              <Input value={form.portfolio_url} onChange={e => setForm({...form, portfolio_url: e.target.value})} placeholder="https://..." className="h-9" />
+              <Label htmlFor="advisor-panel-portfolio-website" className="text-xs font-semibold">Portfolio / Website</Label>
+              <Input id="advisor-panel-portfolio-website" value={form.portfolio_url} onChange={e => setForm({...form, portfolio_url: e.target.value})} placeholder="https://..." className="h-9" />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Calendly / Calendar Link</Label>
-              <Input value={form.calendar_link} onChange={e => setForm({...form, calendar_link: e.target.value})} placeholder="https://calendly.com/..." className="h-9" />
+              <Label htmlFor="advisor-panel-calendly-calendar-link" className="text-xs font-semibold">Calendly / Calendar Link</Label>
+              <Input id="advisor-panel-calendly-calendar-link" value={form.calendar_link} onChange={e => setForm({...form, calendar_link: e.target.value})} placeholder="https://calendly.com/..." className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Years of Experience</Label>
-              <Input type="number" value={form.years_experience} onChange={e => setForm({...form, years_experience: parseInt(e.target.value) || 0})} className="h-9" />
+              <Label htmlFor="advisor-panel-years-of-experience" className="text-xs font-semibold">Years of Experience</Label>
+              <Input id="advisor-panel-years-of-experience" type="number" value={form.years_experience} onChange={e => setForm({...form, years_experience: parseInt(e.target.value) || 0})} className="h-9" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold flex items-center gap-1.5">
+            <Label htmlFor="advisor-panel-video-intro-url" className="text-xs font-semibold flex items-center gap-1.5">
               <Video className="h-3.5 w-3.5 text-primary" /> Video Intro URL
               <span className="font-normal text-muted-foreground">(Loom, YouTube, Vimeo)</span>
             </Label>
-            <Input value={form.video_intro_url} onChange={e => setForm({...form, video_intro_url: e.target.value})} placeholder="https://loom.com/share/..." className="h-9" />
+            <Input id="advisor-panel-video-intro-url" value={form.video_intro_url} onChange={e => setForm({...form, video_intro_url: e.target.value})} placeholder="https://loom.com/share/..." className="h-9" />
             <p className="text-xs text-muted-foreground">A 60–90s intro video is the #1 trust signal for founders browsing advisors.</p>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Bio / Pitch (2-3 sentences)</Label>
-            <Textarea value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} placeholder="Describe your track record helping early stage founders..." className="text-sm" />
+            <Label htmlFor="advisor-panel-bio-pitch" className="text-xs font-semibold">Bio / Pitch (2-3 sentences)</Label>
+            <Textarea id="advisor-panel-bio-pitch" value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} placeholder="Describe your track record helping early stage founders..." className="text-sm" />
           </div>
         </div>
 
@@ -1475,44 +1477,44 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Advising Style / Philosophy</Label>
-              <Input value={form.advising_style} onChange={e => setForm({...form, advising_style: e.target.value})} placeholder="e.g., Financial Surgeon, Coach" className="h-9" />
+              <Label htmlFor="advisor-panel-advising-style-philosophy" className="text-xs font-semibold">Advising Style / Philosophy</Label>
+              <Input id="advisor-panel-advising-style-philosophy" value={form.advising_style} onChange={e => setForm({...form, advising_style: e.target.value})} placeholder="e.g., Financial Surgeon, Coach" className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Velvet Rope Filter (Min Founder Score)</Label>
-              <Input type="number" value={form.min_founder_score} onChange={e => setForm({...form, min_founder_score: parseInt(e.target.value) || 0})} className="h-9" placeholder="e.g. 80" />
+              <Label htmlFor="advisor-panel-velvet-rope-filter" className="text-xs font-semibold">Velvet Rope Filter (Min Founder Score)</Label>
+              <Input id="advisor-panel-velvet-rope-filter" type="number" value={form.min_founder_score} onChange={e => setForm({...form, min_founder_score: parseInt(e.target.value) || 0})} className="h-9" placeholder="e.g. 80" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Key Operational Win</Label>
-            <Input value={form.key_win} onChange={e => setForm({...form, key_win: e.target.value})} placeholder="e.g. Guided SaaS startup to $12M exit or Ex-YCombinator Partner" className="h-9" />
+            <Label htmlFor="advisor-panel-key-operational-win" className="text-xs font-semibold">Key Operational Win</Label>
+            <Input id="advisor-panel-key-operational-win" value={form.key_win} onChange={e => setForm({...form, key_win: e.target.value})} placeholder="e.g. Guided SaaS startup to $12M exit or Ex-YCombinator Partner" className="h-9" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Expertise Tag Areas (comma-separated)</Label>
-            <Input value={form.expertise} onChange={e => setForm({...form, expertise: e.target.value})} placeholder="e.g., Pitch Decks, Financial Modeling, GTM" className="h-9" />
+            <Label htmlFor="advisor-panel-expertise-tag-areas" className="text-xs font-semibold">Expertise Tag Areas (comma-separated)</Label>
+            <Input id="advisor-panel-expertise-tag-areas" value={form.expertise} onChange={e => setForm({...form, expertise: e.target.value})} placeholder="e.g., Pitch Decks, Financial Modeling, GTM" className="h-9" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Deep Sector Focus (comma-separated)</Label>
-            <Input value={form.sector_focus} onChange={e => setForm({...form, sector_focus: e.target.value})} placeholder="e.g., fintech, B2B SaaS, agtech" className="h-9" />
+            <Label htmlFor="advisor-panel-deep-sector-focus" className="text-xs font-semibold">Deep Sector Focus (comma-separated)</Label>
+            <Input id="advisor-panel-deep-sector-focus" value={form.sector_focus} onChange={e => setForm({...form, sector_focus: e.target.value})} placeholder="e.g., fintech, B2B SaaS, agtech" className="h-9" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Startup Stage Focus (comma-separated)</Label>
-              <Input value={form.stage_focus} onChange={e => setForm({...form, stage_focus: e.target.value})} placeholder="e.g., pre-seed, seed" className="h-9" />
+              <Label htmlFor="advisor-panel-startup-stage-focus" className="text-xs font-semibold">Startup Stage Focus (comma-separated)</Label>
+              <Input id="advisor-panel-startup-stage-focus" value={form.stage_focus} onChange={e => setForm({...form, stage_focus: e.target.value})} placeholder="e.g., pre-seed, seed" className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Geographies Covered (comma-separated)</Label>
-              <Input value={form.geography} onChange={e => setForm({...form, geography: e.target.value})} placeholder="e.g., East Africa, West Africa" className="h-9" />
+              <Label htmlFor="advisor-panel-geographies-covered" className="text-xs font-semibold">Geographies Covered (comma-separated)</Label>
+              <Input id="advisor-panel-geographies-covered" value={form.geography} onChange={e => setForm({...form, geography: e.target.value})} placeholder="e.g., East Africa, West Africa" className="h-9" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Notable Alumni Networks (comma-separated)</Label>
-            <Input value={form.notable_alumni} onChange={e => setForm({...form, notable_alumni: e.target.value})} placeholder="e.g., Paystack, Y Combinator, Techstars" className="h-9" />
+            <Label htmlFor="advisor-panel-notable-alumni-networks" className="text-xs font-semibold">Notable Alumni Networks (comma-separated)</Label>
+            <Input id="advisor-panel-notable-alumni-networks" value={form.notable_alumni} onChange={e => setForm({...form, notable_alumni: e.target.value})} placeholder="e.g., Paystack, Y Combinator, Techstars" className="h-9" />
           </div>
         </div>
       </div>
@@ -1522,23 +1524,23 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">What is your sweet spot when advising early-stage founders?</Label>
-            <Textarea value={form.vetting_sweet_spot} onChange={e => setForm({...form, vetting_sweet_spot: e.target.value})} rows={3} placeholder="Explain exactly when and how you can add the most value to a seed startup..." className="text-sm" />
+            <Label htmlFor="advisor-panel-what-is-your-sweet-spot-when" className="text-xs font-semibold">What is your sweet spot when advising early-stage founders?</Label>
+            <Textarea id="advisor-panel-what-is-your-sweet-spot-when" value={form.vetting_sweet_spot} onChange={e => setForm({...form, vetting_sweet_spot: e.target.value})} rows={3} placeholder="Explain exactly when and how you can add the most value to a seed startup..." className="text-sm" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Which sectors/industries do you have the deepest direct operational experience in?</Label>
-            <Textarea value={form.vetting_experience} onChange={e => setForm({...form, vetting_experience: e.target.value})} rows={3} placeholder="Highlight companies you've founded, worked at, or exited in specific sectors..." className="text-sm" />
+            <Label htmlFor="advisor-panel-which-sectors-industries-do-" className="text-xs font-semibold">Which sectors/industries do you have the deepest direct operational experience in?</Label>
+            <Textarea id="advisor-panel-which-sectors-industries-do-" value={form.vetting_experience} onChange={e => setForm({...form, vetting_experience: e.target.value})} rows={3} placeholder="Highlight companies you've founded, worked at, or exited in specific sectors..." className="text-sm" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Can you describe a key milestone you recently helped an early-stage startup achieve?</Label>
-            <Textarea value={form.vetting_milestone} onChange={e => setForm({...form, vetting_milestone: e.target.value})} rows={3} placeholder="e.g., Helped an AgriTech startup build their MVP, or structure their financial model to raise $500k in 3 months..." className="text-sm" />
+            <Label htmlFor="advisor-panel-can-you-describe-a-key-miles" className="text-xs font-semibold">Can you describe a key milestone you recently helped an early-stage startup achieve?</Label>
+            <Textarea id="advisor-panel-can-you-describe-a-key-miles" value={form.vetting_milestone} onChange={e => setForm({...form, vetting_milestone: e.target.value})} rows={3} placeholder="e.g., Helped an AgriTech startup build their MVP, or structure their financial model to raise $500k in 3 months..." className="text-sm" />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">What is your typical turnaround time and advisory philosophy?</Label>
-            <Textarea value={form.vetting_philosophy} onChange={e => setForm({...form, vetting_philosophy: e.target.value})} rows={3} placeholder="How do you work? Direct Slack feedback, Loom screen recordings, or deep collaborative work?" className="text-sm" />
+            <Label htmlFor="advisor-panel-what-is-your-typical-turnaro" className="text-xs font-semibold">What is your typical turnaround time and advisory philosophy?</Label>
+            <Textarea id="advisor-panel-what-is-your-typical-turnaro" value={form.vetting_philosophy} onChange={e => setForm({...form, vetting_philosophy: e.target.value})} rows={3} placeholder="How do you work? Direct Slack feedback, Loom screen recordings, or deep collaborative work?" className="text-sm" />
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { create } from "zustand";
 import { apiClient } from "@/lib/api-client";
 
@@ -53,6 +54,8 @@ interface InvestorCRMState {
   investors: CRMInvestor[];
   icp: ICPProfile | null;
   loaded: boolean;
+  /** The last load failed: what is on screen may be out of date. */
+  loadFailed: boolean;
   
   loadFromAPI: () => Promise<void>;
   addInvestor: (investor: Omit<CRMInvestor, "id"> & { id?: string }) => Promise<CRMInvestor>;
@@ -69,11 +72,15 @@ interface InvestorCRMState {
   triggerVerify: (investorId: string) => Promise<"unverified" | "verified" | "risky" | "bounced">;
 }
 
+/** Changes show at once and are saved behind the scenes; when saving fails, say so. */
+const notSaved = (detail: string) => toast.error("That didn't save", { description: detail });
+
 export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
   stages: DEFAULT_STAGES,
   investors: [],
   icp: null,
   loaded: false,
+  loadFailed: false,
 
   loadFromAPI: async () => {
     try {
@@ -85,10 +92,11 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
         investors: investors || [],
         stages: (stages && stages.length > 0) ? stages : DEFAULT_STAGES,
         loaded: true,
+        loadFailed: false,
       });
     } catch {
-      // Backend unavailable — keep current state, mark as loaded
-      set({ loaded: true });
+      // Keep what is on screen; the page says it couldn't load rather than showing an empty tracker.
+      set({ loaded: true, loadFailed: true });
     }
   },
 
@@ -121,12 +129,15 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
         investors: state.investors.map((i) => i.id === tempId ? created : i),
       }));
       return created;
-    } catch {
-      return tempEntry;
+    } catch (e) {
+      // Not saved: take it off the screen again and let the caller say so.
+      set((state) => ({ investors: state.investors.filter((i) => i.id !== tempId) }));
+      throw e;
     }
   },
 
   moveInvestor: async (investorId, stageId) => {
+    const before = get().investors.find((i) => i.id === investorId)?.stageId;
     set((state) => ({
       investors: state.investors.map((i) =>
         i.id === investorId ? { ...i, stageId } : i
@@ -134,16 +145,23 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
     }));
     try {
       await apiClient.patch(`/crm/investors/${investorId}`, { stageId });
-    } catch { /* optimistic — ignore */ }
+    } catch {
+      if (before) set((state) => ({ investors: state.investors.map((i) => (i.id === investorId ? { ...i, stageId: before } : i)) }));
+      notSaved("The investor is back where they were.");
+    }
   },
 
   removeInvestor: async (investorId) => {
+    const before = get().investors.find((i) => i.id === investorId);
     set((state) => ({
       investors: state.investors.filter((i) => i.id !== investorId),
     }));
     try {
       await apiClient.delete(`/crm/investors/${investorId}`);
-    } catch { /* optimistic — ignore */ }
+    } catch {
+      if (before) set((state) => ({ investors: [...state.investors, before] }));
+      notSaved("The investor is still in your tracker.");
+    }
   },
 
   updateInvestor: async (investorId, updates) => {
@@ -154,7 +172,7 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
     }));
     try {
       await apiClient.patch(`/crm/investors/${investorId}`, updates);
-    } catch { /* optimistic — ignore */ }
+    } catch { notSaved("Your change is on this screen only. Try again before you leave."); }
   },
 
   addStage: async (name, color) => {
@@ -164,10 +182,14 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
     }));
     try {
       await apiClient.post("/crm/stages", { name, color });
-    } catch { /* optimistic */ }
+    } catch {
+      set((state) => ({ stages: state.stages.filter((s) => s.id !== stage_id) }));
+      notSaved("The stage wasn't added.");
+    }
   },
 
   removeStage: async (stageId) => {
+    const { stages, investors } = get();
     set((state) => ({
       stages: state.stages.filter((s) => s.id !== stageId),
       investors: state.investors.map((i) =>
@@ -176,7 +198,10 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
     }));
     try {
       await apiClient.delete(`/crm/stages/${stageId}`);
-    } catch { /* optimistic */ }
+    } catch {
+      set({ stages, investors });
+      notSaved("The stage is still there.");
+    }
   },
 
   // ── Ranks 1-5 Copilot Store Actions ──
@@ -210,6 +235,7 @@ export const useInvestorCRMStore = create<InvestorCRMState>((set, get) => ({
       });
     } catch (e) {
       console.error("Failed to persist ICP criteria:", e);
+      notSaved("Your filter is on this screen only.");
     }
   },
 

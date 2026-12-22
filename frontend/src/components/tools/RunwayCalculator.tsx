@@ -52,7 +52,7 @@ export function RunwayCalculator() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
-          <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Cash & Burn</h3>
+          <h2 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Cash & Burn</h2>
           {[
             { label: "Current Cash on Hand ($)", val: cashOnHand, set: setCashOnHand, icon: DollarSign, iconColor: "text-muted-foreground" },
             { label: "Monthly Gross Burn ($)", val: monthlyBurn, set: setMonthlyBurn, icon: TrendingDown, iconColor: "text-red-500" },
@@ -63,7 +63,7 @@ export function RunwayCalculator() {
               <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">{label}</Label>
               <div className="relative">
                 <Icon className={cn("absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4", iconColor)} />
-                <Input type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>
@@ -99,7 +99,7 @@ export function RunwayCalculator() {
           </div>
 
           <Card className="p-6">
-            <h3 className="font-bold text-sm mb-1">Cash Projection — 24 Months</h3>
+            <h2 className="font-bold text-sm mb-1">Cash Projection — 24 Months</h2>
             <p className="text-xs text-muted-foreground mb-5">Forecasted cash balance and revenue over time</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -115,8 +115,8 @@ export function RunwayCalculator() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border)/0.3)" />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
                     tickFormatter={v => `$${v >= 1000 ? (v / 1000).toFixed(0) + "k" : v}`} />
                   <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12 }}
                     formatter={(v: any, name: string) => [fmt(Number(v)), name === "cash" ? "Cash" : "Revenue"]} />

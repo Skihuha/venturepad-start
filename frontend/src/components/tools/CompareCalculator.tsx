@@ -109,13 +109,13 @@ export function CompareCalculator() {
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
           <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Shared Parameters</h3>
           <div className="space-y-1.5">
-            <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Capital Raised ($)</Label>
+            <Label htmlFor="compare-calculator-capital-raised" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Capital Raised ($)</Label>
             <div className="relative"><DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input type="number" className="pl-9 h-11 font-bold" value={amount} onChange={e => setAmount(Number(e.target.value))} /></div>
+              <Input id="compare-calculator-capital-raised" type="number" className="pl-9 h-11 font-bold" value={amount} onChange={e => setAmount(Number(e.target.value))} /></div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Shares Outstanding</Label>
-            <Input type="number" className="h-11 font-bold" value={sharesOutstanding} onChange={e => setSharesOutstanding(Number(e.target.value))} />
+            <Label htmlFor="compare-calculator-shares-outstanding" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Shares Outstanding</Label>
+            <Input id="compare-calculator-shares-outstanding" type="number" className="h-11 font-bold" value={sharesOutstanding} onChange={e => setSharesOutstanding(Number(e.target.value))} />
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
@@ -127,7 +127,7 @@ export function CompareCalculator() {
             ].map(({ label, val, set }) => (
               <div key={label} className="space-y-1">
                 <Label className="text-xs text-muted-foreground font-bold">{label}</Label>
-                <Input type="number" className="h-9 font-bold" value={val} onChange={e => set(Number(e.target.value))} />
+                <Input aria-label={label} type="number" className="h-9 font-bold" value={val} onChange={e => set(Number(e.target.value))} />
               </div>
             ))}
           </div>
@@ -140,7 +140,7 @@ export function CompareCalculator() {
             ].map(({ label, val, set }) => (
               <div key={label} className="space-y-1">
                 <Label className="text-xs text-muted-foreground font-bold">{label}</Label>
-                <Input type="number" className="h-9 font-bold" value={val} onChange={e => set(Number(e.target.value))} />
+                <Input aria-label={label} type="number" className="h-9 font-bold" value={val} onChange={e => set(Number(e.target.value))} />
               </div>
             ))}
           </div>
@@ -148,8 +148,8 @@ export function CompareCalculator() {
           <div className="pt-2 border-t border-border/40 space-y-3">
             <p className="text-xs font-black uppercase tracking-widest text-blue-500">Equity Terms</p>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground font-bold">Pre-Money Valuation ($)</Label>
-              <Input type="number" className="h-9 font-bold" value={equityPreMoney} onChange={e => setEquityPreMoney(Number(e.target.value))} />
+              <Label htmlFor="compare-calculator-pre-money-valuation" className="text-xs text-muted-foreground font-bold">Pre-Money Valuation ($)</Label>
+              <Input id="compare-calculator-pre-money-valuation" type="number" className="h-9 font-bold" value={equityPreMoney} onChange={e => setEquityPreMoney(Number(e.target.value))} />
             </div>
           </div>
         </Card>
@@ -203,8 +203,8 @@ export function CompareCalculator() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={exitData} margin={{ top: 5, right: 20, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border)/0.3)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}k`} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}k`} />
                   <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12 }}
                     formatter={(v: any, name: string) => [`$${v}k`, name]} />
                   <Legend />

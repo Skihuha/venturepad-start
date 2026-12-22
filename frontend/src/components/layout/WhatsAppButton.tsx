@@ -19,7 +19,7 @@ export function WhatsAppButton() {
       aria-label={HUMAN_LABEL}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="vp-floating fixed bottom-6 right-[5.5rem] w-[3.25rem] h-[3.25rem] z-[97] hidden md:flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md"
+      className="vp-floating fixed bottom-6 right-[5.5rem] w-[3.25rem] h-[3.25rem] z-[97] hidden lg:flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 shadow-md"
       style={{
         background:   "#25D366",
         boxShadow:    "0 6px 24px rgba(37,211,102,0.4), 0 0 0 2px rgba(37,211,102,0.12)",

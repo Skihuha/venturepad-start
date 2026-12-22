@@ -104,12 +104,14 @@ records on `updates.` alone, or email stops.
    record and `www` record to exactly what Vercel shows (replace, don't add
    alongside 208.91.197.27). Leave the mail records and `updates.` alone.
 4. Once Vercel shows both as valid: Supabase → Authentication → URL Configuration
-   (Site URL `https://ventureprepservices.com`, Redirect URLs for the domain, `www`
-   and `https://*.vercel.app/**`), then set the `SITE_URL` secret.
+   (Site URL `https://ventureprepservices.com`, Redirect URLs for the domain and `www`
+   only: never a `*.vercel.app` or other shared address), then set the `SITE_URL` secret.
 
 ---
 
-## Rotating `SUPABASE_JWT_SECRET`
+## Rotating keys
+
+### Sign-in and API keys
 
 When: the secret may be known to someone else, or as routine hygiene.
 
@@ -131,6 +133,15 @@ old `anon` and `service_role` keys. Edge Functions read the new keys through `_s
 If functions fail right after a deploy with the new keys while the legacy ones are still on, set the
 function secret `USE_LEGACY_KEYS=1` (no deploy needed), then find the cause. Data room visitors reopen
 their link once whenever the key changes, unless `DATAROOM_VIEWER_SECRET` is set.
+
+### Other keys
+
+- **Edge Function secrets** (`GROQ_API_KEY`, `RESEND_API_KEY`, Paystack, `CRON_SECRET`…): Supabase →
+  Edge Functions → Secrets. Read on the next start, no redeploy. `CRON_SECRET` must change in the
+  database Vault (`cron_secret`) at the same moment, or every scheduled job gets a 401.
+- **`RENDER_SERVICE_SECRET`:** Render → ventureprep-render → Environment, and the same value in the
+  Edge Function secrets.
+- **Deploy keys** (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`): GitHub → Settings → Secrets.
 
 ---
 
@@ -238,7 +249,9 @@ Practise once every six months: pick a key, rotate it, and time how long it take
 | `database` | the database can't be read |
 | `scheduled_jobs` | a scheduled job's latest run failed |
 | `email` | more than 3 sends, and over 20%, failed in 24 hours |
-| `ai` | no AI key is set, or today's AI allowance (`AI_DAILY_CALLS`, default 3000) is used up |
+| `ai` | no AI key is set, or today's AI allowance (`AI_DAILY_CALLS`, default 3500) is used up |
+| `capacity` | the database, files or connections are at 90% of the plan (`DB_LIMIT_MB`, `STORAGE_LIMIT_MB`) |
+| `background_calls` | over a quarter of recent scheduled calls failed, or 500 are waiting |
 
 - Point an uptime monitor (UptimeRobot or Better Stack, free) at that URL, checking every
   5 minutes and alerting on anything but 200.
@@ -291,11 +304,9 @@ these limits. `llama-3.3-70b-versatile` was retired by Groq and removed from eve
 
 ## Security headers
 
-`vercel.json` sends HSTS, nosniff, frame and referrer rules, and a Content Security
-Policy in **report-only** mode. To enforce it: open the site and sign in with Google in a
-browser with the console open; if no "Content Security Policy" reports appear, rename the
-header `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in both
-`vercel.json` files.
+`vercel.json` sends HSTS, nosniff, frame and referrer rules, and an enforced Content Security
+Policy. A new script, font or API host must be added there, in both `vercel.json` files (CI
+compares them).
 
 ---
 

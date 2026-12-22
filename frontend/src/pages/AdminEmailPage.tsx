@@ -90,7 +90,7 @@ export default function AdminEmailPage() {
         <Card className="p-4"><div className={cn("text-2xl font-black", counts.failed && "text-red-600")}>{counts.failed}</div><div className="text-xs text-muted-foreground">failed, last 7 days</div></Card>
         <Card className="p-4 col-span-2 sm:col-span-1"><div className="text-2xl font-black">{missed.data ? `${missed.data.missed}${missed.data.capped ? "+" : ""}` : "—"}</div><div className="text-xs text-muted-foreground">accounts with no welcome email</div></Card>
       </div>
-      {lastError && <p className="text-sm text-red-700 bg-red-50 dark:bg-red-950/30 rounded-md p-3 break-words"><b>Last error:</b> {lastError}</p>}
+      {lastError && <p className="text-sm text-destructive bg-red-50 dark:bg-red-950/30 rounded-md p-3 break-words"><b>Last error:</b> {lastError}</p>}
 
       {!!missed.data?.missed && (
         <Card className="p-4 sm:p-6 space-y-2">
@@ -122,7 +122,7 @@ export default function AdminEmailPage() {
                 <span className="text-xs text-muted-foreground ml-auto">{new Date(r.created_at).toLocaleString()}</span>
               </div>
               {r.subject && <div className="text-muted-foreground truncate">{r.subject}</div>}
-              {r.error && <div className="text-red-700 break-words">{r.error}</div>}
+              {r.error && <div className="text-destructive break-words">{r.error}</div>}
             </li>
           ))}
         </ul>

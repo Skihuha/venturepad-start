@@ -1,5 +1,7 @@
+import { setPageTitle } from "@/lib/page-title";
+import { safeUrl } from "@/lib/safe-url";
 import { BackToResults } from "@/components/layout/BackToResults";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -111,18 +113,20 @@ export default function InvestorProfilePage() {
   const { data: countries } = useQuery({ queryKey: ["ref-countries"], queryFn: loadCountries, staleTime: Infinity });
   const names = useMemo(() => Object.fromEntries((countries ?? []).map((c) => [c.iso2, c.name])), [countries]);
 
+  useEffect(() => { if (data?.investor?.name) setPageTitle(data.investor.name); }, [data?.investor?.name]);
+
   if (!slug || (error as any)?.status_code === 404) {
     return (
       <RedirectWithError title="Investor not found" detail="This investor profile doesn't exist or has moved."
-        to="/investor-agent" toLabel="Investor Match" />
+        to="/market-intelligence" toLabel="Market" />
     );
   }
   if (isLoading) return <div className="max-w-5xl mx-auto w-full p-8 text-center text-muted-foreground animate-pulse">Loading investor profile…</div>;
   if (isError || !data) {
     return (
       <div className="max-w-5xl mx-auto w-full py-20 text-center space-y-3">
-        <p className="font-semibold">{(error as any)?.status_code === 404 ? "We couldn't find that investor." : "Couldn't load this profile."}</p>
-        <Button asChild variant="outline"><Link to="/investor-agent">Back to Investor Match</Link></Button>
+        <h1 className="font-semibold">{(error as any)?.status_code === 404 ? "We couldn't find that investor." : "Couldn't load this profile."}</h1>
+        <Button asChild variant="outline"><Link to="/market-intelligence">Back to Market</Link></Button>
       </div>
     );
   }
@@ -148,9 +152,10 @@ export default function InvestorProfilePage() {
   const ticket = inv.ticket_display || (inv.ticket_min_usd || inv.ticket_max_usd
     ? `${inv.ticket_min_usd ? fmtUsd(Number(inv.ticket_min_usd)) : "?"} – ${inv.ticket_max_usd ? fmtUsd(Number(inv.ticket_max_usd)) : "?"}` : null);
 
-  const addToCrm = () => {
+  const addToCrm = async () => {
     const email = data.contacts?.find((c) => c.email)?.email ?? undefined;
-    addInvestor({ name: inv.name, organization: inv.name, stageId: "lead", website: inv.website ?? undefined, email, investor_listing_id: inv.id });
+    try { await addInvestor({ name: inv.name, organization: inv.name, stageId: "lead", website: inv.website ?? undefined, email, investor_listing_id: inv.id }); }
+    catch { toast.error(`Couldn't add ${inv.name}`, { description: "Check your connection and try again." }); return; }
     toast.success(`${inv.name} added to your investor tracker`);
   };
 
@@ -173,7 +178,7 @@ export default function InvestorProfilePage() {
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {where && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{where}</span>}
             {inv.website && (
-              <a href={inv.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground underline">
+              <a href={safeUrl(inv.website)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground underline">
                 <Globe className="h-4 w-4" />{inv.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
               </a>
             )}
@@ -181,7 +186,7 @@ export default function InvestorProfilePage() {
         </div>
         <div className="flex gap-2 shrink-0">
           {inv.application_url && (
-            <Button asChild className="gap-1"><a href={inv.application_url} target="_blank" rel="noopener noreferrer">Pitch / apply <ExternalLink className="h-4 w-4" /></a></Button>
+            <Button asChild className="gap-1"><a href={safeUrl(inv.application_url)} target="_blank" rel="noopener noreferrer">Pitch / apply <ExternalLink className="h-4 w-4" /></a></Button>
           )}
           <Button variant="outline" className="gap-1" onClick={addToCrm}><Plus className="h-4 w-4" /> Add to CRM</Button>
         </div>
@@ -300,7 +305,7 @@ export default function InvestorProfilePage() {
                   </p>
                 )}
                 {d.source_url && (
-                  <a href={d.source_url} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground underline inline-flex items-center gap-1 mt-1">
+                  <a href={safeUrl(d.source_url)} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground underline inline-flex items-center gap-1 mt-1">
                     <ShieldCheck className="h-3 w-3" /> Source: {d.source_name || "link"}
                   </a>
                 )}
@@ -333,7 +338,7 @@ export default function InvestorProfilePage() {
       </InvestorGate>
 
       <p className="text-xs text-muted-foreground">
-        Source: {SOURCE_LABELS[inv.source] ?? inv.source}{inv.source_url ? <> · <a href={inv.source_url} target="_blank" rel="noopener noreferrer" className="underline">reference</a></> : null}
+        Source: {SOURCE_LABELS[inv.source] ?? inv.source}{inv.source_url ? <> · <a href={safeUrl(inv.source_url)} target="_blank" rel="noopener noreferrer" className="underline">reference</a></> : null}
         {inv.last_verified_at ? ` · verified ${fmtDate(String(inv.last_verified_at).slice(0, 10))}` : ""}
       </p>
     </div>

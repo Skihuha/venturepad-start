@@ -123,25 +123,25 @@ export default function CompleteInvestorApplicationPage() {
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
-              <Input placeholder="e.g. Jane Osei" value={fullName} onChange={(e) => setFullName(e.target.value)} required
+              <label htmlFor="complete-investor-application-full-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+              <Input id="complete-investor-application-full-name" placeholder="e.g. Jane Osei" value={fullName} onChange={(e) => setFullName(e.target.value)} required
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm / Fund Name *</label>
-                <Input placeholder="e.g. Novastar Ventures" value={firmName} onChange={(e) => setFirmName(e.target.value)} required
+                <label htmlFor="complete-investor-application-firm-fund-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm / Fund Name *</label>
+                <Input id="complete-investor-application-firm-fund-name" placeholder="e.g. Novastar Ventures" value={firmName} onChange={(e) => setFirmName(e.target.value)} required
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Title</label>
-                <Input placeholder="e.g. Principal" value={title} onChange={(e) => setTitle(e.target.value)}
+                <label htmlFor="complete-investor-application-title" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Title</label>
+                <Input id="complete-investor-application-title" placeholder="e.g. Principal" value={title} onChange={(e) => setTitle(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Investor Type *</label>
-              <select value={investorType} onChange={(e) => setInvestorType(e.target.value)}
+              <label htmlFor="complete-investor-application-investor-type" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Investor Type *</label>
+              <select id="complete-investor-application-investor-type" value={investorType} onChange={(e) => setInvestorType(e.target.value)}
                 className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                 <option value="VC">VC</option>
                 <option value="Angel">Angel</option>
@@ -153,20 +153,20 @@ export default function CompleteInvestorApplicationPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</label>
-              <Input placeholder="https://linkedin.com/in/..." value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} required
+              <label htmlFor="complete-investor-application-linkedin-url" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</label>
+              <Input id="complete-investor-application-linkedin-url" placeholder="https://linkedin.com/in/..." value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} required
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
             <TagSelect label="Target Sectors (optional)" options={SECTORS} selected={targetSectors} onChange={setTargetSectors} />
 
-            <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Stages (optional)</label>
+            <div role="group" aria-label="Target Stages" className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Stages (optional)</p>
               <div className="flex flex-wrap gap-2">
                 {STAGES.map((s) => {
                   const selected = targetStages.includes(s.value);
                   return (
-                    <button key={s.value} type="button" onClick={() => toggleStage(s.value)}
+                    <button aria-pressed={!!selected} key={s.value} type="button" onClick={() => toggleStage(s.value)}
                       className={cn("px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
                         selected ? "bg-primary text-primary-foreground border-primary" : "bg-transparent text-muted-foreground border-border hover:border-primary/40")}>
                       {s.label}
@@ -181,13 +181,13 @@ export default function CompleteInvestorApplicationPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Min (USD)</label>
-                <Input type="number" placeholder="e.g. 25000" value={checkSizeMin} onChange={(e) => setCheckSizeMin(e.target.value)}
+                <label htmlFor="complete-investor-application-check-size-min" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Min (USD)</label>
+                <Input id="complete-investor-application-check-size-min" type="number" placeholder="e.g. 25000" value={checkSizeMin} onChange={(e) => setCheckSizeMin(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Max (USD)</label>
-                <Input type="number" placeholder="e.g. 500000" value={checkSizeMax} onChange={(e) => setCheckSizeMax(e.target.value)}
+                <label htmlFor="complete-investor-application-check-size-max" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Max (USD)</label>
+                <Input id="complete-investor-application-check-size-max" type="number" placeholder="e.g. 500000" value={checkSizeMax} onChange={(e) => setCheckSizeMax(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
             </div>

@@ -4,6 +4,7 @@
 // through data_api_resolve, which also checks the plan still includes the API. 60 calls a
 // minute and 10,000 a day per key (_shared/rate-limit.ts). Only published rounds.
 import { serviceKey as getServiceKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { allow } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
@@ -19,9 +20,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 const DEAL_SELECT = "id, date_announced, stage, instrument, amount_usd, amount_original, currency, source_url, scope, " +
-  "companies!inner(name, slug, hq_country, sectors), deal_investors(role, investors(name, slug)), deal_sources(url)";
+  "companies!deals_company_id_fkey!inner(name, slug, hq_country, sectors), deal_investors(role, investors(name, slug)), deal_sources(url)";
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "GET") return json({ error: "Only GET" }, 405);
   const url = new URL(req.url);

@@ -54,6 +54,19 @@ describe("idle logout", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
+  it("warns a minute before, and one press keeps the session", async () => {
+    const { result } = renderHook(() => useIdleLogout());
+    await act(async () => {});
+    act(() => { vi.advanceTimersByTime(3.5 * MIN); });
+    expect(result.current.warning).toBe(false);
+    act(() => { vi.advanceTimersByTime(0.75 * MIN); });
+    expect(result.current.warning).toBe(true);
+    act(() => { result.current.stay(); });
+    expect(result.current.warning).toBe(false);
+    act(() => { vi.advanceTimersByTime(3.5 * MIN); });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it("signs out ONLY this browser after 5 minutes with no activity anywhere", async () => {
     await start();
     await act(async () => { vi.advanceTimersByTime(5.5 * MIN); });

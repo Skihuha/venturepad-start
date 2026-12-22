@@ -133,7 +133,7 @@ export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">What's coming up?</p>
               <div className="flex flex-wrap gap-2">
                 {GOALS.filter((g) => products.some((p) => p.id === g.product)).map((g) => (
-                  <button key={g.key} type="button" onClick={() => setSelected(g.product)}
+                  <button aria-pressed={selected === g.product} key={g.key} type="button" onClick={() => setSelected(g.product)}
                     className={cn("px-3 min-h-[36px] rounded-full text-xs font-semibold border transition-colors",
                       selected === g.product ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/40")}>
                     {g.label}

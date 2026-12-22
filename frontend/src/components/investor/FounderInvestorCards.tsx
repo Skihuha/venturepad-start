@@ -1,6 +1,7 @@
 // ── Founder side of the investor link ────────────────────────────────────────
 // InvestorOptIn: "Let matching investors see you", with exactly what they'd see.
 // IntroRequests: investors asking to meet you; accept shares your name, startup and email.
+import { safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -113,7 +114,7 @@ export function IntroRequests() {
           <p className="text-sm italic">“{r.note}”</p>
           <div className="flex flex-wrap gap-3 text-xs">
             {r.investor.fund_slug && <Link to={investorHref(r.investor.fund_slug)} className="text-primary hover:underline min-h-[32px] inline-flex items-center">Their fund's record</Link>}
-            {r.investor.linkedin && <a href={r.investor.linkedin} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 min-h-[32px]"><Linkedin className="h-3.5 w-3.5" /> LinkedIn</a>}
+            {r.investor.linkedin && <a href={safeUrl(r.investor.linkedin)} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 min-h-[32px]"><Linkedin className="h-3.5 w-3.5" /> LinkedIn</a>}
           </div>
           <Textarea rows={2} maxLength={800} placeholder="Optional reply (e.g. a good time to talk, or your deck link)" value={reply[r.id] ?? ""} onChange={(e) => setReply({ ...reply, [r.id]: e.target.value })} />
           <div className="flex flex-wrap gap-2">

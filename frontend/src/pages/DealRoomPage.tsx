@@ -119,9 +119,9 @@ export default function DealRoomPage() {
             <Button size="sm" onClick={() => setShowStart(true)}><Plus className="h-4 w-4 mr-1" />New deal</Button>
           </div>
           {deals.map((d) => (
-            <Card key={d.id} className="p-4 cursor-pointer hover:border-primary/40" onClick={() => { setOpen(d); go({ deal: d.id }); }}>
+            <Card key={d.id} className="relative p-4 hover:border-primary/40 focus-within:ring-2 focus-within:ring-ring">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-black">{d.title}</span>
+                <button type="button" className="font-black text-left outline-none after:absolute after:inset-0" onClick={() => { setOpen(d); go({ deal: d.id }); }}>{d.title}</button>
                 {d.investor_name && <span className="text-xs text-muted-foreground">· {d.investor_name}</span>}
                 <span className="ml-auto text-xs font-bold uppercase text-muted-foreground">
                   {d.status === "signed" ? "Signed" : d.status === "declined" ? "Declined" : d.path === "plan" ? "Planning" : d.path === "compare" ? "Comparing" : "Negotiating"}

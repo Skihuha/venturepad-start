@@ -1,3 +1,5 @@
+import { OverlayPanel } from "@/components/ui/overlay-panel";
+import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings, Hourglass } from "@/components/icons";
 import { Card } from "@/components/ui/card";
@@ -113,7 +115,7 @@ function EngineCard({ engine }: { engine: any }) {
             <EngineStatus status={engine.status} />
           </div>
         </div>
-        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 shrink-0" onClick={() => setExpanded(!expanded)}>
+        <Button aria-label={expanded ? "Hide details" : "Show details"} variant="ghost" size="sm" className="h-7 w-7 p-0 shrink-0" onClick={() => setExpanded(!expanded)}>
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </Button>
       </div>
@@ -245,7 +247,7 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
               </Button>
             </>
           )}
-          <Button size="sm" variant="ghost" onClick={() => setExpanded(!expanded)}>
+          <Button aria-label={expanded ? "Hide details" : "Show details"} size="sm" variant="ghost" onClick={() => setExpanded(!expanded)}>
             {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </Button>
         </div>
@@ -265,11 +267,11 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
           )}
           <div className="flex gap-4 flex-wrap">
             {app.linkedin_url && (
-              <a href={app.linkedin_url} target="_blank" rel="noopener noreferrer"
+              <a href={safeUrl(app.linkedin_url)} target="_blank" rel="noopener noreferrer"
                 className="text-primary text-xs underline">View LinkedIn →</a>
             )}
             {app.portfolio_url && (
-              <a href={app.portfolio_url} target="_blank" rel="noopener noreferrer"
+              <a href={safeUrl(app.portfolio_url)} target="_blank" rel="noopener noreferrer"
                 className="text-primary text-xs underline">Portfolio →</a>
             )}
           </div>
@@ -379,7 +381,7 @@ function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void })
             </p>
             <div className="flex flex-wrap gap-3 mt-2 text-xs">
               {deal.source_url && (
-                <a href={deal.source_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                <a href={safeUrl(deal.source_url)} target="_blank" rel="noopener noreferrer" className="text-primary underline">
                   Source{deal.corroborating_sources?.length ? ` (+${deal.corroborating_sources.length} more)` : ""} →
                 </a>
               )}
@@ -498,7 +500,7 @@ function InvestorAppCard({ app, onAction }: { app: any; onAction: () => void }) 
               {app.firm_name}{app.title ? ` · ${app.title}` : ""} · Applied {new Date(app.created_at).toLocaleDateString()}
             </p>
             {app.linkedin_url && (
-              <a href={app.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-primary text-xs underline mt-1 inline-block">
+              <a href={safeUrl(app.linkedin_url)} target="_blank" rel="noopener noreferrer" className="text-primary text-xs underline mt-1 inline-block">
                 View LinkedIn →
               </a>
             )}
@@ -1020,7 +1022,7 @@ export default function AdminDashboardPage() {
             <AlertOctagon className="h-4 w-4" />
             Errors
             {unresolvedErrorLogs.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-red-700 text-white text-xs font-bold flex items-center justify-center">
                 {unresolvedErrorLogs.length}
               </span>
             )}
@@ -1352,10 +1354,10 @@ export default function AdminDashboardPage() {
                     <p className="text-xs text-muted-foreground">{inv.category} · {inv.amount_display} · {(inv.geography_focus || []).join(", ")}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setInvForm({...inv}); setInvModal(inv); }}>
+                    <Button aria-label="Edit investor" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setInvForm({...inv}); setInvModal(inv); }}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-700" onClick={() => handleDeleteInvestor(inv.id)}>
+                    <Button aria-label="Remove investor" variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-700" onClick={() => handleDeleteInvestor(inv.id)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
@@ -1366,21 +1368,21 @@ export default function AdminDashboardPage() {
 
           {/* ── Add/Edit Modal ───────────────────────────────────────────── */}
           {invModal !== null && (
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <OverlayPanel title={invModal?.id ? "Edit investor" : "Add investor"} onClose={() => setInvModal(null)}>
               <Card className="max-w-2xl w-full p-6 shadow-none max-h-[90vh] overflow-y-auto">
                 <h2 className="font-sans font-bold text-xl mb-4">{invModal?.id ? "Edit Investor" : "Add New Investor"}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   <div className="space-y-1">
-                    <Label>Name *</Label>
-                    <Input value={invForm.name || ""} onChange={e => setInvForm({...invForm, name: e.target.value})} placeholder="Fund/Investor name" />
+                    <Label htmlFor="admin-dashboard-name">Name *</Label>
+                    <Input id="admin-dashboard-name" value={invForm.name || ""} onChange={e => setInvForm({...invForm, name: e.target.value})} placeholder="Fund/Investor name" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Organization</Label>
-                    <Input value={invForm.organization || ""} onChange={e => setInvForm({...invForm, organization: e.target.value})} placeholder="Organization name" />
+                    <Label htmlFor="admin-dashboard-organization">Organization</Label>
+                    <Input id="admin-dashboard-organization" value={invForm.organization || ""} onChange={e => setInvForm({...invForm, organization: e.target.value})} placeholder="Organization name" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Category</Label>
-                    <select className="w-full h-10 rounded-md border bg-background px-3 text-sm" value={invForm.category || "vcs"} onChange={e => setInvForm({...invForm, category: e.target.value})}>
+                    <Label htmlFor="admin-dashboard-category">Category</Label>
+                    <select id="admin-dashboard-category" className="w-full h-10 rounded-md border bg-background px-3 text-sm" value={invForm.category || "vcs"} onChange={e => setInvForm({...invForm, category: e.target.value})}>
                       <option value="vcs">VC</option>
                       <option value="accelerators">Accelerator</option>
                       <option value="angels">Angel</option>
@@ -1388,60 +1390,60 @@ export default function AdminDashboardPage() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <Label>Check Size (display)</Label>
-                    <Input value={invForm.amount_display || ""} onChange={e => setInvForm({...invForm, amount_display: e.target.value})} placeholder="e.g. $100K – $500K" />
+                    <Label htmlFor="admin-dashboard-check-size">Check Size (display)</Label>
+                    <Input id="admin-dashboard-check-size" value={invForm.amount_display || ""} onChange={e => setInvForm({...invForm, amount_display: e.target.value})} placeholder="e.g. $100K – $500K" />
                   </div>
                   <div className="space-y-1 col-span-2">
-                    <Label>Description</Label>
-                    <Textarea value={invForm.description || ""} onChange={e => setInvForm({...invForm, description: e.target.value})} rows={3} />
+                    <Label htmlFor="admin-dashboard-description">Description</Label>
+                    <Textarea id="admin-dashboard-description" value={invForm.description || ""} onChange={e => setInvForm({...invForm, description: e.target.value})} rows={3} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Website</Label>
-                    <Input value={invForm.website || ""} onChange={e => setInvForm({...invForm, website: e.target.value})} placeholder="https://" />
+                    <Label htmlFor="admin-dashboard-website">Website</Label>
+                    <Input id="admin-dashboard-website" value={invForm.website || ""} onChange={e => setInvForm({...invForm, website: e.target.value})} placeholder="https://" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Contact Email</Label>
-                    <Input value={invForm.contact_email || ""} onChange={e => setInvForm({...invForm, contact_email: e.target.value})} placeholder="pitch@fund.com" />
+                    <Label htmlFor="admin-dashboard-contact-email">Contact Email</Label>
+                    <Input id="admin-dashboard-contact-email" value={invForm.contact_email || ""} onChange={e => setInvForm({...invForm, contact_email: e.target.value})} placeholder="pitch@fund.com" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Contact Name</Label>
-                    <Input value={invForm.contact_name || ""} onChange={e => setInvForm({...invForm, contact_name: e.target.value})} />
+                    <Label htmlFor="admin-dashboard-contact-name">Contact Name</Label>
+                    <Input id="admin-dashboard-contact-name" value={invForm.contact_name || ""} onChange={e => setInvForm({...invForm, contact_name: e.target.value})} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Contact Title</Label>
-                    <Input value={invForm.contact_title || ""} onChange={e => setInvForm({...invForm, contact_title: e.target.value})} />
+                    <Label htmlFor="admin-dashboard-contact-title">Contact Title</Label>
+                    <Input id="admin-dashboard-contact-title" value={invForm.contact_title || ""} onChange={e => setInvForm({...invForm, contact_title: e.target.value})} />
                   </div>
                   <div className="space-y-1">
-                    <Label>LinkedIn URL</Label>
-                    <Input value={invForm.linkedin_url || ""} onChange={e => setInvForm({...invForm, linkedin_url: e.target.value})} placeholder="https://linkedin.com/..." />
+                    <Label htmlFor="admin-dashboard-linkedin-url">LinkedIn URL</Label>
+                    <Input id="admin-dashboard-linkedin-url" value={invForm.linkedin_url || ""} onChange={e => setInvForm({...invForm, linkedin_url: e.target.value})} placeholder="https://linkedin.com/..." />
                   </div>
                   <div className="space-y-1">
-                    <Label>Sectors (comma-separated)</Label>
-                    <Input
+                    <Label htmlFor="admin-dashboard-sectors">Sectors (comma-separated)</Label>
+                    <Input id="admin-dashboard-sectors"
                       value={(invForm.sector_focus_json || []).join(", ")}
                       onChange={e => setInvForm({...invForm, sector_focus_json: e.target.value.split(",").map((s: string) => s.trim()).filter(Boolean)})}
                       placeholder="Fintech, SaaS, Healthtech"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Stages (comma-separated)</Label>
-                    <Input
+                    <Label htmlFor="admin-dashboard-stages">Stages (comma-separated)</Label>
+                    <Input id="admin-dashboard-stages"
                       value={(invForm.stage_focus || []).join(", ")}
                       onChange={e => setInvForm({...invForm, stage_focus: e.target.value.split(",").map((s: string) => s.trim()).filter(Boolean)})}
                       placeholder="Pre-Seed, Seed, Series A"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Geography (comma-separated)</Label>
-                    <Input
+                    <Label htmlFor="admin-dashboard-geography">Geography (comma-separated)</Label>
+                    <Input id="admin-dashboard-geography"
                       value={(invForm.geography_focus || []).join(", ")}
                       onChange={e => setInvForm({...invForm, geography_focus: e.target.value.split(",").map((s: string) => s.trim()).filter(Boolean)})}
                       placeholder="Nigeria, Pan-Africa, Global"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Portfolio Companies (JSON)</Label>
-                    <Input
+                    <Label htmlFor="admin-dashboard-portfolio-companies">Portfolio Companies (JSON)</Label>
+                    <Input id="admin-dashboard-portfolio-companies"
                       value={JSON.stringify(invForm.portfolio_companies || [])}
                       onChange={e => { try { setInvForm({...invForm, portfolio_companies: JSON.parse(e.target.value)}); } catch {} }}
                       placeholder='[{"name":"Flutterwave","sector":"Fintech"}]'
@@ -1463,7 +1465,7 @@ export default function AdminDashboardPage() {
                   <Button onClick={handleSaveInvestor} disabled={!invForm.name}>Save Investor</Button>
                 </div>
               </Card>
-            </div>
+            </OverlayPanel>
           )}
         </TabsContent>
 
@@ -1518,10 +1520,10 @@ export default function AdminDashboardPage() {
                     <p className="text-sm text-muted-foreground italic leading-relaxed">"{t.text}"</p>
                   </div>
                   <div className="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-border/50">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setTestForm({...t}); setTestModal(t); }}>
+                    <Button aria-label="Edit testimonial" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setTestForm({...t}); setTestModal(t); }}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-700" onClick={() => handleDeleteTestimonial(t.id)}>
+                    <Button aria-label="Remove testimonial" variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-700" onClick={() => handleDeleteTestimonial(t.id)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
@@ -1532,25 +1534,25 @@ export default function AdminDashboardPage() {
 
           {/* ── Testimonial Add/Edit Modal ─────────────────────────────────── */}
           {testModal !== null && (
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <OverlayPanel title={testModal?.id ? "Edit testimonial" : "Add testimonial"} onClose={() => setTestModal(null)}>
               <Card className="max-w-md w-full p-6 shadow-none">
                 <h2 className="font-sans font-bold text-xl mb-4">{testModal?.id ? "Edit Testimonial" : "Add Testimonial"}</h2>
                 <div className="space-y-4 mb-6">
                   <div className="space-y-1">
-                    <Label>Founder Name *</Label>
-                    <Input value={testForm.name || ""} onChange={e => setTestForm({...testForm, name: e.target.value})} placeholder="e.g. Chidi Okafor" />
+                    <Label htmlFor="admin-dashboard-founder-name">Founder Name *</Label>
+                    <Input id="admin-dashboard-founder-name" value={testForm.name || ""} onChange={e => setTestForm({...testForm, name: e.target.value})} placeholder="e.g. Chidi Okafor" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Role / Company *</Label>
-                    <Input value={testForm.role || ""} onChange={e => setTestForm({...testForm, role: e.target.value})} placeholder="e.g. CEO, AgriLink Kenya" />
+                    <Label htmlFor="admin-dashboard-role-company">Role / Company *</Label>
+                    <Input id="admin-dashboard-role-company" value={testForm.role || ""} onChange={e => setTestForm({...testForm, role: e.target.value})} placeholder="e.g. CEO, AgriLink Kenya" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Testimonial Content *</Label>
-                    <Textarea value={testForm.text || ""} onChange={e => setTestForm({...testForm, text: e.target.value})} rows={4} placeholder="Brutal check is exactly why it worked..." />
+                    <Label htmlFor="admin-dashboard-testimonial-content">Testimonial Content *</Label>
+                    <Textarea id="admin-dashboard-testimonial-content" value={testForm.text || ""} onChange={e => setTestForm({...testForm, text: e.target.value})} rows={4} placeholder="Brutal check is exactly why it worked..." />
                   </div>
                   <div className="space-y-1">
-                    <Label>Avatar Image URL (optional)</Label>
-                    <Input value={testForm.image || ""} onChange={e => setTestForm({...testForm, image: e.target.value})} placeholder="https://images.unsplash.com/..." />
+                    <Label htmlFor="admin-dashboard-avatar-image-url">Avatar Image URL (optional)</Label>
+                    <Input id="admin-dashboard-avatar-image-url" value={testForm.image || ""} onChange={e => setTestForm({...testForm, image: e.target.value})} placeholder="https://images.unsplash.com/..." />
                   </div>
                   <div className="flex items-center gap-2">
                     <input type="checkbox" id="test-active" checked={!!testForm.is_active} onChange={e => setTestForm({...testForm, is_active: e.target.checked})} className="h-4 w-4" />
@@ -1562,7 +1564,7 @@ export default function AdminDashboardPage() {
                   <Button onClick={handleSaveTestimonial} disabled={!testForm.name || !testForm.role || !testForm.text}>Save Testimonial</Button>
                 </div>
               </Card>
-            </div>
+            </OverlayPanel>
           )}
         </TabsContent>
 
@@ -1613,15 +1615,15 @@ export default function AdminDashboardPage() {
                       <p className="text-muted-foreground"><strong>Date:</strong> {ev.date_time || ev.event_date || "—"}</p>
                       {ev.key_investors && <p className="text-muted-foreground"><strong>Investors:</strong> {ev.key_investors}</p>}
                       {ev.confirmed_attendees && <p className="text-muted-foreground"><strong>Attendees:</strong> {ev.confirmed_attendees}</p>}
-                      <p className="text-muted-foreground"><strong>Link:</strong> <span className="text-primary hover:underline cursor-pointer" onClick={() => window.open(ev.link, "_blank")}>{ev.link}</span></p>
+                      <p className="text-muted-foreground"><strong>Link:</strong> <a className="text-primary underline break-all" href={safeUrl(ev.link)} target="_blank" rel="noopener noreferrer">{ev.link}</a></p>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-border/50">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEventForm({...ev}); setEventModal(ev); }}>
+                    <Button aria-label="Edit event" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEventForm({...ev}); setEventModal(ev); }}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-700" onClick={() => handleDeleteEvent(ev.id)}>
+                    <Button aria-label="Remove event" variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-700" onClick={() => handleDeleteEvent(ev.id)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
@@ -1632,18 +1634,18 @@ export default function AdminDashboardPage() {
 
           {/* ── VC Event Add/Edit Modal ────────────────────────────────────── */}
           {eventModal !== null && (
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <OverlayPanel title={eventModal?.id ? "Edit event" : "Add event"} onClose={() => setEventModal(null)}>
               <Card className="max-w-lg w-full p-6 shadow-none max-h-[90vh] overflow-y-auto space-y-4">
                 <h2 className="font-sans font-bold text-xl">{eventModal?.id ? "Edit VC Event" : "Add VC Event"}</h2>
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <Label>Event Title *</Label>
-                    <Input value={eventForm.title || ""} onChange={e => setEventForm({...eventForm, title: e.target.value})} placeholder="e.g. Lagos VC Speed Dating & Mixer" />
+                    <Label htmlFor="admin-dashboard-event-title">Event Title *</Label>
+                    <Input id="admin-dashboard-event-title" value={eventForm.title || ""} onChange={e => setEventForm({...eventForm, title: e.target.value})} placeholder="e.g. Lagos VC Speed Dating & Mixer" />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <Label>Category *</Label>
-                      <select 
+                      <Label htmlFor="admin-dashboard-category-2">Category *</Label>
+                      <select id="admin-dashboard-category-2" 
                         value={eventForm.category || "mixer"} 
                         onChange={e => setEventForm({...eventForm, category: e.target.value})}
                         className="w-full h-10 rounded-[8px] border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1661,24 +1663,24 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <Label>Location / Venue *</Label>
-                    <Input value={eventForm.location || ""} onChange={e => setEventForm({...eventForm, location: e.target.value})} placeholder="e.g. Zone Tech Park, Gbagada, Lagos" />
+                    <Label htmlFor="admin-dashboard-location-venue">Location / Venue *</Label>
+                    <Input id="admin-dashboard-location-venue" value={eventForm.location || ""} onChange={e => setEventForm({...eventForm, location: e.target.value})} placeholder="e.g. Zone Tech Park, Gbagada, Lagos" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Key VCs Attending (comma-separated)</Label>
-                    <Input value={eventForm.key_investors || ""} onChange={e => setEventForm({...eventForm, key_investors: e.target.value})} placeholder="e.g. TLcom Capital, Ventures Platform" />
+                    <Label htmlFor="admin-dashboard-key-vcs-attending">Key VCs Attending (comma-separated)</Label>
+                    <Input id="admin-dashboard-key-vcs-attending" value={eventForm.key_investors || ""} onChange={e => setEventForm({...eventForm, key_investors: e.target.value})} placeholder="e.g. TLcom Capital, Ventures Platform" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Confirmed High-Value Attendees (comma-separated)</Label>
-                    <Input value={eventForm.confirmed_attendees || ""} onChange={e => setEventForm({...eventForm, confirmed_attendees: e.target.value})} placeholder="e.g. Emma Mwangi (AgriLink), Sarah Chen (Novastar)" />
+                    <Label htmlFor="admin-dashboard-confirmed-high-value-attende">Confirmed High-Value Attendees (comma-separated)</Label>
+                    <Input id="admin-dashboard-confirmed-high-value-attende" value={eventForm.confirmed_attendees || ""} onChange={e => setEventForm({...eventForm, confirmed_attendees: e.target.value})} placeholder="e.g. Emma Mwangi (AgriLink), Sarah Chen (Novastar)" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Registration Link *</Label>
-                    <Input value={eventForm.link || ""} onChange={e => setEventForm({...eventForm, link: e.target.value})} placeholder="e.g. https://lu.ma/lagos-vc-speed-dating" />
+                    <Label htmlFor="admin-dashboard-registration-link">Registration Link *</Label>
+                    <Input id="admin-dashboard-registration-link" value={eventForm.link || ""} onChange={e => setEventForm({...eventForm, link: e.target.value})} placeholder="e.g. https://lu.ma/lagos-vc-speed-dating" />
                   </div>
                   <div className="space-y-1">
-                    <Label>Strategy Tips for Founders</Label>
-                    <Textarea value={eventForm.tips || ""} onChange={e => setEventForm({...eventForm, tips: e.target.value})} rows={3} placeholder="Prepare a 60s elevator pitch focused on CAC/LTV..." />
+                    <Label htmlFor="admin-dashboard-strategy-tips-for-founders">Strategy Tips for Founders</Label>
+                    <Textarea id="admin-dashboard-strategy-tips-for-founders" value={eventForm.tips || ""} onChange={e => setEventForm({...eventForm, tips: e.target.value})} rows={3} placeholder="Prepare a 60s elevator pitch focused on CAC/LTV..." />
                   </div>
                   <div className="flex items-center gap-2 pt-2">
                     <input type="checkbox" id="ev-active" checked={!!eventForm.is_active} onChange={e => setEventForm({...eventForm, is_active: e.target.checked})} className="h-4 w-4" />
@@ -1690,7 +1692,7 @@ export default function AdminDashboardPage() {
                   <Button onClick={handleSaveEvent} disabled={!eventForm.title || !eventForm.location || !eventForm.link || !eventForm.starts_at}>Save Event</Button>
                 </div>
               </Card>
-            </div>
+            </OverlayPanel>
           )}
         </TabsContent>
 
@@ -1837,7 +1839,7 @@ function AdvisorMarketplacePanel() {
                 {a.verified && <CheckCircle className="h-4 w-4 text-green-500" />}
                 {a.avg_rating > 0 && <span className="text-xs font-bold text-brand-600 inline-flex items-center gap-0.5"><Star className="h-3 w-3" /> {a.avg_rating.toFixed(1)}</span>}
                 <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full",
-                  a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-700"
+                  a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-800"
                 )}>{a.availability_status}</span>
               </div>
             </div>
@@ -1861,7 +1863,7 @@ function AdvisorMarketplacePanel() {
                   r.status === "completed" ? "bg-green-100 text-green-700 border-green-200" :
                   r.status === "in_progress" ? "bg-purple-100 text-purple-700 border-purple-200" :
                   r.status === "declined" ? "bg-red-100 text-red-700 border-red-200" :
-                  "bg-brand-100 text-brand-700 border-brand-200"
+                  "bg-brand-100 text-brand-800 border-brand-200"
                 )}>{r.status?.replace(/_/g, " ")}</span>
               </div>
             </div>

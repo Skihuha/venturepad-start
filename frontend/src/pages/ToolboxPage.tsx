@@ -133,7 +133,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
-            <button
+            <button aria-pressed={!!isActive}
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
               className={cn(
@@ -186,7 +186,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
               </div>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPinnedScenarios([])}>Clear All</Button>
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setShowCompare(!showCompare)}>
+                <Button aria-label={showCompare ? "Hide comparison" : "Show comparison"} size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setShowCompare(!showCompare)}>
                   <ChevronRight className={cn("h-4 w-4 transition-transform", showCompare ? "rotate-90" : "-rotate-90")} />
                 </Button>
               </div>

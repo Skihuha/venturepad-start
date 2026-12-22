@@ -3,6 +3,7 @@
 // or to a co-founder or advisor (at most SHARES_PER_DAY a day, so it can't be
 // used to send spam). Body: { kind: dna|sim|deck|agent|deal, id?, to? }
 import { serviceKey as getServiceKey, anonKey as getAnonKey } from "../_shared/keys.ts";
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { sendLogged } from "../_shared/mailer.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
@@ -27,7 +28,7 @@ export const EMAILS_PER_DAY = 30;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

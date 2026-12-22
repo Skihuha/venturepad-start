@@ -16,13 +16,12 @@ on:
     paths: ["supabase/**"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: supabase-deploy
   cancel-in-progress: false
-
-# The workflow token only reads the code.
-permissions:
-  contents: read
 
 jobs:
   # Nothing reaches the live project unless the Edge Functions' tests and type
@@ -34,8 +33,8 @@ jobs:
       run:
         working-directory: supabase/functions
     steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.x
       - name: Unit tests
@@ -50,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Migrations and database rule tests
         run: supabase/tests/run.sh
 
@@ -60,10 +59,13 @@ jobs:
     uses: ./.github/workflows/db-backup.yml
     secrets: inherit
 
+  # The "production" environment is the approval gate: add required reviewers and limit it to
+  # `main` in GitHub → Settings → Environments, and nothing below runs until someone approves.
   deploy:
     needs: [test, database, backup]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: production
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -79,10 +81,10 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.check.outputs.ready == 'true'
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         if: steps.check.outputs.ready == 'true'
         with:
           version: 2.122.1
@@ -102,3 +104,26 @@ jobs:
       - name: Deploy Edge Functions
         if: steps.check.outputs.ready == 'true'
         run: supabase functions deploy --project-ref "$PROJECT_REF" --use-api
+
+      # The health function reads the database, scheduled jobs, email, AI and capacity, so a
+      # bad migration or a function that won't start shows here and turns the run red.
+      - name: Check production after the deploy
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          BASE="https://$PROJECT_REF.supabase.co/functions/v1"
+          for i in $(seq 1 12); do
+            CODE=$(curl -s -m 30 -o health.json -w '%{http_code}' "$BASE/health" || true)
+            [ "$CODE" = "200" ] && break
+            echo "health answered $CODE, trying again"; sleep 10
+          done
+          cat health.json; echo
+          bad=0
+          [ "$CODE" = "200" ] || { echo "::error::health is $CODE after the deploy. Roll back: docs/RUNBOOK.md"; bad=1; }
+          # Every function starts: a CORS preflight runs its code without doing anything.
+          for d in supabase/functions/*/index.ts; do
+            f=$(basename "$(dirname "$d")")
+            CODE=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://ventureprepservices.com' "$BASE/$f" || true)
+            case "$CODE" in 5*|000) CODE=$(sleep 5; curl -s -m 30 -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://ventureprepservices.com' "$BASE/$f" || true);; esac
+            case "$CODE" in 5*|000|404) echo "::error::$f answers $CODE"; bad=1;; esac
+          done
+          exit $bad

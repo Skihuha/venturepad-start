@@ -96,7 +96,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
 
 export default function MethodologyPage() {
   return (
-    <main className="max-w-3xl mx-auto px-4 py-10 space-y-8">
+    <div className="max-w-3xl mx-auto px-4 py-10 space-y-8">
       <header className="space-y-2">
         <h1 className="text-2xl lg:text-3xl font-bold">How we collect funding data</h1>
         <p className="text-muted-foreground">The rounds, investor profiles and patterns in Market Intelligence: where they come from, how they are checked, and what is missing.</p>
@@ -108,6 +108,6 @@ export default function MethodologyPage() {
         </section>
       ))}
       <p className="text-sm"><Link to="/market-intelligence" className="underline">Open Market Intelligence</Link></p>
-    </main>
+    </div>
   );
 }

@@ -7,10 +7,8 @@
 //   since last time → is this you?
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  AlertCircle, ArrowRight, CheckCircle2, Circle, Coins, Dna, Download, EmojiIcon, emojiIcon, Handshake, HelpCircle, History, MessageCircle,
-  RefreshCw, Star, ThumbsUp, Users,
-} from "@/components/icons";
+import { AlertCircle, ArrowRight, CheckCircle2, Circle, Coins, Dna, Download, Handshake, HelpCircle, History, MessageCircle, RefreshCw, Star, ThumbsUp, Users } from "@/components/icons";
+import { EmojiIcon, emojiIcon } from "@/components/icons/emoji-icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

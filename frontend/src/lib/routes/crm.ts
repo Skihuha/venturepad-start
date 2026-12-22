@@ -41,10 +41,10 @@ export function serializeCRM(r: any) {
 
 export async function getFounderId(): Promise<string> {
   const userId = await requireUserId();
-  try {
-    const { data } = await supabase.from("founder_profiles").select("id").eq("user_id", userId).maybeSingle();
-    if (data?.id) return data.id;
-  } catch {}
+  // A failed lookup must not pass as "no profile": the tracker would then load, empty, under the wrong id.
+  const { data, error } = await supabase.from("founder_profiles").select("id").eq("user_id", userId).maybeSingle();
+  fail(error);
+  if (data?.id) return data.id;
 
   try {
     // Name, sector, stage, country and founder type are copied from profiles by
@@ -127,19 +127,9 @@ export async function crmDebrief({ m, body }: Ctx) {
 
 export async function crmList() {
   const founderId = await getFounderId();
-  const userId = await requireUserId();
-
-  try {
-    const { data, error } = await supabase.from("crm_investor_entries").select("*").eq("founder_id", founderId).order("created_at", { ascending: false });
-    if (!error && data) return data.map(serializeCRM);
-  } catch {}
-
-  try {
-    const { data, error } = await supabase.from("crm_investors").select("*").eq("user_id", userId).order("created_at", { ascending: false });
-    if (!error && data) return data.map(serializeCRM);
-  } catch {}
-
-  return [];
+  const { data, error } = await supabase.from("crm_investor_entries").select("*").eq("founder_id", founderId).order("created_at", { ascending: false });
+  fail(error); // the page says it couldn't load; an empty list would look like lost investors
+  return (data ?? []).map(serializeCRM);
 }
 
 export async function crmCreate({ body }: Ctx) {

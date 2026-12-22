@@ -1,3 +1,4 @@
+import { openUrl } from "@/lib/safe-url";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Target, AudioWaveform, Stethoscope, TrendingDown, TrendingUp, Users, BookOpen, Briefcase, Clock, Activity, PieChart, Shield, Crown, Trophy, Database, Newspaper, CheckCircle2, Coins, CreditCard, Loader2, ChevronDown, ChevronUp, FileText, Lock, Scale, ArrowRight, AlertTriangle, ListChecks, BadgeCheck, Dna, Package } from "@/components/icons";
@@ -239,7 +240,7 @@ export default function DashboardPage() {
 
           {/* Accelerator Portal Dropdown Selector — only for founders in a cohort */}
           {myCohortDashboard && <div className="relative z-40 w-full sm:w-auto" ref={portalRef}>
-            <button
+            <button aria-expanded={!!portalOpen}
               onClick={() => setPortalOpen(!portalOpen)}
               className={cn(
                 "flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto px-4 py-2 rounded-[8px] border transition-all text-xs font-bold shadow-sm",
@@ -294,7 +295,7 @@ export default function DashboardPage() {
 
                     <button
                       onClick={() => { setPortalOpen(false); navigate("/portal"); }}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[8px] bg-primary text-white hover:bg-primary/95 text-xs font-black transition-all shadow-md group"
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[8px] bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-black transition-all shadow-md group"
                     >
                       <span>Join with an invite code</span>
                       <ArrowRight className="h-4 w-4 text-white transition-transform group-hover:translate-x-0.5" />
@@ -412,7 +413,7 @@ export default function DashboardPage() {
                               size="sm"
                               variant="outline"
                               className="w-full mt-1 h-7 text-xs font-bold border-primary/20 text-primary hover:bg-primary/5 hover:text-primary gap-1"
-                              onClick={() => window.open(s.meeting_link, "_blank")}
+                              onClick={() => openUrl(s.meeting_link)}
                             >
                               <Users className="h-3 w-3 shrink-0" />
                               Join Live Session
@@ -796,7 +797,7 @@ export default function DashboardPage() {
               ].map(s => (
                 <div key={s.label} className="flex items-center justify-between p-2.5 rounded-lg bg-secondary/50">
                   <div className="flex items-center gap-2">
-                    <Shield className={cn("h-3.5 w-3.5 shrink-0", s.active ? "text-green-500" : "text-muted-foreground/40")} />
+                    <Shield className={cn("h-3.5 w-3.5 shrink-0", s.active ? "text-green-500" : "text-muted-foreground")} />
                     <span className="text-xs">{s.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -878,7 +879,7 @@ export default function DashboardPage() {
                 {ecosystemFeedItems.slice(0, 5).map((a: any) => (
                   <button
                     key={a.id}
-                    onClick={() => a.url ? window.open(a.url, "_blank") : navigate("/market-intelligence?tab=reports")}
+                    onClick={() => a.url ? openUrl(a.url) : navigate("/market-intelligence?tab=reports")}
                     className="w-full flex items-start gap-2.5 p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
                   >
                     <TrendingUp className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
@@ -900,7 +901,7 @@ export default function DashboardPage() {
                 {feedItems.slice(0, 3).map((a: any) => (
                   <button
                     key={a.id}
-                    onClick={() => a.url ? window.open(a.url, "_blank") : navigate("/insights")}
+                    onClick={() => a.url ? openUrl(a.url) : navigate("/insights")}
                     className="w-full flex items-start gap-2.5 p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
                   >
                     <BookOpen className="h-3.5 w-3.5 text-violet-500 shrink-0 mt-0.5" />

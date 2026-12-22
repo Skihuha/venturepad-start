@@ -30,12 +30,12 @@ import { baseHtml, button, dataroomLink, escapeHtml, siteUrl } from "../_shared/
 import { sendLogged } from "../_shared/mailer.ts";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { ARCHETYPES, extractJson, keepRefs, sentenceDiff, EMAIL_RE, googleExport } from "../_shared/dataroom-core.ts";
+import { safeFetch } from "../_shared/safe-fetch.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { serveWithCors } from "../_shared/cors.ts";
 import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
 import { ownVaultPath } from "../_shared/vault-path.ts";
-import { safeFetch } from "../_shared/safe-fetch.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
 setAiAgent("dataroom-intel");
 const CORS = {
@@ -538,6 +538,8 @@ async function importUrl(admin: SupabaseClient, uid: string, b: Body) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 45_000);
   let res: Response;
+  // safeFetch re-checks the address on every redirect hop (the export URL is always a
+  // Google host, but Google can redirect to googleusercontent.com — each hop is checked).
   try { res = await safeFetch(g.url, { signal: ctrl.signal }); }
   catch { throw new HttpError(504, "Google took too long to send the file. Try again."); }
   finally { clearTimeout(t); }

@@ -104,7 +104,7 @@ export function ConvertibleNoteCalculator() {
               </Label>
               <div className="relative">
                 <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>

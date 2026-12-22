@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/auth-store";
@@ -9,10 +9,13 @@ import { useToast } from "@/hooks/use-toast";
 // (2026-12-02). Any mouse, keyboard, scroll or touch activity in any tab resets it.
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
+// People are warned this long before, and can stay signed in with one press (WCAG 2.2.1).
+const WARN_BEFORE_MS = 60 * 1000;
+
 // Activity is recorded at most this often (mousemove/scroll fire constantly).
 const ACTIVITY_THROTTLE_MS = 5_000;
 // How often each tab checks whether the whole site has gone idle.
-const CHECK_EVERY_MS = 15_000;
+const CHECK_EVERY_MS = 5_000;
 // Shared across tabs of this origin: the last time ANY tab saw activity.
 const LAST_ACTIVITY_KEY = "vp-last-activity";
 
@@ -49,6 +52,15 @@ export function useIdleLogout() {
   const logout = useAuthStore((s) => s.logout);
   const lastLocalWrite = useRef(0);
   const loggingOut = useRef(false);
+  const [warning, setWarning] = useState(false);
+  const warned = useRef(false);
+  const warn = (on: boolean) => { if (warned.current !== on) { warned.current = on; setWarning(on); } };
+  const stay = useCallback(() => {
+    lastLocalWrite.current = Date.now();
+    writeLastActivity(lastLocalWrite.current);
+    warned.current = false;
+    setWarning(false);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -59,6 +71,7 @@ export function useIdleLogout() {
     const doLogout = async () => {
       if (loggingOut.current) return;
       loggingOut.current = true;
+      warn(false);
       try {
         await supabase.auth.signOut({ scope: "local" });
       } catch {
@@ -74,7 +87,9 @@ export function useIdleLogout() {
 
     const check = () => {
       if (!lastLocalWrite.current) return; // startup check above hasn't finished
-      if (Date.now() - readLastActivity(lastLocalWrite.current) >= IDLE_TIMEOUT_MS) void doLogout();
+      const idle = Date.now() - readLastActivity(lastLocalWrite.current);
+      if (idle >= IDLE_TIMEOUT_MS) { void doLogout(); return; }
+      warn(idle >= IDLE_TIMEOUT_MS - WARN_BEFORE_MS);
     };
 
     const onActivity = () => {
@@ -111,4 +126,6 @@ export function useIdleLogout() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [isAuthenticated, navigate, logout, toast]);
+
+  return { warning: warning && isAuthenticated, stay };
 }
