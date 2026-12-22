@@ -125,19 +125,24 @@ records on `updates.` alone, or email stops.
 
 ## Backups and restoring the database
 
-**What exists (checked 2026-12-09):** the Supabase project lists **no backups** of its own
+**What exists (checked 2026-12-21):** the Supabase project makes **no backups** of its own
 and point-in-time recovery is off (free plan). So the app keeps its own:
 
-- `.github/workflows/db-backup.yml` runs every night at 04:17 Nairobi and right before
-  every migration deploy. It dumps roles, schema and data, encrypts them with
+- `.github/workflows/db-backup.yml` runs every night (GitHub often starts it hours after 04:17
+  Nairobi) and right before every migration deploy. It dumps roles, schema and data, plus
+  `extras.sql` (file access rules and scheduled jobs, which the dump leaves out), encrypts them with
   `BACKUP_PASSPHRASE` (AES-256, gpg) and keeps them 30 days as workflow artifacts.
-- It needs the repository secret **`BACKUP_PASSPHRASE`**. Without it the job skips
-  (a warning in the Actions log) and nothing is stored, so set it once. Keep the
-  passphrase in a password manager: without it the backups cannot be opened.
-- Upgrading Supabase to Pro adds daily backups (7 days) and lets you turn on
-  point-in-time recovery; worth it once there are paying customers.
+- A run that can't make a backup now **fails**. Until 2026-12-21 it skipped and still showed green.
+- `.github/workflows/db-restore-test.yml` restores the newest backup into a throwaway project every
+  Sunday (`scripts/db/restore-test.sh`) and fails if it is older than 36 hours or incomplete.
+  First restore of a real backup: 2026-12-21, every table, account and policy back in under a minute.
+- Keep the passphrase in a password manager: without it the backups cannot be opened.
+- **Most you can lose:** everything since the last nightly run, about a day (up to 36 hours when
+  GitHub is late). Supabase Pro adds its own daily backups; its point-in-time add-on cuts this to minutes.
+- **Not in any backup:** the files themselves (Founder Vault, advisor files, photos), Edge Function
+  secrets and Vault secrets.
 
-### Restore (test this once into a spare project before you need it)
+### Restore
 
 1. Actions → **Database backup** → pick a run → download the `db-<time>` artifact.
 2. Decrypt and unpack:
@@ -150,7 +155,10 @@ and point-in-time recovery is off (free plan). So the app keeps its own:
    psql "$NEW_DB_URL" -f backup/roles.sql
    psql "$NEW_DB_URL" -f backup/schema.sql
    psql "$NEW_DB_URL" -c "SET session_replication_role = replica" -f backup/data.sql
+   psql "$NEW_DB_URL" -f backup/extras.sql
    ```
+   Turn on the `pg_cron` and `pg_net` extensions first. A few "permission denied" lines for Supabase's
+   own tables are normal. The scheduled jobs do nothing until step 5 sets the Vault entries.
 4. Storage files (Founder Vault, advisor files, photos) are **not** in the dump. They
    live in Supabase Storage; copy buckets with the Supabase CLI or keep them in place if
    only the database was lost.
@@ -244,6 +252,16 @@ these limits. `llama-3.3-70b-versatile` was retired by Groq and removed from eve
 `vercel.json` sends HSTS, nosniff, frame and referrer rules, and an enforced Content Security
 Policy. A new script, font or API host must be added there, in both `vercel.json` files (CI
 compares them).
+
+---
+
+## Data quality
+
+`run_data_quality()` runs every night at 06:31 Nairobi and stores the result of each check in
+`data_quality_results`. A critical failure is written to `error_logs`, so it is in the morning admin email.
+Run the checks at any time (they only read): `SELECT * FROM data_quality_checks() WHERE bad_rows > 0;`
+Admins can call `admin_data_quality_checks()` for the last run next to the one before.
+To add a check, add one `RETURN QUERY SELECT` to `data_quality_checks()` in a new migration.
 
 ---
 

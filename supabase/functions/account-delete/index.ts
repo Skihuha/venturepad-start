@@ -60,7 +60,16 @@ serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const uid = user.id;
   try {
-    const files = await removeFolder(admin, "vault", uid) + await removeFolder(admin, "advisor-photos", uid) + await removeFolder(admin, "advisor-files", uid);
+    let files = await removeFolder(admin, "vault", uid) + await removeFolder(admin, "advisor-photos", uid);
+    // Files shared in an advisor job are stored under the job's id, not the person's.
+    const { data: founders } = await admin.from("founder_profiles").select("id").eq("user_id", uid);
+    const mine = [`user_id.eq.${uid}`, ...(founders ?? []).map((f) => `founder_id.eq.${f.id}`)].join(",");
+    const { data: jobs, error: jobsError } = await admin.from("advisor_requests").select("id").or(mine);
+    if (jobsError) {
+      console.error("account-delete advisor_requests", jobsError.message);
+      return json({ error: "We couldn't delete everything. Nothing about your sign-in was removed; please try again or contact us." }, 500);
+    }
+    for (const job of jobs ?? []) files += await removeFolder(admin, "advisor-files", job.id);
     for (const table of USER_TABLES) {
       const { error } = await admin.from(table).delete().eq("user_id", uid);
       // A table that no longer exists is fine; anything else stops the delete.
@@ -68,6 +77,12 @@ serve(async (req) => {
         console.error("account-delete", table, error.message);
         return json({ error: "We couldn't delete everything. Nothing about your sign-in was removed; please try again or contact us." }, 500);
       }
+    }
+    // The old users table is keyed by id and holds the email address.
+    const { error: legacyError } = await admin.from("users").delete().eq("id", uid);
+    if (legacyError) {
+      console.error("account-delete users", legacyError.message);
+      return json({ error: "We couldn't delete everything. Nothing about your sign-in was removed; please try again or contact us." }, 500);
     }
     const { error } = await admin.auth.admin.deleteUser(uid);
     if (error) {

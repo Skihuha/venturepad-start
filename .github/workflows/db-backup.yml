@@ -3,7 +3,7 @@
 # so this keeps 30 days of encrypted dumps as workflow artifacts.
 # Needs repository secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD,
 # SUPABASE_PROJECT_REF (already used by deploys) and BACKUP_PASSPHRASE (new).
-# Without BACKUP_PASSPHRASE nothing is uploaded: a dump is never stored unencrypted.
+# Without them the job fails and nothing is uploaded: a dump is never stored unencrypted.
 # Restore steps: docs/RUNBOOK.md → "Restore the database".
 name: Database backup
 
@@ -36,8 +36,9 @@ jobs:
         id: check
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$PROJECT_REF" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Backup skipped: set BACKUP_PASSPHRASE (and the Supabase secrets) in the repository settings."
+            # A skipped backup must look like a failure, or nobody notices there are none.
+            echo "::error::No backup was made: set BACKUP_PASSPHRASE and the Supabase secrets in the repository settings."
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -58,8 +59,13 @@ jobs:
           supabase db dump --password "$SUPABASE_DB_PASSWORD" --role-only -f backup/roles.sql
           supabase db dump --password "$SUPABASE_DB_PASSWORD" -f backup/schema.sql
           supabase db dump --password "$SUPABASE_DB_PASSWORD" --data-only --use-copy -f backup/data.sql
-          ls -la backup
-          test -s backup/schema.sql && test -s backup/data.sql
+          # What the dump leaves out: file access rules and scheduled jobs (read-only query).
+          jq -n --rawfile q scripts/db/extras-query.sql '{query: $q}' \
+            | curl -sSf -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query/read-only" \
+                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @- \
+            | jq -r '.[0].sql' > backup/extras.sql
+          for f in roles schema data extras; do test -s "backup/$f.sql" || { echo "::error::$f.sql is empty"; exit 1; }; done
+          grep -q '^COPY "auth"."users"' backup/data.sql || { echo "::error::accounts are missing from the dump"; exit 1; }
 
       - name: Encrypt
         if: steps.check.outputs.ready == 'true'

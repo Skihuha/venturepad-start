@@ -1,0 +1,49 @@
+# Proves the newest backup can be restored: decrypts it, loads it into an empty Supabase project
+# that exists only on this runner, checks it (scripts/db/restore-test.sh), then throws it away.
+# The live project is never touched. The log shows counts only: this repository's logs are public.
+name: Restore test
+
+on:
+  schedule:
+    - cron: "41 4 * * 0"   # Sundays 07:41 Nairobi
+  workflow_dispatch:
+  push:
+    paths: ["scripts/db/**", ".github/workflows/db-restore-test.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: db-restore-test
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Fetch and decrypt the newest backup
+        run: |
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::BACKUP_PASSPHRASE is not set"; exit 1; }
+          read -r ID MADE < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("db-")) and (.expired | not))] | sort_by(.created_at) | last | "\(.id) \(.created_at)"')
+          [ -n "${ID:-}" ] && [ "$ID" != null ] || { echo "::error::there is no backup to restore"; exit 1; }
+          AGE=$(( ($(date +%s) - $(date -d "$MADE" +%s)) / 3600 )); echo "newest backup: $AGE hours old"
+          [ "$AGE" -le 36 ] || echo "::error::the newest backup is $AGE hours old"
+          mkdir -p "$RUNNER_TEMP/b" && cd "$RUNNER_TEMP/b"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > a.zip && unzip -q a.zip
+          gpg --batch --quiet --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --decrypt db-*.gpg | tar -xz
+          [ "$AGE" -le 36 ]
+      - name: Restore into a throwaway project and check it
+        run: scripts/db/restore-test.sh "$RUNNER_TEMP/b/backup"
+      - name: Remove the decrypted copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/b"
