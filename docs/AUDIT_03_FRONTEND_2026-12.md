@@ -19,7 +19,7 @@ exactly what stood in for each. Test on a real iPhone before relying on this for
 | No critical accessibility failures | Met in automated checks and keyboard tests; no screen-reader user has tested it |
 | No broken interactive controls | Met in the click-through (section 5) |
 | No critical browser failures | Met on Chromium, Firefox and WebKit on Linux; **not proven** on Safari, iOS, Windows or Android |
-| All important routes tested | Met: 82 addresses across public, founder, investor, advisor and admin |
+| All important routes tested | Met: 82 page checks across public, founder, investor, advisor and admin |
 | Performance documented | Met, lab only (section 6). No field data exists |
 | No secrets in bundles | Met: only the public Supabase key ships; no source maps |
 | No unauthorised data through frontend state | Met: section 7 |
@@ -100,10 +100,10 @@ For iOS the code already uses `viewport-fit=cover`, safe-area padding, `dvh` hei
 
 ## 5. Interaction and accessibility tests
 
-- Click-through of 75 page visits: 610 buttons, 237 dialogs and menus opened. No script errors; no dialog cut off or unnamed.
+- Click-through of 75 page visits: 610 buttons pressed, at least 205 dialogs and menus opened. No script errors; no dialog cut off or unnamed.
 - Sign-up keeps answers on Back; founder and investor onboarding finish at 320×568; wrong password keeps the email; the reset works end to end and a used link says it has expired.
 - Keyboard: menus, search, dialogs and Escape work, and focus returns to the button that opened them. With reduced motion on, no homepage animation runs.
-- axe (WCAG 2.2 AA) in light and dark: no violations left on the pages re-checked after the last fixes. The full run had 246 page groups with no failed loads.
+- axe (WCAG 2.2 AA) in light and dark: no violations left on the pages re-checked after the last fixes. The full Chromium run had 246 page-and-device groups with no failed loads or overflow; pages changed after it (`/products`, tracker, packages, advisors) were re-checked on their own.
 - Upload of a wrong file type is refused with a message; calendar download works. Vault upload, date pickers, M-Pesa and live AI answers were not exercised.
 
 ## 6. Performance (lab only)
@@ -124,14 +124,14 @@ Images are not the problem: page images are small PNG logos (41 KB at most) and 
 ## 7. Architecture and security
 
 - **Separation is sound.** Scores, payments, roles and reports are decided by the server. The browser's route table (`lib/cloud-routes.ts`) only translates page requests, though it adds about 100 KB (uncompressed) to the main file.
-- **Changing your role in the browser doesn't open data.** With the role forged to admin, the admin screen opens but the server refuses the statistics; the lists return only that person's own rows. A founder and an investor could read none of each other's rows in the 13 tables tried.
+- **Changing your role in the browser doesn't open data.** With the role forged to admin, the admin screen opens but the server refuses the statistics; the lists return only that person's own rows. Reading 12 private tables directly as a founder and as an investor returned nobody else's rows, though most of those tables were empty in the test data, so the database's own access tests (`supabase/tests/`) remain the real proof.
 - After sign-out, Back shows no private data.
 - Links people type are now limited to web addresses.
 - **Still untidy:** two notification systems, about 1,450 colours written directly instead of design tokens, eight corner sizes, several page-header and button styles, browser `confirm()` boxes in about nine places, 591 lint problems (609 before). `/products` and `/solutions` look like a different product.
 
 ## 8. Progressive web app
 
-Useful, in a small form. The site can already be installed and shows an offline banner, but reloading offline fails. Recommended later: a service worker that keeps only the fingerprinted static files plus an "you're offline" page. **Never** API answers, documents or account data. Push notifications aren't worth asking for yet; email reminders exist.
+Useful, in a small form. The site can already be installed and shows an offline banner, but reloading offline fails. Recommended later: a service worker that keeps only the fingerprinted static files plus a "you're offline" page. **Never** API answers, documents or account data. Push notifications aren't worth asking for yet; email reminders exist.
 
 ## 9. Still open
 
