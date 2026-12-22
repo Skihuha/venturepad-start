@@ -9,6 +9,7 @@
 //        Test accounts can't contact founders or claim funds (20261231450000_test_investors.sql).
 // Suspending uses Supabase Auth's ban: the person can't sign in or refresh a
 // session; a token already in hand stops working when it expires (≤ 1 hour).
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { isAdminSession } from "../_shared/admin-check.ts";
 
@@ -28,7 +29,7 @@ const passwordOk = (p: string) => p.length >= 10 && p.length <= 72;
 const TEST_TYPES = ["VC", "Angel", "DFI", "Family Office", "Accelerator", "Corporate", "Impact fund"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST", code: "method" }, 405);
 

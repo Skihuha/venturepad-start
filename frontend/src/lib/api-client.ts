@@ -10,6 +10,15 @@ import type { ApiError } from "@/types/api";
 import { pythonApiBase } from "@/lib/backend-config";
 const API_BASE_URL = pythonApiBase;
 
+/**
+ * Where a path that no cloud route serves would go. Without a Python API (the normal case)
+ * the call stops here: nothing is sent, so a sign-in token can't reach another server.
+ */
+function legacyUrl(baseUrl: string, path: string): URL {
+  if (!baseUrl) throw { detail: "This feature isn't available.", status_code: 503 } satisfies ApiError;
+  return new URL(`${baseUrl}${path}`, window.location.origin);
+}
+
 // Default timeout for every API call (milliseconds).
 // AI responses from the backend can take 15-25s on cold starts.
 // 30s is a safe default; AI-heavy calls (simulation) override to 60-90s.
@@ -104,7 +113,7 @@ class ApiClient {
       }
     }
 
-    const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
+    const url = legacyUrl(this.baseUrl, path);
 
     if (options?.params) {
       Object.entries(options.params).forEach(([key, value]) => {
@@ -174,7 +183,7 @@ class ApiClient {
 
   /** Plain text / markdown (e.g. partner memo download). */
   async getText(path: string): Promise<string> {
-    const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
+    const url = legacyUrl(this.baseUrl, path);
     const headers: Record<string, string> = {};
     const token = this.getToken?.();
     if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -220,7 +229,7 @@ class ApiClient {
     onEvent: (eventType: string, data: any) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
+    const url = legacyUrl(this.baseUrl, path);
     const headers: Record<string, string> = {};
     const token = this.getToken?.();
     if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -271,7 +280,7 @@ class ApiClient {
     onChunk: (data: any) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const url = new URL(`${this.baseUrl}${path}`, window.location.origin);
+    const url = legacyUrl(this.baseUrl, path);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const token = this.getToken?.();
     if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -328,7 +337,7 @@ class ApiClient {
     const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
 
     try {
-      const response = await fetch(`${this.baseUrl}${path}`, {
+      const response = await fetch(legacyUrl(this.baseUrl, path).toString(), {
         method: "POST",
         headers,
         body: formData,

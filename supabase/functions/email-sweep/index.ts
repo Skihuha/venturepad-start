@@ -7,6 +7,7 @@
 //   weekly (Mon 07:13 Nairobi) the weekly market email, opted-in people only
 // Every send goes through sendLogged: preferences, unsubscribe footer, email_log,
 // and a dedupe key so a re-run never sends the same thing twice.
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { decisionEmail } from "../_shared/email.ts";
@@ -28,7 +29,7 @@ const MAX_PER_RUN = 40;
 type Tally = Record<string, number>;
 const tally = (t: Tally, key: string, r: SendResult) => { t[`${key}_${r.status}`] = (t[`${key}_${r.status}`] ?? 0) + 1; };
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

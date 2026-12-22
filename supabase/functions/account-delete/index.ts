@@ -4,6 +4,7 @@
 // then the auth user itself (which cascades to profiles, billing, deck
 // reviews, Gee, deal files and the rest). Founder-profile children cascade
 // from founder_profiles.
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 
 import { withErrorCode } from "../_shared/respond.ts";
@@ -44,7 +45,7 @@ async function removeFolder(admin: SupabaseClient, bucket: string, prefix: strin
   return removed;
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

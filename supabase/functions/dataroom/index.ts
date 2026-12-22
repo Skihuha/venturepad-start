@@ -29,6 +29,7 @@
 // A viewer token is an HMAC-signed claim set {share, visit, name, email, password
 // version, nda, expiry}. Turning the link off, letting it expire, changing its
 // password or switching on the NDA cuts existing viewers off immediately.
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { appLink, baseHtml, button, dataroomLink, escapeHtml, P_STYLE, siteUrl } from "../_shared/email.ts";
@@ -1048,7 +1049,7 @@ async function invite(admin: SupabaseClient, body: Body) {
   return json({ url, emailed });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return err("Method not allowed", "bad_request", 405);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {

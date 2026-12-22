@@ -8,6 +8,7 @@
 //
 // Manners: obeys robots.txt, identifies itself, one request at a time, small
 // pages only, no logins, no bot-check circumvention. AI is a fallback only.
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
@@ -349,7 +350,7 @@ async function crawlCompany(t: Target, deadline: number) {
   return { status: found.length ? "done" : "empty", error: null, found, url, meta };
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const started = Date.now();

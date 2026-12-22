@@ -15,13 +15,14 @@ Founder Vault / Data Room, advisors, and Gee (the giraffe from the logo: AI co-f
 | Web app (React + TypeScript + Vite, Tailwind, shadcn/ui, TanStack Query, Zustand) | `frontend/` | Vercel builds every push to `main` with `npm ci` from the root `package-lock.json` (made on Linux; regenerate it on Linux). Lovable's own Publish → Update still works for the `lovable.app` address |
 | Database, auth, storage | Supabase project `bujqxjqwhrisugtipdfn` — migrations in `supabase/migrations/` | `.github/workflows/supabase-deploy.yml` on push to `main` (`supabase db push`), after the database tests and a fresh backup (`db-backup.yml`, also nightly) |
 | Edge Functions (Deno) | `supabase/functions/<name>/index.ts`, shared code in `_shared/` | Same workflow, after the Deno tests and type checks pass. `verify_jwt` per function is in `supabase/config.toml` |
-| Legacy Python API (FastAPI) | `backend/` on Render (`ventureprep-v.onrender.com`) | `ci.yml` → Render deploy. Closed since Dec 2026: every path but `/` and `/health` answers 410 and the docs are off unless `LEGACY_API_ENABLED=1` (`backend/app/main.py`). Don't add calls to it |
+| Document render service (LibreOffice, Poppler, Tesseract) | `services/render/` on Render (Frankfurt, Docker, no root) | Render, on push to `main`; image built, tested and scanned in `ci.yml` |
+| Legacy Python API (FastAPI) | `backend/`, not deployed (its Render service was deleted Dec 2026) | Nothing. Don't add calls to it: without `VITE_API_BASE_URL` a path missing from the route table stops in the browser |
 
 **Browser → backend routing.** Pages call `apiClient` (`frontend/src/lib/api-client.ts`) with
 old REST paths. The route table in `frontend/src/lib/cloud-routes.ts` serves them from Supabase
 (tables + Edge Functions); the handlers live by feature in `lib/routes/` (content, crm,
-advisors, admin, vault, simulation, shared). Anything not in the table falls through to the
-Python API. Errors reach pages as one shape `{ detail, error, status_code, code? }`
+advisors, admin, vault, simulation, shared). Anything not in the table fails
+with "This feature isn't available". Errors reach pages as one shape `{ detail, error, status_code, code? }`
 (`toApiError`); Edge Functions answer `{ error, code }` (`_shared/respond.ts` fills `code` from the
 status when a handler gives only `error`).
 
@@ -172,6 +173,7 @@ must stay clean. All of these run in CI.
 - Text is 12px minimum (no `text-[10px]` etc.). Errors shown to people go through `lib/human-error.ts`.
 - Section anchors: grep `// ── ` (TypeScript) or `# ── ` (Python) to jump to named blocks.
 - Plans and incident notes: `docs/` (older PRDs and docs in `docs/archive/`).
+- Hosting map, pipeline, limits, costs and the production deployment plan: `docs/INFRASTRUCTURE.md`. Every Edge Function is served with `serve` (`_shared/trace.ts`) or `serveWithCors`: request id, JSON log line on failure or over 10 s; `infra_snapshot()` feeds the health check's `capacity` and `background_calls`.
 - Runbook: `docs/RUNBOOK.md` (backups and restore, health check, admin safety, limits, CSP).
 - The Content-Security-Policy in `vercel.json` (and `frontend/vercel.json`) is enforced: a new script, font or API host must be added there. Funnel events are sent only from a tab a person has touched and never from automated browsers (`whenHuman` in `lib/funnel.ts`).
 - Review of Dec 2026 and what was fixed: `docs/REVIEW_2026-12.md`.

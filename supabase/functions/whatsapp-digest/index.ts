@@ -10,6 +10,7 @@
 // Gateway (route A) — an unofficial WhatsApp API provider (e.g. Whapi.Cloud) connected to a
 // SEPARATE number that is an admin of the channel (never the owner's number):
 //   WA_GATEWAY_TOKEN, WA_CHANNEL_ID (…@newsletter), optional WA_GATEWAY_URL.
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
@@ -35,7 +36,7 @@ const SITE = () => (Deno.env.get("SITE_URL") || "https://ventureprep.app").repla
 const OPP_COLS = "id, title, organization, type, amount_display, countries, deadline, is_rolling, application_url, last_link_status, created_at, status";
 const EV_COLS = "id, title, starts_at, event_date, venue, location, is_virtual, country, price_display, link, organizer, is_active";
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

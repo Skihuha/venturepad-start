@@ -5,6 +5,7 @@
 //   POST {t, c, on: true}          turn that kind back on (the page's "Undo")
 //   POST {t, action: "get"}        current switches, for the /unsubscribe page
 // c = reports | reminders | advisor | score | account | weekly | all
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { PREF_COLUMN } from "../_shared/mailer.ts";
 
@@ -21,7 +22,7 @@ const json = (body: unknown, status = 200) =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLS = Object.values(PREF_COLUMN);
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = new URL(req.url);

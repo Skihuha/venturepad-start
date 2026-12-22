@@ -15,6 +15,7 @@
 // LinkedIn: scripts/linkedin_opportunities.py (run on an admin's own computer with
 // their own LinkedIn session) POSTs {"posts": [...]} here with the service-role key;
 // those posts go through exactly the same checks instead of the RSS feeds.
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChat } from "../_shared/ai.ts";
@@ -394,7 +395,7 @@ async function runSme(admin: any, dryRun: boolean) {
   return summary;
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   // Cron secret (daily job) or the service-role key (the local LinkedIn script).
   const bearer = /^Bearer (\S+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

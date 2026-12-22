@@ -1,27 +1,34 @@
 version: 2
+# Security and version updates for everything that ships. The retired Python API
+# (backend/) is left out: it isn't deployed.
 updates:
-  # Backend (pip) — matches backend/requirements.txt
-  - package-ecosystem: "pip"
-    directory: "/backend"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
-  # Frontend (npm) — matches frontend/package.json + package-lock.json.
-  # This is the exact class of bug (a lockfile that only recorded the
-  # Windows-specific rolldown binding, breaking Linux builds) that a human
-  # caught by hand this session — Dependabot would have opened a PR
-  # flagging the drift automatically.
+  # Web app: one lockfile at the root covers the frontend workspace.
   - package-ecosystem: "npm"
-    directory: "/frontend"
-    schedule:
-      interval: "weekly"
+    directory: "/"
+    schedule: { interval: "weekly" }
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: { update-types: ["minor", "patch"] }
 
-  # GitHub Actions — keeps actions/checkout, actions/setup-python, etc.
-  # pinned to current versions instead of quietly drifting.
+  # Gee Chrome extension
+  - package-ecosystem: "npm"
+    directory: "/extension"
+    schedule: { interval: "weekly" }
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch: { update-types: ["minor", "patch"] }
+
+  # Document render service: Python packages and the pinned base image
+  - package-ecosystem: "pip"
+    directory: "/services/render"
+    schedule: { interval: "weekly" }
+    open-pull-requests-limit: 3
+  - package-ecosystem: "docker"
+    directory: "/services/render"
+    schedule: { interval: "weekly" }
+
+  # GitHub Actions are pinned to commits; this proposes the next ones.
   - package-ecosystem: "github-actions"
     directory: "/"
-    schedule:
-      interval: "weekly"
+    schedule: { interval: "weekly" }
     open-pull-requests-limit: 5

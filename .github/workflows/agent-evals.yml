@@ -11,6 +11,9 @@ on:
     - cron: "37 1 * * *"   # 04:37 Nairobi
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   eval:
     runs-on: ubuntu-latest
@@ -19,12 +22,12 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY_EVAL }}
       AGENT_EVAL_MAX_CALLS: "40"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Anything to run?
         id: ready
         run: |
           if [ -z "$GROQ_API_KEY" ]; then echo "::notice::Agent eval skipped (secret GROQ_API_KEY_EVAL missing)."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         if: steps.ready.outputs.run == 'true'
         with:
           deno-version: v2.x
@@ -34,7 +37,7 @@ jobs:
       - name: Summary
         if: always() && steps.ready.outputs.run == 'true'
         run: '[ -f supabase/tests/agent-evals/out/report.md ] && sed "/## Cases/,\$d" supabase/tests/agent-evals/out/report.md >> "$GITHUB_STEP_SUMMARY" || true'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.ready.outputs.run == 'true'
         with:
           name: agent-eval-report

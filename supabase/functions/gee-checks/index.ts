@@ -9,6 +9,7 @@
 // Gee reports and links to the tool; it never charges, searches in the founder's name
 // or contacts anyone. Emails go through sendLogged under the "reminders" switch; new
 // calls are already emailed by email-sweep, so they only appear on Home.
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { emailOfUser, sendLogged } from "../_shared/mailer.ts";
@@ -34,7 +35,7 @@ const MAX_FOUNDERS = 150;
 type Tally = Record<string, number>;
 const bump = (t: Tally, k: string) => { t[k] = (t[k] ?? 0) + 1; };
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

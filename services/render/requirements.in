@@ -1,0 +1,7 @@
+# Direct dependencies. requirements.txt is generated from this file, with every package
+# pinned and hashed, so a build installs exactly what was tested:
+#   uv pip compile requirements.in --generate-hashes --python-version 3.12 -o requirements.txt
+fastapi
+uvicorn[standard]
+httpx
+pillow
