@@ -44,7 +44,7 @@ export default function WelcomePage() {
           onClick={() => trackEvent("welcome_skip", { step })}>Skip</Link>
       </header>
 
-      <main className="relative px-4 pb-16 max-w-xl mx-auto">
+      <main id="main" tabIndex={-1} className="outline-none relative px-4 pb-16 max-w-xl mx-auto">
         {step === "hello" ? (
           <section aria-labelledby="welcome-title" className="relative mt-2 rounded-3xl border border-border/60 bg-card/90 backdrop-blur-sm p-6 sm:p-8 text-center shadow-sm">
             {/* Gee arrives big, then settles; confetti as Gee lands. */}

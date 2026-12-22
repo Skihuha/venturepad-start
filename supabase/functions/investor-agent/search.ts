@@ -133,7 +133,7 @@ export async function buildResults(admin: SupabaseClient, scored: Scored[], cr: 
   const [inv, port, deals, contacts] = await Promise.all([
     admin.from("investors").select("id, slug, name, investor_type, website, application_url, hq_country, countries_focus, sectors_focus, stages_focus, ticket_min_usd, ticket_max_usd, ticket_display").in("id", ids),
     admin.from("investor_portfolio").select("investor_id, companies(id, name, website, hq_country, sectors)").in("investor_id", ids),
-    admin.from("deal_investors").select("investor_id, deal_id, deals!inner(stage, round_label, amount_usd, date_announced, source_url, status, companies(name))").in("investor_id", ids).eq("deals.status", "published"),
+    admin.from("deal_investors").select("investor_id, deal_id, deals!inner(stage, round_label, amount_usd, date_announced, source_url, status, companies!deals_company_id_fkey(name))").in("investor_id", ids).eq("deals.status", "published"),
     admin.from("investor_contacts").select("investor_id, contact_name, title, email, source").in("investor_id", ids),
   ]);
   // Co-investors: who else was in their deals.

@@ -1,6 +1,7 @@
 // ── This week: public page behind the WhatsApp channel's "see more" link ─────
 // No sign-in needed: open funding calls (closing soonest first) and events in the next
 // two weeks, each linking to the official page, plus a nudge to get investor-ready.
+import { safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -83,7 +84,7 @@ export default function ThisWeekPage() {
                     {e.price_display && <span>{e.price_display}</span>}
                   </div>
                 </div>
-                {e.link && <Button asChild size="sm" variant="outline" className="gap-1 shrink-0"><a href={e.link} target="_blank" rel="noreferrer">Details <ExternalLink className="h-3.5 w-3.5" /></a></Button>}
+                {e.link && <Button asChild size="sm" variant="outline" className="gap-1 shrink-0"><a href={safeUrl(e.link)} target="_blank" rel="noreferrer">Details <ExternalLink className="h-3.5 w-3.5" /></a></Button>}
               </Card>
             ))}
             <MoreButton left={events.length - eventsShown} onClick={() => setEventsShown((n) => n + PAGE)} testid="week-events-more" />

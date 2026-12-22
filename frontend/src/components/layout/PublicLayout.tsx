@@ -23,7 +23,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Page content centred in a max-width container */}
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-10">
+      <main id="main" tabIndex={-1} className="outline-none flex-1 max-w-4xl mx-auto w-full px-4 py-10">
         {children}
       </main>
       {/* Gee in guest mode for visitors (member mode if they're already signed in) */}

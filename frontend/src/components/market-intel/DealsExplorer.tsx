@@ -57,10 +57,10 @@ function Amount({ r }: { r: ExploreRow }) {
 
 function RowCard({ r, open }: { r: ExploreRow; open: () => void }) {
   return (
-    <li>
-      <button type="button" onClick={open} className="w-full text-left rounded-md border p-3 space-y-1 hover:bg-muted/40 min-h-11" data-testid="explore-row">
+    // The company name is the button and stretches over the card; investor links sit above it.
+    <li className="relative rounded-md border p-3 space-y-1 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring" data-testid="explore-row">
         <div className="flex items-start justify-between gap-2">
-          <span className="font-semibold">{r.company}</span>
+          <button type="button" onClick={open} className="font-semibold text-left outline-none after:absolute after:inset-0">{r.company}</button>
           <Amount r={r} />
         </div>
         <div className="text-xs text-muted-foreground flex flex-wrap gap-x-2">
@@ -70,8 +70,7 @@ function RowCard({ r, open }: { r: ExploreRow; open: () => void }) {
           {r.sectors[0] && <span>{r.sectors[0]}</span>}
           {r.confirmed && <span className="inline-flex items-center gap-0.5 text-primary"><BadgeCheck className="h-3 w-3" /> confirmed</span>}
         </div>
-        <div className="text-sm"><Investors r={r} /></div>
-      </button>
+        <div className="text-sm [&_a]:relative [&_a]:z-10"><Investors r={r} /></div>
     </li>
   );
 }
@@ -89,7 +88,7 @@ function RowTable({ rows, open }: { rows: ExploreRow[]; open: (id: string) => vo
             <tr key={r.id} className="border-t hover:bg-muted/30 cursor-pointer" onClick={() => open(r.id)} data-testid="explore-row">
               <td className="p-2 whitespace-nowrap text-muted-foreground">{roundDate(r.date_announced, r.date_precision)}</td>
               <td className="p-2">
-                <button type="button" className="font-medium text-left hover:underline" onClick={(e) => { e.stopPropagation(); open(r.id); }}>{r.company}</button>
+                <button type="button" className="font-medium text-left min-h-10 hover:underline" onClick={(e) => { e.stopPropagation(); open(r.id); }}>{r.company}</button>
                 <div className="text-xs text-muted-foreground">{[r.country, r.sectors[0]].filter(Boolean).join(" · ")}</div>
               </td>
               <td className="p-2 whitespace-nowrap">{r.scope === "exit" ? <Badge variant="secondary">Exit</Badge> : stageText(r, true) ?? <span className="text-muted-foreground">Not stated</span>}
@@ -262,7 +261,7 @@ export function DealsExplorer() {
           {q.hasNextPage && <Button variant="outline" className="h-11" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} data-testid="explore-more">
             {q.isFetchingNextPage ? "Loading…" : `Show 20 more (${(first!.total - rows.length).toLocaleString()} left)`}</Button>}
         </div>
-        <p className="text-xs text-muted-foreground">Missing a round, or something wrong? Open the round and press "Report an error", or <button type="button" className="underline" onClick={() => setAskOpen(true)}>tell us about a round we don't have</button>.</p>
+        <p className="text-xs text-muted-foreground">Missing a round, or something wrong? Open the round and press "Report an error", or <button type="button" className="inline-flex min-h-10 items-center underline" onClick={() => setAskOpen(true)}>tell us about a round we don't have</button>.</p>
       </>}
 
       <ExplorerYours f={f} />

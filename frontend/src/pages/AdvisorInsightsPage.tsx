@@ -1,3 +1,5 @@
+import { OverlayPanel } from "@/components/ui/overlay-panel";
+import { openUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import {
   BookOpen, Heart, Eye, Clock, Search, ExternalLink,
@@ -71,15 +73,15 @@ function ArticleCard({
           </span>
         )}
         {article.is_featured && (
-          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-100 text-brand-700">
+          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-100 text-brand-800">
             Featured
           </span>
         )}
       </div>
 
-      <h3 className="font-sans font-bold text-base leading-snug mb-2 flex-1 line-clamp-3">
+      <h2 className="font-sans font-bold text-base leading-snug mb-2 flex-1 line-clamp-3">
         {article.title}
-      </h3>
+      </h2>
 
       {article.excerpt && (
         <p className="text-xs text-muted-foreground leading-relaxed mb-3 line-clamp-3">
@@ -118,7 +120,7 @@ function ArticleCard({
           <button
             onClick={handleLike}
             className={cn(
-              "flex items-center gap-1 text-xs transition-colors",
+              "flex items-center justify-center gap-1 text-xs transition-colors min-h-10 min-w-10",
               article.liked_by_me ? "text-red-500" : "text-muted-foreground hover:text-red-400"
             )}
           >
@@ -157,11 +159,11 @@ function ArticleReader({ article, onClose, onLike }: {
   const paragraphs = article.body ? article.body.split("\n").filter(Boolean) : [];
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 overflow-y-auto">
-      <div className="max-w-3xl mx-auto px-4 py-10">
+    <OverlayPanel title={article.title} onClose={() => onClose()}>
+      <div className="max-w-3xl w-full mx-auto sm:px-4 sm:py-10">
         <Card className="p-6 md:p-10 space-y-6">
           <div className="flex items-center gap-3">
-            <button
+            <button aria-label="Back to articles"
               onClick={onClose}
               className="h-8 w-8 rounded-lg border flex items-center justify-center hover:bg-muted transition-colors"
             >
@@ -260,7 +262,7 @@ function ArticleReader({ article, onClose, onLike }: {
                 variant="outline"
                 size="sm"
                 className="gap-2"
-                onClick={() => window.open(article.url, "_blank")}
+                onClick={() => openUrl(article.url)}
               >
                 <ExternalLink className="h-3.5 w-3.5" /> Read Original
               </Button>
@@ -268,7 +270,7 @@ function ArticleReader({ article, onClose, onLike }: {
           </div>
         </Card>
       </div>
-    </div>
+    </OverlayPanel>
   );
 }
 
@@ -369,7 +371,7 @@ export default function AdvisorInsightsPage() {
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1 md:pb-0 shrink-0">
           {CATEGORIES.map((c) => (
-            <button
+            <button aria-pressed={category === c.value}
               key={c.value}
               onClick={() => setCategory(c.value)}
               className={cn(
@@ -402,7 +404,7 @@ export default function AdvisorInsightsPage() {
       ) : filtered.length === 0 ? (
         <Card className="p-12 text-center">
           <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-30" />
-          <h3 className="font-semibold text-base mb-1">No articles found</h3>
+          <h2 className="font-semibold text-base mb-1">No articles found</h2>
           <p className="text-muted-foreground text-sm">Try a different search or category.</p>
         </Card>
       ) : (

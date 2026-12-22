@@ -31,7 +31,7 @@ export function DownloadDataCard() {
   return (
     <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
-        <h3 className="font-sans font-semibold">Download my data</h3>
+        <h2 className="font-sans font-semibold">Download my data</h2>
         <p className="text-sm text-muted-foreground mt-0.5">A copy of everything stored about you, as a JSON file. Uploaded files stay in your Founder Vault.</p>
       </div>
       <Button variant="outline" className="h-10 gap-2 shrink-0" disabled={busy} onClick={download}>

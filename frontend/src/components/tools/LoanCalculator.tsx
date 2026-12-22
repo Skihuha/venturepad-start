@@ -74,7 +74,7 @@ export function LoanCalculator() {
               <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">{label}</Label>
               <div className="relative">
                 <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>
@@ -117,9 +117,9 @@ export function LoanCalculator() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border)/0.3)" />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
                     interval={Math.floor(termMonths / 6)} />
-                  <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
+                  <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}
                     tickFormatter={v => `$${v >= 1000 ? (v / 1000).toFixed(0) + "k" : v}`} />
                   <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12 }}
                     formatter={(v: any) => [fmt(Number(v)), "Balance"]} />

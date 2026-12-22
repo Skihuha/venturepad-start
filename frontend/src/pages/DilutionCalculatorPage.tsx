@@ -143,7 +143,7 @@ export default function DilutionCalculatorPage() {
                   <div key={s.id} className="flex items-end gap-3 p-3 rounded-[8px] bg-secondary/20 border border-border/20 group">
                     <div className="flex-1 space-y-1.5">
                       <Label className="text-xs uppercase font-bold text-muted-foreground">{s.name}</Label>
-                      <Input 
+                      <Input aria-label={s.name} 
                         type="number"
                         className="h-10 font-bold bg-background"
                         value={s.shares}
@@ -151,7 +151,7 @@ export default function DilutionCalculatorPage() {
                       />
                     </div>
                     {stakeholders.length > 1 && (
-                      <Button 
+                      <Button aria-label={`Remove ${s.name}`} 
                         variant="ghost" 
                         size="icon" 
                         className="h-10 w-10 text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -174,10 +174,10 @@ export default function DilutionCalculatorPage() {
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs uppercase font-bold text-muted-foreground">Pre-Money Valuation</Label>
+                  <Label htmlFor="dilution-calculator-pre-money-valuation" className="text-xs uppercase font-bold text-muted-foreground">Pre-Money Valuation</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
+                    <Input id="dilution-calculator-pre-money-valuation" 
                       type="number"
                       className="pl-9 font-bold"
                       value={preMoneyValuation}
@@ -186,10 +186,10 @@ export default function DilutionCalculatorPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs uppercase font-bold text-muted-foreground">Investment Amount</Label>
+                  <Label htmlFor="dilution-calculator-investment-amount" className="text-xs uppercase font-bold text-muted-foreground">Investment Amount</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
+                    <Input id="dilution-calculator-investment-amount" 
                       type="number"
                       className="pl-9 font-bold border-primary/40 bg-primary/5"
                       value={investmentAmount}

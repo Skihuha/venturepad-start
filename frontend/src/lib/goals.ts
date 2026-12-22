@@ -175,7 +175,10 @@ export function toRow(userId: string, a: GoalAnswers) {
 export type FounderGoal = GoalAnswers & { updated_at: string; practice_days?: number[] | null; practice_time?: string | null };
 
 export async function loadGoal(): Promise<FounderGoal | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  // "Couldn't check who you are" isn't "no goal": that opened the questions, which can't be
+  // closed, over the app of someone who had already answered them.
+  if (userError) throw userError;
   if (!user) return null;
   const { data, error } = await supabase.from("founder_goals" as never).select("*").eq("user_id", user.id).maybeSingle();
   if (error) throw error;

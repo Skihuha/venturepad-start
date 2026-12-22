@@ -46,8 +46,8 @@ export function AppSearch({ founder }: { founder: boolean }) {
         <Search className="h-4 w-4" />
         <kbd className="hidden lg:inline text-xs font-bold border border-border rounded px-1">/</kbd>
       </button>
-      <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Search tools and pages…" />
+      <CommandDialog open={open} onOpenChange={setOpen} title="Search tools and pages">
+        <CommandInput aria-label="Search tools and pages" placeholder="Search tools and pages…" />
         <CommandList>
           <CommandEmpty>Nothing matches. Try “deck”, “investors” or “grant”.</CommandEmpty>
           {founder && (

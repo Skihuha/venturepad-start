@@ -18,7 +18,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 const DEAL_SELECT = "id, date_announced, stage, instrument, amount_usd, amount_original, currency, source_url, scope, " +
-  "companies!inner(name, slug, hq_country, sectors), deal_investors(role, investors(name, slug)), deal_sources(url)";
+  "companies!deals_company_id_fkey!inner(name, slug, hq_country, sectors), deal_investors(role, investors(name, slug)), deal_sources(url)";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });

@@ -2,6 +2,7 @@
 // One list, refreshed every morning by the events-feed job (Luma, Eventbrite, Meetup,
 // GDG Nairobi, and a curated list of African trade events). Past events never
 // show: the query only returns today onwards.
+import { safeUrl } from "@/lib/safe-url";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Briefcase, Calendar, CalendarPlus, ChevronRight, Code2, Globe2, Lightbulb, MapPin, Rocket, Search, Ticket, Users, Wifi,
@@ -36,10 +37,10 @@ const CATEGORY_STYLE: Record<string, string> = {
   "demo-day": "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
   hackathon: "bg-violet-500/10 text-violet-600 border-violet-500/20",
   mixer: "bg-sky-500/10 text-sky-600 border-sky-500/20",
-  conference: "bg-amber-500/10 text-amber-700 border-amber-500/20",
-  summit: "bg-amber-500/10 text-amber-700 border-amber-500/20",
-  expo: "bg-teal-500/10 text-teal-700 border-teal-500/20",
-  "trade-fair": "bg-teal-500/10 text-teal-700 border-teal-500/20",
+  conference: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  summit: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  expo: "bg-teal-500/10 text-teal-600 border-teal-500/20",
+  "trade-fair": "bg-teal-500/10 text-teal-600 border-teal-500/20",
   forum: "bg-indigo-500/10 text-indigo-600 border-indigo-500/20",
 };
 
@@ -126,13 +127,18 @@ function EventCard({ ev }: { ev: EventRow }) {
             <a href={calendarLink(ev)} target="_blank" rel="noreferrer"><CalendarPlus className="h-3.5 w-3.5" /> Add to calendar</a>
           </Button>
           <Button size="sm" className="h-10 sm:h-8 text-xs gap-1 ml-auto" asChild>
-            <a href={ev.link} target="_blank" rel="noreferrer">{ev.source_platform === "sme" ? "Event website" : `Register${ev.source_platform && SOURCE[ev.source_platform] ? ` on ${SOURCE[ev.source_platform]}` : ""}`} <ChevronRight className="h-3.5 w-3.5" /></a>
+            <a href={safeUrl(ev.link)} target="_blank" rel="noreferrer">{ev.source_platform === "sme" ? "Event website" : `Register${ev.source_platform && SOURCE[ev.source_platform] ? ` on ${SOURCE[ev.source_platform]}` : ""}`} <ChevronRight className="h-3.5 w-3.5" /></a>
           </Button>
         </div>
       </div>
     </Card>
   );
 }
+
+const Pill = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) => (
+  <button aria-pressed={!!active} onClick={onClick} className={cn("px-3.5 min-h-[40px] md:min-h-0 md:py-1.5 rounded-full text-xs font-medium border transition-colors flex items-center gap-1 shrink-0 whitespace-nowrap",
+    active ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:text-foreground")}>{children}</button>
+);
 
 export default function GroupSessionsPage() {
   const [who, setWho] = useState<Who>("all");
@@ -173,10 +179,6 @@ export default function GroupSessionsPage() {
     return [...groups.entries()];
   }, [shown, limit]);
 
-  const Pill = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) => (
-    <button onClick={onClick} className={cn("px-3.5 min-h-[40px] md:min-h-0 md:py-1.5 rounded-full text-xs font-medium border transition-colors flex items-center gap-1 shrink-0 whitespace-nowrap",
-      active ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:text-foreground")}>{children}</button>
-  );
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6 py-4 pb-12">

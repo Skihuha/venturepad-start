@@ -25,7 +25,7 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
       <span className="flex items-center gap-1.5 text-muted-foreground">
         <Coins className="h-3.5 w-3.5 text-primary" />
         Uses <span className="font-bold text-foreground">1 {UNIT_LABEL[unit].one}</span>
-        <span className="text-muted-foreground/70">· {left > 0 ? `${plural(unit, left)} left` : "none left"}</span>
+        <span className="text-muted-foreground">· {left > 0 ? `${plural(unit, left)} left` : "none left"}</span>
       </span>
       {short && (
         <span className="flex items-center gap-3">

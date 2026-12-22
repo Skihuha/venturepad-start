@@ -1,6 +1,7 @@
 // ── Admin › Error reports: what people said is wrong in the data ─────────────
 // Fix the data first (Data quality / News sources / the deal), then mark the report
 // fixed with a note: the note is shown publicly on that profile as a correction.
+import { safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ function Row({ r }: { r: ErrorReport }) {
         <span className="text-muted-foreground ml-auto text-xs">{r.created_at.slice(0, 10)}</span>
       </div>
       <p className="whitespace-pre-wrap">{r.message}</p>
-      {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="underline text-xs break-all">{r.source_url}</a>}
+      {r.source_url && <a href={safeUrl(r.source_url)} target="_blank" rel="noopener noreferrer" className="underline text-xs break-all">{r.source_url}</a>}
       {r.status === "open" ? (
         <div className="flex flex-col sm:flex-row gap-2 pt-1">
           <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="h-10"
@@ -71,7 +72,7 @@ function Submission({ s }: { s: FundSubmission }) {
     <Card className="p-4 space-y-2 text-sm">
       <p><span className="font-semibold">{s.fund}</span> says it {s.role === "lead" ? "led" : s.role === "participant" ? "joined" : s.role.replace("_", " ")} a round in <span className="font-semibold">{s.company_name}</span>{s.company_country ? ` (${s.company_country})` : ""}</p>
       <p className="text-muted-foreground">{s.stage ?? "Round not given"} · {s.round_date} · {s.amount ? `${s.amount.toLocaleString()} ${s.currency ?? ""}` : "size not given"}</p>
-      <a href={s.source_url} target="_blank" rel="noopener noreferrer" className="underline break-all">{s.source_url}</a>
+      <a href={safeUrl(s.source_url)} target="_blank" rel="noopener noreferrer" className="underline break-all">{s.source_url}</a>
       {s.note && <p className="text-muted-foreground">{s.note}</p>}
       <div className="flex flex-col sm:flex-row gap-2">
         <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note to the fund (optional)" className="h-10" />

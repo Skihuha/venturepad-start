@@ -1,6 +1,7 @@
 // ── "Report an error" (on deals, profiles and patterns) and the corrections log ──
 // A signed-in person says what is wrong, optionally with a source; a person checks it.
 // Fixed reports show on the profile as "Corrected <date>: …".
+import { safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ export function Corrections({ kind, id }: { kind: SubjectKind; id: string }) {
         {data.slice(0, 20).map((c, i) => (
           <li key={i} className="text-muted-foreground">
             <span className="tabular-nums">{c.corrected_on}</span>: {c.note}
-            {c.source_url && <> (<a href={c.source_url} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</>}
+            {c.source_url && <> (<a href={safeUrl(c.source_url)} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</>}
           </li>
         ))}
       </ul>

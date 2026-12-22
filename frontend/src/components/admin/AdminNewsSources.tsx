@@ -97,7 +97,7 @@ export function AdminNewsSources() {
 
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
-          <button key={f.key} type="button" onClick={() => { setFilter(f.key); setPage(0); }}
+          <button aria-pressed={filter === f.key} key={f.key} type="button" onClick={() => { setFilter(f.key); setPage(0); }}
             className={cn("min-h-10 rounded-full border px-3 text-sm font-medium", filter === f.key ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/50")}>
             {f.label}
           </button>

@@ -3,9 +3,9 @@
 // "Agents" and "More" open bottom sheets with big, labelled tiles. Each tab is at least
 // 56px tall and clears the iPhone home bar. Shown below the md breakpoint only; tablets
 // and desktops keep the pill or sidebar navigation.
-import { useState, type ElementType } from "react";
+import { Fragment, useState, type ElementType } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, LogOut, Menu, MessageCircle, Moon, Wrench } from "@/components/icons";
+import { Award, BarChart3, BookOpen, Coins, LayoutDashboard, Layers2, LogOut, Menu, MessageCircle, Moon, Wrench } from "@/components/icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { HUMAN_LINK, HUMAN_LABEL } from "@/lib/contact";
@@ -43,6 +43,21 @@ function byJob<T extends { href: string }>(items: T[]): { title: string; items: 
 }
 
 
+const Tab = ({ label, icon: Icon, active, onClick, href, testId }: { label: string; icon: ElementType; active: boolean; onClick?: () => void; href?: string; testId: string }) => {
+  const inner = (
+    <>
+      <span className={cn("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active ? "bg-primary/15 text-primary" : "text-muted-foreground")}>
+        <Icon className="h-[22px] w-[22px]" />
+      </span>
+      <span className={cn("text-xs leading-none font-semibold", active ? "text-foreground" : "text-muted-foreground")}>{label}</span>
+    </>
+  );
+  const cls = "flex flex-1 min-w-0 flex-col items-center justify-center gap-1 py-1.5 min-h-[56px] active:opacity-70";
+  return href
+    ? <Link to={href} className={cls} aria-current={active ? "page" : undefined} data-testid={testId} data-tour={`m-${testId}`}>{inner}</Link>
+    : <button type="button" onClick={onClick} className={cls} aria-haspopup="dialog" data-testid={testId} data-tour={`m-${testId}`}>{inner}</button>;
+};
+
 export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onTour, onLogout }: Props) {
   const { pathname, search } = useLocation();
   const isActive = (path: string, href: string) => navActive(path, search, href);
@@ -64,23 +79,9 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
 
   const go = (href: string) => { setSheet(null); navigate(href); };
 
-  const Tab = ({ label, icon: Icon, active, onClick, href, testId }: { label: string; icon: ElementType; active: boolean; onClick?: () => void; href?: string; testId: string }) => {
-    const inner = (
-      <>
-        <span className={cn("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active ? "bg-primary/15 text-primary" : "text-muted-foreground")}>
-          <Icon className="h-[22px] w-[22px]" />
-        </span>
-        <span className={cn("text-xs leading-none font-semibold", active ? "text-foreground" : "text-muted-foreground")}>{label}</span>
-      </>
-    );
-    const cls = "flex flex-1 min-w-0 flex-col items-center justify-center gap-1 py-1.5 min-h-[56px] active:opacity-70";
-    return href
-      ? <Link to={href} className={cls} aria-current={active ? "page" : undefined} data-testid={testId} data-tour={`m-${testId}`}>{inner}</Link>
-      : <button type="button" onClick={onClick} className={cls} aria-expanded={active} data-testid={testId} data-tour={`m-${testId}`}>{inner}</button>;
-  };
 
-  const Tile = ({ item }: { item: TabItem }) => (
-    <button type="button" onClick={() => go(item.href)} data-testid="sheet-tile"
+  const tile = ({ item }: { item: TabItem }) => (
+    <button aria-current={isActive(pathname, item.href) ? "page" : undefined} type="button" onClick={() => go(item.href)} data-testid="sheet-tile"
       className={cn("flex items-start gap-3 rounded-xl border p-3.5 text-left min-h-[64px] active:scale-[0.99] transition",
         isActive(pathname, item.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><item.icon className="h-5 w-5" /></span>
@@ -101,7 +102,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
       >
         <div className="flex items-stretch px-1">
           <Tab label={primary[0]?.short ?? primary[0]?.label ?? "Home"} icon={primary[0]?.icon ?? LayoutDashboard} href={primary[0]?.href ?? "/"} active={!!primary[0] && isActive(pathname, primary[0].href)} testId="tab-home" />
-          {founder && agents.length > 0 && <Tab label="Agents" icon={LayoutDashboard} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
+          {founder && agents.length > 0 && <Tab label="Agents" icon={Layers2} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
           {primary.slice(1).map((p) => { const l = p.short ?? p.label; return <Tab key={p.href} label={l} icon={p.icon} href={p.href} active={isActive(pathname, p.href)} testId={`tab-${l.toLowerCase()}`} />; })}
           <Tab label="More" icon={Menu} active={sheet === "more" || moreActive} onClick={() => setSheet("more")} testId="tab-more" />
         </div>
@@ -114,7 +115,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
             {byJob(agents).map((g) => (
               <div key={g.title}>
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
-                <div className="grid gap-2.5">{g.items.map((a) => <Tile key={a.href} item={a} />)}</div>
+                <div className="grid gap-2.5">{g.items.map((a) => <Fragment key={a.href}>{tile({ item: a })}</Fragment>)}</div>
               </div>
             ))}
           </div>
@@ -130,7 +131,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
                 <div className="grid grid-cols-2 gap-2.5">
                   {g.items.map((m) => (
-                    <button key={m.href} type="button" onClick={() => go(m.href)}
+                    <button aria-current={isActive(pathname, m.href) ? "page" : undefined} key={m.href} type="button" onClick={() => go(m.href)}
                       className={cn("flex flex-col items-start gap-2 rounded-xl border p-3.5 min-h-[76px] text-left", isActive(pathname, m.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
                       <m.icon className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">{short(m.label)}</span>
                     </button>

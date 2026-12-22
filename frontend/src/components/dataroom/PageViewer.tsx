@@ -129,7 +129,7 @@ export function PageViewer({ who, file, tracker, jumpTo, lite, mark, onPageChang
                   onError={() => void ensure(n, true)}
                 />
               ) : (
-                <div className="aspect-[16/9] flex items-center justify-center text-muted-foreground/40">
+                <div className="aspect-[16/9] flex items-center justify-center text-muted-foreground">
                   <Loader2 className="h-5 w-5 animate-spin" />
                 </div>
               )}

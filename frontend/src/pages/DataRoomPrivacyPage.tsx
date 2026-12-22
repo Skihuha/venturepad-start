@@ -43,7 +43,7 @@ const SECTIONS: Array<{ h: string; p: string[] }> = [
 
 export default function DataRoomPrivacyPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <main id="main" tabIndex={-1} className="outline-none min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-5 py-12 space-y-8">
         <header className="space-y-2">
           <p className="text-xs uppercase tracking-widest text-muted-foreground">VenturePrep data rooms</p>

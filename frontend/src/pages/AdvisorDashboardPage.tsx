@@ -1,3 +1,5 @@
+import { OverlayPanel } from "@/components/ui/overlay-panel";
+import { safeUrl } from "@/lib/safe-url";
 import { useState, useRef } from "react";
 import { UserCheck, Briefcase, Star, Clock, ArrowRight, MessageSquare, Paperclip, Send, FileText, CheckCircle, BarChart3, Loader2 } from "@/components/icons";
 import { useAuthStore } from "@/stores/auth-store";
@@ -112,13 +114,13 @@ export default function AdvisorDashboardPage() {
                  </div>
                  <p className="whitespace-pre-wrap">{m.content}</p>
                  {m.file_url && (
-                   <div className="mt-3 p-3 bg-black/10 dark:bg-white/10 rounded flex items-center gap-3 cursor-pointer hover:bg-black/20 transition-colors" onClick={() => window.open(m.file_url, '_blank')}>
+                   <a href={safeUrl(m.file_url)} target="_blank" rel="noopener noreferrer" className="mt-3 p-3 bg-black/10 dark:bg-white/10 rounded flex items-center gap-3 hover:bg-black/20 transition-colors">
                      <FileText className="h-6 w-6" />
                      <div className="flex-1 overflow-hidden">
                        <p className="text-sm font-bold truncate">Attachment</p>
                        <p className="text-xs opacity-80">Click to view/download securely</p>
                      </div>
-                   </div>
+                   </a>
                  )}
                </div>
              </div>
@@ -128,7 +130,7 @@ export default function AdvisorDashboardPage() {
         
         <div className="mt-4 pt-4 border-t flex gap-2">
            <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
-           <Button variant="outline" size="icon" className="h-12 w-12 shrink-0" onClick={() => fileInputRef.current?.click()}>
+           <Button aria-label="Attach a file" variant="outline" size="icon" className="h-12 w-12 shrink-0" onClick={() => fileInputRef.current?.click()}>
              <Paperclip className="h-5 w-5" />
            </Button>
            <Input 
@@ -139,7 +141,7 @@ export default function AdvisorDashboardPage() {
               className="h-12 flex-1"
               disabled={isSubmitting}
            />
-           <Button className="h-12 w-12 shrink-0" size="icon" onClick={handleSendMessage} disabled={isSubmitting || !chatInput.trim()}>
+           <Button aria-label="Send message" className="h-12 w-12 shrink-0" size="icon" onClick={handleSendMessage} disabled={isSubmitting || !chatInput.trim()}>
              <Send className="h-5 w-5" />
            </Button>
         </div>
@@ -196,7 +198,7 @@ export default function AdvisorDashboardPage() {
                     <div className="flex gap-4 items-start mb-4">
                       <img src={adv.avatar_url} alt={adv.full_name} className="h-16 w-16 rounded-full bg-muted object-cover border-2 border-primary/20" />
                       <div>
-                        <h3 className="font-sans font-bold text-lg leading-tight">{adv.full_name}</h3>
+                        <h2 className="font-sans font-bold text-lg leading-tight">{adv.full_name}</h2>
                         <div className="flex items-center gap-1 text-brand-500 mt-1 text-sm font-semibold">
                           <Star className="h-4 w-4 fill-brand-500" /> {adv.rating} ({adv.jobs_completed} reviews)
                         </div>
@@ -223,20 +225,20 @@ export default function AdvisorDashboardPage() {
             {!jobs?.length ? (
               <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-[8px]">
                  <Briefcase className="h-10 w-10 mx-auto mb-2 opacity-50" />
-                 <h3 className="font-bold text-lg mb-1">No active requests</h3>
+                 <h2 className="font-bold text-lg mb-1">No active requests</h2>
                  <p className="text-sm border-dashed">Browse experts and submit a pitch deck or financial model for review.</p>
               </div>
             ) : (
               <div className="space-y-4">
                  {jobs.map((job: any) => (
-                   <Card key={job.id} onClick={() => setActiveJob(job)} className="p-6 cursor-pointer hover:border-primary/50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 group">
+                   <Card key={job.id} className="relative focus-within:ring-2 focus-within:ring-ring p-6 hover:border-primary/50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 group">
                      <div className="flex items-start gap-4">
                        <div className="h-12 w-12 rounded-[8px] bg-primary/10 flex items-center justify-center font-bold text-primary group-hover:scale-110 transition-transform">
                          <MessageSquare className="h-6 w-6" />
                        </div>
                        <div>
                          <div className="flex items-center gap-2 mb-1">
-                           <h3 className="font-sans font-bold text-lg">{job.service_type}</h3>
+                           <h2 className="font-sans font-bold text-lg"><button type="button" className="text-left outline-none after:absolute after:inset-0" onClick={() => setActiveJob(job)}>{job.service_type}</button></h2>
                            <span className="bg-primary text-primary-foreground px-2 py-0.5 rounded text-xs uppercase font-bold tracking-wider">{job.status}</span>
                          </div>
                          <p className="text-sm text-muted-foreground line-clamp-1">{job.description}</p>
@@ -260,15 +262,15 @@ export default function AdvisorDashboardPage() {
 
       {/* Submission Modal */ }
       {requestModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <OverlayPanel title={`Request ${requestModal.full_name}`} onClose={() => { if (!isSubmitting) setRequestModal(null); }}>
           <Card className="max-w-md w-full p-6 shadow-none">
             <h2 className="font-sans font-bold text-2xl mb-2">Request {requestModal.full_name}</h2>
             <p className="text-muted-foreground text-sm mb-6 border-b pb-4">Provide detailed instructions. You can attach initial documents in the workspace once the request is created.</p>
             
             <div className="space-y-4 mb-6">
               <div className="space-y-2">
-                <Label>What do you need reviewed?</Label>
-                <Textarea 
+                <Label htmlFor="advisor-dashboard-what-do-you-need-reviewed">What do you need reviewed?</Label>
+                <Textarea id="advisor-dashboard-what-do-you-need-reviewed" 
                   placeholder="e.g. My B2B SaaS pitch deck. Specifically look at the TAM slide calculation..." 
                   rows={4} 
                   value={formData.description}
@@ -285,7 +287,7 @@ export default function AdvisorDashboardPage() {
               </Button>
             </div>
           </Card>
-        </div>
+        </OverlayPanel>
       )}
     </div>
   );

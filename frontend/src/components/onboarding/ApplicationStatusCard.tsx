@@ -44,7 +44,7 @@ export function ApplicationStatusCard({ kind, verified = false }: { kind: "advis
         {steps.map((s) => (
           <li key={s.label} className="flex items-center gap-2 text-sm">
             {s.done ? <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
-              : <Circle className={cn("h-4 w-4 shrink-0", s.current ? "text-primary" : "text-muted-foreground/50")} />}
+              : <Circle className={cn("h-4 w-4 shrink-0", s.current ? "text-primary" : "text-muted-foreground")} />}
             <span className={cn(s.current ? "font-medium text-foreground" : s.done ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
           </li>
         ))}

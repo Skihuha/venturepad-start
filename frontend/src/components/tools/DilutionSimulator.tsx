@@ -70,18 +70,18 @@ export function DilutionSimulator() {
         <div className="lg:col-span-5 space-y-5">
           <Card className="p-6 space-y-5">
             <div className="space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
+              <h2 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
                 <Users className="h-4 w-4" /> Current Cap Table
-              </h3>
+              </h2>
               {stakeholders.map(s => (
                 <div key={s.id} className="flex items-end gap-3 p-3 rounded-[8px] bg-secondary/20 border border-border/20 group">
                   <div className="flex-1 space-y-1">
                     <Label className="text-xs uppercase font-bold text-muted-foreground">{s.name}</Label>
-                    <Input type="number" className="h-10 font-bold bg-background" value={s.shares}
+                    <Input aria-label={s.name} type="number" className="h-10 font-bold bg-background" value={s.shares}
                       onChange={e => updateShares(s.id, Number(e.target.value))} />
                   </div>
                   {stakeholders.length > 1 && (
-                    <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                    <Button aria-label={`Remove ${s.name}`} variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                       onClick={() => removeStakeholder(s.id)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -94,23 +94,23 @@ export function DilutionSimulator() {
             </div>
 
             <div className="pt-4 border-t border-border/40 space-y-4">
-              <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
+              <h2 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
                 <TrendingUp className="h-4 w-4" /> New Round Terms
-              </h3>
+              </h2>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pre-Money ($)</Label>
+                  <Label htmlFor="dilution-simulator-pre-money" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Pre-Money ($)</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input type="number" className="pl-9 h-11 font-bold" value={preMoneyValuation}
+                    <Input id="dilution-simulator-pre-money" type="number" className="pl-9 h-11 font-bold" value={preMoneyValuation}
                       onChange={e => setPreMoneyValuation(Number(e.target.value))} />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Investment ($)</Label>
+                  <Label htmlFor="dilution-simulator-investment" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Investment ($)</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input type="number" className="pl-9 h-11 font-bold border-primary/40 bg-primary/5" value={investmentAmount}
+                    <Input id="dilution-simulator-investment" type="number" className="pl-9 h-11 font-bold border-primary/40 bg-primary/5" value={investmentAmount}
                       onChange={e => setInvestmentAmount(Number(e.target.value))} />
                   </div>
                 </div>
@@ -139,12 +139,12 @@ export function DilutionSimulator() {
           </div>
 
           <Card className="p-6">
-            <h3 className="font-bold text-sm mb-5">Post-Money Cap Table</h3>
+            <h2 className="font-bold text-sm mb-5">Post-Money Cap Table</h2>
             <div className="flex flex-col md:flex-row items-center gap-6">
-              <div className="h-64 w-full md:w-1/2">
+              <div className="h-64 w-full md:w-1/2" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={chartData} cx="50%" cy="50%" innerRadius={55} outerRadius={90} paddingAngle={4} dataKey="value" stroke="none">
+                    <Pie data={chartData} cx="50%" cy="50%" innerRadius={55} outerRadius={90} paddingAngle={4} dataKey="value" stroke="none" rootTabIndex={-1}>
                       {chartData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                     </Pie>
                     <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12 }}
@@ -169,7 +169,7 @@ export function DilutionSimulator() {
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-green-500" />
-              <h4 className="font-bold text-sm">Dilution Analysis</h4>
+              <h2 className="font-bold text-sm">Dilution Analysis</h2>
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed p-3 rounded-[8px] bg-secondary/30 border border-border/40">
               This round dilutes existing shareholders by <span className="font-bold text-foreground">{pct(investorOwnership)}</span>.

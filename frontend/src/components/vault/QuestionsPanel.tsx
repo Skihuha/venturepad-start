@@ -176,8 +176,8 @@ function Bank() {
           <div key={b.id} className="rounded-lg border border-border/60 p-3 text-sm">
             <div className="flex items-start gap-2">
               <p className="font-medium flex-1">{b.question}</p>
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setDraft({ id: b.id, question: b.question, answer: b.answer })}><Pencil className="h-3.5 w-3.5" /></Button>
-              <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => del(b.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              <Button aria-label="Edit this answer" size="icon" variant="ghost" className="h-7 w-7" onClick={() => setDraft({ id: b.id, question: b.question, answer: b.answer })}><Pencil className="h-3.5 w-3.5" /></Button>
+              <Button aria-label="Delete this answer" size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => del(b.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
             <p className="text-muted-foreground whitespace-pre-line mt-1">{b.answer}</p>
           </div>

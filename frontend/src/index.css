@@ -27,6 +27,7 @@
     /* Accent: Brand Green #7ED957 (matches logo V color) */
     --accent:              96 66% 58%;
     --accent-foreground:   210 25% 8%;     /* Navy text */
+    --accent-text:         106 60% 25%;    /* The green as text on light: brand green is 1.7:1 on white */
 
     /* Secondary: Transparent / Gray */
     --secondary:           210 16% 98%;    /* #F9FAFB */
@@ -34,7 +35,7 @@
 
     /* Muted / Tertiary */
     --muted:               210 16% 98%;    /* #F9FAFB */
-    --muted-foreground:    215 14% 47%;    /* #6B7280 Gray-500 */
+    --muted-foreground:    215 16% 38%;    /* 4.5:1 on white and on every grey surface we use */
 
     /* Semantic */
     --success:             160 84% 39%;    /* #10B981 */
@@ -43,7 +44,7 @@
     --warning:             38 92% 50%;     /* #F59E0B */
     --warning-foreground:  0 0% 100%;
     
-    --destructive:         0 84% 60%;      /* #EF4444 */
+    --destructive:         0 74% 42%;      /* 4.5:1 as text and under white text */
     --destructive-foreground: 0 0% 100%;
     
     --info:                217 91% 60%;    /* #3B82F6 */
@@ -93,6 +94,7 @@
 
     --accent:              96 66% 58%;     /* Brand Green */
     --accent-foreground:   210 25% 8%;
+    --accent-text:         96 66% 58%;     /* Brand green reads well on navy */
 
     --secondary:           214 19% 13%;
     --secondary-foreground: 210 16% 98%;
@@ -268,9 +270,6 @@
     button, [role="button"] {
       min-height: 38px;
     }
-    .form-input {
-      font-size: 16px; /* Prevents auto-zoom on iOS inputs */
-    }
   }
 
   /* Mobile horizontal scroll without breaking layout */
@@ -310,6 +309,12 @@ table th {
 }
 table td {
   @apply border-b-[0.5px] border-border py-[12px] text-[14px];
+}
+
+/* iPhones zoom the whole page into any field smaller than 16px and don't zoom back.
+   !important because many fields ask for text-sm in their own classes. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: 16px !important; }
 }
 
 /* Utility to ensure monospace tabular figures */

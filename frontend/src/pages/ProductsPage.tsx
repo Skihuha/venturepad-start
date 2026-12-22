@@ -3,7 +3,7 @@ import { ArrowRight, Target, MonitorCheck, Sun, Moon, Building2, UserCheck, Dna,
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
-import { useScroll, motion, useTransform, AnimatePresence } from "framer-motion";
+import { useScroll, motion, useTransform } from "framer-motion";
 
 function useTheme() {
   const [dark, setDark] = useState<boolean>(() => {
@@ -82,7 +82,7 @@ export default function ProductsPage() {
         <div className="flex items-center gap-8 h-full">
           <Link to="/" className="text-sm font-bold text-muted-foreground hover:text-foreground transition-all max-md:hidden uppercase tracking-widest flex items-center h-full">Home</Link>
           <div className="flex items-center gap-3 h-full">
-             <button onClick={toggle} className="h-10 w-10 rounded-[8px] flex items-center justify-center border border-border/60 text-muted-foreground hover:text-accent transition-all bg-secondary/30 shrink-0">
+             <button aria-label={dark ? "Use light theme" : "Use dark theme"} onClick={toggle} className="h-10 w-10 rounded-[8px] flex items-center justify-center border border-border/60 text-muted-foreground hover:text-accent transition-all bg-secondary/30 shrink-0">
                 {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
              </button>
              <Link to="/login" className="text-sm font-black px-6 py-3 rounded-[8px] text-black bg-accent hover:opacity-90 shadow-none shadow-gold/30 transition-all active:scale-95 whitespace-nowrap flex items-center justify-center">
@@ -119,16 +119,12 @@ export default function ProductsPage() {
                 />
              </div>
              
-             <div className="space-y-64 relative z-10 py-32">
+             <div className="dark space-y-32 md:space-y-64 relative z-10 py-32">
                 {journeySteps.map((step, i) => {
                   const side = i % 2 === 0 ? "left" : "right";
                   return (
-                    <motion.div 
+                    <div 
                       key={i} 
-                      initial={{ opacity: 0.1, filter: 'blur(4px)' }}
-                      whileInView={{ opacity: 1, filter: 'blur(0px)' }}
-                      viewport={{ margin: "-150px 0px" }}
-                      transition={{ duration: 0.8 }}
                       className={cn(
                         "relative flex flex-col md:flex-row items-center gap-16 lg:gap-32 w-full", 
                         side === "right" ? "md:flex-row-reverse" : ""
@@ -138,34 +134,26 @@ export default function ProductsPage() {
                          <step.icon className="h-6 w-6 md:h-8 md:w-8 text-accent" />
                       </div>
 
-                      <div className="flex-1 w-full pl-24 md:pl-0 group">
+                      <div className="flex-1 w-full pl-16 sm:pl-24 md:pl-0">
                         <div className={cn(
-                            "p-10 lg:p-16 rounded-[4rem] border border-white/5 transition-all duration-700 bg-white/5 backdrop-blur-2xl hover:border-accent/40 relative overflow-hidden cursor-pointer",
+                            "p-6 sm:p-10 lg:p-16 rounded-3xl sm:rounded-[4rem] border border-white/5 transition-all duration-700 bg-white/5 backdrop-blur-2xl hover:border-accent/40 relative overflow-hidden",
                             side === "left" ? "md:text-right" : "md:text-left"
                         )}>
-                           <h3 className="text-3xl md:text-5xl font-black mb-2 text-white">{step.name}</h3>
+                           <h2 className="text-3xl md:text-5xl font-black mb-2 text-white">{step.name}</h2>
                            <p className="text-xs font-black text-accent uppercase tracking-[0.3em] mb-8">{step.role}</p>
                            
-                           <div className="relative h-24 sm:h-20 flex items-center">
-                              {/* Summary Logic */}
-                              <p className="text-white/60 text-lg md:text-xl leading-relaxed absolute inset-0 transition-all duration-500 group-hover:opacity-0 group-hover:translate-y-4 group-hover:blur-sm">
-                                 {step.desc}
-                              </p>
-                              {/* Deep Dive Logic (On Hover) */}
-                              <p className="text-accent/90 text-sm md:text-lg italic leading-relaxed absolute inset-0 opacity-0 -translate-y-4 blur-sm group-hover:opacity-100 group-hover:translate-y-0 group-hover:blur-0 transition-all duration-500">
-                                 {step.details}
-                              </p>
-                           </div>
+                           <p className="text-white/70 text-base md:text-xl leading-relaxed">{step.desc}</p>
+                           <p className="mt-3 text-accent/90 text-sm md:text-lg italic leading-relaxed">{step.details}</p>
 
                            <div className="pt-10">
-                              <Link to="/login" className="inline-flex items-center gap-3 text-sm font-black uppercase tracking-widest text-white hover:text-accent transition-colors">
+                              <Link to="/login" className="inline-flex min-h-10 items-center gap-3 text-sm font-black uppercase tracking-widest text-white hover:text-accent transition-colors">
                                  Access Module <ArrowRight className="h-4 w-4" />
                               </Link>
                            </div>
                         </div>
                       </div>
                       <div className="hidden md:block flex-1" />
-                    </motion.div>
+                    </div>
                   )
                 })}
              </div>
@@ -176,7 +164,7 @@ export default function ProductsPage() {
       {/* ── Footer ───────────────────────────────────────────────────────────── */}
       <footer className="px-6 md:px-12 py-32 text-center bg-background border-t border-border/40">
          <VenturePrepLogo size="md" className="mx-auto mb-12" />
-         <p className="text-xs font-bold text-muted-foreground/40 uppercase tracking-widest">© {new Date().getFullYear()} VenturePrep Africa. High-conviction intelligence only.</p>
+         <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">© {new Date().getFullYear()} VenturePrep Africa. High-conviction intelligence only.</p>
       </footer>
     </div>
   );

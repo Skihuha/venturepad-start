@@ -389,7 +389,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     onKeyDown={(e) => e.key === "Enter" && sendMessage()}
                     placeholder={member ? "Ask your co-founder anything..." : "Ask about VenturePrep..."}
                     aria-label="Message Gee"
-                    className="flex-1 bg-transparent border-none px-4 py-3 text-[16px] sm:text-[13px] outline-none text-foreground placeholder:text-muted-foreground/50"
+                    className="flex-1 bg-transparent border-none px-4 py-3 text-[16px] sm:text-[13px] outline-none text-foreground placeholder:text-muted-foreground"
                   />
                   {member && canTalk && (
                     <HoldToTalk where="chat" showNote={false} onStatus={setVoiceLine} className="mr-0.5"
@@ -399,7 +399,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     onClick={() => sendMessage()}
                     disabled={loading || !input.trim()}
                     aria-label="Send"
-                    className="h-10 w-10 flex items-center justify-center text-accent disabled:text-muted-foreground/40 shrink-0 transition-colors"
+                    className="h-10 w-10 flex items-center justify-center text-accent disabled:text-muted-foreground shrink-0 transition-colors"
                   >
                     <Send className="h-4 w-4" />
                   </button>
@@ -407,7 +407,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
               )}
               {voiceLine && <p className="px-0.5 text-xs text-muted-foreground" aria-live="polite" data-testid="chat-voice-line">{voiceLine}</p>}
               <div className="flex items-center justify-between px-0.5">
-                <p className="text-xs text-muted-foreground/60">{member ? "Private to your account" : "Guest mode · nothing is saved"}</p>
+                <p className="text-xs text-muted-foreground">{member ? "Private to your account" : "Guest mode · nothing is saved"}</p>
                 {WA_LINK && (
                   <a href={WA_LINK} target="_blank" rel="noopener noreferrer"
                     className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">

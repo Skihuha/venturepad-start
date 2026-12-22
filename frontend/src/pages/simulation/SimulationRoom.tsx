@@ -13,7 +13,8 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import React, { useState } from "react";
-import { Send, Loader2, Clock, Mic, MicOff, Volume2, VolumeX, RotateCcw, Lightbulb, ChevronDown, CheckCircle2, AlertTriangle, Circle, EmojiIcon } from "@/components/icons";
+import { Send, Loader2, Clock, Mic, MicOff, Volume2, VolumeX, RotateCcw, Lightbulb, ChevronDown, CheckCircle2, AlertTriangle, Circle } from "@/components/icons";
+import { EmojiIcon } from "@/components/icons/emoji-icon";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -104,7 +105,7 @@ function MeetingArc({ progress }: { progress: SimProgress }) {
           <div key={d.key} className={cn("space-y-1", active && "")}>
             <div className="flex items-center gap-1.5 text-xs">
               <Icon className={cn("h-3.5 w-3.5 shrink-0",
-                d.status === "covered" ? "text-emerald-500" : d.status === "gap" ? "text-orange-500" : active ? "text-primary" : "text-muted-foreground/40")} />
+                d.status === "covered" ? "text-emerald-500" : d.status === "gap" ? "text-orange-500" : active ? "text-primary" : "text-muted-foreground")} />
               <span className={cn("flex-1 truncate", active ? "font-bold text-foreground" : "text-muted-foreground")}>{d.label}</span>
               <span className="text-xs text-muted-foreground tabular-nums" title="How much this weighs at your stage">{d.weight}%</span>
             </div>
@@ -199,7 +200,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
             return (
               <div key={i} className={cn("flex gap-2.5 sm:gap-3", isFounder ? "flex-row-reverse" : "flex-row")}>
                 <div className={cn("h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold",
-                  isFounder ? "bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200" : (m.speaker ?? 0) === 1 ? "bg-violet-600 text-white" : "bg-primary text-primary-foreground")}>
+                  isFounder ? "bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200" : (m.speaker ?? 0) === 1 ? "bg-violet-600 text-primary-foreground" : "bg-primary text-primary-foreground")}>
                   {isFounder ? "You" : initials(name)}
                 </div>
                 <div className={cn("flex flex-col gap-1 max-w-[82%] sm:max-w-[76%]", isFounder && "items-end")}>
@@ -251,7 +252,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
                 disabled={p.sending || p.isTranscribing || p.autoEndPending}
                 aria-label={p.isRecording ? "Stop and send your answer" : "Tap to answer aloud"}
                 className={cn("h-16 w-16 rounded-full flex items-center justify-center shadow-md transition-colors disabled:opacity-50",
-                  p.isRecording ? "bg-red-600 text-white animate-pulse" : "bg-primary text-primary-foreground")}>
+                  p.isRecording ? "bg-red-600 text-primary-foreground animate-pulse" : "bg-primary text-primary-foreground")}>
                 {p.isTranscribing || p.sending ? <Loader2 className="h-6 w-6 animate-spin" /> : p.isRecording ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
               </button>
               <p className="text-xs text-muted-foreground text-center" aria-live="polite">
@@ -323,7 +324,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         <Card className="p-4">
           {panel.map((x, i) => (
             <div key={i} className={cn("flex items-center gap-3", i > 0 && "mt-3 pt-3 border-t")}>
-              <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0", i === 0 ? "bg-primary text-primary-foreground" : "bg-violet-600 text-white")}>{initials(x.name)}</div>
+              <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0", i === 0 ? "bg-primary text-primary-foreground" : "bg-violet-600 text-primary-foreground")}>{initials(x.name)}</div>
               <div className="min-w-0">
                 <p className="text-sm font-bold truncate">{x.name}</p>
                 <p className="text-xs text-muted-foreground truncate">{x.firm}</p>

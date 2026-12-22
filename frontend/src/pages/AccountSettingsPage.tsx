@@ -109,12 +109,12 @@ export default function AccountSettingsPage() {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Full Name</Label>
-                    <Input placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                    <Label htmlFor="account-settings-full-name">Full Name</Label>
+                    <Input id="account-settings-full-name" placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
                   </div>
                   <div className="space-y-2">
-                    <Label>Email</Label>
-                    <Input placeholder="you@example.com" value={settings?.email || ""} disabled />
+                    <Label htmlFor="account-settings-email">Email</Label>
+                    <Input id="account-settings-email" placeholder="you@example.com" value={settings?.email || ""} disabled />
                   </div>
                 </div>
                 <Button onClick={() => saveProfile.mutate()} disabled={saveProfile.isPending}>
@@ -133,11 +133,11 @@ export default function AccountSettingsPage() {
 
           <Card className="p-6 space-y-4">
             <div>
-              <h3 className="font-sans font-semibold">Navigation Style</h3>
+              <h2 className="font-sans font-semibold">Navigation Style</h2>
               <p className="text-sm text-muted-foreground mt-0.5">Switch anytime — takes a moment to reload.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <button
+              <button aria-pressed={navLayout === "pill"}
                 type="button"
                 onClick={() => applyNavLayout("pill")}
                 className={cn(
@@ -155,7 +155,7 @@ export default function AccountSettingsPage() {
                 <p className="text-sm font-bold italic">Focus Bar (Dynamic Pill)</p>
               </button>
 
-              <button
+              <button aria-pressed={navLayout === "sidebar"}
                 type="button"
                 onClick={() => applyNavLayout("sidebar")}
                 className={cn(
@@ -178,7 +178,7 @@ export default function AccountSettingsPage() {
           <DownloadDataCard />
 
           <Card className="p-6 border-destructive/30">
-            <h3 className="font-sans font-semibold text-destructive mb-2">Danger Zone</h3>
+            <h2 className="font-sans font-semibold text-destructive mb-2">Danger Zone</h2>
             <p className="text-sm text-muted-foreground mb-4">
               Permanently delete your account and all associated data. This action cannot be undone.
             </p>
@@ -213,7 +213,7 @@ export default function AccountSettingsPage() {
 
         <TabsContent value="billing" className="mt-6">
           <Card className="p-6">
-            <h3 className="font-sans font-semibold mb-2">Current Plan</h3>
+            <h2 className="font-sans font-semibold mb-2">Current Plan</h2>
             <p className="text-sm text-muted-foreground mb-4">
               VenturePrep is pay as you go, not a subscription. Buy a package for the days you need it — Day Access is KES 100 — with M-Pesa or a card.
             </p>

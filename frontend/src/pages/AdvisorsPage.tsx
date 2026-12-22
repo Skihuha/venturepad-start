@@ -1,3 +1,6 @@
+import { OverlayPanel } from "@/components/ui/overlay-panel";
+import { LoadError } from "@/components/layout/LoadError";
+import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState, useRef, useEffect } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -28,7 +31,7 @@ const SERVICE_TYPES = [
 const STATUS_COLORS: Record<string, string> = {
   review_pending: "bg-gray-100 text-gray-700 border-gray-200",
   review_accepted: "bg-brand-100 text-brand-800 border-brand-200 font-semibold animate-pulse",
-  pending: "bg-brand-100 text-brand-700 border-brand-200",
+  pending: "bg-brand-100 text-brand-800 border-brand-200",
   accepted: "bg-blue-100 text-blue-700 border-blue-200",
   in_progress: "bg-purple-100 text-purple-700 border-purple-200",
   revision_requested: "bg-orange-100 text-orange-700 border-orange-200",
@@ -72,7 +75,7 @@ const TIERS = [
 
 const AVAIL_BADGE: Record<string, { label: string; color: string }> = {
   available: { label: "Available", color: "bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400" },
-  busy: { label: "Busy", color: "bg-brand-100 text-brand-700 dark:bg-brand-950/30 dark:text-brand-400" },
+  busy: { label: "Busy", color: "bg-brand-100 text-brand-800 dark:bg-brand-950/30 dark:text-brand-400" },
   accepting_express_only: { label: "Express Only", color: "bg-orange-100 text-orange-700 dark:bg-orange-950/30 dark:text-orange-400" },
   on_leave: { label: "On Leave", color: "bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400" },
 };
@@ -134,7 +137,7 @@ function DeliverableViewer({ d, jobId, onAccepted }: { d: any; jobId: string; on
       {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
 
       {url && (
-        <Button variant="outline" size="sm" className="gap-2 w-full" onClick={() => window.open(url, "_blank")}>
+        <Button variant="outline" size="sm" className="gap-2 w-full" onClick={() => openUrl(url)}>
           <Eye className="h-3.5 w-3.5" /> <IconComp className="h-3.5 w-3.5" /> View Deliverable
         </Button>
       )}
@@ -204,7 +207,7 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
       </p>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((s) => (
-          <button
+          <button aria-label={`${s} star${s === 1 ? "" : "s"}`}
             key={s}
             onMouseEnter={() => setHover(s)}
             onMouseLeave={() => setHover(0)}
@@ -213,7 +216,7 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
           >
             <Star className={cn(
               "h-7 w-7 transition-colors",
-              (hover || rating) >= s ? "fill-brand-400 text-brand-400" : "text-muted-foreground/30"
+              (hover || rating) >= s ? "fill-brand-400 text-brand-400" : "text-muted-foreground"
             )} />
           </button>
         ))}
@@ -316,7 +319,7 @@ function DataRoomJobPanel({ job, onUpdated }: { job: any; onUpdated: () => void 
                   />
                   <span className="truncate font-medium">{f.display_name || f.filename}</span>
                   {f.section && f.section !== "other" && (
-                    <span className="text-xs text-muted-foreground/60 flex-shrink-0">· {f.section}</span>
+                    <span className="text-xs text-muted-foreground flex-shrink-0">· {f.section}</span>
                   )}
                 </label>
               ))
@@ -521,7 +524,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
                 {m.file_url && (
                   <div
                     className="mt-2 p-2.5 bg-black/10 dark:bg-white/10 rounded-lg flex items-center gap-2 cursor-pointer hover:opacity-80"
-                    onClick={() => window.open(m.file_url, "_blank")}
+                    onClick={() => openUrl(m.file_url)}
                   >
                     <FileText className="h-4 w-4 shrink-0" />
                     <span className="text-xs font-medium truncate">View attachment</span>
@@ -574,7 +577,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
                  className="h-10 flex-1"
                  disabled={chatLoading}
                />
-               <Button
+               <Button aria-label="Send message"
                  size="icon" className="h-10 w-10 shrink-0"
                  onClick={sendMessage}
                  disabled={chatLoading || !chatInput.trim()}
@@ -647,7 +650,7 @@ export default function AdvisorsPage() {
   const [activeJob, setActiveJob] = useState<any>(null);
 
   // ── Queries ────────────────────────────────────────────────────────────────
-  const { data: rawData, isLoading } = useQuery({
+  const { data: rawData, isLoading, isError: directoryFailed, refetch: refetchDirectory } = useQuery({
     queryKey: ["advisorDirectory"],
     queryFn: () => apiClient.get<any>("/advisor/directory"),
     staleTime: 5 * 60_000,   // matches prefetch TTL — avoids re-fetch on mount
@@ -884,7 +887,7 @@ export default function AdvisorsPage() {
             </p>
           )}
 
-          {isLoading ? (
+          {directoryFailed && !rawData ? <LoadError what="the advisors" onRetry={() => void refetchDirectory()} saved={false} /> : isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Card key={i} className="p-6 animate-pulse space-y-4">
@@ -951,14 +954,14 @@ export default function AdvisorsPage() {
                         <img src={adv.avatar_url} alt={adv.full_name} className="h-14 w-14 rounded-full object-cover shrink-0" />
                       ) : (
                         <div className={cn(
-                          "h-14 w-14 rounded-full flex items-center justify-center text-lg font-black text-white shrink-0",
-                          idx === 0 ? "bg-primary" : "bg-gradient-to-br from-zinc-400 to-zinc-600"
+                          "h-14 w-14 rounded-full flex items-center justify-center text-lg font-black shrink-0",
+                          idx === 0 ? "bg-primary text-primary-foreground" : "bg-zinc-600 text-white"
                         )}>
                           {adv.full_name?.split(" ").map((n: string) => n[0]).join("").slice(0, 2) || "?"}
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-sans font-bold text-base leading-tight">{adv.full_name}</h3>
+                        <h2 className="font-sans font-bold text-base leading-tight">{adv.full_name}</h2>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           {rating > 0 ? (
                             <span className="flex items-center gap-1 text-brand-500 text-xs font-semibold">
@@ -1085,7 +1088,7 @@ export default function AdvisorsPage() {
           {jobs.length === 0 ? (
             <Card className="p-12 text-center">
               <Briefcase className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-30" />
-              <h3 className="font-semibold text-base mb-1">No active requests</h3>
+              <h2 className="font-semibold text-base mb-1">No active requests</h2>
               <p className="text-muted-foreground text-sm">Browse experts and submit your work for review.</p>
             </Card>
           ) : (
@@ -1115,7 +1118,7 @@ export default function AdvisorsPage() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <h3 className="font-semibold text-base">{job.service_type || "Review Request"}</h3>
+                            <h2 className="font-semibold text-base">{job.service_type || "Review Request"}</h2>
                             <span className={cn(
                               "px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide border",
                               STATUS_COLORS[job.status] || "bg-muted text-muted-foreground"
@@ -1171,7 +1174,7 @@ export default function AdvisorsPage() {
       {/* ── Request modal ── */}
       {/* ── Payment modal ── */}
       {paymentJob && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <OverlayPanel title={"Pay to start"} onClose={() => { setPaymentJob(null); setMpesaPhone(""); }}>
           <Card className="max-w-md w-full p-6 shadow-none space-y-5">
             <div className="text-center">
               <div className="h-14 w-14 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto mb-3">
@@ -1230,11 +1233,11 @@ export default function AdvisorsPage() {
               Cancel
             </Button>
           </Card>
-        </div>
+        </OverlayPanel>
       )}
 
       {requestModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <OverlayPanel title={`Request ${requestModal.full_name}`} onClose={() => { if (isSubmitting) return; setRequestModal(null); setSelectedVaultIds([]); setDocSource("none"); setTier("standard"); }}>
           <Card className="max-w-lg w-full p-6 shadow-none space-y-5 max-h-[90vh] overflow-y-auto">
             <div>
               <h2 className="font-sans font-bold text-xl">Request {requestModal.full_name}</h2>
@@ -1243,11 +1246,11 @@ export default function AdvisorsPage() {
 
             {/* Productized Packages or Turnaround/Service */}
             {requestModal.packages?.length > 0 ? (
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Select a Productized Package</Label>
+              <div role="group" aria-label="Select a Productized Package" className="space-y-2">
+                <p className="text-sm font-semibold">Select a Productized Package</p>
                 <div className="space-y-2">
                   {requestModal.packages.map((pkg: any) => (
-                    <button
+                    <button aria-pressed={selectedPackage?.name === pkg.name}
                       key={pkg.name}
                       onClick={() => setSelectedPackage(pkg)}
                       className={cn(
@@ -1269,8 +1272,8 @@ export default function AdvisorsPage() {
             ) : (
               <>
                 {/* Turnaround Tier */}
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold">Turnaround Speed</Label>
+                <div role="group" aria-label="Turnaround Speed" className="space-y-2">
+                  <p className="text-sm font-semibold">Turnaround Speed</p>
                   <div className="grid grid-cols-3 gap-2">
                     {TIERS.map((t) => {
                       const TIcon = t.icon;
@@ -1302,11 +1305,11 @@ export default function AdvisorsPage() {
                 </div>
 
                 {/* Service Type */}
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold">Service Type</Label>
+                <div role="group" aria-label="Service Type" className="space-y-2">
+                  <p className="text-sm font-semibold">Service Type</p>
                   <div className="flex flex-wrap gap-2">
                     {SERVICE_TYPES.map((s) => (
-                      <button
+                      <button aria-pressed={serviceType === s}
                         key={s}
                         onClick={() => setServiceType(s)}
                         className={cn(
@@ -1326,8 +1329,8 @@ export default function AdvisorsPage() {
 
             {/* Deck link */}
             <div className="space-y-2">
-              <Label className="text-sm font-semibold">Pitch Deck Link (Optional)</Label>
-              <Input placeholder="https://docsend.com/view/..." value={deckLink} onChange={(e) => setDeckLink(e.target.value)} />
+              <Label htmlFor="advisors-pitch-deck-link" className="text-sm font-semibold">Pitch Deck Link (Optional)</Label>
+              <Input id="advisors-pitch-deck-link" placeholder="https://docsend.com/view/..." value={deckLink} onChange={(e) => setDeckLink(e.target.value)} />
             </div>
 
             {/* Structured Intake */}
@@ -1335,18 +1338,18 @@ export default function AdvisorsPage() {
               <Label className="text-sm font-bold uppercase tracking-widest text-muted-foreground w-full flex">Structured Intake Brief</Label>
               
               <div className="space-y-1.5">
-                 <Label className="text-xs font-semibold text-foreground">What is the hardest objection investors give you?</Label>
-                 <Input placeholder="e.g. They don't believe the market is big enough..." value={hardestObjection} onChange={(e) => setHardestObjection(e.target.value)} className="h-10" />
+                 <Label htmlFor="advisors-what-is-the-hardest-objectio" className="text-xs font-semibold text-foreground">What is the hardest objection investors give you?</Label>
+                 <Input id="advisors-what-is-the-hardest-objectio" placeholder="e.g. They don't believe the market is big enough..." value={hardestObjection} onChange={(e) => setHardestObjection(e.target.value)} className="h-10" />
               </div>
               
               <div className="space-y-1.5">
-                 <Label className="text-xs font-semibold text-foreground">Which slide are you least confident about?</Label>
-                 <Input placeholder="e.g. The Unit Economics / Financials slide..." value={targetSlide} onChange={(e) => setTargetSlide(e.target.value)} className="h-10" />
+                 <Label htmlFor="advisors-which-slide-are-you-least-co" className="text-xs font-semibold text-foreground">Which slide are you least confident about?</Label>
+                 <Input id="advisors-which-slide-are-you-least-co" placeholder="e.g. The Unit Economics / Financials slide..." value={targetSlide} onChange={(e) => setTargetSlide(e.target.value)} className="h-10" />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-foreground">What exactly do you want the advisor to solve?</Label>
-                <Textarea
+                <Label htmlFor="advisors-what-exactly-do-you-want-the" className="text-xs font-semibold text-foreground">What exactly do you want the advisor to solve?</Label>
+                <Textarea id="advisors-what-exactly-do-you-want-the"
                   placeholder="e.g. I need you to stress-test my CAC assumptions and tell me why this fails."
                   rows={4}
                   value={description}
@@ -1415,17 +1418,17 @@ export default function AdvisorsPage() {
               </Button>
             </div>
           </Card>
-        </div>
+        </OverlayPanel>
       )}
       {viewingAdvisor && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <OverlayPanel title={`${viewingAdvisor.full_name}`} onClose={() => setViewingAdvisor(null)}>
           <Card className="max-w-2xl w-full p-6 shadow-none space-y-6 max-h-[90vh] overflow-y-auto relative animate-in fade-in zoom-in-95">
             {/* Banner/Header */}
             <div className="flex gap-5 items-start border-b pb-5">
               {viewingAdvisor.avatar_url ? (
                 <img src={viewingAdvisor.avatar_url} alt={viewingAdvisor.full_name} className="h-20 w-20 rounded-full object-cover shrink-0 border-2 border-primary" />
               ) : (
-                <div className="h-20 w-20 rounded-full flex items-center justify-center text-2xl font-black text-white shrink-0 bg-primary">
+                <div className="h-20 w-20 rounded-full flex items-center justify-center text-2xl font-black text-primary-foreground shrink-0 bg-primary">
                   {viewingAdvisor.full_name?.split(" ").map((n: string) => n[0]).join("").slice(0, 2) || "?"}
                 </div>
               )}
@@ -1452,17 +1455,17 @@ export default function AdvisorsPage() {
                 {/* Social Links & Scheduling */}
                 <div className="flex items-center gap-4 pt-2">
                   {viewingAdvisor.linkedin_url && (
-                    <a href={viewingAdvisor.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-semibold transition-colors">
+                    <a href={safeUrl(viewingAdvisor.linkedin_url)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-semibold transition-colors">
                       <Linkedin className="h-4 w-4 text-blue-600 shrink-0" /> LinkedIn
                     </a>
                   )}
                   {viewingAdvisor.portfolio_url && (
-                    <a href={viewingAdvisor.portfolio_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-semibold transition-colors">
+                    <a href={safeUrl(viewingAdvisor.portfolio_url)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-semibold transition-colors">
                       <Globe className="h-4 w-4 text-primary shrink-0" /> Website
                     </a>
                   )}
                   {viewingAdvisor.calendar_link && (
-                    <a href={viewingAdvisor.calendar_link} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-semibold transition-colors">
+                    <a href={safeUrl(viewingAdvisor.calendar_link)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary font-semibold transition-colors">
                       <Calendar className="h-4 w-4 text-emerald-600 shrink-0" /> Book Call
                     </a>
                   )}
@@ -1569,7 +1572,7 @@ export default function AdvisorsPage() {
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex gap-1">
                           {[1,2,3,4,5].map(i => (
-                            <Star key={i} className={cn("h-3 w-3", i <= r.rating ? "fill-brand-500 text-brand-500" : "text-muted-foreground/30")} />
+                            <Star key={i} className={cn("h-3 w-3", i <= r.rating ? "fill-brand-500 text-brand-500" : "text-muted-foreground")} />
                           ))}
                         </div>
                         <span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>
@@ -1598,11 +1601,11 @@ export default function AdvisorsPage() {
               </Button>
             </div>
           </Card>
-        </div>
+        </OverlayPanel>
       )}
 
       {lockedAdvisor && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <OverlayPanel title={"This advisor is locked"} onClose={() => setLockedAdvisor(null)} className="bg-black/80 backdrop-blur-md">
           <Card className="max-w-md w-full p-6 shadow-2xl relative border-rose-500/30 bg-background/95 animate-in fade-in zoom-in-95 overflow-hidden">
             {/* Lock animation and decoration */}
             <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl -mr-6 -mt-6" />
@@ -1624,7 +1627,7 @@ export default function AdvisorsPage() {
                     {lockedAdvisor.avatar_url ? (
                       <img src={lockedAdvisor.avatar_url} alt={lockedAdvisor.full_name} className="h-8 w-8 rounded-full object-cover border" />
                     ) : (
-                      <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-white shrink-0">
+                      <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground shrink-0">
                         {lockedAdvisor.full_name?.split(" ").map((n: string) => n[0]).join("") || "?"}
                       </div>
                     )}
@@ -1684,7 +1687,7 @@ export default function AdvisorsPage() {
               </div>
             </div>
           </Card>
-        </div>
+        </OverlayPanel>
       )}
     </div>
   );

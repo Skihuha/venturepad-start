@@ -24,7 +24,7 @@ export async function adminDeals({ url }: Ctx) {
   // decisions. `submission_status` carries the review state (deals.status) the
   // admin screen filters on; `source_kind` keeps where the row came from.
   const limit = Number(url.searchParams.get("limit") || 200);
-  const sel = "*, company:companies(name)";
+  const sel = "*, company:companies!deals_company_id_fkey(name)";
   const [pending, recent] = await Promise.all([
     supabase.from("deals").select(sel, { count: "exact" }).eq("status", "pending_review")
       .order("created_at", { ascending: false }).limit(limit),

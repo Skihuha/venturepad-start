@@ -54,7 +54,7 @@ export function NextSteps({ r, runId, note, onNote }: { r: AgentResult; runId: s
         <p className="text-xs text-muted-foreground">What happened with {r.name}?</p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Outcome">
           {OUTCOMES.map((o) => (
-            <button key={o.value} type="button" data-testid={`agent-outcome-${o.value}`} disabled={!!busy}
+            <button aria-pressed={note?.status === o.value} key={o.value} type="button" data-testid={`agent-outcome-${o.value}`} disabled={!!busy}
               onClick={() => setOutcome(note?.status === o.value ? null : o.value)}
               className={cn("rounded-full border px-3 min-h-[40px] text-sm transition", note?.status === o.value ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/50")}>
               {busy === o.value ? <Loader2 className="h-3.5 w-3.5 animate-spin inline" /> : o.label}

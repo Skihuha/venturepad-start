@@ -149,7 +149,7 @@ function FundEditDialog({ fund, onClose }: { fund: Fund; onClose: () => void }) 
 }
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} className={cn("rounded-full border px-3 min-h-[40px] text-sm", on ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted/50")}>{children}</button>;
+  return <button aria-pressed={!!on} type="button" onClick={onClick} className={cn("rounded-full border px-3 min-h-[40px] text-sm", on ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted/50")}>{children}</button>;
 }
 
 // ── Founders looking for you ───────────────────────────────────────────────

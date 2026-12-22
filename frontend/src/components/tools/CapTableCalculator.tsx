@@ -199,7 +199,7 @@ export function CapTableCalculator() {
                      </div>
                   </div>
                 </Label>
-                <Input type="number" className="h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="h-11 font-bold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             ))}
@@ -217,7 +217,7 @@ export function CapTableCalculator() {
                 <div className="flex items-center justify-between">
                   <Input className="h-8 text-sm font-bold border-0 p-0 focus-visible:ring-0 w-40" value={round.name}
                     onChange={e => updateRound(round.id, "name", e.target.value)} />
-                  <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  <Button aria-label="Remove this round" size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive"
                     onClick={() => removeRound(round.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -225,12 +225,12 @@ export function CapTableCalculator() {
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <Label className="text-xs text-muted-foreground font-bold uppercase">Pre-Money ($)</Label>
-                    <Input type="number" className="h-9 text-sm font-bold" value={round.preMoneyVal}
+                    <Input aria-label="Pre-Money ($)" type="number" className="h-9 text-sm font-bold" value={round.preMoneyVal}
                       onChange={e => updateRound(round.id, "preMoneyVal", Number(e.target.value))} />
                   </div>
                   <div>
                     <Label className="text-xs text-muted-foreground font-bold uppercase">Investment ($)</Label>
-                    <Input type="number" className="h-9 text-sm font-bold" value={round.investment}
+                    <Input aria-label="Investment ($)" type="number" className="h-9 text-sm font-bold" value={round.investment}
                       onChange={e => updateRound(round.id, "investment", Number(e.target.value))} />
                   </div>
                 </div>

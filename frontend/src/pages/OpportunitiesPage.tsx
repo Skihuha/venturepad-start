@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -132,8 +133,8 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             <dd className="line-clamp-3">{o.eligibility}</dd>
           </div>
         )}
-        {o.deadline_note && <p className="text-xs text-muted-foreground italic">{o.deadline_note}</p>}
       </dl>
+      {o.deadline_note && <p className="text-xs text-muted-foreground italic">{o.deadline_note}</p>}
 
       <div className="mt-auto pt-2 space-y-2">
         <div className="flex gap-2">
@@ -143,7 +144,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
             </Button>
           ) : o.application_url ? (
             <Button asChild size="sm" className="flex-1 gap-1.5">
-              <a href={o.application_url} target="_blank" rel="noopener noreferrer">
+              <a href={safeUrl(o.application_url)} target="_blank" rel="noopener noreferrer">
                 {o.feed_group === "upcoming" ? "Get ready" : "Apply"} <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </Button>
@@ -173,7 +174,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
         {(official || checked) && (
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <ShieldCheck className="h-3 w-3 shrink-0" />
-            {official && <>Official page: <a href={official} target="_blank" rel="noopener noreferrer" className="underline truncate">{hostOf(official)}</a></>}
+            {official && <>Official page: <a href={official} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center underline break-all">{hostOf(official)}</a></>}
             {checked && <span className="shrink-0">{official ? "· " : ""}checked {daysAgo(checked)}</span>}
           </p>
         )}

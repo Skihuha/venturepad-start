@@ -45,10 +45,10 @@ export function PulseTab() {
   const { data: p, isLoading, isFetching, error } = useQuery({
     queryKey: ["market-pulse", pulseKey], queryFn: () => pulseApi.get(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
   });
-  const { data: st } = useQuery({
+  const { data: st, isLoading: stLoading } = useQuery({
     queryKey: ["market-pulse-stages", pulseKey], queryFn: () => pulseApi.stages(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
   });
-  const { data: vis } = useQuery({
+  const { data: vis, isLoading: visLoading } = useQuery({
     queryKey: ["market-visuals", pulseKey], queryFn: () => visualsApi(f), staleTime: 5 * 60_000, placeholderData: keepPreviousData,
   });
   useEffect(() => { trackEvent("market_pulse", { filters: Object.keys(pulseKey).length }); }, [pulseKey]);
@@ -67,7 +67,8 @@ export function PulseTab() {
     return `/market-intelligence?${n.toString()}`;
   };
 
-  if (isLoading) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  // All three load together; showing them one by one pushed the page down 450px under the reader.
+  if (isLoading || stLoading || visLoading) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   if (error || !p) return <Card className="p-6 text-sm text-muted-foreground">We couldn't load the market just now. Try again in a minute.</Card>;
 
   const ready = readiness(p);
@@ -175,13 +176,13 @@ export function PulseTab() {
   ) });
   const waiting = (["stage", "instrument", "debt", "lead"] as const).filter((k) => !ready[k].ok);
 
-  const MainToggles = () => (
+  const mainToggles = () => (
     <div className="flex flex-wrap justify-end gap-2 -mt-1">
       <Toggle<"stage" | "total"> label="Show" value={view} onChange={setView} options={[{ value: "stage", label: "By stage" }, { value: "total", label: "Total" }]} />
       <Toggle<"rounds" | "usd"> label="Measure" value={mode} onChange={setMode} options={[{ value: "rounds", label: "Rounds" }, { value: "usd", label: "Dollars" }]} />
     </div>
   );
-  const Picked = () => {
+  const pickedMonth = () => {
     const m = picked ? p.months.find((x) => x.month === picked) : null;
     return m ? (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-1 text-sm" data-testid="pulse-picked">
@@ -237,10 +238,10 @@ export function PulseTab() {
               takeaway={takeaway}
               how={`Startup rounds by the month they were announced, split by stage, drawn as a stream: the thicker a colour, the more of that stage. Pre-Series A counts as Seed; Series B, C, D and growth are Series B+. Grey: no stage stated and no amount to estimate from${mode === "usd" ? "; dollars only where an amount was published" : ""}. Tap a stage below to hide it, a month to see its rounds.${estNote(p.fill.stage_est)}`}
               table={{ head: ["Month", ...STAGE_STACK], rows: st.months.map((m) => [monthLabel(m.month), ...STAGE_STACK.map((k) => (mode === "rounds" ? m.rounds[k] ?? 0 : usd(m.usd[k] ?? 0)))]) }}>
-              <MainToggles />
+              {mainToggles()}
               <StageStream stages={st} mode={mode} onPick={setPicked} hidden={hidden}
                 onToggle={(k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : h.length < STAGE_STACK.length - 1 ? [...h, k] : h))} />
-              <Picked />
+              {pickedMonth()}
             </ChartFrame>
           );
         })() : (
@@ -250,9 +251,9 @@ export function PulseTab() {
               ? "Startup rounds by the month they were announced. The dashed line is the 3-month average. The last month is still filling in as articles are read. Tap a month to see its rounds."
               : `Dollars disclosed by month, in US dollars at the announcement date. ${pct(total ? p.months.reduce((s, m) => s + m.sized, 0) / total : 0)} of rounds published an amount; the rest aren't in the line.`}
             table={{ head: ["Month", "Rounds", "With an amount", "Dollars disclosed", "Exits"], rows: p.months.map((m) => [monthLabel(m.month), m.rounds, m.sized, usd(m.usd), m.exits]) }}>
-            <MainToggles />
+            {mainToggles()}
             <MainChart months={p.months} mode={mode} picked={picked} onPick={setPicked} />
-            <Picked />
+            {pickedMonth()}
           </ChartFrame>
         )}
       </div>

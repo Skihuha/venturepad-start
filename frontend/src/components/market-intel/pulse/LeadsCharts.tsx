@@ -137,7 +137,7 @@ export function SizeDots({ rows, dealsFor }: { rows: { name: string; slug: strin
       <ul>
         {rows.map((r) => (
           <li key={r.slug} className="grid grid-cols-[minmax(0,7.5rem)_1fr] sm:grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 min-h-10">
-            <Link to={dealsFor(r.slug)} className="truncate text-sm hover:underline">{r.name}</Link>
+            <Link to={dealsFor(r.slug)} className="truncate text-sm min-h-10 leading-10 hover:underline">{r.name}</Link>
             <span className="relative h-5" aria-label={`${r.name}: ${r.amounts.length} of ${r.led} led rounds have an amount; median ${usd(r.median)}`}>
               <span className="absolute inset-x-0 top-1/2 h-px" style={{ background: "var(--pv-grid)" }} />
               {r.amounts.map((a, i) => (
