@@ -21,9 +21,13 @@ short-lived signed download URL and writes page images to signed upload URLs.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import io
+import json
+import logging
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -32,7 +36,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from PIL import Image
 from pydantic import BaseModel
 
@@ -50,11 +54,34 @@ WORK = Path(tempfile.gettempdir()) / "vp-render"
 WORK.mkdir(exist_ok=True)
 
 app = FastAPI(title="VenturePrep render service", docs_url=None, redoc_url=None)
+logger = logging.getLogger("render")
+logger.addHandler(logging.StreamHandler())
+logger.setLevel(logging.INFO)
+logger.propagate = False
+
+
+@app.middleware("http")
+async def _trace(request: Request, call_next):
+    """One JSON log line per request, with the caller's x-request-id. No URLs, names or text."""
+    given = request.headers.get("x-request-id", "")
+    rid = given if 8 <= len(given) <= 64 and given.replace("-", "").replace("_", "").isalnum() else uuid.uuid4().hex
+    t0, status = time.monotonic(), 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["x-request-id"] = rid
+        return response
+    finally:
+        if request.url.path != "/health":
+            logger.info(json.dumps({"level": "error" if status >= 500 else "info", "event": "request", "path": request.url.path,
+                                    "status": status, "ms": round((time.monotonic() - t0) * 1000), "request_id": rid}))
+
+
 _convert_lock = asyncio.Lock()  # LibreOffice can't run two conversions in one profile
 
 
 def _auth(secret: str | None) -> None:
-    if not SECRET or secret != SECRET:
+    if not SECRET or not secret or not hmac.compare_digest(secret.encode(), SECRET.encode()):
         raise HTTPException(401, "unauthorised")
 
 
@@ -66,7 +93,17 @@ def _check_url(url: str) -> str:
 
 
 def _run(cmd: list[str], timeout: int) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, timeout=timeout, check=False)
+    """Runs a converter in its own process group. On a timeout the whole group is killed:
+    `soffice` is a launcher, and killing only it leaves soffice.bin holding the memory."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, err = p.communicate()
+        logger.warning(json.dumps({"level": "warn", "event": "converter_timeout", "tool": cmd[0], "seconds": timeout}))
+        return subprocess.CompletedProcess(cmd, 124, out, err)
 
 
 def _sweep() -> None:

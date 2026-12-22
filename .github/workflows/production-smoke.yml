@@ -1,0 +1,41 @@
+# After Vercel puts a new version live, open the real site the way a visitor would
+# (frontend/e2e/smoke.mjs: public data only, nothing written) and check its headers.
+# A red run means the live site is broken: Vercel → Deployments → last good one →
+# Promote to Production, then docs/RUNBOOK.md "Rolling back a bad deploy".
+name: Production smoke test
+
+on:
+  status: # Vercel reports each finished deploy as the commit status "Vercel"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.context == 'Vercel' && github.event.state == 'success' &&
+       contains(github.event.branches.*.name, 'main'))
+    # On the job, not the workflow: a skipped run for another branch must not cancel a real one.
+    concurrency:
+      group: production-smoke
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://ventureprepservices.com
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Security and caching headers
+        run: python3 scripts/check-live-headers.py "$SITE"
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Public pages open on a phone
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          node e2e/smoke.mjs "$SITE"

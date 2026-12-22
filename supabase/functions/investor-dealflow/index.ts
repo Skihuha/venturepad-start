@@ -13,6 +13,7 @@
 //   respond {id, accept, reply}      → accept (the investor sees name, startup, email) or decline.
 // Admins:
 //   claims / decide_claim {user_id, approve}
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { allow } from "../_shared/rate-limit.ts";
 import { logError } from "../_shared/error-log.ts";
@@ -38,7 +39,7 @@ const PAGE = 20;
 const STAGE_WORDS = ["Pre-Seed", "Seed", "Series A", "Series B", "Growth"];
 const AFRICA_CODES = ["DZ","AO","BJ","BW","BF","BI","CV","CM","CF","TD","KM","CD","CG","CI","DJ","EG","GQ","ER","SZ","ET","GA","GM","GH","GN","GW","KE","LS","LR","LY","MG","MW","ML","MR","MU","MA","MZ","NA","NE","NG","RW","ST","SN","SC","SL","SO","ZA","SS","SD","TZ","TG","TN","UG","ZM","ZW","AFRICA","EAST_AFRICA","WEST_AFRICA","SOUTHERN_AFRICA","NORTH_AFRICA"];
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

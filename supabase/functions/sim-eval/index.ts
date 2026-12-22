@@ -4,6 +4,7 @@
 // things founders complained about. Results go to sim_eval_runs (admin page).
 //   body: {profile?: "strong"|"vague"|"overconfident"|"first_timer"|"rambler", stage?, difficulty?}
 //   With no profile, rotates through them by hour.
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { aiChain, chainFromEnv } from "../_shared/ai.ts";
@@ -35,7 +36,7 @@ const EVAL_PERSONA: Persona = {
   scar_tissue: "Founders who hide weak retention behind growth.",
 };
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const body = await req.json().catch(() => ({}));

@@ -23,6 +23,7 @@
 // Scheduled (Bearer CRON_SECRET): resume_renders (every 5 min), purge_old_renders (nightly),
 // resume_render {file_id, handoff: true} (a render handing its remaining pages to a new run).
 // Every AI result is saved in dataroom_insights so the founder can revisit it.
+import { serve } from "../_shared/trace.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { aiChain, chainFromEnv, AiError } from "../_shared/ai.ts";
 import { baseHtml, button, dataroomLink, escapeHtml, siteUrl } from "../_shared/email.ts";
@@ -815,7 +816,7 @@ async function verifyRevenue(admin: SupabaseClient, uid: string, b: Body) {
   return json({ verification: row });
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;

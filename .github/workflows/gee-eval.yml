@@ -9,6 +9,9 @@ on:
     - cron: "17 1 * * *"   # 04:17 Nairobi
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   eval:
     runs-on: ubuntu-latest
@@ -18,17 +21,17 @@ jobs:
       GEE_REAL_AI: "1"
       GEE_EVAL_MAX_CALLS: "150"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Anything to run?
         id: ready
         run: |
           N=$(python3 -c "import json; print(len(json.load(open('supabase/tests/gee-eval/cases.json'))['cases']))")
           if [ -z "$GROQ_API_KEY" ] || [ "$N" = "0" ]; then echo "::notice::Gee eval skipped (secret GROQ_API_KEY_EVAL or cases missing)."; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         if: steps.ready.outputs.run == 'true'
         with:
           deno-version: v2.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.ready.outputs.run == 'true'
         with:
           node-version: "22"
@@ -48,7 +51,7 @@ jobs:
       - name: Eval
         if: steps.ready.outputs.run == 'true'
         run: node supabase/tests/gee-eval/eval.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.ready.outputs.run == 'true'
         with:
           name: gee-eval-report

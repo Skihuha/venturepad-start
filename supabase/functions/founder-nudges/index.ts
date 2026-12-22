@@ -6,6 +6,7 @@
 //   reply     "did they reply?" a week after marking investors as contacted (Investor Match)
 // People who turned reminders off (email_prefs.nudges = false) get none. Every send
 // goes through sendLogged (email_log); a failed send is not marked, so it retries.
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { authenticateScheduledRequest } from "../_shared/cron-secret.ts";
 import { sendLogged } from "../_shared/mailer.ts";
@@ -28,7 +29,7 @@ const PATH: { key: string; label: string; href: string }[] = [
   { key: "outreach_done", label: "Track your outreach (investor tracker)", href: "/crm" },
 ];
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   const denied = authenticateScheduledRequest(req);
   if (denied) return denied;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

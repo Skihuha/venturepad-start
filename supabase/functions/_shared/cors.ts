@@ -6,6 +6,8 @@
 // ALLOWED_ORIGINS environment variable (comma-separated, exact origins).
 // Requests without an Origin header (cron jobs, server tools) are unaffected.
 
+import { traced } from "./trace.ts";
+
 const RULES: RegExp[] = [
   /^https:\/\/(www\.)?ventureprepservices\.com$/,
   /^https:\/\/(www\.)?ventureprep\.app$/,
@@ -49,5 +51,5 @@ export function withCors(handler: (req: Request) => Response | Promise<Response>
   };
 }
 
-/** Deno.serve with the origin rule above. */
-export const serveWithCors = (handler: (req: Request) => Response | Promise<Response>) => Deno.serve(withCors(handler));
+/** Deno.serve with the origin rule above, a request id and structured logs (trace.ts). */
+export const serveWithCors = (handler: (req: Request) => Response | Promise<Response>) => Deno.serve(withCors(traced(handler)));

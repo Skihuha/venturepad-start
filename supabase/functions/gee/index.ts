@@ -11,6 +11,7 @@
 // Errors: { error, code, request_id }. Every response carries x-request-id.
 // Full reference: docs/G_API_REFERENCE.md, live spec: GET /v1/openapi.json.
 
+import { serve } from "../_shared/trace.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { accountState, type Access, decide, type DbAccountState } from "../_shared/gee/entitlement.ts";
 import { allow, daily } from "../_shared/rate-limit.ts";
@@ -242,4 +243,4 @@ async function route(req: Request): Promise<Response> {
 /** The function as served: routes, with the origin rule (_shared/cors.ts) on every response. */
 export const handle = withCors(route);
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) serve(handle);

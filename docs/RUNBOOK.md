@@ -109,34 +109,17 @@ records on `updates.` alone, or email stops.
 
 ---
 
-## Rotating `SUPABASE_JWT_SECRET`
+## Rotating keys
 
-When: the secret is suspected compromised, or as routine hygiene.
-
-Every session issued before rotation becomes invalid the moment the new
-secret takes effect — every logged-in user gets signed out. There is no way
-to rotate without this; plan for a moment of "everyone logs back in," not a
-seamless swap.
-
-1. In the Supabase dashboard: **Project Settings → API → JWT Settings →
-   Generate new secret** (or rotate via the Supabase CLI/Management API if
-   scripting this). Supabase re-signs new tokens with the new secret
-   immediately — this step alone does not touch VenturePrep's backend yet.
-2. Update `SUPABASE_JWT_SECRET` in Render's environment variables for the
-   `ventureprep-v` service (Render dashboard → Environment, or via the
-   Render API — see the CI/CD deploy job in `.github/workflows/ci.yml` for
-   the API-key pattern used elsewhere in this repo).
-3. Trigger a redeploy so the running process picks up the new env var
-   (Render does not hot-reload env vars into an already-running process).
-   Pushing any commit to `main` does this automatically via the gated
-   `deploy-backend` CI job; a manual redeploy from the Render dashboard also
-   works if there's nothing to push.
-4. Confirm: hit `/health` (see below) to confirm the new process is live,
-   then log in as a test account to confirm the new secret is being used to
-   verify tokens (an old-secret-signed token should now be rejected with
-   401, not silently accepted).
-5. Post in wherever the team/founder tracks this that a forced logout just
-   happened, so it isn't mistaken for a bug report.
+- **Sign-in keys:** Supabase → Project Settings → JWT Keys → create a standby key, then rotate.
+  User tokens are ES256-signed and checked by Supabase, so nothing in our code changes; keep the
+  old key until its tokens have expired (an hour), then revoke it.
+- **Edge Function secrets** (`GROQ_API_KEY`, `RESEND_API_KEY`, Paystack, `CRON_SECRET`…): Supabase →
+  Edge Functions → Secrets. Read on the next start, no redeploy. `CRON_SECRET` must change in the
+  database Vault (`cron_secret`) at the same moment, or every scheduled job gets a 401.
+- **`RENDER_SERVICE_SECRET`:** Render → ventureprep-render → Environment, and the same value in the
+  Edge Function secrets.
+- **Deploy keys** (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`): GitHub → Settings → Secrets.
 
 ---
 
@@ -203,7 +186,9 @@ Each migration that changes data carries a `-- Rollback:` note at the top.
 | `database` | the database can't be read |
 | `scheduled_jobs` | a scheduled job's latest run failed |
 | `email` | more than 3 sends, and over 20%, failed in 24 hours |
-| `ai` | no AI key is set, or today's AI allowance (`AI_DAILY_CALLS`, default 3000) is used up |
+| `ai` | no AI key is set, or today's AI allowance (`AI_DAILY_CALLS`, default 3500) is used up |
+| `capacity` | the database, files or connections are at 90% of the plan (`DB_LIMIT_MB`, `STORAGE_LIMIT_MB`) |
+| `background_calls` | over a quarter of recent scheduled calls failed, or 500 are waiting |
 
 - Point an uptime monitor (UptimeRobot or Better Stack, free) at that URL, checking every
   5 minutes and alerting on anything but 200.
@@ -256,11 +241,9 @@ these limits. `llama-3.3-70b-versatile` was retired by Groq and removed from eve
 
 ## Security headers
 
-`vercel.json` sends HSTS, nosniff, frame and referrer rules, and a Content Security
-Policy in **report-only** mode. To enforce it: open the site and sign in with Google in a
-browser with the console open; if no "Content Security Policy" reports appear, rename the
-header `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in both
-`vercel.json` files.
+`vercel.json` sends HSTS, nosniff, frame and referrer rules, and an enforced Content Security
+Policy. A new script, font or API host must be added there, in both `vercel.json` files (CI
+compares them).
 
 ---
 
