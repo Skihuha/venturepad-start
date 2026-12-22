@@ -116,3 +116,15 @@ describe("shared computers", () => {
     expect(localStorage.getItem("vp-dna-draft-v4")).toBe("{}");
   });
 });
+
+describe("a failed request is never shown as an empty list", () => {
+  it("loaders check the error before returning rows", async () => {
+    const fs = await import("node:fs");
+    const read = (f: string) => fs.readFileSync(`${process.cwd()}/src/${f}`, "utf8");
+    const body = (src: string, name: string) => { const i = src.indexOf(`function ${name}`); return src.slice(i, src.indexOf("\n}\n", i)); };
+    expect(body(read("lib/routes/crm.ts"), "crmList")).toContain("fail(error)");
+    expect(body(read("lib/routes/crm.ts"), "getFounderId")).toContain("fail(error)");
+    expect(body(read("lib/routes/advisors.ts"), "advisorDirectory")).toContain("fail(error)");
+    expect(body(read("lib/billing.ts"), "loadBilling")).toContain("throw new Error");
+  });
+});
