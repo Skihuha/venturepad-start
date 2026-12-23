@@ -19,7 +19,7 @@ export const G_LANDING = {
     greeting: "Habari! Welcome.",
     kicker: "For founders building in Africa",
     headline: "Close your funding round faster",
-    headlineAccent: "through investors who fit.",
+    headlineAccent: "through investors who already back startups like yours.",
     sub: "MyGee, your co-founder, fixes the deck with you, practises the hard questions and shortlists who to pitch, so you walk in ready.",
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
