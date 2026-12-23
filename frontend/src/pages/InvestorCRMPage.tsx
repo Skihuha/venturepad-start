@@ -344,22 +344,23 @@ export default function InvestorCRMPage() {
             </div>
           </div>
 
-          <Button onClick={() => setShowTemplates(true)} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold">
-            <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Templates
+          <Button onClick={() => setShowAddInvestor(true)} className="gap-1.5 sm:gap-2 h-11 px-3.5 sm:px-5 rounded-[8px] shadow-none shadow-primary/20 text-xs font-bold">
+            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add investor
           </Button>
-          <Button onClick={() => setShowUpdateWriter(true)} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 border-2 rounded-[8px] text-xs font-bold">
-            <Newspaper className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Write Update
-          </Button>
-          <Button onClick={() => navigate("/investors")} variant="outline" className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 text-xs font-bold">
-            <UserPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Discover
-          </Button>
-          <label className={cn("inline-flex items-center gap-1.5 sm:gap-2 h-9 sm:h-11 px-3 sm:px-5 rounded-[8px] border-2 border-border text-xs font-bold cursor-pointer hover:bg-secondary/50", importing && "opacity-60 pointer-events-none")} data-testid="crm-import">
+          <label className={cn("inline-flex items-center gap-1.5 sm:gap-2 h-11 px-3 sm:px-5 rounded-[8px] border-2 border-border text-xs font-bold cursor-pointer hover:bg-secondary/50", importing && "opacity-60 pointer-events-none")} data-testid="crm-import">
             {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4 rotate-180" />} Import CSV
             <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importCsv(f); }} />
           </label>
-          <Button onClick={() => setShowAddInvestor(true)} className="gap-1.5 sm:gap-2 h-9 sm:h-11 px-3.5 sm:px-5 rounded-[8px] shadow-none shadow-primary/20 text-xs font-bold">
-            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add Investor
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="More tracker actions" data-testid="crm-more"><MoreVertical className="h-5 w-5" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-10 gap-2" onSelect={() => navigate("/investor-agent")}><UserPlus className="h-4 w-4" /> Find investors who fit</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-10 gap-2" onSelect={() => setShowUpdateWriter(true)}><Newspaper className="h-4 w-4" /> Write an investor update</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-10 gap-2" onSelect={() => setShowTemplates(true)}><Share2 className="h-4 w-4" /> Message templates</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 

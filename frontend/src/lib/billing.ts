@@ -116,8 +116,9 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke("payments", { headers: functionRegionHeaders(), body });
   if (error) {
     let msg = "Payment could not start. You have not been charged.";
-    try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error; } catch { /* keep default */ }
-    throw new Error(msg);
+    let code: string | undefined;
+    try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error; code = j?.code; } catch { /* keep default */ }
+    throw Object.assign(new Error(msg), { code });
   }
   return data as T;
 }

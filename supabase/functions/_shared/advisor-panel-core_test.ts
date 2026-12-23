@@ -43,6 +43,11 @@ Deno.test("status permissions", () => {
   assertEquals(canChangeStatus({ advisor_id: "adv2", founder_id: "f1", status: "delivered" }, "completed", who).ok, true);
   assertEquals(canChangeStatus({ advisor_id: "adv2", founder_id: "f1", status: "pending" }, "accepted", who).ok, false);
   assertEquals(canChangeStatus({ advisor_id: "adv1", founder_id: "f2", status: "accepted" }, "hacked", who).ok, false);
+  // Withdrawing: the founder only, before anyone accepts or pays
+  assertEquals(canChangeStatus({ advisor_id: "adv2", founder_id: "f1", status: "pending" }, "cancelled", who).ok, true);
+  assertEquals(canChangeStatus({ advisor_id: "adv2", founder_id: "f1", status: "accepted" }, "cancelled", who).ok, false);
+  assertEquals(canChangeStatus({ advisor_id: "adv2", founder_id: "f1", status: "pending", payment_status: "held" }, "cancelled", who).ok, false);
+  assertEquals(canChangeStatus({ advisor_id: "adv1", founder_id: "f2", status: "pending" }, "cancelled", who).ok, false);
   assertEquals(statusNotice("completed", "A", "Deck"), null);
   assertEquals(statusNotice("declined", "A", "Deck")?.title, "A can't take your request");
 });

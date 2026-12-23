@@ -3,6 +3,8 @@ import { Building2, Users, Target, CheckCircle2, ArrowRight, TrendingUp, Briefca
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import FloatingNav from "@/components/landing/FloatingNav";
 import SectionWrapper from "@/components/landing/SectionWrapper";
+import { SampleResult } from "@/components/tools/SampleResult";
+import type { ToolSlug } from "@/lib/tools";
 
 type Demographic = "pre-seed-and-seed" | "seed-to-series-a" | "incubators" | "accelerators" | "investors" | "default";
 
@@ -16,12 +18,15 @@ interface SolutionData {
   tools: ToolItem[];
   steps: StepItem[];
   footer_cta: string;
+  /** The tool whose made-up sample shows what comes back. */
+  sample?: ToolSlug;
 }
 
 // Only what VenturePrep does today (audited Dec 2026). No promises about raises, and no
 // numbers we don't measure. Tool names match lib/tools.ts.
 const DATA: Record<Demographic, SolutionData> = {
   "pre-seed-and-seed": {
+    sample: "founder-dna",
     badge: "For pre-seed and seed founders",
     title: "Your first raise, with a co-founder beside you.",
     desc: "MyGee works on it with you: how investors will read you, what your deck is missing, and who to write to first.",
@@ -40,6 +45,7 @@ const DATA: Record<Demographic, SolutionData> = {
     footer_cta: "Start with Founder DNA. It's free.",
   },
   "seed-to-series-a": {
+    sample: "deck-doctor",
     badge: "For seed to Series A founders",
     title: "Your deck is done. Let's test it before they do.",
     desc: "At this stage investors go through your numbers line by line. Go through them with MyGee first.",
@@ -58,6 +64,7 @@ const DATA: Record<Demographic, SolutionData> = {
     footer_cta: "Bring your deck. Your gift includes 2 reviews.",
   },
   "incubators": {
+    sample: "deck-doctor",
     badge: "For incubators",
     title: "See where every founder in your cohort stands.",
     desc: "Invite your founders, run sessions, and see each one's readiness in one portal, so mentors know where to spend their time.",
@@ -76,6 +83,7 @@ const DATA: Record<Demographic, SolutionData> = {
     footer_cta: "Bring your cohort.",
   },
   "accelerators": {
+    sample: "simulator",
     badge: "For accelerators",
     title: "Get your cohort ready before demo day.",
     desc: "Your founders practise and fix their decks with MyGee during the programme. You see each one's readiness in one portal.",
@@ -112,6 +120,7 @@ const DATA: Record<Demographic, SolutionData> = {
     footer_cta: "See what fits your thesis.",
   },
   "default": {
+    sample: "founder-dna",
     badge: "VenturePrep",
     title: "You don't have to build it alone.",
     desc: "MyGee, your co-founder, works with you on your pitch, your deck, your investors and your applications.",
@@ -209,6 +218,17 @@ export default function SolutionsPage() {
           )}
         </div>
       </SectionWrapper>
+
+      {/* ── Proof: a marked sample, or for investors the real public data ── */}
+      <div className="px-6 md:px-12 pb-20 max-w-3xl mx-auto">
+        {data.sample ? <SampleResult slug={data.sample} /> : (
+          <section className="rounded-2xl border border-border p-5 space-y-2" data-testid="solutions-real-data">
+            <h2 className="text-xl font-bold">See it before you sign up</h2>
+            <p className="text-sm text-muted-foreground">Recent African startup rounds are open to everyone, each from a published article.</p>
+            <Link to="/africa-funding" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-accent">See recent rounds <ArrowRight className="h-4 w-4" /></Link>
+          </section>
+        )}
+      </div>
 
       {/* ── First week walkthrough ──────────────────────────────────────── */}
       {data.steps.length > 0 && (

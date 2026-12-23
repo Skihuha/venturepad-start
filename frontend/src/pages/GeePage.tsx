@@ -60,6 +60,13 @@ export default function GeePage() {
         ))}
       </section>
 
+      <section className="rounded-2xl border-2 border-dashed border-accent/40 p-5 space-y-3" data-testid="gee-sample">
+        <p className="inline-flex rounded-full bg-accent/15 px-2.5 py-1 text-xs font-black uppercase tracking-wide text-accent">Made-up example</p>
+        <h2 className="font-semibold">The form asks: "What traction do you have? (50 words)"</h2>
+        <p className="text-sm">"140 pharmacies in Nairobi and Kisumu order through us, up from 30 five months ago. Each one orders [how often] and pays when stock arrives. Three owners sent us their neighbours, which is how we now find most new shops."</p>
+        <p className="text-sm text-muted-foreground">The figures come from the founder's own deck. The deck doesn't say how often shops order, so MyGee leaves [how often] for the founder to fill in.</p>
+      </section>
+
       <section className="grid gap-4 md:grid-cols-2">
         <Card className="p-5 space-y-2">
           <h2 className="font-semibold flex items-center gap-2"><ShieldCheck className="h-5 w-5" /> MyGee never</h2>

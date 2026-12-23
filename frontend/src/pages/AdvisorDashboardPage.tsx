@@ -211,7 +211,7 @@ export default function AdvisorDashboardPage() {
                     <div className="flex items-center justify-between border-t pt-4 mt-auto">
                       <div>
                         <p className="text-xs text-muted-foreground uppercase font-semibold">Review Rate</p>
-                        <p className="font-bold text-lg">${adv.review_price_usd}</p>
+                        <p className="font-bold text-lg">{adv.review_price_usd ? `$${adv.review_price_usd}` : "Not set yet"}</p>
                       </div>
                       <Button className="shadow-none" onClick={() => setRequestModal(adv)}>Request Review</Button>
                     </div>

@@ -16,7 +16,7 @@ Deno.test("advisor price comes from the profile, not the browser", () => {
   assertEquals(advisorPriceUsd(p, "Pitch Deck Audit", "standard"), 100);
   assertEquals(advisorPriceUsd(p, "Deck teardown", "fast"), 90);
   assertEquals(advisorPriceUsd(p, "Deck teardown", "express"), 150);
-  assertEquals(advisorPriceUsd({ pricing: {}, packages: [] }, "x", "standard"), 150);
+  assertEquals(advisorPriceUsd({ pricing: {}, packages: [] }, "x", "standard"), 0);
   assertEquals(advisorPriceUsd(p, "x", "bogus"), 100);
 });
 

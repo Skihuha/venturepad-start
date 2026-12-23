@@ -81,9 +81,11 @@ async function changeStatus(admin: SupabaseClient, uid: string, jobId: string, n
   let q = admin.from("advisor_requests").update(patch).eq("id", jobId);
   // Two advisors claiming the same request: only the first one wins.
   if (decision.assign) q = q.is("advisor_id", null);
+  // The advisor may accept in the same moment: withdrawing only wins while it's still waiting.
+  if (newStatus === "cancelled") q = q.in("status", ["pending", "review_pending"]);
   const { data: updated, error } = await q.select("id");
   if (error) return json({ error: error.message }, 500);
-  if (!updated?.length) return json({ error: "Another advisor has already taken this request." }, 409);
+  if (!updated?.length) return json({ error: newStatus === "cancelled" ? "The advisor has just accepted. Message them in the workspace." : "Another advisor has already taken this request." }, 409);
 
   if (newStatus === "completed" && job.advisor_id) {
     const { count } = await admin.from("advisor_requests").select("id", { count: "exact", head: true })

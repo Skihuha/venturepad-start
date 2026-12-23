@@ -21,7 +21,7 @@ export const NEW_STATUSES = ["pending", "review_pending", "review_accepted"];
 export const ACTIVE_STATUSES = ["accepted", "in_progress", "revision_requested"];
 export const DONE_STATUSES = ["delivered", "completed"];
 export const ALLOWED_STATUSES = [
-  "review_pending", "review_accepted", "accepted", "declined", "in_progress", "delivered", "completed", "revision_requested",
+  "review_pending", "review_accepted", "accepted", "declined", "in_progress", "delivered", "completed", "revision_requested", "cancelled",
 ];
 export const AVAILABILITY = ["available", "busy", "on_leave", "accepting_express_only"];
 const PAID = ["held", "released", "transferred"];
@@ -194,7 +194,7 @@ export type StatusDecision = { ok: true; assign: boolean } | { ok: false; status
  * declining an unassigned job is not allowed: it would hide it from every advisor).
  */
 export function canChangeStatus(
-  job: { advisor_id: string | null; founder_id: string | null; user_id?: string | null; status: string | null },
+  job: { advisor_id: string | null; founder_id: string | null; user_id?: string | null; status: string | null; payment_status?: string | null },
   newStatus: string,
   who: { userId: string; founderIds: string[]; advisorId: string | null; isAdmin?: boolean },
 ): StatusDecision {
@@ -203,6 +203,13 @@ export function canChangeStatus(
   const isAssigned = !!who.advisorId && job.advisor_id === who.advisorId;
   const isClaiming = !!who.advisorId && !job.advisor_id && job.status === "pending" && ["accepted", "review_accepted"].includes(newStatus);
   if (!(isFounder || isAssigned || isClaiming || who.isAdmin)) return { ok: false, status: 403, error: "You can't change this job." };
+  // Withdrawing is the founder's, and only while nobody has said yes and nothing is paid.
+  if (newStatus === "cancelled") {
+    if (!isFounder && !who.isAdmin) return { ok: false, status: 403, error: "Only the founder can withdraw a request." };
+    if (!["pending", "review_pending"].includes(job.status ?? "") || PAID.includes(job.payment_status ?? "")) {
+      return { ok: false, status: 409, error: "The advisor has already accepted. Message them in the workspace." };
+    }
+  }
   // A founder can't accept a job on the advisor's behalf, or mark their own job delivered.
   if (isFounder && !isAssigned && !who.isAdmin && ["accepted", "review_accepted", "declined", "delivered", "in_progress"].includes(newStatus)) {
     return { ok: false, status: 403, error: "Only the advisor can do that." };
@@ -215,7 +222,7 @@ export function statusNotice(newStatus: string, advisorName: string, service: st
   switch (newStatus) {
     case "accepted":
     case "review_accepted":
-      return { title: `${advisorName} accepted your request`, message: `${advisorName} will work on "${s}".` };
+      return { title: `${advisorName} accepted your request`, message: `Open your requests to start "${s}".` };
     case "declined":
       return { title: `${advisorName} can't take your request`, message: `"${s}" was declined. You can ask another advisor.` };
     case "in_progress":

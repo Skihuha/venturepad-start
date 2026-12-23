@@ -1,7 +1,7 @@
 // ── Page scorecard ───────────────────────────────────────────────────────────
 // Every page people can open, and the five things each must get right
 // (docs/PAGE_FRAMEWORK.md). A new route without a row here fails
-// test/page-scorecard.test.ts. "gap: …" is work still to do; keep it honest.
+// test/page-scorecard.test.ts. A check that starts with "gap" (then what's missing) is work still to do; keep it honest.
 //   outcome  the page says what you'll have at the end, not what the feature is
 //   proof    a real result, or a sample marked as one, before any price
 //   price    what it costs, what's in it and when it ends (or plainly free)
@@ -27,12 +27,12 @@ export const PAGES: PageRow[] = [
   row("public", "/", ["yes", "yes", "yes", "yes", "yes"]),
   row("public", "/tools", ["yes", "yes", "yes", "yes", "yes"]),
   row("public", "/tools/:slug", ["yes", "yes", "yes", "yes", "yes"]),
-  row("public", "/solutions/:audience", ["yes", "gap: no sample result on the page", "yes", "yes", "yes"]),
+  row("public", "/solutions/:audience", ["yes", "yes", "yes", "yes", "yes"]),
   row("public", "/this-week", ["yes", "yes", "n/a", "n/a", "yes"]),
   row("public", "/africa-funding", ["yes", "yes", "n/a", "n/a", "yes"], null),
   row("public", "/events", ["yes", "yes", "n/a", "n/a", "yes"]),
   row("public", "/methodology", ["yes", "yes", "n/a", "n/a", "n/a"]),
-  row("public", "/gee", ["yes", "gap: no sample answer", "yes", "yes", "yes"]),
+  row("public", "/gee", ["yes", "yes", "yes", "yes", "yes"]),
   row("public", "/gee/try", ["yes", "yes", "n/a", "n/a", "yes"]),
   // Joining
   row("joining", "/welcome", ["yes", "n/a", "n/a", "n/a", "yes"], null),
@@ -56,8 +56,8 @@ export const PAGES: PageRow[] = [
   row("founder", "/market-intelligence/investor/:slug", ["yes", "yes", "yes", "yes", "yes"], null),
   row("founder", "/market-intelligence/graph", ["yes", "yes", "n/a", "n/a", "yes"], null),
   row("founder", "/project", ["yes", "yes", "n/a", "yes", "yes"]),
-  row("founder", "/crm", ["yes", "n/a", "n/a", "n/a", "gap: five buttons compete at the top"]),
-  row("founder", "/advisors", ["yes", "yes", "gap: an advisor's fee isn't clear before you ask", "gap: doesn't say what happens if an advisor doesn't reply", "gap: \"Become an Advisor\" comes before asking for a review"]),
+  row("founder", "/crm", ["yes", "n/a", "n/a", "n/a", "yes"]),
+  row("founder", "/advisors", ["yes", "yes", "yes", "yes", "yes"]),
   row("founder", "/sessions", ["yes", "yes", "n/a", "n/a", "yes"]),
   row("founder", "/insights", ["yes", "yes", "n/a", "n/a", "yes"]),
   row("founder", "/gee/helper", ["yes", "yes", "yes", "yes", "yes"], null),

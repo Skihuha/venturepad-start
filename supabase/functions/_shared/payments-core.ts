@@ -2,7 +2,6 @@
 /** The app's fixed rate for advisor prices listed in US$. */
 export const KES_PER_USD = 130;
 export const TIER: Record<string, number> = { standard: 1, fast: 1.5, express: 2.5 };
-const DEFAULT_ADVISOR_USD = 150;
 
 export async function validSignature(raw: string, signature: string, secret: string): Promise<boolean> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
@@ -21,11 +20,12 @@ export function kenyanPhone(input: unknown): string | null {
   return /^[17]\d{8}$/.test(local) ? `+254${local}` : null;
 }
 
-/** Advisor price in US$: the package the founder picked (by name) or the advisor's standard price, × turnaround. */
+/** Advisor price in US$: the package the founder picked (by name) or the advisor's standard price, × turnaround.
+    0 when the advisor hasn't set one: never charge a price nobody chose. */
 export function advisorPriceUsd(profile: { pricing?: any; packages?: any } | null, serviceType: string, tier: string): number {
   const pkgs: any[] = Array.isArray(profile?.packages) ? profile!.packages : [];
   const pkg = pkgs.find((p) => p && typeof p.name === "string" && p.name === serviceType && Number(p.price_usd) > 0);
-  const base = pkg ? Number(pkg.price_usd) : Number(profile?.pricing?.standard_usd) > 0 ? Number(profile!.pricing.standard_usd) : DEFAULT_ADVISOR_USD;
+  const base = pkg ? Number(pkg.price_usd) : Number(profile?.pricing?.standard_usd) > 0 ? Number(profile!.pricing.standard_usd) : 0;
   return Math.round(base * (TIER[tier] ?? 1));
 }
 

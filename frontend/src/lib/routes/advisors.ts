@@ -23,8 +23,9 @@ export async function advisorDirectory() {
         // Real numbers only: no reviews yet = no rating ("New" in the UI).
         avg_rating: a.avg_rating > 0 ? a.avg_rating : null,
         rating: a.avg_rating > 0 ? a.avg_rating : null,
-        pricing: a.pricing ?? { standard_usd: 150 },
-        review_price_usd: a.pricing?.standard_usd ?? 150,
+        pricing: a.pricing ?? {},
+        // Only a fee the advisor set; the payments function refuses anything else.
+        review_price_usd: a.pricing?.standard_usd > 0 ? a.pricing.standard_usd : null,
         turnaround_days: a.id?.startsWith("ai-") ? { standard: 0, fast: 0, express: 0 } : { standard: 7, fast: 3, express: 1 },
         availability_status: a.availability_status || "available",
         verified: a.verified === true,
@@ -380,7 +381,7 @@ export const ADVISOR_PROFILE_FIELDS = [
 
 export async function advisorUpdateProfile({ body }: Ctx) {
   const userId = await requireUserId();
-  const { data: current } = await supabase.from("advisor_profiles").select("id, extra_data, availability_status").eq("user_id", userId).maybeSingle();
+  const { data: current } = await supabase.from("advisor_profiles").select("id, extra_data, availability_status, pricing").eq("user_id", userId).maybeSingle();
   if (!current) throw { detail: "You don't have an advisor profile yet. Apply as an advisor first.", status_code: 404 };
   const patch: Record<string, unknown> = {};
   for (const k of ADVISOR_PROFILE_FIELDS) if (body?.[k] !== undefined) patch[k] = body[k];
@@ -388,6 +389,12 @@ export async function advisorUpdateProfile({ body }: Ctx) {
   if (patch.availability_status === current.availability_status) delete patch.availability_status;
   for (const k of ["years_experience", "min_founder_score"]) if (patch[k] !== undefined) patch[k] = Number(patch[k]) || 0;
   if (body?.video_intro_url !== undefined) patch.extra_data = { ...(current.extra_data ?? {}), video_intro_url: body.video_intro_url || null };
+  if (body?.standard_usd !== undefined) {
+    const typed = String(body.standard_usd ?? "").trim();
+    const fee = Math.round(Number(typed));
+    if (typed && !(fee >= 1 && fee <= 5000)) throw { detail: "Your fee must be between US$1 and US$5,000.", status_code: 400 };
+    patch.pricing = { ...((current.pricing as Record<string, unknown> | null) ?? {}), standard_usd: typed ? fee : null };
+  }
   const { error } = await supabase.from("advisor_profiles").update(patch).eq("id", current.id);
   if (error) throw { detail: `Couldn't save your profile: ${error.message}`, status_code: 400 };
   return { ok: true, message: "Profile saved." };

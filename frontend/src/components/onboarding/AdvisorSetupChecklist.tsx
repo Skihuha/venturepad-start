@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 export function advisorSetupSteps(advisor: any, articleCount: number) {
   const expertise = advisor?.expertise ?? advisor?.expertise_areas;
   return [
+    { key: "fee", label: "Set your fee (founders can't ask for a review without one)", done: Number(advisor?.pricing?.standard_usd) > 0, tab: "profile" },
     { key: "photo", label: "Add a photo", done: !!advisor?.avatar_url, tab: "profile" },
     { key: "bio", label: "Write a bio founders can judge you by (80+ characters)", done: (advisor?.bio || "").trim().length >= 80, tab: "profile" },
     { key: "expertise", label: "List your expertise", done: Array.isArray(expertise) ? expertise.length > 0 : !!expertise, tab: "profile" },
