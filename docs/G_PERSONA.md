@@ -70,16 +70,16 @@ Styles: `src/styles/g.css`. Tailwind gained semantic names (`brand-primary`,
 `brand-accent`, `brand-dark`, `brand-surface`, … `brand-error`) that point at the
 existing colours.
 
-**Landing page** (`src/components/landing/`, reworked Dec 2026 after a product review):
-Hero → "Trusted by" logo band (`TrustedStrip`: page background, logos as one-colour silhouettes in the text colour; drifts sideways, pauses on hover/touch,
-still under reduced motion) and live numbers (`LiveBand`) → the gap (words only) →
-Meet Gee → How it works (3 steps, `HowItWorks`) → the five tools with their samples
-(`ToolsShowcase`: tabs on desktop, accordion on phones, then "Also in VenturePrep") →
-pricing → This week → accelerators → FAQ (now also answers "How are the checks built?";
-it replaced the old trust blocks) → final call. Gee appears only in the hero, Meet Gee
-and the final call. Sections alternate plain and tinted (`SECTION`, `TINTED` in
-`landing-ui.tsx`). Quotes from trusted businesses (`TRUSTED_QUOTES`) show only once a
-real one is added. In the hero on larger screens (`HeroGee`), Gee stands and looks
+**Landing page** (`src/components/landing/`, cut Dec 2026: one promise, one main button):
+Hero ("See who funds startups like mine" → `#backers`; second button Founder DNA) → who
+funds startups like yours (`BackersSection`: pick a sector, three investors with the
+article behind each, then sign up → Investor Match) → "Trusted by" (`TrustedStrip`) and
+numbers (`LiveBand`: investors with a recorded round, rounds, open calls) → How it works
+(3 steps with links to the tool samples) → Meet MyGee → pricing (three packages, the rest
+one tap away) → questions → final call. Funding calls and events are on `/this-week`,
+accelerators on `/solutions/accelerators`. Sections alternate plain and tinted (`SECTION`,
+`TINTED` in `landing-ui.tsx`). Quotes from trusted businesses (`TRUSTED_QUOTES`) show only
+once a real one is added. In the hero on larger screens (`HeroGee`), Gee stands and looks
 around, walks a few steps, turns and walks back; a click makes Gee stop, face the
 visitor and nod. Nothing runs off screen, in a hidden tab or with reduced motion.
 Phones show no giraffe in the hero. G changes pose as sections come into view (IntersectionObserver), never follows the
@@ -89,9 +89,8 @@ loaded after the page is up and skipped on phones, reduced motion and data saver
 The homepage chunk grew ~6 KB gzipped.
 
 **First visit** (`pages/WelcomePage.tsx`, `/welcome`, Dec 2026, modelled on a friend's
-product walkthrough). The homepage Start buttons open it once per device for signed-out
-visitors (`useStartHref` in `landing-ui.tsx`, key `vp-welcome-seen`); everyone else goes
-straight to Founder DNA. Gee arrives large and settles into a card with confetti, says
+product walkthrough). No homepage button opens it any more (it was one screen too many before the first
+question); the page stays for links to it. Gee arrives large and settles into a card with confetti, says
 who Gee is and asks "Ready to see where your fundraise stands?"; then "have we met
 before?" sends new founders to the free check (or sign-up) and returning ones to log in.
 Skip is always visible. Funnel events: `welcome_open`, `welcome_begin`, `welcome_choice`,

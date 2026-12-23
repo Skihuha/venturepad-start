@@ -12,37 +12,37 @@
 import type { ToolSlug } from "@/lib/tools";
 
 // ── Public landing page ──────────────────────────────────────────────────────
-// Order: hero → trusted by + live numbers → the gap → Meet MyGee → how it works →
-// the five tools (with samples) → pricing → this week → accelerators → FAQ → final call.
+// Order: hero → who funds startups like yours → trusted by + numbers → how it works →
+// Meet MyGee → pricing → questions → final call.
 export const G_LANDING = {
   hero: {
     greeting: "Habari! Welcome.",
     kicker: "For founders building in Africa",
     headline: "Close your funding round faster",
     headlineAccent: "through investors who already back startups like yours.",
-    sub: "MyGee, your co-founder, fixes the deck with you, practises the hard questions and shortlists who to pitch, so you walk in ready.",
-    primaryCta: "Take the Founder DNA check",
-    secondaryCta: "Explore VenturePrep",
-    note: "Free. About 6 minutes. No account needed to start.",
-    gift: "My gift to you: 2 deck reviews and 2 pitch practices, yours until you use them.",
+    sub: "MyGee, your co-founder, finds who has funded startups in your sector, then gets your deck and pitch ready for them.",
+    primaryCta: "See who funds startups like mine",
+    secondaryCta: "Take the Founder DNA check",
+    note: "Both are free. See investors without an account; sign up to see your Founder DNA result.",
+    gift: "My gift when you join: 2 investor profiles, 2 deck reviews and 2 pitch practices, yours until you use them.",
     artLabel: "MyGee, the VenturePrep giraffe, looking out towards the horizon",
   },
   trustedBy: {
     label: "Trusted by",
   },
   live: {
-    investors: "investors tracked",
-    calls: "funding calls open",
-    events: "events in the next 2 weeks",
+    backers: "investors with a startup round in Africa",
+    rounds: "funding rounds recorded",
+    calls: "funding calls open now",
   },
-  problem: {
-    kicker: "The gap",
-    heading: "Finding investors is not the same as being ready for them.",
-    body: "You might have a pitch deck, a business model and a fundraising target. But can you defend your numbers, explain your market and answer the difficult questions?",
-    lead: "Find out what needs attention before you start knocking on doors.",
+  backers: {
+    kicker: "Who funds startups like yours",
+    heading: "Pick your sector. See who already backs it.",
+    sub: "Real investors, from rounds reported in the news. No account needed.",
+    cta: "Sign up free to see who fits mine",
+    note: "Sign up and I'll match investors to your stage and country too, with the reason for each. A match is a reason to reach out, not a promise of interest.",
   },
   meetG: {
-    kicker: "Your co-founder",
     heading: "Meet MyGee. Your co-founder.",
     speech: "I'll go through your deck with you, practise the hard questions, look for investors who back startups like yours and help you win them over. Bring me the rest of the business too.",
     statement: "The decisions stay yours. You just don't have to make them alone.",
@@ -51,25 +51,18 @@ export const G_LANDING = {
   howItWorks: {
     kicker: "How it works",
     heading: "Three steps to investor-ready.",
+    sub: "Finding investors is not the same as being ready for them. We do both.",
     steps: [
-      { n: "1", title: "Know where you stand", body: "Start with Founder DNA. It's free, and every other tool uses it to tailor its feedback to you.", tools: [{ label: "Founder DNA", href: "/agent0" }] },
-      { n: "2", title: "Fix what investors will catch", body: "Run your deck through Deck Doctor, then practise in the Pitch Simulator until the hard questions stop surprising you.", tools: [{ label: "Deck Doctor", href: "/tools/deck-doctor" }, { label: "Pitch Simulator", href: "/tools/simulator" }] },
-      { n: "3", title: "Go to the right people", body: "Investor Match shortlists the funds that fit. Share a Data Room when they're interested, and use the Deal Room when the term sheet arrives.", tools: [{ label: "Investor Match", href: "/tools/investor-agent" }, { label: "Data Room", href: "/tools/vault" }, { label: "Deal Room", href: "/tools/deal-room" }] },
+      { n: "1", title: "Find who backs startups like yours", body: "Investor Match lists funds by what they've actually backed in your sector, stage and country, with the reason for each.", tools: [{ label: "Investor Match", href: "/tools/investor-agent" }] },
+      { n: "2", title: "Fix what they'll question", body: "Founder DNA shows how investors will read you. Deck Doctor goes through your slides. The Pitch Simulator asks the hard questions first.", tools: [{ label: "Founder DNA", href: "/tools/founder-dna" }, { label: "Deck Doctor", href: "/tools/deck-doctor" }, { label: "Pitch Simulator", href: "/tools/simulator" }] },
+      { n: "3", title: "Share, follow up and close", body: "Share a Data Room and see when it's opened. The Deal Room reads the term sheet with you when it arrives.", tools: [{ label: "Data Room", href: "/tools/vault" }, { label: "Deal Room", href: "/tools/deal-room" }] },
     ],
-  },
-  tools: {
-    kicker: "The tools",
-    heading: "Five things to get right before you raise.",
-    sub: "Pick a tool to see what it gives back.",
-    sampleLabel: "Sample output · made-up startup",
-    seeFull: "See the full sample",
-    alsoHeading: "Also in VenturePrep",
+    more: "Tap a tool to see a sample of what it gives back. There's more: funding calls, an investor tracker and market data.",
+    moreCta: "See all the tools",
   },
   finalCta: {
-    heading: "Before you approach investors, get a clearer view.",
-    sub: "Start with how investors will read you. We'll take the next step together.",
-    cta: "Take the free Founder DNA check",
-    secondary: "Sign up free",
+    heading: "Start with investors who already back your sector.",
+    sub: "See three now. We'll take the next step together.",
     artLabel: "MyGee, the VenturePrep giraffe, facing you",
   },
   disclaimer: "VenturePrep gives preparation tools and information, not financial or investment advice, and can't guarantee a raise.",
@@ -88,21 +81,6 @@ export const TRUSTED_BY = [
  * permission to show it; the homepage shows nothing while this is empty.
  */
 export const TRUSTED_QUOTES: { quote: string; name: string; role: string; business: string }[] = [];
-
-/** The other tools, linked under the five (names and lines come from lib/tools.ts). */
-export const ALSO_IN: ToolSlug[] = ["deal-room", "funding", "crm", "market", "advisors"];
-
-/** The five modules on the landing page. Names are the product's real names. */
-export interface JourneyModule {
-  slug: ToolSlug; step: string; name: string; also?: string; benefit: string; detail: string; href: string; cta: string;
-}
-export const G_JOURNEY: JourneyModule[] = [
-  { slug: "founder-dna", step: "1", name: "Founder DNA", benefit: "Know where you stand.", detail: "Investors back the founder before the product. 14 questions, free: what kind of founder you are, how investors will read you, and what to do about it.", href: "/agent0", cta: "Take the check" },
-  { slug: "deck-doctor", step: "2", name: "Deck Doctor", benefit: "See your deck the way an investor reads it.", detail: "A slide-by-slide read, a rewrite for every weak slide, and the slides investors expect that you're missing.", href: "/tools/deck-doctor", cta: "Explore Deck Doctor" },
-  { slug: "simulator", step: "3", name: "Pitch Simulator", benefit: "Practise the hard questions before the real meeting.", detail: "A fictional investor pushes on your numbers. The debrief shows where you were strong and where you lost the room.", href: "/tools/simulator", cta: "Explore the Simulator" },
-  { slug: "investor-agent", step: "4", name: "Investor Match", benefit: "Find investors who back startups like yours.", detail: "Matches on sector, stage, country and what each fund has actually backed, with the reason for every match.", href: "/tools/investor-agent", cta: "Explore the Investor Match" },
-  { slug: "vault", step: "5", name: "Data Room", benefit: "Share information investors can review quickly.", detail: "A checklist for your stage shows what's missing. Share a room with a link and see when it's opened. It lives in your Founder Vault.", href: "/tools/vault", cta: "Explore the Data Room" },
-];
 
 // ── Inside the product ───────────────────────────────────────────────────────
 export const G_DASHBOARD = {

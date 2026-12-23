@@ -6,7 +6,7 @@ import { useTheme } from "@/lib/theme";
 import { ArrowRight, ChevronDown, Gift, ShieldCheck } from "@/components/icons";
 import { HeroGee } from "./HeroGee";
 import { G_LANDING } from "@/content/g-copy";
-import { CTA_PRIMARY, CTA_SECONDARY, useStartHref } from "./landing-ui";
+import { CTA_PRIMARY, CTA_SECONDARY } from "./landing-ui";
 import { SavannaPattern } from "./SavannaPattern";
 
 const C = G_LANDING.hero;
@@ -22,7 +22,6 @@ const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((
 
 export function HeroSection() {
   const { resolved: theme } = useTheme();
-  const start = useStartHref();
   const [richHero] = useState(() => typeof window !== "undefined"
     && window.matchMedia?.("(min-width: 768px)").matches
     && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -54,15 +53,15 @@ export function HeroSection() {
           </h1>
           <p className="mt-5 text-lg sm:text-xl md:text-2xl font-semibold leading-snug max-w-2xl">{C.sub}</p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <Link to={start} className={CTA_PRIMARY} data-testid="hero-dna">{C.primaryCta} <ArrowRight className="h-5 w-5" /></Link>
-            <a href="#tools" className={CTA_SECONDARY}>{C.secondaryCta}</a>
+            <a href="#backers" className={CTA_PRIMARY} data-testid="hero-backers">{C.primaryCta} <ArrowRight className="h-5 w-5" /></a>
+            <Link to="/agent0" className={CTA_SECONDARY} data-testid="hero-dna">{C.secondaryCta}</Link>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">{C.note}</p>
           <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm font-semibold" data-testid="hero-gift">
             <Gift className="h-4 w-4 text-accent shrink-0" /> {C.gift}
           </p>
           {/* Phones: a gentle nudge to scroll on. */}
-          <a href="#trusted-title" aria-label="Scroll to see more" className="md:hidden mt-6 mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/70 text-accent animate-bounce motion-reduce:animate-none">
+          <a href="#backers" aria-label="Scroll to see more" className="md:hidden mt-6 mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/70 text-accent animate-bounce motion-reduce:animate-none">
             <ChevronDown className="h-5 w-5" />
           </a>
         </div>

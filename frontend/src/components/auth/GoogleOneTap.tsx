@@ -26,6 +26,10 @@ declare global { interface Window { google?: { accounts?: { id?: GoogleId } } } 
 const SHOW_ON = /^\/($|agent0|tools|events|this-week|opportunities|solutions|insights|privacy|terms)/;
 const NEVER_WHEN = (search: string) => /[?&](d|auth)=/.test(search);
 
+// On phones Google draws the prompt over the bottom of the screen, on top of the page's
+// main button (seen Dec 2026: asked 475 times, used twice). The sign-in page has the button.
+const isPhone = () => typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)").matches;
+
 let scriptPromise: Promise<void> | null = null;
 function loadScript(): Promise<void> {
   if (window.google?.accounts?.id) return Promise.resolve();
@@ -50,7 +54,7 @@ export function GoogleOneTap() {
   const navigate = useNavigate();
   const signedIn = useAuthStore((s) => s.isAuthenticated);
   const clientId = backend.googleClientId;
-  const eligible = !!clientId && !signedIn && SHOW_ON.test(pathname) && !NEVER_WHEN(search) && !isFramed();
+  const eligible = !!clientId && !isPhone() && !signedIn && SHOW_ON.test(pathname) && !NEVER_WHEN(search) && !isFramed();
 
   useEffect(() => {
     if (!eligible) return;
