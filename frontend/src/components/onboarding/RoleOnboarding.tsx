@@ -1,11 +1,11 @@
 // ── First sign-in for investors, accelerators and advisors ──────────────────
-// Founders have OnboardingFlow. Everyone else answers Gee too, in the same
+// Founders have OnboardingFlow. Everyone else answers MyGee too, in the same
 // style (one question a screen, chips or typed/spoken words):
 //   hello → how did you find us (skippable) → investors: what kind of investor
 //   (Accelerator switches to the accelerator questions) → main goal (required)
 //   → accelerators and advisors: where they are now → investors and
-//   accelerators: the thesis in their own words, drafted by Gee and confirmed
-//   (or "I'll fill it in myself") → Gee draws the plan → a weekly slot in the
+//   accelerators: the thesis in their own words, drafted by MyGee and confirmed
+//   (or "I'll fill it in myself") → MyGee draws the plan → a weekly slot in the
 //   calendar. The goal can't be skipped: until it's saved there's no close
 //   button, only Sign out. Saved in user_goals (lib/role-goals.ts).
 import { useRef, useState } from "react";
@@ -187,7 +187,7 @@ export function RoleOnboarding({ userId, firstName, startAudience, investorType,
 
         {step === "hello" ? (
           <div className="text-center g-rise">
-            <div className="flex justify-center"><GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="Gee, the VenturePrep giraffe, saying hello" /></div>
+            <div className="flex justify-center"><GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="MyGee, the VenturePrep giraffe, saying hello" /></div>
             <DialogTitle className="mt-3 text-2xl font-extrabold">{C.hello(name)}</DialogTitle>
             <DialogDescription className="mt-2 text-base text-muted-foreground">{C.roleHelloBody}</DialogDescription>
             <GeeColourPicker where="onboarding" showHelp={false} className="mt-5 [&_[role=radiogroup]]:justify-center" />

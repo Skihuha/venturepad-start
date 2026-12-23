@@ -44,11 +44,11 @@ export async function teamView(ctx: Ctx) {
 
 export async function teamInvite(ctx: Ctx) {
   const b = parse(S.TeamInviteBody, ctx.body);
-  if (ctx.team) throw new ApiError(409, "team_member", "You're in someone else's Gee team, so you can't invite people to your own.");
+  if (ctx.team) throw new ApiError(409, "team_member", "You're in someone else's MyGee team, so you can't invite people to your own.");
   const { data: live, error } = await ctx.admin.from("gee_team").select("id,accepted_at,expires_at").eq("owner_id", ctx.uid).is("revoked_at", null);
   dbFail(ctx, "team.count", error);
   const active = (live ?? []).filter((r: Row) => r.accepted_at || Date.parse(r.expires_at) > Date.now());
-  if (active.length >= MAX_MEMBERS) throw new ApiError(409, "team_full", `A Gee team has up to ${MAX_MEMBERS} co-founders. Remove one or cancel an invite first.`);
+  if (active.length >= MAX_MEMBERS) throw new ApiError(409, "team_full", `A MyGee team has up to ${MAX_MEMBERS} co-founders. Remove one or cancel an invite first.`);
   const code = newCode();
   const { data, error: ie } = await ctx.admin.from("gee_team").insert({ owner_id: ctx.uid, code_hash: await codeHash(code), label: b.label ?? null }).select("id,expires_at").single();
   dbFail(ctx, "team.invite", ie);
@@ -59,9 +59,9 @@ export async function teamInvite(ctx: Ctx) {
 
 export async function teamJoin(ctx: Ctx) {
   const b = parse(S.TeamJoinBody, ctx.body);
-  if (ctx.team) throw new ApiError(409, "already_in_team", "You're already in a Gee team. Leave it first.");
+  if (ctx.team) throw new ApiError(409, "already_in_team", "You're already in a MyGee team. Leave it first.");
   const { data: own } = await ctx.admin.from("gee_team").select("id").eq("owner_id", ctx.uid).not("accepted_at", "is", null).is("revoked_at", null).limit(1);
-  if (own?.length) throw new ApiError(409, "has_team", "You have co-founders in your own Gee team. Remove them first to join another.");
+  if (own?.length) throw new ApiError(409, "has_team", "You have co-founders in your own MyGee team. Remove them first to join another.");
   const { data: inv, error } = await ctx.admin.from("gee_team").select("id,owner_id,expires_at,accepted_at,revoked_at").eq("code_hash", await codeHash(b.code)).maybeSingle();
   dbFail(ctx, "team.find", error);
   if (!inv || inv.revoked_at || inv.accepted_at || Date.parse(inv.expires_at) <= Date.now()) throw new ApiError(404, "invalid_code", "That code isn't valid. Codes work once and for 7 days; ask for a new one.");

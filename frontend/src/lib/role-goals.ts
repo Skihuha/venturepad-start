@@ -1,5 +1,5 @@
 // ── Goals for investors, accelerators and advisors ──────────────────────────
-// Founders have lib/goals.ts (founder_goals). Everyone else answers Gee's
+// Founders have lib/goals.ts (founder_goals). Everyone else answers MyGee's
 // questions on first sign-in too (components/onboarding/RoleOnboarding.tsx),
 // saved in user_goals (20261231470000_user_goals.sql). This file holds each
 // audience's choices, turns a goal into a three-step plan and reads/saves the
@@ -88,7 +88,7 @@ export const ROLE_STAGE: Record<Exclude<Audience, "investor">, { q: string; opti
   },
 };
 
-/** The weekly slot Gee offers to put in the calendar, per audience. */
+/** The weekly slot MyGee offers to put in the calendar, per audience. */
 export const SLOT: Record<Audience | "founder", { title: string; minutes: number; href: string; days: number[]; time: string }> = {
   founder: { title: "Pitch practice with VenturePrep", minutes: 20, href: "/simulation", days: [1, 3, 5], time: "19:00" },
   investor: { title: "Deal review with VenturePrep", minutes: 30, href: "/investor/dashboard", days: [1], time: "08:30" },
@@ -108,7 +108,7 @@ export function audienceFor(role: string | null | undefined, investorType?: stri
 /** Pure: the plan for a goal: three steps, the first is where to start. Unknown goal → the audience's first. */
 export function rolePlan(audience: Audience, goal: string | null | undefined, hasThesis = false): string[] {
   const g = ROLE_GOALS[audience].find((x) => x.key === goal) ?? ROLE_GOALS[audience][0];
-  // A thesis already saved (e.g. drafted by Gee during onboarding) moves "Your thesis" to the end.
+  // A thesis already saved (e.g. drafted by MyGee during onboarding) moves "Your thesis" to the end.
   if (!hasThesis || !g.steps.includes("thesis")) return g.steps;
   return [...g.steps.filter((s) => s !== "thesis"), "thesis"];
 }

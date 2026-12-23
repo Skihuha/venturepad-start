@@ -1,6 +1,6 @@
-// ── Your wishes for answers: what Gee always does (or avoids) when it writes ──
-// Set from the question Gee asks after a few answers, or here. Read by the server before
-// every answer; Gee still never writes anything the founder's files don't back.
+// ── Your wishes for answers: what MyGee always does (or avoids) when it writes ──
+// Set from the question MyGee asks after a few answers, or here. Read by the server before
+// every answer; MyGee still never writes anything the founder's files don't back.
 import { useState } from "react";
 import { api } from "../../lib/api";
 import { FEEDBACK_REASONS, type FeedbackReason } from "../../shared/messages";
@@ -39,7 +39,7 @@ export function Wishes() {
           <ErrorBox error={load.error} onRetry={() => void load.run()} />
           {loaded && (
             <>
-              <p className="muted small">Gee follows these in every answer it writes for you. It still only writes what your files back.</p>
+              <p className="muted small">MyGee follows these in every answer it writes for you. It still only writes what your files back.</p>
               <div className="chips" role="group" aria-label="Every answer should">
                 {FEEDBACK_REASONS.filter((r) => r.key !== "wrong_facts").map((r) => (
                   <button key={r.key} type="button" className="btn ghost chip" aria-pressed={reasons.has(r.key)} data-reason={r.key} onClick={() => toggle(r.key)}>
@@ -55,7 +55,7 @@ export function Wishes() {
                 <button className="btn" disabled={save.busy} onClick={() => void save.run()}>{save.busy ? "Saving…" : "Save"}</button>
                 <span className="muted small">{text.length}/600</span>
               </div>
-              {saved && <Notice tone="good">Saved. Gee's next answers follow this.</Notice>}
+              {saved && <Notice tone="good">Saved. MyGee's next answers follow this.</Notice>}
               <ErrorBox error={save.error} />
             </>
           )}
@@ -65,7 +65,7 @@ export function Wishes() {
   );
 }
 
-/** The wish each reason stands for, worded as what Gee should do. */
+/** The wish each reason stands for, worded as what MyGee should do. */
 const WISH_LABEL: Record<FeedbackReason, string> = {
   generic: "Be specific",
   off_topic: "Stick to the question",

@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.2.4",
   "type": "module",
-  "description": "Gee by VenturePrep: Chrome extension (Manifest V3, side panel)",
+  "description": "MyGee by VenturePrep: Chrome extension (Manifest V3, side panel)",
   "scripts": {
     "build": "tsc --noEmit -p tsconfig.json && node scripts/build.mjs",
     "build:test": "node scripts/build.mjs --test",

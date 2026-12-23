@@ -1,5 +1,5 @@
 // ── The gap between finding investors and being ready for them ──────────────
-// Words only: Gee appears in the hero, Meet Gee and the closing call, not here.
+// Words only: MyGee appears in the hero, Meet MyGee and the closing call, not here.
 import { G_LANDING } from "@/content/g-copy";
 import { SECTION } from "./landing-ui";
 

@@ -1,11 +1,11 @@
 // ── Home, top half ────────────────────────────────────────────────────────────
 // Blocks, in the order a founder needs them on a phone:
-//   0. Your goal and its plan (GoalCard; "Change" reopens Gee's interview)
+//   0. Your goal and its plan (GoalCard; "Change" reopens MyGee's interview)
 //   1. Your next step (first unfinished step of the path)
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
-//   4b. Gee checked for you: what Gee's background checks found (GeeChecks)
+//   4b. MyGee checked for you: what MyGee's background checks found (GeeChecks)
 //   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
@@ -29,7 +29,7 @@ import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
 import { GeeChecks } from "./GeeChecks";
 import { GoalCard } from "./GoalCard";
 
-// Gee greets a founder on their first Home visit only (remembered on this device).
+// MyGee greets a founder on their first Home visit only (remembered on this device).
 const G_GREETED = "vp-g-greeted";
 function useFirstGreeting() {
   const [first] = useState(() => { try { return localStorage.getItem(G_GREETED) !== "1"; } catch { return false; } });
@@ -84,7 +84,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
         {greeting.open && <GSpeechBubble message={G_DASHBOARD.firstGreeting} dismissible onDismiss={greeting.close} className="flex-1" testId="g-greeting" />}
         <AskGButton guide={G_GUIDE.home} className="self-start sm:ml-auto sm:mt-1" />
       </div>
-      {/* 0 ── Your goal (from Gee's first-sign-in interview) */}
+      {/* 0 ── Your goal (from MyGee's first-sign-in interview) */}
       <GoalCard />
       {/* 1 ── Your next step */}
       <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
@@ -192,7 +192,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
               </a>
             )) : (
               <p className="text-sm text-muted-foreground mt-1">
-                Save a funding call, or track an application with Gee, and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
+                Save a funding call, or track an application with MyGee, and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
                 <Link to="/opportunities" className="text-accent font-bold">Find funding calls</Link>
               </p>
             )}

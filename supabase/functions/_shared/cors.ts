@@ -2,7 +2,7 @@
 // Every call is still checked by its bearer token; this only stops other websites'
 // scripts from reading responses in a visitor's browser. Allowed: our own sites, the
 // Lovable and Vercel addresses of this project, local development, and browser
-// extensions (Gee; its Web Store id isn't known before publishing). Add more with the
+// extensions (MyGee; its Web Store id isn't known before publishing). Add more with the
 // ALLOWED_ORIGINS environment variable (comma-separated, exact origins).
 // Requests without an Origin header (cron jobs, server tools) are unaffected.
 
@@ -20,7 +20,7 @@ const RULES: RegExp[] = [
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
 
-// Gee's Chrome extension. Until it has a Web Store id every extension origin passes (each call
+// MyGee's Chrome extension. Until it has a Web Store id every extension origin passes (each call
 // still needs the founder's token); set EXTENSION_IDS (comma-separated ids) to allow only those.
 const EXTENSION = /^chrome-extension:\/\/([a-p]{32})$/;
 function extensionAllowed(origin: string): boolean {

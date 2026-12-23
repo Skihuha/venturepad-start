@@ -1,13 +1,12 @@
 /**
  * Shows what an action uses (one deck review, one investor meeting…) and what's
- * left, next to the button that spends it. No package → a link to get one.
+ * left, next to the button that spends it. Nothing left → the buying window; no price
+ * and no warning colour here, because the founder may not have seen a result yet.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { useQuery } from "@tanstack/react-query";
-import { trackEvent } from "@/lib/funnel";
-import { Link } from "react-router-dom";
-import { AlertTriangle, Coins } from "@/components/icons";
+import { ArrowRight, Coins } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { FEATURE_UNIT, GET_ACCESS, loadBilling, plural, UNIT_LABEL } from "@/lib/billing";
 
@@ -17,7 +16,6 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
   const unit = FEATURE_UNIT[feature];
   const left = (unit && data?.left[unit]) ?? 0;
   const short = !!data && !!unit && left <= 0;
-  useEffect(() => { if (short) trackEvent("paywall_seen", { feature }); }, [short, feature]);
   if (!data || !unit) return null;
 
   return (
@@ -31,12 +29,11 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
         <span className="flex items-center gap-3">
           <button type="button" onClick={() => setBuyOpen(true)} data-testid="paywall-try-day"
             className="flex items-center gap-1 min-h-[40px] font-semibold text-brand-500 hover:text-brand-400">
-            <AlertTriangle className="h-3.5 w-3.5" /> {GET_ACCESS}
+            {GET_ACCESS} <ArrowRight className="h-3.5 w-3.5" />
           </button>
-          <Link to="/credits" className="hidden sm:inline min-h-[40px] leading-[40px] text-muted-foreground hover:text-foreground">All packages</Link>
         </span>
       )}
-      <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} preferProduct="day" />
+      <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} need={unit} />
     </div>
   );
 }

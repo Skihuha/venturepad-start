@@ -1,10 +1,10 @@
-// ── One founder context for every agent and Gee ──────────────────────────────
+// ── One founder context for every agent and MyGee ──────────────────────────────
 // Before this, each agent assembled its own partial picture (Deck Doctor read
 // vault_identity, Investor Match read the profile and DNA, the Simulator read the
 // deck review). Now they share one: the profile, Vault facts (identity, profile and
-// Gee's fact ledger, each with its source), conflicts between them, the latest
+// MyGee's fact ledger, each with its source), conflicts between them, the latest
 // Founder DNA, the latest Deck Doctor review and the Simulator's weak spots.
-// A correction in one place (a fact fixed in Gee, a new deck review) reaches all.
+// A correction in one place (a fact fixed in MyGee, a new deck review) reaches all.
 // Read-only; cached for a minute per user inside one function instance.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { collectFacts, type Fact, factsForPrompt, findConflicts } from "./gee/vault.ts";
@@ -22,7 +22,7 @@ export interface FounderContext {
   dna: { archetype: string | null; verdict: string | null; blind_spots: string[]; at: string; traits?: Record<string, { score: number; label: string }>; room?: string[] } | null;
   deck: { summary: string | null; concerns: string[]; score: number | null; at: string } | null;
   sim: { meetings: number; last_score: number | null; weak_areas: string[]; at: string | null };
-  /** What the founder told Gee they came to do (founder_goals). */
+  /** What the founder told MyGee they came to do (founder_goals). */
   goal: { goal: string; win_30d: string | null; raising: string | null } | null;
 }
 

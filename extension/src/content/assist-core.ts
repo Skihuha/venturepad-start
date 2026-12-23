@@ -1,7 +1,7 @@
-// ── Gee in the answer box: the rules, without the page ──────────────────────
+// ── MyGee in the answer box: the rules, without the page ──────────────────────
 // Pure (tested in tests/unit/assist-core.test.ts): the "//" shortcuts, whether a page
-// is an application (where Gee writes as soon as the founder clicks into a box),
-// sites where Gee stays out of the way, and the order of the three options.
+// is an application (where MyGee writes as soon as the founder clicks into a box),
+// sites where MyGee stays out of the way, and the order of the three options.
 
 /** "//", "//co" typed at the start or after a space: the shortcut and where it starts. */
 export function slashAt(textBeforeCaret: string): { start: number; query: string } | null {
@@ -35,7 +35,7 @@ export function shortcutMatches(query: string): Shortcut[] {
   return [...byCode, ...byWord];
 }
 
-/** Sites where a text box is email, chat, a document or code, not an application: Gee
+/** Sites where a text box is email, chat, a document or code, not an application: MyGee
  *  shows nothing by itself there ("//" and the right-click menu still work). */
 const QUIET = /(^|\.)(mail\.google\.com|outlook\.(live|office|office365)\.com|mail\.yahoo\.com|proton\.me|web\.whatsapp\.com|web\.telegram\.org|slack\.com|discord\.com|teams\.microsoft\.com|messenger\.com|chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|github\.com|gitlab\.com|bitbucket\.org|stackoverflow\.com|codepen\.io|codesandbox\.io|stackblitz\.com|replit\.com|figma\.com|canva\.com|miro\.com|trello\.com|atlassian\.net|linear\.app|x\.com|twitter\.com|facebook\.com|instagram\.com|reddit\.com|youtube\.com)$/;
 export function quietHost(host: string): boolean {
@@ -66,14 +66,14 @@ export function looksLikeApplication(p: PageSignals): boolean {
 
 export type Style = "short" | "proof" | "story";
 export type Picks = Partial<Record<Style, number>>;
-/** The founder's most-picked style first; ties keep Gee's order (Short, With proof, Story). */
+/** The founder's most-picked style first; ties keep MyGee's order (Short, With proof, Story). */
 export function orderOptions<T extends { style: string }>(options: T[], picks: Picks): T[] {
   const base = ["short", "proof", "story"];
   const rank = (s: string) => base.indexOf(s) === -1 ? 9 : base.indexOf(s);
   return [...options].sort((a, b) => ((picks[b.style as Style] ?? 0) - (picks[a.style as Style] ?? 0)) || rank(a.style) - rank(b.style));
 }
 
-/** Short boxes get the value in grey inside the box when it's empty and Gee is sure of one value. */
+/** Short boxes get the value in grey inside the box when it's empty and MyGee is sure of one value. */
 export function ghostText(boxValue: string, values: string[]): string | null {
   if (boxValue.trim() || values.length !== 1) return null;
   const v = values[0].replace(/\s+/g, " ").trim();
@@ -88,7 +88,7 @@ export function countLine(words: number, chars: number, limits: { words: number 
 }
 
 /** Alt+Shift+G. Chrome's password and address autofill sends keydown events with no
- *  `key` at all, so a missing key is never Gee's shortcut (and never an error). */
+ *  `key` at all, so a missing key is never MyGee's shortcut (and never an error). */
 export function isOpenShortcut(e: { key?: string | null; altKey: boolean; shiftKey: boolean }): boolean {
   return typeof e.key === "string" && e.key.toLowerCase() === "g" && e.altKey && e.shiftKey;
 }

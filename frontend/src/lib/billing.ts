@@ -6,17 +6,18 @@
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
 
-export type Unit = "deck" | "meeting" | "investor" | "termsheet" | "practice" | "dna";
+export type Unit = "deck" | "meeting" | "investor" | "termsheet" | "practice" | "dna" | "gee";
 
 export const UNIT_LABEL: Record<Unit, { one: string; many: string }> = {
   deck: { one: "deck review", many: "deck reviews" },
-  meeting: { one: "investor meeting", many: "investor meetings" },
+  meeting: { one: "pitch practice", many: "pitch practices" },
   investor: { one: "investor profile", many: "investor profiles" },
   termsheet: { one: "term sheet read", many: "term sheet reads" },
   practice: { one: "negotiation practice", many: "negotiation practices" },
   dna: { one: "Founder DNA retake", many: "Founder DNA retakes" },
+  gee: { one: "application with MyGee", many: "applications with MyGee" },
 };
-const UNIT_ORDER: Unit[] = ["deck", "meeting", "investor", "termsheet", "practice", "dna"];
+const UNIT_ORDER: Unit[] = ["deck", "meeting", "investor", "termsheet", "practice", "dna", "gee"];
 
 /** Which allowance a feature uses (mirrors billing_unit in the database). */
 export const FEATURE_UNIT: Record<string, Unit> = {
@@ -54,9 +55,14 @@ export function duration(hours: number): string {
   return days === 7 ? "7 days" : days === 14 ? "14 days" : days === 30 ? "30 days" : `${days} days`;
 }
 
+/** MyGee's gift: its end is a century away, so it never "ends" for anyone. */
+export const neverEnds = (endsAt: string, now = Date.now()) => new Date(endsAt).getTime() - now > 10 * 365 * 86_400_000;
+export const GIFT_ID = "welcome";
+
 export function timeLeft(endsAt: string, now = Date.now()): string {
   const ms = new Date(endsAt).getTime() - now;
   if (ms <= 0) return "ended";
+  if (neverEnds(endsAt, now)) return "yours until used";
   const h = Math.floor(ms / 3600_000);
   if (h < 1) return `${Math.max(1, Math.round(ms / 60_000))} min left`;
   if (h < 48) return `${h}h left`;
@@ -78,14 +84,16 @@ export function remaining(passes: Pass[]): Partial<Record<Unit, number>> {
  * on the pass that ends last, e.g. "2 deck reviews left · 3 days left".
  */
 export function packageSummary(b: Pick<BillingState, "passes" | "left">, now = Date.now()): { active: boolean; short: string; long: string } {
-  const pass = b.passes[b.passes.length - 1];
+  // The paid package's time matters most; the gift has no end date.
+  const pass = b.passes.filter((p) => !neverEnds(p.ends_at, now)).pop() ?? b.passes[b.passes.length - 1];
   if (pass) {
     const items = UNIT_ORDER.filter((u) => (b.left[u] ?? 0) > 0);
     const time = timeLeft(pass.ends_at, now);
+    if (!items.length && neverEnds(pass.ends_at, now)) return { active: false, short: "Get access", long: "Gift used · packages from KES 100" };
     if (!items.length) return { active: true, short: time, long: `All used · ${time}` };
     const first = plural(items[0], b.left[items[0]]!);
     const more = items.length > 1 ? ` +${items.length - 1} more` : "";
-    return { active: true, short: time, long: `${first} left${more} · ${time}` };
+    return { active: true, short: neverEnds(pass.ends_at, now) ? "MyGee's gift" : time, long: `${first} left${more} · ${time}` };
   }
   return { active: false, short: "Get access", long: "Get access from KES 100" };
 }
@@ -161,4 +169,4 @@ export async function unlockInvestor(key: string): Promise<{ ok: boolean; reason
   return data as any;
 }
 
-export const GET_ACCESS = "Get Day Access — KES 100";
+export const GET_ACCESS = "Keep going with MyGee";

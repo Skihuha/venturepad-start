@@ -45,7 +45,7 @@ function StatusChip({ status }: { status: string }) {
 const AGENTS = [
   { id: "a0",  label: "Founder DNA",   sub: "Readiness audit",    href: "/agent0",      icon: Dna,         col: "text-primary",    bg: "bg-primary/10" },
   { id: "a1r", label: "Deck Doctor",   sub: "Slide critique",     href: "/deck/review", icon: Stethoscope,   col: "text-blue-500",   bg: "bg-blue-500/10" },
-  { id: "a2",  label: "Investor Sim",  sub: "AI VC pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
+  { id: "a2",  label: "Investor Sim",  sub: "Investor pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
   { id: "a5",  label: "Deal Room", sub: "Term sheets & raise maths",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
 ];
 
@@ -192,9 +192,9 @@ export default function DashboardPage() {
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
   // One clear next step, in the order that gets a founder investor-ready fastest.
   const nextStep = reports.length === 0
-    ? { title: "Start with Founder DNA", body: "Investors back the founder before the product. Find out what kind of founder they'll meet. Free, and every other agent uses it.", cta: "Start Founder DNA", href: "/agent0" }
+    ? { title: "Start with Founder DNA", body: "Investors back the founder before the product. Find out what kind of founder they'll meet. Free, and MyGee uses it in every other tool.", cta: "Start Founder DNA", href: "/agent0" }
     : score > 0 && score < 60
-      ? { title: "Practise your pitch", body: "Meet an AI investor who pushes back like a real one, then read where you lost them.", cta: "Open the Pitch Simulator", href: "/simulation" }
+      ? { title: "Practise your pitch", body: "Meet a practice investor who pushes back like a real one, then read where you lost them.", cta: "Open the Pitch Simulator", href: "/simulation" }
       : { title: "Find the investors who fit you", body: "Confirm your sector, stage and raise — get the best-fit investors, who to contact and founders who can introduce you.", cta: "Open the Investor Match", href: "/investor-agent" };
   const activeJobs: any[] = Array.isArray(jobs) ? jobs.filter((j: any) => ["accepted", "in_progress"].includes(j.status)) : [];
   const feedItems: any[]  = articles?.items ?? [];
@@ -597,7 +597,7 @@ export default function DashboardPage() {
                 {
                   id: "deck",
                   label: "Core Pitch Deck Uploaded",
-                  desc: "Add your slide deck to the secure Vault for AI and Advisor verification.",
+                  desc: "Add your slide deck to the secure Vault for MyGee and advisors to check.",
                   done: vaultFiles.length > 0,
                   href: "/deck/review",
                   cta: vaultFiles.length > 0 ? "Review Deck" : "Upload Slides",
@@ -617,7 +617,7 @@ export default function DashboardPage() {
                 {
                   id: "sim",
                   label: "Simulator Passed (80+ Score)",
-                  desc: "Survive a grueling, skeptical AI VC simulator grilling.",
+                  desc: "Get through a tough practice investor meeting.",
                   done: score >= 80,
                   href: "/simulation",
                   cta: score >= 80 ? "Re-enter Sim" : "Pass Challenge",

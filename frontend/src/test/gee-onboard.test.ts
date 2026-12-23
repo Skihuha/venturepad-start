@@ -17,7 +17,7 @@ describe("gee-onboard play-backs", () => {
   });
 });
 
-describe("Gee's colour", () => {
+describe("MyGee's colour", () => {
   it("falls back to the brand green", () => {
     expect(colourFor(null).key).toBe(DEFAULT_GEE_COLOUR);
     expect(colourFor("neon").key).toBe(DEFAULT_GEE_COLOUR);

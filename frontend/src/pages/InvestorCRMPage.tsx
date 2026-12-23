@@ -319,7 +319,7 @@ export default function InvestorCRMPage() {
             <h1 className="font-sans text-4xl font-black tracking-tight">Investor tracker</h1>
           </div>
           <p className="text-muted-foreground max-w-lg">
-            Track every investor relationship from first contact to closed round. All data persists across sessions.
+            Track every investor relationship from first contact to closed round.
           </p>
         </div>
 
@@ -855,16 +855,14 @@ export default function InvestorCRMPage() {
                   {activePathwayTab === "portco" && (
                     <div className="space-y-2">
                       <p className="text-xs text-muted-foreground font-semibold px-1">
-                        A warm introduction from a founder they've already backed is 10× more likely to get you a meeting than a cold pitch.
+                        A founder they've already backed can introduce you. That usually gets a better hearing than a cold pitch.
                       </p>
                       {(() => {
                         const portcos = (selectedInvestor.portfolioBenchmarks && selectedInvestor.portfolioBenchmarks.length > 0)
                           ? selectedInvestor.portfolioBenchmarks
-                          : [
-                              { company: "PayTech Africa", contact: "Chidi Okafor (CEO)", linkedin: "https://linkedin.com", details: "Pre-seed investor" },
-                              { company: "Agrilink Kenya", contact: "Emma Mwangi (Co-Founder)", linkedin: "https://linkedin.com", details: "Seed stage investor" },
-                              { company: "SolarGrid Nigeria", contact: "Tunde Babalola (CEO)", linkedin: "https://linkedin.com", details: "Series A investor" }
-                            ];
+                          : [];
+                        // Only companies we have a record of: never made-up examples.
+                        if (!portcos.length) return <p className="text-sm text-muted-foreground px-1">No portfolio companies on record for this investor yet. Enrich the investor to look for them.</p>;
                         return portcos.map((p: any, idx: number) => {
                           const hookText = `Hi ${p.contact?.split(" ")[0] || "there"},\n\nHuge congratulations on your growth with ${p.company}! I'm a fellow founder building ${vaultData.startup_name || "a startup"} in the ${vaultData.sector || "same"} space.\n\nWe are preparing our pre-seed raise and talking with ${selectedInvestor.organization || "this fund"}. I saw they backed you at seed stage. I'd love to ask a quick question about your experience working with them — any honest founder perspective would be a lifesaver!\n\nBest,\n${vaultData.founder_name || "the team"}`;
                           return (
@@ -901,11 +899,11 @@ export default function InvestorCRMPage() {
                       {(() => {
                         const directors = (selectedInvestor.scouts && selectedInvestor.scouts.length > 0)
                           ? selectedInvestor.scouts.map(s => ({ name: s.name, role: "Scout / Advisor", linkedin: s.linkedin }))
-                          : [
-                              { name: selectedInvestor.primaryContact?.name || "Marcus Johnson", role: selectedInvestor.primaryContact?.role || "Investment Director", linkedin: selectedInvestor.primaryContact?.linkedin || "https://linkedin.com" },
-                              { name: "Amina Yusuf", role: "Regional Talent Scout", linkedin: "https://linkedin.com" },
-                              { name: "John Chen", role: "Venture Analyst", linkedin: "https://linkedin.com" }
-                            ];
+                          : selectedInvestor.primaryContact?.name
+                            ? [{ name: selectedInvestor.primaryContact.name, role: selectedInvestor.primaryContact.role || "Contact", linkedin: selectedInvestor.primaryContact.linkedin }]
+                            : [];
+                        // Only people we have a record of: never made-up names.
+                        if (!directors.length) return <p className="text-sm text-muted-foreground px-1">No one else on record at this fund yet. Add a contact, or enrich this investor to look for their team.</p>;
                         return directors.map((d: any, idx: number) => {
                           const directHookText = `Dear ${d.name?.split(" ")[0] || "Partner"},\n\nI'm ${vaultData.founder_name || "a founder"}, CEO of ${vaultData.startup_name || "our company"} — we are building ${vaultData.solution || "a solution"} in the ${vaultData.sector || "tech"} sector.\n\nGiven your specific investment focus in ${vaultData.sector || "this area"} at ${selectedInvestor.organization || "your fund"}, I wanted to share our quick 1-pager. We have already hit ${vaultData.traction || "strong validation"} and would love a brief feedback call if you're open to it.\n\nWarm regards,\n${vaultData.founder_name || "the founder"}`;
                           return (
@@ -1031,13 +1029,13 @@ export default function InvestorCRMPage() {
                   {activePathwayTab === "history" && (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between px-1">
-                        <span className="text-xs text-muted-foreground font-semibold">Logs of past calls and AI debrief updates.</span>
+                        <span className="text-xs text-muted-foreground font-semibold">Logs of past calls and debriefs.</span>
                         <Button
                           size="sm"
                           onClick={() => setShowDebriefDialog(true)}
                           className="h-7 px-3 text-xs font-black uppercase tracking-widest bg-accent text-black hover:bg-accent/95 rounded-[8px]"
                         >
-                          Log Call & AI Debrief
+                          Log a call and debrief
                         </Button>
                       </div>
 
@@ -1161,7 +1159,7 @@ export default function InvestorCRMPage() {
                   <div className="h-8 w-8 rounded-full bg-accent/10 flex items-center justify-center">
                     <FileEdit className="h-4 w-4 text-accent" />
                   </div>
-                  <span className="text-xs font-bold text-muted-foreground">AI drafts tailored outreach using your Founder DNA</span>
+                  <span className="text-xs font-bold text-muted-foreground">MyGee drafts tailored outreach using your Founder DNA</span>
                 </div>
                 <Button 
                   className={cn("rounded-[8px] font-bold gap-2 bg-accent hover:bg-accent/90 text-black shadow-none", isGeneratingOutreach ? "opacity-80 pointer-events-none" : "")}
@@ -1182,7 +1180,7 @@ export default function InvestorCRMPage() {
                   }}
                 >
                   {isGeneratingOutreach ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileEdit className="h-4 w-4" />}
-                  {isGeneratingOutreach ? "Generating..." : "Generate AI Outreach"}
+                  {isGeneratingOutreach ? "Generating..." : "Draft outreach"}
                 </Button>
               </div>
             </div>
@@ -1514,10 +1512,10 @@ export default function InvestorCRMPage() {
           <DialogHeader className="mb-4">
             <DialogTitle className="text-2xl font-black flex items-center gap-2">
               <Phone className="h-6 w-6 text-accent animate-pulse" />
-              <span>Log Call & AI Debrief</span>
+              <span>Log a call and debrief</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Paste meeting notes, transcripts, or raw bullet points. AI will parse next steps, sentiment, and log this to CRM history.
+              Paste meeting notes, transcripts, or raw bullet points. MyGee picks out the next steps and how it went, and saves it to this investor's history.
             </DialogDescription>
           </DialogHeader>
 
@@ -1578,7 +1576,7 @@ export default function InvestorCRMPage() {
               disabled={isDebriefing || !debriefNotes.trim()}
               className="w-full font-black h-12 text-black bg-accent hover:bg-accent/90 mt-2"
             >
-              {isDebriefing ? "Running AI Forensics..." : "Log & Debrief call"}
+              {isDebriefing ? "Reading your notes..." : "Log & Debrief call"}
             </Button>
           </div>
         </DialogContent>

@@ -1,6 +1,6 @@
 // Zips a build into a zip: dist/ → gee-extension-<version>.zip (unpacked-id build),
 // --store: dist-store/ → gee-chrome-<version>.zip, --edge: dist-edge/ → gee-edge-<version>.zip.
-// Refuses a test build, and checks the manifest's site access is exactly what Gee declares.
+// Refuses a test build, and checks the manifest's site access is exactly what MyGee declares.
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,7 @@ const edge = process.argv.includes("--edge");
 const store = process.argv.includes("--store");
 const dist = join(root, edge ? "dist-edge" : store ? "dist-store" : "dist");
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
-// Since 1.2.0 Gee is on every https and http site from install (it acts only on applications,
+// Since 1.2.0 MyGee is on every https and http site from install (it acts only on applications,
 // funding calls and investor pages, or when asked). Exactly those two patterns: never local
 // test hosts, files, <all_urls> or other schemes.
 const ALL_SITES = ["http://*/*", "https://*/*"];
@@ -20,8 +20,8 @@ const odd = [...(manifest.host_permissions ?? []), ...(manifest.content_scripts 
   .filter((h) => /127\.0\.0\.1|localhost|<all_urls>|^file:|^\*:/.test(h));
 if (/test build/i.test(manifest.name) || odd.length) throw new Error(`dist/ is a test build or asks for local or file access (${odd.join(", ")}). Run npm run build.`);
 if (!sameSites(manifest.host_permissions)) throw new Error(`host_permissions must be exactly ${ALL_SITES.join(" and ")}: ${JSON.stringify(manifest.host_permissions)}`);
-if (manifest.optional_host_permissions?.length) throw new Error("No optional host permissions: Gee asks for every site at install.");
-if ((store || edge) && manifest.key) throw new Error("Store packages must not carry a key field (the store gives Gee its id).");
+if (manifest.optional_host_permissions?.length) throw new Error("No optional host permissions: MyGee asks for every site at install.");
+if ((store || edge) && manifest.key) throw new Error("Store packages must not carry a key field (the store gives MyGee its id).");
 if (!/^https:\/\//.test(manifest.content_security_policy.extension_pages.match(/connect-src (\S+)/)?.[1] ?? "")) throw new Error("connect-src must be an https origin.");
 
 const files = [];

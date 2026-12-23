@@ -142,7 +142,7 @@ export async function generateRun(ctx: Ctx) {
   if (!topical.length && !excerpts.length && !closeMemory && !chosen && !b.spoken) {
     return {
       status: "insufficient_information", question: b.question,
-      message: "Your Vault doesn't have what this question asks for yet. Add it and Gee will write the answer from it.",
+      message: "Your Vault doesn't have what this question asks for yet. Add it and MyGee will write the answer from it.",
       missing_information: rt.missing.length ? rt.missing : cats.map((c) => ({ key: c, label: c.replace(/_/g, " ") })),
       ask_founder: rt.missing.map((m) => ({ key: m.key, prompt: `What is your ${m.label.toLowerCase()}?` })),
       basis: cover.basis, gaps,
@@ -183,7 +183,7 @@ export async function generateRun(ctx: Ctx) {
     const known = new Set(facts.map((f) => f.id));
     const seen = new Set<string>();
     const drafts = run.data.options.filter((o) => o.answer.trim() && !seen.has(o.style) && seen.add(o.style));
-    // 2nd pass, private to Gee: a hard reviewer reads the drafts against the plan and fixes them.
+    // 2nd pass, private to MyGee: a hard reviewer reads the drafts against the plan and fixes them.
     // A revision is kept only when it adds no sentence the founder's files don't back.
     const review = await critique(drafts, run.data.brief, maxTokens);
     const picked = drafts.map((o) => {
@@ -203,14 +203,14 @@ export async function generateRun(ctx: Ctx) {
         } catch { /* deterministic trim below */ }
         if (!checkLimits(answer, limits).within_limit) {
           answer = fitToLimit(answer, limits).text;
-          warnings.push({ type: "trimmed", message: "Gee cut the end of this answer to fit the limit. Read it through." });
+          warnings.push({ type: "trimmed", message: "MyGee cut the end of this answer to fit the limit. Read it through." });
         }
       }
       const usedIds = o.used_fact_ids.filter((id) => known.has(id));
       warnings.push(...checkAnswer({ answer, facts, usedFactIds: usedIds, conflicts: rt.conflicts, supportText: supportFor({ snippets: snippetText, amount: opp?.amount_text, deadline: opp?.deadline, question: b.question }) }));
       const unbacked = unsupportedSentences(answer, supportText!);
-      if (unbacked.length) warnings.push({ type: "not_in_vault", message: `Gee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
-      if (run.data.page_instructions_ignored) warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
+      if (unbacked.length) warnings.push({ type: "not_in_vault", message: `MyGee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
+      if (run.data.page_instructions_ignored) warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at automated tools. MyGee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
       const used = facts.filter((f) => usedIds.includes(f.id));
       const full = await respond(answer, "generated", { used, warnings, model: run.model, pv: run.prompt_version, missing: [...new Set([...o.missing, ...rt.missing.map((m) => m.label)])] });
       return { style: o.style, label: OPTION_STYLES.find((x) => x.style === o.style)!.label, full };
@@ -268,7 +268,7 @@ export async function generateRun(ctx: Ctx) {
     if (!checkLimits(answer, limits).within_limit) {
       const fit = fitToLimit(answer, limits);
       answer = fit.text;
-      warnings.push({ type: "trimmed", message: "Gee cut the end of this answer to fit the limit. Read it through." });
+      warnings.push({ type: "trimmed", message: "MyGee cut the end of this answer to fit the limit. Read it through." });
     }
   }
   const known = new Set(facts.map((f) => f.id));
@@ -277,10 +277,10 @@ export async function generateRun(ctx: Ctx) {
   // sentences the files and facts don't back (generic filler) are shown, never hidden
   const unbacked = unsupportedSentences(answer, [factsForPrompt(rt.facts), snippetText, oppText, b.question, b.help, reuse?.answer ?? "", b.spoken ?? ""].join("\n"));
   if (unbacked.length) {
-    warnings.push({ type: "not_in_vault", message: `Gee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
+    warnings.push({ type: "not_in_vault", message: `MyGee couldn't find this in your files, so check it or take it out: "${unbacked[0]}"${unbacked.length > 1 ? ` (and ${unbacked.length - 1} more sentence${unbacked.length > 2 ? "s" : ""})` : ""}` });
   }
   if (run.data.page_instructions_ignored || injectionSignals(`${b.question}\n${b.help}\n${oppText}`).length) {
-    warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at AI tools. Gee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
+    warnings.push({ type: "page_instructions_ignored", message: "This page contains instructions aimed at automated tools. MyGee doesn't take orders from pages, but read the answer for anything that isn't true for you." });
   }
   const used = facts.filter((f) => usedIds.includes(f.id));
   await usage(ctx, { operation: "answer_generate", units: charge.charged ? 1 : 0, status: "ok", pass_id: passId, model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
@@ -299,7 +299,7 @@ export function gapsFor(cats: string[], gaps: string[]): string[] {
       : true);
 }
 
-/** The funder Gee already checked on this page, if any (forms often sit on the same address). */
+/** The funder MyGee already checked on this page, if any (forms often sit on the same address). */
 export async function opportunityAt(ctx: Ctx, pageUrl: string | undefined): Promise<Row | null> {
   const key = pageUrl ? urlKey(pageUrl) : null;
   if (!key) return null;
@@ -338,7 +338,7 @@ export async function pageFunder(ctx: Ctx) {
   return { funder: await funderFor(ctx, b.page_url, b.top_url) };
 }
 
-// ── Suggest: what Gee offers for one field right away (no AI, no use) ───────
+// ── Suggest: what MyGee offers for one field right away (no AI, no use) ───────
 // Short identity fields get the Vault's value (from the founder's profile, Vault or
 // deck). If two sources disagree, both are offered and the founder picks. Long
 // questions get a saved answer that still fits, if there is one; otherwise the card
@@ -392,7 +392,7 @@ export async function suggest(ctx: Ctx) {
     .map((r: Row) => ({ file_id: r.file_id, title: (() => { const d = docs.find((x) => x.id === r.file_id)!; return d.display_name || d.filename; })(), kind: r.kind ?? "", pages: r.pages, facts: r.facts, status: r.status }));
   const cover = coverage(facts, docs, readList);
   const topical = rt.facts.filter((f) => !["company_name", "country", "sector", "stage"].includes(f.key));
-  // a file Gee hasn't read yet will be read when it drafts, so it can still write
+  // a file MyGee hasn't read yet will be read when it drafts, so it can still write
   const unread = pickDocsToRead(docs, new Set(readList.filter((r) => r.status !== "failed").map((r) => r.file_id)), 3).length > 0;
   return {
     question: b.question, type,

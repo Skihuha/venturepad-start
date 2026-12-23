@@ -1,14 +1,14 @@
-// ── First sign-in: Gee asks what the founder came to do ─────────────────────
-// Replaces WelcomeSheet's "what do you need?" buttons. Gee asks, in order:
+// ── First sign-in: MyGee asks what the founder came to do ─────────────────────
+// Replaces WelcomeSheet's "what do you need?" buttons. MyGee asks, in order:
 //   hello → how did you find us (once, skippable) → main goal → the 30-day win
 //   → where the raise stands (only when the goal doesn't already say) → plan.
 // Each answer is a tap on a chip or a typed line (on phones also a spoken one,
-// written down by gee-onboard). Gee plays it back in one line before the next
+// written down by gee-onboard). MyGee plays it back in one line before the next
 // question: a template for chips (content/g-copy.ts G_ONBOARD), its own words
 // for typed answers when gee-onboard answers in time (lib/gee-onboard.ts), the
-// template otherwise. The hello screen also lets the founder pick Gee's colour. The plan is the
+// template otherwise. The hello screen also lets the founder pick MyGee's colour. The plan is the
 // founder's first three tools (lib/goals.ts planFor), saved to founder_goals so
-// Home, Gee chat and every agent know the goal. Opened again from Home's
+// Home, MyGee chat and every agent know the goal. Opened again from Home's
 // "Your goal" card in "edit" mode (no hello, no "how did you find us").
 import { useRef, useState } from "react";
 import { Chip, TypeBox } from "@/components/onboarding/parts";
@@ -129,7 +129,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
     if (asksRaising(next.goal)) go("raising", line);
     else void finish(next as GoalAnswers, line);
   };
-  // Typed (or spoken) answers: Gee's own play-back when it comes in time, else the template.
+  // Typed (or spoken) answers: MyGee's own play-back when it comes in time, else the template.
   const typedGoal = async (t: string) => {
     setThinking(true);
     const pb = await playBack("goal", t);
@@ -176,7 +176,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
         {step === "hello" ? (
           <div className="text-center g-rise">
             <div className="relative flex justify-center">
-              <GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="Gee, the VenturePrep giraffe, saying hello" />
+              <GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="MyGee, the VenturePrep giraffe, saying hello" />
               <GCelebrate id="signup" delayMs={700} />
             </div>
             <DialogTitle className="mt-3 text-2xl font-extrabold">{C.hello(name)}</DialogTitle>
@@ -207,7 +207,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
                 const s = STEPS[k];
                 return (
                   <li key={k}>
-                    <button type="button" onClick={() => { if (mode === "first") { setNextHref(s.href); go("practice"); } else close(s.href); }} data-testid={`onboard-plan-${k}`}
+                    <button type="button" onClick={() => { close(s.href); }} data-testid={`onboard-plan-${k}`}
                       className={cn("w-full flex items-center gap-3 rounded-[10px] border p-3 min-h-[56px] text-left transition-colors",
                         i === 0 ? "border-2 border-primary bg-primary/5" : "border-border hover:border-primary/50")}>
                       <span className={cn("h-7 w-7 shrink-0 rounded-full inline-flex items-center justify-center text-sm font-bold",
@@ -227,16 +227,22 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
               <div className="mt-4 rounded-[10px] border border-accent/30 bg-accent/10 p-3 flex items-start gap-3" data-testid="welcome-gift">
                 <Gift className="h-5 w-5 text-accent shrink-0 mt-0.5" />
                 <div className="text-sm">
-                  <p className="font-semibold">Your welcome gift: {giftLeft.join(", ")}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Free, {timeLeft(gift.ends_at)}. No payment needed.</p>
+                  <p className="font-semibold">My gift to you: {giftLeft.join(", ")}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Use them whenever you're ready. No payment needed.</p>
                 </div>
               </div>
             )}
             {mode === "first" && <div className="mt-3"><WeeklyOptIn variant="tick" /></div>}
             {mode === "first" && (
-              <button type="button" onClick={() => { setNextHref(plan[0] ? STEPS[plan[0]].href : "/dashboard"); go("practice"); }} data-testid="onboard-plan-next"
+              <button type="button" onClick={() => close(plan[0] ? STEPS[plan[0]].href : "/dashboard")} data-testid="onboard-plan-next"
                 className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2">
-                {C.helloCta} <ArrowRight className="h-5 w-5" />
+                {plan[0] ? C.planGo(STEPS[plan[0]].tool) : C.helloCta} <ArrowRight className="h-5 w-5" />
+              </button>
+            )}
+            {mode === "first" && (
+              <button type="button" onClick={() => { setNextHref("/dashboard"); go("practice"); }} data-testid="onboard-plan-practice"
+                className="mt-2 w-full min-h-[40px] text-sm font-semibold text-primary hover:underline">
+                {C.planPractice}
               </button>
             )}
             <div className="flex flex-col sm:flex-row gap-2 pt-3">

@@ -99,8 +99,8 @@ function QuestionCard({ q, share, docName, highlight, onDone }: { q: Question; s
           </p>
         </div>
         {q.status === "open" && <Badge variant="outline" className="text-xs border-amber-500/40 text-amber-500">Needs answer</Badge>}
-        {q.status === "ai_answered" && <Badge variant="outline" className="text-xs gap-1"><CommentCheck className="h-3 w-3" /> AI answered</Badge>}
-        {q.status === "ai_draft" && <Badge variant="outline" className="text-xs gap-1 border-amber-500/40 text-amber-500"><CommentEdit className="h-3 w-3" /> AI draft: approve?</Badge>}
+        {q.status === "ai_answered" && <Badge variant="outline" className="text-xs gap-1"><CommentCheck className="h-3 w-3" /> Answered by MyGee</Badge>}
+        {q.status === "ai_draft" && <Badge variant="outline" className="text-xs gap-1 border-amber-500/40 text-amber-500"><CommentEdit className="h-3 w-3" /> MyGee's draft: approve?</Badge>}
         {q.revised_at && <Badge variant="outline" className="text-xs">Corrected</Badge>}
         {q.status === "answered" && <Badge variant="outline" className="text-xs gap-1 border-emerald-500/40 text-emerald-500"><CheckCircle2 className="h-3 w-3" /> Answered</Badge>}
       </div>
@@ -160,7 +160,7 @@ function Bank() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Answers here are reused: the AI answers repeat questions with your exact words, and you never write the same answer twice.</p>
+        <p className="text-xs text-muted-foreground">Answers here are reused: MyGee answers repeat questions with your exact words, and you never write the same answer twice.</p>
         <Button size="sm" onClick={() => setDraft({ question: "", answer: "" })}><Plus className="h-3.5 w-3.5 mr-1" /> Add</Button>
       </div>
       {draft && (

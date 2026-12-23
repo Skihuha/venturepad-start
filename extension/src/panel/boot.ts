@@ -1,5 +1,5 @@
-// ── Starting Gee (popup and side panel) ─────────────────────────────────────
-// Supabase sign-in → register a Gee session → ask the server who this is and what
+// ── Starting MyGee (popup and side panel) ─────────────────────────────────────
+// Supabase sign-in → register a MyGee session → ask the server who this is and what
 // they may use. Every gate shown comes from the server's answer.
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, whenSignedOut, whenUpdateRequired } from "../lib/api";
@@ -36,7 +36,7 @@ export function useBoot() {
     const { data } = supabase().auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") setBoot((b) => b.kind === "signed_out" ? b : { kind: "signed_out", reason: null });
     });
-    // signed in somewhere else in Gee (Google sign-in finishes in the service worker)
+    // signed in somewhere else in MyGee (Google sign-in finishes in the service worker)
     const onStore = (ch: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area === "local" && "gee.auth" in ch && ch["gee.auth"].newValue && !ch["gee.auth"].oldValue) load();
     };
@@ -51,7 +51,7 @@ export function useBoot() {
   const signOut = useCallback(async () => {
     try { await api.logout(); } catch { /* signed out locally either way */ }
     await clearLocal();
-    setBoot({ kind: "signed_out", reason: "You're signed out of Gee." });
+    setBoot({ kind: "signed_out", reason: "You're signed out of MyGee." });
   }, []);
 
   return { boot, load, refreshMe, signOut, updateRequired };

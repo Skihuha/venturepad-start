@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { dataPlan, KES } from "@/lib/data-plan";
 import { useAuthStore } from "@/stores/auth-store";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, CreditCard, Loader2, Smartphone, Medal } from "@/components/icons";
+import { Check, Clock, CreditCard, Loader2, Smartphone } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,11 +17,12 @@ import { cn } from "@/lib/utils";
 import { BuySheet, friendlyPaymentMessage } from "@/components/billing/BuySheet";
 import { trackEvent } from "@/lib/funnel";
 import {
-  allowanceList, dataPlanLines, duration, kenyanPhone, loadBilling, paymentStatus, startCheckout, timeLeft, waitForPayment, type Product,
+  allowanceList, dataPlanLines, GIFT_ID, UNIT_LABEL, type Unit, duration, kenyanPhone, loadBilling, paymentStatus, startCheckout, timeLeft, waitForPayment, type Product,
 } from "@/lib/billing";
 
 const PHONE_KEY = "vp_mpesa_phone";
-const POPULAR = "pitch";
+/** The line on the package that fits most people with a meeting coming up (not a popularity claim). */
+const BEST_FOR: Record<string, string> = { pitch: "Best for pitching this week" };
 
 function PaymentsList() {
   const { data } = useQuery({ queryKey: ["my-payments"], queryFn: dataPlan.payments, staleTime: 60_000 });
@@ -47,6 +48,11 @@ export default function CreditsPage() {
   const [params, setParams] = useSearchParams();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["billing"], queryFn: loadBilling });
   const [buyId, setBuyId] = useState<string | null>(null);
+
+  // /credits?need=gee (from the extension) opens the window for what ran out.
+  const asked = params.get("need");
+  const need = asked && asked in UNIT_LABEL ? asked as Unit : null;
+  const closeNeed = () => setParams((p) => { p.delete("need"); return p; }, { replace: true });
 
   const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ["creditsBalance"] }); };
 
@@ -85,7 +91,7 @@ export default function CreditsPage() {
       <div>
         <h1 className="text-2xl lg:text-3xl font-bold">Packages</h1>
         <p className="text-muted-foreground mt-1">
-          No subscription. Pay for the days you're raising, with M-Pesa or a card. Prices include VAT.
+          Pay once for the days you need, with M-Pesa or a card. Nothing renews. Prices include VAT.
         </p>
       </div>
 
@@ -105,7 +111,7 @@ export default function CreditsPage() {
               return (
                 <div key={p.id} className="rounded-lg border p-3">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold">{names[p.product_id] ?? (p.product_id === "welcome" ? "Welcome gift" : p.product_id)}</span>
+                    <span className="font-semibold">{names[p.product_id] ?? (p.product_id === GIFT_ID ? "My gift to you" : p.product_id)}</span>
                     <Badge variant="secondary">{timeLeft(p.ends_at)}</Badge>
                   </div>
                   <p className="text-sm text-muted-foreground mt-1">
@@ -121,10 +127,10 @@ export default function CreditsPage() {
       {/* Packages */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="packages">
         {products.map((p) => (
-          <Card key={p.id} className={cn("p-5 flex flex-col", p.id === POPULAR && "border-primary ring-1 ring-primary")}>
+          <Card key={p.id} className={cn("p-5 flex flex-col", !!BEST_FOR[p.id] && "border-primary ring-1 ring-primary")}>
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-lg">{p.name}</h3>
-              {p.id === POPULAR && <Badge><Medal className="h-3 w-3 mr-1" /> Popular</Badge>}
+              {!!BEST_FOR[p.id] && <Badge>{BEST_FOR[p.id]}</Badge>}
             </div>
             {p.tagline && <p className="text-sm text-muted-foreground mt-1">{p.tagline}</p>}
             <p className="mt-3"><span className="text-3xl font-black">KES {p.price_kes.toLocaleString()}</span>
@@ -134,7 +140,7 @@ export default function CreditsPage() {
                 <li key={a} className="flex items-start gap-2"><Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />{a}</li>
               ))}
             </ul>
-            <Button className="mt-4 w-full" variant={p.id === POPULAR ? "default" : "outline"} onClick={() => setBuyId(p.id)}>
+            <Button className="mt-4 w-full" variant={BEST_FOR[p.id] ? "default" : "outline"} onClick={() => setBuyId(p.id)}>
               Get {p.name}
             </Button>
           </Card>
@@ -142,12 +148,13 @@ export default function CreditsPage() {
       </div>
 
       <Card className="p-5 text-sm text-muted-foreground space-y-1.5">
-        <p><b className="text-foreground">How it works.</b> Each package lasts for the time shown. Every deck review, investor meeting or term sheet read uses one from the package that ends soonest. If the AI fails, the use is given back.</p>
+        <p><b className="text-foreground">How it works.</b> Each package lasts for the time shown. Every deck review, pitch practice, application or term sheet read uses one from the package that ends soonest. If something fails on our side, the use is given back.</p>
         <p>Founder DNA: your first run is free. Counter-offer suggestions in the Deal Room are free. Advisors are paid separately on the Advisors page.</p>
       </Card>
 
       <PaymentsList />
 
+      <BuySheet open={need != null && !buyId} need={need} returnTo="/credits" onClose={closeNeed} onPaid={refresh} />
       <BuySheet open={!!buyId} preferProduct={buyId ?? undefined} returnTo="/credits" onClose={() => setBuyId(null)} onPaid={refresh} />
     </div>
   );

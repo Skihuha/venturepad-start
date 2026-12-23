@@ -13,7 +13,7 @@ export interface FieldTarget { tabId: number; frameId: number }
 
 const INSERT_FAIL: Record<string, string> = {
   not_found: "The answer box isn't on the page any more. Read the page again.",
-  not_text: "Gee can only fill text boxes. Copy the answer and paste it.",
+  not_text: "MyGee can only fill text boxes. Copy the answer and paste it.",
   too_long: "The box allows fewer characters than this answer. Shorten it first.",
   reverted: "The page undid the change. Copy the answer and paste it instead.",
   mismatch: "The box shows different text from the answer. Check it on the page.",
@@ -100,7 +100,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
         {q.conflicts.length > 0 && <span className="pill bad">Vault disagrees on {q.conflicts.join(", ")}</span>}
       </div>
       {isChoice && <ChoicePicker field={pageField!} target={target} />}
-      {!isChoice && !q.can_write && <p className="muted">Gee doesn't write this kind of field (files, emails or contact details). Fill it in yourself.</p>}
+      {!isChoice && !q.can_write && <p className="muted">MyGee doesn't write this kind of field (files, emails or contact details). Fill it in yourself.</p>}
 
       {!isChoice && q.can_write && !open && <button className="btn ghost" onClick={() => setOpen(true)}>Write this answer</button>}
 
@@ -113,7 +113,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
             </div>
           )}
           {gen.busy && (
-            <div className="row"><Busy label="Gee is writing from your Vault…" /><button className="link" onClick={() => abort.current?.abort()}>Cancel</button></div>
+            <div className="row"><Busy label="MyGee is writing from your Vault…" /><button className="link" onClick={() => abort.current?.abort()}>Cancel</button></div>
           )}
           <ErrorBox error={gen.error} onRetry={() => gen.run()} />
 
@@ -147,7 +147,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
                 </Notice>
               )}
               {result.missing_information.length > 0 && (
-                <p className="muted">Not in your Vault, so Gee left it out: {result.missing_information.join("; ")}.</p>
+                <p className="muted">Not in your Vault, so MyGee left it out: {result.missing_information.join("; ")}.</p>
               )}
               {(result.gaps ?? []).map((g, i) => <Notice key={i} tone="info">{g}</Notice>)}
               {result.vault_sources.length > 0 && (
@@ -166,8 +166,8 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
               </div>
               <ErrorBox error={insert.error ?? check.error} />
               {inserted && (inserted.ok
-                ? <Notice tone="good">Inserted. Check it on the page. Gee doesn't submit forms: submit it yourself when you're ready.</Notice>
-                : <Notice tone="bad">{INSERT_FAIL[inserted.reason ?? ""] ?? "Gee couldn't put the answer in. Copy and paste it instead."}</Notice>)}
+                ? <Notice tone="good">Inserted. Check it on the page. MyGee doesn't submit forms: submit it yourself when you're ready.</Notice>
+                : <Notice tone="bad">{INSERT_FAIL[inserted.reason ?? ""] ?? "MyGee couldn't put the answer in. Copy and paste it instead."}</Notice>)}
 
               <div className="row">
                 <input type="text" value={instruction} onChange={(e) => setInstruction(e.target.value.slice(0, 300))} placeholder="Ask for a change (e.g. shorter, mention our pilot)" aria-label="What to change" style={{ flex: 1, minWidth: 160 }} />
@@ -184,7 +184,7 @@ export function AnswerCard({ q, pageField, target, applicationId, opportunityId,
 
       {confirming && (
         <Confirm title="Insert this answer?" confirmLabel="Insert" onConfirm={() => insert.run()} onCancel={() => setConfirming(false)}>
-          <p className="muted">Gee will put this text into "{q.question.slice(0, 80)}". It replaces what's in the box now. Gee won't submit the form.</p>
+          <p className="muted">MyGee will put this text into "{q.question.slice(0, 80)}". It replaces what's in the box now. MyGee won't submit the form.</p>
           {funder && <Notice tone={funder.status === "unknown" ? "warn" : "info"}><span data-funder={funder.status}>Goes into: {funder.destination}. {funder.note}</span></Notice>}
           <div className="card tight" style={{ whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto", fontSize: 13 }}>{draft}</div>
         </Confirm>
@@ -205,7 +205,7 @@ function AddFacts({ asks, onAdded, canPremium }: { asks: Array<{ key: string; pr
   if (!asks.length) return <p className="small">Add it in your Founder Vault on VenturePrep, then try again.</p>;
   return (
     <form className="col" onSubmit={(e) => { e.preventDefault(); add.run(); }}>
-      <p className="small">Tell Gee here. It's saved to your Vault as something you said (not verified), with today's date.</p>
+      <p className="small">Tell MyGee here. It's saved to your Vault as something you said (not verified), with today's date.</p>
       {asks.map((a) => (
         <label key={a.key} className="field">{a.prompt}
           <input type="text" value={values[a.key] ?? ""} onChange={(e) => setValues({ ...values, [a.key]: e.target.value.slice(0, 500) })} />
@@ -217,7 +217,7 @@ function AddFacts({ asks, onAdded, canPremium }: { asks: Array<{ key: string; pr
   );
 }
 
-/** A choice question: the founder taps the option; Gee selects it in the form. Free, no AI. */
+/** A choice question: the founder taps the option; MyGee selects it in the form. Free, no AI. */
 function ChoicePicker({ field, target }: { field: FieldInfo; target: FieldTarget }) {
   const [options, setOptions] = useState<string[]>(field.options);
   const [ticked, setTicked] = useState<string[]>([]);
@@ -225,7 +225,7 @@ function ChoicePicker({ field, target }: { field: FieldInfo; target: FieldTarget
   const multi = field.type === "checkbox";
   const load = useAction(async () => {
     const o = await send<string[]>(target, { type: "gee:options", field_id: field.field_id });
-    if (!o.length) throw new Error("Gee couldn't see the options. Open the list on the page and choose there.");
+    if (!o.length) throw new Error("MyGee couldn't see the options. Open the list on the page and choose there.");
     setOptions(o);
   });
   const choose = useAction(async (values: string[]) => {
@@ -239,7 +239,7 @@ function ChoicePicker({ field, target }: { field: FieldInfo; target: FieldTarget
   );
   return (
     <div className="col">
-      <p className="muted small">{multi ? "Tick what applies, then Gee ticks them in the form." : "Tap your answer and Gee selects it in the form."}</p>
+      <p className="muted small">{multi ? "Tick what applies, then MyGee ticks them in the form." : "Tap your answer and MyGee selects it in the form."}</p>
       <div className="row" style={{ flexWrap: "wrap" }}>
         {options.map((o) => multi
           ? <label key={o} className="pill choice"><input type="checkbox" checked={ticked.includes(o)} onChange={(e) => setTicked((t) => e.target.checked ? [...t, o] : t.filter((x) => x !== o))} /> {o}</label>
@@ -248,7 +248,7 @@ function ChoicePicker({ field, target }: { field: FieldInfo; target: FieldTarget
       {multi && <button className="btn primary" disabled={!ticked.length || choose.busy} onClick={() => choose.run(ticked)}>Tick these in the form</button>}
       {done && (done.ok
         ? <Notice tone="good">Selected in the form: {done.actual}. Check it on the page.</Notice>
-        : <Notice tone="warn">Gee couldn't select that{done.actual ? ` (the form shows ${done.actual})` : ""}. Choose it on the page yourself.</Notice>)}
+        : <Notice tone="warn">MyGee couldn't select that{done.actual ? ` (the form shows ${done.actual})` : ""}. Choose it on the page yourself.</Notice>)}
       <ErrorBox error={choose.error} />
     </div>
   );

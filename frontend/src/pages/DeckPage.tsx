@@ -20,7 +20,7 @@ const TAB_META = {
     label: "Deck Architect",
     tagline: "Build a world-class pitch deck from scratch",
     description:
-      "Start here if you don't have a deck yet — or need to rebuild yours from the ground up. Deck Architect uses your Founder DNA profile and a guided AI workflow to produce a complete, investor-ready deck structure in minutes.",
+      "Start here if you don't have a deck yet — or need to rebuild yours from the ground up. Deck Architect uses your Founder DNA profile and a guided workflow to produce a complete, investor-ready deck structure in minutes.",
     achieves: [
       "Full deck outline tailored to your raise & sector",
       "Slide-by-slide narrative with investor-tested framing",
@@ -78,7 +78,7 @@ export default function DeckPage() {
           </div>
           <h1 className="text-4xl md:text-5xl font-black font-sans tracking-tight">Deck Studio Gateway</h1>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Select an AI agent below based on where you are in your fundraising journey.
+            Pick a tool below based on where you are in your fundraising journey.
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export default function DeckPage() {
             <h2 className="text-2xl font-black mb-2">Deck Architect</h2>
             <p className="font-semibold text-purple-600 dark:text-purple-400 mb-4 text-sm">I need to build a deck from scratch</p>
             <p className="text-muted-foreground text-sm leading-relaxed mb-8 flex-1">
-              Start with your Founder DNA profile and let AI generate a complete, investor-ready deck structure tailored to your raise.
+              Start with your Founder DNA profile and let MyGee draft a complete, investor-ready deck structure tailored to your raise.
             </p>
             <div className="space-y-2.5 mb-8">
               {TAB_META.architect.achieves.map((feat, i) => (
@@ -163,7 +163,7 @@ export default function DeckPage() {
             <div className="flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <h1 className="font-sans text-2xl font-black">{meta.label}</h1>
-                <span className={cn("text-xs font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border", meta.bg, meta.color, `border-${meta.color.split('-')[1]}-200`)}>AI Agent</span>
+                <span className={cn("text-xs font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border", meta.bg, meta.color, `border-${meta.color.split('-')[1]}-200`)}>Tool</span>
                 <HowToButton agentId="deck" size="sm" />
               </div>
               <p className={cn("text-sm font-bold", meta.color)}>{meta.tagline}</p>

@@ -1,4 +1,4 @@
-// ── Ask Gee: contextual guidance, opened only on request ───────────────────────
+// ── Ask MyGee: contextual guidance, opened only on request ───────────────────────
 // A side sheet (bottom sheet on phones) with guidance for the current screen.
 // Radix Dialog underneath: focus moves in, Esc closes, focus returns to the
 // button, and the page behind keeps its state (nothing is unmounted).
@@ -76,7 +76,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
             </ul>
           </div>
         )}
-        {/* Ask Gee about this: point at any part of the screen (GeePointer). */}
+        {/* Ask MyGee about this: point at any part of the screen (GeePointer). */}
         <div className="rounded-lg border border-accent/40 bg-accent/5 p-3">
           <button type="button" data-testid="gee-point-start"
             onClick={() => { onOpenChange?.(false); setTimeout(startPointing, 250); }}
@@ -104,7 +104,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
   );
 }
 
-/** "Need a hand?": the three ways out of being stuck, at the top of Ask Gee. */
+/** "Need a hand?": the three ways out of being stuck, at the top of Ask MyGee. */
 function NeedAHand({ close }: { close: () => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -152,7 +152,7 @@ function FollowSwitch() {
   );
 }
 
-/** The explicit "Ask Gee" button, with its panel. */
+/** The explicit "Ask MyGee" button, with its panel. */
 export function AskGButton({ guide, className, compact = false }: { guide?: GGuide; className?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (

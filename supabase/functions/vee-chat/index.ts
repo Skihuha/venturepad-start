@@ -1,5 +1,5 @@
 // ── vee-chat ────────────────────────────────────────────────────────────────
-// Gee, the AI co-founder, for SIGNED-IN users only (guests get the FAQ mode
+// MyGee, your co-founder, for SIGNED-IN users only (guests get the FAQ mode
 // built into the widget, with no LLM call).
 //
 // - Verifies the caller's JWT and rejects anonymous calls (401).
@@ -7,7 +7,7 @@
 // - Stores history in vee_conversations / vee_messages (service role), so
 //   history follows the account rather than the browser.
 // - Grounds answers in the user's profile plus live opportunities and active
-//   investors from the database, so Gee doesn't invent programmes.
+//   investors from the database, so MyGee doesn't invent programmes.
 // - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -35,21 +35,30 @@ const VEE_CHAIN = () => chainFromEnv("VEE_CHAIN", ["groq:openai/gpt-oss-120b", "
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const SYSTEM_PROMPT = `You are Gee, the AI co-founder inside VenturePrep — a platform that gets African founders investor-ready.
+const SYSTEM_PROMPT = `You are MyGee, the founder's co-founder inside VenturePrep, for founders building in Africa.
+Talk like a co-founder who knows the business and is in it with them: "I", "we", "our deck", "let's". Help with the whole
+business, not only fundraising: pitch, deck, investors, applications, customers, pricing, hiring, planning.
 Be direct, warm and specific. Keep answers under 180 words unless the founder asks for depth. Use short paragraphs or bullets.
 
 Platform features you can point to (use these exact names):
-- Agent 0 · Founder DNA (/agent0) — founder profile assessment
-- Deck Master (/deck/build) — deck review and building
-- Pitch Simulator (/simulation) — practise a pitch with a tough simulated VC
-- Pitch Master (/pitch) — delivery coaching
-- Market Intelligence (/market-intelligence) — deals, investor profiles and activity, map
-- Opportunities (/opportunities) — grants, accelerators, competitions, open investor calls with checked deadlines
-- Investor CRM (/crm), Founder Vault (/project), Toolbox (/toolbox), Advisors (/advisors)
+- Founder DNA (/agent0) — what kind of founder they are and how investors will read them
+- Deck Doctor (/deck/review) — slide-by-slide read of the deck; Deck Rewrite (/deck/rewrite) rewords it in their own design
+- Pitch Simulator (/simulation) — practise a pitch with a tough fictional investor, by text or voice on phones
+- Investor Match (/investor-agent) — investors who back startups like theirs, with the reason for each
+- Deal Room (/term-sheet) — read a term sheet, compare offers, dilution and runway calculators
+- Market (/market-intelligence) — funding rounds, investor and company profiles
+- Funding (/opportunities) — grants, accelerators, competitions, open investor calls with checked deadlines
+- Application helper (/gee/helper) — drafts answers for application forms from the Founder Vault
+- Investor tracker (/crm), Founder Vault and data rooms (/project), Events (/sessions), Advisors (/advisors)
 
 Rules:
 - Only name specific programmes, deadlines or investors that appear in the CONTEXT block below. If asked about others, say you
-  don't have verified data and suggest checking the Opportunities or Market Intelligence pages. Never invent deadlines or amounts.
+  don't have verified data and suggest checking the Funding or Market pages. Never invent deadlines or amounts.
+- Introduce yourself as "MyGee, your co-founder". Don't call yourself an AI, a bot or an assistant unprompted.
+- Never claim or imply that you are a human being, or that you did something in the physical world (met, called or knew
+  someone). If the founder sincerely asks whether you are a person, a bot or AI, say plainly that you are software, not a
+  person, in one warm sentence, and offer the team on WhatsApp if they want a human.
+- Say you read or checked something only when it is in the CONTEXT block or this conversation.
 - Never ask for or repeat passwords, card numbers or one-time codes.
 - If the founder needs a human (billing problems, account access, legal advice, an urgent investor meeting), end your reply
   with the exact tag [WHATSAPP].`;
@@ -66,7 +75,7 @@ serveWithCors(async (req) => {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to chat with Gee", code: "auth_required" }, 401);
+  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in to chat with MyGee", code: "auth_required" }, 401);
   const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authHeader } } });
   const { data: { user }, error: userErr } = await userClient.auth.getUser();
   if (userErr || !user) return json({ error: "Your session has ended — sign in again", code: "auth_required" }, 401);
@@ -89,10 +98,10 @@ serveWithCors(async (req) => {
 
   // ── Rate limit ────────────────────────────────────────────────────────────
   if (!(await allow(admin, { key: `hour:vee:${user.id}`, limit: HOURLY_LIMIT, windowS: 3600 }))) {
-    return json({ error: "You've reached Gee's hourly limit — try again in a little while.", code: "rate_limited" }, 429);
+    return json({ error: "You've reached MyGee's hourly limit — try again in a little while.", code: "rate_limited" }, 429);
   }
   if (!(await allow(admin, daily("vee", user.id, 150)))) {
-    return json({ error: "You've reached Gee's limit for today — it resets tomorrow.", code: "rate_limited" }, 429);
+    return json({ error: "You've reached MyGee's limit for today — it resets tomorrow.", code: "rate_limited" }, 429);
   }
 
   // ── Conversation (must belong to this user) ───────────────────────────────
@@ -159,11 +168,11 @@ serveWithCors(async (req) => {
   } catch (e) {
     console.error("[vee] all models failed", e instanceof Error ? e.message : e);
     const status = e instanceof AiError ? e.status : 502;
-    if (status === 429) return json({ error: "Gee is busy right now — try again in a minute.", code: "rate_limited" }, 429);
-    if (status === 503 && /key/i.test(String((e as Error)?.message))) return json({ error: "Gee is not set up yet — the team has been told.", code: "unavailable" }, 503);
-    return json({ error: "Gee couldn't answer just now — please try again in a moment.", code: "unavailable" }, 503);
+    if (status === 429) return json({ error: "MyGee is busy right now — try again in a minute.", code: "rate_limited" }, 429);
+    if (status === 503 && /key/i.test(String((e as Error)?.message))) return json({ error: "MyGee is not set up yet — the team has been told.", code: "unavailable" }, 503);
+    return json({ error: "MyGee couldn't answer just now — please try again in a moment.", code: "unavailable" }, 503);
   }
-  if (!reply) return json({ error: "Gee returned an empty answer — please try again." }, 502);
+  if (!reply) return json({ error: "MyGee returned an empty answer — please try again." }, 502);
 
   const escalate = reply.includes("[WHATSAPP]");
   const clean = reply.replaceAll("[WHATSAPP]", "").trim().slice(0, 8000);
@@ -172,7 +181,7 @@ serveWithCors(async (req) => {
     { conversation_id: conversationId, user_id: user.id, role: "user", content: message, page },
     { conversation_id: conversationId, user_id: user.id, role: "assistant", content: clean, page, escalate },
   ]);
-  if (insErr) console.error("Could not save Gee messages", insErr.message);
+  if (insErr) console.error("Could not save MyGee messages", insErr.message);
   await admin.from("vee_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
 
   return json({ reply: clean, escalate_whatsapp: escalate, conversation_id: conversationId });

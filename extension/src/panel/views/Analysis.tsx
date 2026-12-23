@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Analysis as A, CriterionResult } from "../../lib/types";
-import { fmtDate, Gee, Notice, openSite } from "../ui";
+import { fmtDate, MyGee, Notice, openSite } from "../ui";
 import { DataRoom } from "./DataRoom";
 import { googleReminderUrl, reminderIcs } from "../../lib/remind";
 import { DeadlineDrawing } from "./Drawings";
@@ -27,7 +27,7 @@ function Criteria({ title, items, tone }: { title: string; items: CriterionResul
   );
 }
 
-/** The call is saved when Gee checks it (Your applications, and the deadlines on VenturePrep Home);
+/** The call is saved when MyGee checks it (Your applications, and the deadlines on VenturePrep Home);
  *  this says so, and puts a reminder in the founder's own calendar. */
 function SavedCall({ a }: { a: A }) {
   const call = { name: a.name, organisation: a.organisation, deadline: a.deadline ?? "", url: a.sources?.find((s) => s.type === "page")?.url ?? null };
@@ -65,13 +65,13 @@ export function AnalysisView({ a, canPremium }: { a: A; canPremium: boolean }) {
 
   return (
     <div className="col">
-      <Gee>
+      <MyGee>
         {a.eligibility.status === "not_eligible"
           ? "I checked this against your Vault. At least one must-have rule doesn't match. Details below."
           : a.eligibility.status === "eligible"
             ? `I checked this against your Vault. You meet the rules I could check; your fit score is ${a.fit_assessment.score} out of 100.`
             : "I checked this against your Vault. Some rules need facts your Vault doesn't have yet."}
-      </Gee>
+      </MyGee>
       {a.cached && <p className="muted small">From your last check of this page (nothing changed since). No use was charged.</p>}
       <div className="card col">
         <h2>{a.name}</h2>
@@ -86,7 +86,7 @@ export function AnalysisView({ a, canPremium }: { a: A; canPremium: boolean }) {
         {a.vault_coverage?.thin && a.vault_coverage.message && <Notice tone="warn">{a.vault_coverage.message}</Notice>}
         {!a.vault_coverage?.thin && a.vault_coverage?.basis && <p className="muted small">{a.vault_coverage.basis}</p>}
         {a.deadline_passed && <Notice tone="bad">The deadline on this page has passed. Check with the funder before spending time on it.</Notice>}
-        {a.page_instructions_ignored && <Notice tone="warn">This page contains instructions aimed at AI tools. Gee's eligibility check and score come from its own rules and your Vault, not from the page; read the summary with care.</Notice>}
+        {a.page_instructions_ignored && <Notice tone="warn">This page contains instructions aimed at automated tools. MyGee's eligibility check and score come from its own rules and your Vault, not from the page; read the summary with care.</Notice>}
       </div>
 
       <SavedCall a={a} />
@@ -96,11 +96,11 @@ export function AnalysisView({ a, canPremium }: { a: A; canPremium: boolean }) {
         <p className="muted small">{a.fit_assessment.meaning}</p>
         <ul className="plain">{a.fit_assessment.breakdown.map((b) => <li key={b.part}>{b.part}: <strong>{b.points}/{b.out_of}</strong> <span className="muted small">{b.why}</span></li>)}</ul>
         <Criteria title="Doesn't match" items={a.eligibility.unmatched_criteria} tone="bad" />
-        <Criteria title="Gee couldn't check" items={a.eligibility.unknown_criteria} tone="warn" />
+        <Criteria title="MyGee couldn't check" items={a.eligibility.unknown_criteria} tone="warn" />
         <Criteria title="Matches" items={a.eligibility.matched_criteria} tone="good" />
         {a.sources && a.sources.length > 0 && (
           <details className="small">
-            <summary>What Gee used</summary>
+            <summary>What MyGee used</summary>
             <ul className="plain">
               {a.sources.map((s, i) => s.type === "page"
                 ? <li key={i}>This page{s.url ? <span className="muted"> ({hostOf(s.url)})</span> : null}</li>

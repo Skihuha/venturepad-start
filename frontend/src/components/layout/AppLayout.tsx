@@ -379,7 +379,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const enabledFeatures = accountSettings?.enabled_features;
   // The founder's goal (founder_goals): set in the first-sign-in interview.
   const { data: founderGoal, isFetched: goalFetched, isError: goalError } = useFounderGoal(!!user && user.role === "founder");
-  // Investors, accelerators and advisors answer Gee's questions too (user_goals).
+  // Investors, accelerators and advisors answer MyGee's questions too (user_goals).
   const otherRole = !!user && (user.role === "investor" || user.role === "advisor");
   const { data: userGoal, isFetched: userGoalFetched, isError: userGoalError } = useUserGoal(otherRole);
   const { data: invProfile, isFetched: invFetched } = useQuery({
@@ -388,7 +388,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     enabled: !!user && user.role === "investor", retry: false,
   });
   const [roleWelcome, setRoleWelcome] = useState<Audience | null>(null);
-  // "Show me around": Gee walks across the menus for this role, founders' ordered by their goal.
+  // "Show me around": MyGee walks across the menus for this role, founders' ordered by their goal.
   const startTour = () => {
     try { localStorage.setItem(TOUR_DONE_KEY, "1"); } catch { /* storage blocked */ }
     walkWithGee({ id: "tour", stops: tourStops({ role: user?.role, phone: window.matchMedia("(max-width: 767px)").matches, goal: founderGoal }) });
@@ -396,7 +396,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   // First run: no layout wizard, no cursor animation, no feature picker.
   // Defaults are dark + pill menu (changeable in Settings) and every feature on.
-  // Founders get Gee's short goal interview (OnboardingFlow) once; other
+  // Founders get MyGee's short goal interview (OnboardingFlow) once; other
   // roles get the short role tour once.
   const saveDefaultFeatures = useMutation({
     mutationFn: () => apiClient.put("/account/settings", { enabled_features: DEFAULT_ENABLED_KEYS }),
@@ -433,7 +433,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, [user, accountSettings, goalFetched, founderGoal, userGoalFetched, userGoal, invFetched]);
 
   const handleRestartTour = () => startTour();
-  // "Show me around" from Ask Gee's "Need a hand?" (it doesn't know the role or goal)
+  // "Show me around" from Ask MyGee's "Need a hand?" (it doesn't know the role or goal)
   useEffect(() => {
     const on = () => startTour();
     window.addEventListener(GEE_TOUR_EVENT, on);
@@ -625,12 +625,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </button>
                 )}
 
-                {/* Tutorials button: Gee walks across the menus again ("Show me around") */}
+                {/* Tutorials button: MyGee walks across the menus again ("Show me around") */}
                 <button
                   onClick={handleRestartTour}
                   className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
-                  title="Gee shows you around"
-                  aria-label="Tutorials: Gee shows you around"
+                  title="MyGee shows you around"
+                  aria-label="Tutorials: MyGee shows you around"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
                   <span className="text-xs font-black uppercase tracking-wider hidden xl:block">Tutorials</span>

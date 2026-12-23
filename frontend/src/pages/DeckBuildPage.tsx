@@ -542,7 +542,7 @@ export default function DeckBuildPage() {
             </div>
             <div>
               <h1 className="font-sans text-2xl font-black">Deck Architect</h1>
-              <p className="text-sm text-muted-foreground">AI builds your investor-grade pitch deck</p>
+              <p className="text-sm text-muted-foreground">MyGee drafts your pitch deck with you</p>
             </div>
           </div>
           <div className="flex items-center gap-2 mt-4">
@@ -848,11 +848,11 @@ export default function DeckBuildPage() {
     const barPct = typeof serverPct === "number" ? Math.min(100, Math.max(0, serverPct)) : step?.pct ?? 0;
     const phaseLabel =
       liveBuildMeta?.phase === "llm_call"
-        ? "Calling AI model…"
+        ? "Writing your deck…"
         : liveBuildMeta?.phase === "parsed"
           ? "Saving slides…"
           : liveBuildMeta?.phase === "template_fallback"
-            ? "Using structured template (AI output unavailable)…"
+            ? "Using structured template (drafting unavailable)…"
             : step?.label;
     return (
       <div className="max-w-sm mx-auto py-24 animate-fade-in flex flex-col items-center gap-8 text-center">
@@ -909,7 +909,7 @@ export default function DeckBuildPage() {
           <p className="text-sm text-brand-700 dark:text-brand-300 flex-1">
             <span className="font-semibold">API credits exhausted</span> — This deck was filled from your form as a starting point.
             {" "}<a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:text-brand-900 dark:hover:text-brand-100">Add Anthropic credits</a>{" "}
-            then run Build again for a full AI draft.
+            then run Build again for a full draft.
           </p>
         </div>
       )}

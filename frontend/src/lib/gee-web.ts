@@ -1,4 +1,4 @@
-// ── Gee on the website ───────────────────────────────────────────────────────
+// ── MyGee on the website ───────────────────────────────────────────────────────
 // The Application helper (/gee/helper) uses the same `gee` API as the Chrome
 // extension, signed in as "VenturePrep website": answers come from the founder's
 // own Vault, use the same free uses or package, and land in the same saved answers.
@@ -36,7 +36,7 @@ export interface GeeDraft {
 
 async function raw(method: string, path: string, body?: unknown, session?: string): Promise<any> {
   const { data: { session: auth } } = await supabase.auth.getSession();
-  if (!auth) throw new GeeWebError("Sign in to use Gee.", "auth_required", 401);
+  if (!auth) throw new GeeWebError("Sign in to use MyGee.", "auth_required", 401);
   const headers: Record<string, string> = { ...functionRegionHeaders(), "x-client-info": "gee-web/1.0.0" };
   if (session) headers["x-gee-session"] = session;
   if (method !== "GET") headers["idempotency-key"] = crypto.randomUUID();
@@ -45,12 +45,12 @@ async function raw(method: string, path: string, body?: unknown, session?: strin
     const ctx = (error as { context?: Response }).context;
     let parsed: { error?: string; code?: string } = {};
     try { parsed = ctx ? await ctx.json() : {}; } catch { /* not JSON */ }
-    throw new GeeWebError(parsed.error ?? "Gee couldn't be reached. Try again.", parsed.code ?? "network", ctx?.status ?? 0);
+    throw new GeeWebError(parsed.error ?? "MyGee couldn't be reached. Try again.", parsed.code ?? "network", ctx?.status ?? 0);
   }
   return data;
 }
 
-/** One Gee sign-in per website sign-in, kept for this tab. */
+/** One MyGee sign-in per website sign-in, kept for this tab. */
 async function session(): Promise<string> {
   const { data: { session: auth } } = await supabase.auth.getSession();
   const key = `${SESSION_KEY}:${auth?.user.id ?? ""}`;

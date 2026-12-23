@@ -128,7 +128,7 @@ export default function AdminLatencyPage() {
       },
       {
         id: "edge", group: "Server functions", label: "Function round trip", target: 400,
-        why: "Calls the latency-ping function (where Gee and other AI features run).",
+        why: "Calls the latency-ping function (where MyGee and other AI features run).",
         run: async () => {
           let last: any = null;
           const s = await sample(7, async () => {

@@ -1,4 +1,4 @@
-// ── GCharacter: Gee, drawn in any pose ─────────────────────────────────────────
+// ── GCharacter: MyGee, drawn in any pose ─────────────────────────────────────────
 // One inline SVG built from the logo giraffe's outline (g-art.ts) wearing a real
 // giraffe coat (g-coat.ts: patches, mane, horn tips, muzzle, hooves). Poses only
 // turn the head and neck; the walk and run loops swing the legs. All motion

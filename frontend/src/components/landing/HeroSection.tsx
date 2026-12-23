@@ -1,4 +1,4 @@
-// ── Homepage hero: the headline and the CTA come first; Gee walks beside them ──
+// ── Homepage hero: the headline and the CTA come first; MyGee walks beside them ──
 // over the original moving network background.
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
@@ -50,7 +50,7 @@ export function HeroSection() {
           </div>
           <p className="mt-6 text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-accent">{C.greeting}</p>
           <h1 id="hero-title" className="mt-2 text-[2.5rem] leading-[1.05] sm:text-6xl lg:text-7xl font-extrabold tracking-tight">
-            {C.headline.replace(" the pitch.", "")} <span className="text-accent">the pitch.</span>
+            {C.headline} <span className="text-accent">{C.headlineAccent}</span>
           </h1>
           <p className="mt-5 text-lg sm:text-xl md:text-2xl font-semibold leading-snug max-w-2xl">{C.sub}</p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
@@ -66,7 +66,7 @@ export function HeroSection() {
             <ChevronDown className="h-5 w-5" />
           </a>
         </div>
-        {/* Larger screens: Gee stands, looks around and walks a few steps. Phones: no giraffe here. */}
+        {/* Larger screens: MyGee stands, looks around and walks a few steps. Phones: no giraffe here. */}
         <HeroGee title={C.artLabel} />
       </div>
     </section>

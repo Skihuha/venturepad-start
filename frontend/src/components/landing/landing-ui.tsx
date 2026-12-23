@@ -6,7 +6,7 @@ import { useAuthStore } from "@/stores/auth-store";
 export const CTA_PRIMARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-black text-base text-black bg-accent hover:brightness-105 shadow-[0_4px_0_0_hsl(96_45%_36%)] active:translate-y-[3px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow,filter] duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 export const CTA_SECONDARY = "inline-flex items-center justify-center gap-2 min-h-[52px] px-7 rounded-xl font-bold text-base border-2 border-border bg-background hover:bg-secondary/60 shadow-[0_4px_0_0_hsl(var(--border))] active:translate-y-[3px] active:shadow-[0_1px_0_0_hsl(var(--border))] transition-[transform,box-shadow,background-color] duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Gee says hello (/welcome) once per device; signed-in founders and repeat visitors go straight to the check. */
+/** MyGee says hello (/welcome) once per device; signed-in founders and repeat visitors go straight to the check. */
 export const WELCOME_SEEN_KEY = "vp-welcome-seen";
 export function useStartHref(): string {
   const user = useAuthStore((s) => s.user);

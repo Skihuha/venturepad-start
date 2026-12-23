@@ -10,7 +10,7 @@ export interface QaContext { file_id: string; page_no: number | null; title: str
 const sourceLabel = (q: Question) =>
   q.answer_source === "founder" ? { icon: User, text: "Answered by the founder" }
   : q.answer_source === "answer_bank" ? { icon: User, text: "From the founder's answers" }
-  : { icon: FileText, text: "Answered by AI from the founder's documents, so check the cited pages. The founder has been told about your question" };
+  : { icon: FileText, text: "Written automatically from the founder's documents, so check the cited pages. The founder has been told about your question" };
 
 export function QaPanel({ who, aiEnabled, questions = true, comments = false, context, onJump }: {
   who: { token: string; vt: string };

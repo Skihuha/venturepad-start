@@ -11,20 +11,20 @@ import * as copy from "@/content/g-copy";
 
 afterEach(() => vi.useRealTimers());
 
-describe("Gee persona and copy", () => {
-  it("is always called Gee", () => {
-    expect(G_PERSONA.name).toBe("Gee");
-    expect(G_PERSONA.pronunciation).toBe("Gee");
+describe("MyGee persona and copy", () => {
+  it("is always called MyGee", () => {
+    expect(G_PERSONA.name).toBe("MyGee");
+    expect(G_PERSONA.pronunciation).toBe("MyGee");
     expect(G_PERSONA.tagline).toBe("See further. Prepare better. Move smarter.");
   });
   it("never promises outcomes", () => {
     const all = JSON.stringify(copy, (_k, v) => (typeof v === "function" ? String(v) : v)).toLowerCase();
     for (const bad of ["guarantee you", "will get funded", "guaranteed", "100%", "secure funding"]) expect(all).not.toContain(bad);
   });
-  it("uses the brief's headline and Meet Gee lines", () => {
-    expect(G_LANDING.hero.headline).toBe("Fundraising starts long before the pitch.");
-    expect(G_LANDING.meetG.heading).toBe("Meet Gee. Your fundraising scout.");
-    expect(G_TOOL_INTRO["deck-doctor"]).toMatch(/what an investor might question/);
+  it("uses the brief's headline and Meet MyGee lines", () => {
+    expect(G_LANDING.hero.headline).toBe("You don't have to build it");
+    expect(G_LANDING.meetG.heading).toBe("Meet MyGee. Your co-founder.");
+    expect(G_TOOL_INTRO["deck-doctor"]).toMatch(/the way an investor would/);
   });
 });
 
@@ -32,8 +32,8 @@ describe("GCharacter", () => {
   it("is decorative unless titled", () => {
     const { container, rerender } = render(<GCharacter />);
     expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    rerender(<GCharacter title="Gee standing" />);
-    expect(screen.getByRole("img", { name: "Gee standing" })).toBeTruthy();
+    rerender(<GCharacter title="MyGee standing" />);
+    expect(screen.getByRole("img", { name: "MyGee standing" })).toBeTruthy();
   });
   it("shows a still standing pose instead of running when motion is reduced", () => {
     const { container } = render(<GCharacter pose="running" reducedMotion />);
@@ -55,7 +55,7 @@ describe("GLoading", () => {
     expect(loadingPhase(3000)).toBe("animated");
     expect(loadingPhase(6000)).toBe("long");
   });
-  it("stays quiet first, then shows Gee, then real progress only", () => {
+  it("stays quiet first, then shows MyGee, then real progress only", () => {
     vi.useFakeTimers();
     const { container, rerender } = render(<GLoading message="Reviewing your deck." />);
     expect(screen.getByRole("status").className).toContain("sr-only");

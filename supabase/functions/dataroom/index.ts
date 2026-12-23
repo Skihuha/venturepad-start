@@ -835,7 +835,7 @@ async function ask(admin: SupabaseClient, body: Body) {
     type: kind === "comment" ? "dataroom_comment" : "dataroom_question", debounceMin: 0, email: true, tab: "questions",
     title: kind === "comment" ? `${who(c)} left a comment${pageNo ? ` on page ${pageNo}` : ""}`
       : st === "ai_answered" ? `${who(c)} asked a question (answered from your documents)`
-      : st === "ai_draft" ? `${who(c)} asked a question: an AI answer is waiting for your approval`
+      : st === "ai_draft" ? `${who(c)} asked a question: a drafted answer is waiting for your approval`
       : `${who(c)} asked you a question`,
     message: `"${text}"${kind === "comment" ? ""
       : st === "ai_answered" ? `\n\nInstant answer given: ${answered.answer}`

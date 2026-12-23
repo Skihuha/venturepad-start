@@ -58,7 +58,7 @@ async function founder(admin: SupabaseClient, uid: string): Promise<Row> {
       .eq("user_id", uid).maybeSingle(),
     loadFounderContext(admin, uid).catch(() => null),
   ]);
-  // Vault facts (Gee's ledger included) the profile doesn't hold, so outreach uses the same numbers as every agent
+  // Vault facts (MyGee's ledger included) the profile doesn't hold, so outreach uses the same numbers as every agent
   const vault = shared?.facts.filter((x) => !x.outdated && !["company_name", "founder_name", "sector", "stage", "country", "sub_vertical"].includes(x.key)
     && !shared.conflicts.some((c) => c.label === x.label)).slice(0, 10).map((x) => `${x.label}: ${x.value.slice(0, 200)}`) ?? [];
   return { ...(data ?? {}), _vault: vault };
@@ -351,7 +351,7 @@ serveWithCors(async (req) => {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
     if (e instanceof AiError) {
       console.warn("[crm-ai] AI", e.message);
-      return json({ error: e.status === 429 ? "The AI is busy right now. Try again in a minute." : "The writing help is unavailable right now. Try again shortly." }, e.status === 429 ? 429 : 503);
+      return json({ error: e.status === 429 ? "MyGee is busy right now. Try again in a minute." : "The writing help is unavailable right now. Try again shortly." }, e.status === 429 ? 429 : 503);
     }
     console.error("[crm-ai]", e);
     return json({ error: "Something went wrong. Try again." }, 500);

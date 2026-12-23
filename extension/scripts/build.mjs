@@ -1,4 +1,4 @@
-// Builds the Gee extension into dist/ (production) or dist-test/ (--test).
+// Builds the MyGee extension into dist/ (production) or dist-test/ (--test).
 //   production: talks to the VenturePrep Supabase project (publishable key only;
 //               public by design, every call still needs the founder's sign-in).
 //   --test:     talks to a local stack (GEE_SUPABASE_URL, GEE_PUBLISHABLE_KEY), adds
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const test = process.argv.includes("--test");
-// --store: the Chrome Web Store package (the store refuses a "key" field and gives Gee its own id)
+// --store: the Chrome Web Store package (the store refuses a "key" field and gives MyGee its own id)
 // --edge:  the Microsoft Edge Add-ons package (same code; Edge gives its own id too)
 const edge = process.argv.includes("--edge");
 const store = process.argv.includes("--store") || edge;
@@ -36,7 +36,7 @@ function geeFace() {
   const css = svg.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   const clean = svg.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<title>[\s\S]*?<\/title>/, "")
     .replace(/ role="img"/, "").replace(/ aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"');
-  if (/<script|on\w+=|href="(?!#)/i.test(clean)) throw new Error("Gee's face SVG has something that doesn't belong in a page");
+  if (/<script|on\w+=|href="(?!#)/i.test(clean)) throw new Error("MyGee's face SVG has something that doesn't belong in a page");
   return { __GEE_FACE_SVG__: JSON.stringify(clean), __GEE_FACE_CSS__: JSON.stringify(css) };
 }
 
@@ -57,7 +57,7 @@ const define = {
   __GEE_SITE_URL__: JSON.stringify(SITE),
   __GEE_VERSION__: JSON.stringify(pkg.version),
   __GEE_TEST__: JSON.stringify(test),
-  // Gee's head for the in-box badge, as inline SVG (pages never load anything from the
+  // MyGee's head for the in-box badge, as inline SVG (pages never load anything from the
   // extension, and strict page rules on images and inline styles don't hide it)
   ...geeFace(),
 };
@@ -87,25 +87,25 @@ const api = new URL(SUPABASE_URL).origin;
 const EXTENSION_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvlzHaAPOmnjjk8C7yGtdeB+9DqKNG7HUaNiN9JGLqqPKtGFOG2KbucyYWGouJbvBm12e9qE3WAiXk1bqldOktl43MaSZh1/as3Aixaof3slQszo/8cbA6q4WoJ2Q2e6LgMwmm9/NEXaBqz3OB6NtFM3uCXoEIhZ4K+lWEd3GllrmWlbp3Irjxdpi6gVTqfLREvEKy/IW/6xMjuJqDsphCTd2iffLIALLlwmVsrPKVtMNGx52PV81NNo4lQFlRvXX29AZ1vp3eiM5Vr1WmCVv5QfxPpHb0tBDTqORtONO9IM218TKfzX6ZrG6fGW8pKfpKCOh/kD6ZlY5pHr+oOEfeQIDAQAB";
 const manifest = {
   manifest_version: 3,
-  name: test ? "Gee by VenturePrep (test build)" : "Gee by VenturePrep",
-  short_name: "Gee",
+  name: test ? "MyGee by VenturePrep (test build)" : "MyGee by VenturePrep",
+  short_name: "MyGee",
   version: pkg.version,
-  description: "Gee reads funding opportunities with you and writes application answers from your VenturePrep Founder Vault. You approve every word.",
+  description: "MyGee reads funding opportunities with you and writes application answers from your VenturePrep Founder Vault. You approve every word.",
   minimum_chrome_version: "116",
   ...(store ? {} : { key: EXTENSION_KEY }),
   icons: { 16: "icons/gee-16.png", 32: "icons/gee-32.png", 48: "icons/gee-48.png", 128: "icons/gee-128.png" },
-  action: { default_title: "Gee", default_popup: "popup.html", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
+  action: { default_title: "MyGee", default_popup: "popup.html", default_icon: { 16: "icons/gee-16.png", 32: "icons/gee-32.png" } },
   side_panel: { default_path: "index.html" },
   background: { service_worker: "sw.js" },
   permissions: ["sidePanel", "storage", "activeTab", "scripting", "contextMenus", "identity", "offscreen"],
-  // Every site at install (since 1.2.0), like a writing assistant: Gee is in the answer boxes of
+  // Every site at install (since 1.2.0), like a writing assistant: MyGee is in the answer boxes of
   // any application without the founder allowing sites one by one. It reads a page only when it
   // looks like an application, a funding call or an investor page, or when the founder asks.
   host_permissions: ["https://*/*", "http://*/*"],
   content_scripts: [{ matches: ["https://*/*", "http://*/*"], js: ["content.js"], all_frames: true, run_at: "document_idle" }],
   commands: {
-    _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open Gee's popup" },
-    "gee-circle": { suggested_key: { default: "Alt+Shift+C" }, description: "Circle something on the page: Gee adds the person or fund to your tracker" },
+    _execute_action: { suggested_key: { default: "Alt+G" }, description: "Open MyGee's popup" },
+    "gee-circle": { suggested_key: { default: "Alt+Shift+C" }, description: "Circle something on the page: MyGee adds the person or fund to your tracker" },
     "gee-fill": { suggested_key: { default: "Alt+Shift+F" }, description: "Fill this application from your Founder Vault (you read it and submit it yourself)" },
   },
   content_security_policy: {
@@ -128,4 +128,4 @@ const bad = [];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|html|json|css)$/.test(f)) { const l = leaks(readFileSync(p, "utf8")); if (l.length) bad.push(`${p}: ${l.join(", ")}`); } } };
 walk(out);
 if (bad.length) throw new Error(`Secret in the build: ${bad.join("; ")}`);
-console.log(`Gee ${pkg.version} built into ${out} (${test ? "test" : edge ? "Edge Add-ons" : store ? "Chrome Web Store" : "production"}; API ${api})`);
+console.log(`MyGee ${pkg.version} built into ${out} (${test ? "test" : edge ? "Edge Add-ons" : store ? "Chrome Web Store" : "production"}; API ${api})`);

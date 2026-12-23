@@ -255,7 +255,7 @@ export default function CohortDashboardPage() {
             </div>
             <h1 className="text-xl font-bold text-foreground">Join Accelerator Portal</h1>
             <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
-              If your startup is currently part of an active incubator program, paste the invite link your programme manager sent you.
+              Your programme's sessions, your cohort and your readiness, in one place. Paste the invite link your programme manager sent you.
             </p>
           </div>
 
@@ -543,14 +543,14 @@ export default function CohortDashboardPage() {
             </div>
           </Card>
 
-          {/* Panel B: Masterclass & AI Scheduler */}
+          {/* Panel B: Masterclasses and sessions */}
           <Card className="p-6 border-border/40 rounded-[8px] bg-card/20 shadow-none flex flex-col gap-5">
             <div className="space-y-1">
               <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-                <Calendar className="h-4.5 w-4.5 text-primary" /> Masterclass & AI Scheduler
+                <Calendar className="h-4.5 w-4.5 text-primary" /> Masterclasses and sessions
               </h3>
               <p className="text-xs text-muted-foreground">
-                Schedule group office hours and bind AI VC mock sandbox contexts.
+                Schedule group office hours and practice investor meetings.
               </p>
             </div>
 

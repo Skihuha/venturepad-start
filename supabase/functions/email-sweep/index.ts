@@ -131,9 +131,9 @@ async function autoReports(admin: SupabaseClient, t: Tally) {
 }
 
 // ── Packages: ending within 36 hours, or everything used ─────────────────────
-const PASS_NAME: Record<string, string> = { welcome: "free starter package" };
+const PASS_NAME: Record<string, string> = { welcome: "gift from MyGee" };
 async function packages(admin: SupabaseClient, t: Tally) {
-  const { data } = await admin.from("billing_passes").select("id, user_id, product_id, ends_at, allowances, used").gt("ends_at", iso(0)).limit(500);
+  const { data } = await admin.from("billing_passes").select("id, user_id, product_id, ends_at, allowances, used").gt("ends_at", iso(0)).order("ends_at").limit(500);
   const passes = data ?? [];
   const names = await firstNames(admin, [...new Set(passes.map((p) => p.user_id))]);
   const { data: products } = await admin.from("billing_products").select("id, name");

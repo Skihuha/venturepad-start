@@ -75,7 +75,7 @@ export default function ToolPreviewPage() {
         {tool.costText !== "Free" && (
           <p className="flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm">
             <Gift className="h-5 w-5 text-accent shrink-0" />
-            New accounts get a welcome gift for 7 days: 1 deck review, 1 investor meeting and 2 investor profiles, free.
+            MyGee's gift to you when you join: 2 deck reviews, 2 pitch practices and 2 investor profiles, yours until you use them.
           </p>
         )}
 
@@ -95,7 +95,7 @@ export default function ToolPreviewPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur px-4 py-3" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
         <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <p className="hidden sm:block flex-1 text-sm text-muted-foreground">{tool.slug === "founder-dna" ? "No account needed to start." : "Free account. Your first deck review and investor meeting are free."}</p>
+          <p className="hidden sm:block flex-1 text-sm text-muted-foreground">{tool.slug === "founder-dna" ? "No account needed to start." : "Free account, and my gift to start: 2 deck reviews and 2 pitch practices."}</p>
           <Link to={start} data-testid="tool-preview-start"
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl font-black text-black bg-accent hover:bg-accent/90">
             {tool.slug === "founder-dna" ? "Start Founder DNA" : `Start ${tool.name}`} <ArrowRight className="h-5 w-5" />
@@ -118,7 +118,7 @@ function ToolsIndex() {
       <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-6" data-testid="tools-index">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Every tool, in one place</h1>
-          <p className="text-muted-foreground mt-1">What each one does, what it costs, and a sample where there is one.</p>
+          <p className="text-muted-foreground mt-1">What each one does, what it costs, and a sample where there is one. Not sure? Start with Founder DNA: it's free and shapes the rest.</p>
         </div>
         <ul className="space-y-3">
           {TOOLS.map((t) => (

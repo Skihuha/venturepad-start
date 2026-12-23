@@ -1,6 +1,6 @@
-// ── Microphone permission for Gee (opened from "Say it" the first time) ─────
+// ── Microphone permission for MyGee (opened from "Say it" the first time) ─────
 // The recorder runs in an offscreen page, which can't show Chrome's question.
-// This tab asks once for Gee's own address; after that "Say it" works on every site.
+// This tab asks once for MyGee's own address; after that "Say it" works on every site.
 import "./styles.css";
 
 const msg = document.getElementById("msg")!;

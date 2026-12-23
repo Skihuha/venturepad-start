@@ -1,5 +1,5 @@
-// ── Gee quality eval ────────────────────────────────────────────────────────
-// Reads funding pages in Chromium with Gee's own page reader, then asks the local
+// ── MyGee quality eval ────────────────────────────────────────────────────────
+// Reads funding pages in Chromium with MyGee's own page reader, then asks the local
 // stack's `gee` API (supabase/tests/gee-stack, started with GEE_REAL_AI=1 for the real
 // model) to read each opportunity and draft up to 5 answers for a test founder.
 // Scores what matters: answers within their limit, no figure the Vault doesn't back,
@@ -59,7 +59,7 @@ async function founder() {
       target_market: "Smallholder maize and potato farmers in East Africa.", business_model: "KES 300 monthly subscription per farmer." } }) });
   const s = await (await fetch(`${ENV.SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ENV.SUPABASE_ANON_KEY, "content-type": "application/json" }, body: JSON.stringify({ email, password: "eval-horse-9" }) })).json();
   const f = { token: s.access_token, session: "" };
-  f.session = (await call(f, "POST", "/auth/session", { device_label: "Gee eval" }, true)).body.session_id;
+  f.session = (await call(f, "POST", "/auth/session", { device_label: "MyGee eval" }, true)).body.session_id;
   return f;
 }
 async function call(f, method, path, body, noSession = false) {
@@ -124,7 +124,7 @@ const summary = {
 };
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "report.json"), JSON.stringify({ summary, results }, null, 2));
-const md = [`# Gee eval (${summary.mode}), ${summary.run_at}`, "", "| Measure | Value |", "|---|---|",
+const md = [`# MyGee eval (${summary.mode}), ${summary.run_at}`, "", "| Measure | Value |", "|---|---|",
   ...Object.entries(summary).filter(([k]) => k !== "run_at").map(([k, v]) => `| ${k.replace(/_/g, " ")} | ${v ?? "n/a"} |`), "",
   "| Page | Kind | Answers | Over limit | Unsupported figure |", "|---|---|---|---|---|",
   ...results.map((r) => `| ${r.note || r.url} | ${r.kind ?? r.error ?? ""} | ${r.answers.length} | ${r.answers.filter((a) => a.within_limit === false).length} | ${r.answers.filter((a) => a.unsupported_figures).length} |`)].join("\n");

@@ -1,4 +1,4 @@
-// ── Gee drafts an investor's thesis from their own words ─────────────────────
+// ── MyGee drafts an investor's thesis from their own words ─────────────────────
 // On first sign-in an investor (or accelerator) can type or say what they back
 // instead of filling the thesis form. gee-onboard {step:"thesis"} asks a small
 // model to map the words onto the thesis editor's options; everything it returns

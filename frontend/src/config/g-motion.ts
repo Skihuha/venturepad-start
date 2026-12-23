@@ -1,4 +1,4 @@
-// ── Gee: motion timings ─────────────────────────────────────────────────────────
+// ── MyGee: motion timings ─────────────────────────────────────────────────────────
 // One place for every duration so CSS (styles/g.css reads the custom properties
 // set from these) and code agree. Ease-out and ease-in-out only: no bounce.
 
@@ -14,7 +14,7 @@ export const G_MOTION = {
   easeInOut: "cubic-bezier(0.4, 0, 0.2, 1)",
 } as const;
 
-/** Loading thresholds (GLoading). Nothing under `quietMs`; a small indicator to `compactMs`; then Gee runs. */
+/** Loading thresholds (GLoading). Nothing under `quietMs`; a small indicator to `compactMs`; then MyGee runs. */
 export const G_LOADING = {
   quietMs: 400,
   compactMs: 2000,
@@ -22,7 +22,7 @@ export const G_LOADING = {
   longMs: 5000,
 } as const;
 
-/** CSS custom properties for the root of every Gee drawing. */
+/** CSS custom properties for the root of every MyGee drawing. */
 export const gMotionVars = {
   "--g-tilt-ms": `${G_MOTION.headTiltMs}ms`,
   "--g-eye-ms": `${G_MOTION.eyeMs}ms`,

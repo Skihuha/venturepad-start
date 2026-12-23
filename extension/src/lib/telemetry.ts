@@ -1,4 +1,4 @@
-// ── Crashes in Gee's own pages and worker ──────────────────────────────────
+// ── Crashes in MyGee's own pages and worker ──────────────────────────────────
 // Uncaught errors are reported with where they happened and the error's name and
 // first line only: never page text, answers or Vault content.
 import { reportError } from "./api";

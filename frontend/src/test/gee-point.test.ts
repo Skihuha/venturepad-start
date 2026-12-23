@@ -7,7 +7,7 @@ import { ALL_FEATURES as FEATURES } from "@/lib/feature-registry";
 
 const has = (k: string) => k in GEE_ANCHORS;
 
-describe("Ask Gee about this: finding the part", () => {
+describe("Ask MyGee about this: finding the part", () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <section data-testid="readiness-score"><div><span id="deep">72</span></div></section>
@@ -33,7 +33,7 @@ describe("Ask Gee about this: finding the part", () => {
   });
 });
 
-describe("Ask Gee about this: the browser's own menu stays where it's needed", () => {
+describe("Ask MyGee about this: the browser's own menu stays where it's needed", () => {
   beforeEach(() => { document.body.innerHTML = `<a id="l" href="/x"><span id="in">link</span></a><input id="f" /><img id="i" alt="" /><p id="p">text</p>`; });
   const el = (id: string) => document.getElementById(id);
   it("links, fields and images keep the browser menu", () => {
@@ -43,7 +43,7 @@ describe("Ask Gee about this: the browser's own menu stays where it's needed", (
     expect(wantsBrowserMenu(el("p"), { shiftKey: true, selectedText: "" })).toBe(true);
     expect(wantsBrowserMenu(el("p"), { shiftKey: false, selectedText: "copy me" })).toBe(true);
   });
-  it("anything else gets Gee's menu", () => {
+  it("anything else gets MyGee's menu", () => {
     expect(wantsBrowserMenu(el("p"), { shiftKey: false, selectedText: "  " })).toBe(false);
   });
   it("? types a question mark in fields", () => {
@@ -52,7 +52,7 @@ describe("Ask Gee about this: the browser's own menu stays where it's needed", (
   });
 });
 
-describe("Ask Gee about this: the card stays on screen", () => {
+describe("Ask MyGee about this: the card stays on screen", () => {
   const view = { width: 1000, height: 800 }, card = { width: 320, height: 200 };
   it("goes under the part when it fits, above when it doesn't", () => {
     expect(cardPosition({ top: 100, bottom: 140, left: 400, width: 100 }, view, card).top).toBe(150);
@@ -64,7 +64,7 @@ describe("Ask Gee about this: the card stays on screen", () => {
   });
 });
 
-// Every part Gee has notes on must exist in the app, so the notes can't drift from the screens.
+// Every part MyGee has notes on must exist in the app, so the notes can't drift from the screens.
 function sourceText(dir: string): string {
   return readdirSync(dir).map((n) => {
     const p = join(dir, n);
@@ -72,7 +72,7 @@ function sourceText(dir: string): string {
   }).join("\n");
 }
 
-describe("Gee's notes", () => {
+describe("MyGee's notes", () => {
   const src = sourceText(join(__dirname, ".."));
   const navKeys = new Set(FEATURES.map((f) => `nav-${f.key}`));
   it("name only parts that exist", () => {
@@ -85,7 +85,7 @@ describe("Gee's notes", () => {
     });
     expect(missing).toEqual([]);
   });
-  it("are short, say Gee correctly and link inside the app", () => {
+  it("are short, say MyGee correctly and link inside the app", () => {
     for (const [k, a] of Object.entries(GEE_ANCHORS)) {
       expect(a.title.length, k).toBeGreaterThan(0);
       expect(a.what.length, k).toBeLessThanOrEqual(260);

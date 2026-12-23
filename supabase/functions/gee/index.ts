@@ -1,11 +1,11 @@
-// ── gee: the API behind the Gee browser extension ───────────────────────────
+// ── gee: the API behind the MyGee browser extension ───────────────────────────
 // Base URL: <SUPABASE_URL>/functions/v1/gee/v1/...   (verify_jwt = false: checked here)
 //
 // Every request:
 //   1. Bearer token → supabase.auth.getUser (the Auth server verifies it)
 //   2. X-Gee-Session → an extension sign-in of this user, not revoked, bound to the
 //      token's own Auth session (only POST /v1/auth/session may omit it)
-//   3. gee_account_state → suspended / no package / expired / no Gee / uses left
+//   3. gee_account_state → suspended / no package / expired / no MyGee / uses left
 //   4. the route's access level (open | premium | metered) decides; see entitlement.ts
 //   5. rate limits; then the handler, whose queries are all scoped to the user
 // Errors: { error, code, request_id }. Every response carries x-request-id.
@@ -36,7 +36,7 @@ const r = (method: string, path: string, access: Access, handler: Handler, summa
 
 export const ROUTES: Route[] = [
   r("POST", "/v1/auth/session", "open", H.registerSession, "Register this extension sign-in (after Supabase Auth sign-in)", { noSession: true, body: "RegisterSession" }),
-  r("GET", "/v1/auth/me", "open", H.me, "Who is signed in, and their Gee access"),
+  r("GET", "/v1/auth/me", "open", H.me, "Who is signed in, and their MyGee access"),
   r("GET", "/v1/auth/status", "open", H.status, "Account state only"),
   r("POST", "/v1/auth/logout", "open", H.logout, "End this extension sign-in and its Supabase session"),
   r("GET", "/v1/auth/sessions", "open", H.listSessions, "Extension sign-ins on this account"),
@@ -45,7 +45,7 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/client/error", "open", H.clientError, "Report an error from the extension (codes and ids only, never page text)", { body: "ClientErrorBody" }),
   r("POST", "/v1/client/event", "open", H.clientEvent, "Record a product event from the extension (allowed names only)", { body: "ClientEventBody" }),
 
-  r("GET", "/v1/entitlements", "open", H.entitlements, "Gee access from the founder's VenturePrep package"),
+  r("GET", "/v1/entitlements", "open", H.entitlements, "MyGee access from the founder's VenturePrep package"),
   r("GET", "/v1/subscription/status", "open", H.entitlements, "Same as /v1/entitlements"),
   r("POST", "/v1/subscription/portal", "open", H.portal, "Where to buy or renew a package (VenturePrep packages page)"),
 
@@ -53,16 +53,16 @@ export const ROUTES: Route[] = [
   r("POST", "/v1/page/funder", "open", H.pageFunder, "Where inserted text goes, and whether VenturePrep knows that funder (no AI)", { body: "FunderBody" }),
   r("POST", "/v1/page/extract", "premium", H.pageExtract, "Deadline, amounts, document requirements, form summary (no AI)", { body: "PageBody" }),
 
-  r("POST", "/v1/opportunities/analyse", "metered", H.analyseOpportunity, "Read an opportunity and assess it against the Vault (1 Gee use)", { body: "AnalyseBody", ai: true }),
+  r("POST", "/v1/opportunities/analyse", "metered", H.analyseOpportunity, "Read an opportunity and assess it against the Vault (1 MyGee use)", { body: "AnalyseBody", ai: true }),
   r("GET", "/v1/opportunities", "open", H.listOpportunities, "Opportunities analysed (paged)"),
   r("GET", "/v1/opportunities/{id}", "open", H.getOpportunity, "One opportunity with its latest assessment"),
 
   r("POST", "/v1/applications/detect", "premium", H.detect, "Application questions on a page, with limits and Vault readiness", { body: "DetectBody" }),
-  r("POST", "/v1/applications/generate-answer", "metered", H.generateAnswer, "Write one answer from the Vault (1 Gee use; reusing a saved answer is free)", { body: "GenerateBody", ai: true }),
-  r("POST", "/v1/applications/suggest", "premium", H.suggest, "What Gee can offer for one field right away (a Vault fact or a saved answer; no AI, no use)", { body: "SuggestBody" }),
+  r("POST", "/v1/applications/generate-answer", "metered", H.generateAnswer, "Write one answer from the Vault (1 MyGee use; reusing a saved answer is free)", { body: "GenerateBody", ai: true }),
+  r("POST", "/v1/applications/suggest", "premium", H.suggest, "What MyGee can offer for one field right away (a Vault fact or a saved answer; no AI, no use)", { body: "SuggestBody" }),
   r("POST", "/v1/applications/validate-answer", "premium", H.validateAnswer, "Exact counts, limits and Vault consistency of any answer", { body: "ValidateBody" }),
   r("POST", "/v1/applications/insert-log", "open", H.insertLog, "Record that the founder inserted an answer (never submits)", { body: "InsertLogBody" }),
-  r("POST", "/v1/answers/feedback", "open", H.answerFeedback, "What the founder thinks of Gee's answers; reasons and note become standing wishes", { body: "AnswerFeedbackBody" }),
+  r("POST", "/v1/answers/feedback", "open", H.answerFeedback, "What the founder thinks of MyGee's answers; reasons and note become standing wishes", { body: "AnswerFeedbackBody" }),
   r("GET", "/v1/answers/wishes", "open", H.getWishes, "The founder's standing wishes for every answer"),
   r("PUT", "/v1/answers/wishes", "open", H.putWishes, "Change the standing wishes (empty clears them)", { body: "WishesBody" }),
   r("GET", "/v1/applications/history", "open", H.applicationHistory, "Applications (paged; ?status=)"),
@@ -91,23 +91,23 @@ export const ROUTES: Route[] = [
   r("DELETE", "/v1/tracking/{id}", "open", H.deleteTracking, "Delete a tracked application"),
 
   r("GET", "/v1/usage", "open", H.usageSummary, "Uses left and the last 30 days"),
-  r("GET", "/v1/usage/history", "open", H.usageHistory, "Gee calls (paged)"),
+  r("GET", "/v1/usage/history", "open", H.usageHistory, "MyGee calls (paged)"),
 
   r("POST", "/v1/vault/upload", "premium", H.uploadVaultFile, "Add a pitch deck, financial model or cap table to the Founder Vault and read it (multipart: file, slot, replace_id; no use)", { upload: true }),
-  r("GET", "/v1/vault/files", "open", H.vaultFiles, "The founder's pitch deck, financial model and cap table, with what Gee read from each"),
+  r("GET", "/v1/vault/files", "open", H.vaultFiles, "The founder's pitch deck, financial model and cap table, with what MyGee read from each"),
   r("POST", "/v1/vault/read", "premium", H.readVault, "Read the founder's deck, plan or financial model into facts (no use; once per file version)"),
   r("GET", "/v1/vault/facts", "open", H.listFacts, "Vault facts with provenance, conflicts and outdated flags"),
   r("POST", "/v1/vault/facts", "premium", H.addFact, "Add a fact the founder supplies (dated, unverified)", { body: "FactBody" }),
-  r("GET", "/v1/team", "open", H.teamView, "Your Gee team: members you invited, or the founder whose Vault you write from"),
+  r("GET", "/v1/team", "open", H.teamView, "Your MyGee team: members you invited, or the founder whose Vault you write from"),
   r("POST", "/v1/team/invite", "premium", H.teamInvite, "Invite a co-founder: a one-time code, valid 7 days", { body: "TeamInviteBody" }),
-  r("POST", "/v1/team/join", "open", H.teamJoin, "Join a founder's Gee team with their code", { body: "TeamJoinBody" }),
+  r("POST", "/v1/team/join", "open", H.teamJoin, "Join a founder's MyGee team with their code", { body: "TeamJoinBody" }),
   r("POST", "/v1/team/{id}/remove", "open", H.teamRemove, "Remove a member, cancel an invite, or leave a team"),
   r("POST", "/v1/investor/at-page", "premium", H.investorAtPage, "Is this page a fund in VenturePrep's records? Focus, cheque, deal team, fit", { body: "InvestorAtPageBody" }),
-  r("POST", "/v1/investor/outreach", "metered", H.investorOutreach, "Draft a first email to this fund from the Vault (1 Gee use)", { body: "OutreachBody", ai: true }),
+  r("POST", "/v1/investor/outreach", "metered", H.investorOutreach, "Draft a first email to this fund from the Vault (1 MyGee use)", { body: "OutreachBody", ai: true }),
   r("POST", "/v1/investor/track", "premium", H.investorTrack, "Add this fund to the Investor tracker", { body: "InvestorTrackBody" }),
-  r("POST", "/v1/capture/read", "premium", H.captureRead, "Circle with Gee: what the founder circled on a page (person, fund, funding call), checked against the text, and whether it's an investor in VenturePrep's records", { body: "CaptureReadBody", ai: true }),
+  r("POST", "/v1/capture/read", "premium", H.captureRead, "Circle with MyGee: what the founder circled on a page (person, fund, funding call), checked against the text, and whether it's an investor in VenturePrep's records", { body: "CaptureReadBody", ai: true }),
   r("POST", "/v1/capture/track", "premium", H.captureTrack, "Add a circled person or fund to the Investor tracker", { body: "CaptureTrackBody" }),
-  r("POST", "/v1/explain", "premium", H.explain, "Ask Gee about this: selected text in plain words, and what it means for the founder's startup", { body: "ExplainBody", ai: true }),
+  r("POST", "/v1/explain", "premium", H.explain, "Ask MyGee about this: selected text in plain words, and what it means for the founder's startup", { body: "ExplainBody", ai: true }),
   r("POST", "/v1/voice/transcribe", "premium", H.transcribe, "Say it: the founder's spoken answer as text (multipart: file, language; not stored; no use)", { upload: true, ai: true }),
   r("DELETE", "/v1/vault/facts/{id}", "open", H.deleteFact, "Delete a fact the founder added"),
 ];
@@ -140,7 +140,7 @@ async function route(req: Request): Promise<Response> {
     if (req.method === "GET" && (path === "/v1/openapi.json" || path === "/v1")) return json(openapi(ROUTES), 200, rid);
     if (req.method === "GET" && path === "/v1/health") return json({ ok: true }, 200, rid);
     const candidates = ROUTES.filter((x) => x.re.test(path));
-    if (!candidates.length) throw new ApiError(404, "no_route", "This version of Gee needs a newer server. It will work once VenturePrep's update is live.");
+    if (!candidates.length) throw new ApiError(404, "no_route", "This version of MyGee needs a newer server. It will work once VenturePrep's update is live.");
     const route = candidates.find((x) => x.method === req.method);
     if (!route) throw new ApiError(405, "method_not_allowed", `Use ${candidates.map((x) => x.method).join(" or ")}.`);
     routeName = `${route.method} ${route.path}`;
@@ -150,17 +150,17 @@ async function route(req: Request): Promise<Response> {
     const ver = clientVersion(req.headers.get("x-client-info"));
     const min = versionInfo().min_version;
     if (ver && min && compareVersions(ver, min) < 0 && !["/v1/auth/logout", "/v1/client/error"].includes(route.path)) {
-      throw new ApiError(426, "update_required", "Please update Gee: this version is too old for VenturePrep's server. Chrome updates extensions by itself within a few hours, or update it now in chrome://extensions.", versionInfo());
+      throw new ApiError(426, "update_required", "Please update MyGee: this version is too old for VenturePrep's server. Chrome updates extensions by itself within a few hours, or update it now in chrome://extensions.", versionInfo());
     }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!SUPABASE_URL || !SERVICE) throw new ApiError(500, "misconfigured", "Gee isn't set up on the server yet.");
+    if (!SUPABASE_URL || !SERVICE) throw new ApiError(500, "misconfigured", "MyGee isn't set up on the server yet.");
     const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 
     // 1. who
     const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-    if (!jwt || jwt.split(".").length !== 3) throw new ApiError(401, "auth_required", "Sign in to VenturePrep to use Gee.");
+    if (!jwt || jwt.split(".").length !== 3) throw new ApiError(401, "auth_required", "Sign in to VenturePrep to use MyGee.");
     const { data: u, error: ue } = await admin.auth.getUser(jwt);
     if (ue || !u?.user) throw new ApiError(401, "session_expired", "Your sign-in has expired. Sign in again.");
     uid = u.user.id;
@@ -171,12 +171,12 @@ async function route(req: Request): Promise<Response> {
     let session = null;
     if (!route.noSession) {
       const sid = req.headers.get("x-gee-session") ?? "";
-      if (!/^[0-9a-f-]{36}$/i.test(sid)) throw new ApiError(401, "session_required", "Sign in to Gee again.");
+      if (!/^[0-9a-f-]{36}$/i.test(sid)) throw new ApiError(401, "session_required", "Sign in to MyGee again.");
       const { data: s, error: se } = await admin.from("gee_sessions").select("*").eq("id", sid).eq("user_id", uid).maybeSingle();
       if (se) throw se;
-      if (!s) throw new ApiError(401, "session_required", "Sign in to Gee again.");
-      if (s.revoked_at) throw new ApiError(401, "session_revoked", "This Gee sign-in was ended. Sign in again.");
-      if (authSessionId && s.auth_session_id !== authSessionId) throw new ApiError(401, "session_mismatch", "Sign in to Gee again.");
+      if (!s) throw new ApiError(401, "session_required", "Sign in to MyGee again.");
+      if (s.revoked_at) throw new ApiError(401, "session_revoked", "This MyGee sign-in was ended. Sign in again.");
+      if (authSessionId && s.auth_session_id !== authSessionId) throw new ApiError(401, "session_mismatch", "Sign in to MyGee again.");
       session = s;
       if (Date.now() - Date.parse(s.last_seen_at) > 5 * 60_000) await admin.from("gee_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", s.id);
     }
@@ -191,7 +191,7 @@ async function route(req: Request): Promise<Response> {
       if (state === "suspended" && session && !session.revoked_at) {
         await admin.from("gee_sessions").update({ revoked_at: new Date().toISOString(), revoked_reason: "suspended" }).eq("user_id", uid).is("revoked_at", null);
       }
-      throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits` });
+      throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits?need=gee` });
     }
 
     // 5. how often (signing out always works: ending a session must never be refused; error
@@ -200,7 +200,7 @@ async function route(req: Request): Promise<Response> {
     const report = route.method === "POST" && route.path.startsWith("/v1/client/");
     if (!signingOut && !report && !(await allow(admin, { key: `min:gee:${uid}`, limit: PER_MINUTE, windowS: 60 }))) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute.");
     if (route.ai && !(await allow(admin, { key: `hour:gee-ai:${uid}`, limit: AI_PER_HOUR, windowS: 3600 }, daily("gee-ai", uid, AI_PER_DAY)))) {
-      throw new ApiError(429, "rate_limited", "You've reached Gee's hourly or daily writing limit. Try again later.");
+      throw new ApiError(429, "rate_limited", "You've reached MyGee's hourly or daily writing limit. Try again later.");
     }
 
     let body: unknown = undefined;
@@ -213,7 +213,7 @@ async function route(req: Request): Promise<Response> {
       try { body = await req.formData(); } catch { throw new ApiError(400, "invalid_upload", "The file didn't arrive whole. Try again."); }
     } else if (["POST", "PUT", "PATCH"].includes(req.method)) {
       const raw = await req.text();
-      if (raw.length > 400_000) throw new ApiError(413, "too_large", "That page is too large for Gee to read.");
+      if (raw.length > 400_000) throw new ApiError(413, "too_large", "That page is too large for MyGee to read.");
       try { body = raw ? JSON.parse(raw) : {}; } catch { throw new ApiError(400, "invalid_json", "The request body isn't valid JSON."); }
     }
     // a team member writes from the team owner's Vault (read-only), with their own uses

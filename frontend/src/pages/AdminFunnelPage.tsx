@@ -29,16 +29,18 @@ const STEPS: { event: string; label: string }[] = [
   { event: "dna_done", label: "Finished Founder DNA" },
   { event: "signup_step", label: "Started sign-up" },
   { event: "signup_done", label: "Finished sign-up" },
-  { event: "goal_set", label: "Told Gee their goal (first sign-in)" },
+  { event: "goal_set", label: "Told MyGee their goal (first sign-in)" },
   { event: "tool_open", label: "Opened a tool" },
-  { event: "paywall_seen", label: "Saw a price" },
+  { event: "first_result", label: "Got a first result" },
+  { event: "paywall_seen", label: "Opened the buying window" },
   { event: "checkout_started", label: "Started paying" },
   { event: "paid", label: "Paid" },
+  { event: "paid_again", label: "Bought again" },
 ];
-// Gee (the browser extension and the web application helper): recorded by the gee API
+// MyGee (the browser extension and the web application helper): recorded by the gee API
 const GEE_STEPS: { event: string; label: string }[] = [
-  { event: "gee_signed_in", label: "Signed in to Gee" },
-  { event: "gee_analysed", label: "Read an opportunity with Gee" },
+  { event: "gee_signed_in", label: "Signed in to MyGee" },
+  { event: "gee_analysed", label: "Read an opportunity with MyGee" },
   { event: "gee_drafted", label: "Got a drafted answer" },
   { event: "gee_inserted", label: "Inserted an answer" },
   { event: "gee_submitted", label: "Marked an application submitted" },
@@ -47,7 +49,7 @@ const GEE_STEPS: { event: string; label: string }[] = [
 const GEE_FIRST_STEPS: { event: string; label: string }[] = [
   { event: "gee_installed", label: "Installed and signed in" },
   { event: "gee_welcome_done", label: "Finished the welcome tab" },
-  { event: "gee_first_help", label: "Gee came up in an answer box" },
+  { event: "gee_first_help", label: "MyGee came up in an answer box" },
   { event: "gee_first_insert", label: "Put a first answer in" },
   { event: "gee_application_filled", label: "Filled a whole application" },
 ];
@@ -149,12 +151,12 @@ export default function AdminFunnelPage() {
       </Card>
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee">
-        <h2 className="font-bold">Gee</h2>
+        <h2 className="font-bold">MyGee</h2>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
       </Card>
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee-first">
-        <h2 className="font-bold">Gee extension: first steps after install</h2>
+        <h2 className="font-bold">MyGee extension: first steps after install</h2>
         <p className="text-sm text-muted-foreground">People who reached each step once, and the median time from install.</p>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_FIRST_STEPS} byEvent={byEvent} minutes={minutes} />}
       </Card>

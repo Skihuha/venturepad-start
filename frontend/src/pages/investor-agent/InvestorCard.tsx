@@ -66,7 +66,7 @@ export function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
             {d && !d.well_known && d.founders_here === 0 && <Badge variant="secondary" className="text-xs">Less obvious pick</Badge>}
             {d?.well_known && <Badge variant="outline" className="text-xs">Well-known — expect a queue</Badge>}
             {r.chatbot === false && (
-              <Badge variant="secondary" className="text-xs" title="We asked a general AI chatbot the same question. It didn't name this investor." data-testid="agent-not-chatbot">
+              <Badge variant="secondary" className="text-xs" title="We asked a general chatbot the same question. It didn't name this investor." data-testid="agent-not-chatbot">
                 Not in a chatbot's answer
               </Badge>
             )}

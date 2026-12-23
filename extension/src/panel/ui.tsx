@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
 import { SITE_URL } from "../lib/config";
 
-export function Gee({ children }: { children: ReactNode }) {
+export function MyGee({ children }: { children: ReactNode }) {
   return (
     <div className="say">
       <img src="gee-avatar.svg" alt="" />
@@ -34,7 +34,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
       <p>{msg}</p>
       {e?.code === "rate_limited" && <p className="small">Wait a moment, then try again.</p>}
       <div className="row">
-        {pay && <button className="btn primary" onClick={() => openSite("/credits")}>See VenturePrep packages</button>}
+        {pay && <button className="btn primary" onClick={() => openSite("/credits?need=gee")}>See VenturePrep packages</button>}
         {onRetry && !pay && <button className="btn ghost" onClick={onRetry}>Try again</button>}
       </div>
     </Notice>

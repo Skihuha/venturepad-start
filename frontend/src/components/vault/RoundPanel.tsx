@@ -35,7 +35,7 @@ export function RoundPanel({ room, onSave }: { room: Room; onSave: (p: Partial<P
       <div className="space-y-3">
         <div>
           <p className="font-semibold text-sm flex items-center gap-1.5"><Banknote className="h-4 w-4 text-primary" /> The round</p>
-          <p className="text-xs text-muted-foreground">Shown at the top of the room. It's the first thing every investor looks for. The numbers check in AI checks compares it with your deck.</p>
+          <p className="text-xs text-muted-foreground">Shown at the top of the room. It's the first thing every investor looks for. The numbers check in Checks compares it with your deck.</p>
         </div>
         <div className="grid sm:grid-cols-2 gap-2">
           {FIELDS.map((f) => (

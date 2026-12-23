@@ -68,7 +68,7 @@ export default function DealRoomPage() {
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-xs font-bold tracking-widest uppercase mb-1">A3 · Deal Room</Badge>
+          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-xs font-bold tracking-widest uppercase mb-1">Before you sign</Badge>
           <h1 className="font-sans text-2xl md:text-3xl font-black tracking-tight">Deal Room</h1>
           <p className="text-sm text-muted-foreground">Know what you're signing — and what you'd take home — before you sign it.</p>
         </div>

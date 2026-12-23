@@ -1,8 +1,8 @@
-// ── Gee: who made this form? ────────────────────────────────────────────────
+// ── MyGee: who made this form? ────────────────────────────────────────────────
 // Anyone can make an Airtable, Typeform or Google Form and call it a grant. Before the
-// founder inserts private numbers, Gee says where the text goes and whether VenturePrep
+// founder inserts private numbers, MyGee says where the text goes and whether VenturePrep
 // knows the funder: a funding call in our database (its page or apply link), an investor
-// whose website this is, or a page the founder analysed with Gee before.
+// whose website this is, or a page the founder analysed with MyGee before.
 // The decision is plain rules over database rows; no model is involved.
 
 export const FORM_HOSTS = [
@@ -68,12 +68,12 @@ export function checkFunder(pageUrl: string, topUrl: string | null, rows: Funder
   }
   const seen = rows.find((r) => r.kind === "analysed" && match(r));
   if (seen) {
-    return { status: "seen", name: seen.name, destination, note: `You looked at this opportunity with Gee before (${seen.name}). VenturePrep hasn't checked this funder.` };
+    return { status: "seen", name: seen.name, destination, note: `You looked at this opportunity with MyGee before (${seen.name}). VenturePrep hasn't checked this funder.` };
   }
   return {
     status: "unknown", name: null, destination,
     note: isFormHost(host) && !embedded
-      ? `Anyone can make a form on ${host}. Gee doesn't know who made this one: check it's the real funder before you share figures.`
-      : `Gee doesn't know this funder yet. Check the site is genuine before you share private figures.`,
+      ? `Anyone can make a form on ${host}. MyGee doesn't know who made this one: check it's the real funder before you share figures.`
+      : `MyGee doesn't know this funder yet. Check the site is genuine before you share private figures.`,
   };
 }

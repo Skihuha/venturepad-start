@@ -1,4 +1,4 @@
--- Gee: what founders think of the answers. Written by the gee function only; a founder
+-- MyGee: what founders think of the answers. Written by the gee function only; a founder
 -- reads their own rows and nobody else's; reasons are a fixed list; the admin summary
 -- is for admins.
 \set ON_ERROR_STOP 1
@@ -49,4 +49,4 @@ SELECT pg_temp.check((SELECT NOT (j::text LIKE '%admin test%') FROM s), 'admins 
 SELECT pg_temp.check((SELECT j::text LIKE '%Always mention our pilot%' FROM s), 'notes listed');
 RESET ROLE;
 ROLLBACK;
-\echo 'Gee feedback tests passed'
+\echo 'MyGee feedback tests passed'

@@ -542,7 +542,7 @@ export default function AuthPage() {
             <ForgotPassword startEmail={loginEmail} onBack={(email) => { setLoginEmail(email); setResetting(false); }} />
           ) : !isSignUp ? (
             <>
-              {/* Gee greets returning founders. */}
+              {/* MyGee greets returning founders. */}
               <div className="mb-6">
                 <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.loginHeading}</h1>
                 <GSpeechBubble message={G_AUTH.loginSpeech} className="mt-4" testId="g-auth-login" />
@@ -601,7 +601,7 @@ export default function AuthPage() {
             {/* ── STEP 0: ROLE ── */}
             {step === 0 && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
-                {/* Gee says why the account helps, before the first question. */}
+                {/* MyGee says why the account helps, before the first question. */}
                 <div className="mb-6">
                   <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.signupHeading}</h1>
                   <GSpeechBubble message={G_AUTH.signupSpeech} className="mt-4" testId="g-auth-signup" />
@@ -635,7 +635,7 @@ export default function AuthPage() {
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-6">
                   <h1 className="text-2xl font-extrabold">What kind of organisation?</h1>
-                  <p className="text-sm text-muted-foreground mt-1">Shapes funding types, AI prompts, and investor profiles surfaced for you.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Shapes the funding calls, questions and investors MyGee brings you.</p>
                 </div>
                 <SelectCard selected={data.founder_type === "for_profit"} onClick={() => set("founder_type", "for_profit")}
                   icon={TrendingUp} label="For-Profit Startup" desc="Raising from VCs, angels, accelerators, or debt." />
@@ -658,7 +658,7 @@ export default function AuthPage() {
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
                   <h1 className="text-2xl font-extrabold">Tell us about yourself</h1>
-                  <p className="text-sm text-muted-foreground mt-1">Powers personalised AI coaching across every module.</p>
+                  <p className="text-sm text-muted-foreground mt-1">So MyGee's advice fits your business in every tool.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">

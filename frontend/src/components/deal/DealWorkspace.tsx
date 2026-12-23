@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Briefcase, Copy, FileText, Loader2, Mail, Printer, Scale, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { BuySheet } from "@/components/billing/BuySheet";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -55,9 +56,11 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
   }, [deal]);
 
   const patch = useCallback((p: Partial<DealFile>) => setDeal((d) => ({ ...d, ...p })), []);
+  const [buyOpen, setBuyOpen] = useState(false);
   const fail = useCallback((e: DealError) => {
+    if (e.code === "insufficient_credits") { setBuyOpen(true); return; }
     toast({
-      title: e.code === "insufficient_credits" ? "Nothing left in your package" : "That didn't work",
+      title: "That didn't work",
       description: e.message, variant: "destructive",
     });
   }, [toast]);
@@ -113,6 +116,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
 
   return (
     <div className="space-y-5" data-testid="deal-workspace">
+      <BuySheet open={buyOpen} need="termsheet" onClose={() => setBuyOpen(false)} />
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="h-4 w-4 mr-1" />My deals</Button>
@@ -176,7 +180,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
         onCap={(c) => patch({ cap_table: c })} onAssumptions={(a) => patch({ assumptions: a })} />
 
       {deal.path !== "plan" && (hasTerms || aiClauses.length > 0) && (
-        <Section icon={Scale} title="Clause by clause" sub="Ratings come from the numbers and market norms, not the AI. Tap a clause for what it means and what's normal.">
+        <Section icon={Scale} title="Clause by clause" sub="Ratings come from the numbers and market norms, not opinion. Tap a clause for what it means and what's normal.">
           <ClauseReview checks={checks} aiClauses={aiClauses} missing={latest?.missing ?? []} />
         </Section>
       )}

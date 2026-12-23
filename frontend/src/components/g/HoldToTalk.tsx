@@ -1,5 +1,5 @@
 // ── Hold to talk (phones): press, speak, let go ─────────────────────────────
-// Used in Gee chat and Ask Gee's "Need a hand?". The words are written down by
+// Used in MyGee chat and Ask MyGee's "Need a hand?". The words are written down by
 // gee-onboard (purpose "chat", lib/gee-onboard.ts; audio not kept) and handed
 // to onText so the person can read them before sending. Phones only (touch, a
 // microphone and a recorder); computers type.

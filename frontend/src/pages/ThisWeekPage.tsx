@@ -95,7 +95,7 @@ export default function ThisWeekPage() {
       <Card className="p-6 bg-primary/5 border-primary/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">Applying? Get investor-ready first.</h2>
-          <p className="text-sm text-muted-foreground">Have your pitch deck reviewed slide by slide, practise with an AI investor, and find the investors who fit you.</p>
+          <p className="text-sm text-muted-foreground">Have your pitch deck reviewed slide by slide, practise with a tough practice investor, and find the investors who fit you.</p>
         </div>
         <Button asChild className="gap-1 shrink-0"><Link to="/auth">Start free <ArrowRight className="h-4 w-4" /></Link></Button>
       </Card>

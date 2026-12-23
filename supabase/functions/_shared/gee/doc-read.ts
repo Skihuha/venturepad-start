@@ -1,6 +1,6 @@
-// ── Gee: reading the founder's own Vault documents ──────────────────────────
+// ── MyGee: reading the founder's own Vault documents ──────────────────────────
 // Many founders only upload a pitch deck (maybe a financial model) and never fill
-// in the Vault forms. Gee reads those files in full, once per file version, and
+// in the Vault forms. MyGee reads those files in full, once per file version, and
 // turns what they state into facts in the fact ledger (gee_facts, source
 // "document", verification "ai_extracted"), each with the file, page and the
 // words it came from.
@@ -135,8 +135,8 @@ export function factFrom(f: Fact): string {
 export interface DocRead { file_id: string; title: string; kind: string; pages: number; facts: number; status: string }
 
 /**
- * What Gee can and can't say from what the founder has given it. Plain lines, honest,
- * no scolding: Gee works with what there is and names what's missing.
+ * What MyGee can and can't say from what the founder has given it. Plain lines, honest,
+ * no scolding: MyGee works with what there is and names what's missing.
  */
 export function documentGaps(facts: Fact[], docs: VaultDoc[], scanned: string[] = []): string[] {
   const kinds = new Set(docs.flatMap((d) => classify(d).types));
@@ -146,15 +146,15 @@ export function documentGaps(facts: Fact[], docs: VaultDoc[], scanned: string[] 
   if (!money) {
     out.push(has("unit_economics") || has("projections") || has("revenue_monthly") || has("revenue_annual")
       ? "There's no financial model in your Vault, so money questions use only the figures your deck states."
-      : "There's no financial model in your Vault and your files don't state revenue, unit economics or projections, so Gee will leave those blank for you to fill.");
+      : "There's no financial model in your Vault and your files don't state revenue, unit economics or projections, so MyGee will leave those blank for you to fill.");
   } else if (!has("unit_economics")) {
-    out.push("Your files don't state unit economics (what one customer costs and earns), so Gee won't write any.");
+    out.push("Your files don't state unit economics (what one customer costs and earns), so MyGee won't write any.");
   }
-  if (!kinds.has("pitch_deck") && !kinds.has("business_plan")) out.push("There's no pitch deck or business plan in your Vault, so Gee only has the details you typed in. Add your deck under Your files: click Gee in your Chrome toolbar.");
+  if (!kinds.has("pitch_deck") && !kinds.has("business_plan")) out.push("There's no pitch deck or business plan in your Vault, so MyGee only has the details you typed in. Add your deck under Your files: click MyGee in your Chrome toolbar.");
   if (!has("team")) out.push("Nothing in your Vault describes your team.");
   if (!has("traction") && !has("customers_count")) out.push("Nothing in your Vault states traction (customers, users or pilots).");
   if (scanned.length) {
-    out.unshift(`${scanned.length === 1 ? `"${scanned[0]}" is a scan` : `${scanned.length} of your files are scans (e.g. "${scanned[0]}")`} with no text, so Gee can't read ${scanned.length === 1 ? "it" : "them"}. Add a version with text (exported, not scanned), or put the key points in your deck.`);
+    out.unshift(`${scanned.length === 1 ? `"${scanned[0]}" is a scan` : `${scanned.length} of your files are scans (e.g. "${scanned[0]}")`} with no text, so MyGee can't read ${scanned.length === 1 ? "it" : "them"}. Add a version with text (exported, not scanned), or put the key points in your deck.`);
   }
   return out.slice(0, 5);
 }

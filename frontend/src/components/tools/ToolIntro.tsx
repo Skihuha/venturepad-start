@@ -1,8 +1,8 @@
 // ── Tool intro strip + "What's next" ─────────────────────────────────────────
 // Rendered by AppLayout around every founder tool page (lib/tools.ts), so all
 // tools open the same way: what it does, what it uses from your package and a
-// labelled sample. The first-visit tips moved into Ask Gee (GGuidePanel), and
-// "Ask Gee about this" (GeePointer) explains any part of the tool on request.
+// labelled sample. The first-visit tips moved into Ask MyGee (GGuidePanel), and
+// "Ask MyGee about this" (GeePointer) explains any part of the tool on request.
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/lib/funnel";
 import { Link } from "react-router-dom";
@@ -16,7 +16,7 @@ export function ToolIntro({ tool }: { tool: ToolInfo }) {
   useEffect(() => { trackEvent("tool_open", { tool: tool.slug }); }, [tool.slug]);
   return (
     <div className="mb-4 space-y-2" data-testid="tool-intro">
-      {/* Gee: one opening line on first visits, and the Ask Gee button. */}
+      {/* MyGee: one opening line on first visits, and the Ask MyGee button. */}
       <GContextualHelp slug={tool.slug} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1 basis-full sm:basis-auto">{tool.oneLine}</span>

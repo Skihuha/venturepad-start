@@ -61,7 +61,7 @@ serve(async (req) => {
         return json({
           resend_key: !!Deno.env.get("RESEND_API_KEY"),
           email_from: from, using_sandbox: !from, sandbox_from: SANDBOX_FROM,
-          from_name: Deno.env.get("EMAIL_FROM_NAME") || "Gee from VenturePrep",
+          from_name: Deno.env.get("EMAIL_FROM_NAME") || "MyGee from VenturePrep",
           reply_to: Deno.env.get("EMAIL_REPLY_TO") || null,
           site_url: siteUrl(), domains, domains_error: domainsError, from_domain_verified: fromVerified,
         });

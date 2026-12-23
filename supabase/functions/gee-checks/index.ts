@@ -1,12 +1,12 @@
-// ── gee-checks: Gee's background checks for founders ───────────────────────
+// ── gee-checks: MyGee's background checks for founders ───────────────────────
 // pg_cron, Bearer CRON_SECRET. Body { job }:
 //   daily  (07:09 Nairobi) new funding calls that fit the founder's Founder DNA
 //                          (founders with a DNA report) · deck older than the numbers
 //                          in their Founder Vault
 //   weekly (Mon 07:29 Nairobi) Investor Match again with the founder's last search:
 //                          strong fits they haven't been given and weren't there last week
-// Every finding goes to gee_checks ("Gee checked for you" on Home), once per dedupe key.
-// Gee reports and links to the tool; it never charges, searches in the founder's name
+// Every finding goes to gee_checks ("MyGee checked for you" on Home), once per dedupe key.
+// MyGee reports and links to the tool; it never charges, searches in the founder's name
 // or contacts anyone. Emails go through sendLogged under the "reminders" switch; new
 // calls are already emailed by email-sweep, so they only appear on Home.
 import { serve } from "../_shared/trace.ts";

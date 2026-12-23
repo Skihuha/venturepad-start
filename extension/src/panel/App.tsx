@@ -1,5 +1,5 @@
-// ── Gee side panel shell ────────────────────────────────────────────────────
-// The full Gee: read a funding page, every question on a form, applications, files
+// ── MyGee side panel shell ────────────────────────────────────────────────────
+// The full MyGee: read a funding page, every question on a form, applications, files
 // and account. Optional: the popup and the in-box helper are the everyday way in, and
 // the panel opens only when the founder asks for it (and closes with ✕).
 import { useEffect, useState } from "react";
@@ -25,19 +25,19 @@ export function App() {
       <header className="top">
         <img src="gee-avatar.svg" alt="" />
         <div style={{ flex: 1 }}>
-          <div className="name">Gee</div>
+          <div className="name">MyGee</div>
           <div className="sub">by VenturePrep</div>
         </div>
-        <button className="close" aria-label="Close Gee's panel" title="Close (Gee stays in the answer boxes)" onClick={() => window.close()}>✕</button>
+        <button className="close" aria-label="Close MyGee's panel" title="Close (MyGee stays in the answer boxes)" onClick={() => window.close()}>✕</button>
       </header>
       {boot.kind === "ready" && (
-        <nav className="tabs" role="tablist" aria-label="Gee">
+        <nav className="tabs" role="tablist" aria-label="MyGee">
           {([["page", "This page"], ["apps", "Applications"], ["account", "Account"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
           ))}
         </nav>
       )}
-      {boot.kind === "loading" && <main><Busy label="Opening Gee…" /></main>}
+      {boot.kind === "loading" && <main><Busy label="Opening MyGee…" /></main>}
       {boot.kind === "signed_out" && <SignIn reason={boot.reason} onSignedIn={load} />}
       {updateRequired && <UpdateBanner required />}
       {boot.kind === "error" && (

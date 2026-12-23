@@ -188,7 +188,7 @@ Deno.test({ name: "auth: cross-account session id, revoked session, logout kills
   assertEquals((await call(third, "POST", "/auth/logout", {})).status, 200);
   const gone = await call(third, "GET", "/auth/me");
   assertEquals(gone.status, 401);
-  // Supabase Auth itself now rejects the token (session_expired); if it didn't, Gee's own check would (session_revoked)
+  // Supabase Auth itself now rejects the token (session_expired); if it didn't, MyGee's own check would (session_revoked)
   assert(["session_expired", "session_revoked"].includes(gone.body.code), gone.body.code);
   const { error: rf } = await c3.auth.refreshSession({ refresh_token: s3.session!.refresh_token });
   assert(rf, "the refresh token is revoked by logout");
@@ -198,7 +198,7 @@ Deno.test({ name: "auth: cross-account session id, revoked session, logout kills
 // ── 16.2 Subscription ───────────────────────────────────────────────────────
 Deno.test({ name: "subscription: every account state at the backend", ...T, fn: async () => {
   const none = await founder("none", { noPass: true });
-  const noGee = await founder("nogee");               // active package without Gee
+  const noGee = await founder("nogee");               // active package without MyGee
   const expired = await founder("expired", { gee: 5 });
   await sql`update public.billing_passes set ends_at = now() - interval '1 minute' where user_id = ${expired.id}`;
   const used = await founder("used", { gee: 1 });
@@ -227,7 +227,7 @@ Deno.test({ name: "subscription: a package ending while the extension is open ta
   assertEquals((await call(f, "POST", "/opportunities/analyse", { page: p })).body.code, "subscription_expired");
 }});
 
-Deno.test({ name: "subscription: free uses let a founder without a package try Gee", ...T, fn: async () => {
+Deno.test({ name: "subscription: free uses let a founder without a package try MyGee", ...T, fn: async () => {
   const f = await founder("free", { noPass: true, freeLeft: 2 });
   const me = await call(f, "GET", "/auth/me");
   assertEquals([me.body.entitlement.state, me.body.entitlement.free.remaining], ["free", 2]);
@@ -304,7 +304,7 @@ Deno.test({ name: "opportunity: a deck added after a check is seen on the next c
   assertEquals(second.body.required_documents.find((d: { requirement: string }) => d.requirement === "pitch_deck").status, "available");
 }});
 
-Deno.test({ name: "deck only: Gee reads the deck in full, keeps only what it says, and is honest about the rest", ...T, fn: async () => {
+Deno.test({ name: "deck only: MyGee reads the deck in full, keeps only what it says, and is honest about the rest", ...T, fn: async () => {
   const f = await founder("deckonly", { gee: 5 });
   // sign-up left a different company name; the founder never filled the Vault forms
   await sql`insert into public.founder_profiles (user_id, startup_name, stage) values (${f.id}, 'paystack', 'seed')`;
@@ -394,7 +394,7 @@ Deno.test({ name: "knowledge base: every file with text is read (website spreads
   assert(desc.body.pages.some((p: string) => /ThatcherX Deck\.pdf, page/.test(p)), JSON.stringify(desc.body.pages));
   assertEquals(await geeLeft(f.id), before);
 
-  // the profile names another company: Gee writes from the files and says so
+  // the profile names another company: MyGee writes from the files and says so
   const g = await call(f, "POST", "/applications/generate-answer", { question: "Describe your vision for the company", field: { tag: "textarea", char_limit: 800 } });
   assertEquals(g.status, 200, JSON.stringify(g.body));
   assert(!/paystack|fintech/i.test(g.body.generated_answer), g.body.generated_answer);
@@ -414,7 +414,7 @@ async function upload(f: Founder, bytes: Uint8Array | string, name: string, fiel
   return { status: r.status, body: await r.json() };
 }
 
-Deno.test({ name: "upload: a founder adds their deck and model from the extension; Gee reads them at once", ...T, fn: async () => {
+Deno.test({ name: "upload: a founder adds their deck and model from the extension; MyGee reads them at once", ...T, fn: async () => {
   // adding files is a free basic: works without a package
   const none = await founder("upnone", { noPass: true });
   assertEquals((await upload(none, samplePdf(["Deck"]), "deck.pdf", { slot: "pitch_deck" })).status, 201);
@@ -435,7 +435,7 @@ Deno.test({ name: "upload: a founder adds their deck and model from the extensio
   assertEquals((await sql`select count(*)::int n from public.vault_file_pages where file_id = ${r.body.file.id}`)[0].n, 3);
   const funding = (await sql`select note from public.gee_facts where user_id = ${f.id} and key = 'funding_ask_usd' and deleted_at is null`)[0];
   assert(funding.note.includes("Kibanda deck v3.pdf, page 3"));
-  // it cost no Gee use
+  // it cost no MyGee use
   assertEquals(await geeLeft(f.id), 5);
 
   // the same file again: nothing stored twice
@@ -457,7 +457,7 @@ Deno.test({ name: "upload: a founder adds their deck and model from the extensio
   assertEquals([files.body.slots.pitch_deck.id, files.body.slots.financial_model.id, files.body.slots.cap_table], [r.body.file.id, m.body.file.id, null]);
   assertEquals(files.body.slots.pitch_deck.read.status, "read");
 
-  // a new version of the deck (as slides) replaces what Gee read from the old one
+  // a new version of the deck (as slides) replaces what MyGee read from the old one
   const v2 = await upload(f, samplePptx(["Kibanda Foods", "Traction\n140 paying kiosks in Kisumu and Siaya."]), "Kibanda deck v4.pptx", { slot: "pitch_deck", replace_id: r.body.file.id });
   assertEquals(v2.status, 201, JSON.stringify(v2.body));
   assertEquals([v2.body.file.id, v2.body.file.version, v2.body.read.status], [r.body.file.id, 2, "read"]);
@@ -744,7 +744,7 @@ Deno.test({ name: "memory: save approved answer, reuse it free, outdated after t
   assertEquals(reuse.body.kind, "reused");
   assertEquals(reuse.body.generated_answer, "We serve 1,200 paying farmers in Nakuru and Nyeri.");
   assertEquals(await geeLeft(A.id), before, "reuse costs nothing");
-  // a tighter limit makes Gee adapt it (one use)
+  // a tighter limit makes MyGee adapt it (one use)
   const adapt = await call(A, "POST", "/applications/generate-answer", { question: "What traction do you have so far?", reuse_memory_id: memA, field: { char_limit: 30 } });
   assertEquals(adapt.body.kind, "generated");
   assert(adapt.body.within_limit);
@@ -975,7 +975,7 @@ Deno.test({ name: "investor outreach: a fund's own site is recognised, an email 
   assertEquals(d.status, 200, JSON.stringify(d.body));
   assertEquals(d.body.status, "ready");
   assert(d.body.body.includes("Kilimo Ventures"), d.body.body);
-  assertEquals(await geeLeft(A.id), before - 1, "one Gee use");
+  assertEquals(await geeLeft(A.id), before - 1, "one MyGee use");
 
   // the tracker needs a founder profile
   const t0 = await call(A, "POST", "/investor/track", { investor_id: inv.id });

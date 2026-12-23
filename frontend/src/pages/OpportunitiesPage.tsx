@@ -168,7 +168,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
         </div>
         {o.application_url && o.apply_via !== "email" && o.feed_group !== "upcoming" && (
           <Link to="/gee/helper" className="inline-flex items-center gap-1.5 text-sm underline underline-offset-2 min-h-10" data-testid="opp-apply-gee">
-            <PenLine className="h-3.5 w-3.5" /> Draft the answers with Gee
+            <PenLine className="h-3.5 w-3.5" /> Draft the answers with MyGee
           </Link>
         )}
         {(official || checked) && (

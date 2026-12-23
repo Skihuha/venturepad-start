@@ -1,4 +1,4 @@
-// ── Export Gee's poses as standalone SVG files ─────────────────────────────────
+// ── Export MyGee's poses as standalone SVG files ─────────────────────────────────
 // Reads the same path data the app uses (frontend/src/components/g/g-art.ts) and
 // writes frontend/public/brand/g/*.svg for design, email and social use.
 // Run from the repository root:  node scripts/g/export-svgs.mjs
@@ -40,17 +40,17 @@ const svg = (title, body, viewBox = "-4 14 112 210") =>
 
 const files = {
   // The logo-style silhouette: one flat colour, outlines only.
-  "g-silhouette.svg": svg("Gee, the VenturePrep giraffe (silhouette)", `<g fill="#2c3135">${["tuft", "legRF", "legFF", "torso", "neck", "head", "legRN", "legFN"].map((k) => `<path d="${P[k]}"/>`).join("")}<path d="${P.tail}" fill="none" stroke="#2c3135" stroke-width="1.3" stroke-linecap="round"/></g>`),
-  "g-standing.svg": svg("Gee standing, looking towards the horizon", giraffe()),
-  "g-thinking.svg": svg("Gee thinking", giraffe({ neck: -2, head: -11 }) + `<circle cx="36" cy="27" r="1.1" fill="${GREEN}"/><circle cx="39.6" cy="23.2" r="1.5" fill="${GREEN}"/><circle cx="44" cy="18.8" r="2" fill="${GREEN}"/>`),
-  "g-reviewing.svg": svg("Gee reviewing a document", giraffe({ neck: -7, head: 16 }) + `<rect x="3" y="44" width="15" height="19" rx="1.6" fill="#fff" stroke="${BODY}" stroke-width="0.9"/><line x1="6" x2="15" y1="49" y2="49" stroke="${GREEN}" stroke-width="1.2" stroke-linecap="round"/><line x1="6" x2="14" y1="53" y2="53" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/><line x1="6" x2="12" y1="56.5" y2="56.5" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/>`),
-  "g-acknowledging.svg": svg("Gee facing you, acknowledging", giraffe({ head: 5, eyes: "both" })),
-  "g-running.svg": svg("Gee running (one frame of the loop)", ground + giraffe({ neck: -3, legs: { fn: 20, ff: -16, rn: -17, rf: 18 }, bob: -1.2 })),
-  "g-avatar.svg": svg("Gee (head)", `<circle cx="24.5" cy="33.5" r="13.5" fill="${GREEN}" fill-opacity="0.18"/>${neckArt()}${headArt("side")}`, "11 20 27 27"),
-  // Square app icon (Google sign-in branding, app stores): Gee's head on a soft green tile.
-  "g-app-icon.svg": svg("Gee, the VenturePrep giraffe", `<rect x="11" y="20" width="27" height="27" fill="#eef8e6"/>${neckArt()}${headArt("side")}`, "11 20 27 27"),
-  "g-loading.svg": svg("Gee loading (still)", ground + giraffe()),
-  "g-reduced-motion.svg": svg("Gee (still, for reduced motion)", ground + giraffe()),
+  "g-silhouette.svg": svg("MyGee, the VenturePrep giraffe (silhouette)", `<g fill="#2c3135">${["tuft", "legRF", "legFF", "torso", "neck", "head", "legRN", "legFN"].map((k) => `<path d="${P[k]}"/>`).join("")}<path d="${P.tail}" fill="none" stroke="#2c3135" stroke-width="1.3" stroke-linecap="round"/></g>`),
+  "g-standing.svg": svg("MyGee standing, looking towards the horizon", giraffe()),
+  "g-thinking.svg": svg("MyGee thinking", giraffe({ neck: -2, head: -11 }) + `<circle cx="36" cy="27" r="1.1" fill="${GREEN}"/><circle cx="39.6" cy="23.2" r="1.5" fill="${GREEN}"/><circle cx="44" cy="18.8" r="2" fill="${GREEN}"/>`),
+  "g-reviewing.svg": svg("MyGee reviewing a document", giraffe({ neck: -7, head: 16 }) + `<rect x="3" y="44" width="15" height="19" rx="1.6" fill="#fff" stroke="${BODY}" stroke-width="0.9"/><line x1="6" x2="15" y1="49" y2="49" stroke="${GREEN}" stroke-width="1.2" stroke-linecap="round"/><line x1="6" x2="14" y1="53" y2="53" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/><line x1="6" x2="12" y1="56.5" y2="56.5" stroke="${BODY}" stroke-width="0.8" stroke-linecap="round"/>`),
+  "g-acknowledging.svg": svg("MyGee facing you, acknowledging", giraffe({ head: 5, eyes: "both" })),
+  "g-running.svg": svg("MyGee running (one frame of the loop)", ground + giraffe({ neck: -3, legs: { fn: 20, ff: -16, rn: -17, rf: 18 }, bob: -1.2 })),
+  "g-avatar.svg": svg("MyGee (head)", `<circle cx="24.5" cy="33.5" r="13.5" fill="${GREEN}" fill-opacity="0.18"/>${neckArt()}${headArt("side")}`, "11 20 27 27"),
+  // Square app icon (Google sign-in branding, app stores): MyGee's head on a soft green tile.
+  "g-app-icon.svg": svg("MyGee, the VenturePrep giraffe", `<rect x="11" y="20" width="27" height="27" fill="#eef8e6"/>${neckArt()}${headArt("side")}`, "11 20 27 27"),
+  "g-loading.svg": svg("MyGee loading (still)", ground + giraffe()),
+  "g-reduced-motion.svg": svg("MyGee (still, for reduced motion)", ground + giraffe()),
 };
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(out, name), body);
 console.log(Object.keys(files).map((f) => `${f} ${fs.statSync(path.join(out, f)).size} B`).join("\n"));

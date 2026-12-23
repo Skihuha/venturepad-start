@@ -1,4 +1,4 @@
-// ── gee handlers: what founders think of Gee's answers (every query scoped to ctx.uid) ──
+// ── gee handlers: what founders think of MyGee's answers (every query scoped to ctx.uid) ──
 // After a few inserted answers the extension asks how they are. The reply is kept, and
 // its reasons and note become the founder's standing wishes, read before every answer.
 import { ApiError, audit, type Ctx, dbFail, track } from "../http.ts";

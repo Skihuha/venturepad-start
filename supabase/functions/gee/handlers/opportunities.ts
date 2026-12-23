@@ -35,7 +35,7 @@ export function extraction(p: PageSnapshot, today: string) {
     document_requirements: requirementsFromText(text),
     attachments: attachmentMode(p.fields, text),
     form: { fields: p.fields.length, questions: questions.length, file_uploads: p.fields.filter((f) => f.type === "file" || f.accepts_file).length },
-    embedded_forms: p.iframes.filter((i) => !i.readable).map((i) => ({ origin: i.origin, readable: false, advice: "This form is inside a frame from another site. Open it in its own tab and Gee can read it there." })),
+    embedded_forms: p.iframes.filter((i) => !i.readable).map((i) => ({ origin: i.origin, readable: false, advice: "This form is inside a frame from another site. Open it in its own tab and MyGee can read it there." })),
     page_instructions: injectionSignals(text),
   };
 }
@@ -72,7 +72,7 @@ export async function analyseOpportunityRun(ctx: Ctx) {
   const b = parse(S.AnalyseBody, ctx.body);
   const p = cleanSnapshot(b.page as PageSnapshot);
   const key = urlKey(p.url);
-  if (!key) throw new ApiError(400, "invalid_request", "Gee can only read web pages.");
+  if (!key) throw new ApiError(400, "invalid_request", "MyGee can only read web pages.");
   const text = pageText(p);
   const signals = opportunitySignals(p);
   const injection = injectionSignals(text);
@@ -80,12 +80,12 @@ export async function analyseOpportunityRun(ctx: Ctx) {
     return { status: "no_opportunity", message: "This page doesn't look like a funding opportunity or an application form.", signals };
   }
   const docs = await loadDocs(ctx);
-  // a deck or plan Gee hasn't read yet is read first, so the check uses what it says
+  // a deck or plan MyGee hasn't read yet is read first, so the check uses what it says
   const kb = await knowledge(ctx, docs);
   const docReads = kb.reads;
   const facts = await loadFacts(ctx);
   // the Vault's files count too: a document added since the last check changes the answer.
-  // Facts Gee itself read from those files are left out, so Gee reading another file on
+  // Facts MyGee itself read from those files are left out, so MyGee reading another file on
   // the next visit doesn't make the same check cost again.
   const fHash = await sha(`${await factsHash(facts.filter((f) => f.source !== "document"))}|${docs.map((d) => `${d.id}:${d.updated_at}:${d.render_status ?? ""}`).join(",")}`);
   const pageHash = await sha(text);
@@ -111,7 +111,7 @@ export async function analyseOpportunityRun(ctx: Ctx) {
   if (!r.is_funding_opportunity && signals.score < 4) {
     await refund(ctx, "gee_analyse", "not_an_opportunity");
     await usage(ctx, { operation: "opportunity_analyse", status: "refunded", pass_id: passId, model: read.model, prompt_version: read.prompt_version, tokens_in_est: read.tokens_in_est, tokens_out_est: read.tokens_out_est, latency_ms: read.latency_ms });
-    return { status: "no_opportunity", message: "Gee read this page and found no funding opportunity on it. You weren't charged.", signals };
+    return { status: "no_opportunity", message: "MyGee read this page and found no funding opportunity on it. You weren't charged.", signals };
   }
 
   const dl = findDeadline(text, ctx.today);

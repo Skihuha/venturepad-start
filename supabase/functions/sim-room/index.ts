@@ -110,7 +110,7 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     hardest_objection: f.hardest_objection || undefined,
     financials: fin || undefined,
   };
-  // Gaps in the profile are filled from the shared founder context (Vault facts, Gee's
+  // Gaps in the profile are filled from the shared founder context (Vault facts, MyGee's
   // ledger, Founder DNA), so the investor knows what every other agent knows.
   const shared = await loadFounderContext(admin, f.user_id).catch(() => null);
   if (shared) {
@@ -217,7 +217,7 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
   // Charge before the meeting starts; refunded if the investor can't open it.
   const { error: payErr } = await admin.rpc("sim_spend_credits", { _user: userId, _feature: "simulation", _cost: SIM_COST });
   if (payErr) {
-    if (/insufficient_credits/.test(payErr.message)) throw new HttpError(402, "No investor meetings left. Get Day Access (KES 100) for 2 meetings on the Packages page.", "insufficient_credits");
+    if (/insufficient_credits/.test(payErr.message)) throw new HttpError(402, "No pitch practices left. Get a package to go again.", "insufficient_credits");
     throw new HttpError(500, "Couldn't start the meeting — nothing was charged");
   }
   let opening;

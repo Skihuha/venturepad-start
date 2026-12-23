@@ -1,6 +1,6 @@
-// ── /gee/try: a practice application for trying Gee right after install ─────
+// ── /gee/try: a practice application for trying MyGee right after install ─────
 // Opened from the extension's welcome tab. Looks and behaves like a real funding
-// application so Gee comes on by itself; nothing typed here is saved or sent.
+// application so MyGee comes on by itself; nothing typed here is saved or sent.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2 } from "@/components/icons";
@@ -31,13 +31,13 @@ export default function GeeTryPage() {
         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Practice application</p>
         <h1 className="text-2xl font-black tracking-tight">Seed Fund Application (practice)</h1>
         <p className="text-sm text-muted-foreground">
-          Try Gee here before a real application. Click into a box: Gee shows your answer or three options to pick from.
+          Try MyGee here before a real application. Click into a box: MyGee shows your answer or three options to pick from.
           Press <kbd className="px-1.5 py-0.5 rounded border border-border text-xs">Tab</kbd> to put one in,
           type <kbd className="px-1.5 py-0.5 rounded border border-border text-xs">//</kbd> for shortcuts, or
           press <kbd className="px-1.5 py-0.5 rounded border border-border text-xs">Alt+Shift+F</kbd> to fill every box.
         </p>
         <p className="text-sm rounded-lg border border-border bg-muted/40 px-3 py-2" data-testid="gee-try-note">
-          Practice only: nothing you type here is saved or sent to anyone. Answers Gee writes here come from your own files; the first one takes one Gee use, like any application, and covers every box on the page.
+          Practice only: nothing you type here is saved or sent to anyone. Answers MyGee writes here come from your own files; the first one takes one MyGee use, like any application, and covers every box on the page.
         </p>
       </div>
 

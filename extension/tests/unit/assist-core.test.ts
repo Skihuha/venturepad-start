@@ -45,7 +45,7 @@ describe("is this an application?", () => {
 
 describe("options", () => {
   const o = [{ style: "short" }, { style: "proof" }, { style: "story" }];
-  it("keeps Gee's order with no picks", () => expect(orderOptions(o, {}).map((x) => x.style)).toEqual(["short", "proof", "story"]));
+  it("keeps MyGee's order with no picks", () => expect(orderOptions(o, {}).map((x) => x.style)).toEqual(["short", "proof", "story"]));
   it("puts the founder's favourite first", () => expect(orderOptions(o, { story: 3, proof: 1 }).map((x) => x.style)).toEqual(["story", "proof", "short"]));
   it("says how long each one is", () => {
     expect(countLine(120, 700, { words: 150, chars: null })).toBe("120 of 150 words");
@@ -64,7 +64,7 @@ describe("ghost text", () => {
 });
 
 describe("Alt+Shift+G", () => {
-  it("opens Gee's card", () => {
+  it("opens MyGee's card", () => {
     expect(isOpenShortcut({ key: "G", altKey: true, shiftKey: true })).toBe(true);
     expect(isOpenShortcut({ key: "g", altKey: false, shiftKey: true })).toBe(false);
   });

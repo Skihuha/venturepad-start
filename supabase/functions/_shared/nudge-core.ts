@@ -49,7 +49,7 @@ export function nudgeEmail(firstName: string, kind: NudgeKind, next: { label: st
     <p style="${P}">${escapeHtml(lead)}</p>
     <p style="${P}"><strong>Next: ${escapeHtml(next.label)}</strong></p>
     <p><a href="${link}" style="${BTN}">${kind === "day2" ? "Start Founder DNA" : "Open VenturePrep"}</a></p>`, subject);
-  const text = `Hi ${firstName || "there"},\n\n${lead}\n\nNext: ${next.label}\n${link}\n\n— Gee, VenturePrep`;
+  const text = `Hi ${firstName || "there"},\n\n${lead}\n\nNext: ${next.label}\n${link}\n\n— MyGee, VenturePrep`;
   return { subject, html, text };
 }
 
@@ -67,7 +67,7 @@ export function followUpEmail(firstName: string, investors: { name: string; orga
     <p><a href="${link}" style="${BTN}">Open your investor tracker</a></p>
     <p style="${P}font-size:13px;color:#555;">Open an investor there to draft the email.</p>`, subject);
   const text = `Hi ${firstName || "there"}, you set a follow-up date for:\n\n` +
-    investors.map((i) => `- ${i.organization || i.name}`).join("\n") + `\n\nYour investor tracker: ${link}\n\n— Gee, VenturePrep`;
+    investors.map((i) => `- ${i.organization || i.name}`).join("\n") + `\n\nYour investor tracker: ${link}\n\n— MyGee, VenturePrep`;
   return { subject, html, text };
 }
 
@@ -87,6 +87,6 @@ export function replyCheckEmail(firstName: string, investors: { name: string; ru
     <p><a href="${link}" style="${BTN}">Update your list</a></p>
     <p style="${P}font-size:13px;color:#555;">Answers are pooled without names, so founders can see which investors reply. Your startup is never shown.</p>`, subject);
   const text = `Hi ${firstName || "there"}, a week ago you marked these investors as contacted:\n\n` +
-    investors.map((i) => `- ${i.name}`).join("\n") + `\n\nDid they reply? Update your list: ${link}\n\n— Gee, VenturePrep`;
+    investors.map((i) => `- ${i.name}`).join("\n") + `\n\nDid they reply? Update your list: ${link}\n\n— MyGee, VenturePrep`;
   return { subject, html, text };
 }

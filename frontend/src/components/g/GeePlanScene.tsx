@@ -1,9 +1,9 @@
-// ── Gee draws your plan ─────────────────────────────────────────────────────
+// ── MyGee draws your plan ─────────────────────────────────────────────────────
 // The moment after the last onboarding answer: a road is drawn stroke by stroke
 // across a small landscape, a flag rises at each of the user's three steps, the
-// goal waits at the end, and Gee walks the road. Computers get a wide scene with
+// goal waits at the end, and MyGee walks the road. Computers get a wide scene with
 // depth (the road narrows into the distance, hills layered behind); phones get
-// an upright scene that reads top to bottom. SVG and CSS only (SMIL for Gee's
+// an upright scene that reads top to bottom. SVG and CSS only (SMIL for MyGee's
 // walk), about 2.5 seconds, and a still picture under reduced motion.
 import { useId } from "react";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -79,7 +79,7 @@ function Scene({ layout, steps, goal, still, id }: { layout: typeof WIDE; steps:
           {`${wide ? "Goal: " : ""}${clip(goal, wide ? 40 : 40)}`}
         </text>
       </g>
-      {/* Gee walks the road (SMIL); stands at the start when motion is reduced. */}
+      {/* MyGee walks the road (SMIL); stands at the start when motion is reduced. */}
       <g>
         <image href="/brand/g/g-avatar.svg" width="40" height="40" x="-20" y="-34" />
         {still

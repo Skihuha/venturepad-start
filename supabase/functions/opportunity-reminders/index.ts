@@ -1,5 +1,5 @@
 // ── opportunity-reminders: daily deadline emails for saved funding calls ───
-// Also covers applications the founder tracks in Gee (gee_applications), so there
+// Also covers applications the founder tracks in MyGee (gee_applications), so there
 // is one list of deadlines; a call both saved and tracked is reminded once.
 // Run by pg_cron (CRON_SECRET). For every saved call that closes within 7
 // days (or tomorrow), one email per founder lists the calls due, then the
@@ -50,7 +50,7 @@ serve(async (req) => {
     due.set(r.user_id, byKind);
   }
 
-  // applications tracked in Gee that are still open
+  // applications tracked in MyGee that are still open
   const { data: apps, error: appErr } = await admin.from("gee_applications")
     .select("id, user_id, name, organisation, url, deadline, reminded_7d_at, reminded_1d_at")
     .is("deleted_at", null).gte("deadline", today).lte("deadline", horizon)

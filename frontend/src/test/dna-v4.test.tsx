@@ -66,7 +66,7 @@ describe("Founder DNA v4 report", () => {
   });
   const report = { ...data, session_id: "s4", charged: 0, answers: { taps: [], texts: [] } } as DnaV4Report;
 
-  it("shows the founder first, then how investors read them, with tools and Gee", () => {
+  it("shows the founder first, then how investors read them, with tools and MyGee", () => {
     const ask = vi.fn();
     window.addEventListener("vp:gee-ask", ask);
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DnaV4ReportView report={report} onRetake={() => {}} /></MemoryRouter></QueryClientProvider>);
@@ -78,7 +78,7 @@ describe("Founder DNA v4 report", () => {
     const card = screen.getByTestId(`dna-room-${first.trait}`);
     expect(card.textContent).toContain(first.reads);
     expect(card.textContent).toContain(first.counter);
-    fireEvent.click(screen.getAllByRole("button", { name: /Ask Gee about this/ })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Ask MyGee about this/ })[0]);
     expect(ask).toHaveBeenCalled();
     expect(screen.getByTestId("dna-moves").textContent).toContain(report.moves[0].text);
     expect(screen.getByTestId("dna-check-proof")).toBeTruthy();

@@ -1,9 +1,9 @@
-// ── Gee walks you round: which stops, in which order ─────────────────────────
+// ── MyGee walks you round: which stops, in which order ─────────────────────────
 // Pure. components/g/GeePointer.tsx shows the stops; stops whose element isn't
 // on screen (a feature switched off, a phone without that menu) are skipped.
 //   • "Show me around" (tourStops): 3 stops at most (1/3, Back, Next, Skip):
 //     Home, the menu that matters most for the person (for a founder with a
-//     goal, the menu holding their plan's first tool), and Gee chat.
+//     goal, the menu holding their plan's first tool), and MyGee chat.
 //   • First visit to a tool (firstVisitStop): the control that starts the
 //     tool, with the tool's opening line.
 import { G_TOOL_INTRO, G_WALK } from "@/content/g-copy";
@@ -13,7 +13,7 @@ import type { ToolSlug } from "@/lib/tools";
 export interface WalkStop {
   /** Element names to look for (data-gee / data-testid / data-tour), first found wins. */
   keys: string[];
-  /** Gee's line at this stop. */
+  /** MyGee's line at this stop. */
   text: string;
   /** Card title; defaults to the part's title in content/gee-anchors.ts. */
   title?: string;

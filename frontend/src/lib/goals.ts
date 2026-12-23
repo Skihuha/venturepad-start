@@ -78,7 +78,7 @@ export const HEARD_FROM: { key: string; label: string }[] = [
   { key: "youtube", label: "YouTube" },
   { key: "facebook", label: "Facebook" },
   { key: "google", label: "Google" },
-  { key: "ai_chat", label: "ChatGPT, Claude or another AI" },
+  { key: "ai_chat", label: "ChatGPT, Claude or another assistant" },
   { key: "friend", label: "A friend" },
   { key: "event", label: "An event or accelerator" },
   { key: "other", label: "Somewhere else" },

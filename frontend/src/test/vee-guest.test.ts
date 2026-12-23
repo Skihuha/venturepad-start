@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 import { veeGuestAnswer, VEE_GUEST_CHIPS } from "@/lib/vee";
 
-describe("Gee guest mode (no LLM, no storage)", () => {
+describe("MyGee guest mode (no LLM, no storage)", () => {
   it("answers every suggested chip from the FAQ", () => {
     for (const chip of VEE_GUEST_CHIPS) {
       const r = veeGuestAnswer(chip);

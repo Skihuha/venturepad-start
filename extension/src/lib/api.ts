@@ -44,7 +44,7 @@ export function trackEvent(name: ClientEvent, props: Record<string, string | num
 
 async function request<R>(method: string, path: string, body?: unknown, o: Opts = {}, attempt = 0): Promise<R> {
   const session = await currentSession();
-  if (!session) throw new ApiError(401, "auth_required", "Sign in to use Gee.");
+  if (!session) throw new ApiError(401, "auth_required", "Sign in to use MyGee.");
   const sid = await geeSessionId();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(new DOMException("timeout", "TimeoutError")), o.timeoutMs ?? 15_000);
@@ -66,7 +66,7 @@ async function request<R>(method: string, path: string, body?: unknown, o: Opts 
     if (method === "GET" && attempt === 0) return request(method, path, body, o, 1);
     const timedOut = (e as Error)?.name === "TimeoutError" || ctrl.signal.reason?.name === "TimeoutError";
     if (!o.noReport && timedOut) reportError("api", "timeout", "", { route: `${method} ${path.split("?")[0]}` });
-    throw new ApiError(0, timedOut ? "timeout" : "offline", timedOut ? "Gee is taking too long. Try again." : "Gee can't reach VenturePrep. Check your connection.");
+    throw new ApiError(0, timedOut ? "timeout" : "offline", timedOut ? "MyGee is taking too long. Try again." : "MyGee can't reach VenturePrep. Check your connection.");
   }
   clearTimeout(timer);
   const data = await res.json().catch(() => ({}));
@@ -74,13 +74,13 @@ async function request<R>(method: string, path: string, body?: unknown, o: Opts 
     if (res.status === 503 && method === "GET" && attempt === 0) return request(method, path, body, o, 1);
     // an extension newer than the server (the update isn't live yet): say so plainly
     const message = data.code === "no_route" || (res.status === 404 && data.error === "Unknown endpoint.")
-      ? "This part of Gee isn't live on VenturePrep's server yet. It will work once the update is out." : data.error ?? "Something went wrong.";
+      ? "This part of MyGee isn't live on VenturePrep's server yet. It will work once the update is out." : data.error ?? "Something went wrong.";
     const err = new ApiError(res.status, data.code ?? "error", message, data);
     if (!o.noReport && res.status >= 500) reportError("api", err.code, "", { request_id: data.request_id, route: `${method} ${path.split("?")[0]}` });
     if (err.code === "update_required") onUpdateRequired?.();
     if (SESSION_CODES.has(err.code) || err.code === "account_suspended") {
       await setGeeSessionId(null);
-      onSignedOut?.(err.code === "account_suspended" ? err.message : err.code === "session_revoked" ? "You were signed out of Gee." : "Your sign-in expired. Sign in again.");
+      onSignedOut?.(err.code === "account_suspended" ? err.message : err.code === "session_revoked" ? "You were signed out of MyGee." : "Your sign-in expired. Sign in again.");
     }
     throw err;
   }

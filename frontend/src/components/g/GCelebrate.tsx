@@ -9,7 +9,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import "@/styles/g.css";
 
 const SEEN = "vp-celebrated:";
-// Brand green, Gee's coat and patches, navy and a soft sky blue.
+// Brand green, MyGee's coat and patches, navy and a soft sky blue.
 const COLOURS = ["hsl(var(--accent))", "#f0cd8c", "#af5f27", "#97491c", "#0F1419", "#7cb4e0", "#e4a674"];
 
 function seen(id: string) { try { return localStorage.getItem(SEEN + id) === "1"; } catch { return false; } }

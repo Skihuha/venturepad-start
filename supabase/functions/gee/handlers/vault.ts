@@ -33,8 +33,8 @@ export const SLOTS: Record<string, { label: string; section: string }> = {
 };
 export const UNREADABLE: Record<string, string> = {
   password: "This PDF is password-protected. Save a copy without a password and add that.",
-  damaged: "Gee couldn't open this file. It may be damaged; try saving it again as PDF.",
-  too_big: "This file unpacks to more than Gee can read. Save it as PDF and add that.",
+  damaged: "MyGee couldn't open this file. It may be damaged; try saving it again as PDF.",
+  too_big: "This file unpacks to more than MyGee can read. Save it as PDF and add that.",
   unsupported: "Add a PDF, PowerPoint (.pptx), Word (.docx), Excel (.xlsx), CSV or text file.",
 };
 
@@ -82,7 +82,7 @@ export async function uploadVaultFile(ctx: Ctx) {
     if (old?.data) {
       const o = old.data;
       const { error: ve } = await ctx.admin.from("vault_file_versions").upsert({ file_id: o.id, version: o.version, storage_path: o.storage_path, filename: o.filename,
-        file_type: o.file_type, file_size: o.file_size, page_count: o.page_count, change_summary: "New version added from Gee" });
+        file_type: o.file_type, file_size: o.file_size, page_count: o.page_count, change_summary: "New version added from MyGee" });
       dbFail(ctx, "upload.version", ve);
       version = Number(o.version) + 1;
       const { error: ue } = await ctx.admin.from("vault_files").update({ ...meta, version, updated_at: new Date().toISOString() }).eq("id", o.id).eq("user_id", ctx.uid);
@@ -114,10 +114,10 @@ export async function uploadVaultFile(ctx: Ctx) {
   return new Reply(already ? 200 : 201, {
     file: { id: fileId, title: doc.display_name || doc.filename, slot, kind: doc.kind ?? null, pages: Number(doc.page_count ?? 0), version: Number(doc.version ?? 1), already_in_vault: already },
     read: mine, note: note ?? null,
-    message: !mine ? "Gee stored this file but will read it later (today's reading limit is reached)."
-      : mine.status === "empty" ? "Gee found almost no text in this file. If it's scanned, export it again as a PDF with text."
-      : mine.status === "failed" ? "Gee couldn't read this file just now. It will try again later."
-      : `Gee read ${mine.pages} page${mine.pages === 1 ? "" : "s"} and found ${mine.facts} fact${mine.facts === 1 ? "" : "s"}.`,
+    message: !mine ? "MyGee stored this file but will read it later (today's reading limit is reached)."
+      : mine.status === "empty" ? "MyGee found almost no text in this file. If it's scanned, export it again as a PDF with text."
+      : mine.status === "failed" ? "MyGee couldn't read this file just now. It will try again later."
+      : `MyGee read ${mine.pages} page${mine.pages === 1 ? "" : "s"} and found ${mine.facts} fact${mine.facts === 1 ? "" : "s"}.`,
     facts_from_documents: cover.from_documents, basis: cover.basis, gaps: cover.gaps,
   });
 }
@@ -173,7 +173,7 @@ export async function insertLog(ctx: Ctx) {
   if (app) await ctx.admin.from("gee_applications").update({ last_activity_at: new Date().toISOString(), ...(["discovered", "analysing", "eligible", "considering"].includes(app.status) ? { status: "in_progress" } : {}) }).eq("id", app.id).eq("user_id", ctx.uid);
   await audit(ctx, "answer_inserted", "gee_answer", b.answer_id ?? null, { matched: b.matched, chars: b.answer_text.length, field: b.field_id ?? null });
   await track(ctx, "gee_inserted", { matched: b.matched });
-  // after the 5th, 25th and 75th inserted answer, the extension asks how Gee's answers are
+  // after the 5th, 25th and 75th inserted answer, the extension asks how MyGee's answers are
   let round = 0;
   if (b.answer_id) {
     const [{ count: inserted }, { count: replies }] = await Promise.all([
@@ -182,7 +182,7 @@ export async function insertLog(ctx: Ctx) {
     ]);
     round = feedbackRound(inserted ?? 0, replies ?? 0);
   }
-  return { ok: true, submitted: false, ask_feedback: round > 0, feedback_round: round, note: "Gee never submits forms. Submit it yourself when you're ready, then mark it submitted in My applications." };
+  return { ok: true, submitted: false, ask_feedback: round > 0, feedback_round: round, note: "MyGee never submits forms. Submit it yourself when you're ready, then mark it submitted in My applications." };
 }
 
 export async function applicationHistory(ctx: Ctx) {

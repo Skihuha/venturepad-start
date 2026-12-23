@@ -1,4 +1,4 @@
-// Tour capture: walks every Gee screen in real Chromium against the local stack and
+// Tour capture: walks every MyGee screen in real Chromium against the local stack and
 // saves screenshots of the panel (and of the page beside it) for a visual walkthrough.
 // Not a test: a step that fails is logged and the rest go on. Start the stack first
 // (supabase/tests/gee-stack/up.sh), then:
@@ -221,7 +221,7 @@ await step("dynamic form", async () => {
   await panel.getByRole("button", { name: "Help with the questions" }).click({ timeout: 15_000 });
   await panel.getByRole("heading", { name: "Questions (1)" }).waitFor();
   await page.click("#next");
-  await panel.getByText("The form moved on, so Gee read the new questions.").waitFor({ timeout: 15_000 });
+  await panel.getByText("The form moved on, so MyGee read the new questions.").waitFor({ timeout: 15_000 });
   await shot("form-changed", panel);
 });
 
@@ -265,7 +265,7 @@ await step("applications", async () => {
 await step("account", async () => {
   const { panel } = await open(env, F("opportunity.html"));
   await panel.getByRole("tab", { name: "Account" }).click();
-  await panel.getByRole("button", { name: "Sign out of Gee" }).waitFor();
+  await panel.getByRole("button", { name: "Sign out of MyGee" }).waitFor();
   await panel.waitForTimeout(800);
   await shot("account", panel);
 });
@@ -284,7 +284,7 @@ await step("no package", async () => {
   const env2 = await launch();
   const { panel } = await open(env2, F("opportunity.html"));
   await signIn(panel, NOPASS.email, false);
-  await panel.getByText("doesn't include Gee", { exact: false }).first().waitFor();
+  await panel.getByText("doesn't include MyGee", { exact: false }).first().waitFor();
   await shot("no-package", panel);
 });
 

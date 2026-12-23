@@ -4,7 +4,7 @@
 //     chrome.storage.local: extension-only storage that web pages can't read, kept
 //     across browser restarts so the founder stays signed in. Refresh tokens rotate
 //     on every use and are revoked on logout. Content scripts don't read it.
-//   • the Gee session id lives next to it; the server can revoke it at any time.
+//   • the MyGee session id lives next to it; the server can revoke it at any time.
 // localStorage is never used.
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { PUBLISHABLE_KEY, SUPABASE_URL } from "./config";
@@ -41,7 +41,7 @@ export async function sendCode(email: string) {
   if (error) {
     if (/signups? not allowed|not found|user/i.test(error.message)) throw new Error("There's no VenturePrep account with that email. Create one on VenturePrep first.");
     if (/rate|too many|seconds/i.test(error.message)) throw new Error("Please wait a minute before asking for another code.");
-    throw new Error("Gee couldn't send the code. Check your connection and try again.");
+    throw new Error("MyGee couldn't send the code. Check your connection and try again.");
   }
 }
 
@@ -57,7 +57,7 @@ export async function verifyCode(email: string, code: string): Promise<Session> 
  * (PKCE: tokens never travel in a URL), and the code becomes a session here.
  * Google sign-in creates an account for an address VenturePrep hasn't seen. Such an account
  * isn't set up yet (sign-up asks for the founder's details, like the website's
- * /complete-profile step), so Gee sends it to the website to finish and doesn't keep it.
+ * /complete-profile step), so MyGee sends it to the website to finish and doesn't keep it.
  */
 export async function signInWithGoogle(): Promise<Session> {
   const redirectTo = chrome.identity.getRedirectURL();
@@ -65,14 +65,14 @@ export async function signInWithGoogle(): Promise<Session> {
     provider: "google",
     options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
   });
-  if (error || !data.url) throw new Error("Gee couldn't start Google sign-in. Check your connection and try again.");
+  if (error || !data.url) throw new Error("MyGee couldn't start Google sign-in. Check your connection and try again.");
   let back: string | undefined;
   try { back = await chrome.identity.launchWebAuthFlow({ url: data.url, interactive: true }); }
   catch (e) {
     const why = String((e as Error)?.message ?? e);
     if (/did not approve|closed|cancel/i.test(why)) throw new Error("The Google window was closed before sign-in finished. Press Continue with Google to try again.");
-    // Chrome allows one sign-in window per extension; a stuck one blocks the next until Gee restarts
-    throw new Error(`Chrome couldn't open Google sign-in (${why.slice(0, 120)}). Close any open Google sign-in window, reload Gee in chrome://extensions, and try again, or use a code by email.`);
+    // Chrome allows one sign-in window per extension; a stuck one blocks the next until MyGee restarts
+    throw new Error(`Chrome couldn't open Google sign-in (${why.slice(0, 120)}). Close any open Google sign-in window, reload MyGee in chrome://extensions, and try again, or use a code by email.`);
   }
   const u = new URL(back ?? "");
   const params = new URLSearchParams(u.hash.slice(1));
@@ -97,7 +97,7 @@ async function unfinishedSignup(session: Session): Promise<boolean> {
   return !data || !(data.startup_name && data.sector && data.stage);
 }
 export class NewAccountError extends Error {
-  constructor() { super("This Google account isn't set up on VenturePrep yet. Finish creating your account on VenturePrep (it takes a minute), then sign in to Gee."); }
+  constructor() { super("This Google account isn't set up on VenturePrep yet. Finish creating your account on VenturePrep (it takes a minute), then sign in to MyGee."); }
 }
 
 /** Ends the local sign-in (the server side is ended by POST /auth/logout first). */

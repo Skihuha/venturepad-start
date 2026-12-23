@@ -105,7 +105,7 @@ export async function find(admin: SupabaseClient, uid: string, b: any) {
     paid.push(s);
   }
   if (best.length && !paid.length) {
-    throw new HttpError(402, `You have no investor profiles left. Get Day Access (KES 100) for 5 investors, or Raise Week for 30.`, "insufficient_credits");
+    throw new HttpError(402, `You have no investor profiles left. Get a package to look at more.`, "insufficient_credits");
   }
 
   const all = [...paid, ...extras];

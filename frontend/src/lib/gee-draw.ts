@@ -1,6 +1,6 @@
-// ── Gee draws the answer: which drawing a chat question asks for ────────────
-// Pure (tested in test/gee-draw.test.ts). When the answer to a question in Gee
-// chat is a shape, Gee draws it next to the reply (components/g/GeeDrawing.tsx)
+// ── MyGee draws the answer: which drawing a chat question asks for ────────────
+// Pure (tested in test/gee-draw.test.ts). When the answer to a question in MyGee
+// chat is a shape, MyGee draws it next to the reply (components/g/GeeDrawing.tsx)
 // from real data only: the founder's own tracker rows and deadlines, the round
 // they name in the question, or VenturePrep's published rounds for a fund. If
 // the data isn't there, the drawing says so instead of inventing numbers.

@@ -1,9 +1,9 @@
-// ── Gee at the top of a tool: the opening line + the Ask Gee button ──────────────
-// On the founder's first visit to a tool, Gee walks to the control that starts
+// ── MyGee at the top of a tool: the opening line + the Ask MyGee button ──────────────
+// On the founder's first visit to a tool, MyGee walks to the control that starts
 // it and says the tool's opening line there (lib/gee-walk.ts firstVisitStop,
 // shown by GeePointer). When that control isn't on screen, the line shows here
-// at the top instead, dismissed for good with the ×. Either way Gee says it
-// once (the rule: once at the start of a task). Ask Gee stays available.
+// at the top instead, dismissed for good with the ×. Either way MyGee says it
+// once (the rule: once at the start of a task). Ask MyGee stays available.
 import { useEffect, useState } from "react";
 import type { ToolSlug } from "@/lib/tools";
 import { G_TOOL_INTRO, G_GUIDE } from "@/content/g-copy";
@@ -18,7 +18,7 @@ const markSeen = (slug: string) => { try { localStorage.setItem(KEY + slug, "1")
 
 export function GContextualHelp({ slug }: { slug: ToolSlug }) {
   const line = G_TOOL_INTRO[slug];
-  // "walk": Gee is trying to walk to the tool's start; "inline": show the line here; "off": said already.
+  // "walk": MyGee is trying to walk to the tool's start; "inline": show the line here; "off": said already.
   const [mode, setMode] = useState<"walk" | "inline" | "off">(() => (!line || seen(slug) ? "off" : firstVisitStop(slug) ? "walk" : "inline"));
   const guide = G_GUIDE[slug];
 

@@ -1,5 +1,5 @@
-// ── Gee's toolbar popup: the everyday way in ────────────────────────────────
-// Light on purpose: fill this application, Gee on this site, the founder's switches, the three key
+// ── MyGee's toolbar popup: the everyday way in ────────────────────────────────
+// Light on purpose: fill this application, MyGee on this site, the founder's switches, the three key
 // files, and a way into the full side panel for anyone who wants it. Answers happen
 // in the answer box itself (content/inline.ts), not here.
 import { createRoot } from "react-dom/client";
@@ -20,7 +20,7 @@ import { trackEvent } from "../lib/api";
 reportCrashes("popup");
 
 const params = new URLSearchParams(location.search);
-/** Opened as Gee's own small window (choosing a file there never closes it). */
+/** Opened as MyGee's own small window (choosing a file there never closes it). */
 const IN_WINDOW = params.get("window") === "1";
 /** On Windows a file dialog leaves the popup open; elsewhere it can close it. */
 const SAFE_PICKER = IN_WINDOW || /Windows/.test(navigator.userAgent);
@@ -41,7 +41,7 @@ function Popup() {
   useEffect(() => {
     if (!ready) return;
     trackEvent("gee_popup_opened");
-    // the first time a founder opens Gee after installing
+    // the first time a founder opens MyGee after installing
     chrome.storage.local.get("gee.first_open").then((v) => {
       if (!v["gee.first_open"]) { chrome.storage.local.set({ "gee.first_open": Date.now() }); trackEvent("gee_first_open"); }
     }).catch(() => undefined);
@@ -59,11 +59,11 @@ function Popup() {
       <header className="top">
         <img src="gee-avatar.svg" alt="" />
         <div style={{ flex: 1 }}>
-          <div className="name">Gee</div>
+          <div className="name">MyGee</div>
           <div className="sub">{boot.kind === "ready" ? plan(boot.me) : "by VenturePrep"}</div>
         </div>
       </header>
-      {boot.kind === "loading" && <main><Busy label="Opening Gee…" /></main>}
+      {boot.kind === "loading" && <main><Busy label="Opening MyGee…" /></main>}
       {boot.kind === "signed_out" && <SignIn reason={boot.reason} onSignedIn={load} viaWorker compact />}
       {boot.kind === "error" && <main><ErrorBox error={boot.error} onRetry={load} /><button className="link" onClick={signOut}>Sign out</button></main>}
       {boot.kind === "ready" && (
@@ -80,10 +80,10 @@ function Popup() {
                 window.close();
               }} />
             <div className="spread">
-              <button className="btn ghost" onClick={openPanel} data-gee="open-panel">Open the full Gee panel</button>
+              <button className="btn ghost" onClick={openPanel} data-gee="open-panel">Open the full MyGee panel</button>
               <button className="link" onClick={signOut}>Sign out</button>
             </div>
-            <p className="muted small">You don't need the panel for answers: click into a question and Gee is there. The panel checks a whole funding page against your files.</p>
+            <p className="muted small">You don't need the panel for answers: click into a question and MyGee is there. The panel checks a whole funding page against your files.</p>
           </main>
         </>
       )}
@@ -93,20 +93,20 @@ function Popup() {
 
 function plan(me: Me): string {
   const e = me.entitlement;
-  if (e.state === "active") return `${e.package?.name ?? "Package"}${e.uses ? ` · ${e.uses.remaining} Gee ${e.uses.remaining === 1 ? "use" : "uses"} left` : ""}`;
-  if (e.state === "free" && e.free) return `Free · ${e.free.remaining} Gee ${e.free.remaining === 1 ? "use" : "uses"} left (one per application)`;
+  if (e.state === "active") return `${e.package?.name ?? "Package"}${e.uses ? ` · ${e.uses.remaining} MyGee ${e.uses.remaining === 1 ? "use" : "uses"} left` : ""}`;
+  if (e.state === "free" && e.free) return `Free · ${e.free.remaining} MyGee ${e.free.remaining === 1 ? "use" : "uses"} left (one per application)`;
   return me.user.email ?? "by VenturePrep";
 }
 
-/** Gee on this page: fill the application, hide Gee here, and the founder's switches.
- *  Gee is on every site from install (1.2.0); Chrome's own "Site access" menu can still
+/** MyGee on this page: fill the application, hide MyGee here, and the founder's switches.
+ *  MyGee is on every site from install (1.2.0); Chrome's own "Site access" menu can still
  *  hold it back on a site, and then this offers to allow it again. */
 const SWITCHES: Array<{ key: string; area: "sync" | "local"; label: string; invert?: boolean }> = [
   { key: "gee.auto", area: "sync", label: "Show answers when I click into a box" },
   { key: "gee.autodraft", area: "sync", label: "Write long answers as soon as I start an application (one use covers it)" },
   { key: "gee.slash", area: "sync", label: "// shortcuts in any box" },
-  { key: "gee.scout", area: "sync", label: "Gee's badge on funding calls, investor pages and LinkedIn" },
-  { key: "gee.inline.off", area: "local", label: "Pause Gee everywhere", invert: true },
+  { key: "gee.scout", area: "sync", label: "MyGee's badge on funding calls, investor pages and LinkedIn" },
+  { key: "gee.inline.off", area: "local", label: "Pause MyGee everywhere", invert: true },
 ];
 function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
   const url = tab?.url;
@@ -157,33 +157,33 @@ function ThisSite({ tab }: { tab: chrome.tabs.Tab | null }) {
   if (!st) return <Busy label="Checking this site…" />;
   return (
     <>
-      {blocked ? <Notice tone="info">Open an application form in a normal tab to use Gee there. {blocked.startsWith("This is a PDF") ? "To use this PDF, add it under Your files." : ""}</Notice> : !st.allowed ? (
+      {blocked ? <Notice tone="info">Open an application form in a normal tab to use MyGee there. {blocked.startsWith("This is a PDF") ? "To use this PDF, add it under Your files." : ""}</Notice> : !st.allowed ? (
         <div className="card col" data-gee="site">
-          <p><strong>Chrome is keeping Gee off {host}.</strong></p>
-          <p className="muted small">Your Chrome settings limit where Gee can run. Allow it again and Gee is in the answer boxes here and on every application.</p>
-          <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy} data-gee="turn-on">Allow Gee on all sites</button>
+          <p><strong>Chrome is keeping MyGee off {host}.</strong></p>
+          <p className="muted small">Your Chrome settings limit where MyGee can run. Allow it again and MyGee is in the answer boxes here and on every application.</p>
+          <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy} data-gee="turn-on">Allow MyGee on all sites</button>
           <ErrorBox error={allow.error} />
         </div>
       ) : (
         <div className="card col" data-gee="site">
           {st.hidden ? (
             <>
-              <p><strong>Gee is hidden on {host}.</strong></p>
-              <button className="btn primary" onClick={() => setHidden(false)}>Show Gee on {host}</button>
+              <p><strong>MyGee is hidden on {host}.</strong></p>
+              <button className="btn primary" onClick={() => setHidden(false)}>Show MyGee on {host}</button>
             </>
           ) : (
             <>
               <button className="btn primary" onClick={() => fill.run()} disabled={fill.busy || st.values["gee.inline.off"]} data-gee="fill">Fill this application</button>
-              <p className="muted small">Gee fills every box it can from your files. You read it and press submit yourself. Shortcut: <kbd>Alt+Shift+F</kbd></p>
-              <p className="muted small">In a box: <kbd>Tab</kbd> puts Gee's answer in, <kbd>↓</kbd> <kbd>↑</kbd> choose another, <kbd>//</kbd> for shortcuts (<kbd>//co</kbd>, <kbd>//web</kbd>, <kbd>//write</kbd>).</p>
-              <button className="link" onClick={() => setHidden(true)}>Hide Gee on {host}</button>
+              <p className="muted small">MyGee fills every box it can from your files. You read it and press submit yourself. Shortcut: <kbd>Alt+Shift+F</kbd></p>
+              <p className="muted small">In a box: <kbd>Tab</kbd> puts MyGee's answer in, <kbd>↓</kbd> <kbd>↑</kbd> choose another, <kbd>//</kbd> for shortcuts (<kbd>//co</kbd>, <kbd>//web</kbd>, <kbd>//write</kbd>).</p>
+              <button className="link" onClick={() => setHidden(true)}>Hide MyGee on {host}</button>
             </>
           )}
           <ErrorBox error={fill.error} />
         </div>
       )}
       <details className="card" data-gee="switches">
-        <summary>Gee's settings</summary>
+        <summary>MyGee's settings</summary>
         <div className="col" style={{ marginTop: 8 }}>
           {SWITCHES.map((sw) => (
             <label key={sw.key} className="switch-row">

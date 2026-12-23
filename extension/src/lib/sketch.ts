@@ -1,6 +1,6 @@
-// ── Gee draws it: hand-drawn shapes for the side panel ───────────────────────
+// ── MyGee draws it: hand-drawn shapes for the side panel ───────────────────────
 // Pure (tested in tests/unit/sketch.test.ts). Same seeded wobble as the web
-// app's lib/sketch.ts, so the panel's drawings look like Gee's on VenturePrep.
+// app's lib/sketch.ts, so the panel's drawings look like MyGee's on VenturePrep.
 // Every number drawn comes from the founder's own rows or VenturePrep's rounds.
 import { nairobiToday, remindDay } from "./remind";
 

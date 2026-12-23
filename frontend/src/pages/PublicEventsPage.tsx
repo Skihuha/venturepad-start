@@ -80,13 +80,13 @@ export default function PublicEventsPage() {
       {/* Visual Header */}
       <div className="space-y-4 text-center py-6">
         <Badge variant="outline" className="px-3 py-1 bg-brand-500/10 text-brand-500 border-brand-500/20 text-xs font-black uppercase tracking-widest">
-          <Database className="h-3.5 w-3.5" /> Public Access Database
+          <Database className="h-3.5 w-3.5" /> Free to browse
         </Badge>
         <h1 className="font-sans font-black text-4xl md:text-5xl tracking-tight leading-none text-foreground">
-          Silicon Savannah <span className="text-brand-500">VC Events</span> & Networking
+          Where to meet <span className="text-brand-500">investors</span> in person
         </h1>
         <p className="text-muted-foreground text-sm max-w-2xl mx-auto leading-relaxed">
-          Meet active African investors, angels, and program managers live. Ranked by days to event — closest first.
+          Investor events, demo days and meetups for African founders, soonest first.
         </p>
       </div>
 
@@ -100,7 +100,7 @@ export default function PublicEventsPage() {
             <Handshake className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Going to meet investors?
           </h2>
           <p className="text-xs text-muted-foreground max-w-xl">
-            Practise your pitch with an AI investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.
+            Practise your pitch with a tough practice investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.
           </p>
         </div>
         <Button asChild className="w-full sm:w-auto rounded-[12px] font-black text-xs px-6 py-4 sm:py-5 gap-1.5 shrink-0 bg-brand-500 hover:bg-brand-600 text-black active:scale-95 transition-transform" style={{ boxShadow: "0 0 20px rgba(245, 158, 11, 0.2)" }}>

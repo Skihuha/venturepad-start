@@ -85,7 +85,7 @@ Deno.test("the whole app's daily AI allowance used up → refused before calling
     try {
       const e = await assertRejects(() => aiChat(MSG), AiError);
       assertEquals(e.status, 429);
-      assert(/allowance/.test(e.message));
+      assert(/today's limit/.test(e.message));
       assertEquals(calls.length, 0);
     } finally {
       Deno.env.delete("SUPABASE_URL");

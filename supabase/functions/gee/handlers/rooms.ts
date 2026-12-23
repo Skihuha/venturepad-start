@@ -44,7 +44,7 @@ export async function createRoom(ctx: Ctx) {
   const b = parse(S.CreateRoomBody, ctx.body);
   const opp = await ownedOpportunity(ctx, b.opportunity_id);
   const files = await ownedFiles(ctx, b.file_ids);
-  const { data, error } = await ctx.admin.from("dataroom_rooms").insert({ user_id: ctx.uid, name: b.name, description: opp ? `For ${opp.name}${opp.organisation ? ` (${opp.organisation})` : ""}. Made with Gee.` : "Made with Gee." })
+  const { data, error } = await ctx.admin.from("dataroom_rooms").insert({ user_id: ctx.uid, name: b.name, description: opp ? `For ${opp.name}${opp.organisation ? ` (${opp.organisation})` : ""}. Made with MyGee.` : "Made with MyGee." })
     .select("id,name,description,created_at").single();
   dbFail(ctx, "room.insert", error);
   const added = await addItems(ctx, data!.id, files);

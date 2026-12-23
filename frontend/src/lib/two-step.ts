@@ -21,6 +21,10 @@ export function useAal(userId: string | undefined) {
     queryFn: readAal,
     enabled: !!userId,
     staleTime: 60_000,
+    // The page gate and the settings card both read this. Asking again each time the card
+    // mounts after a failure sent the gate back to loading, which unmounted the card: a loop
+    // that froze the browser. The database still refuses anything that needs two-step.
+    retryOnMount: false,
   });
 }
 

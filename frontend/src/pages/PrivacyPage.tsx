@@ -3,7 +3,7 @@ export default function PrivacyPage() {
     <div className="space-y-8 pb-16">
       <div>
         <h1 className="font-sans text-3xl font-bold">Privacy Policy</h1>
-        <p className="text-sm text-muted-foreground mt-2">Last updated: 15 December 2026 · Applies to the VenturePrep website, application and the Gee Chrome extension</p>
+        <p className="text-sm text-muted-foreground mt-2">Last updated: 15 December 2026 · Applies to the VenturePrep website, application and the MyGee Chrome extension</p>
       </div>
 
       <p className="text-sm text-muted-foreground leading-relaxed">
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         <p className="text-sm text-muted-foreground leading-relaxed">
           Generating your reports and coaching responses requires sending relevant content (e.g., your deck text,
           pitch transcript, or assessment answers) to third-party AI providers. Today most requests, including all
-          of Gee's, are processed by Groq; Anthropic (Claude), OpenAI, Google (Gemini) and DeepSeek are configured
+          of MyGee's, are processed by Groq; Anthropic (Claude), OpenAI, Google (Gemini) and DeepSeek are configured
           as backup providers for when it is unavailable. Voice and video transcription is processed via
           Deepgram. These providers process the data to generate a response and, per their own commercial terms,
           do not use it to train their general-purpose models. We select whichever configured provider is
@@ -62,20 +62,20 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" id="gee">
-        <h2 className="font-sans text-lg font-semibold">3b. Gee for Chrome and the Application helper</h2>
+        <h2 className="font-sans text-lg font-semibold">3b. MyGee for Chrome and the Application helper</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Gee reads a web page only when you open it there (the toolbar button, the side panel, or a click into an
+          MyGee reads a web page only when you open it there (the toolbar button, the side panel, or a click into an
           answer box on a form site you allowed). It sends the page's questions and visible text, and the facts and
           document passages from your Founder Vault that an answer needs, to VenturePrep's servers and, to write a
-          draft, to our AI provider for that one request. Gee never submits forms or clicks buttons on other sites;
+          draft, to our AI provider for that one request. MyGee never submits forms or clicks buttons on other sites;
           before you insert an answer it shows which funder's form it goes into.
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
           We keep the opportunities you analyse, your applications, drafted answers and saved answers until you
           delete them or your account. Records of each request (for limits and repeat-protection) are deleted after
-          one day; ended Gee sign-ins after 90 days; usage counts after 13 months. If you invite a co-founder to your
-          Gee team, they can draft answers from your Founder Vault (not change it) until you remove them. You can
-          delete saved answers in Gee, sign Gee out on every device from Account, download everything from Account
+          one day; ended MyGee sign-ins after 90 days; usage counts after 13 months. If you invite a co-founder to your
+          MyGee team, they can draft answers from your Founder Vault (not change it) until you remove them. You can
+          delete saved answers in MyGee, sign MyGee out on every device from Account, download everything from Account
           settings, and delete your account there.
         </p>
       </section>

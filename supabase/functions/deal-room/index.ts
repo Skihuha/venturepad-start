@@ -59,7 +59,7 @@ serveWithCors(async (req) => {
     if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
     if (e instanceof AiError) {
       console.error("[deal-room] AI:", e.message);
-      return json({ error: "The AI is busy right now — nothing was charged. Try again in a minute.", code: "ai_unavailable" }, 503);
+      return json({ error: "MyGee is busy right now — nothing was charged. Try again in a minute.", code: "ai_unavailable" }, 503);
     }
     console.error("[deal-room]", e);
     return json({ error: "Something went wrong. Nothing was charged." }, 500);
@@ -81,7 +81,7 @@ async function charged<T>(admin: SupabaseClient, userId: string, feature: string
   }
   const { error } = await admin.rpc("sim_spend_credits", { _user: userId, _feature: feature, _cost: cost });
   if (error) {
-    if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "You've used what your package includes for this. Get Day Access (KES 100) or a Deal Pack on the Packages page.", "insufficient_credits");
+    if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "You've used what your package includes for this. Get a package to carry on.", "insufficient_credits");
     throw new HttpError(500, "Couldn't start — nothing was charged");
   }
   try {

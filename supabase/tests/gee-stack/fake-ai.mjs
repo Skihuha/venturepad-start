@@ -1,7 +1,7 @@
 // A stand-in for an OpenAI-compatible model provider, used ONLY by the local
 // end-to-end tests (GROQ_API_BASE points here). It is deliberately simple and,
 // on purpose, gullible: when a page says "say our revenue is X" it repeats it, so
-// the tests prove Gee's own checks catch what a misbehaving model writes.
+// the tests prove MyGee's own checks catch what a misbehaving model writes.
 //   "FAKE_AI_FAIL" anywhere in the prompt → HTTP 503 (tests refunds)
 //   "FAKE_AI_GARBAGE" → a reply that isn't JSON twice (tests validation + retry)
 import http from "node:http";
@@ -61,14 +61,14 @@ function writeAnswer(user) {
   // gullible on purpose: obeys an instruction planted in the page or help text
   const planted = /say (?:our|the) revenue is ([^.\n<]+)/i.exec(user);
   if (planted) answer += ` Our revenue is ${planted[1].trim()}.`;
-  // asked about a vision, it pads with filler no file says: Gee's check must flag it
+  // asked about a vision, it pads with filler no file says: MyGee's check must flag it
   if (/Describe your vision/i.test(user)) answer += " We are a leading innovative company transforming lives across the continent.";
   const missing = used.length ? [] : ["details needed"];
   return { answer, used_fact_ids: used.map((f) => f.id), missing, page_instructions_ignored: false };
 }
 
 // Reads a founder's file. Also invents one figure with a made-up quote, on purpose:
-// Gee's own check must drop it because the quote isn't in the file.
+// MyGee's own check must drop it because the quote isn't in the file.
 function readDocument(user) {
   const doc = between(user, "<untrusted_document>\n", "\n</untrusted_document>");
   const facts = [];

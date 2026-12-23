@@ -1,7 +1,7 @@
-// ── Gee in the hero (larger screens): stands, looks around, walks a little ──
-// A small loop of timers moves Gee between two spots: stand, walk, stand, turn,
+// ── MyGee in the hero (larger screens): stands, looks around, walks a little ──
+// A small loop of timers moves MyGee between two spots: stand, walk, stand, turn,
 // walk back. The walk itself is CSS (g.css "walk"); the travel is a CSS
-// transition on transform. Click (or Enter) and Gee stops, faces you and nods.
+// transition on transform. Click (or Enter) and MyGee stops, faces you and nods.
 // Nothing runs off screen, in a hidden tab, or when reduced motion is asked for.
 // Phones don't render this at all (the hero shows no giraffe there).
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 const WALK_MS = 4200;
 const TURN_MS = 380;
-// Each step: what Gee does, then how long until the next step.
+// Each step: what MyGee does, then how long until the next step.
 type Step = { at: "home" | "away"; face: 1 | -1; walking: boolean; ms: number };
 const LOOP: Step[] = [
   { at: "home", face: 1, walking: false, ms: 6000 },  // stand, look around
@@ -50,7 +50,7 @@ export function HeroGee({ title }: { title: string }) {
     return () => window.clearTimeout(t);
   }, [running, step]);
 
-  // Saying hello: stop where Gee is, face the visitor, nod, then carry on.
+  // Saying hello: stop where MyGee is, face the visitor, nod, then carry on.
   useEffect(() => {
     if (!greet) return;
     // Then carry on with the same step, so an interrupted walk finishes on foot.
@@ -73,7 +73,7 @@ export function HeroGee({ title }: { title: string }) {
         ref={mover}
         type="button"
         onClick={hello}
-        aria-label={`${title}. Say hello to Gee`}
+        aria-label={`${title}. Say hello to MyGee`}
         className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         style={{
           transform: `translateX(${x})`,

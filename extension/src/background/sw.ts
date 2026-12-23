@@ -1,6 +1,6 @@
-// ── Gee service worker ──────────────────────────────────────────────────────
-// Opens the side panel, offers "Write this answer with Gee" on answer boxes,
-// welcomes new installs, keeps Gee in the answer boxes of sites the founder
+// ── MyGee service worker ──────────────────────────────────────────────────────
+// Opens the side panel, offers "Write this answer with MyGee" on answer boxes,
+// welcomes new installs, keeps MyGee in the answer boxes of sites the founder
 // allowed, and makes the API calls for that in-box helper (the content script on
 // the page never sees a token: it asks here, and this worker uses the founder's
 // sign-in from extension storage).
@@ -17,31 +17,31 @@ const MENU_ID = "gee-write-answer";
 const EXPLAIN_ID = "gee-explain";
 const CIRCLE_ID = "gee-circle";
 
-// The toolbar icon (and Alt+G) opens Gee's small popup (popup.html): Gee on this
-// site, the founder's files, and "Open the full Gee panel" for anyone who wants it.
+// The toolbar icon (and Alt+G) opens MyGee's small popup (popup.html): MyGee on this
+// site, the founder's files, and "Open the full MyGee panel" for anyone who wants it.
 // The side panel never opens by itself.
 const ownClick = () => chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => undefined);
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   await ownClick();
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: MENU_ID, title: "Write this answer with Gee", contexts: ["editable"] });
-    chrome.contextMenus.create({ id: EXPLAIN_ID, title: "Ask Gee about this", contexts: ["selection"] });
-    chrome.contextMenus.create({ id: CIRCLE_ID, title: "Circle with Gee (add a person or fund to your tracker)", contexts: ["page", "link", "image"] });
+    chrome.contextMenus.create({ id: MENU_ID, title: "Write this answer with MyGee", contexts: ["editable"] });
+    chrome.contextMenus.create({ id: EXPLAIN_ID, title: "Ask MyGee about this", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: CIRCLE_ID, title: "Circle with MyGee (add a person or fund to your tracker)", contexts: ["page", "link", "image"] });
   });
   if (details.reason === "install") {
     await chrome.storage.local.set({ "gee.installed_at": Date.now() });
-    // the welcome tab: sign in, pin Gee, try it on a practice form, the shortcuts
+    // the welcome tab: sign in, pin MyGee, try it on a practice form, the shortcuts
     await chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") }).catch(() => undefined);
   }
-  // a short "why did you remove Gee?" page (anonymous; one tap)
+  // a short "why did you remove MyGee?" page (anonymous; one tap)
   try { chrome.runtime.setUninstallURL(`${SITE_URL}/gee/uninstalled?v=${chrome.runtime.getManifest().version}`); } catch { /* not in tests */ }
 });
 
 chrome.runtime.onStartup.addListener(() => { ownClick(); });
 
-// ── Gee's scout: "Ask Gee about this" and "Circle with Gee" ─────────────────
-// The click (or Alt+Shift+C) grants activeTab, so Gee can step into this page even
+// ── MyGee's scout: "Ask MyGee about this" and "Circle with MyGee" ─────────────────
+// The click (or Alt+Shift+C) grants activeTab, so MyGee can step into this page even
 // on a site the founder hasn't allowed; the card appears in the page itself.
 async function scout(tabId: number, msg: { type: "gee:circle" } | { type: "gee:explain"; text: string }) {
   try {
@@ -61,7 +61,7 @@ chrome.commands?.onCommand.addListener((command, tab) => {
 
 /** "Fill this application" (Alt+Shift+F, the popup, or "//fill"): every frame fills its own boxes. */
 export async function fillTab(tabId: number) {
-  // Gee is declared on every site; a tab opened before Gee was installed or updated has
+  // MyGee is declared on every site; a tab opened before MyGee was installed or updated has
   // no copy yet, so add one there and ask again.
   const sent = await chrome.tabs.sendMessage(tabId, { type: "gee:fill" }).then(() => true, () => false);
   if (sent) return;
@@ -69,7 +69,7 @@ export async function fillTab(tabId: number) {
   await chrome.tabs.sendMessage(tabId, { type: "gee:fill" }).catch(() => undefined);
 }
 chrome.runtime.onMessage.addListener((msg: { type?: string; tabId?: number }, sender, send) => {
-  // only Gee's own pages (the popup, the panel): never a web page's content script
+  // only MyGee's own pages (the popup, the panel): never a web page's content script
   if (msg?.type !== "gee:fill-tab" || sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL("")) || typeof msg.tabId !== "number") return false;
   fillTab(msg.tabId).then(() => send({ ok: true }), () => send({ ok: false }));
   return true;
@@ -116,7 +116,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const frameId = info.frameId ?? 0;
   let field: unknown = null;
   try {
-    // The click granted activeTab for this tab, so Gee may read it now.
+    // The click granted activeTab for this tab, so MyGee may read it now.
     await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, files: ["content.js"] });
     field = await chrome.tabs.sendMessage(tab.id, { type: "gee:active" }, { frameId });
   } catch {
@@ -127,14 +127,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 
-// ── Gee in the answer boxes ─────────────────────────────────────────────────
-// Sites the founder allowed (Chrome's "Allow on this site" from Gee's panel, or all
-// sites) get the content script on every visit, in every frame, so Gee appears when
-// they click into a question. No allowed site: Gee only runs where the founder
+// ── MyGee in the answer boxes ─────────────────────────────────────────────────
+// Sites the founder allowed (Chrome's "Allow on this site" from MyGee's panel, or all
+// sites) get the content script on every visit, in every frame, so MyGee appears when
+// they click into a question. No allowed site: MyGee only runs where the founder
 // opens it.
 const INLINE_ID = "gee-inline";
 async function syncInline() {
-  // Gee is declared for every site in the manifest (since 1.2.0), so the per-site
+  // MyGee is declared for every site in the manifest (since 1.2.0), so the per-site
   // registration of older versions is only removed here.
   await chrome.scripting.unregisterContentScripts({ ids: [INLINE_ID] }).catch(() => undefined);
 }
@@ -142,7 +142,7 @@ chrome.permissions.onAdded.addListener(() => { syncInline(); });
 chrome.permissions.onRemoved.addListener(() => { syncInline(); });
 chrome.runtime.onInstalled.addListener(async () => {
   await syncInline();
-  // After an install or update, Chrome doesn't put the new Gee into pages already open,
+  // After an install or update, Chrome doesn't put the new MyGee into pages already open,
   // and the old copy there is cut off. Put the new one into open tabs of allowed sites now.
   const { origins = [] } = await chrome.permissions.getAll();
   const matches = origins.filter((o) => /^https?:\/\//.test(o));
@@ -157,10 +157,10 @@ chrome.runtime.onStartup.addListener(() => { syncInline(); });
 
 const plain = (e: unknown): InlineReply => {
   if (e instanceof ApiError) return e.signedOut ? { kind: "signed_out" } : { kind: "error", message: e.message };
-  return { kind: "error", message: "Gee couldn't do that. Try again." };
+  return { kind: "error", message: "MyGee couldn't do that. Try again." };
 };
 
-/** Gee's offscreen recorder page ("Say it"), made when first needed. */
+/** MyGee's offscreen recorder page ("Say it"), made when first needed. */
 async function recorder() {
   const url = chrome.runtime.getURL("offscreen.html");
   const have = await chrome.runtime.getContexts?.({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT], documentUrls: [url] }).catch(() => []);
@@ -200,11 +200,11 @@ async function inline(msg: InlineRequest): Promise<InlineReply> {
       const r = await chrome.runtime.sendMessage({ target: "gee-offscreen", type: "start" }) as { ok: boolean; reason?: string };
       if (r?.ok) return { kind: "ok" };
       if (r?.reason === "denied") return { kind: "data", data: { needs_mic: true } };
-      return { kind: "error", message: r?.reason === "no_mic" ? "Chrome can't find a microphone. Plug one in and try again." : "Gee is already listening in another box." };
+      return { kind: "error", message: r?.reason === "no_mic" ? "Chrome can't find a microphone. Plug one in and try again." : "MyGee is already listening in another box." };
     }
     case "gee:inline:voice-stop": {
       const r = await chrome.runtime.sendMessage({ target: "gee-offscreen", type: "stop" }) as { ok: boolean; audio?: string };
-      if (!r?.ok || !r.audio) return { kind: "error", message: "Gee didn't get the recording. Try again." };
+      if (!r?.ok || !r.audio) return { kind: "error", message: "MyGee didn't get the recording. Try again." };
       const bytes = Uint8Array.from(atob(r.audio), (c) => c.charCodeAt(0));
       return { kind: "data", data: await api.transcribe(new Blob([bytes], { type: "audio/webm" }), msg.language) };
     }
@@ -271,7 +271,7 @@ chrome.runtime.onMessage.addListener((msg: InlineRequest, sender, send) => {
   if (msg.type === "gee:inline:open-panel") {
     // must run inside the click that sent it (a user gesture), before any await
     chrome.sidePanel.open({ tabId: sender.tab.id! }).then(() => send({ kind: "ok" }),
-      () => send({ kind: "error", message: "Click the Gee icon in your Chrome toolbar to open Gee." }));
+      () => send({ kind: "error", message: "Click the MyGee icon in your Chrome toolbar to open MyGee." }));
     return true;
   }
   inline(msg).then(send, (e) => send(plain(e)));

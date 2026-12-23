@@ -1,6 +1,6 @@
 // ── Phone navigation ─────────────────────────────────────────────────────────
 // Five fixed tabs, never a sideways scroll: Home · Agents · Funding · Investors · More.
-// "Agents" and "More" open bottom sheets with big, labelled tiles. Each tab is at least
+// "Tools" and "More" open bottom sheets with big, labelled tiles. Each tab is at least
 // 56px tall and clears the iPhone home bar. Shown below the md breakpoint only; tablets
 // and desktops keep the pill or sidebar navigation.
 import { Fragment, useState, type ElementType } from "react";
@@ -102,7 +102,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
       >
         <div className="flex items-stretch px-1">
           <Tab label={primary[0]?.short ?? primary[0]?.label ?? "Home"} icon={primary[0]?.icon ?? LayoutDashboard} href={primary[0]?.href ?? "/"} active={!!primary[0] && isActive(pathname, primary[0].href)} testId="tab-home" />
-          {founder && agents.length > 0 && <Tab label="Agents" icon={Layers2} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
+          {founder && agents.length > 0 && <Tab label="Tools" icon={Layers2} active={sheet === "agents" || agentActive} onClick={() => setSheet("agents")} testId="tab-agents" />}
           {primary.slice(1).map((p) => { const l = p.short ?? p.label; return <Tab key={p.href} label={l} icon={p.icon} href={p.href} active={isActive(pathname, p.href)} testId={`tab-${l.toLowerCase()}`} />; })}
           <Tab label="More" icon={Menu} active={sheet === "more" || moreActive} onClick={() => setSheet("more")} testId="tab-more" />
         </div>
@@ -110,7 +110,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
 
       <Sheet open={sheet === "agents"} onOpenChange={(o) => setSheet(o ? "agents" : null)}>
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[85dvh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
-          <SheetHeader className="text-left"><SheetTitle>AI agents</SheetTitle></SheetHeader>
+          <SheetHeader className="text-left"><SheetTitle>Your co-founder's tools</SheetTitle></SheetHeader>
           <div className="mt-4 space-y-4" data-testid="agents-sheet">
             {byJob(agents).map((g) => (
               <div key={g.title}>

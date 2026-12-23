@@ -1,4 +1,4 @@
-// ── Gee draws it (side panel) ────────────────────────────────────────────────
+// ── MyGee draws it (side panel) ────────────────────────────────────────────────
 // Hand-drawn cards from real data only: a fund's record (who it backs rounds
 // with, the round sizes it joins) on its own site, the days left before a
 // funding call closes, and the founder's own applications as a funnel. With
@@ -37,7 +37,7 @@ export function FundRecordDrawing({ record, slug }: { record: FundRecord | null 
   const rs = record.round_size;
   return (
     <div className="col drawing" data-gee="draw-fund">
-      <p className="small"><strong>Gee drew their record</strong> <span className="muted">from the rounds in VenturePrep's records</span></p>
+      <p className="small"><strong>MyGee drew their record</strong> <span className="muted">from the rounds in VenturePrep's records</span></p>
       {record.co_investors.length > 0 && <>
         <p className="muted small">Who they back rounds with most</p>
         <Bars label="Investors they share the most rounds with" rows={record.co_investors.map((c) => ({ name: c.name, n: c.rounds, note: `${c.rounds} round${c.rounds === 1 ? "" : "s"}` }))} />
@@ -91,7 +91,7 @@ export function ApplicationsDrawing({ rows, more }: { rows: Array<{ status: stri
   if (rows.length < 2) return null;
   const f = appFunnel(rows);
   const steps = [
-    { name: "Checked with Gee", n: f.checked },
+    { name: "Checked with MyGee", n: f.checked },
     { name: "Working on", n: f.working },
     { name: "Submitted", n: f.submitted },
     { name: "Successful", n: f.successful },

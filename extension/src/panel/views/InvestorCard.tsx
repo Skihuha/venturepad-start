@@ -1,6 +1,6 @@
-// ── Investor outreach mode: Gee on a fund's own website ─────────────────────
+// ── Investor outreach mode: MyGee on a fund's own website ─────────────────────
 // Shows what Investor Match knows (focus, cheque, deal team with source links),
-// drafts a first email from the founder's Vault (one Gee use) and adds the fund
+// drafts a first email from the founder's Vault (one MyGee use) and adds the fund
 // to the Investor tracker. Nothing is sent: the founder copies the email.
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
@@ -47,7 +47,7 @@ export function InvestorCard({ url, canAi }: { url: string | undefined; canAi: b
         <button className="btn primary" disabled={!canAi || write.busy} onClick={() => write.run()}>Draft an intro email</button>
         <button className="btn ghost" disabled={tracked || add.busy} onClick={() => add.run()}>{tracked ? "In your tracker" : "Add to tracker"}</button>
       </div>
-      {write.busy && <Busy label="Gee is writing from your Vault…" />}
+      {write.busy && <Busy label="MyGee is writing from your Vault…" />}
       <ErrorBox error={write.error ?? add.error} />
       {draft?.status === "insufficient_information" && <Notice tone="warn">{draft.message}</Notice>}
       {draft?.status === "ready" && (
@@ -56,7 +56,7 @@ export function InvestorCard({ url, canAi }: { url: string | undefined; canAi: b
           <p className="small" style={{ whiteSpace: "pre-wrap" }}>{draft.body}</p>
           {draft.missing.length > 0 && <Notice tone="warn">Fill in the [brackets]: {draft.missing.slice(0, 3).join("; ")}</Notice>}
           <div className="row"><button className="btn ghost" onClick={copy}>{copied ? "Copied" : "Copy email"}</button></div>
-          <p className="muted small">Read it before sending. Gee wrote it from your Vault and doesn't send anything.</p>
+          <p className="muted small">Read it before sending. MyGee wrote it from your Vault and doesn't send anything.</p>
         </div>
       )}
       <button className="link" onClick={() => openSite(`/market-intelligence/investor?slug=${encodeURIComponent(inv.slug)}`)}>Full profile on VenturePrep</button>

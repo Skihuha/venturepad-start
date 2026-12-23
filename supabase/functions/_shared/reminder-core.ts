@@ -45,6 +45,6 @@ export function reminderEmail(firstName: string, kind: Kind, calls: CallInfo[]):
     subject);
   const text = `Hi ${firstName || "there"}, these ${when}:\n\n` +
     calls.map((c) => `- ${c.title}${c.organization ? ` (${c.organization})` : ""}, closes ${c.deadline}${c.link ? `\n  ${c.link}` : ""}`).join("\n") +
-    `\n\nYour saved calls: ${list}\n\n— Gee, VenturePrep`;
+    `\n\nYour saved calls: ${list}\n\n— MyGee, VenturePrep`;
   return { subject, html, text };
 }

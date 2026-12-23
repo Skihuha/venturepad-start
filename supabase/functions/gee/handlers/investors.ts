@@ -1,5 +1,5 @@
 // ── gee handlers: investor outreach mode (every query scoped to ctx.uid) ─────
-// On a fund's own website, Gee shows what Investor Match knows about the fund
+// On a fund's own website, MyGee shows what Investor Match knows about the fund
 // (focus, cheque, deal team with source links), drafts a first email from the
 // founder's Vault facts, and adds the fund to the founder's Investor tracker.
 import { ApiError, audit, type Ctx, dbFail, Reply, type Row, track, usage, uuidParam } from "../http.ts";
@@ -96,14 +96,14 @@ export async function investorAtPage(ctx: Ctx) {
   };
 }
 
-/** A first email to this fund, from the founder's Vault facts. One Gee use. */
+/** A first email to this fund, from the founder's Vault facts. One MyGee use. */
 export async function investorOutreach(ctx: Ctx) {
   const b = parse(S.OutreachBody, ctx.body);
   const inv = await investorById(ctx, b.investor_id);
   if (!(await allow(ctx.admin, daily("gee_outreach", ctx.uid, 30)))) throw new ApiError(429, "rate_limited", "That's a lot of investor emails for one day. Try again tomorrow.");
   const facts = await loadFacts(ctx);
   if (!facts.some((f) => !["company_name", "country", "sector", "stage"].includes(f.key))) {
-    return new Reply(200, { status: "insufficient_information", message: "Your Vault doesn't say enough about your company yet. Add your pitch deck and Gee can write this email." });
+    return new Reply(200, { status: "insufficient_information", message: "Your Vault doesn't say enough about your company yet. Add your pitch deck and MyGee can write this email." });
   }
   const notes = [
     `${inv.name} (${inv.investor_type})`, inv.description ? String(inv.description).slice(0, 600) : "",
@@ -135,7 +135,7 @@ export async function investorTrack(ctx: Ctx) {
   if (existing?.length) return { ok: true, id: existing[0].id, already: true };
   const { data, error } = await ctx.admin.from("crm_investor_entries").insert({
     founder_id: prof.id, name: b.contact || inv.name, organization: inv.name, stage_id: "lead",
-    email: b.email ?? null, website: inv.website ?? null, notes: "Added from Gee on the fund's website.",
+    email: b.email ?? null, website: inv.website ?? null, notes: "Added from MyGee on the fund's website.",
     verification_status: inv.verification_status === "verified" ? "verified" : "unverified",
   }).select("id").single();
   dbFail(ctx, "investor.track", error);

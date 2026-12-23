@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { activeTab, formPlatform, frameIdFor, hasSiteAccess, requestFrameAccess, requestSiteAccess, send, unsupportedReason } from "../../lib/tabs";
 import type { Analysis, DetectedQuestion, Me, PageAnalysis, Snapshot } from "../../lib/types";
-import { Busy, ErrorBox, Gee, Notice, useAction } from "../ui";
+import { Busy, ErrorBox, MyGee, Notice, useAction } from "../ui";
 import { AnalysisView } from "./Analysis";
 import { AnswerCard, type FieldTarget } from "./AnswerCard";
 import { canUseAi, canUsePremium } from "./Gate";
@@ -78,13 +78,13 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     return () => { chrome.tabs.onActivated.removeListener(onAct); chrome.tabs.onUpdated.removeListener(onUpd); chrome.runtime.onMessage.removeListener(onMsg); };
   }, [refreshTab, tab?.id]);
 
-  // read the page once Gee may (activeTab from the toolbar click, or a site permission)
+  // read the page once MyGee may (activeTab from the toolbar click, or a site permission)
   useEffect(() => {
     if (!tab?.url || unsupportedReason(tab.url) || access !== "checking" || page || read.busy || !premium) return;
     read.run(tab);
   }, [tab, access, page, premium]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Gee reads the founder's deck/plan/financial model ahead of time (free, once per
+  // MyGee reads the founder's deck/plan/financial model ahead of time (free, once per
   // file version), so the first answer in a box doesn't wait for it
   useEffect(() => {
     if (!premium) return;
@@ -96,7 +96,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
     })();
   }, [premium]);
 
-  // "Write this answer with Gee" from the right-click menu
+  // "Write this answer with MyGee" from the right-click menu
   useEffect(() => {
     const take = async () => {
       const p = (await chrome.storage.session.get("gee.pending"))["gee.pending"] as Pending | undefined;
@@ -118,9 +118,9 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
   const openFrame = useAction(async (origin: string) => {
     if (!tab?.id) return;
     const host = (() => { try { return new URL(origin).host; } catch { return origin; } })();
-    if (!(await requestFrameAccess(origin))) throw new Error(`Gee needs your permission to read the form from ${host}.`);
+    if (!(await requestFrameAccess(origin))) throw new Error(`MyGee needs your permission to read the form from ${host}.`);
     const fid = await frameIdFor(tab.id, origin);
-    if (fid === null) throw new Error(`Gee couldn't find the ${host} form on this page. Scroll to it so it loads, then try again.`);
+    if (fid === null) throw new Error(`MyGee couldn't find the ${host} form on this page. Scroll to it so it loads, then try again.`);
     setFrame(fid); setQuestions(null); setAnalysis(null);
     await read.run(tab, fid);
   });
@@ -128,7 +128,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
   const allow = useAction(async () => {
     if (!tab?.url) return;
     const ok = await requestSiteAccess(tab.url);
-    if (!ok) throw new Error("Gee needs your permission to read this site. You can allow it any time.");
+    if (!ok) throw new Error("MyGee needs your permission to read this site. You can allow it any time.");
     setAccess("checking"); await read.run(tab);
   });
 
@@ -157,7 +157,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
   };
 
   // multi-step forms: when the questions on the page change, read them again by
-  // themselves (free: reading and finding questions use no Gee uses)
+  // themselves (free: reading and finding questions use no MyGee uses)
   useEffect(() => {
     if (!changed || read.busy || detect.busy) return;
     setChanged(false);
@@ -176,29 +176,29 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
 
   // ── render ──
   if (!tab) return <main><Busy label="Looking at your tab…" /></main>;
-  // Chrome hides a tab's address until Gee is given that tab (toolbar click, Alt+G,
+  // Chrome hides a tab's address until MyGee is given that tab (toolbar click, Alt+G,
   // right-click menu) or that site.
   if (!tab.url) return (
     <main>
-      <Gee>I can't see this tab yet. Click my icon in the toolbar (or press Alt+G) on the funding page, and I'll read it straight away.</Gee>
-      <Notice tone="info">Gee only reads a page when you ask, or on sites you chose to keep Gee on. Chrome forgets a one-time permission when the page changes, so after you move to another page, click my icon again.</Notice>
+      <MyGee>I can't see this tab yet. Click my icon in the toolbar (or press Alt+G) on the funding page, and I'll read it straight away.</MyGee>
+      <Notice tone="info">MyGee only reads a page when you ask, or on sites you chose to keep MyGee on. Chrome forgets a one-time permission when the page changes, so after you move to another page, click my icon again.</Notice>
     </main>
   );
   const unsupported = unsupportedReason(tab.url);
-  if (unsupported) return <main><Gee>Open a funding opportunity or an application form, and I'll read it with you.</Gee><Notice tone="info">{unsupported}</Notice></main>;
+  if (unsupported) return <main><MyGee>Open a funding opportunity or an application form, and I'll read it with you.</MyGee><Notice tone="info">{unsupported}</Notice></main>;
   const host = (() => { try { return new URL(tab.url!).host; } catch { return "this site"; } })();
 
   const ordered = questions && focusField ? [...questions].sort((a, b) => (a.field_id === focusField ? -1 : b.field_id === focusField ? 1 : 0)) : questions;
 
   return (
     <main>
-      {!premium && <Notice tone="info">Gee reads pages and writes answers for accounts whose package includes Gee.</Notice>}
+      {!premium && <Notice tone="info">MyGee reads pages and writes answers for accounts whose package includes MyGee.</Notice>}
 
       {premium && access === "needed" && (
         <div className="card col">
-          <Gee>I can't read {host} yet. Allow me on this site and I'll only read it when you ask.</Gee>
-          <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy}>Allow Gee on {host}</button>
-          <p className="muted small">Or click Gee's toolbar icon while you're on the page. You can remove access in Chrome's extension settings.</p>
+          <MyGee>I can't read {host} yet. Allow me on this site and I'll only read it when you ask.</MyGee>
+          <button className="btn primary" onClick={() => allow.run()} disabled={allow.busy}>Allow MyGee on {host}</button>
+          <p className="muted small">Or click MyGee's toolbar icon while you're on the page. You can remove access in Chrome's extension settings.</p>
           <ErrorBox error={allow.error} />
         </div>
       )}
@@ -224,7 +224,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             const name = formPlatform(f.origin);
             return (
               <Notice key={i} tone="info">
-                The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. Gee reads it on its own: click below, or just click into its boxes.
+                The application form on this page {name === fhost ? `comes from ${fhost}` : `is a ${name} form (${fhost})`}. MyGee reads it on its own: click below, or just click into its boxes.
                 <div className="row">
                   <button className="btn primary" disabled={openFrame.busy} onClick={() => openFrame.run(f.origin)}>{openFrame.busy ? "Reading the form…" : `Read the ${name === fhost ? "form" : `${name} form`}`}</button>
                   {(() => {
@@ -244,7 +244,7 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
               <button className="btn" disabled={detect.busy} onClick={() => detect.run()}>{detect.busy ? "Finding questions…" : "Help with the questions"}</button>
             )}
           </div>
-          {analyse.busy && <div className="row"><Busy label="Gee is reading the opportunity…" /><button className="link" onClick={() => abort.current?.abort()}>Cancel</button></div>}
+          {analyse.busy && <div className="row"><Busy label="MyGee is reading the opportunity…" /><button className="link" onClick={() => abort.current?.abort()}>Cancel</button></div>}
           <ErrorBox error={analyse.error} onRetry={() => analyse.run(false)} />
           <ErrorBox error={detect.error} onRetry={() => detect.run()} />
         </div>
@@ -266,21 +266,21 @@ export function ThisPage({ me, onUsed }: { me: Me; onUsed: () => void }) {
             <h2>Questions ({ordered.length})</h2>
             <button className="link" onClick={() => pick.run()}>Choose a box on the page</button>
           </div>
-          {stepNote && <Notice tone="info">The form moved on, so Gee read the new questions. Press Next on the form yourself when you're ready; Gee never does.</Notice>}
-          {ordered.length === 0 && <p className="muted">Gee didn't find any questions to answer here. If the form is on another page or step, open it and press Read again.</p>}
+          {stepNote && <Notice tone="info">The form moved on, so MyGee read the new questions. Press Next on the form yourself when you're ready; MyGee never does.</Notice>}
+          {ordered.length === 0 && <p className="muted">MyGee didn't find any questions to answer here. If the form is on another page or step, open it and press Read again.</p>}
           <ErrorBox error={pick.error} />
           {ordered.map((q) => (
             <AnswerCard key={`${q.field_id}:${q.question}`} q={q} pageField={page?.snap.fields.find((f) => f.field_id === q.field_id)} target={target} applicationId={analysis?.application_id} opportunityId={analysis?.opportunity_id}
               canAi={ai} canPremium={premium} onUsed={onUsed} startOpen={q.field_id === focusField} />
           ))}
-          <p className="muted small">Gee never presses submit. When every answer is in, check the form and submit it yourself.</p>
+          <p className="muted small">MyGee never presses submit. When every answer is in, check the form and submit it yourself.</p>
         </div>
       )}
     </main>
   );
 }
 
-/** Gee in the answer boxes: works on this page now; "keep" makes it come back on every visit. */
+/** MyGee in the answer boxes: works on this page now; "keep" makes it come back on every visit. */
 function InBox({ url, host }: { url: string; host: string }) {
   const [kept, setKept] = useState<boolean | null>(null);
   useEffect(() => { hasSiteAccess(url).then(setKept).catch(() => setKept(false)); }, [url]);
@@ -290,14 +290,14 @@ function InBox({ url, host }: { url: string; host: string }) {
   });
   return (
     <div className="card col">
-      <Gee>Click into any question on the page and I'll be right there in the box: your details from your Vault and deck, or a draft to edit. Nothing goes in until you click Insert.</Gee>
+      <MyGee>Click into any question on the page and I'll be right there in the box: your details from your Vault and deck, or a draft to edit. Nothing goes in until you click Insert.</MyGee>
       {kept === false && (
         <>
-          <button className="btn" onClick={() => keep.run()} disabled={keep.busy}>Keep Gee in the answer boxes on {host}</button>
-          <p className="muted small">Without this, Gee is in the boxes on this page only, until you leave it.</p>
+          <button className="btn" onClick={() => keep.run()} disabled={keep.busy}>Keep MyGee in the answer boxes on {host}</button>
+          <p className="muted small">Without this, MyGee is in the boxes on this page only, until you leave it.</p>
         </>
       )}
-      {kept && <p className="muted small">Gee is in the answer boxes on {host} every time you visit. Turn this off in Account.</p>}
+      {kept && <p className="muted small">MyGee is in the answer boxes on {host} every time you visit. Turn this off in Account.</p>}
       <ErrorBox error={keep.error} />
     </div>
   );

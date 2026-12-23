@@ -1,6 +1,6 @@
-// ── "Ask Gee about this": which part of the page was pointed at ─────────────
+// ── "Ask MyGee about this": which part of the page was pointed at ─────────────
 // Used by components/g/GeePointer.tsx. Walks up from the element the founder
-// right-clicked, tapped or focused to the nearest one Gee has notes on
+// right-clicked, tapped or focused to the nearest one MyGee has notes on
 // (content/gee-anchors.ts), by its data-gee, data-testid or data-tour name, and
 // falls back to the page's own notes. Also decides when the browser's own
 // right-click menu must stay: text selected, links, images, fields, Shift.
@@ -35,7 +35,7 @@ export function resolvePoint(start: Element | null, pathname: string, has: (key:
 
 const BROWSER_MENU = "a[href], img, video, audio, canvas, input, textarea, select, [contenteditable=''], [contenteditable='true'], [data-browser-menu]";
 
-/** True when the right-click should open the browser's own menu, not Gee's. */
+/** True when the right-click should open the browser's own menu, not MyGee's. */
 export function wantsBrowserMenu(target: Element | null, opts: { shiftKey: boolean; selectedText: string }): boolean {
   if (opts.shiftKey) return true;
   if (opts.selectedText.trim()) return true; // copying text

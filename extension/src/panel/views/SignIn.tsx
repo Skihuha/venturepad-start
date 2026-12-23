@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NewAccountError, sendCode, signInWithGoogle, verifyCode } from "../../lib/auth";
-import { Gee, Notice, openSite, useAction } from "../ui";
+import { MyGee, Notice, openSite, useAction } from "../ui";
 
 /** Google in the worker: Chrome's sign-in window would close the toolbar popup. */
 async function googleViaWorker() {
@@ -34,8 +34,8 @@ export function SignIn({ onSignedIn, reason, viaWorker, compact }: { onSignedIn:
 
   return (
     <main>
-      {!compact && <Gee>Hi, I'm Gee. I read funding pages with you and write answers from your Founder Vault. You check every word before anything goes in a form.</Gee>}
-      {compact && <p className="muted">Sign in, then Gee appears in application answer boxes with suggestions from your pitch deck.</p>}
+      {!compact && <MyGee>Hi, I'm MyGee. I read funding pages with you and write answers from your Founder Vault. You check every word before anything goes in a form.</MyGee>}
+      {compact && <p className="muted">Sign in, then MyGee appears in application answer boxes with suggestions from your pitch deck.</p>}
       {reason && <Notice tone="warn">{reason}</Notice>}
       <div className="card col">
         <h2>Sign in with your VenturePrep account</h2>
@@ -50,7 +50,7 @@ export function SignIn({ onSignedIn, reason, viaWorker, compact }: { onSignedIn:
                 <div><button className="btn ghost" onClick={() => openSite("/auth")}>Finish on VenturePrep</button></div>
               </Notice>
             ) : google.error ? <Notice tone="bad">{(google.error as Error).message}</Notice> : null}
-            {google.busy && <p className="muted small" data-gee="google-help">Finish in the Google window. If it takes you to the VenturePrep website instead of back here, close that window and use a code by email below: this copy of Gee isn't set up for Google sign-in yet.</p>}
+            {google.busy && <p className="muted small" data-gee="google-help">Finish in the Google window. If it takes you to the VenturePrep website instead of back here, close that window and use a code by email below: this copy of MyGee isn't set up for Google sign-in yet.</p>}
             <p className="or"><span>or get a code by email</span></p>
           </>
         )}
@@ -76,11 +76,11 @@ export function SignIn({ onSignedIn, reason, viaWorker, compact }: { onSignedIn:
       </div>
       {!compact && <div className="card col">
         <h3>New to VenturePrep?</h3>
-        <p className="muted">Gee uses your VenturePrep account and Founder Vault. Create the account on VenturePrep, then sign in here.</p>
+        <p className="muted">MyGee uses your VenturePrep account and Founder Vault. Create the account on VenturePrep, then sign in here.</p>
         <button className="btn ghost" onClick={() => openSite("/auth?signup=1")}>Create a VenturePrep account</button>
       </div>}
       {compact && <button className="link" onClick={() => openSite("/auth?signup=1")}>New to VenturePrep? Create an account</button>}
-      <p className="muted small">Gee never submits forms for you, and never shares a document until you confirm. <button className="link" onClick={() => openSite("/privacy")}>Privacy</button></p>
+      <p className="muted small">MyGee never submits forms for you, and never shares a document until you confirm. <button className="link" onClick={() => openSite("/privacy")}>Privacy</button></p>
     </main>
   );
 }

@@ -1,4 +1,4 @@
-// ── Gee: a fund's record from VenturePrep's rounds (for the extension's drawing) ─
+// ── MyGee: a fund's record from VenturePrep's rounds (for the extension's drawing) ─
 // Pure shaping of rows the gee function reads with the service client, the same
 // numbers as investor_insights() on the web profile: the investors it backs
 // rounds with most (top 5) and the round sizes it joined (p25, median, p75, n).

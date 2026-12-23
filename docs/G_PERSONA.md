@@ -1,4 +1,8 @@
-# Gee, the fundraising scout: audit and implementation notes
+# MyGee, your co-founder: audit and implementation notes
+
+> **Update 2026-12-23:** the character is now **MyGee**, "your co-founder" (was Gee, the fundraising
+> scout). Copy speaks as a co-founder and never says "AI"; MyGee never claims to be human. Rules in
+> `frontend/src/config/g-persona.ts`. The notes below use the older names.
 
 > **Update 2026-12-12 (later):** the character is spelled **Gee** and replaces Vee
 > everywhere: the chat, emails, Founder DNA and the in-tool guide are one character.

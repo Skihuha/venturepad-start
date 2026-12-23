@@ -1,4 +1,4 @@
-// ── gee-onboard: Gee plays back a typed or spoken onboarding answer ───────────
+// ── gee-onboard: MyGee plays back a typed or spoken onboarding answer ───────────
 // Signed-in users (verify_jwt = false; the user is checked here).
 //   JSON {step: "goal"|"win", text, goal_label?} → {line, goal}
 //     line: one plain sentence playing the answer back, checked by
@@ -49,7 +49,7 @@ serveWithCors(async (req) => {
   // ── Spoken answer → text
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
     const form = await req.formData().catch(() => null);
-    // "chat": hold to talk in Ask Gee and Gee chat on phones; its own, larger allowance
+    // "chat": hold to talk in Ask MyGee and MyGee chat on phones; its own, larger allowance
     const chat = form?.get("purpose") === "chat";
     const lim = chat ? { key: `gee-chat-voice:${user.id}`, hour: 20, day: 60, name: "gee-chat-voice" } : { key: `gee-onboard-voice:${user.id}`, hour: 10, day: 30, name: "gee-onboard-voice" };
     if (!(await allow(admin, { key: lim.key, limit: lim.hour, windowS: 3600 }, daily(lim.name, user.id, lim.day)))) {
@@ -69,7 +69,7 @@ serveWithCors(async (req) => {
   if (body.step === "thesis") {
     const said = typeof body.text === "string" ? body.text.trim() : "";
     const kind = typeof body.kind === "string" ? body.kind.slice(0, 40) : null;
-    if (said.length < 10 || said.length > MAX_THESIS_INPUT) return json({ error: "Tell Gee in a sentence or two (up to 600 characters)." }, 400);
+    if (said.length < 10 || said.length > MAX_THESIS_INPUT) return json({ error: "Tell MyGee in a sentence or two (up to 600 characters)." }, 400);
     if (injectionSignals(said).length) return json({ draft: null });
     if (!(await allow(admin, { key: `gee-thesis:${user.id}`, limit: 6, windowS: 3600 }, daily("gee-thesis", user.id, 15)))) {
       return json({ error: "That's a lot of drafts for now. Fill in the thesis yourself, or try again in an hour." }, 429);

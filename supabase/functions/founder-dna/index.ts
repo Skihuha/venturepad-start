@@ -1,11 +1,11 @@
 // ── founder-dna: Founder DNA v4 (and v3 for clients that started before it) ──
 // Investors back the founder before the product. v4 reads the founder: six traits from
-// everyday scenario taps (code), two short stories (Gee reads and quotes them), and the
+// everyday scenario taps (code), two short stories (MyGee reads and quotes them), and the
 // investor lens for the strongest traits (authored copy in _shared/dna-traits.ts).
 // JSON in/out, except a spoken story (multipart audio → text).
 //   path      {context?}            guests too: the question bank (no weights) and, for a
 //                                   signed-in founder, the stage and raise status already known.
-//   playback  {key, answer, tone}   guests too: Gee's one-line play-back of a story;
+//   playback  {key, answer, tone}   guests too: MyGee's one-line play-back of a story;
 //                                   {line: null} when the model fails or the check rejects it.
 //   (audio)   multipart "file"      guests too: a spoken story as text (Whisper).
 //   report    {bank_version: 4, context, tone, seed, answers}   signed in: re-scores
@@ -306,7 +306,7 @@ async function path(admin: SupabaseClient, uid: string | null) {
 
 const PLAYBACK_MAX = 600;
 
-/** Gee's one-line play-back of a story; {line: null} when it can't be trusted. */
+/** MyGee's one-line play-back of a story; {line: null} when it can't be trusted. */
 async function playback(admin: SupabaseClient, uid: string | null, ip: string, b: Record<string, unknown>) {
   const q = V4_STORIES.find((x) => x.key === b.key);
   const answer = typeof b.answer === "string" ? b.answer.trim().slice(0, PLAYBACK_MAX) : "";
@@ -367,7 +367,7 @@ async function reportV4(admin: SupabaseClient, uid: string, email: string | null
     if (t && !junkReason(t)) stories[q.key] = t;
   }
   if (!Object.keys(stories).length) {
-    throw new HttpError(422, "Give Gee one real story, a sentence or two, and the read gets much sharper.", "junk");
+    throw new HttpError(422, "Give MyGee one real story, a sentence or two, and the read gets much sharper.", "junk");
   }
   const tapLines = taps.map((a) => {
     const q = qs.find((x) => x.key === a.key);

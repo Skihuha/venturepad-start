@@ -58,7 +58,7 @@ async function call<T>(body: Record<string, unknown> | FormData): Promise<T> {
     const status = ctx?.status ?? 0;
     const c: DnaErrorCode = (["auth_required", "insufficient_credits", "junk", "bad_request", "bank_outdated", "rate_limited"] as string[]).includes(code) ? code as DnaErrorCode
       : status === 401 ? "auth_required" : status === 402 ? "insufficient_credits" : "unavailable";
-    throw new DnaError(detail || "Couldn't reach Gee. Try again in a moment.", c);
+    throw new DnaError(detail || "Couldn't reach MyGee. Try again in a moment.", c);
   }
   return data as T;
 }
@@ -71,7 +71,7 @@ export const founderDna = {
   // ── v4 ──
   /** What the profile already knows (stage, raise status), to confirm with one tap. */
   path: () => call<{ bank_version: number; prefill: Partial<V4Context> }>({ action: "path" }),
-  /** Gee's one-line play-back of a story; null when Gee has nothing trustworthy to say. */
+  /** MyGee's one-line play-back of a story; null when MyGee has nothing trustworthy to say. */
   async playback(key: string, answer: string, tone: Tone): Promise<string | null> {
     const wait = new Promise<null>((r) => setTimeout(() => r(null), 5000));
     const ask = call<{ line: string | null }>({ action: "playback", key, answer, tone }).then((r) => r.line ?? null).catch(() => null);

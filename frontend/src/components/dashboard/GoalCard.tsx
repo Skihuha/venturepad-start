@@ -1,5 +1,5 @@
 // ── Home: the founder's goal and the plan built from it ─────────────────────
-// Shows what the founder told Gee in the first-sign-in interview (founder_goals)
+// Shows what the founder told MyGee in the first-sign-in interview (founder_goals)
 // and the plan as sketch cards (GSketchCard), each a link to its tool, ticked
 // when the founder has used it. The tracker card shows their own funnel.
 // "Change" opens the interview again. Founders who joined before the interview

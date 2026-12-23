@@ -6,7 +6,7 @@ import { GeePointer, walkWithGee } from "@/components/g/GeePointer";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// jsdom lays nothing out: give every element a size so Gee finds the stops
+// jsdom lays nothing out: give every element a size so MyGee finds the stops
 beforeAll(() => {
   Element.prototype.getBoundingClientRect = function () { return { x: 10, y: 10, top: 10, left: 10, right: 110, bottom: 50, width: 100, height: 40, toJSON() {} } as DOMRect; };
 });
@@ -26,7 +26,7 @@ describe("Show me around: 1/3, Next, Back, Skip", () => {
     act(() => walkWithGee({ id: "t", stops: [
       { keys: ["nav-dashboard"], text: "Home is where you start each visit." },
       { keys: ["nav-agents"], text: "The tools that do the work live here." },
-      { keys: ["venture-chat"], text: "Ask Gee anything from this button." },
+      { keys: ["venture-chat"], text: "Ask MyGee anything from this button." },
     ] }));
     await act(() => wait(250));
     expect(screen.getByText("1/3")).toBeTruthy();

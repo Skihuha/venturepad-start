@@ -1,7 +1,7 @@
-// ── /welcome: Gee says hello on a first visit ───────────────────────────────
+// ── /welcome: MyGee says hello on a first visit ───────────────────────────────
 // Opened by the homepage's Start buttons once per device for signed-out visitors
-// (useStartHref). Two short screens: Gee arrives large, settles into a card with a
-// little confetti and says who Gee is; then "have we met before?" sends new
+// (useStartHref). Two short screens: MyGee arrives large, settles into a card with a
+// little confetti and says who MyGee is; then "have we met before?" sends new
 // founders to the free Founder DNA check and returning ones to log in.
 // Skip is always one tap away. Signed-in founders never see it.
 import { useEffect, useState } from "react";
@@ -47,7 +47,7 @@ export default function WelcomePage() {
       <main id="main" tabIndex={-1} className="outline-none relative px-4 pb-16 max-w-xl mx-auto">
         {step === "hello" ? (
           <section aria-labelledby="welcome-title" className="relative mt-2 rounded-3xl border border-border/60 bg-card/90 backdrop-blur-sm p-6 sm:p-8 text-center shadow-sm">
-            {/* Gee arrives big, then settles; confetti as Gee lands. */}
+            {/* MyGee arrives big, then settles; confetti as MyGee lands. */}
             <div className="relative flex justify-center">
               <GCharacter pose="acknowledging" size="md" className="g-arrive h-44 sm:h-52" animation="idle" title={H.artLabel} />
               <GCelebrate id="welcome-hello" delayMs={850} />
@@ -66,7 +66,7 @@ export default function WelcomePage() {
           </section>
         ) : (
           <section aria-labelledby="fork-title" className="g-rise mt-2 space-y-4">
-            {/* Gee asks; the two answers are big cards. */}
+            {/* MyGee asks; the two answers are big cards. */}
             <div className="flex items-start gap-3">
               <GAvatar size="lg" facing className="mt-1" />
               <div className="relative flex-1 rounded-2xl rounded-tl-sm border border-border/60 bg-card p-5 shadow-sm">
