@@ -20,7 +20,7 @@ export const G_LANDING = {
     kicker: "For founders building in Africa",
     headline: "Close your funding round faster",
     headlineAccent: "through investors who already back startups like yours.",
-    sub: "MyGee, your co-founder, fixes the deck with you, practises the hard questions and shortlists who to pitch, so you walk in ready.",
+    sub: "MyGee, your co-founder, finds who has funded startups in your sector, then gets your deck and pitch ready for them.",
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
     note: "Free. About 6 minutes. No account needed to start.",
