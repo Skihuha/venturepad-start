@@ -1,4 +1,4 @@
-import { takeMatchStart } from "@/lib/sector-backers";
+import { rememberMatchStart, takeMatchStart } from "@/lib/match-start";
 import { cloudMe } from "@/lib/cloud-me";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
@@ -104,6 +104,9 @@ export function TagSelect({ options, selected, onChange, label, optional = false
 // ─── Main ─────────────────────────────────────────────────────────────────────
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
+  // From the homepage's main button: Investor Match opens once they're in.
+  const toMatch = searchParams.get("from") === "investors";
+  useEffect(() => { if (toMatch) rememberMatchStart(); }, [toMatch]);
   const [isSignUp, setIsSignUp] = useState(searchParams.get("signup") === "1" || searchParams.get("mode") === "signup");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
@@ -546,7 +549,7 @@ export default function AuthPage() {
               {/* MyGee greets returning founders. */}
               <div className="mb-6">
                 <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.loginHeading}</h1>
-                <GSpeechBubble message={G_AUTH.loginSpeech} className="mt-4" testId="g-auth-login" />
+                <GSpeechBubble message={toMatch ? G_AUTH.loginMatchSpeech : G_AUTH.loginSpeech} className="mt-4" testId="g-auth-login" />
               </div>
 
               <form onSubmit={handleLogin} className="space-y-4">
@@ -605,7 +608,7 @@ export default function AuthPage() {
                 {/* MyGee says why the account helps, before the first question. */}
                 <div className="mb-6">
                   <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.signupHeading}</h1>
-                  <GSpeechBubble message={G_AUTH.signupSpeech} className="mt-4" testId="g-auth-signup" />
+                  <GSpeechBubble message={toMatch ? G_AUTH.signupMatchSpeech : G_AUTH.signupSpeech} className="mt-4" testId="g-auth-signup" />
                   <h2 className="mt-6 text-center text-lg font-bold">I am joining as a...</h2>
                   <p className="text-center text-sm text-muted-foreground mt-1">This determines your tools and experience.</p>
                 </div>
