@@ -18,9 +18,9 @@ export const G_LANDING = {
   hero: {
     greeting: "Habari! Welcome.",
     kicker: "For founders building in Africa",
-    headline: "You don't have to build it",
-    headlineAccent: "alone.",
-    sub: "MyGee is your co-founder: going through your deck, practising the pitch, looking for investors and writing applications with you.",
+    headline: "Close your funding round faster",
+    headlineAccent: "through investors who already back startups like yours.",
+    sub: "MyGee, your co-founder, fixes the deck with you, practises the hard questions and shortlists who to pitch, so you walk in ready.",
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
     note: "Free. About 6 minutes. No account needed to start.",

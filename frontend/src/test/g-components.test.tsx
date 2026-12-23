@@ -21,8 +21,8 @@ describe("MyGee persona and copy", () => {
     const all = JSON.stringify(copy, (_k, v) => (typeof v === "function" ? String(v) : v)).toLowerCase();
     for (const bad of ["guarantee you", "will get funded", "guaranteed", "100%", "secure funding"]) expect(all).not.toContain(bad);
   });
-  it("uses the brief's headline and Meet MyGee lines", () => {
-    expect(G_LANDING.hero.headline).toBe("You don't have to build it");
+  it("says what founders get in the headline, and has the Meet MyGee lines", () => {
+    expect(G_LANDING.hero.headline).toBe("Close your funding round faster");
     expect(G_LANDING.meetG.heading).toBe("Meet MyGee. Your co-founder.");
     expect(G_TOOL_INTRO["deck-doctor"]).toMatch(/the way an investor would/);
   });

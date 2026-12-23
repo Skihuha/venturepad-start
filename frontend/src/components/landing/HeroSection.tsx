@@ -49,7 +49,7 @@ export function HeroSection() {
             </p>
           </div>
           <p className="mt-6 text-xs sm:text-sm font-bold uppercase tracking-[0.2em] text-accent">{C.greeting}</p>
-          <h1 id="hero-title" className="mt-2 text-[2.5rem] leading-[1.05] sm:text-6xl lg:text-7xl font-extrabold tracking-tight">
+          <h1 id="hero-title" className="mt-2 text-[2.125rem] leading-[1.08] sm:text-5xl lg:text-6xl font-extrabold tracking-tight">
             {C.headline} <span className="text-accent">{C.headlineAccent}</span>
           </h1>
           <p className="mt-5 text-lg sm:text-xl md:text-2xl font-semibold leading-snug max-w-2xl">{C.sub}</p>
