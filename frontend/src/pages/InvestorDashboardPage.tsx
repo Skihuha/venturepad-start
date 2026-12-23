@@ -61,7 +61,7 @@ function chequeText(p: InvestorProfile) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function InvestorDashboardPage() {
-  // ?thesis=edit (Gee's plan after onboarding) opens the thesis editor.
+  // ?thesis=edit (MyGee's plan after onboarding) opens the thesis editor.
   const [editing, setEditing] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("thesis") === "edit");
   const { data: profile, isLoading } = useQuery({
     queryKey: ["investorProfile"],

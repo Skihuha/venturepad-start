@@ -15,7 +15,7 @@ export interface Ctx {
   rid: string;
   admin: SupabaseClient;
   uid: string;
-  /** Whose Vault Gee writes from: the founder's own, or their team owner's (read-only). */
+  /** Whose Vault MyGee writes from: the founder's own, or their team owner's (read-only). */
   vaultUid: string;
   team: { owner_id: string; owner_name: string | null } | null;
   email: string | null;
@@ -95,9 +95,9 @@ export async function idempotent(ctx: Ctx, route: string, run: () => Promise<{ s
   if (claim.error) {
     if (claim.error.code !== "23505") dbFail(ctx, "idempotency.claim", claim.error);
     const { data } = await ctx.admin.from("gee_idempotency").select("route,status,response,created_at").eq("user_id", ctx.uid).eq("key", key).maybeSingle();
-    if (!data) throw new ApiError(409, "request_in_progress", "Gee is still working on that. Wait a moment.");
+    if (!data) throw new ApiError(409, "request_in_progress", "MyGee is still working on that. Wait a moment.");
     if (data.route !== route) throw new ApiError(409, "idempotency_key_reused", "That Idempotency-Key was already used for a different request.");
-    if (data.status === 0) throw new ApiError(409, "request_in_progress", "Gee is still working on that. Wait a moment.");
+    if (data.status === 0) throw new ApiError(409, "request_in_progress", "MyGee is still working on that. Wait a moment.");
     return new Reply(data.status, data.response);
   }
   let out: { status: number; body: unknown };

@@ -107,7 +107,7 @@ export async function readVaultDocs(ctx: Ctx, docs: VaultDoc[], max = 2, hasText
       try {
         const run = await runJson(DocFactsSchema, docFactsMessages({ title, kind, text, keys: DOC_FACT_KEYS }), PROMPT_VERSIONS.docfacts, { maxTokens: 3000, temperature: 0.1, timeoutMs: 30_000 });
         const { kept, dropped } = verifyExtracted(run.data.facts, readable);
-        // the new version replaces what Gee read from older versions of this file
+        // the new version replaces what MyGee read from older versions of this file
         const { error: de } = await ctx.admin.from("gee_facts").update({ deleted_at: new Date().toISOString() })
           .eq("user_id", ctx.vaultUid).eq("document_id", doc.id).eq("source", "document").is("deleted_at", null);
         dbFail(ctx, "docreads.retire", de);
@@ -202,7 +202,7 @@ export async function readRows(ctx: Ctx, docs: VaultDoc[]): Promise<Map<string, 
   return m;
 }
 
-/** Everything Gee knows from the founder's files: indexes and reads what's new (capped), then the pages. */
+/** Everything MyGee knows from the founder's files: indexes and reads what's new (capped), then the pages. */
 export async function knowledge(ctx: Ctx, docs: VaultDoc[], maxRead = 2) {
   const pages = await loadPages(ctx, docs);
   const before = await readRows(ctx, docs);
@@ -235,11 +235,11 @@ export function profileClash(facts: Fact[]): { drop: Set<string>; note: string |
   const sector = prof.find((f) => f.key === "sector")?.value;
   return {
     drop: new Set(prof.map((f) => f.id)),
-    note: `Your VenturePrep profile says "${profName.value}"${sector ? ` (${sector})` : ""}, but your files are about ${docName.value}. Gee wrote from your files. Update your profile on VenturePrep so they agree.`,
+    note: `Your VenturePrep profile says "${profName.value}"${sector ? ` (${sector})` : ""}, but your files are about ${docName.value}. MyGee wrote from your files. Update your profile on VenturePrep so they agree.`,
   };
 }
 
-/** What Gee is working from: the files it read, and what they don't cover. */
+/** What MyGee is working from: the files it read, and what they don't cover. */
 export function coverage(facts: Fact[], docs: VaultDoc[], read: DocRead[], scanned: string[] = []) {
   const fromDocs = facts.filter((f) => f.source === "document").length;
   const typed = facts.length - fromDocs;
@@ -247,10 +247,10 @@ export function coverage(facts: Fact[], docs: VaultDoc[], read: DocRead[], scann
   const known = [...new Set(facts.map((f) => f.label))];
   const deck = read.find((r) => r.status === "read" && r.kind === "pitch_deck");
   const basis = read.filter((r) => r.status === "read").length
-    ? `Gee read ${read.filter((r) => r.status === "read").map((r) => `"${r.title}" (${r.pages} page${r.pages === 1 ? "" : "s"})`).reduce((acc, t, i, all) => acc + (i === 0 ? "" : i === all.length - 1 ? " and " : ", ") + t, "")}${deck && typed < 4 ? " and is using it as the baseline" : ""}.`
+    ? `MyGee read ${read.filter((r) => r.status === "read").map((r) => `"${r.title}" (${r.pages} page${r.pages === 1 ? "" : "s"})`).reduce((acc, t, i, all) => acc + (i === 0 ? "" : i === all.length - 1 ? " and " : ", ") + t, "")}${deck && typed < 4 ? " and is using it as the baseline" : ""}.`
     : null;
   const message = thin
-    ? `Gee knows very little about your startup${known.length ? ` (only: ${known.slice(0, 4).join(", ").toLowerCase()})` : ""}, so this rests on ${facts.length === 1 ? "one fact" : `${facts.length} facts`}. Add your pitch deck to your Founder Vault or take Founder DNA, then check again.`
+    ? `MyGee knows very little about your startup${known.length ? ` (only: ${known.slice(0, 4).join(", ").toLowerCase()})` : ""}, so this rests on ${facts.length === 1 ? "one fact" : `${facts.length} facts`}. Add your pitch deck to your Founder Vault or take Founder DNA, then check again.`
     : null;
   return { facts: facts.length, from_documents: fromDocs, documents: docs.length, documents_read: read, thin, known, basis, gaps: documentGaps(facts, docs, scanned), message };
 }
@@ -270,14 +270,14 @@ export async function ownedOpportunity(ctx: Ctx, id: string | undefined): Promis
   return data;
 }
 
-/** One Gee use; refunded if the AI step fails. */
+/** One MyGee use; refunded if the AI step fails. */
 export async function take(ctx: Ctx, feature: "gee_analyse" | "gee_answer"): Promise<string> {
   const { data, error } = await ctx.admin.rpc("gee_take", { _user: ctx.uid, _feature: feature });
   dbFail(ctx, "take", error);
   if (!data?.ok) throw new ApiError(402, "allowance_used", NO_USES);
   return data.pass_id;
 }
-const NO_USES = "You have no Gee uses left. One use covers a whole application. More come with a VenturePrep package.";
+const NO_USES = "You have no MyGee uses left. One use covers a whole application. More come with a VenturePrep package.";
 
 /** A draft on an application: the first one in 30 days takes one use, the rest are free
  *  (gee_application_use). A draft with no page to tie it to takes a use as before. */
@@ -305,6 +305,6 @@ export async function refund(ctx: Ctx, feature: string, reason: string) {
 }
 export function aiFailure(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
-  if (e instanceof AiError && e.status === 429) return new ApiError(503, "ai_busy", "Gee's writing service is busy. Try again in a minute; you weren't charged.");
-  return new ApiError(503, "ai_unavailable", "Gee couldn't reach its writing service. Try again shortly; you weren't charged.");
+  if (e instanceof AiError && e.status === 429) return new ApiError(503, "ai_busy", "MyGee's writing service is busy. Try again in a minute; you weren't charged.");
+  return new ApiError(503, "ai_unavailable", "MyGee couldn't reach its writing service. Try again shortly; you weren't charged.");
 }

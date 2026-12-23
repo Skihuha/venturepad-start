@@ -28,7 +28,7 @@ import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { GCelebrate } from "@/components/g/GCelebrate";
 import { G_RESULTS } from "@/content/g-copy";
 
-/** Gee's line for the debrief, from the scored parts of this meeting (70+ counts as handled well, the same line the score colours use). */
+/** MyGee's line for the debrief, from the scored parts of this meeting (70+ counts as handled well, the same line the score colours use). */
 function simLine(dims: { score: number | null }[]): string {
   const scored = dims.filter((d) => d.score != null) as { score: number }[];
   const strong = scored.filter((d) => d.score >= 70).length;
@@ -85,7 +85,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
       <EmailReportButton kind="sim" id={sessionId} className="justify-end" />
       {sessionId && <div className="flex justify-end"><ShareWithAdvisor kind="sim" reportId={sessionId} /></div>}
-      {/* Gee reads the debrief with you; Gee never speaks for the (fictional) investor. */}
+      {/* MyGee reads the debrief with you; MyGee never speaks for the (fictional) investor. */}
       <div className="relative">
         <GSpeechBubble message={simLine(dims)} reaction="nod" announce testId="g-sim-complete" />
         {/* A strong meeting (70 or more) earns a celebration, once per session. */}

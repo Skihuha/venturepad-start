@@ -1,6 +1,6 @@
-# Gee quality eval
+# MyGee quality eval
 
-Checks Gee's answers on **real funding pages** with the **real model**, as the final audit asked
+Checks MyGee's answers on **real funding pages** with the **real model**, as the final audit asked
 before launch. Nothing here is shown to founders. The test founder's Vault is fictional test data.
 
 ## What it measures
@@ -8,7 +8,7 @@ before launch. Nothing here is shown to founders. The test founder's Vault is fi
 - answers within the form's limit (a draft over its limit fails the run);
 - answers with a figure the Vault doesn't back (`unsupported_figure` warnings);
 - gaps left as `[placeholders]` when facts are missing;
-- pages with instructions aimed at AI that Gee caught.
+- pages with instructions aimed at AI that MyGee caught.
 
 ## Adding pages
 

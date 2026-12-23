@@ -1,4 +1,4 @@
-// ── Gee: the AI steps (prompts, output schemas, validation, retry) ──────────
+// ── MyGee: the AI steps (prompts, output schemas, validation, retry) ──────────
 // Four model calls exist, each small and checked:
 //   DOCFACTS     reads one of the founder's own files → facts with page and quote
 //   OPPORTUNITY  reads a funding page → criteria, priorities, documents, deadline
@@ -148,7 +148,7 @@ export const OPTION_STYLES = [
   { style: "story", label: "Story", how: "STORY: opens with why the founder started this and why now, as the material tells it, then answers the question. If the material doesn't say why they started, open with the problem the files describe instead." },
 ] as const;
 export type OptionStyle = typeof OPTION_STYLES[number]["style"];
-/** Gee's private plan for the question, written before the answers and never shown to the founder. */
+/** MyGee's private plan for the question, written before the answers and never shown to the founder. */
 export const BriefSchema = z.object({
   asks: z.string().max(600).default(""),
   reviewer_wants: z.string().max(600).default(""),
@@ -175,7 +175,7 @@ export function answerOptionsMessages(p: Parameters<typeof answerMessages>[0]): 
     .replace(/Return JSON: \{"answer".*\n/, "");
   m[0] = { role: "system", content: [
     sys,
-    "Think before you write, and put your thinking in \"brief\" (private to Gee, never shown to the founder):",
+    "Think before you write, and put your thinking in \"brief\" (private to MyGee, never shown to the founder):",
     "- asks: what the question is really asking, in one sentence, as opposed to how it first reads (e.g. \"Why now?\" asks what changed that makes this the moment, not the company's history).",
     "- reviewer_wants: what the person scoring it is looking for, from the question, the help text and the funder's priorities.",
     "- best_evidence: the FACT ids or excerpt points that answer it best, strongest first. Only what serves this question.",
@@ -189,8 +189,8 @@ export function answerOptionsMessages(p: Parameters<typeof answerMessages>[0]): 
   return m;
 }
 
-// ── The critic: Gee reads its own drafts as a hard reviewer, then fixes them ──
-// Private to Gee. It may only cut, reorder and tighten, or use the founder's FACTS and
+// ── The critic: MyGee reads its own drafts as a hard reviewer, then fixes them ──
+// Private to MyGee. It may only cut, reorder and tighten, or use the founder's FACTS and
 // EXCERPTS; it never adds a claim. The checks after it (limits, facts, unbacked
 // sentences) still run on what it returns.
 export const CritiqueSchema = z.object({

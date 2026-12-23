@@ -1,6 +1,6 @@
-// ── Gee's own errors in a web page ──────────────────────────────────────────
+// ── MyGee's own errors in a web page ──────────────────────────────────────────
 // Content scripts meet events from every site (1.2.3 crashed on a keydown without a
-// key). An uncaught error thrown from Gee's own script is stopped here, so it doesn't
+// key). An uncaught error thrown from MyGee's own script is stopped here, so it doesn't
 // land on Chrome's Errors page, and sent to the worker, which reports its name and first
 // line only (never page text). The page's own errors are left alone.
 export function isGeeError(filename: string | undefined, stack: string | undefined, base: string): boolean {
@@ -16,7 +16,7 @@ export function catchGeeCrashes() {
     if (sent >= 5) return; // a few per page at most
     sent++;
     const message = String((err as Error)?.message ?? err ?? "").split("\n")[0].slice(0, 200);
-    try { chrome.runtime.sendMessage({ type: "gee:inline:crash", code, message }).catch(() => undefined); } catch { /* worker asleep or Gee updated */ }
+    try { chrome.runtime.sendMessage({ type: "gee:inline:crash", code, message }).catch(() => undefined); } catch { /* worker asleep or MyGee updated */ }
   };
   window.addEventListener("error", (e) => {
     if (!isGeeError(e.filename, (e.error as Error | undefined)?.stack, base)) return;

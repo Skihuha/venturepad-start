@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A local Supabase-shaped stack without Docker, for Gee's end-to-end tests:
+# A local Supabase-shaped stack without Docker, for MyGee's end-to-end tests:
 #   Postgres (local binaries) + every migration, Supabase Auth (GoTrue), PostgREST,
 #   the `gee` and `dataroom` Edge Functions under Deno, a stand-in AI provider, and a
 #   gateway on :54321 that routes /auth/v1, /rest/v1 and /functions/v1 like Supabase

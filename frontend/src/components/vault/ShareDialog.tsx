@@ -33,7 +33,7 @@ const PRESETS: Record<Preset, { label: string; hint: string; icon: typeof Rocket
   quick: { label: "Quick", hint: "No gates; email optional. Best for a first, cold send.", icon: Rocket,
     apply: (f) => ({ ...f, purpose: "investor", require_email: false, verify_email: false, ask_email: true, requires_nda: false, allow_download: false,
       enable_qa: true, enable_ai_qa: false, ai_review: false, allow_comments: false }) },
-  standard: { label: "Standard", hint: "Asks for their email. AI drafts answers you approve.", icon: Shield,
+  standard: { label: "Standard", hint: "Asks for their email. MyGee drafts answers, you approve them.", icon: Shield,
     apply: (f) => ({ ...f, purpose: "investor", require_email: true, verify_email: false, requires_nda: false, allow_download: false,
       enable_qa: true, enable_ai_qa: true, ai_review: true, allow_comments: false }) },
   confidential: { label: "Confidential", hint: "Verified email, NDA, no downloads. For diligence.", icon: ShieldCheck,
@@ -294,11 +294,11 @@ export function ShareDialog({ open, onClose, target, share, docs, rooms, startup
               <ToggleRow label="Allow downloads" hint="Off: they can read but not save the files." checked={form.allow_download} onChange={(v) => set("allow_download", v)} />
               <ToggleRow label="Let them ask questions" checked={form.enable_qa} onChange={(v) => set("enable_qa", v)} />
               {form.enable_qa && (
-                <ToggleRow label="AI answers from your documents" hint="Only answers what your documents say, with page references. You see every question."
+                <ToggleRow label="Answers from your documents" hint="Only answers what your documents say, with page references. You see every question."
                   checked={form.enable_ai_qa} onChange={(v) => set("enable_ai_qa", v)} />
               )}
               {form.enable_qa && form.enable_ai_qa && (
-                <ToggleRow label="I approve AI answers first" hint="Safer: the AI drafts, you approve or edit, then they see it. Off: they get the answer instantly."
+                <ToggleRow label="I approve answers first" hint="Safer: MyGee drafts, you approve or edit, then they see it. Off: they get the answer instantly."
                   checked={form.ai_review} onChange={(v) => set("ai_review", v)} />
               )}
               <ToggleRow label="Page comments" hint="For advisors or co-founders reviewing: comments come only to you." checked={form.allow_comments} onChange={(v) => set("allow_comments", v)} />

@@ -15,7 +15,7 @@ rerouteAuthCallback();
 rerouteDeepLink();
 // Long-open tabs move to a new release on their next navigation (lib/app-version.ts).
 watchForNewVersion();
-// The founder's colour for Gee (lib/gee-colour.ts), before the first paint.
+// The founder's colour for MyGee (lib/gee-colour.ts), before the first paint.
 initGeeColour();
 // Keep Chrome's "install app" offer for Home's "Add to home screen" card (components/layout/InstallPrompt.tsx),
 // but only where that card can show (phones, not closed before); elsewhere Chrome keeps its own offer.

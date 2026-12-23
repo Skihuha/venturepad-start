@@ -1,4 +1,4 @@
-// ── Gee: reusing answers the founder approved before ────────────────────────
+// ── MyGee: reusing answers the founder approved before ────────────────────────
 import { questionKey } from "./text.ts";
 
 const STOP = new Set(["the", "and", "your", "you", "our", "for", "with", "what", "how", "are", "does", "this", "that", "please", "describe", "tell", "about", "explain", "provide", "briefly", "give", "from", "have", "has", "who", "why", "which", "will", "into", "its", "their", "plan", "many", "much", "number", "list"]);

@@ -170,7 +170,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="contents"><FolderOpen className="h-3.5 w-3.5 mr-1" /> Contents</TabsTrigger>
           <TabsTrigger value="round"><Banknote className="h-3.5 w-3.5 mr-1" /> Round & proof</TabsTrigger>
-          <TabsTrigger value="checks"><ShieldAlert className="h-3.5 w-3.5 mr-1" /> AI checks</TabsTrigger>
+          <TabsTrigger value="checks"><ShieldAlert className="h-3.5 w-3.5 mr-1" /> Checks</TabsTrigger>
           <TabsTrigger value="updates"><Newspaper className="h-3.5 w-3.5 mr-1" /> Investor updates</TabsTrigger>
           <TabsTrigger value="brand"><Palette className="h-3.5 w-3.5 mr-1" /> Look & welcome</TabsTrigger>
         </TabsList>

@@ -1,6 +1,6 @@
-// ── Pick Gee's colour ──────────────────────────────────────────────────────────
+// ── Pick MyGee's colour ──────────────────────────────────────────────────────────
 // Six swatches (lib/gee-colour.ts). Shown on onboarding's hello screen and in the
-// Ask Gee panel. Each swatch is a 40px radio; the choice applies at once.
+// Ask MyGee panel. Each swatch is a 40px radio; the choice applies at once.
 import { useEffect, useState } from "react";
 import { Check } from "@/components/icons";
 import { GEE_COLOURS, GEE_COLOUR_EVENT, geeColour, setGeeColour } from "@/lib/gee-colour";

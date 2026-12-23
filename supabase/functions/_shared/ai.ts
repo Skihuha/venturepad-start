@@ -57,7 +57,7 @@ export async function aiChat(
 ): Promise<{ text?: string; response?: Response; provider: AiProvider; model: string }> {
   const picked = pickProvider(opts.provider);
   if (!picked) throw new AiError("No AI key configured (set GROQ_API_KEY)", 503);
-  if (!(await aiBudgetOk(opts.agent ?? currentAgent()))) throw new AiError("The app's AI allowance for today is used up", 429);
+  if (!(await aiBudgetOk(opts.agent ?? currentAgent()))) throw new AiError("MyGee has reached today's limit. Try again tomorrow", 429);
   const { provider, key } = picked;
   const model = opts.model || Deno.env.get("AI_MODEL") || DEFAULT_MODEL[provider];
 
@@ -86,7 +86,7 @@ export async function aiChat(
   if (provider === "groq" && model.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
 
   const entry = `${provider}:${model}`;
-  if (breakerOpen(entry)) throw new AiError("The AI is unavailable right now — try again shortly", 503);
+  if (breakerOpen(entry)) throw new AiError("MyGee is unavailable right now — try again shortly", 503);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 30_000);
   let res: Response;
@@ -100,14 +100,14 @@ export async function aiChat(
   } catch {
     clearTimeout(timer);
     breakerTrip(entry, 504);
-    throw new AiError("The AI provider took too long to answer", 504);
+    throw new AiError("That took too long. Try again", 504);
   }
   if (!res.ok) {
     clearTimeout(timer);
     const detail = (await res.text()).slice(0, 300);
     console.error(`[ai] ${provider} ${res.status}: ${detail}`);
     breakerTrip(entry, res.status);
-    if (res.status === 429) throw new AiError("The AI is busy right now — try again in a minute", 429);
+    if (res.status === 429) throw new AiError("MyGee is busy right now — try again in a minute", 429);
     if (res.status === 402) throw new AiError("AI credits are used up", 503);
     throw new AiError(`AI provider error (${res.status})`, 502);
   }
@@ -187,7 +187,7 @@ export interface ChainOpts { maxTokens?: number; temperature?: number; json?: bo
 
 export async function aiChain(chain: string[], messages: ChatMessage[],
   opts: ChainOpts = {}): Promise<ChainResult> {
-  if (!(await aiBudgetOk(opts.agent ?? currentAgent()))) throw new AiError("The app's AI allowance for today is used up", 429);
+  if (!(await aiBudgetOk(opts.agent ?? currentAgent()))) throw new AiError("MyGee has reached today's limit. Try again tomorrow", 429);
   return runChain(chain, messages, opts);
 }
 
@@ -242,7 +242,7 @@ export function chainFromEnv(name: string, fallback: string[]): string[] {
 
 /**
  * A second provider behind every chain, so a Groq outage or policy change doesn't stop
- * every agent and Gee. AI_BACKUP_CHAIN (e.g. "anthropic:claude-haiku-5-5") is appended to
+ * every agent and MyGee. AI_BACKUP_CHAIN (e.g. "anthropic:claude-haiku-5-5") is appended to
  * every chain; with ANTHROPIC_API_KEY set and no AI_BACKUP_CHAIN, Claude Haiku is the backup.
  * Entries whose provider has no key are skipped by runChain, so this costs nothing unset.
  */

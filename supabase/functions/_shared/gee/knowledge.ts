@@ -1,6 +1,6 @@
-// ── Gee: the founder's files as one knowledge base ──────────────────────────
+// ── MyGee: the founder's files as one knowledge base ──────────────────────────
 // Every Vault file with text (deck, plan, model, datasheet, CR12, contracts…) is
-// part of what Gee knows, page by page. For each question Gee picks the pages that
+// part of what MyGee knows, page by page. For each question MyGee picks the pages that
 // talk about it (and, for "about your company" questions, the deck's own summary
 // pages), and the model writes only from those pages and the fact ledger.
 //

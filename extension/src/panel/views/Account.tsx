@@ -8,7 +8,7 @@ import { Team } from "./Team";
 import { canUsePremium } from "./Gate";
 
 const STATE_LABEL: Record<string, string> = {
-  active: "Gee is on", free: "Free uses", allowance_used: "All Gee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include Gee", suspended: "Suspended",
+  active: "MyGee is on", free: "Free uses", allowance_used: "All MyGee uses spent", no_subscription: "No package", expired: "Package ended", no_entitlement: "Package doesn't include MyGee", suspended: "Suspended",
 };
 
 export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () => void; onRefresh: () => void }) {
@@ -32,8 +32,8 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         {me.user.name && <p className="muted">{me.user.email}</p>}
         <div className="row"><span className={`pill ${e.state === "active" ? "good" : "warn"}`}>{STATE_LABEL[e.state] ?? e.state}</span></div>
         {e.package && <p className="small">Package: {e.package.name}, until {fmtDate(e.package.ends_at)}. Packages are one-off; nothing renews automatically.</p>}
-        {e.free && e.state === "free" && <p className="small">Free Gee uses: {e.free.used} of {e.free.allowance} used, {e.free.remaining} left. One application counts as one use.</p>}
-        {e.uses && <p className="small">Gee uses: {e.uses.used} of {e.uses.allowance} used, {e.uses.remaining} left.</p>}
+        {e.free && e.state === "free" && <p className="small">Free MyGee uses: {e.free.used} of {e.free.allowance} used, {e.free.remaining} left. One application counts as one use.</p>}
+        {e.uses && <p className="small">MyGee uses: {e.uses.used} of {e.uses.allowance} used, {e.uses.remaining} left.</p>}
         {e.message && <p className="small">{e.message}</p>}
         {answers && answers.reused > 0 && <Notice tone="good">Last 30 days: {answers.reused} saved {answers.reused === 1 ? "answer" : "answers"} reused at no charge, {answers.drafted} new.</Notice>}
         <button className="btn ghost" onClick={() => openSite("/credits")}>Packages on VenturePrep</button>
@@ -62,7 +62,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         <div className="spread"><h3>My saved answers</h3><button className="link" onClick={() => loadMemory.run()}>{memory ? "Refresh" : "Show"}</button></div>
         {loadMemory.busy && <Busy label="Loading…" />}
         <ErrorBox error={loadMemory.error ?? remove.error} />
-        {memory && memory.length === 0 && <p className="muted">Answers you save after writing them appear here, and Gee offers them again for similar questions.</p>}
+        {memory && memory.length === 0 && <p className="muted">Answers you save after writing them appear here, and MyGee offers them again for similar questions.</p>}
         {memory && memory.slice(0, 20).map((m) => (
           <div key={m.id} className="card tight col">
             <strong className="small">{m.question}</strong>
@@ -73,7 +73,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
       </div>
 
       <div className="card col">
-        <h3>Where you're signed in to Gee</h3>
+        <h3>Where you're signed in to MyGee</h3>
         {loadSessions.busy && !sessions && <Busy label="Loading…" />}
         <ErrorBox error={loadSessions.error ?? revoke.error} />
         {sessions?.filter((s) => !s.revoked_at).map((s) => (
@@ -84,8 +84,8 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         ))}
       </div>
 
-      <button className="btn ghost" onClick={onSignOut}>Sign out of Gee</button>
-      <p className="muted small">Gee {VERSION} · <button className="link" onClick={() => openSite("/privacy")}>Privacy</button> · <button className="link" onClick={() => openSite("/terms")}>Terms</button></p>
+      <button className="btn ghost" onClick={onSignOut}>Sign out of MyGee</button>
+      <p className="muted small">MyGee {VERSION} · <button className="link" onClick={() => openSite("/privacy")}>Privacy</button> · <button className="link" onClick={() => openSite("/terms")}>Terms</button></p>
 
       {forget && (
         <Confirm title="Delete this saved answer?" danger confirmLabel="Delete" onCancel={() => setForget(null)} onConfirm={() => remove.run(forget.id)}>
@@ -96,7 +96,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
   );
 }
 
-/** Gee in the answer boxes: on/off, and the sites where it comes back by itself. */
+/** MyGee in the answer boxes: on/off, and the sites where it comes back by itself. */
 function InBoxSettings() {
   const [on, setOn] = useState(true);
   const [sites, setSites] = useState<string[]>([]);
@@ -115,18 +115,18 @@ function InBoxSettings() {
   const label = (o: string) => (o === "https://*/*" || o === "http://*/*" ? "All websites" : o.replace(/^https?:\/\//, "").replace(/\/\*$/, ""));
   return (
     <div className="card col">
-      <h3>Gee in answer boxes</h3>
+      <h3>MyGee in answer boxes</h3>
       <label className="row small" style={{ alignItems: "center", minHeight: 40 }}>
-        <input type="checkbox" checked={on} onChange={toggle} style={{ width: 20, height: 20 }} /> Show Gee when I click into an application question
+        <input type="checkbox" checked={on} onChange={toggle} style={{ width: 20, height: 20 }} /> Show MyGee when I click into an application question
       </label>
       {sites.length > 0 ? (
         <>
-          <p className="muted small">Gee comes back by itself on:</p>
+          <p className="muted small">MyGee comes back by itself on:</p>
           {sites.map((o) => (
             <div key={o} className="spread"><span className="small">{label(o)}</span><button className="btn ghost" onClick={() => drop(o)}>Remove</button></div>
           ))}
         </>
-      ) : <p className="muted small">Gee appears in the boxes of a page when you open Gee on it. On a form's page, choose "Keep Gee in the answer boxes" to have it come back by itself.</p>}
+      ) : <p className="muted small">MyGee appears in the boxes of a page when you open MyGee on it. On a form's page, choose "Keep MyGee in the answer boxes" to have it come back by itself.</p>}
     </div>
   );
 }

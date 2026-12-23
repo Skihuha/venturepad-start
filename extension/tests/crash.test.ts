@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import { isGeeError } from "../src/content/crash";
 
 const base = "chrome-extension://abc/";
-describe("content crashes: only Gee's own errors are caught", () => {
-  it("catches errors thrown from Gee's script", () => {
+describe("content crashes: only MyGee's own errors are caught", () => {
+  it("catches errors thrown from MyGee's script", () => {
     expect(isGeeError("chrome-extension://abc/content.js", undefined, base)).toBe(true);
     expect(isGeeError(undefined, "TypeError: x\n    at f (chrome-extension://abc/content.js:1:2)", base)).toBe(true);
   });

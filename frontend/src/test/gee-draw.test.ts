@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dilution, drawFor, parseMoney, roundFrom, timelinePoints } from "@/lib/gee-draw";
 
-describe("Gee draws the answer: which drawing", () => {
+describe("MyGee draws the answer: which drawing", () => {
   it("knows the founder's funnel and deadlines", () => {
     expect(drawFor("How is my outreach going?")).toEqual({ kind: "funnel" });
     expect(drawFor("show me my pipeline")).toEqual({ kind: "funnel" });

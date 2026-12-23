@@ -1,8 +1,8 @@
-// ── Gee's colour: the founder's pick for Gee's ring, outline and accents ──────
-// A small, personal touch from onboarding (and the Ask Gee panel). Sets --g-tint
-// on the page; styles/g.css uses it for Gee's avatar ring, the outline Gee draws
-// round a part and the accents in Gee's artwork. Kept on this device only
-// (localStorage). The coat itself never changes: Gee is the logo giraffe.
+// ── MyGee's colour: the founder's pick for MyGee's ring, outline and accents ──────
+// A small, personal touch from onboarding (and the Ask MyGee panel). Sets --g-tint
+// on the page; styles/g.css uses it for MyGee's avatar ring, the outline MyGee draws
+// round a part and the accents in MyGee's artwork. Kept on this device only
+// (localStorage). The coat itself never changes: MyGee is the logo giraffe.
 export interface GeeColour { key: string; name: string; hsl: string }
 
 export const GEE_COLOURS: GeeColour[] = [

@@ -1,10 +1,10 @@
-// ── Gee: Founder Vault retrieval with provenance ────────────────────────────
+// ── MyGee: Founder Vault retrieval with provenance ────────────────────────────
 // Facts come from three places, all owned by the same founder:
 //   vault_identity.profile / .dna   (the Vault's "Startup identity" form)
 //   founder_profiles                (sign-up and settings)
 //   gee_facts                       (the fact ledger: dated, sourced, maybe verified)
 // Every fact keeps where it came from. Two different values for one key are a
-// conflict and are shown to the founder; Gee never picks one silently.
+// conflict and are shown to the founder; MyGee never picks one silently.
 
 export type Verification = "verified" | "unverified" | "ai_extracted";
 export interface Fact {

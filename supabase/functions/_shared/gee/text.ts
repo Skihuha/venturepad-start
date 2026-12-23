@@ -1,4 +1,4 @@
-// ── Gee: exact counting, limit reading and fitting (no AI) ──────────────────
+// ── MyGee: exact counting, limit reading and fitting (no AI) ──────────────────
 // Character counts are done here, in code, never by a model.
 // Convention (shown to the founder): a character is a Unicode code point, and
 // spaces, punctuation and line breaks all count. A page's maxlength attribute counts

@@ -1,5 +1,5 @@
-// ── Application helper: Gee on the website ───────────────────────────────────
-// Paste the questions from an application form; Gee drafts each answer from the
+// ── Application helper: MyGee on the website ───────────────────────────────────
+// Paste the questions from an application form; MyGee drafts each answer from the
 // founder's own Vault (same API, free uses and saved answers as the Chrome extension).
 // Nothing is submitted anywhere: the founder copies each answer into the form.
 import { useState } from "react";
@@ -77,11 +77,11 @@ export default function GeeHelperPage() {
     <div className="max-w-3xl mx-auto w-full px-4 py-6 space-y-6" data-testid="gee-helper">
       <header className="space-y-2">
         <h1 className="text-2xl md:text-3xl font-bold">Application helper</h1>
-        <p className="text-muted-foreground">Paste the questions from a grant or accelerator form. Gee drafts each answer from your own Founder Vault, never from made-up facts. You check each one and copy it into the form yourself.</p>
+        <p className="text-muted-foreground">Paste the questions from a grant or accelerator form. MyGee drafts each answer from your own Founder Vault, never from made-up facts. You check each one and copy it into the form yourself.</p>
         {e && (
           <p className="text-sm" data-testid="gee-helper-uses">
             {e.state === "free" || e.state === "active"
-              ? <>Gee answers left: <strong>{left}</strong>. Saved answers you reuse are free.</>
+              ? <>MyGee answers left: <strong>{left}</strong>. Saved answers you reuse are free.</>
               : <span className="text-amber-700 dark:text-amber-300">{e.message}</span>}
             {" "}<Link to="/credits" className="underline">Packages</Link>
           </p>
@@ -120,7 +120,7 @@ export default function GeeHelperPage() {
             )}
             {!r.draft && (
               <Button className="h-10" disabled={r.busy || (s ? !s.can_draft : false)} onClick={() => draft(i)} data-testid="gee-helper-draft">
-                {r.busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Writing…</> : "Draft with Gee"}
+                {r.busy ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Writing…</> : "Draft with MyGee"}
               </Button>
             )}
             {r.draft?.status === "insufficient_information" && <p className="text-sm text-muted-foreground">{r.draft.message}</p>}

@@ -3,9 +3,9 @@
 // open funding calls and upcoming events come from the database, prices from the public
 // price list. No invented users, testimonials, logos or results. Built phone-first and
 // kept light: no 3D scene or chart libraries on this page.
-// Order: hero → trusted by + live numbers → the gap → Meet Gee → how it works →
-// the five tools → pricing → this week → accelerators → FAQ → final call. Gee, the
-// scout from the logo, appears in the hero, Meet Gee and the final call only; the
+// Order: hero → trusted by + live numbers → the gap → Meet MyGee → how it works →
+// the five tools → pricing → this week → accelerators → FAQ → final call. MyGee, the
+// co-founder from the logo, appears in the hero, Meet MyGee and the final call only; the
 // words live in content/g-copy.ts. Sections alternate plain and tinted backgrounds.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -40,7 +40,7 @@ import { callHref } from "@/lib/opportunity-link";
 const INVESTORS_TRACKED = "5,000+";
 
 const FAQ = [
-  { q: "Who is Gee?", a: "Gee is the giraffe from the VenturePrep logo: your fundraising scout and AI co-founder. Gee points out what needs attention in your own results, explains how to read them, and answers your questions in the chat. The tools do the analysis, and the decisions stay yours. Gee never promises a raise or an investor's interest." },
+  { q: "Who is MyGee?", a: "MyGee is your co-founder on VenturePrep, and the giraffe in our logo. MyGee goes through your deck, helps you practise the pitch, looks for investors who fit, reads term sheets with you and helps you write applications on any site. The decisions stay yours. MyGee never promises a raise or an investor's interest." },
   { q: "Who is VenturePrep for?", a: "Founders in Africa getting ready to raise — from idea stage to Series A. The questions, investor data and funding calls are about the African market." },
   { q: "What does it cost?", a: "Founder DNA is free. Everything else runs on short packages paid in Kenyan shillings with M-Pesa or card — from a single day to a full month. One payment, no subscription, nothing renews by itself." },
   { q: "How is this different from asking ChatGPT?", a: "VenturePrep keeps your context — your Founder DNA, your deck, your notes — and uses it in every tool. It also works from real data: investors and their deals, open funding calls and events, which a general chatbot doesn't have." },
@@ -120,7 +120,7 @@ export default function Index() {
   const opps = week.data?.opps ?? [];
   const events = week.data?.events ?? [];
   const nav = [
-    { label: "Meet Gee", href: "#meet-g" },
+    { label: "Meet MyGee", href: "#meet-g" },
     { label: "How it works", href: "#how-it-works" },
     { label: "Tools", href: "#tools" },
     { label: "Pricing", href: "#pricing" },
@@ -289,7 +289,7 @@ export default function Index() {
         <div className="max-w-6xl mx-auto grid gap-10 sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-3 sm:col-span-2 md:col-span-1">
             <Link to="/" className="inline-flex min-h-[44px] items-center"><VenturePrepLogo size="md" /></Link>
-            <p className="text-sm text-muted-foreground max-w-xs">Fundraising intelligence and founder readiness for African founders.</p>
+            <p className="text-sm text-muted-foreground max-w-xs">MyGee, your co-founder for pitching, investors and everything around the raise. For founders in Africa.</p>
             <p className="text-sm font-semibold max-w-xs">{G_PERSONA.tagline}</p>
           </div>
           {[

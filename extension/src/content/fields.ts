@@ -136,7 +136,7 @@ export function labelFor(el: Element): string {
 
 /** The element that shows the field's question, when it is a separate element
  *  (a <label>, the aria-labelledby element or the text just before the field), so
- *  Gee's card can stay off it. */
+ *  MyGee's card can stay off it. */
 export function labelElementFor(el: Element): Element | null {
   const doc = rootOf(el);
   if (el.tagName === "BODY" && el.ownerDocument.defaultView?.frameElement) return null;

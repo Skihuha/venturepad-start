@@ -1,4 +1,4 @@
-// ── Gee: which documents a funder asks for, and which the Vault has ─────────
+// ── MyGee: which documents a funder asks for, and which the Vault has ─────────
 // Classification is rule-based on the file's name, section and first-page text
 // (already OCR'd by the Vault pipeline for scanned files). Dates and validity are
 // checked in code. Nothing is uploaded or shared from here.

@@ -1,6 +1,6 @@
-// ── Gee's recorder (offscreen page) ─────────────────────────────────────────
+// ── MyGee's recorder (offscreen page) ─────────────────────────────────────────
 // "Say it" in an answer box records here, not in the page: the microphone is
-// asked for once for Gee (mic.html), never by each website, and the page never
+// asked for once for MyGee (mic.html), never by each website, and the page never
 // sees the audio. Only the service worker talks to this page. Stops by itself
 // after three minutes.
 type Cmd = { target: "gee-offscreen"; type: "start" | "stop" | "cancel" };

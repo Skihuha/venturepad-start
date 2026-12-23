@@ -1,5 +1,5 @@
 // The founder's applications. Status changes are the founder's; "Submitted" needs
-// their explicit confirmation, because Gee never submits anything.
+// their explicit confirmation, because MyGee never submits anything.
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import type { ApplicationDetail, ApplicationRow } from "../../lib/types";
@@ -27,7 +27,7 @@ export function Applications() {
       <h1>My applications</h1>
       {load.busy && rows.length === 0 && <Busy label="Loading…" />}
       <ErrorBox error={load.error ?? view.error} onRetry={() => load.run(1)} />
-      {!load.busy && rows.length === 0 && !load.error && <p className="muted">When you check an opportunity with Gee, it's tracked here.</p>}
+      {!load.busy && rows.length === 0 && !load.error && <p className="muted">When you check an opportunity with MyGee, it's tracked here.</p>}
       <ApplicationsDrawing rows={rows} more={more} />
       {rows.map((r) => (
         <button key={r.id} className="card tight col" style={{ textAlign: "left", cursor: "pointer" }} onClick={() => view.run(r.id)}>
@@ -92,12 +92,12 @@ function Detail({ app: initial, onBack }: { app: ApplicationDetail; onBack: () =
       {confirmSubmit && (
         <Confirm title="Mark as submitted?" confirmLabel="Yes, I submitted it" onCancel={() => setConfirmSubmit(false)}
           onConfirm={() => { setConfirmSubmit(false); patch.run({ status: "submitted", confirm_submitted: true }); }}>
-          <p className="muted">Only confirm if you pressed submit on the funder's site yourself. Gee doesn't submit forms.</p>
+          <p className="muted">Only confirm if you pressed submit on the funder's site yourself. MyGee doesn't submit forms.</p>
         </Confirm>
       )}
       {confirmDelete && (
         <Confirm title="Delete this application?" danger confirmLabel="Delete" onCancel={() => setConfirmDelete(false)} onConfirm={() => { setConfirmDelete(false); del.run(); }}>
-          <p className="muted">Its tracking, questions and answers are removed from Gee. Answers you saved to "my answers" stay.</p>
+          <p className="muted">Its tracking, questions and answers are removed from MyGee. Answers you saved to "my answers" stay.</p>
         </Confirm>
       )}
     </main>

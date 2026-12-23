@@ -84,7 +84,7 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
     supabase.from("founder_profiles").select("id").eq("user_id", uid).maybeSingle(),
     supabase.from("readiness_history" as never).select("score, created_at").eq("user_id", uid).order("created_at", { ascending: true }).limit(60),
     supabase.from("saved_opportunities" as never).select("opportunity_id, opportunities(id, title, deadline, application_url, source_url)").eq("user_id", uid).limit(20),
-    // applications tracked with Gee: one list of deadlines
+    // applications tracked with MyGee: one list of deadlines
     supabase.from("gee_applications" as never).select("id, name, url, deadline, status").eq("user_id", uid).is("deleted_at", null)
       .not("deadline", "is", null).not("status", "in", "(submitted,successful,unsuccessful,withdrawn,not_eligible)").limit(20),
     loadGoal().catch(() => null),

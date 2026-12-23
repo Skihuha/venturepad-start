@@ -5,7 +5,7 @@
 // Any saved report opens in the view for its own version (DnaReportSwitch).
 //
 // v3: an 8-minute quiz: quick taps that set three dials (Builder↔Seller, Careful↔Bold,
-// Gut↔Data) and five written answers that Gee reads, checks and quotes back.
+// Gut↔Data) and five written answers that MyGee reads, checks and quotes back.
 // Progress is kept on the device, so a visitor can take it signed out and sign in
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
 import { trackEvent } from "@/lib/funnel";
@@ -219,9 +219,9 @@ function DnaV3Page() {
           <div className="text-center space-y-2">
             <Dna className="h-12 w-12 mx-auto text-primary" />
             <h1 className="text-3xl font-black tracking-tight">What kind of founder are you, really?</h1>
-            <p className="text-muted-foreground">14 questions, about 8 minutes. Gee reads every word you write, quotes it back to you, and tells you whether to raise now. Investors will read you just as closely.</p>
+            <p className="text-muted-foreground">14 questions, about 8 minutes. MyGee reads every word you write, quotes it back to you, and tells you whether to raise now. Investors will read you just as closely.</p>
           </div>
-          {/* Signed-in founders get Gee's line in the tool intro above; guests get it here. */}
+          {/* Signed-in founders get MyGee's line in the tool intro above; guests get it here. */}
           {!user && G_TOOL_INTRO["founder-dna"] && <GSpeechBubble message={G_TOOL_INTRO["founder-dna"]} />}
           {latest && (
             <Card className="p-4 flex items-center gap-3">
@@ -242,7 +242,7 @@ function DnaV3Page() {
             </div>
           </div>
           <div className="space-y-2">
-            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should Gee talk to you?</h2>
+            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should MyGee talk to you?</h2>
             <div className="grid sm:grid-cols-3 gap-2">
               {TONES.map((t) => (
                 <button aria-pressed={draft.tone === t.id} key={t.id} type="button" onClick={() => update({ tone: t.id })}
@@ -271,7 +271,7 @@ function DnaV3Page() {
 
       {screen === "quiz" && (
         <Card className="p-5 sm:p-6 space-y-4" data-testid={`dna-q-${q.id}`}>
-          <h2 className="text-xl font-black leading-snug">{follow ? <><span className="text-primary">Gee asks:</span> {follow.question}</> : q.text}</h2>
+          <h2 className="text-xl font-black leading-snug">{follow ? <><span className="text-primary">MyGee asks:</span> {follow.question}</> : q.text}</h2>
           {!follow && q.hint && <p className="text-xs text-muted-foreground">{q.hint}</p>}
           {q.kind === "tap" ? (
             <div className="grid gap-2">
@@ -293,7 +293,7 @@ function DnaV3Page() {
               )}
               <div className="flex gap-2">
                 <Button onClick={submitText} disabled={checking || !text.trim()}>
-                  {checking ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />Gee is reading…</> : "Continue"}
+                  {checking ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />MyGee is reading…</> : "Continue"}
                 </Button>
                 {follow && <Button variant="ghost" onClick={next}>Skip</Button>}
               </div>
@@ -351,7 +351,7 @@ function DnaV3Page() {
 
       {screen === "generating" && (
         <Card className="p-6 text-center">
-          {/* Building a report takes a while, so Gee runs from the start. No percentage: we don't know it. */}
+          {/* Building a report takes a while, so MyGee runs from the start. No percentage: we don't know it. */}
           <GLoading immediate message={LOADING[loadingLine]} />
         </Card>
       )}

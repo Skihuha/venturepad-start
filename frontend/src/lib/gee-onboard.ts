@@ -1,5 +1,5 @@
-// ── Gee's onboarding helpers on the server (supabase/functions/gee-onboard) ───
-// playBack: when a founder types their goal or 30-day win, Gee plays it back in
+// ── MyGee's onboarding helpers on the server (supabase/functions/gee-onboard) ───
+// playBack: when a founder types their goal or 30-day win, MyGee plays it back in
 //   its own words and (for the goal) says which goal it's closest to. Waits at
 //   most PLAYBACK_WAIT_MS; on any failure the flow uses its template line, so
 //   onboarding never stalls on the model.
@@ -32,7 +32,7 @@ export async function playBack(step: "goal" | "win", text: string, goalLabel?: s
 
 export class VoiceError extends Error {}
 
-/** purpose "chat": hold to talk in Ask Gee and Gee chat (its own limits on the server). */
+/** purpose "chat": hold to talk in Ask MyGee and MyGee chat (its own limits on the server). */
 export async function transcribeAnswer(audio: Blob, purpose: "onboard" | "chat" = "onboard"): Promise<string> {
   const fd = new FormData();
   if (purpose === "chat") fd.append("purpose", "chat");
@@ -54,7 +54,7 @@ export function voiceAnswersOn(): boolean {
     && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches === true;
 }
 
-// ── Investors: Gee drafts the thesis from their own words ────────────────────
+// ── Investors: MyGee drafts the thesis from their own words ────────────────────
 export interface ThesisDraft {
   investor_type: string | null;
   target_sectors: string[];
@@ -69,7 +69,7 @@ export interface ThesisDraft {
   summary: string | null;
 }
 
-/** Null when Gee couldn't read a thesis from the words; throws VoiceError-style messages on limits. */
+/** Null when MyGee couldn't read a thesis from the words; throws VoiceError-style messages on limits. */
 export async function draftThesis(text: string, kind?: string | null): Promise<ThesisDraft | null> {
   const { data, error } = await supabase.functions.invoke("gee-onboard", { headers: functionRegionHeaders(), body: { step: "thesis", text, kind: kind ?? undefined } });
   if (error) {

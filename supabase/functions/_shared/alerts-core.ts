@@ -47,7 +47,7 @@ export function alertsEmail(firstName: string, items: AlertItem[]): RenderedEmai
   const text = `Hi ${firstName || "there"}, new rounds for your alerts:\n\n` +
     [...groups].map(([alert, rows]) => `${alert}\n` + rows.map((i) => `- ${i.company}: ${roundLine(i)}${i.date ? ` (${i.date})` : ""}${i.why ? `\n  Fits: ${i.why}` : ""}${i.source_url ? `\n  ${i.source_url}` : ""}`).join("\n")).join("\n\n") +
     (items.length > shown.length ? `\n\nAnd ${items.length - shown.length} more in Market Intelligence.` : "") +
-    `\n\nChange your alerts: ${appLink("/market-intelligence?tab=deals#alerts")}\n\n— Gee, VenturePrep`;
+    `\n\nChange your alerts: ${appLink("/market-intelligence?tab=deals#alerts")}\n\n— MyGee, VenturePrep`;
   return { subject, html, text };
 }
 
@@ -65,6 +65,6 @@ export function answerEmail(firstName: string, q: AnswerItem): RenderedEmail {
     <p style="${P_STYLE}font-size:14px;">Was it useful? Tell us in <a href="${appLink("/market-intelligence?tab=deals#questions")}" style="color:#0F1419;">Market › Deals</a>: it decides what we build next.</p>`,
     subject);
   const text = `Hi ${firstName || "there"}, here is the answer to your question.\n\nYou asked: ${q.question}\n\n${q.answer}\n` +
-    (link ? `\nOpen the data: ${link}\n` : "") + `\nWas it useful? ${appLink("/market-intelligence?tab=deals#questions")}\n\n— Gee, VenturePrep`;
+    (link ? `\nOpen the data: ${link}\n` : "") + `\nWas it useful? ${appLink("/market-intelligence?tab=deals#questions")}\n\n— MyGee, VenturePrep`;
   return { subject, html, text };
 }

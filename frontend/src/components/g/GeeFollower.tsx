@@ -1,10 +1,10 @@
-// ── Gee follows the cursor (computers only) ─────────────────────────────────
-// A small Gee head trails the mouse pointer, down and to the right so it never
+// ── MyGee follows the cursor (computers only) ─────────────────────────────────
+// A small MyGee head trails the mouse pointer, down and to the right so it never
 // covers what the founder is pointing at. It never speaks on its own: it's a
-// reminder that right-click → "Ask Gee about this" is there. Hidden while
+// reminder that right-click → "Ask MyGee about this" is there. Hidden while
 // typing, over fields, videos and frames, when the pointer leaves the window,
-// while Gee's own card or menu is open, on touch screens and with reduced
-// motion. Switched off from the Ask Gee panel (setGeeFollow), remembered per
+// while MyGee's own card or menu is open, on touch screens and with reduced
+// motion. Switched off from the Ask MyGee panel (setGeeFollow), remembered per
 // device. CSS transform only, one element, no re-render per mouse move.
 import { useEffect, useRef, useState } from "react";
 import { GAvatar } from "./GAvatar";
@@ -56,7 +56,7 @@ export function GeeFollower() {
       if (e.pointerType !== "mouse") return;
       x = e.clientX; y = e.clientY;
       const t = e.target instanceof Element ? e.target : null;
-      // Gee's own card or menu open anywhere: step back.
+      // MyGee's own card or menu open anywhere: step back.
       hidden = !!t?.closest(QUIET) || typing() || !!document.querySelector("[data-gee-pointer]");
       queue();
     };

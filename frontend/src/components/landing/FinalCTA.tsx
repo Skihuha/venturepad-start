@@ -1,4 +1,4 @@
-// ── Final call: Gee faces the visitor ─────────────────────────────────────────
+// ── Final call: MyGee faces the visitor ─────────────────────────────────────────
 import { Link } from "react-router-dom";
 import { ArrowRight } from "@/components/icons";
 import { G_LANDING } from "@/content/g-copy";

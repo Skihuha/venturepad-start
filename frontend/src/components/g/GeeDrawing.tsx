@@ -1,8 +1,8 @@
-// ── Gee draws the answer ─────────────────────────────────────────────────────
-// A hand-drawn card under Gee's reply when the answer is a shape (lib/gee-draw.ts
+// ── MyGee draws the answer ─────────────────────────────────────────────────────
+// A hand-drawn card under MyGee's reply when the answer is a shape (lib/gee-draw.ts
 // picks which). Real data only: the founder's own tracker and deadlines
 // (loadFounderPath), the round named in the question, or VenturePrep's published
-// rounds for a fund (investor_insights). Nothing there → Gee says so and links
+// rounds for a fund (investor_insights). Nothing there → MyGee says so and links
 // to where the data goes in. Strokes draw in once (CSS, off with reduced motion).
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";

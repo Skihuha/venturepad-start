@@ -176,7 +176,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
         onCap={(c) => patch({ cap_table: c })} onAssumptions={(a) => patch({ assumptions: a })} />
 
       {deal.path !== "plan" && (hasTerms || aiClauses.length > 0) && (
-        <Section icon={Scale} title="Clause by clause" sub="Ratings come from the numbers and market norms, not the AI. Tap a clause for what it means and what's normal.">
+        <Section icon={Scale} title="Clause by clause" sub="Ratings come from the numbers and market norms, not opinion. Tap a clause for what it means and what's normal.">
           <ClauseReview checks={checks} aiClauses={aiClauses} missing={latest?.missing ?? []} />
         </Section>
       )}

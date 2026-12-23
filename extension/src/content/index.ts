@@ -1,9 +1,9 @@
-// ── Gee content script ──────────────────────────────────────────────────────
+// ── MyGee content script ──────────────────────────────────────────────────────
 // Declared for every site in the manifest (since 1.2.0, like a writing assistant), and
-// put into tabs already open when Gee is installed or updated. On most pages it only
+// put into tabs already open when MyGee is installed or updated. On most pages it only
 // listens: it acts on an application, a funding call or an investor page, or when the
-// founder asks (a click into a box, "//", the right-click menu, a shortcut). It reads the page, shows Gee in the answer box the founder
-// clicks into (inline.ts), shows Gee's badge on funding calls, investor pages and
+// founder asks (a click into a box, "//", the right-click menu, a shortcut). It reads the page, shows MyGee in the answer box the founder
+// clicks into (inline.ts), shows MyGee's badge on funding calls, investor pages and
 // LinkedIn profiles, and lets the founder circle or ask about anything (scout.ts).
 // It inserts text only when the founder clicks, and never submits anything.
 import { describe, fieldElement, findFields } from "./fields";
@@ -35,7 +35,7 @@ function startPick(): Promise<unknown> {
     picking?.(null);
     const overlay = document.createElement("div");
     overlay.setAttribute("style", "position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);background:#0F1419;color:#fff;font:14px system-ui;padding:8px 14px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25)");
-    overlay.textContent = "Gee: click the answer box you want help with (Esc to cancel)";
+    overlay.textContent = "MyGee: click the answer box you want help with (Esc to cancel)";
     document.documentElement.appendChild(overlay);
     const finish = (v: unknown) => {
       document.removeEventListener("click", onClick, true);

@@ -1,7 +1,7 @@
-// ── Gee's scout: pure parts (tested in tests/unit/scout.test.ts) ─────────────
+// ── MyGee's scout: pure parts (tested in tests/unit/scout.test.ts) ─────────────
 // pageKind: from the address, title and text alone (nothing leaves the browser),
 // is this a funding call, an investor's page or a LinkedIn profile? Only then does
-// Gee's badge appear. inPolygon / box: the shape the founder circled.
+// MyGee's badge appear. inPolygon / box: the shape the founder circled.
 
 export type PageKind = "funding" | "investor" | "linkedin_person" | "linkedin_company" | null;
 

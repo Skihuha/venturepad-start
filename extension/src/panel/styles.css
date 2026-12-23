@@ -1,4 +1,4 @@
-/* Gee side panel. VenturePrep tokens: navy #0F1419, green #7ED957. Text is 12px minimum. */
+/* MyGee side panel. VenturePrep tokens: navy #0F1419, green #7ED957. Text is 12px minimum. */
 :root {
   --navy: #0F1419; --navy-2: #1B232C; --green: #7ED957; --green-d: #4FA82E; --ink: #0F1419; --muted: #5B6670;
   --line: #E3E7EB; --bg: #F7F8F9; --card: #FFFFFF; --red: #C2362B; --amber: #A86A00; --blue: #2457A6;
@@ -97,7 +97,7 @@ ul.files .fname { font-weight: 600; font-size: 13px; }
 ul.files .ok { color: var(--green-d); }
 ul.files .ftitle { overflow-wrap: anywhere; }
 
-/* Gee draws it (views/Drawings.tsx): hand-drawn, no motion */
+/* MyGee draws it (views/Drawings.tsx): hand-drawn, no motion */
 .drawing { gap: 6px; }
 svg.sketch { width: 100%; height: auto; display: block; overflow: visible; }
 .sketch .sk-label { font-size: 12px; fill: var(--ink); }

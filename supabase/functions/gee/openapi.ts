@@ -6,8 +6,8 @@ interface RouteLike { method: string; path: string; access: string; summary: str
 
 const ACCESS_NOTE: Record<string, string> = {
   open: "Signed-in founder; works whatever their package (history, deletes, revoking links).",
-  premium: "Needs a VenturePrep package that includes Gee. Uses no Gee answers.",
-  metered: "Needs a package that includes Gee with uses left; takes one use (refunded if the AI step fails).",
+  premium: "Needs a VenturePrep package that includes MyGee. Uses no MyGee answers.",
+  metered: "Needs a package that includes MyGee with uses left; takes one use (refunded if the AI step fails).",
 };
 
 export function openapi(routes: RouteLike[]) {
@@ -46,7 +46,7 @@ export function openapi(routes: RouteLike[]) {
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Gee API (VenturePrep)", version: "1.0.0", description: "Backend for the Gee browser extension. Base: <SUPABASE_URL>/functions/v1/gee" },
+    info: { title: "MyGee API (VenturePrep)", version: "1.0.0", description: "Backend for the MyGee browser extension. Base: <SUPABASE_URL>/functions/v1/gee" },
     servers: [{ url: "/functions/v1/gee" }],
     paths,
     components: {

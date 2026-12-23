@@ -1,4 +1,4 @@
-// ── GSpeechBubble: one short line from Gee ─────────────────────────────────────
+// ── GSpeechBubble: one short line from MyGee ─────────────────────────────────────
 // Never opens by itself on a timer: the page decides when it's shown (once at the
 // start of a task, or after a real result). Dismissable when `dismissible`.
 import { X } from "@/components/icons";
@@ -11,12 +11,12 @@ import type { ReactNode } from "react";
 
 export interface GSpeechBubbleProps {
   message: ReactNode;
-  /** Where the bubble's tail points: towards Gee on the left, right or below. "none" = no Gee avatar. */
+  /** Where the bubble's tail points: towards MyGee on the left, right or below. "none" = no MyGee avatar. */
   placement?: "left" | "right" | "bottom" | "none";
   dismissible?: boolean;
   visible?: boolean;
   onDismiss?: () => void;
-  /** Show Gee's head next to the bubble. */
+  /** Show MyGee's head next to the bubble. */
   avatar?: boolean;
   reaction?: GReactionMove | null;
   /** Read out to screen readers when it appears (results, errors). */
@@ -46,7 +46,7 @@ export function GSpeechBubble({
         <div className="text-sm leading-relaxed text-foreground">{message}</div>
         {children}
         {dismissible && onDismiss && (
-          <button type="button" onClick={onDismiss} aria-label={`${G_UI.dismiss}: Gee's note`}
+          <button type="button" onClick={onDismiss} aria-label={`${G_UI.dismiss}: MyGee's note`}
             className="absolute top-1 right-1 h-10 w-10 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <X className="h-4 w-4" />
           </button>

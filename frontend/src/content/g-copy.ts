@@ -1,5 +1,5 @@
-// ── Gee: every line Gee says ──────────────────────────────────────────────────────
-// All of Gee's dialogue and the landing-page story live here, so the voice stays
+// ── MyGee: every line MyGee says ──────────────────────────────────────────────────────
+// All of MyGee's dialogue and the landing-page story live here, so the voice stays
 // consistent (rules in config/g-persona.ts) and nothing is hard-coded in pages.
 //
 // Truth rules for this file:
@@ -12,19 +12,20 @@
 import type { ToolSlug } from "@/lib/tools";
 
 // ── Public landing page ──────────────────────────────────────────────────────
-// Order: hero → trusted by + live numbers → the gap → Meet Gee → how it works →
+// Order: hero → trusted by + live numbers → the gap → Meet MyGee → how it works →
 // the five tools (with samples) → pricing → this week → accelerators → FAQ → final call.
 export const G_LANDING = {
   hero: {
     greeting: "Habari! Welcome.",
-    kicker: "Fundraising intelligence for African founders",
-    headline: "Fundraising starts long before the pitch.",
-    sub: "Get the clarity, preparation and intelligence to approach the right investors.",
+    kicker: "For founders building in Africa",
+    headline: "You don't have to build it",
+    headlineAccent: "alone.",
+    sub: "MyGee is your co-founder: going through your deck, practising the pitch, looking for investors and writing applications with you.",
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
     note: "Free. About 6 minutes. No account needed to start.",
     gift: "Your first deck review and investor meeting are free too.",
-    artLabel: "Gee, the VenturePrep giraffe, looking out towards the horizon",
+    artLabel: "MyGee, the VenturePrep giraffe, looking out towards the horizon",
   },
   trustedBy: {
     label: "Trusted by",
@@ -41,11 +42,11 @@ export const G_LANDING = {
     lead: "Find out what needs attention before you start knocking on doors.",
   },
   meetG: {
-    kicker: "Your guide",
-    heading: "Meet Gee. Your fundraising scout.",
-    speech: "Fundraising can feel like navigating unfamiliar territory. I'm here to help you see what's ahead, understand what matters and prepare for the journey.",
-    statement: "Your decisions remain yours. I'll help you make them with a clearer view.",
-    artLabel: "Gee, the VenturePrep giraffe, thinking",
+    kicker: "Your co-founder",
+    heading: "Meet MyGee. Your co-founder.",
+    speech: "I'll go through your deck with you, practise the hard questions, look for investors who back startups like yours and help you win them over. Bring me the rest of the business too.",
+    statement: "The decisions stay yours. You just don't have to make them alone.",
+    artLabel: "MyGee, the VenturePrep giraffe, thinking",
   },
   howItWorks: {
     kicker: "How it works",
@@ -66,10 +67,10 @@ export const G_LANDING = {
   },
   finalCta: {
     heading: "Before you approach investors, get a clearer view.",
-    sub: "Start with your fundraising readiness.",
+    sub: "Start with how investors will read you. We'll take the next step together.",
     cta: "Take the free Founder DNA check",
     secondary: "Sign up free",
-    artLabel: "Gee, the VenturePrep giraffe, facing you",
+    artLabel: "MyGee, the VenturePrep giraffe, facing you",
   },
   disclaimer: "VenturePrep gives preparation tools and information, not financial or investment advice, and can't guarantee a raise.",
 } as const;
@@ -105,21 +106,21 @@ export const G_JOURNEY: JourneyModule[] = [
 
 // ── Inside the product ───────────────────────────────────────────────────────
 export const G_DASHBOARD = {
-  firstGreeting: "Welcome. Before we look for investors, let's understand where your fundraising preparation stands.",
+  firstGreeting: "I'm MyGee, your co-founder. Before we look for investors, let's see where we stand.",
   returning: "Here's your next step, based on what you've done so far.",
   allDone: "You've done every step. Keep your materials current as things change.",
-  /** "Gee checked for you": what the background checks found (gee-checks). */
-  checksTitle: "Gee checked for you",
-  checksHow: "Every week Gee runs your last Investor Match search again, and each day it looks for new funding calls that fit your Founder DNA and for numbers in your Vault your deck doesn't show yet. Gee tells you here; you decide what to do.",
-  checksNone: "Nothing new this week. Gee will look again.",
+  /** "MyGee checked for you": what the background checks found (gee-checks). */
+  checksTitle: "MyGee checked for you",
+  checksHow: "Every week MyGee runs your last Investor Match search again, and each day it looks for new funding calls that fit your Founder DNA and for numbers in your Vault your deck doesn't show yet. MyGee tells you here; you decide what to do.",
+  checksNone: "Nothing new this week. MyGee will look again.",
 };
 
 /** Opening line for each tool, shown once at the top (dismissable). */
 export const G_TOOL_INTRO: Partial<Record<ToolSlug, string>> = {
   "founder-dna": "Investors back the founder before the product. Let's see what kind of founder they'll meet. Pick what you'd really do: there are no right answers.",
-  "deck-doctor": "I'll help you understand what an investor might question. Let's look at the evidence behind your story.",
-  simulator: "Let's put your pitch under a little pressure. The objective is to identify the questions you need to prepare for.",
-  "investor-agent": "I'll scout investors whose record fits your sector, stage and country. A fit is a reason to reach out, not a promise of interest.",
+  "deck-doctor": "Let's go through your deck together. I'll read it the way an investor would and show you what they'll question.",
+  simulator: "Let's practise your pitch before the real meeting. We're looking for the questions you still need an answer to.",
+  "investor-agent": "I'll look for investors whose record fits your sector, stage and country. A fit is a reason to reach out, not a promise of interest.",
   vault: "Let's make sure the information you share is organised and easy to review.",
   "deal-room": "Start with where you are: an offer to check, offers to compare, or a round to plan. I'll explain each clause in plain words.",
   funding: "Save the calls that fit you. I'll keep their deadlines on Home.",
@@ -151,23 +152,23 @@ export const G_DECK_GROUPS = {
 } as const;
 
 /** Loading lines. Task-specific, never a fake percentage. */
-// In Gee's voice: a scout who reads, compares and gets things ready. Only ever
+// In MyGee's voice: a co-founder who reads, compares and gets things ready. Only ever
 // describes work that is really happening.
 export const G_LOADING_COPY = {
-  generic: "Gee is getting things ready…",
-  deckRead: "Gee is reading your slides…",
-  deckReview: "Gee is reviewing your deck…",
-  deckRewrite: "Gee is rewriting your slides inside your own boxes…",
-  deckRewriteCheck: "Gee is drawing both versions to check nothing moved…",
-  investors: "Scouting investors who back startups like yours…",
-  feedback: "Gee is writing up your feedback…",
-  results: "Gee is organising your results…",
-  dna: "Gee is checking your answers against each other…",
+  generic: "MyGee is getting things ready…",
+  deckRead: "MyGee is reading your slides…",
+  deckReview: "MyGee is reviewing your deck…",
+  deckRewrite: "MyGee is rewriting your slides inside your own boxes…",
+  deckRewriteCheck: "MyGee is drawing both versions to check nothing moved…",
+  investors: "Looking for investors who back startups like yours…",
+  feedback: "MyGee is writing up your feedback…",
+  results: "MyGee is organising your results…",
+  dna: "MyGee is checking your answers against each other…",
   vault: "Opening your vault…",
   stillWorking: "Still working. This one takes a little longer.",
   /** Founder DNA report, shown in turn while it builds. */
   dnaSteps: [
-    "Gee is reading every word you wrote…",
+    "MyGee is reading every word you wrote…",
     "Checking your answers against each other…",
     "Finding your receipts…",
     "Deciding how hard to push you…",
@@ -175,20 +176,20 @@ export const G_LOADING_COPY = {
   ],
 };
 
-// ── First visit: Gee introduces itself (/welcome) ───────────────────────────
+// ── First visit: MyGee introduces itself (/welcome) ───────────────────────────
 // Shown once per device to signed-out visitors who press Start. Always skippable.
 export const G_WELCOME = {
   hello: {
-    heading: "Hi there! I'm Gee.",
+    heading: "Hi there! I'm MyGee.",
     lines: [
-      "I'm a giraffe, and I'll be your fundraising scout. From up here I can see a long way ahead.",
-      "I'll help you see where your fundraise stands, fix what investors will catch, practise the hard questions and find the people who back startups like yours.",
+      "I'm your co-founder here. From up here I can see a long way ahead.",
+      "We'll go through your deck, practise the pitch, look for investors who back startups like yours and get your applications written.",
       "Don't worry if you're just getting started. We'll take it one step at a time, and the decisions stay yours.",
     ],
-    question: "Ready to see where your fundraise stands?",
+    question: "Ready to see where we stand?",
     cta: "Let's begin!",
     skip: "Skip, take me to the free check",
-    artLabel: "Gee, the VenturePrep giraffe, saying hello",
+    artLabel: "MyGee, the VenturePrep giraffe, saying hello",
   },
   fork: {
     heading: "First things first… have we met before?",
@@ -198,17 +199,17 @@ export const G_WELCOME = {
     newCta: "Take the free check",
     newAlt: "Or create an account first",
     backTitle: "I've been here before!",
-    backBody: "Welcome back. Your fundraising work is waiting for you.",
+    backBody: "Welcome back. Our work is where you left it.",
     backCta: "Log in",
     back: "Back",
   },
 };
 
-// ── First sign-in: Gee asks what the founder came to do ─────────────────────
-// components/onboarding/OnboardingFlow.tsx. Gee plays each answer back in one
+// ── First sign-in: MyGee asks what the founder came to do ─────────────────────
+// components/onboarding/OnboardingFlow.tsx. MyGee plays each answer back in one
 // line, built from the founder's own words or choice; nothing is added.
 export const G_ONBOARD = {
-  hello: (name: string) => `Hi${name ? `, ${name}` : ""}. I'm Gee.`,
+  hello: (name: string) => `Hi${name ? `, ${name}` : ""}. I'm MyGee, your co-founder.`,
   helloBody: "I'll set VenturePrep up around what you're trying to do. Three quick questions, about a minute.",
   helloCta: "Let's go",
   skip: "Skip for now",
@@ -253,12 +254,12 @@ export const G_ONBOARD = {
   homeTitle: "Your goal",
   homeWin: "In 30 days:",
   homeChange: "Change",
-  homeNone: "Tell Gee what you're working towards, and Home will put the right tools first.",
+  homeNone: "Tell MyGee what you're working towards, and Home will put the right tools first.",
   homeNoneCta: "Set my goal (1 minute)",
   /** The goal can't be skipped on first sign-in; this is the only way out. */
   signOut: "Sign out",
   goalRequired: "Pick one to continue. You can change it any time.",
-  /** Gee draws the plan (components/g/GeePlanScene.tsx). */
+  /** MyGee draws the plan (components/g/GeePlanScene.tsx). */
   sceneGoal: "Your goal",
   /** The weekly slot in the calendar (components/onboarding/PracticeStep.tsx). */
   practiceQ: {
@@ -326,8 +327,8 @@ export const G_SKETCH_UI = {
   done: "Done",
 };
 
-// ── Gee draws the answer (components/g/GeeDrawing.tsx, lib/gee-draw.ts) ─────
-// Drawings from real data only; when the data isn't there, Gee says so.
+// ── MyGee draws the answer (components/g/GeeDrawing.tsx, lib/gee-draw.ts) ─────
+// Drawings from real data only; when the data isn't there, MyGee says so.
 export const G_DRAW = {
   funnelTitle: "Your investor funnel",
   funnelBands: ["In your tracker", "Contacted", "Meetings", "Term sheets"] as const,
@@ -336,7 +337,7 @@ export const G_DRAW = {
   timelineTitle: "Your deadlines from today",
   today: "Today",
   days: (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`),
-  timelineEmpty: "No deadlines coming up. Save a funding call or check one with Gee and it lands here.",
+  timelineEmpty: "No deadlines coming up. Save a funding call or check one with MyGee and it lands here.",
   timelineOpen: "Find funding calls",
   dilutionTitle: "Your round, before and after",
   before: "Before",
@@ -356,10 +357,10 @@ export const G_DRAW = {
   loading: "Drawing it…",
 };
 
-// ── "Ask Gee about this" (components/g/GeePointer.tsx) ──────────────────────
+// ── "Ask MyGee about this" (components/g/GeePointer.tsx) ──────────────────────
 // What each part of the app is lives in content/gee-anchors.ts.
 export const G_POINT = {
-  menuAsk: "Ask Gee about this",
+  menuAsk: "Ask MyGee about this",
   menuHint: "Shift + right-click opens the browser menu",
   pointButton: "Point at something",
   pointHelpPhone: "Tap Point at something, then tap any part of the screen.",
@@ -373,16 +374,16 @@ export const G_POINT = {
   close: "Close",
 };
 
-// ── Gee walks you round (components/g/GeePointer.tsx walk mode) ─────────────
-// "Show me around": Gee moves from menu item to menu item, one line at each
+// ── MyGee walks you round (components/g/GeePointer.tsx walk mode) ─────────────
+// "Show me around": MyGee moves from menu item to menu item, one line at each
 // (lib/gee-walk.ts picks and orders them by role and the founder's goal).
-// Also the first visit to a tool: Gee goes to the control that starts it and
+// Also the first visit to a tool: MyGee goes to the control that starts it and
 // says the tool's opening line (G_TOOL_INTRO) there, once.
-/** Gee's colour (lib/gee-colour.ts): onboarding hello and the Ask Gee panel. */
+/** MyGee's colour (lib/gee-colour.ts): onboarding hello and the Ask MyGee panel. */
 export const G_COLOUR = {
   title: "Pick my colour",
   help: "For my ring and the outline I draw round things. Only on this device.",
-  choose: (name: string) => `Make Gee's colour ${name}`,
+  choose: (name: string) => `Make MyGee's colour ${name}`,
 };
 
 export const G_WALK = {
@@ -412,26 +413,26 @@ export const G_WALK = {
     "nav-market-trends": "Funding trends: how much is raised, at which stage, where and in which sectors.",
     "m-tab-trends": "Trends: how much is raised, at which stage, where and in which sectors.",
     "nav-market-coinvestors": "Co-investors: who invests together, and who joins whose leads.",
-    "venture-chat-phone": "Ask me anything here. Or open Ask Gee, tap Point at something, and tap any part of the screen.",
+    "venture-chat-phone": "Ask me anything here. Or open Ask MyGee, tap Point at something, and tap any part of the screen.",
     "venture-chat-desktop": "Ask me anything here. Or right-click any part of the screen and I'll explain it.",
   } as Record<string, string>,
   welcomeAdvisor: "Welcome. Here's where you'll work with founders.",
   welcomeInvestor: "Welcome. Here's where to see founders getting ready to raise and where deals are happening.",
-  /** The Gee follower (desktop). */
-  followLabel: "Gee follows my cursor",
-  /** "Need a hand?" at the top of Ask Gee */
+  /** The MyGee follower (desktop). */
+  followLabel: "MyGee follows my cursor",
+  /** "Need a hand?" at the top of Ask MyGee */
   handTitle: "Need a hand?",
   handNext: (step: string) => `Go to my next step: ${step}`,
   handTour: "Show me around (3 stops)",
-  handAsk: "Ask Gee a question",
+  handAsk: "Ask MyGee a question",
   /** Hold to talk (phones) */
-  holdLabel: "Hold to talk to Gee",
+  holdLabel: "Hold to talk to MyGee",
   holdHint: "Hold the microphone, speak, let go.",
   holding: "Listening… let go when you're done.",
   holdWriting: "Writing that down…",
   holdBlocked: "The microphone is blocked. Allow it in your browser, or type instead.",
   holdNothing: "I didn't catch that. Hold a little longer and try again.",
-  followHelp: "Gee stays quiet. Right-click anything to ask about it.",
+  followHelp: "MyGee stays quiet. Right-click anything to ask about it.",
 };
 
 // ── Sign-up and log-in screens ───────────────────────────────────────────────
@@ -439,7 +440,7 @@ export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",
   signupSpeech: "I'm glad you're here. Your account keeps your Founder DNA, deck reviews and investor matches in one place, so I can help you keep track. It takes about 2 minutes.",
   loginHeading: "Welcome back!",
-  loginSpeech: "Your fundraising work is waiting. Log in and we'll pick up where you left off.",
+  loginSpeech: "Our work is waiting. Log in and we'll pick up where you left off.",
 };
 
 export const G_ERRORS = {
@@ -474,8 +475,8 @@ export const G_REACTION_TEXT: Record<GEvent, string> = {
   validation_error: "Something needs another look.",
 };
 
-// ── Ask Gee: contextual guidance per screen ────────────────────────────────────
-// Opened only with the "Ask Gee" button. Each tip points at something the tool
+// ── Ask MyGee: contextual guidance per screen ────────────────────────────────────
+// Opened only with the "Ask MyGee" button. Each tip points at something the tool
 // really does; links go to real screens.
 export interface GGuide {
   title: string;
@@ -547,7 +548,7 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
     links: [{ label: "Find investors to share with", href: "/investor-agent" }],
   },
   general: {
-    title: "Ask Gee",
+    title: "Ask MyGee",
     intro: "I can help you find your way around VenturePrep.",
     tips: [
       "Start with Founder DNA if you haven't: every other tool uses it.",
@@ -559,17 +560,17 @@ export const G_GUIDE: Partial<Record<ToolSlug | "home" | "general", GGuide>> = {
 };
 
 export const G_UI = {
-  askG: "Ask Gee",
-  askGLabel: "Ask Gee for guidance on this screen",
+  askG: "Ask MyGee",
+  askGLabel: "Ask MyGee for guidance on this screen",
   close: "Close",
   dismiss: "Dismiss",
-  gSays: "Gee says",
+  gSays: "MyGee says",
   firstTime: "First time here",
 };
 
 // ── Founder DNA v4: investors back the founder before the product ───────────
 // The quiz reads six traits from everyday scenarios (supabase/functions/_shared/dna-traits.ts).
-// Gee speaks at the start, after each chapter (an early read from the founder's own taps),
+// MyGee speaks at the start, after each chapter (an early read from the founder's own taps),
 // after each story (a play-back from the founder-dna function, or the fallback below), and
 // with the report. Keys of `reveal` are the trait ends.
 export const G_DNA_V4 = {
@@ -604,11 +605,11 @@ export const G_DNA_V4 = {
   complete: "That's you, as an investor sees you across the table. The moves at the bottom are on your Home page as to-dos.",
   isThisYou: "Is this you?",
   thanks: "Thanks. That helps me read founders better.",
-  askGee: "Ask Gee about this",
+  askGee: "Ask MyGee about this",
   /** {reads} = what an investor reads into the trait. */
   askGeeQuestion: "From my Founder DNA, investors may think: \"{reads}\". How should I handle that in a meeting?",
   loading: [
-    "Gee is reading your stories…",
+    "MyGee is reading your stories…",
     "Placing you on six traits…",
     "Looking at you the way an investor would…",
     "Picking your three next moves…",

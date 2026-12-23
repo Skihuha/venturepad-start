@@ -56,7 +56,7 @@ export default function ProductsPage() {
        role: "Partner Review", 
        icon: UserCheck, 
        desc: "Strategic peer review. Get eyes on your logic from seasoned VCs.",
-       details: "Our community of advisors provides a final layer of human-in-the-loop verification on your AI-generated materials."
+       details: "Our community of advisors provides a final check by experienced people on what you've prepared."
     },
     { 
        name: "Investor Matching", 
@@ -101,7 +101,7 @@ export default function ProductsPage() {
           Progressive <span className="gradient-gold">Intelligence.</span>
         </h1>
         <p className="text-xl md:text-2xl text-muted-foreground max-w-2xl leading-relaxed font-medium">
-          Six specialized AI-driven modules designed to coordinate the perfect series A-to-Seed trajectory.
+          Six tools your co-founder uses with you, from your first check to your term sheet.
         </p>
       </section>
 

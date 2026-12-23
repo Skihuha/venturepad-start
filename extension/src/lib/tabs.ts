@@ -1,9 +1,9 @@
 // ── Reaching the page the founder is on ────────────────────────────────────
-// Least privilege: no host permissions at install. Gee gets a page by
-//   • activeTab: granted when the founder clicks Gee's toolbar icon, uses its
+// Least privilege: no host permissions at install. MyGee gets a page by
+//   • activeTab: granted when the founder clicks MyGee's toolbar icon, uses its
 //     right-click menu or its shortcut on that page; or
 //   • an optional per-site permission the founder grants with one click in the
-//     panel ("Allow Gee on grants.example.org"), revocable in chrome://extensions.
+//     panel ("Allow MyGee on grants.example.org"), revocable in chrome://extensions.
 // The content script is injected only then; nothing runs on pages otherwise.
 import type { ContentRequest } from "../shared/messages";
 
@@ -24,9 +24,9 @@ export async function activeTab(): Promise<chrome.tabs.Tab | null> {
 }
 
 export function unsupportedReason(url: string | undefined): string | null {
-  if (!url) return "Gee can't see this tab.";
-  if (BLOCKED.test(url)) return "Gee can't read browser pages, the Chrome Web Store or files on your computer. Open the funding page in a normal tab.";
-  if (/\.pdf($|\?)/i.test(url)) return "This is a PDF. Gee reads web pages; upload the PDF to your Founder Vault to use it.";
+  if (!url) return "MyGee can't see this tab.";
+  if (BLOCKED.test(url)) return "MyGee can't read browser pages, the Chrome Web Store or files on your computer. Open the funding page in a normal tab.";
+  if (/\.pdf($|\?)/i.test(url)) return "This is a PDF. MyGee reads web pages; upload the PDF to your Founder Vault to use it.";
   return null;
 }
 
@@ -56,8 +56,8 @@ export async function send<R>(t: { tabId: number; frameId?: number }, msg: Conte
 }
 
 // ── Forms embedded from another site (Airtable, Typeform, Google Forms…) ────
-// The page can't look inside another site's frame, and neither can Gee until the
-// founder allows that site. Once allowed, Gee reads the frame and joins its questions
+// The page can't look inside another site's frame, and neither can MyGee until the
+// founder allows that site. Once allowed, MyGee reads the frame and joins its questions
 // to the page around it (the call's details usually sit outside the frame).
 
 /** Must be called from a click in the panel (a user gesture). */
@@ -65,7 +65,7 @@ export async function requestFrameAccess(origin: string) {
   return chrome.permissions.request({ origins: [`${origin}/*`] });
 }
 
-/** The frame on this tab that shows `origin`, once Gee may read that site. */
+/** The frame on this tab that shows `origin`, once MyGee may read that site. */
 export async function frameIdFor(tabId: number, origin: string): Promise<number | null> {
   const res = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => location.origin }).catch(() => []);
   return res.find((r) => r.frameId !== 0 && r.result === origin)?.frameId ?? null;

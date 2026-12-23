@@ -1,5 +1,5 @@
-// ── Welcome to Gee: the tab that opens after install ─────────────────────────
-// Four steps: sign in, pin Gee to the toolbar, try it on a practice form, learn the
+// ── Welcome to MyGee: the tab that opens after install ─────────────────────────
+// Four steps: sign in, pin MyGee to the toolbar, try it on a practice form, learn the
 // keys. Each step ticks itself off from what really happened (signed in, pinned).
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
@@ -21,14 +21,14 @@ async function pinned(): Promise<boolean | null> {
 }
 
 const KEYS: Array<[string, string]> = [
-  ["Click into a box", "On an application, Gee shows your answer straight away: three ways to answer a long question, the value from your files for a short one"],
+  ["Click into a box", "On an application, MyGee shows your answer straight away: three ways to answer a long question, the value from your files for a short one"],
   ["Tab", "Puts the highlighted answer in the box (only while the box is empty)"],
   ["↓ ↑", "Choose another of the three answers"],
   ["//", "In any box on any site: //co company name, //web website, //ask amount you're raising, //write three answers, //fill the whole form"],
-  ["Alt+Shift+F", "Fill this application: every box Gee can answer from your files. You read it and submit it yourself"],
-  ["Alt+G", "Open Gee's menu for this page"],
+  ["Alt+Shift+F", "Fill this application: every box MyGee can answer from your files. You read it and submit it yourself"],
+  ["Alt+G", "Open MyGee's menu for this page"],
   ["Alt+Shift+C", "Circle a person or fund on any page to add them to your Investor tracker"],
-  ["Esc", "Close Gee's card"],
+  ["Esc", "Close MyGee's card"],
 ];
 
 function Step({ n, done, title, children }: { n: number; done: boolean; title: string; children: React.ReactNode }) {
@@ -68,9 +68,9 @@ function Welcome() {
       <header className="welcome-top">
         <img src="gee-avatar.svg" alt="" width={56} height={56} />
         <div>
-          <h1>{name ? `Welcome, ${name}. Gee is ready.` : "Welcome to Gee"}</h1>
-          <p className="muted">Gee writes your funding applications from your Founder Vault, right in the form. You read every word, and you submit.</p>
-          <p className="muted">Gee reads a page only when it is an application, a funding call, an investor's page or LinkedIn, or when you ask. It never reads your email, chats, documents or code.</p>
+          <h1>{name ? `Welcome, ${name}. MyGee is ready.` : "Welcome to MyGee"}</h1>
+          <p className="muted">MyGee writes your funding applications from your Founder Vault, right in the form. You read every word, and you submit.</p>
+          <p className="muted">MyGee reads a page only when it is an application, a funding call, an investor's page or LinkedIn, or when you ask. It never reads your email, chats, documents or code.</p>
         </div>
       </header>
 
@@ -78,34 +78,34 @@ function Welcome() {
         {boot.kind === "loading" && <Busy label="Checking…" />}
         {boot.kind === "signed_out" && <SignIn reason={boot.reason} onSignedIn={load} compact />}
         {boot.kind === "error" && <ErrorBox error={boot.error} onRetry={load} />}
-        {signedIn && <p className="muted">Signed in as {boot.me.user.email}. Gee is reading your deck and files now, so your first answer is quick.</p>}
+        {signedIn && <p className="muted">Signed in as {boot.me.user.email}. MyGee is reading your deck and files now, so your first answer is quick.</p>}
       </Step>
 
-      <Step n={2} done={isPinned === true} title="Pin Gee to your toolbar">
-        {isPinned === true ? <p className="muted">Gee's face is in your toolbar. Click it any time for this page's options.</p> : (
+      <Step n={2} done={isPinned === true} title="Pin MyGee to your toolbar">
+        {isPinned === true ? <p className="muted">MyGee's face is in your toolbar. Click it any time for this page's options.</p> : (
           <>
-            <p>Click the <strong>puzzle piece</strong> <PuzzleIcon /> at the top right of Chrome, then the <strong>pin</strong> <PinIcon /> next to <strong>Gee by VenturePrep</strong>.</p>
-            <p className="muted small">{isPinned === null ? "Chrome doesn't say whether Gee is pinned on this computer. Pin it as above." : "This ticks itself off once Gee is pinned."}</p>
+            <p>Click the <strong>puzzle piece</strong> <PuzzleIcon /> at the top right of Chrome, then the <strong>pin</strong> <PinIcon /> next to <strong>MyGee by VenturePrep</strong>.</p>
+            <p className="muted small">{isPinned === null ? "Chrome doesn't say whether MyGee is pinned on this computer. Pin it as above." : "This ticks itself off once MyGee is pinned."}</p>
           </>
         )}
       </Step>
 
       <Step n={3} done={tried} title="Try it on a practice form">
-        <p>A practice application on VenturePrep. Click into a box and watch Gee answer from your files. Nothing is sent anywhere.</p>
+        <p>A practice application on VenturePrep. Click into a box and watch MyGee answer from your files. Nothing is sent anywhere.</p>
         <div className="row"><button className="btn primary" onClick={tryIt} disabled={!signedIn} data-gee="welcome-try">Open the practice form</button></div>
-        {!signedIn && <p className="muted small">Sign in first, so Gee has your files.</p>}
+        {!signedIn && <p className="muted small">Sign in first, so MyGee has your files.</p>}
       </Step>
 
       <Step n={4} done={false} title="The keys">
         <table className="keys">
           <tbody>{KEYS.map(([k, v]) => <tr key={k}><th scope="row"><kbd>{k}</kbd></th><td>{v}</td></tr>)}</tbody>
         </table>
-        <button className="link" onClick={() => chrome.tabs.create({ url: "chrome://extensions/shortcuts" }).catch(() => undefined)}>Change Gee's keyboard shortcuts</button>
+        <button className="link" onClick={() => chrome.tabs.create({ url: "chrome://extensions/shortcuts" }).catch(() => undefined)}>Change MyGee's keyboard shortcuts</button>
       </Step>
 
       <section className="card col">
-        <h3>Where Gee works</h3>
-        <p className="muted">Gee is on every site, but only acts on an application, a funding call or an investor's page, or when you ask (a click into a box, <kbd>//</kbd>, the right-click menu). It stays quiet in email, chat, documents and code. Hide it on any site, or pause it, from Gee's toolbar button.</p>
+        <h3>Where MyGee works</h3>
+        <p className="muted">MyGee is on every site, but only acts on an application, a funding call or an investor's page, or when you ask (a click into a box, <kbd>//</kbd>, the right-click menu). It stays quiet in email, chat, documents and code. Hide it on any site, or pause it, from MyGee's toolbar button.</p>
       </section>
 
       <div className="row welcome-end"><button className="btn primary" onClick={finish} data-gee="welcome-done">{signedIn ? "I'm ready" : "Close"}</button></div>

@@ -2,7 +2,7 @@
 // Investors back the founder before the product, so this reads the founder:
 // intro → where the business is (stage, one proof question for that stage, raise
 // status; prefilled from the profile and confirmed with one tap) → three chapters of
-// everyday taps (option order shuffled per founder) and two short stories that Gee
+// everyday taps (option order shuffled per founder) and two short stories that MyGee
 // plays back → an early read after each chapter → sign up (guests) → the report.
 // The steps live in lib/dna-flow.ts; progress is kept on the device.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -148,8 +148,8 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
           </div>
           <GSpeechBubble message={G_DNA_V4.intro} />
           <div className="space-y-2">
-            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should Gee talk to you?</h2>
-            <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="How should Gee talk to you?">
+            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should MyGee talk to you?</h2>
+            <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="How should MyGee talk to you?">
               {TONES.map((t) => (
                 <button key={t.id} type="button" role="radio" aria-checked={draft.tone === t.id} onClick={() => update({ tone: t.id })}
                   className={cn("min-h-11 rounded-xl border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
@@ -388,7 +388,7 @@ function StoryStep({ qkey, draft, update, text: q, onBack, onNext }: {
           )}
           <div className="flex items-center gap-2">
             <Button className="min-h-11" onClick={() => void submit()} disabled={reading || voice !== "off" || !text.trim()}>
-              {reading ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />Gee is reading…</> : "Continue"}
+              {reading ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />MyGee is reading…</> : "Continue"}
             </Button>
             {canSpeak && (
               <button type="button" onClick={voice === "listening" ? stop : () => void start()} disabled={reading || voice === "writing"}

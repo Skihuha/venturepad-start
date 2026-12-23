@@ -80,7 +80,7 @@ export function RenderBadge({ doc }: { doc: VaultDoc }) {
   }
   if (doc.render_status === "ready" && (doc.low_text_pages ?? 0) > 0 && doc.ocr_status !== "done") {
     return <Badge variant="outline" className="text-xs gap-1 border-amber-500/40 text-amber-500"
-      title="These pages are images (scanned). Investors can't search them and AI can't read them until the text is read.">
+      title="These pages are images (scanned). Investors can't search them and MyGee can't read them until the text is read.">
       <AlertCircle className="h-2.5 w-2.5" /> {doc.low_text_pages} page{doc.low_text_pages === 1 ? "" : "s"} without text
     </Badge>;
   }

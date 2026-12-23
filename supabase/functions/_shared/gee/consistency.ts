@@ -1,7 +1,7 @@
-// ── Gee: checking an answer against the Vault (no AI) ───────────────────────
+// ── MyGee: checking an answer against the Vault (no AI) ───────────────────────
 // Every figure in an answer must come from the founder's Vault, their documents,
 // or the funder's own page (a grant amount, a deadline year). Anything else is
-// flagged for the founder: Gee never lets an unsupported number through quietly.
+// flagged for the founder: MyGee never lets an unsupported number through quietly.
 
 import type { Conflict, Fact } from "./vault.ts";
 
@@ -60,7 +60,7 @@ export function checkAnswer(input: {
     }
   }
   const placeholders = (input.answer.match(/\[[^\]\n]{2,60}\]/g) ?? []);
-  for (const p of placeholders) w.push({ type: "missing_information", message: `Fill in ${p}: Gee didn't have this in your Vault.`, detail: p });
+  for (const p of placeholders) w.push({ type: "missing_information", message: `Fill in ${p}: MyGee didn't have this in your Vault.`, detail: p });
 
   const used = new Set(input.usedFactIds);
   const usedFacts = input.facts.filter((f) => used.has(f.id));
@@ -71,7 +71,7 @@ export function checkAnswer(input: {
   }
   for (const f of usedFacts) {
     if (f.outdated) w.push({ type: "outdated_fact", message: `${f.label} in your Vault may be out of date (${f.as_of ?? f.updated_at?.slice(0, 10) ?? "no date"}).`, detail: f.key });
-    if (f.verification === "ai_extracted") w.push({ type: "unverified_fact", message: `${f.label} was read from a document by AI and not yet confirmed by you.`, detail: f.key });
+    if (f.verification === "ai_extracted") w.push({ type: "unverified_fact", message: `${f.label} was read from a document by MyGee and not yet confirmed by you.`, detail: f.key });
   }
   if (/\bguarantee(d|s)?\b|\brisk[- ]free\b|\bwill definitely\b|\bcertain(ly)? (to )?(win|succeed|return)/i.test(input.answer)) {
     w.push({ type: "overclaim", message: "The answer promises an outcome. Funders distrust guarantees; soften it." });

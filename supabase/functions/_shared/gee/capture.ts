@@ -1,4 +1,4 @@
-// ── Circle with Gee: what did the founder circle on the page? ────────────────
+// ── Circle with MyGee: what did the founder circle on the page? ────────────────
 // In the extension the founder circles part of any page (a LinkedIn profile, a
 // fund's team page, a funding call, a news article). The content script sends
 // the text inside the circle, the links in it and the page address. A small
@@ -98,7 +98,7 @@ export function cleanCapture(raw: CaptureRaw, text: string, pageUrl: string, lin
   };
 }
 
-// ── Ask Gee about this: selected text in plain words ─────────────────────────
+// ── Ask MyGee about this: selected text in plain words ─────────────────────────
 export const ExplainSchema = z.object({
   plain: z.string().min(5).max(700),
   for_you: z.string().max(500).nullable().default(null),
@@ -110,7 +110,7 @@ export type ExplainRaw = z.output<typeof ExplainSchema>;
 export function explainMessages(p: { text: string; page_url: string; page_title: string; question: string; facts: string }): ChatMessage[] {
   return [
     { role: "system", content: [
-      "A founder selected part of a web page and asked Gee, VenturePrep's fundraising guide, about it. Explain it for an African startup founder.",
+      "A founder selected part of a web page and asked MyGee, VenturePrep's fundraising guide, about it. Explain it for an African startup founder.",
       "plain: what the selected text says, in plain words, under 90 words. Explain any jargon (SAFE, pro rata, liquidation preference, eligibility rules, …).",
       "for_you: one or two sentences on what it means for THIS founder, using only the FACTS about their company; null when the facts don't say enough. Never invent facts about the company.",
       "watch_out: up to 3 short things people often miss in this text (a deadline, a condition, equity or fees, exclusivity, an eligibility rule). Only what the text says.",

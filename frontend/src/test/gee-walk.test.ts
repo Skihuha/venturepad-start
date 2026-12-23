@@ -7,7 +7,7 @@ import type { ToolSlug } from "@/lib/tools";
 const keys = (s: { keys: string[] }[]) => s.map((x) => x.keys[0]);
 
 describe("Show me around", () => {
-  it("founders without a goal: Home, the tools, then Gee chat (3 stops)", () => {
+  it("founders without a goal: Home, the tools, then MyGee chat (3 stops)", () => {
     expect(keys(tourStops({ role: "founder", phone: false }))).toEqual(["nav-dashboard", "nav-agents", "venture-chat"]);
   });
   it("a grant founder sees Funding before the tools, with their plan named", () => {

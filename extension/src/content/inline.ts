@@ -1,16 +1,16 @@
-// ── Gee in the answer box ───────────────────────────────────────────────────
-// Like a writing assistant: click into an application question and a small Gee
-// badge sits in the box's bottom-right corner. Gee suggests right there:
+// ── MyGee in the answer box ───────────────────────────────────────────────────
+// Like a writing assistant: click into an application question and a small MyGee
+// badge sits in the box's bottom-right corner. MyGee suggests right there:
 //   • short questions (company name, website, country, amount...) get the value
 //     from the founder's Vault or deck at once, free; two disagreeing values are
 //     both offered and the founder picks;
 //   • long questions get a saved answer that still fits (free), or a "Draft"
-//     button (1 Gee use, never spent without that click);
+//     button (1 MyGee use, never spent without that click);
 //   • while typing, the badge counts characters or words against the limit.
-// Nothing goes into the page until the founder clicks Insert. Gee never submits.
+// Nothing goes into the page until the founder clicks Insert. MyGee never submits.
 //
 // The UI lives in a closed shadow root on its own layer (position: fixed), so the
-// page can't read Gee's suggestions or restyle them, and Gee never changes the
+// page can't read MyGee's suggestions or restyle them, and MyGee never changes the
 // page's own elements except to insert the text the founder chose. Calls to
 // VenturePrep go through the service worker; this script holds no tokens.
 import { describe, fieldElement, findFields, type FieldInfo, labelElementFor } from "./fields";
@@ -40,7 +40,7 @@ let current: FieldCtx | null = null;
 let raf = 0;
 let enabled = true;
 // When the founder last clicked or typed on this page (trusted events only). A page can
-// move focus by script; Gee only fetches and pops up a suggestion after a real click or key.
+// move focus by script; MyGee only fetches and pops up a suggestion after a real click or key.
 let lastUserInput = 0;
 const userDriven = () => Date.now() - lastUserInput < 1500;
 const suggestions = new Map<string, InlineReply>(); // per question, for this page
@@ -145,7 +145,7 @@ kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: #EE
 .card.fill .body { max-height: 60vh; }
 `;
 
-/** Gee's face as an SVG node: parsed once from the build-time markup, never from page or server text. */
+/** MyGee's face as an SVG node: parsed once from the build-time markup, never from page or server text. */
 let faceNode: Element | null = null;
 function face(): Node {
   if (!faceNode) {
@@ -175,7 +175,7 @@ function ensureLayer() {
   host = document.createElement("gee-inline");
   // CSSOM, not a style attribute or <style> tag: pages' style rules (CSP) allow it
   host.style.cssText = "all: initial; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483646;";
-  // closed: the page can't reach in and read Gee's suggestions (test builds open it for the browser tests)
+  // closed: the page can't reach in and read MyGee's suggestions (test builds open it for the browser tests)
   root = host.attachShadow({ mode: __GEE_TEST__ ? "open" : "closed" });
   try {
     const sheet = new CSSStyleSheet();
@@ -189,8 +189,8 @@ function ensureLayer() {
   badge = document.createElement("button");
   badge.className = "badge";
   badge.type = "button";
-  badge.setAttribute("aria-label", "Gee: help with this answer");
-  badge.title = "Gee: help with this answer";
+  badge.setAttribute("aria-label", "MyGee: help with this answer");
+  badge.title = "MyGee: help with this answer";
   badge.append(face(), el("span", "dot"));
   badge.addEventListener("mousedown", (e) => e.preventDefault()); // keep the box focused
   badge.addEventListener("click", () => { if (current) openCard(current); });
@@ -282,16 +282,16 @@ let cardFor: HTMLElement | null = null;
 const cardSize = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (card && !placing) { placing = true; requestAnimationFrame(() => { placing = false; placeCard(); }); } }) : null;
 let placing = false;
 
-// ── talking to Gee (through the service worker) ─────────────────────────────
-const STALE: InlineReply = { kind: "error", message: "Gee was updated. Reload this page to use the new Gee here." };
+// ── talking to MyGee (through the service worker) ─────────────────────────────
+const STALE: InlineReply = { kind: "error", message: "MyGee was updated. Reload this page to use the new MyGee here." };
 /** After an update or reload of the extension, a copy left in an open page is cut off from it. */
 const cutOff = () => { try { return !chrome.runtime?.id; } catch { return true; } };
 function ask(msg: InlineRequest): Promise<InlineReply> {
   if (cutOff()) { setTimeout(stop, 4000); return Promise.resolve(STALE); }
   let sent: Promise<unknown>;
   try { sent = chrome.runtime.sendMessage(msg); } catch { setTimeout(stop, 4000); return Promise.resolve(STALE); }
-  return sent.then((r) => (r ?? { kind: "error", message: "Gee didn't answer. Try again." }) as InlineReply,
-    () => ({ kind: "error", message: "Gee was updated or restarted. Reload this page to use it here." }) as InlineReply);
+  return sent.then((r) => (r ?? { kind: "error", message: "MyGee didn't answer. Try again." }) as InlineReply,
+    () => ({ kind: "error", message: "MyGee was updated or restarted. Reload this page to use it here." }) as InlineReply);
 }
 const key = (f: FieldCtx) => `${f.question}\u0000${f.help.slice(0, 200)}`;
 /** The page around an embedded form (Chrome tells a frame its ancestors' origins). */
@@ -313,7 +313,7 @@ async function prefetch(f: FieldCtx) {
   }
   const s = suggestions.get(k)!;
   if (current === f && badge) badge.classList.toggle("has", s.kind === "suggest" && (!!s.direct || !!s.saved));
-  // a short, empty box with a value Gee knows: show it right away, like a typing suggestion,
+  // a short, empty box with a value MyGee knows: show it right away, like a typing suggestion,
   // but only on a funder VenturePrep knows (or one the founder checked before). Elsewhere
   // the badge shows a dot and the founder opens the card.
   const trusted = s.kind === "suggest" && (s.funder?.status === "known" || s.funder?.status === "seen");
@@ -335,7 +335,7 @@ function shell(title: string): HTMLDivElement {
   // options" or "Write again" never opens a second card somewhere else
   if (card && card.isConnected && anchor && anchor === cardFor) {
     // a button in the card was pressed: keep focus in the card while it changes, or the
-    // page would think the founder left the box and Gee would close
+    // page would think the founder left the box and MyGee would close
     const hadFocus = !!root?.activeElement && card.contains(root.activeElement);
     card.replaceChildren();
     if (hadFocus) card.focus({ preventScroll: true });
@@ -344,7 +344,7 @@ function shell(title: string): HTMLDivElement {
     card = document.createElement("div");
     card.className = "card";
     card.setAttribute("role", "dialog");
-    card.setAttribute("aria-label", "Gee's suggestion");
+    card.setAttribute("aria-label", "MyGee's suggestion");
     card.tabIndex = -1;
     card.addEventListener("mousedown", (e) => { if (!(e.target as Element).closest("button")) e.preventDefault(); });
     root!.append(card);
@@ -366,7 +366,7 @@ function shell(title: string): HTMLDivElement {
 }
 
 function render(f: FieldCtx, s: InlineReply) {
-  const c = shell("Gee");
+  const c = shell("MyGee");
   const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
   const btn = (label: string, on: () => void, ghost = false) => {
     const b = document.createElement("button");
@@ -378,9 +378,9 @@ function render(f: FieldCtx, s: InlineReply) {
   const line = (cls: string, text: string) => { const p = document.createElement("p"); p.className = cls; p.textContent = text; body.append(p); };
 
   if (s.kind === "signed_out") {
-    line("", "Sign in to Gee to get suggestions here.");
-    line("muted", "Click the Gee icon in your Chrome toolbar, then sign in.");
-    btn("Open Gee", () => ask({ type: "gee:inline:open-panel" }).then((r) => { if (r.kind === "error") line("muted", r.message); }));
+    line("", "Sign in to MyGee to get suggestions here.");
+    line("muted", "Click the MyGee icon in your Chrome toolbar, then sign in.");
+    btn("Open MyGee", () => ask({ type: "gee:inline:open-panel" }).then((r) => { if (r.kind === "error") line("muted", r.message); }));
   } else if (s.kind === "error") {
     line("warn", s.message);
     btn("Try again", () => { suggestions.delete(key(f)); openCard(f); }, true);
@@ -413,17 +413,17 @@ function render(f: FieldCtx, s: InlineReply) {
       btn(empty ? "Insert" : "Replace my text", () => insert(f, s.saved!.answer, null));
     }
     if (!s.direct && !s.saved) {
-      if (s.can_draft) line("", f.long ? "Gee can draft this answer from your files for you to edit." : "Gee can write this from your files.");
-      else line("", s.missing.length ? `Your Vault doesn't have this yet (${s.missing.join(", ").toLowerCase()}). Add it to your Founder Vault and Gee will use it.` : "Your Vault doesn't cover this question yet.");
+      if (s.can_draft) line("", f.long ? "MyGee can draft this answer from your files for you to edit." : "MyGee can write this from your files.");
+      else line("", s.missing.length ? `Your Vault doesn't have this yet (${s.missing.join(", ").toLowerCase()}). Add it to your Founder Vault and MyGee will use it.` : "Your Vault doesn't cover this question yet.");
     }
-    if (s.can_draft && s.pages.length && !s.direct) line("muted", `Gee would write from: ${s.pages.join("; ")}`);
+    if (s.can_draft && s.pages.length && !s.direct) line("muted", `MyGee would write from: ${s.pages.join("; ")}`);
     else if (s.basis) line("muted", s.basis);
     for (const g of s.gaps.slice(0, 2)) line("note", g);
     // short boxes too: "Raising" or "Post-money valuation" can need a sentence from the deck
     if (s.can_draft && f.long) btn(optionCache.has(key(f)) ? "Show the 3 options" : "Write 3 options", () => void showOptions(f), !!(s.direct || s.saved));
     else if (s.can_draft && !s.direct && !s.saved) btn(drafts.has(key(f)) ? "Show my draft" : "Write it", () => draft(f));
     if (f.long) btn("Say it", () => sayIt(f), true);
-    if (s.can_draft && isApplication()) line("muted", "One Gee use covers every answer on this application.");
+    if (s.can_draft && isApplication()) line("muted", "One MyGee use covers every answer on this application.");
     if (pickButtons.length && empty) { sel = 0; markPicks(); view = { kind: "picks", count: pickButtons.length, act: (i) => pickButtons[i]?.click(), mark: markPicks }; }
   } else if (s.kind === "draft") {
     const p = document.createElement("p"); p.className = "draft"; p.textContent = s.answer; body.append(p);
@@ -442,7 +442,7 @@ function render(f: FieldCtx, s: InlineReply) {
     line("", s.message);
     if (s.missing.length) line("muted", `Missing: ${s.missing.join(", ")}`);
     for (const g of s.gaps) line("note", g);
-    line("muted", "Or say the answer in your own words and Gee will write it up.");
+    line("muted", "Or say the answer in your own words and MyGee will write it up.");
     btn("Say it", () => sayIt(f), true);
   }
   // where the text goes, and whether VenturePrep knows the funder, before any Insert
@@ -460,8 +460,8 @@ async function openCard(f: FieldCtx) {
   const k = key(f);
   void ask({ type: "gee:inline:event", name: "gee_inline_opened" });
   if (drafts.has(k)) return render(f, drafts.get(k)!);
-  const c = shell("Gee");
-  c.querySelector(".body")!.append(el("p", "muted", "Gee is looking in your Vault…"));
+  const c = shell("MyGee");
+  c.querySelector(".body")!.append(el("p", "muted", "MyGee is looking in your Vault…"));
   placeCard(f.el.getBoundingClientRect());
   if (!suggestions.has(k)) suggestions.set(k, await ask({ type: "gee:inline:suggest", ...req(f) }));
   if (current === f) render(f, suggestions.get(k)!);
@@ -470,8 +470,8 @@ async function openCard(f: FieldCtx) {
 async function draft(f: FieldCtx, again = false, spoken = "") {
   const k = key(f);
   if (!again && !spoken && drafts.has(k)) return render(f, drafts.get(k)!);
-  const c = shell("Gee");
-  c.querySelector(".body")!.append(el("p", "muted", "Gee is writing from your Vault and files… (up to a minute the first time, while it reads your deck)"));
+  const c = shell("MyGee");
+  c.querySelector(".body")!.append(el("p", "muted", "MyGee is writing from your Vault and files… (up to a minute the first time, while it reads your deck)"));
   placeCard(f.el.getBoundingClientRect());
   badge?.classList.add("busy");
   const r = await ask({ type: "gee:inline:draft", ...req(f), ...(spoken ? { spoken } : {}) });
@@ -480,16 +480,16 @@ async function draft(f: FieldCtx, again = false, spoken = "") {
   if (current === f) render(f, r);
 }
 
-// ── Say it: the founder speaks, Gee writes it down ─────────────────────────
-// Recorded in Gee's offscreen page (the website never hears it); the words come
-// back to edit, insert as said (free), or have Gee write the answer from them
+// ── Say it: the founder speaks, MyGee writes it down ─────────────────────────
+// Recorded in MyGee's offscreen page (the website never hears it); the words come
+// back to edit, insert as said (free), or have MyGee write the answer from them
 // and the Vault (1 use).
 let listening: { f: FieldCtx; t0: number; tick: ReturnType<typeof setInterval> } | null = null;
 function stopListening() { if (listening) { clearInterval(listening.tick); listening = null; } }
 
 async function sayIt(f: FieldCtx) {
   if (listening) return;
-  const c = shell("Gee is listening");
+  const c = shell("MyGee is listening");
   const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
   body.append(el("p", "muted", "Getting the microphone ready…"));
   placeCard(f.el.getBoundingClientRect());
@@ -497,14 +497,14 @@ async function sayIt(f: FieldCtx) {
   if (current !== f) { void ask({ type: "gee:inline:voice-cancel" }); return; }
   body.textContent = "";
   if (r.kind === "data" && (r.data as { needs_mic?: boolean }).needs_mic) {
-    c.querySelector(".head span")!.textContent = "Gee";
-    body.append(el("p", "", "Gee needs your microphone once. Chrome will ask in a new tab; after that, Say it works on every site."));
+    c.querySelector(".head span")!.textContent = "MyGee";
+    body.append(el("p", "", "MyGee needs your microphone once. Chrome will ask in a new tab; after that, Say it works on every site."));
     const b = el("button", "btn", "Allow the microphone"); b.type = "button";
     b.addEventListener("click", () => { void ask({ type: "gee:inline:mic-allow" }); closeCard(); });
     row.append(b);
     return;
   }
-  if (r.kind !== "ok") { body.append(el("p", "warn", r.kind === "error" ? r.message : "Sign in to Gee first: click the Gee icon in your Chrome toolbar.")); return; }
+  if (r.kind !== "ok") { body.append(el("p", "warn", r.kind === "error" ? r.message : "Sign in to MyGee first: click the MyGee icon in your Chrome toolbar.")); return; }
   const rec = el("div", "rec");
   rec.append(el("i"), el("span", "", "0:00"));
   body.append(rec, el("p", "", "Say your answer in your own words, as you'd tell a friend. Press Done when you've finished."));
@@ -522,21 +522,21 @@ async function sayIt(f: FieldCtx) {
 async function finishSaying(f: FieldCtx) {
   if (!listening) return;
   stopListening();
-  const c = shell("Gee");
+  const c = shell("MyGee");
   const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
   body.append(el("p", "muted", "Writing down what you said…"));
   placeCard(f.el.getBoundingClientRect());
   const r = await ask({ type: "gee:inline:voice-stop" });
   body.textContent = "";
   if (r.kind !== "data") {
-    body.append(el("p", "warn", r.kind === "error" ? r.message : "Gee couldn't write that down. Try again."));
+    body.append(el("p", "warn", r.kind === "error" ? r.message : "MyGee couldn't write that down. Try again."));
     const again = el("button", "btn ghost", "Try again"); again.type = "button"; again.addEventListener("click", () => sayIt(f)); row.append(again);
     return;
   }
   const said = el("textarea", "said");
   said.value = (r.data as { text: string }).text;
   said.setAttribute("aria-label", "What you said");
-  body.append(el("p", "muted", "What you said (fix any words Gee misheard):"), said);
+  body.append(el("p", "muted", "What you said (fix any words MyGee misheard):"), said);
   const b = (label: string, on: () => void, ghost = false) => { const x = el("button", `btn${ghost ? " ghost" : ""}`, label); x.type = "button"; x.addEventListener("click", on); row.append(x); };
   b("Write it from this", () => { const t = said.value.trim(); if (t) void draft(f, true, t); });
   b("Insert as I said it", () => { const t = said.value.trim(); if (t) void insert(f, t, null); }, true);
@@ -546,14 +546,14 @@ async function insert(f: FieldCtx, text: string, answerId: string | null) {
   closeCard();
   const res = await insertText(f.el, text);
   if (!res.ok) {
-    const c = shell("Gee");
+    const c = shell("MyGee");
     c.querySelector(".body")!.append(
       el("p", "warn", res.reason === "too_long" ? "That's longer than this box allows. Shorten it first." : "This page didn't take the text. Copy it and paste it in yourself."),
       el("p", "draft", text));
     placeCard(f.el.getBoundingClientRect());
   }
   void ask({ type: "gee:inline:inserted", answer_id: answerId, answer_text: text, matched: res.ok }).then((r) => {
-    // after the 5th answer (and the 25th, 75th): how are Gee's answers?
+    // after the 5th answer (and the 25th, 75th): how are MyGee's answers?
     if (r.kind === "feedback" && res.ok && !card) feedbackCard(f, r.round, r.answer_ids);
   }, () => undefined);
   if (res.ok) void ask({ type: "gee:inline:event", name: "gee_inserted_inline", props: { kind: f.long ? "answer" : "fact" } });
@@ -561,17 +561,17 @@ async function insert(f: FieldCtx, text: string, answerId: string | null) {
   schedule();
 }
 
-// ── Gee asks how its answers are (after 5, 25 and 75 used answers) ──────────
+// ── MyGee asks how its answers are (after 5, 25 and 75 used answers) ──────────
 // What the founder says becomes standing guidance for every later answer; they can
 // change it in the popup ("Your wishes"). Nothing here is shown to anyone else.
 function feedbackCard(f: FieldCtx, round: number, answerIds: string[]) {
-  const c = shell("How are Gee's answers?");
+  const c = shell("How are MyGee's answers?");
   c.closest(".card")?.setAttribute("data-feedback", String(round));
   const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
   void ask({ type: "gee:inline:event", name: "gee_feedback_shown", props: { round } });
   body.append(el("p", "", round === 1
-    ? "You've used 5 of Gee's answers. Tell Gee what to change, and every answer after this follows it."
-    : "A quick check: are Gee's answers still what you want? What you say shapes every answer after this."));
+    ? "You've used 5 of MyGee's answers. Tell MyGee what to change, and every answer after this follows it."
+    : "A quick check: are MyGee's answers still what you want? What you say shapes every answer after this."));
   let verdict: "good" | "mixed" | "poor" | null = null;
   const picked = new Set<FeedbackReason>();
   const verdicts = el("div", "chips");
@@ -597,11 +597,11 @@ function feedbackCard(f: FieldCtx, round: number, answerIds: string[]) {
   const note = el("textarea", "said");
   note.maxLength = 600; note.rows = 3;
   note.placeholder = "e.g. Always mention our pilot with Kisumu County. Don't use the word \"innovative\".";
-  note.setAttribute("aria-label", "Anything Gee should always include or avoid?");
+  note.setAttribute("aria-label", "Anything MyGee should always include or avoid?");
   const why = el("div", "");
   why.hidden = true;
   why.append(el("p", "muted", "What should change? (pick any)"), reasons);
-  body.append(verdicts, why, el("p", "muted", "Anything Gee should always include or avoid?"), note);
+  body.append(verdicts, why, el("p", "muted", "Anything MyGee should always include or avoid?"), note);
   const send = el("button", "btn", "Send"); send.type = "button"; send.disabled = true;
   const skip = el("button", "btn ghost", "Not now"); skip.type = "button";
   skip.addEventListener("click", () => { closeCard(); f.el.focus(); });
@@ -613,22 +613,22 @@ function feedbackCard(f: FieldCtx, round: number, answerIds: string[]) {
     const b2 = c2.querySelector(".body")!;
     if (r.kind === "ok") {
       b2.append(el("p", "", picked.size || note.value.trim()
-        ? "Gee will follow this in every answer from now on. You can change it any time: Gee's menu › Your wishes for answers."
-        : "Good to hear. Gee will keep writing this way."));
-    } else b2.append(el("p", "warn", r.kind === "error" ? r.message : "Sign in to Gee to send this."));
+        ? "MyGee will follow this in every answer from now on. You can change it any time: MyGee's menu › Your wishes for answers."
+        : "Good to hear. MyGee will keep writing this way."));
+    } else b2.append(el("p", "warn", r.kind === "error" ? r.message : "Sign in to MyGee to send this."));
     placeCard(f.el.getBoundingClientRect());
   });
   row.append(send, skip);
   placeCard(f.el.getBoundingClientRect());
 }
 
-// ── Gee writes as soon as you click (applications) ──────────────────────────
+// ── MyGee writes as soon as you click (applications) ──────────────────────────
 // On an application, clicking into a box is the request: short boxes show the
 // value from the Vault (grey text inside the box, Tab takes it, or pick below);
 // long boxes show three ways to answer, written ahead while the founder reads.
-// One Gee use covers the whole application (the server counts it). Elsewhere
-// Gee waits for its face, "//" or the right-click menu. Nothing goes in without
-// a key or a click, and Gee never submits.
+// One MyGee use covers the whole application (the server counts it). Elsewhere
+// MyGee waits for its face, "//" or the right-click menu. Nothing goes in without
+// a key or a click, and MyGee never submits.
 let settings: AssistSettings = { auto: true, autodraft: true, slash: true, hidden: [], paused: false };
 const optionCache = new Map<string, InlineReply>(); // per question: options, insufficient or error
 const inflight = new Map<string, Promise<InlineReply>>();
@@ -654,7 +654,7 @@ async function loadSettings() {
   } catch { /* cut off */ }
 }
 
-/** VenturePrep's own site has its own Gee; only the practice form there gets this one. */
+/** VenturePrep's own site has its own MyGee; only the practice form there gets this one. */
 const ownSite = () => { try { const u = new URL(SITE_URL); return location.host.replace(/^www\./, "") === u.host.replace(/^www\./, "") && !location.pathname.startsWith("/gee/try"); } catch { return false; } };
 const blockedHere = () => settings.paused || settings.hidden.includes(location.hostname) || ownSite();
 
@@ -715,8 +715,8 @@ async function onEngage(f: FieldCtx) {
 async function showOptions(f: FieldCtx, again = false) {
   const k = key(f);
   if (!optionCache.has(k) || again) {
-    const c = shell("Gee");
-    c.querySelector(".body")!.append(el("p", "muted", inflight.has(k) && !again ? "Gee is finishing three ways to answer this…" : "Gee is writing three ways to answer this from your files… (a few seconds)"));
+    const c = shell("MyGee");
+    c.querySelector(".body")!.append(el("p", "muted", inflight.has(k) && !again ? "MyGee is finishing three ways to answer this…" : "MyGee is writing three ways to answer this from your files… (a few seconds)"));
     placeCard(f.el.getBoundingClientRect());
     badge?.classList.add("busy");
   }
@@ -750,7 +750,7 @@ function startAhead(from: FieldCtx) {
 
 // ── the three options card ──────────────────────────────────────────────────
 function renderOptions(f: FieldCtx, s: Extract<InlineReply, { kind: "options" }>) {
-  const c = shell("Gee · 3 ways to answer");
+  const c = shell("MyGee · 3 ways to answer");
   const body = c.querySelector(".body")!, row = c.querySelector(".row")!;
   const list = orderOptions(s.options, picks);
   sel = 0;
@@ -785,7 +785,7 @@ function renderOptions(f: FieldCtx, s: Extract<InlineReply, { kind: "options" }>
   }
   mark();
   if (s.pages.length) body.append(el("p", "muted", `From your files: ${s.pages.slice(0, 3).join("; ")}`));
-  if (s.charged) body.append(el("p", "muted", "One Gee use covers every answer on this application."));
+  if (s.charged) body.append(el("p", "muted", "One MyGee use covers every answer on this application."));
   for (const g of s.gaps.slice(0, 1)) body.append(el("p", "note", g));
   hint(body, "Tab inserts the highlighted answer · ↓ ↑ choose · Esc closes · type // in any box");
   const btn = (label: string, on: () => void, ghostBtn = false) => { const x = el("button", `btn${ghostBtn ? " ghost" : ""}`, label); x.type = "button"; x.addEventListener("click", on); row.append(x); return x; };
@@ -798,7 +798,7 @@ function renderOptions(f: FieldCtx, s: Extract<InlineReply, { kind: "options" }>
   void ask({ type: "gee:inline:event", name: "gee_help_shown", props: { kind: "options" } });
 }
 
-/** A tip at the bottom of Gee's card, the first few times. */
+/** A tip at the bottom of MyGee's card, the first few times. */
 /** Hover picks an option only when the mouse really moves: Chrome sends a mouse-over when a
  *  card appears under a still cursor, which would move the highlight behind the founder's back. */
 function onHover(b: HTMLElement, pick: () => void) {
@@ -852,14 +852,14 @@ function onTyped(e: Event) {
     if (tok) { slash = { f, query: tok.query, len: 2 + tok.query.length }; renderSlash(); return; }
   }
   if (slash) { slash = null; closeCard(); return; }
-  // the founder is writing it themselves: get out of the way (Gee's face brings the card back)
+  // the founder is writing it themselves: get out of the way (MyGee's face brings the card back)
   if (card && view && view.kind !== "slash" && valueOf(f.el).trim()) closeCard();
 }
 
 function renderSlash() {
   if (!slash) return;
   const s = slash;
-  const c = shell("Gee shortcuts");
+  const c = shell("MyGee shortcuts");
   const body = c.querySelector(".body")!;
   const list = shortcutMatches(s.query).slice(0, 7);
   sel = 0;
@@ -888,13 +888,13 @@ function renderSlash() {
     const r = await ask({ type: "gee:inline:suggest", question: sc.question!, help: "", page_url: location.href, top_url: topUrl(), field: { tag: "input", type: "text" } });
     if (r.kind !== "suggest") return render(s.f, r);
     if (!r.direct?.values.length) {
-      const c2 = shell("Gee");
+      const c2 = shell("MyGee");
       c2.querySelector(".body")!.append(el("p", "", `Your Vault doesn't have your ${sc.label.toLowerCase()} yet. Add it in your Founder Vault and //${sc.code} will fill it.`));
       return placeCard(s.f.el.getBoundingClientRect());
     }
     if (r.direct.values.length === 1) { closeCard(); await replaceBeforeCaret(s.f.el, 0, r.direct.values[0].value); schedule(); return; }
     // two values in the files: the founder picks
-    const c3 = shell("Gee");
+    const c3 = shell("MyGee");
     const b3 = c3.querySelector(".body")!;
     b3.append(el("p", "muted", `Your files give different answers for ${r.direct.label.toLowerCase()}. Pick one:`));
     for (const v of r.direct.values) {
@@ -910,7 +910,7 @@ function renderSlash() {
   placeCard(s.f.el.getBoundingClientRect());
 }
 
-/** Keys while Gee's card or grey text is showing. Only when Gee has something to offer:
+/** Keys while MyGee's card or grey text is showing. Only when MyGee has something to offer:
  *  options and picks take Tab and the arrows only in an empty box, so typing is never hijacked. */
 function onAssistKey(e: KeyboardEvent): boolean {
   if (!current || e.altKey || e.ctrlKey || e.metaKey || !e.isTrusted) return false;
@@ -941,7 +941,7 @@ export async function fillAll() {
   ensureLayer();
   fillCard?.remove();
   fillCard = el("div", "card fill");
-  const head = el("div", "head"); head.append(face(), el("span", "", "Gee is filling this application"));
+  const head = el("div", "head"); head.append(face(), el("span", "", "MyGee is filling this application"));
   const x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", () => { fillCard?.remove(); fillCard = null; });
   head.append(x);
   const body = el("div", "body"), row = el("div", "row");
@@ -979,14 +979,14 @@ export async function fillAll() {
       else if (s.kind === "suggest" && s.can_draft) {
         const d = await ask({ type: "gee:inline:draft", ...req(f) });
         if (d.kind === "draft") { text = d.answer; answerId = d.answer_id; } else if (d.kind === "error") why = d.message;
-      } else if (s.kind === "error" || s.kind === "signed_out") why = s.kind === "error" ? s.message : "sign in to Gee first";
+      } else if (s.kind === "error" || s.kind === "signed_out") why = s.kind === "error" ? s.message : "sign in to MyGee first";
     } else {
       const r = await getOptions(f);
       if (r.kind === "options" && r.options.length) { const o = orderOptions(r.options, picks)[0]; text = o.answer; answerId = o.answer_id; }
       else if (r.kind === "draft") { text = r.answer; answerId = r.answer_id; }
       else if (r.kind === "insufficient") why = r.missing.length ? `not in your Vault yet (${r.missing[0].toLowerCase()})` : "not in your Vault yet";
       else if (r.kind === "error") why = r.message;
-      else if (r.kind === "signed_out") why = "sign in to Gee first";
+      else if (r.kind === "signed_out") why = "sign in to MyGee first";
     }
     if (text) {
       const res = await insertText(t, text);
@@ -1004,7 +1004,7 @@ export async function fillAll() {
   const worker = async (): Promise<void> => {
     const info = ordered.shift();
     if (!info) return;
-    try { await one(info); } catch { left.push({ label: info.label, el: fieldElement(info.field_id), why: "Gee couldn't do this one" }); }
+    try { await one(info); } catch { left.push({ label: info.label, el: fieldElement(info.field_id), why: "MyGee couldn't do this one" }); }
     n += 1;
     status.textContent = `Filling ${Math.min(n, total)} of ${total}…`;
     return worker();
@@ -1012,8 +1012,8 @@ export async function fillAll() {
   await Promise.all([worker(), worker(), worker()]);
   filling = false;
   body.textContent = "";
-  head.querySelector("span")!.textContent = "Gee filled this application";
-  body.append(el("p", "", `Gee filled ${done.length} of ${done.length + left.length} ${done.length + left.length === 1 ? "box" : "boxes"}. Read every answer before you submit: Gee never submits.`));
+  head.querySelector("span")!.textContent = "MyGee filled this application";
+  body.append(el("p", "", `MyGee filled ${done.length} of ${done.length + left.length} ${done.length + left.length === 1 ? "box" : "boxes"}. Read every answer before you submit: MyGee never submits.`));
   if (left.length) {
     body.append(el("p", "muted", "Left for you:"));
     for (const l of left.slice(0, 12)) {
@@ -1057,7 +1057,7 @@ function track(el: Target | null) {
 }
 
 function onBlur() {
-  // keep the badge while focus moves into Gee's own card; hide it once focus is elsewhere
+  // keep the badge while focus moves into MyGee's own card; hide it once focus is elsewhere
   setTimeout(() => {
     const a = document.activeElement;
     if (!current) return;
@@ -1073,7 +1073,7 @@ function onKey(e: KeyboardEvent) {
   if (typeof e.key !== "string") return;
   if (onAssistKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (e.key === "Escape" && card) { closeCard(); hideGhost(); e.stopPropagation(); }
-  // Alt+Shift+G: open Gee's card for this box from the keyboard
+  // Alt+Shift+G: open MyGee's card for this box from the keyboard
   if (isOpenShortcut(e) && current) { e.preventDefault(); openCard(current); }
 }
 
@@ -1086,11 +1086,11 @@ const onDown = (e: PointerEvent) => { if (card && host && !e.composedPath().incl
 const onFocusGuarded = (e: FocusEvent) => { if (cutOff()) { stop(); return; } onFocus(e); };
 const onResize = () => schedule();
 
-/** A newer Gee asks older copies to step aside. A page can send the same event, so only a
+/** A newer MyGee asks older copies to step aside. A page can send the same event, so only a
  *  copy an update has cut off from the extension obeys it. */
 const onRetire = () => { if (cutOff()) stop(); };
 
-/** Takes this copy of Gee out of the page: its listeners and its badge. */
+/** Takes this copy of MyGee out of the page: its listeners and its badge. */
 function stop() {
   document.removeEventListener("focusin", onFocusGuarded, true);
   document.removeEventListener("focusout", onBlur, true);
@@ -1128,7 +1128,7 @@ export function startInline() {
   document.addEventListener("pointerdown", onDown, true);
   window.addEventListener("scroll", schedule, true);
   window.addEventListener("resize", onResize);
-  // a box already focused when Gee arrives (e.g. the founder clicked Gee's icon while typing)
+  // a box already focused when MyGee arrives (e.g. the founder clicked MyGee's icon while typing)
   const a = document.activeElement;
   if (a && a !== document.body) track(editable(a));
 }

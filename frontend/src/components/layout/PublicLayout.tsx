@@ -26,7 +26,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       <main id="main" tabIndex={-1} className="outline-none flex-1 max-w-4xl mx-auto w-full px-4 py-10">
         {children}
       </main>
-      {/* Gee in guest mode for visitors (member mode if they're already signed in) */}
+      {/* MyGee in guest mode for visitors (member mode if they're already signed in) */}
       <VentureChat />
     </div>
   );

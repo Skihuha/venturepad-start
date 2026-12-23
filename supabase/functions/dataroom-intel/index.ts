@@ -119,14 +119,14 @@ async function unitsUsed(admin: SupabaseClient, uid: string) {
 }
 async function rateLimit(admin: SupabaseClient, uid: string, kind: string) {
   if ((await unitsUsed(admin, uid)) + (AI_COST[kind] ?? 1) > AI_UNITS_PER_HOUR) {
-    throw new HttpError(429, "You've used this hour's AI checks. Lighter checks (practice questions, changes) may still fit; heavier ones free up within the hour.");
+    throw new HttpError(429, "You've used this hour's checks. Lighter checks (practice questions, changes) may still fit; heavier ones free up within the hour.");
   }
 }
 async function ai<T>(system: string, user: string, maxTokens = 1800): Promise<T> {
   const res = await aiChain(CHAIN(), [{ role: "system", content: system }, { role: "user", content: user }],
     { json: true, maxTokens, temperature: 0.2, timeoutMs: 45_000 });
   const parsed = extractJson<T>(res.text);
-  if (!parsed) throw new HttpError(502, "The AI reply couldn't be read. Try again.");
+  if (!parsed) throw new HttpError(502, "The answer couldn't be read. Try again.");
   return parsed;
 }
 async function save(admin: SupabaseClient, uid: string, kind: string, subjectType: string, subjectId: string, data: unknown) {
@@ -871,7 +871,7 @@ serve(async (req) => {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
     if (e instanceof AiError) {
       console.error("[dataroom-intel] AI:", e.message);
-      return json({ error: e.status === 429 ? "The AI is busy right now. Try again in a minute." : "The AI couldn't finish this. Try again in a moment." }, e.status === 429 ? 429 : 503);
+      return json({ error: e.status === 429 ? "MyGee is busy right now. Try again in a minute." : "MyGee couldn't finish this. Try again in a moment." }, e.status === 429 ? 429 : 503);
     }
     console.error("[dataroom-intel]", e);
     return json({ error: "Something went wrong. Try again in a moment." }, 500);

@@ -1,5 +1,5 @@
 // ── Home for investors, accelerators and advisors: their goal and plan ──────
-// Shows what they told Gee on first sign-in (user_goals) and the three steps
+// Shows what they told MyGee on first sign-in (user_goals) and the three steps
 // of the plan as links, the first one marked "Start here". "Change" lets them
 // pick another goal; the weekly slot can be added to the calendar again.
 import { useState } from "react";

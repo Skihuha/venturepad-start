@@ -210,7 +210,7 @@ function IdentityPanel() {
 
   const save = async () => {
     setSaving(true);
-    try { await apiClient.post("/vault/identity", { dna, profile }); toast({ title: "Saved", description: "Every agent now uses this context." }); }
+    try { await apiClient.post("/vault/identity", { dna, profile }); toast({ title: "Saved", description: "MyGee now uses this in every tool." }); }
     catch { toast({ variant: "destructive", title: "Couldn't save" }); }
     finally { setSaving(false); }
   };

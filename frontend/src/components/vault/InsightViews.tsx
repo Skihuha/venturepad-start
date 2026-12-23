@@ -28,7 +28,7 @@ export function PreflightView({ data }: { data: PreflightData }) {
         <div>
           <p className="font-semibold">{data.verdict || "Review complete"}</p>
           {data.recommendation && <p className="text-muted-foreground text-xs mt-0.5">{data.recommendation}</p>}
-          <p className="text-xs text-muted-foreground mt-1">{data.source === "deck_master" ? "From your Deck Master review of this deck" : "Quick AI read of the page text"}</p>
+          <p className="text-xs text-muted-foreground mt-1">{data.source === "deck_master" ? "From your Deck Doctor review of this deck" : "Quick read of the page text"}</p>
         </div>
       </div>
       {data.weakest.length > 0 && (

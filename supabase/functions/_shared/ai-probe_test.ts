@@ -11,7 +11,7 @@ Deno.test("an agent is OK while any model in its chain answers", () => {
 
 Deno.test("a chain secret overrides the default", () => {
   const c = effectiveChains((k) => (k === "VEE_CHAIN" ? "groq:a, groq:b" : undefined));
-  assertEquals(c.Gee, ["groq:a", "groq:b"]);
+  assertEquals(c.MyGee, ["groq:a", "groq:b"]);
   assertEquals(c["Investor Match"][0], "groq:openai/gpt-oss-20b");
 });
 

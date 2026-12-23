@@ -1,16 +1,16 @@
-// ── "Ask Gee about this": point at any part of the app, Gee explains it ─────
-// Three ways in, all on request (Gee never opens this by itself):
-//   • computers: right-click a part → a small menu → "Ask Gee about this".
+// ── "Ask MyGee about this": point at any part of the app, MyGee explains it ─────
+// Three ways in, all on request (MyGee never opens this by itself):
+//   • computers: right-click a part → a small menu → "Ask MyGee about this".
 //     The browser's own menu stays on links, images, fields, selected text and
 //     Shift + right-click (lib/gee-point.ts wantsBrowserMenu).
 //   • keyboard: focus a part and press "?".
-//   • phones: Ask Gee → "Point at something", then tap any part of the screen
+//   • phones: Ask MyGee → "Point at something", then tap any part of the screen
 //     (the "vp:gee-point" window event).
-// Gee moves to the part, outlines it and says what it is (content/gee-anchors.ts,
+// MyGee moves to the part, outlines it and says what it is (content/gee-anchors.ts,
 // static text), with a line for the founder's goal and "Ask a follow-up", which
-// opens Gee chat with the question started ("vp:gee-ask"). Mounted once in AppLayout.
+// opens MyGee chat with the question started ("vp:gee-ask"). Mounted once in AppLayout.
 //
-// Walk mode ("vp:gee-walk", walkWithGee): Gee moves from stop to stop
+// Walk mode ("vp:gee-walk", walkWithGee): MyGee moves from stop to stop
 // (lib/gee-walk.ts: "Show me around", or a tool's first visit), one line at
 // each, Next / Got it. Any tap outside the card ends it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -34,10 +34,10 @@ export const GEE_ASK_EVENT = "vp:gee-ask";
 export function startPointing() { window.dispatchEvent(new CustomEvent(GEE_POINT_EVENT)); }
 export const GEE_WALK_EVENT = "vp:gee-walk";
 export interface WalkRequest { id: string; stops: WalkStop[]; onResult?: (shown: boolean) => void }
-/** Gee walks to each stop in turn. onResult(false) when none of them is on screen. */
+/** MyGee walks to each stop in turn. onResult(false) when none of them is on screen. */
 export function walkWithGee(req: WalkRequest) { window.dispatchEvent(new CustomEvent<WalkRequest>(GEE_WALK_EVENT, { detail: req })); }
 
-/** Open Gee chat with a question started (not sent: the founder finishes it). */
+/** Open MyGee chat with a question started (not sent: the founder finishes it). */
 export function askGee(text: string) { window.dispatchEvent(new CustomEvent(GEE_ASK_EVENT, { detail: { text } })); }
 
 // A walk steps aside while a dialog is open (.vp-floating in index.css): on a founder's first
@@ -48,7 +48,7 @@ const CARD_W = 320;
 type Via = "right_click" | "key" | "tap" | "walk";
 interface Shown extends PointedAt {
   via: Via; from: { x: number; y: number } | null;
-  /** Walk mode: Gee's line, an optional title, and where this stop is in the walk. */
+  /** Walk mode: MyGee's line, an optional title, and where this stop is in the walk. */
   walkText?: string; walkTitle?: string; step?: { i: number; n: number; prev: number | null };
 }
 interface Walk extends WalkRequest { i: number; reported: boolean }
@@ -208,7 +208,7 @@ export function GeePointer() {
     return () => cancelAnimationFrame(raf);
   }, [shown]);
 
-  // Gee starts where the founder pointed, then moves to the part's corner (CSS transition).
+  // MyGee starts where the founder pointed, then moves to the part's corner (CSS transition).
   useEffect(() => {
     if (!shown) { setGeeAt(null); return; }
     setGeeAt(shown.from);

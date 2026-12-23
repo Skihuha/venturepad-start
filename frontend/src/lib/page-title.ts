@@ -3,7 +3,7 @@
 // title. Pages about one record (a fund, a company) set their own name with
 // setPageTitle once it has loaded.
 const SITE = "VenturePrep";
-export const HOME_TITLE = "VenturePrep — Fundraising intelligence for African founders";
+export const HOME_TITLE = "VenturePrep — MyGee, your co-founder";
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Home", "/investor/dashboard": "Home", "/advisor/panel": "Advisor panel", "/advisor/dashboard": "Advisor requests",
@@ -13,8 +13,8 @@ const TITLES: Record<string, string> = {
   "/market-intelligence": "Market", "/market-intelligence/graph": "Investor graph", "/market-intelligence/investor": "Investor profile",
   "/market-intelligence/company": "Company profile", "/africa-funding": "African startup funding", "/methodology": "How we count",
   "/this-week": "This week", "/events": "Events", "/sessions": "Events", "/insights": "Articles", "/portal": "Accelerator portal",
-  "/tools": "Tools", "/products": "Products", "/gee": "Gee for Chrome", "/gee/try": "Try Gee", "/gee/uninstalled": "Gee was removed", "/gee/helper": "Your Gee team seat",
-  "/login": "Log in", "/auth": "Log in", "/auth/callback": "Signing you in", "/reset-password": "Choose a new password", "/welcome": "Meet Gee",
+  "/tools": "Tools", "/products": "Products", "/gee": "MyGee for Chrome", "/gee/try": "Try MyGee", "/gee/uninstalled": "MyGee was removed", "/gee/helper": "Your MyGee team seat",
+  "/login": "Log in", "/auth": "Log in", "/auth/callback": "Signing you in", "/reset-password": "Choose a new password", "/welcome": "Meet MyGee",
   "/complete-profile": "Complete your profile", "/complete-advisor-application": "Advisor application", "/complete-investor-application": "Investor application",
   "/account/settings": "Settings", "/credits": "Packages", "/billing/invoice": "Invoice", "/referrals": "Invite friends",
   "/unsubscribe": "Email settings", "/terms": "Terms of Service", "/privacy": "Privacy Policy", "/dataroom-privacy": "Data room privacy",

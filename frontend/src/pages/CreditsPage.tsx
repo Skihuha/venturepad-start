@@ -142,7 +142,7 @@ export default function CreditsPage() {
       </div>
 
       <Card className="p-5 text-sm text-muted-foreground space-y-1.5">
-        <p><b className="text-foreground">How it works.</b> Each package lasts for the time shown. Every deck review, investor meeting or term sheet read uses one from the package that ends soonest. If the AI fails, the use is given back.</p>
+        <p><b className="text-foreground">How it works.</b> Each package lasts for the time shown. Every deck review, investor meeting or term sheet read uses one from the package that ends soonest. If something fails on our side, the use is given back.</p>
         <p>Founder DNA: your first run is free. Counter-offer suggestions in the Deal Room are free. Advisors are paid separately on the Advisors page.</p>
       </Card>
 

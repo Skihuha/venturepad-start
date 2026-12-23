@@ -1,4 +1,4 @@
-// ── Gee: which application a form belongs to (for one use per application) ────
+// ── MyGee: which application a form belongs to (for one use per application) ────
 // The form page without its query or fragment: host (no www) + path. Two visits to
 // the same form are one application; another funder's form is another.
 export function appKeyOf(raw: string | null | undefined): string | null {

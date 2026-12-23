@@ -18,7 +18,7 @@ import { simulationPersonas, simulationWhisperSTT, crmObjectionHandler } from ".
 import { type Ctx, type Handler, type Params, fail, sessionUser, requireUserId, getRecentProfile, setRecentProfile } from "./routes/shared";
 
 // ── Route table ──────────────────────────────────────────────────────────────
-// ── Gee chat (option B: guest FAQ, members → vee-chat Edge Function) ─────────
+// ── MyGee chat (option B: guest FAQ, members → vee-chat Edge Function) ─────────
 async function veeChat({ body }: Ctx) {
   const msgs: Array<{ role: string; content: string }> = Array.isArray(body?.messages) ? body.messages : [];
   const last = [...msgs].reverse().find((m) => m?.role === "user")?.content || body?.message || "";
@@ -29,7 +29,7 @@ async function veeChat({ body }: Ctx) {
   try {
     return await askVee({ message: text, conversationId: body?.conversation_id ?? null, page: body?.context?.current_page });
   } catch (e: any) {
-    throw { detail: e?.message || "Gee is unavailable right now", status_code: e?.code === "auth_required" ? 401 : e?.code === "rate_limited" ? 429 : 503 };
+    throw { detail: e?.message || "MyGee is unavailable right now", status_code: e?.code === "auth_required" ? 401 : e?.code === "rate_limited" ? 429 : 503 };
   }
 }
 

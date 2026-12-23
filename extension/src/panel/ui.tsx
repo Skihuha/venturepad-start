@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
 import { SITE_URL } from "../lib/config";
 
-export function Gee({ children }: { children: ReactNode }) {
+export function MyGee({ children }: { children: ReactNode }) {
   return (
     <div className="say">
       <img src="gee-avatar.svg" alt="" />

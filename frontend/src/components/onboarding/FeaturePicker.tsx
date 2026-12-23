@@ -7,7 +7,7 @@ import { FEATURE_REGISTRY, type FeatureGroup } from "@/lib/feature-registry";
 
 const GROUP_LABELS: Record<FeatureGroup, string> = {
   nav: "Workspace",
-  agents: "AI Agents",
+  agents: "Your co-founder's tools",
   toolbox: "Toolbox",
 };
 // Groups with nothing visible (the Toolbox is inside the Deal Room for the MVP) are left out.

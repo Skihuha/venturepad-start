@@ -45,7 +45,7 @@ export const GenerateBody = z.object({
   reuse_memory_id: uuid.optional(),
   // "auto": the language the form is written in
   language: z.enum(["auto", "en", "fr", "pt", "sw", "ar"]).default("auto"),
-  // the page the form is on: links the answer to the funder Gee already checked there
+  // the page the form is on: links the answer to the funder MyGee already checked there
   page_url: s(2000).optional(),
   // what the founder said for this answer ("Say it" in the answer box), transcribed
   spoken: s(3000).default(""),

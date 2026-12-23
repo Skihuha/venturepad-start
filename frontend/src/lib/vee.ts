@@ -1,4 +1,4 @@
-// ── Gee (option B) ───────────────────────────────────────────────────────────
+// ── MyGee (option B) ───────────────────────────────────────────────────────────
 // Guests: a fixed FAQ answered in the browser. No LLM call, no data leaves the
 //         page, nothing to abuse. Anything beyond the FAQ → "sign in".
 // Members: the `vee-chat` Edge Function (JWT required, rate-limited, history
@@ -27,8 +27,13 @@ interface FaqEntry { patterns: RegExp[]; answer: string; signIn?: boolean }
 
 const FAQ: FaqEntry[] = [
   {
+    // Asked directly, MyGee never claims to be human (config/g-persona.ts).
+    patterns: [/\bare you\b.*\b(human|person|real|ai|a\.i\.|bot|robot|chatbot|machine|computer)\b/i, /\b(am i|is this)\b.*\b(human|real person|ai|bot|robot|chatbot)\b/i],
+    answer: "No, I'm not a human being. I'm MyGee, software VenturePrep built to work beside you like a co-founder. If you'd like to talk to a person, tap \"Talk to a human\" below and our team will answer on WhatsApp.",
+  },
+  {
     patterns: [/\b(prices?|pricing|costs?|credits?|pay|paid|free|plans?|subscriptions?|how much)\b/i],
-    answer: "Every new account gets a free welcome gift to try the agents. After that you pay with M-Pesa or card, no subscription: Day Access KES 100, Pitch Pack KES 300, Deal Pack KES 500, Raise Week KES 700 or Raise Month KES 1,999. See the Packages page for what each one includes.",
+    answer: "Every new account gets a gift from MyGee to start with. After that you pay with M-Pesa or card, no subscription: Day Access KES 100, Pitch Pack KES 300, Deal Pack KES 500, Raise Week KES 700 or Raise Month KES 1,999. See the Packages page for what each one includes.",
     signIn: true,
   },
   {
@@ -53,7 +58,7 @@ const FAQ: FaqEntry[] = [
   },
   {
     patterns: [/\b(dna|agent ?0|assessments?|archetypes?)\b/i],
-    answer: "Founder DNA is a short assessment of how you think and operate as a founder. Every other agent uses it to tailor its feedback to you.",
+    answer: "Founder DNA is a short assessment of how you think and operate as a founder. MyGee uses it in every tool, so the advice fits you.",
     signIn: true,
   },
   {
@@ -94,7 +99,7 @@ export const VEE_GUEST_CHIPS = ["How does VenturePrep work?", "How much does it 
 // ── Signed-in client ─────────────────────────────────────────────────────────
 export async function askVee(args: { message: string; conversationId?: string | null; page?: string; pageLabel?: string }): Promise<VeeReply> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new VeeError("Your session has ended — sign in to keep chatting with Gee.", "auth_required");
+  if (!session) throw new VeeError("Your session has ended — sign in to keep chatting with MyGee.", "auth_required");
 
   const call = () => supabase.functions.invoke("vee-chat", {
     headers: functionRegionHeaders(),
@@ -124,10 +129,10 @@ export async function askVee(args: { message: string; conversationId?: string | 
     }
     const status = ctx?.status ?? 0;
     if (status === 401 || code === "auth_required") throw new VeeError(detail || "Your session has ended — sign in again.", "auth_required");
-    if (status === 429 || code === "rate_limited") throw new VeeError(detail || "Gee is busy — try again shortly.", "rate_limited");
-    if (status === 400) throw new VeeError(detail || "Gee couldn't read that message.", "bad_request");
-    if (!ctx) throw new VeeError("Gee couldn't reach the server — check your internet connection and try again.", "unavailable");
-    throw new VeeError(detail || `Gee couldn't answer just now (error ${status}) — please try again.`, "unavailable");
+    if (status === 429 || code === "rate_limited") throw new VeeError(detail || "MyGee is busy — try again shortly.", "rate_limited");
+    if (status === 400) throw new VeeError(detail || "MyGee couldn't read that message.", "bad_request");
+    if (!ctx) throw new VeeError("MyGee couldn't reach the server — check your internet connection and try again.", "unavailable");
+    throw new VeeError(detail || `MyGee couldn't answer just now (error ${status}) — please try again.`, "unavailable");
   }
   return data as VeeReply;
 }

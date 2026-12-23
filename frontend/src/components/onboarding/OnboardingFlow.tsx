@@ -1,14 +1,14 @@
-// ── First sign-in: Gee asks what the founder came to do ─────────────────────
-// Replaces WelcomeSheet's "what do you need?" buttons. Gee asks, in order:
+// ── First sign-in: MyGee asks what the founder came to do ─────────────────────
+// Replaces WelcomeSheet's "what do you need?" buttons. MyGee asks, in order:
 //   hello → how did you find us (once, skippable) → main goal → the 30-day win
 //   → where the raise stands (only when the goal doesn't already say) → plan.
 // Each answer is a tap on a chip or a typed line (on phones also a spoken one,
-// written down by gee-onboard). Gee plays it back in one line before the next
+// written down by gee-onboard). MyGee plays it back in one line before the next
 // question: a template for chips (content/g-copy.ts G_ONBOARD), its own words
 // for typed answers when gee-onboard answers in time (lib/gee-onboard.ts), the
-// template otherwise. The hello screen also lets the founder pick Gee's colour. The plan is the
+// template otherwise. The hello screen also lets the founder pick MyGee's colour. The plan is the
 // founder's first three tools (lib/goals.ts planFor), saved to founder_goals so
-// Home, Gee chat and every agent know the goal. Opened again from Home's
+// Home, MyGee chat and every agent know the goal. Opened again from Home's
 // "Your goal" card in "edit" mode (no hello, no "how did you find us").
 import { useRef, useState } from "react";
 import { Chip, TypeBox } from "@/components/onboarding/parts";
@@ -129,7 +129,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
     if (asksRaising(next.goal)) go("raising", line);
     else void finish(next as GoalAnswers, line);
   };
-  // Typed (or spoken) answers: Gee's own play-back when it comes in time, else the template.
+  // Typed (or spoken) answers: MyGee's own play-back when it comes in time, else the template.
   const typedGoal = async (t: string) => {
     setThinking(true);
     const pb = await playBack("goal", t);
@@ -176,7 +176,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
         {step === "hello" ? (
           <div className="text-center g-rise">
             <div className="relative flex justify-center">
-              <GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="Gee, the VenturePrep giraffe, saying hello" />
+              <GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="MyGee, the VenturePrep giraffe, saying hello" />
               <GCelebrate id="signup" delayMs={700} />
             </div>
             <DialogTitle className="mt-3 text-2xl font-extrabold">{C.hello(name)}</DialogTitle>

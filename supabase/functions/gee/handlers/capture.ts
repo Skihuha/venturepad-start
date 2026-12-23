@@ -1,10 +1,10 @@
-// ── gee handlers: Circle with Gee (every query scoped to ctx.uid) ────────────
+// ── gee handlers: Circle with MyGee (every query scoped to ctx.uid) ────────────
 // The founder circles part of any page in the extension (a LinkedIn profile, a
 // fund's team page, a funding call). capture/read says what it is, checked
 // against the circled text (_shared/gee/capture.ts), and whether the firm is an
 // investor in VenturePrep's records (rounds in the last two years, fit with the
 // founder, already in their tracker). capture/track adds the person or fund to
-// the Investor tracker. Neither takes a Gee use; reads are limited per day.
+// the Investor tracker. Neither takes a MyGee use; reads are limited per day.
 import { ApiError, audit, type Ctx, dbFail, type Row, track, usage } from "../http.ts";
 import * as S from "../schemas.ts";
 import { CaptureSchema, captureMessages, cleanCapture, cleanExplain, ExplainSchema, explainMessages } from "../../_shared/gee/capture.ts";
@@ -46,7 +46,7 @@ async function founderProfile(ctx: Ctx): Promise<Row | null> {
 const has = (list: string[] | null | undefined, v: string | null | undefined) =>
   !!v && (list ?? []).some((x) => x.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(x.toLowerCase()));
 
-/** What did the founder circle? No Gee use; 60 a day. */
+/** What did the founder circle? No MyGee use; 60 a day. */
 export async function captureRead(ctx: Ctx) {
   const b = parse(S.CaptureReadBody, ctx.body);
   if (!(await allow(ctx.admin, daily("gee_capture", ctx.uid, 60)))) throw new ApiError(429, "rate_limited", "That's a lot of circling for one day. Try again tomorrow.");
@@ -102,7 +102,7 @@ export async function captureTrack(ctx: Ctx) {
   const contact = b.person_name ? { name: b.person_name, title: b.person_title ?? null, email: b.email ?? null, linkedin: b.linkedin_url ?? null } : null;
   const { data, error } = await ctx.admin.from("crm_investor_entries").insert({
     founder_id: prof.id, name, organization: org, stage_id: "lead", email: b.email ?? null, website,
-    primary_contact: contact, notes: `Added with Gee from ${host}.`, verification_status: "unverified",
+    primary_contact: contact, notes: `Added with MyGee from ${host}.`, verification_status: "unverified",
   }).select("id").single();
   dbFail(ctx, "capture.track", error);
   await audit(ctx, "capture_track", "crm", data!.id, { host });
@@ -110,7 +110,7 @@ export async function captureTrack(ctx: Ctx) {
   return { ok: true, id: data!.id, already: false };
 }
 
-/** Ask Gee about this: selected text in plain words, and what it means for the founder. No Gee use; 40 a day. */
+/** Ask MyGee about this: selected text in plain words, and what it means for the founder. No MyGee use; 40 a day. */
 export async function explain(ctx: Ctx) {
   const b = parse(S.ExplainBody, ctx.body);
   if (!(await allow(ctx.admin, daily("gee_explain", ctx.uid, 40)))) throw new ApiError(429, "rate_limited", "That's a lot of questions for one day. Try again tomorrow.");
@@ -125,6 +125,6 @@ export async function explain(ctx: Ctx) {
   await usage(ctx, { operation: "explain", units: 0, status: "ok", model: run.model, prompt_version: run.prompt_version, tokens_in_est: run.tokens_in_est, tokens_out_est: run.tokens_out_est, latency_ms: run.latency_ms });
   const out = cleanExplain(run.data, b.text, facts);
   await track(ctx, "gee_explain", { ok: !!out });
-  if (!out) return { status: "unclear", message: "Gee couldn't explain that part reliably. Select a little more of the text and try again." };
+  if (!out) return { status: "unclear", message: "MyGee couldn't explain that part reliably. Select a little more of the text and try again." };
   return { status: "ready", ...out };
 }

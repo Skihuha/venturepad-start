@@ -1,4 +1,4 @@
-// ── Gee: the text inside a file the founder uploads from the extension ──────
+// ── MyGee: the text inside a file the founder uploads from the extension ──────
 // PDF pages (unpdf), PowerPoint slides, Word documents and Excel sheets (their XML,
 // read straight from the zip with fflate), CSV and plain text. Only text is taken:
 // nothing is run, no macros, no external links. Zip entries are size-checked before
@@ -9,7 +9,7 @@ import { unzipSync } from "npm:fflate@0.8.4";
 export interface FilePage { page_no: number; text: string }
 export interface FileText { kind: "pdf" | "slides" | "doc" | "sheet" | "text"; pages: FilePage[]; note?: string }
 
-/** Types Gee takes from the extension: what a founder's deck, model or cap table comes as. */
+/** Types MyGee takes from the extension: what a founder's deck, model or cap table comes as. */
 export const UPLOAD_TYPES: Record<string, { mime: string; kind: FileText["kind"] }> = {
   pdf: { mime: "application/pdf", kind: "pdf" },
   pptx: { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", kind: "slides" },
@@ -58,7 +58,7 @@ async function pdfText(bytes: Uint8Array): Promise<FileText> {
   const { totalPages, text } = await extractText(pdf, { mergePages: false });
   const list = (text as string[]).slice(0, MAX_PAGES);
   const pages = list.map((t, i) => ({ page_no: i + 1, text: clip(t.replace(/[ \t]+/g, " ").trim()) }));
-  const note = totalPages > MAX_PAGES ? `Gee read the first ${MAX_PAGES} of ${totalPages} pages.` : undefined;
+  const note = totalPages > MAX_PAGES ? `MyGee read the first ${MAX_PAGES} of ${totalPages} pages.` : undefined;
   return { kind: "pdf", pages, note };
 }
 

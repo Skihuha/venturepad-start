@@ -25,7 +25,7 @@ export interface InlineField { question: string; help: string; page_url: string;
 export type InlineRequest =
   | ({ type: "gee:inline:suggest" } & InlineField)
   | ({ type: "gee:inline:draft"; spoken?: string; options?: boolean; ahead?: boolean } & InlineField)
-  // "Say it": record in Gee's offscreen page, then the words
+  // "Say it": record in MyGee's offscreen page, then the words
   | { type: "gee:inline:voice-start" }
   | { type: "gee:inline:voice-stop"; language?: string }
   | { type: "gee:inline:voice-cancel" }
@@ -35,9 +35,9 @@ export type InlineRequest =
   | { type: "gee:inline:open-panel" }
   | { type: "gee:inline:event"; name: InlineEvent; props?: Record<string, string | number | boolean> }
   | { type: "gee:inline:settings" }
-  // an uncaught error from Gee's content script (content/crash.ts): name and first line only
+  // an uncaught error from MyGee's content script (content/crash.ts): name and first line only
   | { type: "gee:inline:crash"; code: "content_uncaught" | "content_unhandled"; message: string }
-  // Gee's scout (content/scout.ts): circle, explain, the badge on investor pages
+  // MyGee's scout (content/scout.ts): circle, explain, the badge on investor pages
   | { type: "gee:inline:capture"; text: string; links: string[]; page_url: string; page_title: string }
   | { type: "gee:inline:capture-track"; body: CaptureTrack }
   | { type: "gee:inline:explain"; text: string; page_url: string; page_title: string; question?: string }
@@ -88,5 +88,5 @@ export type InlineReply =
   | { kind: "options"; options: InlineOption[]; charged: boolean; from: string[]; pages: string[]; gaps: string[] }
   | { kind: "insufficient"; message: string; missing: string[]; gaps: string[] }
   | { kind: "data"; data: unknown }
-  /** after the 5th, 25th and 75th inserted answer: Gee asks how its answers are */
+  /** after the 5th, 25th and 75th inserted answer: MyGee asks how its answers are */
   | { kind: "feedback"; round: number; answer_ids: string[] };

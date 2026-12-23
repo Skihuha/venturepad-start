@@ -397,7 +397,7 @@ export default function DeckReviewPage() {
         };
       });
       setRewriteInstructions("");
-      toast({ title: "Slide rebuilt", description: "AI has rewritten this slide based on the brutal check feedback." });
+      toast({ title: "Slide rebuilt", description: "MyGee rewrote this slide from the check's feedback." });
     } catch (err: any) {
       toast({ title: "Rebuild failed", description: err?.detail ?? err?.message, variant: "destructive" });
     } finally {
@@ -430,7 +430,7 @@ export default function DeckReviewPage() {
           </div>
           <div>
             <h1 className="font-sans text-2xl font-black">Deck Doctor</h1>
-            <p className="text-sm text-muted-foreground">Brutal, slide-by-slide AI investor review + rebuild</p>
+            <p className="text-sm text-muted-foreground">Brutal, slide-by-slide investor review + rebuild</p>
           </div>
         </div>
 
@@ -457,7 +457,7 @@ export default function DeckReviewPage() {
             { icon: Eye, color: "text-blue-500", bg: "bg-blue-500/10", title: "Visual Preview", desc: "Actual slide images with layout analysis" },
             { icon: Target, color: "text-primary", bg: "bg-primary/10", title: "Investor Reaction", desc: "Claude reacts as a VC — direct and brutal" },
             { icon: AlertTriangle, color: "text-rose-500", bg: "bg-rose-500/10", title: "Brutal Check", desc: "4-step breakdown of what's broken and why" },
-            { icon: PenLine, color: "text-violet-500", bg: "bg-violet-500/10", title: "AI Rebuild", desc: "Full AI rewrite of every weak slide" },
+            { icon: PenLine, color: "text-violet-500", bg: "bg-violet-500/10", title: "Rebuild", desc: "Full rewrite of every weak slide" },
           ].map(item => (
             <Card key={item.title} className="p-5 space-y-3 hover:shadow-none transition-shadow">
               <div className={`h-10 w-10 rounded-lg ${item.bg} flex items-center justify-center`}>
@@ -543,7 +543,7 @@ export default function DeckReviewPage() {
             <div className="text-sm">
               <span className="font-semibold text-brand-700 dark:text-brand-300">Anthropic API credits exhausted</span>
               <span className="text-brand-600 dark:text-brand-400">
-                {" "}— AI analysis unavailable. Restart backend after topping up credits, then re-upload.{" "}
+                {" "}— the analysis isn't available right now. Try again later.{" "}
                 <a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer"
                   className="underline font-medium hover:text-brand-900 dark:hover:text-brand-100">
                   console.anthropic.com
@@ -1043,7 +1043,7 @@ export default function DeckReviewPage() {
                   </Card>
                 ) : (
                   <Card className="p-5 border bg-muted/20 text-center text-muted-foreground text-sm">
-                    Brutal check will appear here after AI analysis completes.
+                    Brutal check will appear here after the analysis finishes.
                   </Card>
                 )}
 
@@ -1054,7 +1054,7 @@ export default function DeckReviewPage() {
                       <PenLine className="h-4 w-4 text-brand-600" />
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-bold text-sm text-brand-700 dark:text-brand-400 leading-tight">AI Rebuilt Slide</h3>
+                      <h3 className="font-bold text-sm text-brand-700 dark:text-brand-400 leading-tight">Rebuilt slide</h3>
                       <p className="text-xs text-muted-foreground">What this slide should look like</p>
                     </div>
                     <Button
@@ -1084,7 +1084,7 @@ export default function DeckReviewPage() {
                       <p className="text-xs text-muted-foreground">
                         {currentSlide.verdict === "pass"
                           ? "This slide is investor-ready — no rebuild needed."
-                          : "Add optional instructions then click Rebuild to get a full AI rewrite based on the brutal check feedback."}
+                          : "Add optional instructions then click Rebuild to get a full rewrite based on the brutal check feedback."}
                       </p>
                       {currentSlide.verdict !== "pass" && (
                         <>
@@ -1103,7 +1103,7 @@ export default function DeckReviewPage() {
                             {rewriteLoading ? (
                               <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Rebuilding slide…</>
                             ) : (
-                              <><PenLine className="h-3.5 w-3.5" /> Rebuild This Slide with AI</>
+                              <><PenLine className="h-3.5 w-3.5" /> Rebuild this slide</>
                             )}
                           </Button>
                         </>

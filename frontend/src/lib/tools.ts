@@ -67,7 +67,7 @@ export const TOOLS: ToolInfo[] = [
   },
   {
     slug: "simulator", name: "Pitch Simulator", href: "/simulation", feature: "simulation",
-    oneLine: "Pitch to a tough AI investor (a fictional character) and see exactly where you lost the room.",
+    oneLine: "Pitch to a tough practice investor (a fictional character) and see exactly where you lost the room.",
     costText: "Uses 1 investor meeting",
     whatYouGet: ["A live meeting with a fictional investor modelled on a real fund's public thesis", "Hard follow-up questions on your numbers", "A scorecard: where you were strong and where you lost them", "What to change before the real meeting"],
     hints: ["Pick the kind of investor you're about to meet.", "Answer as you would in the real meeting; short answers are fine.", "Run it again after changes to see your score move."],

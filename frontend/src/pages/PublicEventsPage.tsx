@@ -100,7 +100,7 @@ export default function PublicEventsPage() {
             <Handshake className="h-4 w-4 sm:h-5 sm:w-5 text-brand-500" /> Going to meet investors?
           </h2>
           <p className="text-xs text-muted-foreground max-w-xl">
-            Practise your pitch with an AI investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.
+            Practise your pitch with a tough practice investor, get your deck reviewed slide by slide, and see which of the 5,000+ investors we track back companies like yours.
           </p>
         </div>
         <Button asChild className="w-full sm:w-auto rounded-[12px] font-black text-xs px-6 py-4 sm:py-5 gap-1.5 shrink-0 bg-brand-500 hover:bg-brand-600 text-black active:scale-95 transition-transform" style={{ boxShadow: "0 0 20px rgba(245, 158, 11, 0.2)" }}>

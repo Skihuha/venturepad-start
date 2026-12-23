@@ -13,7 +13,7 @@ export async function founderOf(admin: SupabaseClient, uid: string): Promise<Fou
     admin.from("deck_reviews").select("result").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     loadFounderContext(admin, uid).catch(() => null),
   ]);
-  // Vault facts (Gee's ledger included) fill what the profile doesn't say
+  // Vault facts (MyGee's ledger included) fill what the profile doesn't say
   const vault = (k: string) => shared?.facts.find((x) => x.key === k && !x.outdated && !shared.conflicts.some((c) => c.label === x.label))?.value ?? null;
   // deno-lint-ignore no-explicit-any
   const report = (dna?.agent0_reports as Array<{ report_data: Record<string, any> }> | undefined)?.[0]?.report_data ?? {};

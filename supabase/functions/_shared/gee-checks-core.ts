@@ -1,6 +1,6 @@
-// ── Gee's background checks: the decisions, kept pure so they're tested ─────
+// ── MyGee's background checks: the decisions, kept pure so they're tested ─────
 // gee-checks (scheduled) runs three jobs for founders and writes what it found
-// to gee_checks, which Home shows as "Gee checked for you". Gee reports and
+// to gee_checks, which Home shows as "MyGee checked for you". MyGee reports and
 // links to the tool; it never acts on the founder's behalf (no charges, no sends
 // to investors). See supabase/functions/gee-checks/index.ts.
 

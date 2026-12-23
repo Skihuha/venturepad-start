@@ -1,4 +1,4 @@
-// ── Gee: reading a funding page and comparing it with the founder's Vault ────
+// ── MyGee: reading a funding page and comparing it with the founder's Vault ────
 // The model only *reads* the page (criteria, priorities, documents). Whether the
 // founder meets a criterion is decided here, in code, from Vault facts, so
 // "not eligible", "eligible" and "we don't know" are never a model's guess.
@@ -203,7 +203,7 @@ export function evaluateCriterion(c: Criterion, facts: Fact[], today: string): C
       if (!mine.length) return r("unknown", "Your Vault doesn't state your stage.");
       const lvl = stageLevel(mine[0].value);
       const want = vals.map(stageLevel).filter((x): x is number => x != null);
-      if (lvl == null || !want.length) return r("unknown", `Gee can't compare "${mine[0].value}" with "${vals.join(", ")}". Check it yourself.`, mine);
+      if (lvl == null || !want.length) return r("unknown", `MyGee can't compare "${mine[0].value}" with "${vals.join(", ")}". Check it yourself.`, mine);
       const lo = Math.min(...want), hi = Math.max(...want);
       return lvl >= lo && lvl <= hi ? r("matched", `Your stage (${mine[0].value}) fits.`, mine)
         : r("unmatched", `The funder wants ${vals.join(", ")}; you're at ${mine[0].value}.`, mine);
@@ -251,7 +251,7 @@ export function evaluateCriterion(c: Criterion, facts: Fact[], today: string): C
       return r("matched", "Your team size fits.", [e]);
     }
     default:
-      return r("unknown", "Gee can't check this from your Vault. Decide this one yourself.");
+      return r("unknown", "MyGee can't check this from your Vault. Decide this one yourself.");
   }
 }
 

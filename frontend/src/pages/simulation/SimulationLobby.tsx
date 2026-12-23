@@ -205,7 +205,7 @@ export default function SimulationLobby({
                   Agent 2
                 </span>
                 <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-500">
-                  AI Agent
+                  Practice meeting
                 </span>
                 <HowToButton agentId="simulation" size="sm" />
               </div>

@@ -1,7 +1,7 @@
-// ── GAvatar: Gee's head in a circle ────────────────────────────────────────────
-// For speech bubbles, the Ask Gee button and compact loaders. Same artwork as
-// GCharacter (head and top of the neck), so Gee looks the same everywhere.
-// Gee's coat reads on light and dark surfaces alike; `onDark` only drops the ring.
+// ── GAvatar: MyGee's head in a circle ────────────────────────────────────────────
+// For speech bubbles, the Ask MyGee button and compact loaders. Same artwork as
+// GCharacter (head and top of the neck), so MyGee looks the same everywhere.
+// MyGee's coat reads on light and dark surfaces alike; `onDark` only drops the ring.
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { gMotionVars } from "@/config/g-motion";

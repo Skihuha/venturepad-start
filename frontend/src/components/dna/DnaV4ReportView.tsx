@@ -33,7 +33,7 @@ const TOOL: Partial<Record<PlanTool, { label: string; href: string }>> = {
 };
 const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-/** Opens Gee chat with a question about one part of the report. */
+/** Opens MyGee chat with a question about one part of the report. */
 function askGee(question: string) {
   window.dispatchEvent(new CustomEvent("vp:gee-ask", { detail: { question } }));
 }

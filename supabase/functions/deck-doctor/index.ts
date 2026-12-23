@@ -223,7 +223,7 @@ async function founderContext(admin: SupabaseClient, uid: string) {
   const [{ data: vault }, { data: deals }, shared] = await Promise.all([
     admin.from("vault_identity").select("profile, dna").eq("user_id", uid).maybeSingle(),
     admin.from("deal_files").select("terms, updated_at").eq("user_id", uid).order("updated_at", { ascending: false }).limit(1),
-    // the shared founder context: Vault facts with sources (Gee's ledger included), so the
+    // the shared founder context: Vault facts with sources (MyGee's ledger included), so the
     // deck is checked against the same numbers every other agent uses
     loadFounderContext(admin, uid).catch(() => null),
   ]);

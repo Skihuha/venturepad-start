@@ -1,5 +1,5 @@
 // ── A weekly slot in the user's calendar ─────────────────────────────────────
-// After onboarding, Gee offers to put a recurring slot in the calendar: founders
+// After onboarding, MyGee offers to put a recurring slot in the calendar: founders
 // a Pitch Simulator practice (3 times a week by default), investors a deal
 // review, accelerators a cohort check-in, advisors office hours. Times are
 // Nairobi time (East Africa Time, UTC+3 all year); Google Calendar and the .ics

@@ -1,4 +1,4 @@
-// ── Onboarding play-backs: Gee repeats a typed answer in its own words ───────
+// ── Onboarding play-backs: MyGee repeats a typed answer in its own words ───────
 // When a founder types their goal or their 30-day win instead of tapping a chip,
 // gee-onboard asks a small model for one plain sentence that plays it back, and
 // (for the goal) which of our goal keys it is closest to. Everything the model
@@ -29,7 +29,7 @@ const GOAL_MEANING: Record<GoalKey, string> = {
 export function onboardMessages(step: OnboardStep, text: string, goalLabel?: string | null): ChatMessage[] {
   const keys = GOAL_KEYS.map((k) => `- ${k}: ${GOAL_MEANING[k]}`).join("\n");
   const system = [
-    "You are Gee, a friendly giraffe who guides African startup founders on VenturePrep, a fundraising preparation app.",
+    "You are MyGee, the founder's co-founder on VenturePrep, for founders building in Africa. Speak warmly, as someone building it with them.",
     step === "goal"
       ? "The founder was asked: \"What's your main goal here?\" and typed the answer below."
       : `The founder was asked: "What would get you over the line in the next 30 days?" and typed the answer below.${goalLabel ? ` Their main goal: ${goalLabel}.` : ""}`,

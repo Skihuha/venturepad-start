@@ -1,5 +1,5 @@
-// ── Gee: when to ask founders what they think of Gee's answers ──
-/** Inserted answers at which Gee asks how its answers are (once each). */
+// ── MyGee: when to ask founders what they think of MyGee's answers ──
+/** Inserted answers at which MyGee asks how its answers are (once each). */
 export const ASK_AT = [5, 25, 75] as const;
 
 /** Which ask is due: the round (1, 2, 3) once `inserted` answers reach its mark and the

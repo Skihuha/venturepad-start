@@ -1,4 +1,4 @@
--- Gee: one use per application. The first draft charges, the rest are free for 30
+-- MyGee: one use per application. The first draft charges, the rest are free for 30
 -- days up to the cap; a failed draft gives back what it took; browsers can't write.
 \set ON_ERROR_STOP 1
 BEGIN;
@@ -56,4 +56,4 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 ROLLBACK;
-\echo 'Gee application tests passed'
+\echo 'MyGee application tests passed'

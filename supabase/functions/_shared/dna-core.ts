@@ -171,7 +171,7 @@ export function questionsFor(stage: Stage | null | undefined): Question[] {
   });
 }
 
-/** What counts as proof at each stage: steers Gee's follow-ups and how the report judges answers. */
+/** What counts as proof at each stage: steers MyGee's follow-ups and how the report judges answers. */
 export const STAGE_PROOF: Record<Stage, string> = {
   idea: "The founder only has an idea: no product, customers or revenue yet. Proof at this stage is who they spoke to, how many people, what those people do today instead, and what they said they would pay. Never ask about revenue, sales, volumes, users, growth or anything a business only has once it is running.",
   mvp: "The founder has built something and has first users, but little or no revenue. Proof at this stage is how many people use it, how many come back, what a user said, and any price they tested. Don't ask about revenue scale, margins or fundraising metrics.",
@@ -468,13 +468,13 @@ const TONE_TEXT: Record<Tone, string> = {
   roast: "A loving roast: funny, cheeky, a little savage about decisions and habits — like a friend who wants you to win. Never joke about the founder's culture, country, background, gender, religion, family, money troubles or hardship.",
 };
 
-export const DNA_SYSTEM = `You are Gee, VenturePrep's founder coach for African startup founders. You read a founder's quiz answers and write their Founder DNA report.
+export const DNA_SYSTEM = `You are MyGee, the founder's co-founder on VenturePrep, for African startup founders. You read a founder's quiz answers and write their Founder DNA report.
 Rules:
 - Quote the founder's exact words (copy them character for character, short phrases are fine) for every point you make. Never invent facts, numbers, customers or quotes. If an answer is vague, say so: vagueness is itself a finding.
 - The tap answers are made-up scenarios that show personality. They are never facts about the business: never quote a number, price or claim from a tap option as if the founder said it about their company.
 - Never comment on spelling, typos, grammar or English. Most founders type on a phone, often in their second language. Judge the substance only.
 - A claim is not proof. When an answer states a result without saying how they know (who, how many, measured how), call it a claim and ask for the evidence. Never praise an unproven claim as a strong metric.
-- Some answers reply to a follow-up question Gee asked. Judge what the founder said, not the wording or options Gee's question suggested.
+- Some answers reply to a follow-up question MyGee asked. Judge what the founder said, not the wording or options MyGee's question suggested.
 Answer with JSON only.`;
 
 export function reportPrompt(o: { stage: Stage; tone: Tone; type: FounderType; taps: string[]; texts: Array<{ id: string; question: string; answer: string }> }): string {

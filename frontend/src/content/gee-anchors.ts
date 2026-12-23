@@ -1,12 +1,12 @@
-// ── "Ask Gee about this": what Gee says about each part of the app ──────────
+// ── "Ask MyGee about this": what MyGee says about each part of the app ──────────
 // components/g/GeePointer.tsx looks up the element the founder right-clicked,
 // tapped in "Point at something" mode, or pressed "?" on. Keys are the
 // element's data-gee, data-testid or data-tour name (lib/gee-point.ts walks up
 // from the element to the nearest one listed here); "page:<tool>" is the
 // fallback for anything else on a tool page.
 //
-// Static text: free, instant, reviewed like all of Gee's copy (rules in
-// config/g-persona.ts). Only "Ask a follow-up" uses an AI call, through Gee chat.
+// Static text: free, instant, reviewed like all of MyGee's copy (rules in
+// config/g-persona.ts). Only "Ask a follow-up" uses an AI call, through MyGee chat.
 // Describe what the part does; never a result, a number or a promise.
 import type { GoalKey } from "@/lib/goals";
 
@@ -50,7 +50,7 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "m-tab-market": { title: "Market", what: "Recent deals and investor activity in your sector.", href: "/market-intelligence", tool: "Market" },
   "nav-events": { title: "Events", what: "Live sessions and events for founders.", href: "/sessions", tool: "Events" },
   "m-tab-investors": { title: "Investors", what: "Investor Match: funds that have backed companies like yours.", href: "/investor-agent", tool: "Investor Match" },
-  "nav-agents": { title: "Agents", what: "Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room." },
+  "nav-agents": { title: "Tools", what: "Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room." },
   "nav-my-panel": { title: "Your panel", what: "Founder requests, active jobs and what you've delivered.", href: "/advisor/panel", tool: "your panel" },
   "nav-insights": { title: "Insights", what: "Write articles founders read in the app." },
   "nav-investor-home": { title: "Home", what: "Your market this week, founders looking for you and your fund.", href: "/investor/dashboard", tool: "Home" },
@@ -61,9 +61,9 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "nav-market-leads": { title: "Lead investors", what: "Who leads rounds, at which stage, where and how often.", href: "/market-intelligence?tab=leads", tool: "Lead investors" },
   "nav-market-coinvestors": { title: "Co-investors", what: "Who invests together, and who joins whose leads.", href: "/market-intelligence?tab=coinvestors", tool: "Co-investors" },
   "nav-market-reports": { title: "Reports", what: "Monthly reports and the market's patterns, each with how many rounds it rests on.", href: "/market-intelligence?tab=patterns", tool: "Reports" },
-  "m-tab-agents": { title: "Agents", what: "Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room." },
+  "m-tab-agents": { title: "Tools", what: "Founder DNA, Deck Doctor, Pitch Simulator, Investor Match and the Deal Room." },
   "m-tab-more": { title: "More", what: "Everything else: your tracker, advisors, events, settings and the tour." },
-  "venture-chat": { title: "Gee chat", what: "Ask me any fundraising question. I know your profile, your Vault and your latest results." },
+  "venture-chat": { title: "MyGee chat", what: "Ask me anything about the business. I know your profile, your Vault and your latest results." },
 
   // ── Home ───────────────────────────────────────────────────────────────────
   "home-goal": { title: "Your goal", what: "What you told me you came to do, and the three tools I'd use for it, in order. Ticked ones you've already used. Change it any time." },
@@ -74,7 +74,7 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "dashboard-package": { title: "Your package", what: "What's left in your package and when it ends. Top up here without leaving Home." },
   "home-deadlines": { title: "Deadlines", what: "Funding calls you saved and applications you're tracking, soonest first.", href: "/opportunities", tool: "Funding calls" },
   "home-followups": { title: "Follow-ups due", what: "Investors in your tracker you said you'd follow up with by today.", href: "/crm", tool: "Investor tracker" },
-  "home-gee-checks": { title: "Gee checked for you", what: "What my background checks found: new investors who fit, new funding calls that fit your Founder DNA, or numbers in your Vault your deck doesn't show yet. You decide what to do." },
+  "home-gee-checks": { title: "MyGee checked for you", what: "What my background checks found: new investors who fit, new funding calls that fit your Founder DNA, or numbers in your Vault your deck doesn't show yet. You decide what to do." },
   "home-dna-fixes": { title: "Blind spots to fix", what: "The risks your latest Founder DNA found in your own answers. Tick each one when you've dealt with it." },
   "home-workspace": { title: "Your workspace", what: "Your investor tracker, advisors, articles and application helper." },
 
@@ -89,8 +89,8 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "dna-investor-room": { title: "In the investor room", what: "For your strongest traits: what an investor reads into it, the question you'll get, how to answer it and the strength to lead with.", goal: { [RAISE]: "Practise these questions before your first meeting." } },
   "dna-edge": { title: "Your edge", what: "The strengths to put first in your pitch and your deck." },
   "dna-moves": { title: "Your next 3 moves", what: "One move per strong trait, each with the tool that helps. They're also on your Home page as to-dos." },
-  "dna-is-this-you": { title: "Is this you?", what: "Tell Gee how well the report describes you. It helps Gee read founders better." },
-  "dna-context": { title: "Where the business is", what: "Gee only asks what fits your stage, so nobody with an idea gets asked about users." },
+  "dna-is-this-you": { title: "Is this you?", what: "Tell MyGee how well the report describes you. It helps MyGee read founders better." },
+  "dna-context": { title: "Where the business is", what: "MyGee only asks what fits your stage, so nobody with an idea gets asked about users." },
   "dna-save-vault": { title: "Save to your Vault", what: "Keeps this report in your Founder Vault so other tools and your data room can use it." },
 
   // ── Deck Doctor ────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "agent-find": { title: "Find investors", what: "Runs the search. Only strong and good fits use your allowance." },
   "agent-results": { title: "Your matches", what: "Each investor with the evidence: companies like yours they backed and recent rounds.", goal: { [RAISE]: "Add the best few to your tracker, then practise for each in the Simulator." } },
   "agent-card": { title: "An investor", what: "Why this fund fits, who to contact first, their cheque size and how to apply, each with its source." },
-  "agent-not-chatbot": { title: "Not in a chatbot's answer", what: "A general AI chatbot asked the same question didn't name this investor, so fewer founders are likely to find them." },
+  "agent-not-chatbot": { title: "Not in a chatbot's answer", what: "A general chatbot asked the same question didn't name this investor, so fewer founders are likely to find them." },
   "agent-peers": { title: "Companies they backed", what: "Companies like yours this investor has funded, with the source." },
   "agent-sector-map": { title: "Who backs your sector now", what: "Which investors have been most active in your sector over the years you choose." },
   "agent-draft": { title: "Write my first email", what: "A first email to this investor, built from your Vault and their portfolio. Edit it before you send." },
@@ -149,7 +149,7 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
 
   // ── Funding calls ──────────────────────────────────────────────────────────
   "opps-saved": { title: "Saved calls", what: "Only the calls you saved. Home lists their deadlines." },
-  "opp-apply-gee": { title: "Apply with Gee", what: "Opens the application helper: I draft each answer from your Founder Vault, within the word limit." },
+  "opp-apply-gee": { title: "Apply with MyGee", what: "Opens the application helper: I draft each answer from your Founder Vault, within the word limit." },
   "opps-more": { title: "More calls", what: "Shows the next calls in the list." },
 
   // ── Investor tracker ───────────────────────────────────────────────────────
@@ -158,5 +158,5 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "crm-empty": { title: "Your tracker", what: "Empty for now. Add investors from Investor Match, import a spreadsheet, or add one by hand." },
 };
 
-/** Gee's word for a part that has no notes of its own: the page's. */
+/** MyGee's word for a part that has no notes of its own: the page's. */
 export const GEE_ANCHOR_KEYS = new Set(Object.keys(GEE_ANCHORS));

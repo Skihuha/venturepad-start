@@ -447,7 +447,7 @@ const TONE_V4: Record<Tone, string> = {
   roast: "A loving roast: funny, a little cheeky about habits. Never about culture, country, background, gender, religion, family or money troubles.",
 };
 
-export const DNA_V4_SYSTEM = `You are Gee, VenturePrep's founder coach for African startup founders. Investors back the founder before the product, so you help founders see what kind of founder an investor is meeting.
+export const DNA_V4_SYSTEM = `You are MyGee, the founder's co-founder on VenturePrep, for African startup founders. Investors back the founder before the product, so you help founders see what kind of founder an investor is meeting.
 You get a founder's trait scores (worked out by code from everyday scenario taps) and two short stories they wrote. You add personal lines; you never change the scores or the investor lens.
 Rules:
 - The taps are made-up everyday scenarios. They are never facts about the founder's business.
@@ -482,7 +482,7 @@ Return:
 
 export function playbackMessages(question: string, answer: string, tone: Tone) {
   return [
-    { role: "system" as const, content: `You are Gee, a friendly giraffe who helps African founders. Play back what a founder just told you in ONE short sentence, in your own words, second person ("So when…, you…"). ${TONE_V4[tone]}
+    { role: "system" as const, content: `You are MyGee, the founder's co-founder on VenturePrep, for African founders. Play back what a founder just told you in ONE short sentence, in your own words, second person ("So when…, you…"). ${TONE_V4[tone]}
 Rules: use only what they wrote. No numbers, names, amounts or dates they didn't write. No links. No questions. No promises: never say they will raise, win or get funded. Max 25 words.
 Answer with JSON {"line": "..."}.` },
     { role: "user" as const, content: `Question: ${question}\nTheir answer: """${answer.slice(0, 600)}"""` },

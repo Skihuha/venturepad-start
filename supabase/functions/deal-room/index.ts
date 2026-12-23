@@ -59,7 +59,7 @@ serveWithCors(async (req) => {
     if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
     if (e instanceof AiError) {
       console.error("[deal-room] AI:", e.message);
-      return json({ error: "The AI is busy right now — nothing was charged. Try again in a minute.", code: "ai_unavailable" }, 503);
+      return json({ error: "MyGee is busy right now — nothing was charged. Try again in a minute.", code: "ai_unavailable" }, 503);
     }
     console.error("[deal-room]", e);
     return json({ error: "Something went wrong. Nothing was charged." }, 500);

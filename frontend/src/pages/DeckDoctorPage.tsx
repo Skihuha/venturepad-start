@@ -352,7 +352,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
   );
 }
 
-// Gee walks through the review by priority; each item links to its slide card below.
+// MyGee walks through the review by priority; each item links to its slide card below.
 const Item = ({ f }: { f: DeckFinding }) => (
   <li className="text-sm">
     {f.slide ? <a href={`#slide-${f.slide}`} className="font-bold underline-offset-2 hover:underline">{f.title}</a> : <span className="font-bold">{f.title}</span>}

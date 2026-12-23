@@ -1,7 +1,7 @@
-// ── Empty, error and success states, in Gee's voice ────────────────────────────
+// ── Empty, error and success states, in MyGee's voice ────────────────────────────
 // Presentational only: pages keep their own error handling and recovery, and
 // pass the retry/next action in. Text always carries the state (role=alert for
-// errors, role=status for the rest); Gee's head is decoration.
+// errors, role=status for the rest); MyGee's head is decoration.
 import type { ReactNode } from "react";
 import { CheckCircle2 } from "@/components/icons";
 import { cn } from "@/lib/utils";

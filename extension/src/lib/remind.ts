@@ -21,7 +21,7 @@ export function remindDay(deadline: string, today = nairobiToday()): string | nu
 
 const human = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 export const reminderTitle = (c: Call) => `Finish ${c.name} application (closes ${human(c.deadline)})`;
-const details = (c: Call) => [`${c.name}${c.organisation ? ` by ${c.organisation}` : ""} closes on ${human(c.deadline)}.`, c.url ? `Application: ${c.url}` : "", "Reminder from Gee by VenturePrep."].filter(Boolean).join("\n");
+const details = (c: Call) => [`${c.name}${c.organisation ? ` by ${c.organisation}` : ""} closes on ${human(c.deadline)}.`, c.url ? `Application: ${c.url}` : "", "Reminder from MyGee by VenturePrep."].filter(Boolean).join("\n");
 
 export function googleReminderUrl(c: Call, today?: string): string | null {
   const d = remindDay(c.deadline, today);
@@ -35,7 +35,7 @@ export function reminderIcs(c: Call, today?: string, uid = `${Date.now()}@gee.ve
   const d = remindDay(c.deadline, today);
   if (!d) return null;
   return [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VenturePrep//Gee//EN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//VenturePrep//MyGee//EN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
     `UID:${uid}`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
     `DTSTART;VALUE=DATE:${compact(d)}`, `DTEND;VALUE=DATE:${compact(addDays(d, 1))}`,
     `SUMMARY:${esc(reminderTitle(c))}`, `DESCRIPTION:${esc(details(c))}`, ...(c.url ? [`URL:${c.url}`] : []),

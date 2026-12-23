@@ -1,6 +1,6 @@
 // ── Team: a co-founder writes from your Vault ───────────────────────────────
-// The owner makes a one-time code; the co-founder enters it in their own Gee.
-// Members read the owner's Vault (they can't change it) and use their own Gee uses.
+// The owner makes a one-time code; the co-founder enters it in their own MyGee.
+// Members read the owner's Vault (they can't change it) and use their own MyGee uses.
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import type { TeamView } from "../../lib/types";
@@ -25,20 +25,20 @@ export function Team() {
       <ErrorBox error={load.error ?? invite.error ?? enter.error ?? remove.error} />
       {view?.role === "member" && (
         <>
-          <p className="small">You write from {view.owner?.name ?? "your co-founder"}'s Founder Vault. They add and change the files; your answers and Gee uses are your own.</p>
+          <p className="small">You write from {view.owner?.name ?? "your co-founder"}'s Founder Vault. They add and change the files; your answers and MyGee uses are your own.</p>
           {view.id && <button className="btn ghost" onClick={() => setRemoving(view.id!)}>Leave this team</button>}
         </>
       )}
       {view && view.role !== "member" && (
         <>
-          <p className="small muted">Let a co-founder use Gee with your Founder Vault. They can't change your files, and they use their own Gee answers.</p>
+          <p className="small muted">Let a co-founder use MyGee with your Founder Vault. They can't change your files, and they use their own MyGee answers.</p>
           {view.members.map((m) => (
             <div key={m.id} className="spread small">
               <span>{m.status === "member" ? m.name ?? "Co-founder" : `Invite${m.label ? ` for ${m.label}` : ""}, until ${fmtDate(m.expires_at)}`}</span>
               <button className="link" onClick={() => setRemoving(m.id)}>{m.status === "member" ? "Remove" : "Cancel"}</button>
             </div>
           ))}
-          {code && <Notice tone="good"><p>Code for your co-founder: <strong data-gee="team-code">{code}</strong></p><p className="small">It works once, for 7 days. They enter it under Account, Team, in their own Gee.</p></Notice>}
+          {code && <Notice tone="good"><p>Code for your co-founder: <strong data-gee="team-code">{code}</strong></p><p className="small">It works once, for 7 days. They enter it under Account, Team, in their own MyGee.</p></Notice>}
           {view.members.length < (view.max_members ?? 2) && <button className="btn ghost" disabled={invite.busy} onClick={() => invite.run()}>Invite a co-founder</button>}
           {view.role === "solo" && (
             <div className="row">
@@ -48,7 +48,7 @@ export function Team() {
           )}
         </>
       )}
-      {joined && <Notice tone="good">You're in. Gee now writes from {joined}'s Founder Vault.</Notice>}
+      {joined && <Notice tone="good">You're in. MyGee now writes from {joined}'s Founder Vault.</Notice>}
       {removing && <Confirm title="Remove from the team?" confirmLabel="Remove" danger onConfirm={() => remove.run(removing)} onCancel={() => setRemoving(null)}>They stop writing from this Founder Vault straight away.</Confirm>}
     </div>
   );

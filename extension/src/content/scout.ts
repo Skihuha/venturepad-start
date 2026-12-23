@@ -1,17 +1,17 @@
-// ── Gee's scout: the badge, "Circle with Gee" and "Ask Gee about this" ──────
-// Gee is useful while the founder browses, not only on application forms:
+// ── MyGee's scout: the badge, "Circle with MyGee" and "Ask MyGee about this" ──────
+// MyGee is useful while the founder browses, not only on application forms:
 //   • Badge: on a page that looks like a funding call, an investor's page or a
 //     LinkedIn profile (scout-core.ts pageKind, read in the browser; nothing is
-//     sent to decide it), a small Gee sits in the bottom-right corner with one
+//     sent to decide it), a small MyGee sits in the bottom-right corner with one
 //     line. It never pops up or speaks first. Tap it for actions; hide it for a
 //     site or everywhere (popup). On an investor's own site it checks
 //     VenturePrep's records (free) and offers "Add to tracker".
-//   • Circle with Gee (badge, right-click menu, Alt+Shift+C): the founder draws
-//     round a person, a fund or a funding call. Gee reads the words inside the
+//   • Circle with MyGee (badge, right-click menu, Alt+Shift+C): the founder draws
+//     round a person, a fund or a funding call. MyGee reads the words inside the
 //     circle (and its links), says who or what it is, whether the firm is an
 //     investor in our records (rounds in 2 years, fit), and adds it to the
 //     Investor tracker in one tap.
-//   • Ask Gee about this (right-click on selected text): plain words, what it
+//   • Ask MyGee about this (right-click on selected text): plain words, what it
 //     means for the founder's startup, and what's easy to miss.
 // Like the in-box helper, the UI is a closed shadow root in the top layer, and
 // every call goes through the service worker (no tokens here).
@@ -97,15 +97,15 @@ function layer() {
 
 const cutOff = () => { try { return !chrome.runtime?.id; } catch { return true; } };
 async function ask<T>(msg: InlineRequest): Promise<{ ok: true; data: T } | { ok: false; message: string; signedOut?: boolean }> {
-  if (cutOff()) return { ok: false, message: "Gee was updated. Reload this page to use it here." };
+  if (cutOff()) return { ok: false, message: "MyGee was updated. Reload this page to use it here." };
   try {
     const r = (await chrome.runtime.sendMessage(msg)) as InlineReply | undefined;
-    if (!r) return { ok: false, message: "Gee didn't answer. Try again." };
+    if (!r) return { ok: false, message: "MyGee didn't answer. Try again." };
     if (r.kind === "data") return { ok: true, data: r.data as T };
-    if (r.kind === "signed_out") return { ok: false, signedOut: true, message: "Sign in to Gee first: click the Gee icon in your Chrome toolbar." };
-    return { ok: false, message: r.kind === "error" ? r.message : "Gee couldn't do that. Try again." };
+    if (r.kind === "signed_out") return { ok: false, signedOut: true, message: "Sign in to MyGee first: click the MyGee icon in your Chrome toolbar." };
+    return { ok: false, message: r.kind === "error" ? r.message : "MyGee couldn't do that. Try again." };
   } catch {
-    return { ok: false, message: "Gee was updated or restarted. Reload this page to use it here." };
+    return { ok: false, message: "MyGee was updated or restarted. Reload this page to use it here." };
   }
 }
 
@@ -157,7 +157,7 @@ function showPill() {
   pill.type = "button";
   const f = el("span", "face"); f.append(face());
   pill.append(f, el("span", "t", BADGE_LINE[kind]));
-  pill.setAttribute("aria-label", `Gee: ${BADGE_LINE[kind]}`);
+  pill.setAttribute("aria-label", `MyGee: ${BADGE_LINE[kind]}`);
   pill.addEventListener("click", () => void menu());
   r.append(pill);
 }
@@ -171,9 +171,9 @@ async function hideHere() {
 }
 
 async function menu() {
-  const { body, row } = openCard("Gee");
+  const { body, row } = openCard("MyGee");
   if (kind === "funding") {
-    body.append(el("p", "", "This looks like a funding call. Gee can check it against your startup: who it's for, what you'd give up, what's easy to miss, and the documents you're missing."));
+    body.append(el("p", "", "This looks like a funding call. MyGee can check it against your startup: who it's for, what you'd give up, what's easy to miss, and the documents you're missing."));
     row.append(button("Is this for me?", "btn", () => { void chrome.runtime.sendMessage({ type: "gee:inline:open-panel" }).catch(() => undefined); closeCard(); }));
   } else if (kind === "investor") {
     body.append(el("p", "muted", "Checking VenturePrep's records…"));
@@ -197,10 +197,10 @@ async function menu() {
       profile.style.cssText = "display:inline-flex;align-items:center;text-decoration:none";
       row.append(add, profile);
     } else {
-      body.append(el("p", "", r.ok ? "This fund isn't in VenturePrep's records yet. Circle its name or a partner's profile and Gee will add them to your tracker." : r.message));
+      body.append(el("p", "", r.ok ? "This fund isn't in VenturePrep's records yet. Circle its name or a partner's profile and MyGee will add them to your tracker." : r.message));
     }
   } else {
-    body.append(el("p", "", "Circle this person or fund with your mouse. Gee reads the name, role and firm, checks VenturePrep's records and adds them to your tracker."));
+    body.append(el("p", "", "Circle this person or fund with your mouse. MyGee reads the name, role and firm, checks VenturePrep's records and adds them to your tracker."));
   }
   row.append(button("Circle something", kind === "funding" || kind === "investor" ? "btn ghost" : "btn", () => { closeCard(); startCircle(); }));
   row.append(button("Hide on this site", "btn link", () => void hideHere()));
@@ -251,7 +251,7 @@ export function startCircle() {
   pad.addEventListener("pointerup", () => {
     const poly = [...pts];
     stop();
-    if (!bigEnough(poly)) { const { body } = openCard("Gee"); body.append(el("p", "", "Draw a loop round the name or the text you want, then let go.")); return; }
+    if (!bigEnough(poly)) { const { body } = openCard("MyGee"); body.append(el("p", "", "Draw a loop round the name or the text you want, then let go.")); return; }
     void readCircle(poly);
   });
 }
@@ -295,8 +295,8 @@ function collect(poly: Pt[]): { text: string; links: string[] } {
 async function readCircle(poly: Pt[]) {
   const { text, links } = collect(poly);
   const near = box(poly);
-  if (text.length < 3) { const { body } = openCard("Gee", near); body.append(el("p", "", "There's no text inside that circle. Circle a name or some words.")); return; }
-  const { body, row } = openCard("Gee", near);
+  if (text.length < 3) { const { body } = openCard("MyGee", near); body.append(el("p", "", "There's no text inside that circle. Circle a name or some words.")); return; }
+  const { body, row } = openCard("MyGee", near);
   body.append(el("p", "muted", "Reading what you circled…"));
   const r = await ask<CaptureResult>({ type: "gee:inline:capture", text, links, page_url: location.href, page_title: document.title });
   body.textContent = "";
@@ -354,12 +354,12 @@ function showCapture(body: HTMLElement, row: HTMLElement, d: CaptureResult, text
   row.append(button("Explain this", "btn link", () => void explain(text)));
 }
 
-// ── Ask Gee about this ──────────────────────────────────────────────────────
+// ── Ask MyGee about this ──────────────────────────────────────────────────────
 export async function explain(text: string) {
   const t = text.replace(/\s+/g, " ").trim().slice(0, 3000);
   const sel = window.getSelection();
   const rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
-  const { body } = openCard("Ask Gee about this", rect && rect.width ? rect : undefined);
+  const { body } = openCard("Ask MyGee about this", rect && rect.width ? rect : undefined);
   if (t.length < 3) { body.append(el("p", "", "Select a few words first.")); return; }
   body.append(el("p", "muted", "Reading it…"));
   const r = await ask<Explained>({ type: "gee:inline:explain", text: t, page_url: location.href, page_title: document.title });

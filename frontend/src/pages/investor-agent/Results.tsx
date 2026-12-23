@@ -95,7 +95,7 @@ export function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () =
         {run.results.some((r) => r.chatbot != null) && (
           <p className="text-muted-foreground" data-testid="agent-chatbot-summary">
             <b className="text-foreground">{run.results.filter((r) => r.chatbot === false).length} of {run.results.filter((r) => r.chatbot != null).length}</b> weren't named
-            when we asked a general AI chatbot the same question.
+            when we asked a general chatbot the same question.
           </p>
         )}
       </Card>

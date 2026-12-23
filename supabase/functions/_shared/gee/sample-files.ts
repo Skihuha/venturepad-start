@@ -1,5 +1,5 @@
 // Small, real files for tests: a text PDF, and PowerPoint / Word / Excel files built
-// from their XML parts. Used by file_text_test.ts and the Gee stack's e2e tests.
+// from their XML parts. Used by file_text_test.ts and the MyGee stack's e2e tests.
 
 import { strToU8, zipSync } from "npm:fflate@0.8.4";
 

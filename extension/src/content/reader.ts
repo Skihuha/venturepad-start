@@ -1,5 +1,5 @@
 // ── Reading a page: text, sections, fields, frames ─────────────────────────
-// Runs where the founder opened Gee, or on a site they allowed Gee on; the snapshot is taken only when the panel asks.
+// Runs where the founder opened MyGee, or on a site they allowed MyGee on; the snapshot is taken only when the panel asks.
 import { clean, findFields, type FieldInfo, isVisible } from "./fields";
 
 export interface Snapshot {

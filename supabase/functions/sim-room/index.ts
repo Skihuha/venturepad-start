@@ -110,7 +110,7 @@ async function buildBrief(admin: SupabaseClient, f: Record<string, any>): Promis
     hardest_objection: f.hardest_objection || undefined,
     financials: fin || undefined,
   };
-  // Gaps in the profile are filled from the shared founder context (Vault facts, Gee's
+  // Gaps in the profile are filled from the shared founder context (Vault facts, MyGee's
   // ledger, Founder DNA), so the investor knows what every other agent knows.
   const shared = await loadFounderContext(admin, f.user_id).catch(() => null);
   if (shared) {

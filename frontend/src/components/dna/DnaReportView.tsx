@@ -80,7 +80,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
 
       {!r.ai && (
         <Card className="p-4 text-sm border-amber-500/40 bg-amber-500/5">
-          Gee couldn't read your written answers in depth just now, so this report shows your type without the checklist or receipts. You weren't charged. Retake later for the full read.
+          MyGee couldn't read your written answers in depth just now, so this report shows your type without the checklist or receipts. You weren't charged. Retake later for the full read.
         </Card>
       )}
 
@@ -145,7 +145,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
         </Card>
       )}
 
-      {/* Gee walks in only now, with the real result: blind spots if there are any. */}
+      {/* MyGee walks in only now, with the real result: blind spots if there are any. */}
       <div className="relative">
         <GSpeechBubble message={risks.length > 0 ? G_RESULTS.dnaComplete : G_RESULTS.dnaNoRisks} reaction="nod" announce testId="g-dna-complete" />
         {/* A finished Founder DNA is a real milestone: confetti once per report. */}

@@ -1,7 +1,7 @@
-// ── "Gee checked for you" on Home ─────────────────────────────────────────────
+// ── "MyGee checked for you" on Home ─────────────────────────────────────────────
 // What gee-checks (scheduled) found for this founder: new strong-fit investors since
 // last week, new funding calls that fit their Founder DNA, a deck older than the
-// numbers in their Vault. Gee reports and links to the tool; the founder decides.
+// numbers in their Vault. MyGee reports and links to the tool; the founder decides.
 // Shown only once there is something; the founder can dismiss each one.
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
