@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { briefFileName, deckBrief, deckOutlineDoc, downloadText, outlineFileName, printReport } from "@/lib/deck-export";
 import { supabase } from "@/lib/supabase";
+import { trackFirstResult } from "@/lib/funnel";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { uploadDoc } from "@/lib/vault-api";
 import { firstFinding, groupDeckFindings, type DeckFinding } from "@/lib/deck-findings";
@@ -93,6 +94,7 @@ export default function DeckDoctorPage() {
       const slides = read.slides;
       setView({ kind: "working", step: "reviewing", done: 0, total: slides.length });
       const result = await deckDoctor.review({ title: name, file_name: file.name, stage, slides, parent_id: parent?.id ?? null, source_kind: read.source_kind, source_path: read.source_path });
+      trackFirstResult("deck-doctor");
       if (result.charged) toast({ title: "1 deck review used from your package" });
       setView({ kind: "result", result, slides, title: name, source: read.source_path ? read.source_kind : "pdf" });
       setLastFile(file); setVaultState("idle");
@@ -117,7 +119,7 @@ export default function DeckDoctorPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-5" data-testid="deck-doctor">
-      <BuySheet open={buyOpen} preferProduct="day"
+      <BuySheet open={buyOpen} need="deck"
         onClose={() => setBuyOpen(false)}
         onPaid={() => { const f = pendingFile; setPendingFile(null); if (f) void run(f); }} />
       {pendingFile && !buyOpen && view.kind === "start" && (
@@ -168,7 +170,7 @@ export default function DeckDoctorPage() {
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
             <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()} data-testid="deck-upload"><FileUp className="h-4 w-4 mr-2" />Upload your deck (PowerPoint or PDF)</Button>
             <p className="text-xs text-muted-foreground text-center">
-              Checking the format is free. A full review uses 1 deck review from your package (Day Access, KES 100, includes 2) — given back if the review fails. Upload the PowerPoint (.pptx) and Deck Doctor can also rewrite it for you in your own design. Keynote, Canva and Google Slides can all download a .pptx.
+              Checking the format is free. A full review uses 1 deck review from your package or MyGee's gift — given back if the review fails. Upload the PowerPoint (.pptx) and Deck Doctor can also rewrite it for you in your own design. Keynote, Canva and Google Slides can all download a .pptx.
             </p>
           </Card>
 

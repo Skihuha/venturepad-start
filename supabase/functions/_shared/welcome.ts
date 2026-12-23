@@ -4,9 +4,10 @@ import { welcomeEmail, type WelcomeGift } from "./email.ts";
 import { sendLogged, type SendResult } from "./mailer.ts";
 
 const UNITS: [string, string, string][] = [
-  ["deck", "deck review", "deck reviews"], ["meeting", "investor meeting", "investor meetings"],
+  ["deck", "deck review", "deck reviews"], ["meeting", "pitch practice", "pitch practices"],
   ["investor", "investor profile", "investor profiles"], ["termsheet", "term sheet read", "term sheet reads"],
   ["practice", "negotiation practice", "negotiation practices"], ["dna", "Founder DNA retake", "Founder DNA retakes"],
+  ["gee", "application with MyGee", "applications with MyGee"],
 ];
 /** "1 deck review", "2 investor profiles"… in a fixed order. Pure, tested. */
 export function allowanceItems(a: Record<string, number> | null | undefined): string[] {
@@ -24,6 +25,6 @@ export async function sendWelcome(admin: SupabaseClient, userId: string, email: 
   const meta = u?.user?.user_metadata ?? {};
   const firstName = String(profile?.full_name || meta.full_name || meta.name || "").split(" ")[0];
   const r = typeof role === "string" ? role : "founder";
-  const gift: WelcomeGift | null = pass ? { items: allowanceItems(pass.allowances), endsAt: pass.ends_at ? new Date(pass.ends_at) : null } : null;
+  const gift: WelcomeGift | null = pass ? { items: allowanceItems(pass.allowances), endsAt: null } : null;
   return sendLogged(admin, { to: email, userId, template: "welcome", category: "essential", email: welcomeEmail(firstName, r, gift) });
 }

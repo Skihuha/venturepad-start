@@ -244,7 +244,7 @@ export function ConfirmForm({ onFound }: { onFound: (r: AgentRun) => void }) {
           {error.code === "insufficient_credits" && <Button size="sm" className="min-h-[40px]" onClick={() => setBuyOpen(true)}>Get more investor profiles</Button>}
         </div>
       )}
-      <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} preferProduct="week"
+      <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)} need="investor"
         onPaid={() => { setBuyOpen(false); setError(null); loadBilling().then((b) => setLeft({ investor: b.left.investor ?? 0 })).catch(() => {}); }} />
     </Card>
   );

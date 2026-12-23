@@ -22,6 +22,8 @@ import {
   type SimMessage, type SimProgress, type SimReport, type SimStartResult, type SimStage, type SimDifficulty, type SimMode,
 } from "@/lib/sim-room";
 import { stageOptions, difficultyOptions } from "./simulation/simulationConstants";
+import { trackFirstResult } from "@/lib/funnel";
+import { BuySheet } from "@/components/billing/BuySheet";
 import SimulationDebrief from "./simulation/SimulationDebrief";
 import SimulationRoom from "./simulation/SimulationRoom";
 import SimulationLobby from "./simulation/SimulationLobby";
@@ -193,6 +195,7 @@ export default function SimulationPage() {
   };
 
   // ── SECTION: Handlers ───────────────────────────────────────────────────────
+  const [buyOpen, setBuyOpen] = useState(false);
   const handleStart = async () => {
     if (!selectedPersona) {
       toast({ title: "Choose an investor", description: "Pick who you're meeting first.", variant: "destructive" });
@@ -217,8 +220,10 @@ export default function SimulationPage() {
       if (res.messages[0]) investorSays(res.messages[0]);
     } catch (e) {
       const err = e instanceof SimError ? e : new SimError("Couldn't open the meeting room.", "unavailable");
-      toast({
-        title: err.code === "insufficient_credits" ? "No investor meetings left" : err.code === "ai_unavailable" ? "The investor isn't available right now" : "Couldn't start the meeting",
+      // Nothing left: buy in place, then the same meeting starts.
+      if (err.code === "insufficient_credits") setBuyOpen(true);
+      else toast({
+        title: err.code === "ai_unavailable" ? "The investor isn't available right now" : "Couldn't start the meeting",
         description: err.code === "ai_unavailable" ? "Nothing was used from your package. Try again in a minute." : err.message,
         variant: "destructive",
       });
@@ -238,6 +243,7 @@ export default function SimulationPage() {
     try {
       const rep = await simRoom.end(session.id);
       setReport(rep);
+      trackFirstResult("simulator");
       setScreen("debrief");
       store.set(ACTIVE_KEY, null);
       queryClient.invalidateQueries({ queryKey: ["simMemory"] });
@@ -393,6 +399,8 @@ export default function SimulationPage() {
   }
 
   return (
+    <>
+    <BuySheet open={buyOpen} need="meeting" onClose={() => setBuyOpen(false)} onPaid={() => void handleStart()} />
     <SimulationLobby
       stageOptions={stageOptions}
       difficultyOptions={difficultyOptions}
@@ -426,5 +434,6 @@ export default function SimulationPage() {
       onCloseBrief={() => setShowBrief(false)}
       onConfirm={handleStart}
     />
+    </>
   );
 }

@@ -36,7 +36,7 @@ export function Account({ me, onSignOut, onRefresh }: { me: Me; onSignOut: () =>
         {e.uses && <p className="small">MyGee uses: {e.uses.used} of {e.uses.allowance} used, {e.uses.remaining} left.</p>}
         {e.message && <p className="small">{e.message}</p>}
         {answers && answers.reused > 0 && <Notice tone="good">Last 30 days: {answers.reused} saved {answers.reused === 1 ? "answer" : "answers"} reused at no charge, {answers.drafted} new.</Notice>}
-        <button className="btn ghost" onClick={() => openSite("/credits")}>Packages on VenturePrep</button>
+        <button className="btn ghost" onClick={() => openSite("/credits?need=gee")}>Packages on VenturePrep</button>
       </div>
 
       <YourFiles canUpload={canUsePremium(me.entitlement)} />

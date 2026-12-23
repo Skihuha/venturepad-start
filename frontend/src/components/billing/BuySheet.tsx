@@ -1,8 +1,9 @@
 // ── Buy a package in place ───────────────────────────────────────────────────
 // Opens over the page the founder is on (Deck Doctor, Simulator…), so an
-// upload or a typed form is never thrown away to visit /credits. Helps pick
-// a package by goal, pays with M-Pesa (STK push) or card, and says plainly
-// what went wrong when a payment fails.
+// upload or a typed form is never thrown away to visit /credits. Opens with the
+// founder's own work and one recommended package (lib/buy-offer.ts), says when
+// it ends and what happens if something fails, pays with M-Pesa (STK push) or
+// card, and says plainly what went wrong when a payment fails.
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CreditCard, Loader2, Smartphone } from "@/components/icons";
@@ -15,7 +16,10 @@ import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/funnel";
 import {
   allowanceList, duration, kenyanPhone, loadBilling, startCheckout, waitForPayment, type PaymentStatus, type Product,
+  type Unit,
 } from "@/lib/billing";
+import { endsLine, loadWork, offerCopy, recommend } from "@/lib/buy-offer";
+import { GAvatar } from "@/components/g/GAvatar";
 
 const PHONE_KEY = "vp_mpesa_phone";
 
@@ -40,10 +44,12 @@ export function friendlyPaymentMessage(s: Pick<PaymentStatus, "status" | "messag
   return "The payment didn't go through. You have not been charged. Try again, or pay by card.";
 }
 
-export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
+export function BuySheet({ open, onClose, need, preferProduct, returnTo, onPaid }: {
   open: boolean;
   onClose: () => void;
-  /** Package to select first (e.g. "day" from a paywall). */
+  /** What the founder ran out of: sets the opening line and the recommendation. */
+  need?: Unit | null;
+  /** Package to select first, when they already chose one. */
   preferProduct?: string;
   /** Where card checkout returns to (default: the current page). */
   returnTo?: string;
@@ -52,7 +58,9 @@ export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, enabled: open });
+  const { data: work, isPending: workPending } = useQuery({ queryKey: ["buy-work"], queryFn: loadWork, enabled: open, staleTime: 60_000, retry: false });
   const products = data?.products ?? [];
+  const [showAll, setShowAll] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [phone, setPhone] = useState(() => { try { return localStorage.getItem(PHONE_KEY) ?? ""; } catch { return ""; } });
   const [busy, setBusy] = useState<"mpesa" | "card" | null>(null);
@@ -62,11 +70,14 @@ export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
 
   // Each time the sheet opens, start from the package the caller suggested.
   useEffect(() => {
-    if (!open || !products.length) return;
+    if (!open || !products.length || workPending) return;
     setError(null);
-    setSelected(products.find((p) => p.id === preferProduct)?.id ?? products[0].id);
-  }, [open, products.length, preferProduct]); // eslint-disable-line react-hooks/exhaustive-deps
+    setShowAll(false);
+    setSelected((products.find((p) => p.id === preferProduct) ?? recommend(products, need, work?.goal))?.id ?? null);
+  }, [open, products.length, preferProduct, need, workPending]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => { if (open) trackEvent("paywall_seen", { need: need ?? "any", page: window.location.pathname }); }, [open, need]);
+  const copy = offerCopy(need, work);
 
   const product: Product | undefined = products.find((p) => p.id === selected);
 
@@ -117,8 +128,13 @@ export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <DialogContent className="sm:max-w-md max-h-[92vh] overflow-y-auto" data-testid="buy-sheet">
         <DialogHeader>
-          <DialogTitle>Get a package</DialogTitle>
-          <DialogDescription>Pay once with M-Pesa or card. Nothing renews. Your work on this page stays where it is.</DialogDescription>
+          <div className="flex items-start gap-3 text-left">
+            <GAvatar size="md" />
+            <div className="min-w-0 space-y-1">
+              <DialogTitle>{copy.title}</DialogTitle>
+              <DialogDescription>{copy.line}</DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {waiting ? (
@@ -129,21 +145,35 @@ export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
           </div>
         ) : (
           <div className="space-y-4">
-            <div>
+            {showAll && <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">What's coming up?</p>
               <div className="flex flex-wrap gap-2">
                 {GOALS.filter((g) => products.some((p) => p.id === g.product)).map((g) => (
                   <button aria-pressed={selected === g.product} key={g.key} type="button" onClick={() => setSelected(g.product)}
-                    className={cn("px-3 min-h-[36px] rounded-full text-xs font-semibold border transition-colors",
+                    className={cn("px-3 min-h-10 rounded-full text-xs font-semibold border transition-colors",
                       selected === g.product ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/40")}>
                     {g.label}
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
 
-            <div className="grid gap-2" role="radiogroup" aria-label="Package">
-              {!data && <Loader2 className="h-5 w-5 animate-spin" />}
+            {!product && <Loader2 className="h-5 w-5 animate-spin" />}
+            {product && !showAll && (
+              <div className="rounded-[10px] border-2 border-primary bg-primary/5 p-4" data-testid="buy-recommended">
+                <p className="flex items-center justify-between gap-2">
+                  <span className="font-bold">{product.name}</span>
+                  <span className="font-black tabular-nums">KES {product.price_kes.toLocaleString()}</span>
+                </p>
+                <ul className="mt-2 space-y-1 text-sm">
+                  {allowanceList(product.allowances).map((a) => (
+                    <li key={a} className="flex items-start gap-2"><Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />{a}</li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => setShowAll(true)} className="mt-1 min-h-10 text-sm font-semibold text-primary underline" data-testid="buy-see-all">See all packages</button>
+              </div>
+            )}
+            {showAll && <div className="grid gap-2" role="radiogroup" aria-label="Package">
               {products.map((p) => (
                 <button key={p.id} type="button" role="radio" aria-checked={selected === p.id} onClick={() => setSelected(p.id)}
                   className={cn("text-left rounded-[10px] border p-3 min-h-[44px] transition-colors",
@@ -155,8 +185,16 @@ export function BuySheet({ open, onClose, preferProduct, returnTo, onPaid }: {
                   <span className="block text-xs text-muted-foreground mt-0.5">{duration(p.hours)} · {allowanceList(p.allowances).join(", ")}</span>
                 </button>
               ))}
-            </div>
-            {goal && <p className="text-xs text-muted-foreground flex items-center gap-1"><Check className="h-3.5 w-3.5 text-primary" /> Fits "{goal.label.toLowerCase()}"</p>}
+            </div>}
+            {showAll && goal && <p className="text-xs text-muted-foreground flex items-center gap-1"><Check className="h-3.5 w-3.5 text-primary" /> Fits "{goal.label.toLowerCase()}"</p>}
+
+            {product && (
+              <ul className="text-xs text-muted-foreground space-y-0.5" data-testid="buy-terms">
+                <li>{endsLine(product.hours)}</li>
+                <li>One payment. Nothing renews by itself.</li>
+                <li>If something fails on our side, the use is given back. Your work here stays where it is.</li>
+              </ul>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="buy-mpesa-phone">M-Pesa number</Label>

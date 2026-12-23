@@ -84,7 +84,7 @@ export interface RenderedEmail { subject: string; html: string; text: string; at
 
 export interface WelcomeGift { items: string[]; endsAt: Date | null }
 
-/** Welcome, by role. Founders see their free starter package and one first step. */
+/** Welcome, by role. Founders see MyGee's gift and one first step. */
 export function welcomeEmail(firstName: string, role = "founder", gift?: WelcomeGift | null): RenderedEmail {
   const name = escapeHtml(firstName || "there");
   const plain = firstName || "there";
@@ -106,15 +106,15 @@ export function welcomeEmail(firstName: string, role = "founder", gift?: Welcome
   const until = gift?.endsAt ? gift.endsAt.toLocaleDateString("en-KE", { day: "numeric", month: "long", timeZone: "Africa/Nairobi" }) : null;
   const hasGift = !!gift?.items.length;
   const hero = `
-    ${hasGift ? `<p style="margin:0 0 14px;"><span style="display:inline-block;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:6px 12px;border-radius:999px;">Your starter package is ready</span></p>` : ""}
+    ${hasGift ? `<p style="margin:0 0 14px;"><span style="display:inline-block;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:6px 12px;border-radius:999px;">My gift to you</span></p>` : ""}
     <h1 class="vp-h1" style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:30px;line-height:1.2;font-weight:700;color:#ffffff;">Welcome, ${name}.<br/><span style="color:${BRAND_GREEN};">Let's get you investor-ready.</span></h1>
     <p style="margin:0;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d2ce;">I'm MyGee, your co-founder. We'll see where you stand, go through your deck, practise the hard questions and look for investors who fit.</p>`;
   const tick = `<td width="30" valign="top" style="padding:3px 10px 0 0;"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;background:${BRAND_GREEN};color:${BRAND_NAVY};font-family:Arial,sans-serif;font-size:13px;font-weight:700;text-align:center;">&#10003;</div></td>`;
   const giftBlock = hasGift ? `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px;border:2px solid ${BRAND_GREEN};border-radius:14px;background:#f4fbf0;">
       <tr><td style="padding:20px 22px 8px;">
-        <p style="margin:0 0 4px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4a8a2e;">Your welcome gift</p>
-        <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:19px;font-weight:700;color:${BRAND_NAVY};">Free${until ? ` until ${escapeHtml(until)}` : ""}. No payment needed.</p>
+        <p style="margin:0 0 4px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#4a8a2e;">My gift to you</p>
+        <p style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:19px;font-weight:700;color:${BRAND_NAVY};">${until ? `Free until ${escapeHtml(until)}.` : "Yours until you use it."} No payment needed.</p>
       </td></tr>
       ${gift!.items.map((it) => `<tr><td style="padding:0 22px 12px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${tick}<td style="font-family:Arial,sans-serif;font-size:16px;color:${BRAND_NAVY};font-weight:600;line-height:1.5;">${escapeHtml(it)}</td></tr></table></td></tr>`).join("")}
       <tr><td style="padding:0 0 10px;"></td></tr>
@@ -139,11 +139,11 @@ export function welcomeEmail(firstName: string, role = "founder", gift?: Welcome
     <p style="margin:0 0 30px;">${button(start, "Start Founder DNA")}</p>
     <p style="margin:0;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#3a4340;">See you inside,<br/><strong style="color:${BRAND_NAVY};">MyGee</strong> <span style="color:#7a837f;">· your co-founder at VenturePrep</span></p>
     <p style="margin:14px 0 0;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#7a837f;">Questions? Just reply to this email.</p>`,
-    hasGift ? `Your free starter package is ready${until ? `, until ${until}` : ""}. First step: Founder DNA, 6 minutes.` : "Your first step takes about 6 minutes.", hero);
+    hasGift ? `I put a gift in your account${until ? `, until ${until}` : ""}. First step: Founder DNA, 6 minutes.` : "Your first step takes about 6 minutes.", hero);
   const text = `Welcome, ${plain}. Let's get you investor-ready.\n\nI'm MyGee, your co-founder. We'll see where you stand, go through your deck, practise the hard questions and look for investors who fit.\n\n` +
-    (hasGift ? `YOUR WELCOME GIFT, free${until ? ` until ${until}` : ""}:\n${gift!.items.map((x) => `- ${x}`).join("\n")}\n\n` : "") +
+    (hasGift ? `MY GIFT TO YOU, ${until ? `free until ${until}` : "yours until you use it"}:\n${gift!.items.map((x) => `- ${x}`).join("\n")}\n\n` : "") +
     `YOUR PATH\n1. Founder DNA (start here): 12 questions, about 6 minutes, free.\n2. Deck Doctor: slide-by-slide fixes.\n3. Pitch Simulator: practise your pitch.\n\nStart Founder DNA: ${start}\n\nSee you inside,\nMyGee, your co-founder at VenturePrep\n\nQuestions? Just reply to this email.`;
-  return { subject: hasGift ? `Welcome, ${plain}: your free starter package is ready` : `Welcome to VenturePrep, ${plain}`, html, text };
+  return { subject: hasGift ? `Welcome, ${plain}: a gift from MyGee, your co-founder` : `Welcome to VenturePrep, ${plain}`, html, text };
 }
 
 /** Advisor or investor application decision. */

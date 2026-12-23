@@ -20,7 +20,7 @@ export function AccessBanner({ ent }: { ent: Entitlement }) {
       <Notice tone="warn">
         <p>{ent.message}</p>
         <p className="small">{ent.state === "suspended" ? "" : "Reading forms, matching your files, checking answers and your saved answers stay free."}</p>
-        <button className="btn primary" onClick={() => openSite("/credits")}>See VenturePrep packages</button>
+        <button className="btn primary" onClick={() => openSite("/credits?need=gee")}>See VenturePrep packages</button>
       </Notice>
     </div>
   );

@@ -191,7 +191,7 @@ async function route(req: Request): Promise<Response> {
       if (state === "suspended" && session && !session.revoked_at) {
         await admin.from("gee_sessions").update({ revoked_at: new Date().toISOString(), revoked_reason: "suspended" }).eq("user_id", uid).is("revoked_at", null);
       }
-      throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits` });
+      throw new ApiError(d.status, d.code!, d.message!, { account_state: state, manage_url: `${(Deno.env.get("SITE_URL") ?? "https://ventureprepservices.com").replace(/\/+$/, "")}/credits?need=gee` });
     }
 
     // 5. how often (signing out always works: ending a session must never be refused; error

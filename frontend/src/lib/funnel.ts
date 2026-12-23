@@ -22,7 +22,7 @@ export function getSessionToken(): string {
 export type FunnelEvent =
   | "signup_step" | "signup_done" | "login_done"
   | "welcome_need" | "dna_started" | "dna_done"
-  | "tool_open" | "paywall_seen" | "checkout_started" | "paid"
+  | "tool_open" | "first_result" | "paywall_seen" | "checkout_started" | "paid"
   | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt" | "home_visit"
   | "report_emailed" | "dna_guest_emailed" | "weekly_optin" | "google_prompt"
   | "welcome_open" | "welcome_begin" | "welcome_choice" | "welcome_skip"
@@ -82,6 +82,9 @@ export function trackOnce(key: string, event: FunnelEvent, props: Record<string,
   } catch { /* storage blocked: still record */ }
   trackEvent(event, props);
 }
+
+/** The first real result a founder gets, from any tool (once per browser). */
+export const trackFirstResult = (tool: string) => trackOnce("first-result", "first_result", { tool });
 
 /** Once per browser session (a tab's lifetime), e.g. a homepage visit. */
 export function trackPerSession(key: string, event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}): void {

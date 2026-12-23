@@ -87,7 +87,7 @@ export default function DeckRewritePage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-5" data-testid="deck-rewrite">
-      <BuySheet open={buyOpen} preferProduct="day" onClose={() => setBuyOpen(false)} onPaid={() => setBuyOpen(false)} />
+      <BuySheet open={buyOpen} need="deck" onClose={() => setBuyOpen(false)} onPaid={() => setBuyOpen(false)} />
       <div className="flex flex-wrap items-center gap-3">
         <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center"><PenLine className="h-5 w-5 text-blue-500" /></div>
         <div className="flex-1 min-w-0">

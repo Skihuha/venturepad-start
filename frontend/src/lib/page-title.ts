@@ -13,7 +13,7 @@ const TITLES: Record<string, string> = {
   "/market-intelligence": "Market", "/market-intelligence/graph": "Investor graph", "/market-intelligence/investor": "Investor profile",
   "/market-intelligence/company": "Company profile", "/africa-funding": "African startup funding", "/methodology": "How we count",
   "/this-week": "This week", "/events": "Events", "/sessions": "Events", "/insights": "Articles", "/portal": "Accelerator portal",
-  "/tools": "Tools", "/products": "Products", "/gee": "MyGee for Chrome", "/gee/try": "Try MyGee", "/gee/uninstalled": "MyGee was removed", "/gee/helper": "Your MyGee team seat",
+  "/tools": "Tools", "/gee": "MyGee for Chrome", "/gee/try": "Try MyGee", "/gee/uninstalled": "MyGee was removed", "/gee/helper": "Your MyGee team seat",
   "/login": "Log in", "/auth": "Log in", "/auth/callback": "Signing you in", "/reset-password": "Choose a new password", "/welcome": "Meet MyGee",
   "/complete-profile": "Complete your profile", "/complete-advisor-application": "Advisor application", "/complete-investor-application": "Investor application",
   "/account/settings": "Settings", "/credits": "Packages", "/billing/invoice": "Invoice", "/referrals": "Invite friends",

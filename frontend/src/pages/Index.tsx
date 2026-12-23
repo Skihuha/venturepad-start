@@ -175,7 +175,7 @@ export default function Index() {
       {/* ── Pricing ─────────────────────────────────────────────────────────── */}
       <section id="pricing" className={SECTION}>
         <div className="max-w-6xl mx-auto">
-          <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and every new account gets its first deck review and investor meeting free for 7 days. After that, short packages: M-Pesa or card, one payment, nothing renews." />
+          <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and MyGee's gift to you is 2 deck reviews, 2 pitch practices and 2 investor profiles, yours until you use them. After that, short packages: M-Pesa or card, one payment, nothing renews." />
           <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:overflow-visible" data-testid="home-prices" tabIndex={0} role="group" aria-label="Packages and prices">
             {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-2xl bg-card/60 animate-pulse" />)}
             {(prices.data ?? []).map((p) => (
@@ -294,7 +294,7 @@ export default function Index() {
           </div>
           {[
             { h: "Tools", items: [["Founder DNA", "/agent0"], ["Deck Doctor", "/deck/review"], ["Pitch Simulator", "/simulation"], ["Investor Match", "/investor-agent"], ["Deal Room", "/term-sheet"]] },
-            { h: "Explore", items: [["This week", "/this-week"], ["African funding data", "/africa-funding"], ["Events", "/events"], ["Products", "/products"], ["Pricing", "/#pricing"]] },
+            { h: "Explore", items: [["This week", "/this-week"], ["African funding data", "/africa-funding"], ["Events", "/events"], ["Tools", "/tools"], ["Pricing", "/#pricing"]] },
             { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], ["Contact us", HUMAN_LINK]] },
           ].map((col) => (
             <div key={col.h}>

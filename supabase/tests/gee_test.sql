@@ -158,7 +158,9 @@ SELECT pg_temp.check((SELECT count(*) = 0 FROM public.gee_document_reads WHERE f
 -- ── billing_unit keeps every earlier mapping ─────────────────────────────────
 SELECT pg_temp.check(public.billing_unit('deck_doctor') = 'deck' AND public.billing_unit('simulation') = 'meeting' AND public.billing_unit('investor') = 'investor'
   AND public.billing_unit('agent0') = 'dna' AND public.billing_unit('gee_answer') = 'gee', 'billing units unchanged, MyGee added');
-SELECT pg_temp.check((SELECT count(*) = 0 FROM public.billing_products WHERE allowances ? 'gee'), 'no product includes MyGee until the owner decides');
+-- The owner decided (Dec 2026): the five founder packages include applications; the gift doesn't (free uses cover it).
+SELECT pg_temp.check((SELECT array_agg(id || ':' || (allowances->>'gee') ORDER BY sort, id) @> ARRAY['day:3','deal:5','pitch:10','week:15','month:40'] AND count(*) = 5
+  FROM public.billing_products WHERE allowances ? 'gee'), 'only the founder packages include applications with MyGee');
 
 -- ── retention ────────────────────────────────────────────────────────────────
 INSERT INTO public.gee_idempotency (user_id, key, route, status, response, created_at)

@@ -319,7 +319,7 @@ export default function InvestorCRMPage() {
             <h1 className="font-sans text-4xl font-black tracking-tight">Investor tracker</h1>
           </div>
           <p className="text-muted-foreground max-w-lg">
-            Track every investor relationship from first contact to closed round. All data persists across sessions.
+            Track every investor relationship from first contact to closed round.
           </p>
         </div>
 

@@ -31,9 +31,11 @@ const STEPS: { event: string; label: string }[] = [
   { event: "signup_done", label: "Finished sign-up" },
   { event: "goal_set", label: "Told MyGee their goal (first sign-in)" },
   { event: "tool_open", label: "Opened a tool" },
-  { event: "paywall_seen", label: "Saw a price" },
+  { event: "first_result", label: "Got a first result" },
+  { event: "paywall_seen", label: "Opened the buying window" },
   { event: "checkout_started", label: "Started paying" },
   { event: "paid", label: "Paid" },
+  { event: "paid_again", label: "Bought again" },
 ];
 // MyGee (the browser extension and the web application helper): recorded by the gee API
 const GEE_STEPS: { event: string; label: string }[] = [

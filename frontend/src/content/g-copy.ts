@@ -24,7 +24,7 @@ export const G_LANDING = {
     primaryCta: "Take the Founder DNA check",
     secondaryCta: "Explore VenturePrep",
     note: "Free. About 6 minutes. No account needed to start.",
-    gift: "Your first deck review and investor meeting are free too.",
+    gift: "My gift to you: 2 deck reviews and 2 pitch practices, yours until you use them.",
     artLabel: "MyGee, the VenturePrep giraffe, looking out towards the horizon",
   },
   trustedBy: {
@@ -247,6 +247,8 @@ export const G_ONBOARD = {
   planBody: "Built from what you told me. You can change your goal any time from Home.",
   planStart: "Start here",
   planThen: "Then",
+  planGo: (tool: string) => `Start with ${tool}`,
+  planPractice: "Put pitch practice in my calendar",
   planHome: "Take me Home",
   planTour: "Show me around first",
   saveError: "I couldn't save your goal just now. The plan below still works, and you can set it again from Home.",
@@ -438,7 +440,7 @@ export const G_WALK = {
 // ── Sign-up and log-in screens ───────────────────────────────────────────────
 export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",
-  signupSpeech: "I'm glad you're here. Your account keeps your Founder DNA, deck reviews and investor matches in one place, so I can help you keep track. It takes about 2 minutes.",
+  signupSpeech: "I'm glad you're here. Your account keeps your Founder DNA, deck reviews and investor matches in one place, so I can help you keep track. Founders get my gift too: 2 deck reviews, 2 pitch practices and 2 investor profiles. It takes about 2 minutes.",
   loginHeading: "Welcome back!",
   loginSpeech: "Our work is waiting. Log in and we'll pick up where you left off.",
 };

@@ -255,7 +255,7 @@ export default function CohortDashboardPage() {
             </div>
             <h1 className="text-xl font-bold text-foreground">Join Accelerator Portal</h1>
             <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
-              If your startup is currently part of an active incubator program, paste the invite link your programme manager sent you.
+              Your programme's sessions, your cohort and your readiness, in one place. Paste the invite link your programme manager sent you.
             </p>
           </div>
 

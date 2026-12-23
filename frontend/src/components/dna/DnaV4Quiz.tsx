@@ -6,14 +6,15 @@
 // plays back → an early read after each chapter → sign up (guests) → the report.
 // The steps live in lib/dna-flow.ts; progress is kept on the device.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Award, Dna, Loader2, Lock, Mic, StopCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { BuySheet } from "@/components/billing/BuySheet";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { trackEvent } from "@/lib/funnel";
+import { trackEvent, trackFirstResult } from "@/lib/funnel";
 import {
   clearV4Draft, DnaError, founderDna, junkReason, loadV4Draft, PROOF, questionsForV4, RAISE_STATUSES, saveV4Draft, shuffled, chapterRead, V4_STAGES,
   type DnaV4Draft, type DnaV4Report, type Tone, type V4Answer,
@@ -83,6 +84,7 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
     return () => clearInterval(h);
   }, [generating]);
 
+  const [buyOpen, setBuyOpen] = useState(false);
   const restart = () => { clearV4Draft(); setFailed(false); setDraft(loadV4Draft()); };
 
   async function generate() {
@@ -90,6 +92,7 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
     try {
       const r = await founderDna.reportV4(payloadOf(draft));
       try { localStorage.removeItem("vp-dna-pending"); } catch { /* ignore */ }
+      trackFirstResult("founder-dna");
       trackEvent("dna_done", { v: 4, score: r.readiness_score, archetype: r.type.id });
       clearV4Draft();
       setDraft(loadV4Draft());
@@ -97,7 +100,7 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
       let emailIt = false;
       try { emailIt = localStorage.getItem("vp-dna-email") === "1"; localStorage.removeItem("vp-dna-email"); } catch { /* ignore */ }
       if (emailIt) emailReport("dna", r.session_id).then(() => toast({ title: "We've emailed you a copy of your report" })).catch(() => { /* the Email button still works */ });
-      if (r.charged) toast({ title: `${r.charged} credits used for this retake` });
+      if (r.charged) toast({ title: "1 Founder DNA retake used" });
     } catch (e) {
       const err = e instanceof DnaError ? e : new DnaError((e as Error).message, "unavailable");
       if (err.code === "junk") {
@@ -107,7 +110,7 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
         toast({ title: "The questions changed", description: "We updated Founder DNA since you started. It takes a few minutes to go again." });
         restart();
       } else if (err.code === "insufficient_credits") {
-        toast({ title: "A retake needs credits", description: err.message, variant: "destructive" });
+        setBuyOpen(true);
         setFailed(true);
       } else {
         toast({ title: "Couldn't build your report", description: err.message, variant: "destructive" });
@@ -221,7 +224,8 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
               <p className="text-sm text-muted-foreground">Something went wrong building it. Your answers are safe on this device.</p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Button className="min-h-11" onClick={() => void generate()}>Try again</Button>
-                <Button variant="outline" className="min-h-11" asChild><Link to="/credits">See packages</Link></Button>
+                <Button variant="outline" className="min-h-11" onClick={() => setBuyOpen(true)}>See packages</Button>
+                <BuySheet open={buyOpen} need="dna" onClose={() => setBuyOpen(false)} onPaid={() => void generate()} />
               </div>
             </>
           ) : (

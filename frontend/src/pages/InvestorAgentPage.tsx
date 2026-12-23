@@ -6,6 +6,7 @@
 //    invest, who to contact, founders to ask for an intro, deals; then write the first
 //    email, prep for the meeting (→ Simulator), and mark what happened.
 // 3. Past lists re-open for free; "Email me these investors" sends the whole list.
+import { trackFirstResult } from "@/lib/funnel";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { History, Loader2, UserSearch } from "@/components/icons";
@@ -36,7 +37,7 @@ export default function InvestorAgentPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
 
-  const opened = (r: AgentRun) => { setRun(r); setParams({ run: r.id }); refreshRuns(); };
+  const opened = (r: AgentRun) => { trackFirstResult("investor-agent"); setRun(r); setParams({ run: r.id }); refreshRuns(); };
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12" data-testid="investor-agent">

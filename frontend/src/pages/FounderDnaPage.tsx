@@ -8,7 +8,7 @@
 // Gut↔Data) and five written answers that MyGee reads, checks and quotes back.
 // Progress is kept on the device, so a visitor can take it signed out and sign in
 // to reveal their Founder Type. ?report=<session id> opens a saved report.
-import { trackEvent } from "@/lib/funnel";
+import { trackEvent, trackFirstResult } from "@/lib/funnel";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { dnaArm, type DnaV4Report } from "@/lib/founder-dna";
@@ -179,6 +179,7 @@ function DnaV3Page() {
     try {
       const r = await founderDna.report(payload());
       localStorage.removeItem("vp-dna-pending");
+      trackFirstResult("founder-dna");
       trackEvent("dna_done", { score: typeof (r as any).score === "number" ? (r as any).score : null });
       clearDraft();
       setDraft(loadDraft());

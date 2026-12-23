@@ -1,5 +1,5 @@
 import { useParams, Link } from "react-router-dom";
-import { Building2, Users, Target, AudioWaveform, CheckCircle2, ArrowRight, TrendingUp, Briefcase, Dna, FileSearch, Presentation } from "@/components/icons";
+import { Building2, Users, Target, CheckCircle2, ArrowRight, TrendingUp, Briefcase, Dna, FileSearch } from "@/components/icons";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import FloatingNav from "@/components/landing/FloatingNav";
 import SectionWrapper from "@/components/landing/SectionWrapper";
@@ -18,105 +18,107 @@ interface SolutionData {
   footer_cta: string;
 }
 
+// Only what VenturePrep does today (audited Dec 2026). No promises about raises, and no
+// numbers we don't measure. Tool names match lib/tools.ts.
 const DATA: Record<Demographic, SolutionData> = {
   "pre-seed-and-seed": {
-    badge: "For Early-Stage Founders",
-    title: "Turn a good idea into a fundable story.",
-    desc: "Most early rejections aren't about the idea — they're about the founder's ability to frame it for an investor audience. VenturePrep gives you a structured path from raw vision to investor-ready narrative.",
-    pain: "You have conviction. What you don't yet have is the language investors expect — a defensible market, a clear thesis, a reason why you specifically win. That gap is what we close.",
+    badge: "For pre-seed and seed founders",
+    title: "Your first raise, with a co-founder beside you.",
+    desc: "MyGee works on it with you: how investors will read you, what your deck is missing, and who to write to first.",
+    pain: "Early on there isn't much data, so investors read the founder. Knowing what they'll question lets you answer it before they ask.",
     tools: [
-      { id: 1, title: "Know Where You Stand First", desc: "Investors back the founder before the product. Founder DNA is free: what kind of founder you are, how investors will read you, how to answer it, and whether to raise now.", icon: Dna },
-      { id: 2, title: "Build Your First Deck", desc: "Deck Master walks you through each slide with structured agent prompts built on your specific context. The output speaks investor language — not just bullets inside a template.", icon: Presentation },
-      { id: 3, title: "Hear the Objections Before the Meeting", desc: "Pitch Simulator puts you in front of a simulated early-stage investor. You'll hear the exact questions they ask and rehearse your answers until they land naturally and without hesitation.", icon: Target },
-      { id: 4, title: "Know Who to Approach", desc: "Browse 5,000+ investor profiles active in Africa, filtered by stage, sector, and geography. Know who fits your round before you send a single email or request a single warm intro.", icon: Users },
+      { id: 1, title: "Founder DNA", desc: "Free. What kind of founder you are, how investors will read you, and how to answer it.", icon: Dna },
+      { id: 2, title: "Deck Doctor", desc: "Every slide read the way an investor would, with new wording for the weak ones.", icon: FileSearch },
+      { id: 3, title: "Pitch Simulator", desc: "Practise with a fictional investor who pushes on your numbers, then see where you lost them.", icon: Target },
+      { id: 4, title: "Investor Match", desc: "Funds that back your sector, stage and country, and why each one fits.", icon: Users },
     ],
     steps: [
-      { step: "01", title: "Complete Founder DNA", desc: "About 6 minutes of everyday questions and two short stories. See how investors will read you, the questions they'll ask, and whether to raise now." },
-      { step: "02", title: "Fix Your Narrative", desc: "Use your gap report to run targeted prompts in Deck Master. Rebuild the specific slides that need the most work, informed by what investors actually scrutinise at your stage." },
-      { step: "03", title: "Simulate Before You Pitch", desc: "Run a full investor simulation before any real meeting. Hear every objection. Prepare every answer. Repeat until you stop hesitating mid-sentence." },
+      { step: "01", title: "Do your Founder DNA", desc: "A few minutes of everyday questions. You see how investors will read you and what they'll ask." },
+      { step: "02", title: "Bring your deck", desc: "Your gift includes 2 deck reviews. Fix the weak slides, then check it again." },
+      { step: "03", title: "Practise, then write to investors", desc: "Two pitch practices and two investor profiles are in your gift too." },
     ],
-    footer_cta: "Start with Founder DNA: investors back the founder first.",
+    footer_cta: "Start with Founder DNA. It's free.",
   },
   "seed-to-series-a": {
-    badge: "For Growth-Stage Founders",
-    title: "Your deck is done. Now make it investor-grade.",
-    desc: "Series A is where narrative precision separates fundable companies from well-run ones. You need your pitch to hold up under institutional scrutiny — every number, every assumption, every slide.",
-    pain: "Traction isn't enough. Series A investors are evaluating whether you understand your business well enough to deploy large capital. That requires a level of narrative precision most founders underestimate until they're already in the room.",
+    badge: "For seed to Series A founders",
+    title: "Your deck is done. Let's test it before they do.",
+    desc: "At this stage investors go through your numbers line by line. Go through them with MyGee first.",
+    pain: "A question you haven't prepared for is easier to face in practice than in the partner meeting.",
     tools: [
-      { id: 1, title: "Slide-by-Slide Forensics", desc: "Deck Doctor runs institutional-grade analysis on your existing deck. Every slide gets scored. Every weak assumption gets flagged. You see exactly what a Series A partner sees — before they do.", icon: FileSearch },
-      { id: 2, title: "Hard Q&A Pressure Testing", desc: "Pitch Simulator generates the specific questions your target funds ask — unit economics challenges, market sizing pressure, team credibility questions. Run it until you stop hesitating.", icon: Target },
-      { id: 3, title: "Financial Narrative Defence", desc: "Use the DIY King agent set to stress-test your TAM methodology, unit economics, and growth projections. Build a defensible second layer behind every number before a partner calls it out.", icon: TrendingUp },
-      { id: 4, title: "Advisor Pressure Session", desc: "Book a live 1:1 with an advisor who has sat on the other side of the table. Let them challenge your thesis before a Series A partner does it in a room full of people.", icon: Users },
+      { id: 1, title: "Deck Doctor", desc: "A score for each slide, what an investor would question, and the slides they'd expect to see.", icon: FileSearch },
+      { id: 2, title: "Pitch Simulator", desc: "Hard follow-up questions on your numbers, and a scorecard at the end.", icon: Target },
+      { id: 3, title: "Deal Room", desc: "Each clause of a term sheet in plain words, what to push back on, and your dilution.", icon: TrendingUp },
+      { id: 4, title: "Data rooms", desc: "One link per investor from your Founder Vault. You see when it's opened.", icon: Briefcase },
     ],
     steps: [
-      { step: "01", title: "Upload Your Existing Deck", desc: "Deck Doctor analyses your materials immediately. Within minutes you have a gap report ranked by investor impact — sorted by what will cost you the deal first." },
-      { step: "02", title: "Run the Hard Simulation", desc: "Choose your target fund type. Run a full simulation. Hear their specific objections. Practice until your answers are automatic and your delivery doesn't waver under pressure." },
-      { step: "03", title: "Rebuild the Numbers", desc: "Use DIY King to reconstruct your financial assumptions with source-able, bottom-up logic. Arrive at your next meeting with numbers you can defend from first principles." },
+      { step: "01", title: "Upload your deck", desc: "See what an investor would question, slide by slide." },
+      { step: "02", title: "Practise the hard questions", desc: "Pick the kind of investor you're about to meet and go again until your answers hold." },
+      { step: "03", title: "Share your data room", desc: "Put your documents in the Founder Vault and send each investor their own link." },
     ],
-    footer_cta: "Upload your deck and get your gap report in minutes.",
+    footer_cta: "Bring your deck. Your gift includes 2 reviews.",
   },
   "incubators": {
-    badge: "For Startup Incubators",
-    title: "Give every cohort founder a genuine edge.",
-    desc: "Your job is to produce fundable companies. VenturePrep standardises readiness measurement across your cohort — so your mentors focus on high-value coaching, not repetitive first-pass pitch reviews.",
-    pain: "Mentors spend the majority of their time correcting the same basic pitch mistakes across cohorts. Standardising the baseline review frees them to work on the things that genuinely differentiate one startup from another.",
+    badge: "For incubators",
+    title: "See where every founder in your cohort stands.",
+    desc: "Invite your founders, run sessions, and see each one's readiness in one portal, so mentors know where to spend their time.",
+    pain: "",
     tools: [
-      { id: 1, title: "Cohort Readiness Baseline", desc: "Mandate Founder DNA assessments at intake. Every founder gets gets a readiness score. You see who is ready, who needs work, and where to direct your program resources from day one.", icon: Dna },
-      { id: 2, title: "Self-Serve Pitch Review", desc: "Deck Doctor handles the first-pass review for every founder — freeing your mentors for strategic coaching instead of slide structure corrections and grammar edits.", icon: FileSearch },
-      { id: 3, title: "Demo Day Rehearsal Infrastructure", desc: "Every founder runs structured simulation sessions before Demo Day. Delivery, confidence, and objection handling — all tracked and measurably improved before investors enter the room.", icon: AudioWaveform },
-      { id: 4, title: "Investor Network at Graduation", desc: "Give your graduating cohort immediate access to 5,000+ investors active in Africa, matched by sector and stage — at the exact moment they need to activate their network.", icon: Target },
+      { id: 1, title: "Single-use invites", desc: "One link per founder, tied to their email address.", icon: Users },
+      { id: 2, title: "Readiness in one view", desc: "Each founder's score from their Founder DNA, deck and pitch practice.", icon: CheckCircle2 },
+      { id: 3, title: "Cohort sessions", desc: "Run sessions for your founders, with a seat limit.", icon: Building2 },
+      { id: 4, title: "The founder tools", desc: "Founder DNA, Deck Doctor, Pitch Simulator and the rest, for each founder.", icon: Target },
     ],
     steps: [
-      { step: "01", title: "Set Up Your Cohort", desc: "Share a cohort link. Founders complete Founder DNA in their first week. You receive a full readiness dashboard — every founder scored, every gap visible, from the start of your program." },
-      { step: "02", title: "Track Progress Weekly", desc: "Monitor each founder's score improvement across dimensions. Redirect mentor time to the gaps that are most likely to cost them on Demo Day." },
-      { step: "03", title: "Demo Day Clearance", desc: "Set a minimum simulation score as your graduation threshold. Every founder has rehearsed 20+ times and handled institutional objections before the room fills with investors." },
+      { step: "01", title: "Talk to us", desc: "We set your programme up with you." },
+      { step: "02", title: "Invite your founders", desc: "Each one starts with Founder DNA." },
+      { step: "03", title: "Follow their progress", desc: "Scores move as founders fix their decks and practise." },
     ],
-    footer_cta: "Talk to us about a cohort license for your program.",
+    footer_cta: "Bring your cohort.",
   },
   "accelerators": {
-    badge: "For High-Growth Accelerators",
-    title: "Your follow-on rate is your reputation. Protect it.",
-    desc: "Institutional investors judge your accelerator by the quality of companies you graduate. VenturePrep ensures your cohort arrives at Demo Day investor-ready — not just product-ready.",
-    pain: "Demo Day is not the time to discover that a founder cannot defend their unit economics or has never handled aggressive due diligence questions. That preparation has to happen before the room is full.",
+    badge: "For accelerators",
+    title: "Get your cohort ready before demo day.",
+    desc: "Your founders practise and fix their decks with MyGee during the programme. You see each one's readiness in one portal.",
+    pain: "",
     tools: [
-      { id: 1, title: "Pre-Investor Due Diligence", desc: "Deck Doctor auto-analyses every cohort deck for red flags and weak spots before investors see them. Fix what is broken on your timeline, not theirs.", icon: CheckCircle2 },
-      { id: 2, title: "Stage Presence Coaching", desc: "Video Pitch analysis scores delivery, pacing, and confidence. Every founder gets objective, data-backed feedback on how they present — not just what they say.", icon: AudioWaveform },
-      { id: 3, title: "Institutional Pressure Simulation", desc: "Pitch Simulator generates Series A-calibre questions so founders are not blindsided by aggressive due diligence. Run it weekly throughout your program cycle.", icon: Target },
-      { id: 4, title: "Curated Follow-On Matching", desc: "Match your graduating founders with the right follow-on investors based on their sector, stage, and business model — not just geography or personal networks.", icon: Building2 },
+      { id: 1, title: "Readiness in one view", desc: "Each founder's score from their Founder DNA, deck and pitch practice.", icon: CheckCircle2 },
+      { id: 2, title: "Pitch practice", desc: "Founders rehearse with fictional investors and see where they lost the room.", icon: Target },
+      { id: 3, title: "Deck reviews", desc: "The first read is done before your mentors open the deck.", icon: FileSearch },
+      { id: 4, title: "Cohort sessions", desc: "Run sessions for your founders, with a seat limit.", icon: Building2 },
     ],
     steps: [
-      { step: "01", title: "Cohort Intake Assessment", desc: "All founders complete Founder DNA. You see every readiness score and know exactly which founders need intensive support before Demo Day — from the very first week of your program." },
-      { step: "02", title: "Weekly Simulation Cadence", desc: "Schedule weekly simulation sessions. Track improvement. Flag founders who are not progressing before it is too late to meaningfully change their trajectory." },
-      { step: "03", title: "Demo Day Clearance Protocol", desc: "Every founder must pass a full simulation review before Demo Day. Delivery, narrative substance, and objection handling — all measured, all improved, all on record." },
+      { step: "01", title: "Talk to us", desc: "We set your programme up with you." },
+      { step: "02", title: "Invite your founders", desc: "Single-use links, one per founder." },
+      { step: "03", title: "Follow their progress", desc: "See who's ready for demo day and who needs a mentor." },
     ],
-    footer_cta: "Talk to us about an accelerator partnership.",
+    footer_cta: "Bring your cohort.",
   },
   "investors": {
-    badge: "For VCs and Angels",
-    title: "Better prepared founders mean better investments.",
-    desc: "VenturePrep normalises deal flow quality by ensuring founders complete structured self-assessment before they reach your inbox. You spend your time on prepared founders — not coaching basic pitch hygiene.",
-    pain: "Most of the time in early partner meetings goes to correcting gaps the founder should have identified before the meeting. Founder DNA assessments surface those gaps so your first conversation can skip straight to the questions that actually matter.",
+    badge: "For investors",
+    title: "African rounds and founders that fit your thesis.",
+    desc: "Tell MyGee what you back. See the startup rounds that fit, who led them, and founders who chose to be found.",
+    pain: "",
     tools: [
-      { id: 1, title: "Standardised Founder Assessment", desc: "Have inbound founders complete Founder DNA before a first call. You receive their readiness report — score and top gaps — before the meeting even starts.", icon: CheckCircle2 },
-      { id: 2, title: "Portfolio Preparation Support", desc: "Offer VenturePrep to your active portfolio as immediate operational support. Every founder gets structured preparation for their next round without consuming your team's bandwidth.", icon: Briefcase },
-      { id: 3, title: "Smarter Due Diligence Questions", desc: "Founder DNA surfaces the blind spots founders have not addressed. Use those findings to structure your partner meeting questions and reach the material issues faster.", icon: Dna },
-      { id: 4, title: "Ecosystem Sourcing Signal", desc: "Track which founders in your pipeline actively improve their readiness scores over time. The ones who do the work signal the operational discipline worth backing.", icon: TrendingUp },
+      { id: 1, title: "Rounds that fit", desc: "Recent startup rounds in your sectors, places and stages, and why each one fits.", icon: Target },
+      { id: 2, title: "Founders who opted in", desc: "Ranked by your thesis. They stay anonymous until they accept your request.", icon: Users },
+      { id: 3, title: "The market", desc: "Deals, lead investors and co-investors, each with the article it came from.", icon: TrendingUp },
+      { id: 4, title: "Email alerts", desc: "New rounds that fit, daily or weekly.", icon: Briefcase },
     ],
     steps: [
-      { step: "01", title: "Set Your Intake Requirement", desc: "Add Founder DNA completion to your inbound screening criteria. Founders who complete it arrive with a structured readiness report ready for your review — before the first meeting." },
-      { step: "02", title: "Review Before Every Meeting", desc: "See their score, their top gaps, and the narrative they have built. Arrive at every meeting with the questions that actually matter — not the ones that surface the obvious." },
-      { step: "03", title: "Support the Ones You Back", desc: "Add VenturePrep access to your standard portfolio support package. Founders use it to prepare for every subsequent raise — reducing time-to-close on follow-on rounds." },
+      { step: "01", title: "Create your account", desc: "We check investor accounts by hand, usually within 48 hours." },
+      { step: "02", title: "Set your thesis", desc: "In your own words. You can change it any time." },
+      { step: "03", title: "See what fits", desc: "Save companies, keep a pipeline and ask for introductions." },
     ],
-    footer_cta: "Talk to us about institutional access for your portfolio.",
+    footer_cta: "See what fits your thesis.",
   },
   "default": {
-    badge: "VenturePrep Solutions",
-    title: "Built for every stage of the founder journey.",
-    desc: "Whether you are validating an idea, raising your first round, or preparing for institutional capital — VenturePrep provides the structured preparation that closes the gap between where you are and where investors need you to be.",
+    badge: "VenturePrep",
+    title: "You don't have to build it alone.",
+    desc: "MyGee, your co-founder, works with you on your pitch, your deck, your investors and your applications.",
     pain: "",
     tools: [],
     steps: [],
-    footer_cta: "Start building your fundraising readiness today.",
+    footer_cta: "Start with Founder DNA. It's free.",
   }
 };
 
@@ -153,7 +155,7 @@ export default function SolutionsPage() {
             <div className="inline-flex items-center px-4 py-2 rounded-full text-xs font-black uppercase tracking-widest border border-accent/40 text-accent bg-accent/5">
               {data.badge}
             </div>
-            <h1 className="font-sans font-black text-5xl md:text-6xl leading-tight tracking-tight">
+            <h1 className="font-sans font-black text-4xl md:text-6xl leading-tight tracking-tight">
               {data.title}
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed max-w-xl">
@@ -168,7 +170,7 @@ export default function SolutionsPage() {
             )}
             <div className="flex flex-wrap gap-4 pt-2">
               <Link
-                to="/login"
+                to="/login?signup=1"
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-[8px] bg-accent text-black font-black text-base shadow-none shadow-gold/20 hover:scale-105 transition-all"
               >
                 Get started free <ArrowRight className="h-4 w-4" />
@@ -177,7 +179,7 @@ export default function SolutionsPage() {
                 to="/"
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-[8px] border border-border/60 font-black text-base hover:bg-secondary transition-all"
               >
-                See all solutions
+                Back to the homepage
               </Link>
             </div>
           </div>
@@ -213,7 +215,7 @@ export default function SolutionsPage() {
         <section className="px-6 md:px-12 py-24 bg-secondary/20 border-y border-border/30">
           <div className="max-w-5xl mx-auto space-y-16">
             <div className="space-y-4">
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-accent">Your first week</p>
+              <p className="text-xs font-black uppercase tracking-[0.3em] text-accent">How it starts</p>
               <h2 className="font-sans font-black text-4xl md:text-5xl leading-tight">What happens when you sign up</h2>
             </div>
             <div className="grid md:grid-cols-3 gap-10">
@@ -236,12 +238,12 @@ export default function SolutionsPage() {
         <div className="max-w-2xl mx-auto space-y-8">
           <h2 className="font-sans font-black text-3xl md:text-5xl leading-tight">{data.footer_cta}</h2>
           <Link
-            to="/login"
+            to="/login?signup=1"
             className="inline-flex items-center gap-2 px-10 py-5 rounded-[8px] bg-accent text-black font-black text-lg shadow-none shadow-gold/20 hover:scale-105 transition-all"
           >
             Create your account <ArrowRight className="h-5 w-5" />
           </Link>
-          <p className="text-sm text-muted-foreground">Free to start. No credit card required.</p>
+          <p className="text-sm text-muted-foreground">Free to start. No payment needed.</p>
         </div>
       </footer>
     </div>

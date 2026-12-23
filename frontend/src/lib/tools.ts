@@ -51,10 +51,10 @@ export const TOOLS: ToolInfo[] = [
   },
   {
     slug: "deck-doctor", name: "Deck Doctor", href: "/deck/review", feature: "deck_doctor",
-    oneLine: "Upload your deck (PDF). A slide-by-slide read from an investor's point of view, with rewrites for weak slides.",
+    oneLine: "Upload your deck (PowerPoint or PDF). A slide-by-slide read from an investor's point of view, with rewrites for weak slides.",
     costText: "Uses 1 deck review",
     whatYouGet: ["A score for each slide and the deck overall", "What an investor thinks on each slide", "A rewrite for every weak slide", "The missing slides investors expect"],
-    hints: ["Upload a PDF; export from Google Slides or PowerPoint first.", "Save your deck to the Founder Vault in one tap, ready for a data room.", "Upload a new version later to see what changed."],
+    hints: ["Upload a PowerPoint or PDF; from Google Slides, download it as either first.", "Save your deck to the Founder Vault in one tap, ready for a data room.", "Upload a new version later to see what changed."],
     sample: {
       title: "Sample deck review (made-up startup)",
       blocks: [
@@ -68,7 +68,7 @@ export const TOOLS: ToolInfo[] = [
   {
     slug: "simulator", name: "Pitch Simulator", href: "/simulation", feature: "simulation",
     oneLine: "Pitch to a tough practice investor (a fictional character) and see exactly where you lost the room.",
-    costText: "Uses 1 investor meeting",
+    costText: "Uses 1 pitch practice",
     whatYouGet: ["A live meeting with a fictional investor modelled on a real fund's public thesis", "Hard follow-up questions on your numbers", "A scorecard: where you were strong and where you lost them", "What to change before the real meeting"],
     hints: ["Pick the kind of investor you're about to meet.", "Answer as you would in the real meeting; short answers are fine.", "Run it again after changes to see your score move."],
     sample: {

@@ -36,7 +36,6 @@ const Index = lazy(() => import("./pages/Index"));
 // visitors to the homepage don't download it.
 const AppLayout = lazy(() => import("@/components/layout/AppLayout").then((m) => ({ default: m.AppLayout })));
 const SHELL_FALLBACK = <div className="min-h-screen flex items-center justify-center text-muted-foreground animate-pulse">Loading…</div>;
-const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const WelcomePage = lazy(() => import("./pages/WelcomePage"));
@@ -456,7 +455,7 @@ const App = () => {
             <Route path="/" element={<Page><HomeOrDataroom /></Page>} />
             <Route path="/tools" element={<Page main={false}><ToolPreviewPage /></Page>} />
             <Route path="/tools/:slug" element={<Page main={false}><ToolPreviewPage /></Page>} />
-            <Route path="/products" element={<Page><ProductsPage /></Page>} />
+            <Route path="/products" element={<Navigate to="/tools" replace />} />
             <Route path="/solutions/:audience" element={<Page><SolutionsPage /></Page>} />
             <Route path="/login" element={<Page><AuthPage /></Page>} />
             <Route path="/auth" element={<Page><AuthPage /></Page>} />

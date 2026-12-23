@@ -127,7 +127,7 @@ async function review(admin: SupabaseClient, uid: string, b: any) {
   const cost = parent ? VERSION_COST : COST;
   const { error: spendErr } = await admin.rpc("sim_spend_credits", { _user: uid, _feature: "deck_doctor", _cost: cost });
   if (spendErr) {
-    if (/insufficient_credits/.test(spendErr.message)) throw new HttpError(402, "No deck reviews left. Get Day Access (KES 100) for 2 deck reviews on the Packages page.", "insufficient_credits");
+    if (/insufficient_credits/.test(spendErr.message)) throw new HttpError(402, "No deck reviews left. Get a package to check it again.", "insufficient_credits");
     throw new HttpError(500, "Couldn't start — nothing was charged");
   }
   const refund = (reason: string) => admin.rpc("sim_refund_credits", { _user: uid, _feature: "deck_doctor", _cost: cost, _reason: reason });

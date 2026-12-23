@@ -81,7 +81,7 @@ async function charged<T>(admin: SupabaseClient, userId: string, feature: string
   }
   const { error } = await admin.rpc("sim_spend_credits", { _user: userId, _feature: feature, _cost: cost });
   if (error) {
-    if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "You've used what your package includes for this. Get Day Access (KES 100) or a Deal Pack on the Packages page.", "insufficient_credits");
+    if (/insufficient_credits/.test(error.message)) throw new HttpError(402, "You've used what your package includes for this. Get a package to carry on.", "insufficient_credits");
     throw new HttpError(500, "Couldn't start — nothing was charged");
   }
   try {
