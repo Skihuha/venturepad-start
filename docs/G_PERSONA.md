@@ -71,9 +71,8 @@ Styles: `src/styles/g.css`. Tailwind gained semantic names (`brand-primary`,
 existing colours.
 
 **Landing page** (`src/components/landing/`, cut Dec 2026: one promise, one main button):
-Hero ("See who funds startups like mine" → `#backers`; second button Founder DNA) → who
-funds startups like yours (`BackersSection`: pick a sector, three investors with the
-article behind each, then sign up → Investor Match) → "Trusted by" (`TrustedStrip`) and
+Hero ("See who funds startups like mine" → sign up or log in → Investor Match; second button
+Founder DNA) → "Trusted by" (`TrustedStrip`) and
 numbers (`LiveBand`: investors with a recorded round, rounds, open calls) → How it works
 (3 steps with links to the tool samples) → Meet MyGee → pricing (three packages, the rest
 one tap away) → questions → final call. Funding calls and events are on `/this-week`,

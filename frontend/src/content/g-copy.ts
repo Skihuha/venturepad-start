@@ -12,7 +12,7 @@
 import type { ToolSlug } from "@/lib/tools";
 
 // ── Public landing page ──────────────────────────────────────────────────────
-// Order: hero → who funds startups like yours → trusted by + numbers → how it works →
+// Order: hero → trusted by + numbers → how it works →
 // Meet MyGee → pricing → questions → final call.
 export const G_LANDING = {
   hero: {
@@ -23,7 +23,7 @@ export const G_LANDING = {
     sub: "MyGee, your co-founder, finds who has funded startups in your sector, then gets your deck and pitch ready for them.",
     primaryCta: "See who funds startups like mine",
     secondaryCta: "Take the Founder DNA check",
-    note: "Both are free. See investors without an account; sign up to see your Founder DNA result.",
+    note: "Free to join. Sign up or log in and Investor Match opens.",
     gift: "My gift when you join: 2 investor profiles, 2 deck reviews and 2 pitch practices, yours until you use them.",
     artLabel: "MyGee, the VenturePrep giraffe, looking out towards the horizon",
   },
@@ -35,13 +35,7 @@ export const G_LANDING = {
     rounds: "funding rounds recorded",
     calls: "funding calls open now",
   },
-  backers: {
-    kicker: "Who funds startups like yours",
-    heading: "Pick your sector. See who already backs it.",
-    sub: "Real investors, from rounds reported in the news. No account needed.",
-    cta: "Sign up free to see who fits mine",
-    note: "Sign up and I'll match investors to your stage and country too, with the reason for each. A match is a reason to reach out, not a promise of interest.",
-  },
+
   meetG: {
     heading: "Meet MyGee. Your co-founder.",
     speech: "I'll go through your deck with you, practise the hard questions, look for investors who back startups like yours and help you win them over. Bring me the rest of the business too.",
@@ -62,7 +56,7 @@ export const G_LANDING = {
   },
   finalCta: {
     heading: "Start with investors who already back your sector.",
-    sub: "See three now. We'll take the next step together.",
+    sub: "Create your free account and I'll open Investor Match for you.",
     artLabel: "MyGee, the VenturePrep giraffe, facing you",
   },
   disclaimer: "VenturePrep gives preparation tools and information, not financial or investment advice, and can't guarantee a raise.",
@@ -419,6 +413,8 @@ export const G_WALK = {
 export const G_AUTH = {
   signupHeading: "Wonderful! Let's get you started.",
   signupSpeech: "I'm glad you're here. Your account keeps your Founder DNA, deck reviews and investor matches in one place, so I can help you keep track. Founders get my gift too: 2 deck reviews, 2 pitch practices and 2 investor profiles. It takes about 2 minutes.",
+  signupMatchSpeech: "Create your free account and I'll open Investor Match, where we find who has funded startups in your sector. Founders get my gift too: 2 investor profiles, 2 deck reviews and 2 pitch practices. It takes about 2 minutes.",
+  loginMatchSpeech: "Log in and I'll open Investor Match for you.",
   loginHeading: "Welcome back!",
   loginSpeech: "Our work is waiting. Log in and we'll pick up where you left off.",
 };

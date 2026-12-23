@@ -1,4 +1,4 @@
-import { takeMatchStart } from "@/lib/sector-backers";
+import { takeMatchStart } from "@/lib/match-start";
 import { cloudMe } from "@/lib/cloud-me";
 /**
  * AuthCallbackPage

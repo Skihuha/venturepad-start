@@ -3,8 +3,8 @@
 // open funding calls and upcoming events come from the database, prices from the public
 // price list. No invented users, testimonials, logos or results. Built phone-first and
 // kept light: no 3D scene or chart libraries on this page.
-// Order: hero → who funds startups like yours → trusted by + numbers → how it works → Meet
-// MyGee → pricing → questions → final call. One promise, one main button (#backers). The
+// Order: hero → trusted by + numbers → how it works → Meet
+// MyGee → pricing → questions → final call. One promise, one main button (sign up or log in → Investor Match). The
 // words live in content/g-copy.ts. Funding calls and events are on /this-week.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -15,7 +15,7 @@ import { VentureChatLazy as VentureChat } from "@/components/layout/VentureChatL
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { nairobiDay } from "@/lib/tz";
-import { trackPerSession } from "@/lib/funnel";
+import { trackEvent, trackPerSession } from "@/lib/funnel";
 import { HUMAN_CHAT_READY, HUMAN_LINK } from "@/lib/contact";
 import { allowanceList, type Unit } from "@/lib/billing";
 import { useTheme, THEME_LABELS } from "@/lib/theme";
@@ -23,7 +23,7 @@ import { G_PERSONA } from "@/config/g-persona";
 import { CTA_PRIMARY, CTA_SECONDARY, SECTION, SectionHead, TINTED } from "@/components/landing/landing-ui";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { MeetGSection } from "@/components/landing/MeetGSection";
-import { BackersSection } from "@/components/landing/BackersSection";
+import { useMatchHref } from "@/lib/match-start";
 import { TrustedStrip } from "@/components/landing/TrustedStrip";
 import { LiveBand } from "@/components/landing/LiveBand";
 import { G_LANDING } from "@/content/g-copy";
@@ -104,6 +104,7 @@ export default function Index() {
   const prices = useQuery({ queryKey: ["public-prices"], queryFn: loadPrices, staleTime: 30 * 60_000 });
   const stats = useQuery({ queryKey: ["public-stats"], queryFn: loadStats, staleTime: 10 * 60_000 });
   const [allFaq, setAllFaq] = useState(false);
+  const matchHref = useMatchHref();
   const [allPrices, setAllPrices] = useState(false);
 
   useEffect(() => { trackPerSession("home", "home_visit"); }, []);
@@ -119,7 +120,6 @@ export default function Index() {
   const shown = (prices.data ?? []).filter((p) => allPrices || MAIN_PRICES.includes(p.id));
   const nav = [
     { label: "How it works", href: "#how-it-works" },
-    { label: "Investors", href: "#backers" },
     { label: "Pricing", href: "#pricing" },
     { label: "Questions", href: "#faq" },
   ];
@@ -156,7 +156,6 @@ export default function Index() {
       </header>
 
       <HeroSection />
-      <BackersSection />
       <TrustedStrip />
       <LiveBand counts={[
         { v: count(stats.data?.backers), l: G_LANDING.live.backers },
@@ -257,7 +256,7 @@ export default function Index() {
       {pastHero && (
         <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur px-3 pt-2.5 flex gap-2"
           style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))" }} data-testid="sticky-start">
-          <a href="#backers" className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl font-black text-black bg-accent text-sm shadow-[0_3px_0_0_hsl(96_45%_36%)] active:translate-y-[2px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow] duration-100">See who funds mine <ArrowRight className="h-4 w-4" /></a>
+          <Link to={matchHref} onClick={() => trackEvent("match_cta", { place: "sticky" })} className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl font-black text-black bg-accent text-sm shadow-[0_3px_0_0_hsl(96_45%_36%)] active:translate-y-[2px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow] duration-100">See who funds mine <ArrowRight className="h-4 w-4" /></Link>
           <Link to="/login?signup=1" className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-xl border border-border/70 font-bold text-sm">Sign up</Link>
           <span aria-hidden className="w-12 shrink-0" />
         </div>

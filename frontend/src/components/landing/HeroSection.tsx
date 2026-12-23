@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import { useTheme } from "@/lib/theme";
 import { ArrowRight, ChevronDown, Gift, ShieldCheck } from "@/components/icons";
 import { HeroGee } from "./HeroGee";
+import { trackEvent } from "@/lib/funnel";
+import { useMatchHref } from "@/lib/match-start";
 import { G_LANDING } from "@/content/g-copy";
 import { CTA_PRIMARY, CTA_SECONDARY } from "./landing-ui";
 import { SavannaPattern } from "./SavannaPattern";
@@ -21,6 +23,7 @@ const HERO_MASK = {
 const WovenCanvas = lazy(() => import("@/components/ui/woven-light-hero").then((m) => ({ default: m.WovenCanvas })));
 
 export function HeroSection() {
+  const matchHref = useMatchHref();
   const { resolved: theme } = useTheme();
   const [richHero] = useState(() => typeof window !== "undefined"
     && window.matchMedia?.("(min-width: 768px)").matches
@@ -53,7 +56,7 @@ export function HeroSection() {
           </h1>
           <p className="mt-5 text-lg sm:text-xl md:text-2xl font-semibold leading-snug max-w-2xl">{C.sub}</p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <a href="#backers" className={CTA_PRIMARY} data-testid="hero-backers">{C.primaryCta} <ArrowRight className="h-5 w-5" /></a>
+            <Link to={matchHref} onClick={() => trackEvent("match_cta", { place: "hero" })} className={CTA_PRIMARY} data-testid="hero-match">{C.primaryCta} <ArrowRight className="h-5 w-5" /></Link>
             <Link to="/agent0" className={CTA_SECONDARY} data-testid="hero-dna">{C.secondaryCta}</Link>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">{C.note}</p>
@@ -61,7 +64,7 @@ export function HeroSection() {
             <Gift className="h-4 w-4 text-accent shrink-0" /> {C.gift}
           </p>
           {/* Phones: a gentle nudge to scroll on. */}
-          <a href="#backers" aria-label="Scroll to see more" className="md:hidden mt-6 mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/70 text-accent animate-bounce motion-reduce:animate-none">
+          <a href="#trusted-title" aria-label="Scroll to see more" className="md:hidden mt-6 mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/70 text-accent animate-bounce motion-reduce:animate-none">
             <ChevronDown className="h-5 w-5" />
           </a>
         </div>

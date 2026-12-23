@@ -1,4 +1,4 @@
-import { takeMatchStart } from "@/lib/sector-backers";
+import { takeMatchStart } from "@/lib/match-start";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, ArrowRight, TrendingUp, Heart, Leaf, Users } from "@/components/icons";
