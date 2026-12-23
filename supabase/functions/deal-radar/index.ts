@@ -38,6 +38,7 @@ import { isAdminSession } from "../_shared/admin-check.ts";
 import { allow } from "../_shared/rate-limit.ts";
 import { CURRENCY_API_FIRST, currencyApiUrls, daysBetween, frankfurterUrl, type FxRow, parseCurrencyApi, parseFrankfurter } from "../_shared/fx.ts";
 import { nairobiDay } from "../_shared/tz.ts";
+import { roundDate } from "../_shared/deal-date.ts";
 import { logError } from "../_shared/error-log.ts";
 import { htmlText } from "../_shared/investor-match.ts";
 import { cleanScopes, scopePrompt, type ScopeRow } from "../_shared/deal-scope.ts";
@@ -47,7 +48,7 @@ import { cleanDeal, dealPrompt, FUNDING_RE, isAfricaText, parseRss, retryDue, RE
 import { fetchTable } from "../_shared/sme-centre.ts";
 import { cleanCohort, cohortPrompt, isCohortHeadline } from "../_shared/cohorts.ts";
 import {
-  feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, smeDate, smeNews, smeSummary, type SmeNews,
+  feedCandidates, feedCheckDue, isFeed, shouldActivate, SME_NEWS_PAGE, smeNews, smeSummary, type SmeNews,
 } from "../_shared/news-sources.ts";
 import {
   archiveCandidates, archiveUrl, type Candidate, cdxUrl, type Cursor, nextArchive, nextWp, parseCdx, parseWpPosts, sitemapCandidates, sitemapLocs, wantedMap, wpCandidates, wpPostsUrl,
@@ -348,15 +349,17 @@ async function readAll(admin: SupabaseClient, items: Item[]) {
       await logError("deal-radar", "AI unavailable", String(e));
       break;
     }
-    const d = cleanDeal(raw, `${title}\n${text}`, it.sme ? null : it.date);
-    // SME-listed deals: the article's own date when it gives one, else the entry's year.
-    let precision: "day" | "year" = "day";
-    if (d && it.sme && (fromSme || !d.date) && smeDate(it.sme.year)) { d.date = smeDate(it.sme.year); precision = "year"; }
-    // An archive article with no date of its own: the year it was listed under.
-    if (d && !d.date && it.year) { d.date = `${it.year}-01-01`; precision = "year"; }
-    // A round isn't announced after the article that reports it (a date with no year,
-    // "15 September", was once read as the wrong year): the article's own date wins.
-    if (d && d.date && it.date && /^\d{4}-\d{2}-\d{2}$/.test(it.date) && d.date > it.date) { d.date = it.date; precision = "day"; }
+    const d = cleanDeal(raw, `${title}\n${text}`, null);
+    // The page's date is only believed when it can be true (deal-date.ts).
+    const when = d && roundDate({ said: d.date, url: it.link, html: cite === it.link ? html : null, feed: it.date, listed: it.sme?.year ?? it.year ?? null, today: nairobiDay() });
+    if (d) d.date = when?.date ?? null;
+    const precision = when?.precision ?? "day";
+    // The database would file it under today, so it is left out.
+    if (d && !when) {
+      none++;
+      await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: "no date found for it or its article" });
+      continue;
+    }
     if (!d) {
       none++;
       await admin.from("deal_radar_seen").upsert({ url: it.link, source: it.source, outcome: "none", tried_at: new Date().toISOString(), detail: fromSme ? "read from the funding-news list entry" : null });

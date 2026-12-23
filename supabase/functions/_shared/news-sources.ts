@@ -4,7 +4,7 @@
 // reported it. deal-radar's "sme" run keeps every row (sme_funding_news), notes
 // every site those links point to (news_sources), and reads each article the
 // usual way. When an article is gone, the SME entry itself is read instead and
-// the deal keeps only its year (smeSummary, smeDate). News sites get their RSS
+// the deal keeps only its year (smeSummary; deal-date.ts). News sites get their RSS
 // feed looked for (feedCandidates, isFeed); the busy ones join the daily read
 // (shouldActivate).
 import { links, text, type TableRow } from "./sme-centre.ts";
@@ -61,11 +61,6 @@ export function smeSummary(n: SmeNews): string {
     `Reported by ${n.domain}: ${n.url}.`,
   ];
   return parts.filter(Boolean).join(" ");
-}
-
-/** A deal known only by its year is dated 1 January of that year, with precision "year". */
-export function smeDate(year: number | null): string | null {
-  return year ? `${year}-01-01` : null;
 }
 
 /** Where a site's RSS feed usually lives (WordPress first: most African tech news runs on it). */
