@@ -765,6 +765,13 @@ export default function AdvisorsPage() {
       }
       refetchJobs();
     } catch (err: any) {
+      if (["fee_changed", "not_accepted", "no_price"].includes(err?.code)) {
+        // Nothing charged: close, and show the request with its current fee.
+        toast({ title: "You haven't been charged", description: err.message });
+        setPaymentJob(null);
+        refetchJobs();
+        return;
+      }
       toast({ title: "M-Pesa payment failed", description: err.message, variant: "destructive" });
     } finally {
       setMpesaLoading(false);
@@ -822,6 +829,14 @@ export default function AdvisorsPage() {
       const res = await startCheckout({ job_id: paymentJob.id }, "checkout", undefined, "/advisors");
       if (res.authorization_url) window.location.href = res.authorization_url;
     } catch (err: any) {
+      if (["fee_changed", "not_accepted", "no_price"].includes(err?.code)) {
+        // Nothing charged: close, and show the request with its current fee.
+        toast({ title: "You haven't been charged", description: err.message });
+        setPaymentJob(null);
+        refetchJobs();
+        setInitializingPayment(false);
+        return;
+      }
       toast({ title: "Payment failed", description: err.message, variant: "destructive" });
       setInitializingPayment(false);
     }

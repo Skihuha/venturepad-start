@@ -19,6 +19,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { needsPayment } from "@/lib/advisor-price";
+import { useKesPerUsd } from "@/lib/fx";
 import { cn } from "@/lib/utils";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -919,7 +920,7 @@ export default function AdvisorPanelPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-[8px] bg-brand-500/10 border border-brand-500/20">
-                    <p className="text-xs text-muted-foreground font-semibold mb-1">In Escrow</p>
+                    <p className="text-xs text-muted-foreground font-semibold mb-1">Held for you</p>
                     <p className="text-xl font-bold text-brand-700 dark:text-brand-400">${(earn.pending_payout ?? 0).toLocaleString()}</p>
                   </div>
                   <div className="p-3 rounded-[8px] bg-primary/10 border border-primary/20">
@@ -929,8 +930,8 @@ export default function AdvisorPanelPage() {
                 </div>
                 <div className="p-3 rounded-[8px] bg-muted/40 border text-xs text-muted-foreground space-y-1">
                   <p className="font-semibold text-foreground"><CreditCard className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />How payouts work</p>
-                  <p>Founder pays upfront — funds held in escrow. When you deliver and the founder accepts, payout is released within <span className="font-semibold text-foreground">3–5 business days</span>.</p>
-                  <p>Dispute? Contact support — escrow protects both sides.</p>
+                  <p>The founder pays after you accept, and we hold the money. When you deliver and the founder accepts, payout is released within <span className="font-semibold text-foreground">3–5 business days</span>.</p>
+                  <p>Dispute? Contact support. We hold the money until it's settled.</p>
                 </div>
               </div>
             </Card>
@@ -1302,6 +1303,7 @@ function InsightsEditor() {
 
 
 function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refetchPanel: () => void }) {
+  const kesRate = useKesPerUsd();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -1318,6 +1320,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
     key_win: "",
     advising_style: "",
     min_founder_score: 0,
+    standard_usd: "",
     expertise: "",
     sector_focus: "",
     stage_focus: "",
@@ -1343,6 +1346,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
         key_win: advisor.key_win || "",
         advising_style: advisor.advising_style || "",
         min_founder_score: advisor.min_founder_score || 0,
+        standard_usd: advisor.pricing?.standard_usd > 0 ? String(advisor.pricing.standard_usd) : "",
         expertise: Array.isArray(advisor.expertise) ? advisor.expertise.join(", ") : "",
         sector_focus: Array.isArray(advisor.sector_focus) ? advisor.sector_focus.join(", ") : "",
         stage_focus: Array.isArray(advisor.stage_focus) ? advisor.stage_focus.join(", ") : "",
@@ -1393,7 +1397,7 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
       };
 
       await apiClient.put("/advisor/profile", payload);
-      toast({ title: "Profile Optimized!", description: "Your details have been successfully saved and synced live." });
+      toast({ title: "Profile saved", description: "Founders see the changes now." });
       refetchPanel();
     } catch (err: any) {
       toast({ title: "Failed to save profile", description: err.detail || err.message, variant: "destructive" });
@@ -1485,9 +1489,17 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
               <Input id="advisor-panel-advising-style-philosophy" value={form.advising_style} onChange={e => setForm({...form, advising_style: e.target.value})} placeholder="e.g., Financial Surgeon, Coach" className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-velvet-rope-filter" className="text-xs font-semibold">Velvet Rope Filter (Min Founder Score)</Label>
+              <Label htmlFor="advisor-panel-velvet-rope-filter" className="text-xs font-semibold">Lowest readiness score you accept</Label>
               <Input id="advisor-panel-velvet-rope-filter" type="number" value={form.min_founder_score} onChange={e => setForm({...form, min_founder_score: parseInt(e.target.value) || 0})} className="h-9" placeholder="e.g. 80" />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="advisor-panel-fee" className="text-xs font-semibold">Your fee for one review (US$)</Label>
+            <Input id="advisor-panel-fee" type="number" inputMode="numeric" min={1} max={5000} value={form.standard_usd} onChange={e => setForm({...form, standard_usd: e.target.value})} placeholder="e.g. 50" className="h-10" />
+            <p className="text-xs text-muted-foreground">
+              {Number(form.standard_usd) > 0 ? `Founders see KES ${Math.round(Number(form.standard_usd) * kesRate).toLocaleString()} for a 7-day review; 1.5 times that in 3 days, 2.5 times in 24 hours.` : "Founders can't ask you for a review until you set a fee."}
+            </p>
           </div>
 
           <div className="space-y-1.5">

@@ -133,7 +133,7 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
     label = prod.name;
   } else if (typeof b.job_id === "string") {
     const { data: job } = await admin.from("advisor_requests")
-      .select("id, founder_id, user_id, advisor_id, service_type, turnaround_tier, payment_status, status").eq("id", b.job_id).maybeSingle();
+      .select("id, founder_id, user_id, advisor_id, service_type, turnaround_tier, payment_status, status, price_usd").eq("id", b.job_id).maybeSingle();
     let mine = !!job && job.user_id === user.id;
     if (job && !mine && job.founder_id) {
       const { data: fp } = await admin.from("founder_profiles").select("id").eq("id", job.founder_id).eq("user_id", user.id).maybeSingle();
@@ -151,6 +151,8 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
     const usd = advisorPriceUsd(profile, job.service_type ?? "", tier);
     if (!(usd > 0)) throw new HttpError(409, "This advisor hasn't set a fee yet. You haven't been charged.", "no_price");
     await admin.from("advisor_requests").update({ price_usd: usd, tier_multiplier: TIER[tier] }).eq("id", job.id);
+    // Never charge an amount the founder hasn't seen: show the new fee first, charge on the next try.
+    if (Number(job.price_usd) !== usd) throw new HttpError(409, "The fee has changed since you asked. Check the new amount, then pay if you're happy with it.", "fee_changed");
     row = { kind: "advisor", advisor_job_id: job.id, advisor_id: String(job.advisor_id), amount_kes: Math.round(usd * (await kesPerUsd(admin))) };
     label = `Advisor: ${job.service_type ?? "review"}`;
   } else {
