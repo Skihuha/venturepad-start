@@ -1,3 +1,4 @@
+import { takeMatchStart } from "@/lib/sector-backers";
 import { cloudMe } from "@/lib/cloud-me";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
@@ -345,7 +346,7 @@ export default function AuthPage() {
     else if (role === "advisor") navigate("/advisor/panel");
     else if (role === "investor") navigate("/investor/dashboard");
     else if (fromAgent0) navigate("/agent0");
-    else navigate("/dashboard");
+    else navigate(takeMatchStart() ?? "/dashboard");
 
     toast({ title: "Welcome back", description: "Successfully logged in." });
   };

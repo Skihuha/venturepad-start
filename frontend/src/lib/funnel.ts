@@ -25,6 +25,7 @@ export type FunnelEvent =
   | "tool_open" | "first_result" | "paywall_seen" | "checkout_started" | "paid"
   | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt" | "home_visit"
   | "report_emailed" | "dna_guest_emailed" | "weekly_optin" | "google_prompt"
+  | "backers_picked" | "backers_signup"
   | "welcome_open" | "welcome_begin" | "welcome_choice" | "welcome_skip"
   | "onboard_step" | "onboard_skip" | "goal_set" | "practice_slot" | "thesis_drafted" | "gee_point" | "gee_walk" | "gee_voice" | "gee_draw" | "gee_follow" | "gee_colour" | "onboard_voice"
   | "gee_page_view" | "gee_install_click" | "gee_uninstalled" | "gee_web_draft"

@@ -1,3 +1,4 @@
+import { takeMatchStart } from "@/lib/sector-backers";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, ArrowRight, TrendingUp, Heart, Leaf, Users } from "@/components/icons";
@@ -66,7 +67,7 @@ export default function CompleteProfilePage() {
         };
         if (founderProfileMissing(p).length === 0 && founderDetailsMissing(p).length === 0) {
           // Already complete (e.g. returning Google user) — nothing to do here.
-          navigate(takeSharedReview() ?? "/dashboard", { replace: true });
+          navigate(takeSharedReview() ?? takeMatchStart() ?? "/dashboard", { replace: true });
           return;
         }
         if (profile.full_name && profile.full_name !== "Founder") setFullName(profile.full_name);
@@ -111,7 +112,7 @@ export default function CompleteProfilePage() {
         impact_mission: impactMission,
         operating_countries: operatingCountries,
       });
-      navigate(takeSharedReview() ?? "/dashboard", { replace: true });
+      navigate(takeSharedReview() ?? takeMatchStart() ?? "/dashboard", { replace: true });
     } catch (err: any) {
       toast({ title: "Couldn't save", description: err?.detail || err?.message, variant: "destructive" });
     } finally {

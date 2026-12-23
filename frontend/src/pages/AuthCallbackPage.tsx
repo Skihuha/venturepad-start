@@ -1,3 +1,4 @@
+import { takeMatchStart } from "@/lib/sector-backers";
 import { cloudMe } from "@/lib/cloud-me";
 /**
  * AuthCallbackPage
@@ -98,7 +99,7 @@ export default function AuthCallbackPage() {
           return;
         }
         if (applicationSubmitted) {
-          navigate(takeSharedReview() ?? "/dashboard", { replace: true });
+          navigate(takeSharedReview() ?? takeMatchStart() ?? "/dashboard", { replace: true });
           return;
         }
         try {
@@ -110,7 +111,7 @@ export default function AuthCallbackPage() {
         } catch {
           // If the check itself fails, don't block sign-in on it
         }
-        navigate(takeSharedReview() ?? "/dashboard", { replace: true });
+        navigate(takeSharedReview() ?? takeMatchStart() ?? "/dashboard", { replace: true });
       }
     };
 
