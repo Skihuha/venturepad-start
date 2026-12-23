@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
+import { needsPayment } from "@/lib/advisor-price";
 import { cn } from "@/lib/utils";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -538,7 +539,10 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
           )}
 
           {/* Mark in-progress */}
-          {job.status === "accepted" && (
+          {needsPayment(job) && (
+            <p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">Waiting for the founder to pay. The job starts by itself once they do.</p>
+          )}
+          {job.status === "accepted" && !needsPayment(job) && (
             <Button
               variant="outline"
               className="w-full text-xs gap-2"

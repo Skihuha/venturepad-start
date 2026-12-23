@@ -23,8 +23,9 @@ export async function advisorDirectory() {
         // Real numbers only: no reviews yet = no rating ("New" in the UI).
         avg_rating: a.avg_rating > 0 ? a.avg_rating : null,
         rating: a.avg_rating > 0 ? a.avg_rating : null,
-        pricing: a.pricing ?? { standard_usd: 150 },
-        review_price_usd: a.pricing?.standard_usd ?? 150,
+        pricing: a.pricing ?? {},
+        // Only a fee the advisor set; the payments function refuses anything else.
+        review_price_usd: a.pricing?.standard_usd > 0 ? a.pricing.standard_usd : null,
         turnaround_days: a.id?.startsWith("ai-") ? { standard: 0, fast: 0, express: 0 } : { standard: 7, fast: 3, express: 1 },
         availability_status: a.availability_status || "available",
         verified: a.verified === true,

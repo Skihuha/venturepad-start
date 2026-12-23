@@ -17,6 +17,7 @@ import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { kesPerUsd, useKesPerUsd } from "@/lib/fx";
+import { fromPriceUsd, isWaiting, needsPayment } from "@/lib/advisor-price";
 
 const SERVICE_TYPES = [
   "Pitch Deck Review",
@@ -38,6 +39,7 @@ const STATUS_COLORS: Record<string, string> = {
   delivered: "bg-emerald-100 text-emerald-700 border-emerald-200",
   completed: "bg-green-100 text-green-700 border-green-200",
   declined: "bg-red-100 text-red-700 border-red-200",
+  cancelled: "bg-muted text-muted-foreground border-border",
 };
 
 const TIERS = [
@@ -648,6 +650,16 @@ export default function AdvisorsPage() {
 
   // Workspace
   const [activeJob, setActiveJob] = useState<any>(null);
+  const [tab, setTab] = useState("browse");
+  const withdraw = async (job: any) => {
+    try {
+      await apiClient.patch(`/advisor/jobs/${job.id}/status?new_status=cancelled`, {});
+      toast({ title: "Request withdrawn", description: "Nothing was charged." });
+    } catch (err: any) {
+      toast({ title: "Couldn't withdraw it", description: err.detail || err.message, variant: "destructive" });
+    }
+    refetchJobs();
+  };
 
   // ── Queries ────────────────────────────────────────────────────────────────
   const { data: rawData, isLoading, isError: directoryFailed, refetch: refetchDirectory } = useQuery({
@@ -675,24 +687,24 @@ export default function AdvisorsPage() {
     queryFn: () => apiClient.get<any[]>("/advisor/jobs"),
     staleTime: 30_000,
     retry: 1,
-    // Poll every 10s while any job is awaiting advisor action (review_pending / review_accepted)
+    // Poll every 30s while a request waits for the advisor or for payment
     refetchInterval: (query) => {
       const jobs = query.state.data as any[] | undefined;
-      const hasPending = jobs?.some((j: any) => ["review_pending", "review_accepted"].includes(j.status));
-      return hasPending ? 10_000 : false;
+      const hasPending = jobs?.some((j: any) => isWaiting(j) || needsPayment(j));
+      return hasPending ? 30_000 : false;
     },
   });
 
-  // Notify founder when advisor accepts (review_pending → review_accepted)
+  // Tell the founder when the advisor accepts
   const prevJobStatuses = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!jobsData) return;
     (jobsData as any[]).forEach((job: any) => {
       const prev = prevJobStatuses.current[job.id];
-      if (prev === "review_pending" && job.status === "review_accepted") {
+      if (["pending", "review_pending"].includes(prev) && ["accepted", "review_accepted"].includes(job.status)) {
         toast({
-          title: "Advisor Accepted Your Request!",
-          description: `${job.service_type || "Your request"} has been approved. Pay to activate your workspace.`,
+          title: "Your advisor accepted",
+          description: needsPayment(job) ? `Pay for "${job.service_type || "your request"}" and they'll start.` : `They'll start on "${job.service_type || "your request"}".`,
         });
       }
       prevJobStatuses.current[job.id] = job.status;
@@ -770,7 +782,7 @@ export default function AdvisorsPage() {
     try {
       const finalDescription = `**Hardest Objection:** ${hardestObjection || "None provided"}\n**Target Slide/Focus:** ${targetSlide || "General"}\n**Main Concern:** ${description}${deckLink ? `\n\n**Deck Link:** ${deckLink}` : ""}`;
       const finalServiceType = selectedPackage ? selectedPackage.name : serviceType;
-      const base = selectedPackage ? selectedPackage.price_usd : (requestModal.review_price_usd || requestModal.pricing?.standard_usd || 0);
+      const base = selectedPackage ? selectedPackage.price_usd : (requestModal.pricing?.standard_usd || 0);
       const finalPrice = Math.round(base * (tier === "express" ? 2.5 : tier === "fast" ? 1.5 : 1));
 
       const newJob = await apiClient.post<any>(
@@ -792,13 +804,9 @@ export default function AdvisorsPage() {
       setDocSource("none");
       setTier("standard");
 
-      // If there is a price, prompt for payment before entering workspace
-      if ((newJob.price_usd || 0) > 0) {
-        setPaymentJob(newJob);
-      } else {
-        toast({ title: "Request submitted", description: "Your workspace has been created." });
-        setActiveJob(newJob);
-      }
+      // Nothing is charged until the advisor accepts (the payments function refuses it too).
+      toast({ title: "Request sent", description: `You pay only if ${requestModal.full_name} accepts. You can withdraw it until then.` });
+      setTab("requests");
       refetchJobs();
     } catch (err: any) {
       toast({ title: "Error", description: err.detail || err.message, variant: "destructive" });
@@ -820,7 +828,7 @@ export default function AdvisorsPage() {
   };
 
   // Compute price preview
-  const basePrice = selectedPackage ? selectedPackage.price_usd : (requestModal?.review_price_usd || requestModal?.pricing?.standard_usd || 0);
+  const basePrice = selectedPackage ? selectedPackage.price_usd : (requestModal?.pricing?.standard_usd || 0);
   const tierMultiplier = tier === "express" ? 2.5 : tier === "fast" ? 1.5 : 1.0;
   const estimatedPrice = Math.round(basePrice * tierMultiplier);
 
@@ -848,14 +856,11 @@ export default function AdvisorsPage() {
             </div>
             <h1 className="font-sans text-3xl font-bold">Expert Advisors</h1>
           </div>
-          <p className="text-muted-foreground">Human experts who review your work, challenge your thinking, and open doors.</p>
+          <p className="text-muted-foreground">Someone experienced reads your work and tells you what to fix. You see the fee first and pay only after they accept.</p>
         </div>
-        <Button variant="outline" onClick={() => navigate("/advisor/apply")} className="shrink-0 gap-2">
-          Become an Advisor <ArrowRight className="h-4 w-4" />
-        </Button>
       </div>
 
-      <Tabs defaultValue="browse">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="h-11">
           <TabsTrigger value="browse" className="gap-2 px-5">Browse Experts</TabsTrigger>
           <TabsTrigger value="requests" className="gap-2 px-5">
@@ -915,7 +920,8 @@ export default function AdvisorsPage() {
           ) : filtered.length === 0 ? (
             <Card className="p-10 text-center">
               <UserCheck className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-40" />
-              <p className="text-muted-foreground">{search ? "No advisors match your search." : "The advisor marketplace is opening soon. Experienced operators and investors can apply to advise below."}</p>
+              <p className="text-muted-foreground">{search ? "No advisors match your search." : "No advisors are taking requests right now. I can read your deck with you today."}</p>
+              {!search && <Button className="mt-4 min-h-11" onClick={() => navigate("/deck/review")}>Go through my deck</Button>}
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1017,7 +1023,7 @@ export default function AdvisorsPage() {
                     )}
 
                     <p className="text-xs text-muted-foreground flex-1 leading-relaxed line-clamp-3 mb-3 bg-muted/30 p-3 rounded-lg border italic">
-                      "{adv.bio || "Experienced advisor helping founders grow."}"
+                      "{adv.bio || "No introduction yet."}"
                     </p>
 
                     {adv.notable_alumni?.length > 0 && (
@@ -1030,11 +1036,11 @@ export default function AdvisorsPage() {
                     )}
 
                     {(() => {
-                      const from = adv.review_price_usd || adv.pricing?.standard_usd;
+                      const from = fromPriceUsd(adv);
                       return (
                         <div className="mb-3 rounded-lg border border-border px-3 py-2 text-xs" data-testid="advisor-price">
-                          <p className="font-bold">{from ? <>From {kes(from)}</> : "Price on request"} <span className="font-normal text-muted-foreground">· standard delivery in 7 days</span></p>
-                          <p className="text-muted-foreground mt-0.5">You pay by M-Pesa or card. We hold the money until you accept the work.</p>
+                          <p className="font-bold">{from ? <>From {kes(from)}</> : "Hasn't set a fee yet"}{from && <span className="font-normal text-muted-foreground"> · standard delivery in 7 days</span>}</p>
+                          <p className="text-muted-foreground mt-0.5">{from ? "You pay only after they accept. If they don't reply, nothing is charged and you can withdraw. We hold the money until you accept the work." : "You can ask for a review once they do."}</p>
                         </div>
                       );
                     })()}
@@ -1045,12 +1051,7 @@ export default function AdvisorsPage() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between pt-3 border-t mt-auto" onClick={e => e.stopPropagation()}>
-                      <div>
-                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Average Price</p>
-                        <p className="font-bold text-base">{kes(adv.review_price_usd || 150)}</p>
-                      </div>
-                      
+                    <div className="flex items-center justify-end pt-3 border-t mt-auto" onClick={e => e.stopPropagation()}>
                       {isLocked ? (
                         <Button 
                           variant="outline" 
@@ -1060,7 +1061,7 @@ export default function AdvisorsPage() {
                             setLockedAdvisor(adv);
                           }}
                         >
-                          <AlertCircle className="h-3.5 w-3.5 animate-pulse" /> Unlock with Score ({minScore}+)
+                          <Lock className="h-3.5 w-3.5" /> Needs a readiness score of {minScore}
                         </Button>
                       ) : (
                         <Button
@@ -1070,7 +1071,7 @@ export default function AdvisorsPage() {
                             }
                           }}
                           className="gap-2 shadow-sm font-bold"
-                          disabled={adv.availability_status === "on_leave"}
+                          disabled={adv.availability_status === "on_leave" || !fromPriceUsd(adv)}
                         >
                           Request Review
                         </Button>
@@ -1101,10 +1102,8 @@ export default function AdvisorsPage() {
                   <Card
                     key={job.id}
                     onClick={() => {
-                      if (job.status === "review_accepted") {
+                      if (needsPayment(job)) {
                         setPaymentJob(job);
-                      } else if (job.status === "review_pending") {
-                        toast({ title: "Review Pending", description: "Waiting for the advisor to accept your request." });
                       } else {
                         setActiveJob(job);
                       }
@@ -1140,6 +1139,7 @@ export default function AdvisorsPage() {
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground line-clamp-1">{job.description}</p>
+                          {isWaiting(job) && <p className="text-xs text-muted-foreground mt-1">Waiting for {advisorName} to answer. Nothing has been charged.</p>}
                           <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1.5">
                             <UserCheck className="h-3 w-3" /> {advisorName}
                             {lastMsg && <><span>·</span><Clock className="h-3 w-3" /><span>{lastMsg.timestamp || "Recently"}</span></>}
@@ -1147,17 +1147,17 @@ export default function AdvisorsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0" onClick={e => e.stopPropagation()}>
-                        <p className="font-bold text-primary">{kes(job.price_usd)}</p>
-                        {job.status === "review_accepted" ? (
+                        {Number(job.price_usd) > 0 && <p className="font-bold text-primary">{kes(job.price_usd)}</p>}
+                        {needsPayment(job) ? (
                           <Button 
-                            className="bg-brand-500 hover:bg-brand-600 text-white font-bold animate-pulse" 
+                            className="font-bold min-h-10"
                             size="sm"
                             onClick={() => setPaymentJob(job)}
                           >
-                            Pay & Activate →
+                            Pay to start
                           </Button>
-                        ) : job.status === "review_pending" ? (
-                          <Button variant="outline" size="sm" disabled>Awaiting Approval</Button>
+                        ) : isWaiting(job) ? (
+                          <Button variant="outline" size="sm" className="min-h-10" onClick={() => void withdraw(job)} data-testid="advisor-withdraw">Withdraw</Button>
                         ) : (
                           <Button variant="secondary" size="sm" onClick={() => setActiveJob(job)}>Open Workspace →</Button>
                         )}
@@ -1170,6 +1170,10 @@ export default function AdvisorsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <p className="text-sm text-muted-foreground text-center">
+        Want to advise founders? <button type="button" onClick={() => navigate("/advisor/apply")} className="min-h-10 font-semibold text-primary underline">Apply to be an advisor</button>
+      </p>
 
       {/* ── Request modal ── */}
       {/* ── Payment modal ── */}
@@ -1241,13 +1245,13 @@ export default function AdvisorsPage() {
           <Card className="max-w-lg w-full p-6 shadow-none space-y-5 max-h-[90vh] overflow-y-auto">
             <div>
               <h2 className="font-sans font-bold text-xl">Request {requestModal.full_name}</h2>
-              <p className="text-muted-foreground text-sm mt-1">Choose your turnaround speed and describe your need clearly.</p>
+              <p className="text-muted-foreground text-sm mt-1">Say what you need. You pay only after they accept, and you can withdraw until then.</p>
             </div>
 
             {/* Productized Packages or Turnaround/Service */}
             {requestModal.packages?.length > 0 ? (
-              <div role="group" aria-label="Select a Productized Package" className="space-y-2">
-                <p className="text-sm font-semibold">Select a Productized Package</p>
+              <div role="group" aria-label="Choose what you need" className="space-y-2">
+                <p className="text-sm font-semibold">Choose what you need</p>
                 <div className="space-y-2">
                   {requestModal.packages.map((pkg: any) => (
                     <button aria-pressed={selectedPackage?.name === pkg.name}
@@ -1412,9 +1416,9 @@ export default function AdvisorsPage() {
               <Button variant="outline" onClick={() => { setRequestModal(null); setSelectedVaultIds([]); setDocSource("none"); setTier("standard"); }} disabled={isSubmitting}>
                 Cancel
               </Button>
-              <Button onClick={handleRequest} disabled={isSubmitting || !description.trim()} className="gap-2">
+              <Button onClick={handleRequest} disabled={isSubmitting || !description.trim() || !(estimatedPrice > 0)} className="gap-2">
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {estimatedPrice > 0 ? `Submit Request · Continue to Payment` : "Submit Review Request · FREE"}
+                {estimatedPrice > 0 ? `Send request (${kes(estimatedPrice)})` : "No fee set yet"}
               </Button>
             </div>
           </Card>
@@ -1613,12 +1617,12 @@ export default function AdvisorsPage() {
 
             <div className="text-center space-y-4 relative">
               <div className="mx-auto h-16 w-16 rounded-full bg-rose-500/10 flex items-center justify-center border border-rose-500/20 text-rose-500">
-                <Lock className="h-8 w-8 animate-pulse" />
+                <Lock className="h-8 w-8" />
               </div>
 
               <div className="space-y-1">
-                <h3 className="font-sans font-black text-xl text-foreground tracking-tight">Velvet-Rope Access Protocol</h3>
-                <p className="text-xs text-muted-foreground">Premium Investor Advisory Office Hours</p>
+                <h3 className="font-sans font-black text-xl text-foreground tracking-tight">This advisor asks for a higher score</h3>
+                <p className="text-xs text-muted-foreground">They work with founders who have done some preparation first.</p>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/40 border border-border/60 space-y-3">
@@ -1633,15 +1637,15 @@ export default function AdvisorsPage() {
                     )}
                     <span className="text-xs font-bold">{lockedAdvisor.full_name}</span>
                   </div>
-                  <span className="text-xs font-bold px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-full">Elite Advisor</span>
+                  <span className="text-xs font-bold px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-full">Score needed</span>
                 </div>
 
                 <div className="border-t pt-2.5 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Required Pitch Score:</span>
+                  <span className="text-muted-foreground">Readiness score they ask for:</span>
                   <span className="font-black text-rose-500">{lockedAdvisor.min_founder_score}+</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Your Current Score:</span>
+                  <span className="text-muted-foreground">Your readiness score:</span>
                   <span className="font-black text-foreground">{Math.round(founderScore)} / 100</span>
                 </div>
 
@@ -1654,26 +1658,7 @@ export default function AdvisorsPage() {
                 </div>
               </div>
 
-              <div className="space-y-2 text-left bg-primary/5 p-4 rounded-xl border border-primary/10">
-                <h4 className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5" /> What Unlocks at {lockedAdvisor.min_founder_score}+ Score?
-                </h4>
-                <ul className="text-xs text-muted-foreground space-y-1.5 pl-1">
-                  <li className="flex items-start gap-1.5">
-                    <span className="text-emerald-500">✓</span> 1:1 Live Office Hours Booking
-                  </li>
-                  <li className="flex items-start gap-1.5">
-                    <span className="text-emerald-500">✓</span> Direct Pitch Slide Vetting & Audit
-                  </li>
-                  <li className="flex items-start gap-1.5">
-                    <span className="text-emerald-500">✓</span> Verified VenturePrep Dossier Endorsement
-                  </li>
-                </ul>
-              </div>
-
-              <p className="text-xs text-muted-foreground leading-normal">
-                "Our top advisors reserve their time for founders who have verified their core numbers in the Pitch Simulator. Let's get your readiness score up!"
-              </p>
+              <p className="text-sm text-muted-foreground">Your score comes from your Founder DNA, deck review and pitch practice. Doing any of them moves it.</p>
 
               <div className="flex gap-2.5 pt-2">
                 <Button variant="outline" className="flex-1 font-bold text-xs" onClick={() => setLockedAdvisor(null)}>
@@ -1681,7 +1666,7 @@ export default function AdvisorsPage() {
                 </Button>
                 <a href="/simulation" className="flex-1">
                   <Button className="w-full font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-md">
-                    <Play className="h-3.5 w-3.5" /> Enter Simulator
+                    <Play className="h-3.5 w-3.5" /> Practise my pitch
                   </Button>
                 </a>
               </div>

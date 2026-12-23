@@ -133,7 +133,7 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
     label = prod.name;
   } else if (typeof b.job_id === "string") {
     const { data: job } = await admin.from("advisor_requests")
-      .select("id, founder_id, user_id, advisor_id, service_type, turnaround_tier, payment_status").eq("id", b.job_id).maybeSingle();
+      .select("id, founder_id, user_id, advisor_id, service_type, turnaround_tier, payment_status, status").eq("id", b.job_id).maybeSingle();
     let mine = !!job && job.user_id === user.id;
     if (job && !mine && job.founder_id) {
       const { data: fp } = await admin.from("founder_profiles").select("id").eq("id", job.founder_id).eq("user_id", user.id).maybeSingle();
@@ -141,10 +141,15 @@ async function checkout(admin: SupabaseClient, secret: string, user: { id: strin
     }
     if (!job || !mine) throw new HttpError(404, "We couldn't find that request.");
     if (["held", "released", "transferred"].includes(job.payment_status ?? "")) throw new HttpError(409, "This request is already paid.", "already_paid");
+    // Founders pay once the advisor has said yes, so a request nobody answers never holds their money.
+    if (!["accepted", "review_accepted", "in_progress", "revision_requested", "delivered"].includes(job.status ?? "")) {
+      throw new HttpError(409, "Your advisor hasn't accepted this request, so there's nothing to pay yet.", "not_accepted");
+    }
     const { data: profile } = await admin.from("advisor_profiles").select("id, pricing, packages").eq("id", job.advisor_id).maybeSingle();
     if (!profile) throw new HttpError(404, "That advisor is no longer taking requests.");
     const tier = TIER[job.turnaround_tier] ? job.turnaround_tier : "standard";
     const usd = advisorPriceUsd(profile, job.service_type ?? "", tier);
+    if (!(usd > 0)) throw new HttpError(409, "This advisor hasn't set a fee yet. You haven't been charged.", "no_price");
     await admin.from("advisor_requests").update({ price_usd: usd, tier_multiplier: TIER[tier] }).eq("id", job.id);
     row = { kind: "advisor", advisor_job_id: job.id, advisor_id: String(job.advisor_id), amount_kes: Math.round(usd * (await kesPerUsd(admin))) };
     label = `Advisor: ${job.service_type ?? "review"}`;
