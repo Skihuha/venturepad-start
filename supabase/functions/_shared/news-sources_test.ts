@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { domainOf, feedCandidates, feedCheckDue, isFeed, shouldActivate, smeDate, smeNews, smeSummary } from "./news-sources.ts";
+import { domainOf, feedCandidates, feedCheckDue, isFeed, shouldActivate, smeNews, smeSummary } from "./news-sources.ts";
 
 const row = (value: Record<string, string>, id = 7) => ({ id, value });
 
@@ -34,8 +34,6 @@ Deno.test("summary says only what the entry says", () => {
   assert(smeSummary({ sme_id: 1, year: null, funder: null, company: "X", stage: null, amount: "Undisclosed amount of funding", url: "u", domain: "d.com" }).startsWith("X raised an undisclosed amount."));
   assert(smeSummary({ sme_id: 2, year: 2026, funder: "Co-led by Novastar Ventures and Norrsken22", company: "Chowdeck", stage: null, amount: "US$21 million", url: "u", domain: "d.com" })
     .startsWith("Chowdeck raised US$21 million in a round co-led by Novastar Ventures and Norrsken22 in 2026."));
-  assertEquals(smeDate(2022), "2022-01-01");
-  assertEquals(smeDate(null), null);
 });
 
 Deno.test("feeds: WordPress path first; RSS with items only", () => {
