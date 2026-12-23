@@ -22,7 +22,7 @@ describe("MyGee persona and copy", () => {
     for (const bad of ["guarantee you", "will get funded", "guaranteed", "100%", "secure funding"]) expect(all).not.toContain(bad);
   });
   it("says what founders get in the headline, and has the Meet MyGee lines", () => {
-    expect(G_LANDING.hero.headline).toBe("Get ready to raise money and");
+    expect(G_LANDING.hero.headline).toBe("Close your funding round faster");
     expect(G_LANDING.meetG.heading).toBe("Meet MyGee. Your co-founder.");
     expect(G_TOOL_INTRO["deck-doctor"]).toMatch(/the way an investor would/);
   });
