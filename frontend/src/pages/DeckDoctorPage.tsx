@@ -3,6 +3,7 @@
 // "replace this → with this" → the structure map → the 5 changes that matter most.
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { ShareWithAdvisor } from "@/components/advisor/ShareWithAdvisor";
+import { ShareWithProgramme } from "@/components/cohort/ShareWithProgramme";
 import { ShareReviewLink } from "@/components/deck/ShareReviewLink";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
@@ -246,6 +247,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
       {r.id && <RewriteOffer reviewId={r.id} source={source} hasBlocks={slides.some((s) => (s.blocks?.length ?? 0) > 0)} />}
 
       {r.id && <ShareReviewLink reviewId={r.id} title={title} />}
+      {r.id && <ShareWithProgramme kind="deck" reportId={r.id} />}
       {r.id && <EmailReportButton kind="deck" id={r.id} shareLabel="Email it to someone" shareNote="They get a short summary with your name on it, and a link to download the full review as a PDF after signing up to VenturePrep (free)." />}
       {r.id && <ShareWithAdvisor kind="deck" reportId={r.id} />}
       <InvestorOptIn context="deck" />

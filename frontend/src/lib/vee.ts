@@ -4,6 +4,7 @@
 // Members: the `vee-chat` Edge Function (JWT required, rate-limited, history
 //          stored per account in vee_conversations / vee_messages).
 import { supabase } from "@/lib/supabase";
+import type { GeeTask } from "@/lib/gee-tasks";
 import { functionRegionHeaders } from "@/lib/backend-config";
 
 export interface VeeReply {
@@ -14,6 +15,8 @@ export interface VeeReply {
   guest?: boolean;
   /** true when the guest should be nudged to sign in */
   suggest_sign_in?: boolean;
+  /** Something MyGee prepared from this message; it waits for a yes in the chat. */
+  task?: GeeTask | null;
 }
 
 export class VeeError extends Error {

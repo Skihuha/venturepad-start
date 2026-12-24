@@ -34,6 +34,9 @@ People at funds (`investor_team`, `investor_contacts`, `founders`) are personal 
 | Error logs | 90 days after they are resolved, 12 months at most | same |
 | Data-quality results | 180 days | `run_data_quality` |
 | Job-run history | 14 days | `job-history-prune` |
+| Programme records (`cohort_*`) | The programme's team can read them until `access_days` (90) after the end; then nobody but VenturePrep, until VenturePrep deletes the cohort | `cohort_nightly`, Admin › Programmes |
+| Programme invites nobody accepted | 30 days after they expire | `cohort_nightly` |
+| Work MyGee prepared (`gee_tasks`) | 12 months | nightly |
 | Backups | 30 days | GitHub artifact expiry |
 | Payments and invoices | Kept after the account goes, without the link to the person | Accounting records |
 | Everything else a person made | Until they delete it or their account | `account-delete` |
@@ -46,6 +49,7 @@ After an account is deleted its data can stay in backups for up to 30 days. Say 
 - **Correct it:** the profile and Vault are editable. For market data, "Report an error" on any round or profile; fixed reports are listed on the profile (`data_corrections`).
 - **Delete it:** Settings → Account → Delete account. Removes files, rows and the sign-in. Foreign keys to the sign-in now remove anything the function misses.
 - **Consent:** email choices are in `email_prefs`; being visible to investors is off until the founder turns it on (`founder_profiles.visible_to_investors`).
+- **Programmes:** a founder in a cohort chooses three switches (`cohort_sharing`), all off at first; the server checks them on every read, so switching one off takes effect at once. Full reports are shared one at a time (`cohort_report_shares`). Opens are logged and shown to the founder (`cohort_access_log`). VenturePrep's admins see set-up, people and usage, not decks, pitches or trackers. Joint figures need five startups.
 - **To decide:** the date and version of the terms and privacy policy a person accepted at sign-up isn't stored. Add `terms_version` and `accepted_at` when the policy next changes.
 
 ## Trail

@@ -1,6 +1,8 @@
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { AdminProgrammes } from "@/components/admin/AdminProgrammes";
 import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings, Hourglass } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -677,6 +679,9 @@ function DataroomFunnelCard() {
 }
 
 export default function AdminDashboardPage() {
+  // The open tab is in the address (?tab=programmes), so a link or a reload lands on it.
+  const [query, setQuery] = useSearchParams();
+  const tab = query.get("tab") ?? "engines";
   const { toast } = useToast();
 
   const [invModal, setInvModal] = useState<any>(null); // null = closed, {} = new, {...} = edit
@@ -979,7 +984,7 @@ export default function AdminDashboardPage() {
       <DataroomFunnelCard />
 
       {/* Tabs */}
-      <Tabs defaultValue="engines">
+      <Tabs value={tab} onValueChange={(t) => setQuery(t === "engines" ? {} : { tab: t }, { replace: true })}>
         <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
         <TabsList className="h-11 w-max">
           <TabsTrigger value="engines" id="engines-tab" className="gap-2 relative">
@@ -1028,6 +1033,7 @@ export default function AdminDashboardPage() {
             )}
           </TabsTrigger>
           <TabsTrigger value="users">All Users</TabsTrigger>
+          <TabsTrigger value="programmes">Programmes</TabsTrigger>
           <TabsTrigger value="login-history" className="gap-2">
             <Clock className="h-4 w-4" /> Login history
           </TabsTrigger>
@@ -1717,6 +1723,10 @@ export default function AdminDashboardPage() {
             <AdminErrorReports />
             <AdminFundSubmissions />
           </div>
+        </TabsContent>
+
+        <TabsContent value="programmes" className="mt-6">
+          <AdminProgrammes />
         </TabsContent>
 
         <TabsContent value="price-list" className="mt-6">

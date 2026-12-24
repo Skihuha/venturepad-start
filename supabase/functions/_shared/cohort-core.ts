@@ -175,7 +175,7 @@ export function staffTasks(o: { uid: string; me: string | null; overview: Row; t
       : subject ? { what: String(subject.subject), n: subject.n, of: v.group.pitch_n, line: "scored low on it in the programme pitch" } : null;
     if (best && best.n >= 3) {
       const local = nextWeekday(o.today, 3, "10:00");
-      if (local.slice(0, 10) <= c.end_date) out.push({ ...base, kind: "session", title: `Run a session on ${best.what.toLowerCase()}`, reason: `${best.n} of the ${best.of} startups that share their progress ${best.line}.`,
+      if (local.slice(0, 10) <= c.end_date) out.push({ ...base, kind: "session", title: `Run a session on ${best.what.toLowerCase()}`, reason: `${best.n === best.of ? `All ${best.of}` : `${best.n} of the ${best.of}`} startups that share their progress ${best.line}.`,
         draft: `We'll work on ${best.what.toLowerCase()} together. Bring your current version and one question.`, yes_label: "Add this session", action: { type: "session", title: `Workshop: ${best.what.toLowerCase()}`, local }, dedupe_key: `session:${c.id}:${best.what.toLowerCase()}` });
     }
   }

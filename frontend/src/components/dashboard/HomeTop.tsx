@@ -26,6 +26,8 @@ import { InstallPrompt } from "@/components/layout/InstallPrompt";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
 import { AskGButton } from "@/components/g/GGuidePanel";
 import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
+import { GeeTasks } from "@/components/g/GeeTasks";
+import { ProgrammeCard } from "@/components/cohort/ProgrammeCard";
 import { GeeChecks } from "./GeeChecks";
 import { GoalCard } from "./GoalCard";
 
@@ -84,6 +86,9 @@ export function HomeTop({ readiness }: { readiness: any }) {
         {greeting.open && <GSpeechBubble message={G_DASHBOARD.firstGreeting} dismissible onDismiss={greeting.close} className="flex-1" testId="g-greeting" />}
         <AskGButton guide={G_GUIDE.home} className="self-start sm:ml-auto sm:mt-1" />
       </div>
+      {/* 0a ── Their programme, and what MyGee prepared for them */}
+      <ProgrammeCard />
+      <GeeTasks />
       {/* 0 ── Your goal (from MyGee's first-sign-in interview) */}
       <GoalCard />
       {/* 1 ── Your next step */}

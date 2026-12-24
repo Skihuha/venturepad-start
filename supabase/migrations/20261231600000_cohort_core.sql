@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS public.crm_stage_events (
 CREATE INDEX IF NOT EXISTS crm_stage_events_user_idx ON public.crm_stage_events (user_id, created_at);
 CREATE INDEX IF NOT EXISTS crm_stage_events_entry_idx ON public.crm_stage_events (entry_id, created_at);
 ALTER TABLE public.crm_stage_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Own tracker moves" ON public.crm_stage_events;
 CREATE POLICY "Own tracker moves" ON public.crm_stage_events FOR SELECT TO authenticated USING (user_id = auth.uid());
 REVOKE ALL ON public.crm_stage_events FROM anon, authenticated;
 GRANT SELECT ON public.crm_stage_events TO authenticated;
@@ -171,6 +172,7 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 GRANT SELECT ON public.cohort_sharing TO authenticated;   -- own choices (also reaches "download my data")
+DROP POLICY IF EXISTS "Own sharing choices" ON public.cohort_sharing;
 CREATE POLICY "Own sharing choices" ON public.cohort_sharing FOR SELECT TO authenticated USING (user_id = auth.uid());
 
 -- ── 2. The one access rule ───────────────────────────────────────────────────

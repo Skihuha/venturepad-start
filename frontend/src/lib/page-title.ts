@@ -12,7 +12,7 @@ const TITLES: Record<string, string> = {
   "/project": "Founder Vault", "/opportunities": "Funding calls", "/advisors": "Advisors", "/advisor/apply": "Become an advisor",
   "/market-intelligence": "Market", "/market-intelligence/graph": "Investor graph", "/market-intelligence/investor": "Investor profile",
   "/market-intelligence/company": "Company profile", "/africa-funding": "African startup funding", "/methodology": "How we count",
-  "/this-week": "This week", "/events": "Events", "/sessions": "Events", "/insights": "Articles", "/portal": "Accelerator portal",
+  "/this-week": "This week", "/events": "Events", "/sessions": "Events", "/insights": "Articles", "/portal": "Your programmes", "/programme": "My programme", "/join": "Join a programme",
   "/tools": "Tools", "/gee": "MyGee for Chrome", "/gee/try": "Try MyGee", "/gee/uninstalled": "MyGee was removed", "/gee/helper": "Your MyGee team seat",
   "/login": "Log in", "/auth": "Log in", "/auth/callback": "Signing you in", "/reset-password": "Choose a new password", "/welcome": "Meet MyGee",
   "/complete-profile": "Complete your profile", "/complete-advisor-application": "Advisor application", "/complete-investor-application": "Investor application",
@@ -23,7 +23,7 @@ const TITLES: Record<string, string> = {
 };
 const PREFIXES: [string, string][] = [
   ["/market-intelligence/investor/", "Investor profile"], ["/market-intelligence/company/", "Company profile"],
-  ["/solutions/", "Solutions"], ["/tools/", "Tools"], ["/r/", "Shared deck review"], ["/dataroom/", "Data room"],
+  ["/solutions/", "Solutions"], ["/tools/", "Tools"], ["/r/", "Shared deck review"], ["/dataroom/", "Data room"], ["/portal/", "Programme"],
 ];
 const MARKET_TABS: Record<string, string> = { deals: "Deals", pulse: "Funding trends", leads: "Lead investors", coinvestors: "Co-investors", patterns: "Market reports" };
 

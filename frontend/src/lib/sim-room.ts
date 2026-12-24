@@ -105,6 +105,8 @@ async function call<T>(body: Record<string, unknown> | FormData): Promise<T> {
 export const simRoom = {
   start: (a: { persona_id: string; panel_persona_id?: string; stage: SimStage; difficulty: SimDifficulty; mode: SimMode; brief_mode: "read" | "cold" }) =>
     call<SimStartResult>({ action: "start", ...a }),
+  /** A programme's pitch: the server picks the investor, stage and difficulty, so scores compare. */
+  startCheckpoint: (checkpoint_id: string) => call<SimStartResult>({ action: "start", checkpoint_id }),
   turn: (session_id: string, content: string, timed_out = false) =>
     call<SimTurnResult>({ action: "turn", session_id, content, timed_out }),
   end: (session_id: string) => call<SimReport>({ action: "end", session_id }),

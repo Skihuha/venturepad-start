@@ -200,7 +200,7 @@ serveWithCors(async (req) => {
   if (!clean) return json({ error: "MyGee returned an empty answer — please try again." }, 502);
 
   const { error: insErr } = await admin.from("vee_messages").insert([
-    { conversation_id: conversationId, user_id: user.id, role: "user", content: message, page },
+    { conversation_id: conversationId, user_id: user.id, role: "user", content: message, page, escalate: false },
     { conversation_id: conversationId, user_id: user.id, role: "assistant", content: clean, page, escalate },
   ]);
   if (insErr) console.error("Could not save MyGee messages", insErr.message);

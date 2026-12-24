@@ -131,6 +131,7 @@ Deno.test({ name: "MyGee: offers, waits for the yes, does it once, and only for 
 Deno.test({ name: "chat: a request becomes a card, a made-up investor doesn't", ...T, fn: async () => {
   const d = day(9);
   const r = await fn("vee-chat", ada, { message: `Please follow up with Kofi Boateng on ${d}` });
+  assertEquals((await sql`select count(*)::int as n from public.vee_messages where user_id = ${ada.id}`)[0].n, 2, "the question and the answer are both kept");
   assertEquals(r.status, 200, JSON.stringify(r.body));
   assert(!r.body.reply.includes("ACTION"), r.body.reply);
   assertEquals(r.body.task.status, "open");

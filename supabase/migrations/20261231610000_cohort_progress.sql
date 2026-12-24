@@ -108,7 +108,9 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 GRANT SELECT ON public.cohort_snapshots, public.cohort_report_shares TO authenticated;
+DROP POLICY IF EXISTS "Own snapshots" ON public.cohort_snapshots;
 CREATE POLICY "Own snapshots" ON public.cohort_snapshots FOR SELECT TO authenticated USING (user_id = auth.uid());
+DROP POLICY IF EXISTS "Own shared reports" ON public.cohort_report_shares;
 CREATE POLICY "Own shared reports" ON public.cohort_report_shares FOR SELECT TO authenticated USING (user_id = auth.uid());
 
 ALTER TABLE public.simulation_sessions ADD COLUMN IF NOT EXISTS cohort_checkpoint_id uuid REFERENCES public.cohort_checkpoints(id) ON DELETE SET NULL;
@@ -140,7 +142,7 @@ BEGIN
     (_cohort, 'First deck review', 'Your deck as it is today. Don''t polish it first: this is your starting line.', 'deck', 1, NULL, least(c.start_date + 7, c.end_date), 2),
     (_cohort, 'Starting pitch', 'Everyone pitches the same investor, with the same questions asked of each subject.', 'checkpoint', 1, 'baseline', least(c.start_date + 10, c.end_date), 3),
     (_cohort, 'Where the business is today', 'Revenue, customers and jobs, in two minutes.', 'numbers', 1, 'baseline', least(c.start_date + 10, c.end_date), 4),
-    (_cohort, '10 investors in your tracker', 'Investors who back companies like yours.', 'tracker_listed', 10, NULL, c.start_date + days * 3 / 10, 5),
+    (_cohort, '10 investors in the tracker', 'Investors who back companies like yours.', 'tracker_listed', 10, NULL, c.start_date + days * 3 / 10, 5),
     (_cohort, 'Second deck version reviewed', NULL, 'deck', 2, NULL, c.start_date + days * 4 / 10, 6),
     (_cohort, 'Halfway pitch', 'The same investor again. See what moved.', 'checkpoint', 1, 'midpoint', least(mid + 5, c.end_date), 7),
     (_cohort, '5 investors contacted', NULL, 'tracker_contacted', 5, NULL, c.start_date + days * 6 / 10, 8),
@@ -238,7 +240,7 @@ RETURNS TABLE (startup_id uuid, startup text, rule text, reason text, since date
     SELECT s.id, s.name, 'help' AS rule, 'Asked for help: "' || left(n.body, 160) || CASE WHEN length(n.body) > 160 THEN '…"' ELSE '"' END AS reason, n.created_at::date AS since, 0 AS o
       FROM s JOIN LATERAL (SELECT * FROM public.cohort_notes n WHERE n.startup_id = s.id AND n.kind = 'help' AND n.done_at IS NULL ORDER BY n.created_at DESC LIMIT 1) n ON true
     UNION ALL
-    SELECT s.id, s.name, 'baseline', 'Starting line not finished: ' || string_agg(lower(m.title), ', ' ORDER BY m.sort), min(m.due_on), 1
+    SELECT s.id, s.name, 'baseline', 'Starting line not finished: ' || string_agg(m.title, ', ' ORDER BY m.sort), min(m.due_on), 1
       FROM c, s JOIN public.cohort_milestones m ON m.cohort_id = _cohort AND (m.point = 'baseline' OR m.kind = 'dna' OR (m.kind = 'deck' AND m.target = 1))
      WHERE s.joined IS NOT NULL AND c.today >= c.start_date + 10 AND s.joined < now() - interval '5 days'
        AND NOT EXISTS (SELECT 1 FROM public.cohort_milestone_results x WHERE x.milestone_id = m.id AND x.startup_id = s.id)
@@ -421,8 +423,8 @@ BEGIN
     INTO g FROM jsonb_array_elements(cards) x;
   RETURN jsonb_build_object('cohort', public.cohort_head(_cohort), 'role', CASE WHEN mgr THEN 'admin' ELSE 'mentor' END, 'startups', cards, 'group', g,
     -- what most startups share as a weak spot: only from 5 or more who share progress
-    'teach', CASE WHEN (g->>'deck_n')::int >= 5 THEN (SELECT jsonb_agg(z) FROM (SELECT v AS slide, count(*) AS n FROM jsonb_array_elements(cards) x, jsonb_array_elements_text(coalesce(nullif(x->'missing', 'null'), '[]')) v GROUP BY v HAVING count(*) >= 2 ORDER BY 2 DESC, 1 LIMIT 3) z) END,
-    'teach_pitch', CASE WHEN (g->>'pitch_n')::int >= 5 THEN (SELECT jsonb_agg(z) FROM (SELECT v AS subject, count(*) AS n FROM jsonb_array_elements(cards) x, jsonb_array_elements_text(coalesce(nullif(x->'weak', 'null'), '[]')) v GROUP BY v HAVING count(*) >= 2 ORDER BY 2 DESC, 1 LIMIT 3) z) END,
+    'teach', coalesce(CASE WHEN (g->>'deck_n')::int >= 5 THEN (SELECT jsonb_agg(z) FROM (SELECT v AS slide, count(*) AS n FROM jsonb_array_elements(cards) x, jsonb_array_elements_text(coalesce(nullif(x->'missing', 'null'), '[]')) v GROUP BY v HAVING count(*) >= 2 ORDER BY 2 DESC, 1 LIMIT 3) z) END, '[]'),
+    'teach_pitch', coalesce(CASE WHEN (g->>'pitch_n')::int >= 5 THEN (SELECT jsonb_agg(z) FROM (SELECT v AS subject, count(*) AS n FROM jsonb_array_elements(cards) x, jsonb_array_elements_text(coalesce(nullif(x->'weak', 'null'), '[]')) v GROUP BY v HAVING count(*) >= 2 ORDER BY 2 DESC, 1 LIMIT 3) z) END, '[]'),
     'attention', coalesce((SELECT jsonb_agg(to_jsonb(a)) FROM public.cohort_attention(_cohort) a WHERE mgr OR public.cohort_can(_actor, _cohort, a.startup_id, 'coach')), '[]'),
     'milestones', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'title', m.title, 'detail', m.detail, 'kind', m.kind, 'target', m.target, 'point', m.point, 'due_on', m.due_on, 'sort', m.sort,
                      'done', (SELECT count(*) FROM public.cohort_milestone_results r WHERE r.milestone_id = m.id)) ORDER BY m.due_on, m.sort), '[]') FROM public.cohort_milestones m WHERE m.cohort_id = _cohort),

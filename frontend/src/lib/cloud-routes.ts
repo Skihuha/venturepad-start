@@ -10,7 +10,7 @@ import {
 } from "@/lib/market-intel-cloud";
 import { listOpportunities, reportOpportunity } from "@/lib/opportunities-cloud";
 import { listArticles, getArticle, likeArticle, myArticles, createArticle, updateArticle, deleteArticle, createEvent, updateEvent, deleteEvent, trackPageVisit, listEvents } from "./routes/content";
-import { accel, crmAi, crmInteractions, crmTemplatesList, crmTemplateCreate, crmExport, crmDebrief, crmList, crmCreate, crmUpdate, crmDelete, stagesList, stageCreate, stageDelete, icpGet, icpSave } from "./routes/crm";
+import { crmAi, crmInteractions, crmTemplatesList, crmTemplateCreate, crmExport, crmDebrief, crmList, crmCreate, crmUpdate, crmDelete, stagesList, stageCreate, stageDelete, icpGet, icpSave } from "./routes/crm";
 import { advisorDirectory, advisorRecommendations, adminReviewApplication, advisorAppStatus, advisorApply, investorApply, advisorJobsList, advisorJobCreate, advisorJobMessagesList, advisorJobMessageSend, advisorUploadFile, advisorJobDeliverablesList, advisorJobDeliverableSubmit, advisorDeliverableAccept, advisorDeliverableRevision, advisorShareVault, advisorDispute, advisorReviewsSubmit, advisorReviewsList, advisorPanelDashboard, advisorJobStatusUpdate, advisorPanelAvailability, advisorPanelPhoto, advisorUpdateProfile, investorAppStatus, getInvestorProfile, saveInvestorProfile } from "./routes/advisors";
 import { adminStats, adminAdvisorApplications, adminInvestorApplications, adminDeals, adminReviewDeal, adminAdvisorMarketplace, adminEngines, adminInvestorsList, adminCreateInvestor, adminUpdateInvestor, adminDeleteInvestor, adminSeedInvestors, adminStatsInvestors, adminScrapeJobs, adminListingQueue, adminApproveQueueItem, adminRejectQueueItem, adminTriggerInvestorsRefresh, adminTriggerInvestorScrape, adminTriggerInvestorDiscovery, adminTriggerInvestorEnrichment, adminImportInvestorsCsv, listTestimonials, createTestimonial, updateTestimonial, deleteTestimonial, adminCanonicalSummary, adminCanonicalInvestors, adminCanonicalInvestorDetail } from "./routes/admin";
 import { listVaultFiles, uploadVaultFile, updateVaultFile, deleteVaultFile, getVaultIdentity, saveVaultIdentity, listShares, createShare, updateShare, deleteShare, shareAnalytics } from "./routes/vault";
@@ -63,13 +63,6 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/crm\/stages\/?$/, stagesList],
   ["POST", /^\/crm\/stages\/?$/, stageCreate],
   ["DELETE", /^\/crm\/stages\/([^/]+)\/?$/, stageDelete],
-  ["GET", /^\/accelerator\/my-cohort\/?$/, () => accel({ action: "my_cohort" })],
-  ["GET", /^\/accelerator\/my-cohort\/dashboard\/?$/, () => accel({ action: "dashboard" })],
-  ["GET", /^\/accelerator\/cohort\/([0-9a-f-]{36})\/dashboard\/?$/, ({ m }) => accel({ action: "dashboard", cohort_id: m[1] })],
-  ["POST", /^\/accelerator\/cohort\/([0-9a-f-]{36})\/session\/?$/, ({ m, body }) => accel({ ...(body ?? {}), action: "session", cohort_id: m[1] })],
-  ["POST", /^\/accelerator\/invite\/generate\/?$/, ({ body }) => accel({ ...(body ?? {}), action: "invite", origin: window.location.origin })],
-  ["POST", /^\/accelerator\/invite\/accept\/?$/, ({ body }) => accel({ action: "accept", token: body?.token })],
-  ["POST", /^\/accelerator\/create\/?$/, ({ body }) => accel({ ...(body ?? {}), action: "create" })],
   ["GET", /^\/crm\/icp\/?$/, icpGet],
   ["GET", /^\/crm\/export\/?$/, crmExport],
   ["GET", /^\/crm\/outreach-templates\/?$/, crmTemplatesList],
@@ -220,7 +213,7 @@ export function matchCloudRoute(method: string, path: string, params?: Params, b
 }
 
 // ── Current user (replaces the Python /auth/me) ──────────────────────────────
-const ROLE_PRIORITY = ["admin", "advisor", "investor", "founder"];
+const ROLE_PRIORITY = ["admin", "advisor", "investor", "founder", "programme"];
 let meInflight: { key: string; promise: Promise<any> } | null = null;
 
 async function getMe() {

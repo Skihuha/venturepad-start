@@ -7,7 +7,7 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
-  role: "founder" | "advisor" | "admin" | "investor";
+  role: "founder" | "advisor" | "admin" | "investor" | "programme";
   avatar_url: string | null;
   created_at: string;
   // Personalization fields

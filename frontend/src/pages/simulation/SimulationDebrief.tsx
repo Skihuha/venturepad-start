@@ -12,6 +12,7 @@
 //   • Answer-by-answer review (collapsible)
 // ═══════════════════════════════════════════════════════════════════
 
+import { ShareWithProgramme } from "@/components/cohort/ShareWithProgramme";
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { ShareWithAdvisor } from "@/components/advisor/ShareWithAdvisor";
 import { useEffect, useState } from "react";
@@ -71,7 +72,7 @@ function usePreviousRun() {
   return prev;
 }
 
-export default function SimulationDebrief({ report, onReset, sessionId }: { report: SimReport; onReset: () => void; sessionId?: string | null }) {
+export default function SimulationDebrief({ report, onReset, sessionId, programme = false }: { report: SimReport; onReset: () => void; sessionId?: string | null; /** a programme's pitch: the way back is My programme */ programme?: boolean }) {
   const navigate = useNavigate();
   const [showAnswers, setShowAnswers] = useState(false);
   const outcome = OUTCOME[report.outcome] ?? OUTCOME.pass;
@@ -84,7 +85,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
   return (
     <div className="max-w-4xl mx-auto w-full space-y-5 animate-fade-in py-6 pb-12">
       <EmailReportButton kind="sim" id={sessionId} className="justify-end" />
-      {sessionId && <div className="flex justify-end"><ShareWithAdvisor kind="sim" reportId={sessionId} /></div>}
+      {sessionId && <div className="flex flex-wrap justify-end gap-2"><ShareWithProgramme kind="sim" reportId={sessionId} /><ShareWithAdvisor kind="sim" reportId={sessionId} /></div>}
       {/* MyGee reads the debrief with you; MyGee never speaks for the (fictional) investor. */}
       <div className="relative">
         <GSpeechBubble message={simLine(dims)} reaction="nod" announce testId="g-sim-complete" />
@@ -244,8 +245,9 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
       <AdvisorCrossSell context="simulation" />
 
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <Button size="lg" className="flex-1 gap-2" onClick={onReset}><RefreshCw className="h-4 w-4" /> Practise again</Button>
-        <Button size="lg" variant="outline" className="flex-1 gap-2" onClick={() => navigate("/dashboard")}>Dashboard <ArrowRight className="h-4 w-4" /></Button>
+        {programme ? <Button asChild size="lg" className="shrink-0 sm:flex-1"><Link to="/programme">Back to My programme</Link></Button>
+          : <Button size="lg" className="flex-1 gap-2" onClick={onReset}><RefreshCw className="h-4 w-4" /> Practise again</Button>}
+        <Button size="lg" variant="outline" className="shrink-0 gap-2 sm:flex-1" onClick={() => navigate("/dashboard")}>Dashboard <ArrowRight className="h-4 w-4" /></Button>
       </div>
     </div>
   );

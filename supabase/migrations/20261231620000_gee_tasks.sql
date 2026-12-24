@@ -34,6 +34,7 @@ ALTER TABLE public.gee_tasks ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.gee_tasks FROM anon, authenticated;
 GRANT SELECT ON public.gee_tasks TO authenticated;
 GRANT ALL ON public.gee_tasks TO service_role;
+DROP POLICY IF EXISTS "Own MyGee tasks" ON public.gee_tasks;
 CREATE POLICY "Own MyGee tasks" ON public.gee_tasks FOR SELECT TO authenticated USING (user_id = auth.uid());
 
 INSERT INTO public.app_settings (key, value) VALUES ('gee_tasks_on', 'true') ON CONFLICT (key) DO NOTHING;

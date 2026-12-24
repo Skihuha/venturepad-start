@@ -82,15 +82,7 @@ export default function DashboardPage() {
   const [failedQueries, setFailedQueries] = useState<Set<string>>(new Set());
   const markFailed = (label: string) => setFailedQueries((prev) => new Set(prev).add(label));
   
-  // Accelerator Portal Onboarding States
-  const [tokenInput, setTokenInput] = useState("");
-  const [redeeming, setRedeeming] = useState(false);
-
-  // Accelerator Portal Dropdown states
-  const [portalOpen, setPortalOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const portalRef = React.useRef<HTMLDivElement>(null);
-
   // Feature picker -- first-login selection is now a mandatory gate in
   // AppLayout (first-run defaults), so by the time this page can render, enabled_features
   // is already set. This dialog is purely the ongoing add/remove entry point,
@@ -121,17 +113,6 @@ export default function DashboardPage() {
 
   // Tour is managed by AppLayout — no duplicate trigger needed here.
 
-  // Click outside to close portal dropdown
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (portalRef.current && !portalRef.current.contains(event.target as Node)) {
-        setPortalOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
   const { data: readiness } = useQuery({ queryKey: ["readiness"],      queryFn: () => apiClient.get<any>("/dashboard/readiness"), staleTime: 60_000, refetchOnWindowFocus: true });
   const { data: progress }  = useQuery({ queryKey: ["progress"],        queryFn: () => apiClient.get<any[]>("/dashboard/progress").catch(() => { markFailed("progress"); return []; }) });
   const { data: vaultFiles = [] } = useQuery({ queryKey: ["vaultFiles"], queryFn: () => apiClient.get<any[]>("/vault/files").catch(() => { markFailed("vault files"); return []; }) });
@@ -142,51 +123,6 @@ export default function DashboardPage() {
   const { data: billing } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, retry: false });
   const activePass = billing?.passes[billing.passes.length - 1];
   
-  // Accelerator Portal auto-discovery query
-  const { data: cohortData, refetch: refetchCohort } = useQuery({
-    queryKey: ["myCohort"],
-    queryFn: () => apiClient.get<{ cohort_id: string; role: string; cohort_name: string; org_name: string }>("/accelerator/my-cohort").catch(() => null)
-  });
-
-  // Fetch my-cohort dashboard details (founder-safe matrix and directory)
-  const { data: myCohortDashboard, refetch: refetchCohortDashboard } = useQuery({
-    queryKey: ["myCohortDashboard"],
-    queryFn: () => apiClient.get<any>("/accelerator/my-cohort/dashboard").catch(() => null),
-    enabled: !!user
-  });
-
-  // Onboard / Link Accelerator Program
-  const handleRedeemInvite = async () => {
-    if (!tokenInput.trim()) return;
-    setRedeeming(true);
-    try {
-      const cleanToken = tokenInput.trim();
-      const token = cleanToken.includes("token=") ? cleanToken.split("token=")[1].split("&")[0] : cleanToken;
-      
-      const res = await apiClient.post<{ ok: boolean; cohort_id: string; role: string }>("/accelerator/invite/accept", {
-        token
-      });
-      
-      if (res.ok) {
-        toast({
-          title: "Welcome Aboard!",
-          description: `Successfully linked your accelerator cohort as a ${res.role}.`,
-        });
-        setTokenInput("");
-        await refetchCohort();
-        await refetchCohortDashboard();
-      }
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Linking Failed",
-        description: err.detail || "Invite token has expired or is invalid.",
-      });
-    } finally {
-      setRedeeming(false);
-    }
-  };
-
   const score      = readiness?.overall ?? 0;
   const dims       = readiness?.dimensions ?? {};
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
@@ -238,73 +174,6 @@ export default function DashboardPage() {
             <ListChecks className="h-3.5 w-3.5" /> Customise menu
           </Button>
 
-          {/* Accelerator Portal Dropdown Selector — only for founders in a cohort */}
-          {myCohortDashboard && <div className="relative z-40 w-full sm:w-auto" ref={portalRef}>
-            <button aria-expanded={!!portalOpen}
-              onClick={() => setPortalOpen(!portalOpen)}
-              className={cn(
-                "flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto px-4 py-2 rounded-[8px] border transition-all text-xs font-bold shadow-sm",
-                portalOpen
-                  ? "bg-secondary border-primary text-foreground"
-                  : "bg-card hover:bg-secondary/40 border-border/60 text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span className="truncate">{cohortData ? cohortData.cohort_name : "Accelerator Portal"}</span>
-              <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ml-auto sm:ml-0", portalOpen && "rotate-180")} />
-            </button>
-
-            {portalOpen && (
-              <div className="absolute right-0 mt-2 w-full sm:w-72 p-4 rounded-[12px] bg-card border-2 border-border/70 shadow-2xl space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
-                {cohortData ? (
-                  <>
-                    <div className="space-y-1">
-                      <p className="text-xs font-black uppercase tracking-widest text-primary leading-none">
-                        {cohortData.org_name}
-                      </p>
-                      <p className="text-sm font-black text-foreground leading-tight">
-                        {cohortData.cohort_name}
-                      </p>
-                      <span className="inline-flex items-center text-xs font-bold tracking-wider uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded">
-                        Role: {cohortData.role}
-                      </span>
-                    </div>
-
-                    <hr className="border-border/30" />
-
-                    <div className="space-y-2">
-                      <button
-                        onClick={() => { setPortalOpen(false); navigate("/portal"); }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-[8px] bg-secondary/80 hover:bg-primary/10 text-xs font-black text-foreground transition-all group"
-                      >
-                        <span className="group-hover:text-primary transition-colors">Open Cohort Dashboard</span>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-all group-hover:translate-x-0.5" />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-black text-foreground">Accelerator Portal</p>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        Got an invite code from your accelerator? Join with it to see your cohort and its sessions.
-                      </p>
-                    </div>
-
-                    <hr className="border-border/30" />
-
-                    <button
-                      onClick={() => { setPortalOpen(false); navigate("/portal"); }}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[8px] bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-black transition-all shadow-md group"
-                    >
-                      <span>Join with an invite code</span>
-                      <ArrowRight className="h-4 w-4 text-white transition-transform group-hover:translate-x-0.5" />
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>}
         </div>
       </div>
 
@@ -319,7 +188,7 @@ export default function DashboardPage() {
         className="w-full flex items-center justify-between gap-2 min-h-11 px-4 rounded-[8px] border border-border bg-card text-sm font-bold hover:bg-secondary/40"
         data-testid="more-on-home"
       >
-        <span>More on Home <span className="font-normal text-muted-foreground">· tools, advisors, cohort, news</span></span>
+        <span>More on Home <span className="font-normal text-muted-foreground">· tools, advisors, news</span></span>
         {moreOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
       </button>
 
@@ -328,105 +197,6 @@ export default function DashboardPage() {
 
         {/* LEFT — Agent suite + Signal Radar */}
         <div className="col-span-12 lg:col-span-5 space-y-5">
-
-          {/* Accelerator Portal Onboarding or Benefits */}
-          {myCohortDashboard && (
-            <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/[0.02] to-transparent space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-[8px] bg-primary/10 flex items-center justify-center">
-                    <Shield className="h-4 w-4 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold">{myCohortDashboard.cohort_name}</p>
-                    <p className="text-xs text-muted-foreground">{myCohortDashboard.org_name} · Founder Tier</p>
-                  </div>
-                </div>
-                <Badge variant="outline" className="text-xs font-bold text-primary border-primary/20 bg-primary/5 capitalize">
-                  {myCohortDashboard.role}
-                </Badge>
-              </div>
-
-              {/* Credits Allocation Bar */}
-              <div className="bg-muted/30 rounded-lg p-3.5 border space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground font-medium">Cohort Credit Allocation</span>
-                  <span className="font-bold tabular-nums">
-                    {myCohortDashboard.my_credits_consumed} / {myCohortDashboard.credit_limit_per_founder} consumed
-                  </span>
-                </div>
-                <ScoreBar value={myCohortDashboard.my_credits_consumed} max={myCohortDashboard.credit_limit_per_founder} color="bg-primary" />
-                
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-                  <span>Batch central pool: <strong className="text-foreground font-bold tabular-nums">{myCohortDashboard.credit_pool}</strong> credits</span>
-                  <button 
-                    onClick={() => navigate("/credits")}
-                    className="text-accent font-bold hover:underline"
-                  >
-                    View Usage →
-                  </button>
-                </div>
-              </div>
-
-              {/* Upcoming Cohort Sessions */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Upcoming Cohort Sessions</p>
-                  <span className="text-xs text-muted-foreground">
-                    {myCohortDashboard.sessions?.length || 0} scheduled
-                  </span>
-                </div>
-
-                {(!myCohortDashboard.sessions || myCohortDashboard.sessions.length === 0) ? (
-                  <div className="text-center py-6 border border-dashed rounded-lg bg-card">
-                    <Clock className="h-6 w-6 text-muted-foreground/40 mx-auto mb-1.5" />
-                    <p className="text-xs text-muted-foreground">No sessions scheduled at the moment.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
-                    {myCohortDashboard.sessions.map((s: any) => {
-                      const dateObj = s.scheduled_at ? new Date(s.scheduled_at) : null;
-                      const formattedDate = dateObj 
-                        ? dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " at " + dateObj.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-                        : "TBD";
-                        
-                      return (
-                        <div key={s.id} className="p-3 rounded-lg border bg-card flex flex-col gap-2 hover:border-border transition-all">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold truncate text-foreground leading-tight">{s.title}</p>
-                              <p className="text-xs text-muted-foreground mt-0.5">{formattedDate}</p>
-                            </div>
-                            {s.session_type && (
-                              <Badge variant="outline" className="text-xs font-semibold text-muted-foreground uppercase border-border/80 shrink-0 px-1.5 py-0.5 leading-none">
-                                {s.session_type}
-                              </Badge>
-                            )}
-                          </div>
-                          
-                          {s.description && (
-                            <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{s.description}</p>
-                          )}
-
-                          {s.meeting_link && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="w-full mt-1 h-7 text-xs font-bold border-primary/20 text-primary hover:bg-primary/5 hover:text-primary gap-1"
-                              onClick={() => openUrl(s.meeting_link)}
-                            >
-                              <Users className="h-3 w-3 shrink-0" />
-                              Join Live Session
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
 
           {/* Agent cards — on phones the Agents tab does this */}
           <Card className="p-5 hidden md:block">
@@ -720,63 +490,6 @@ export default function DashboardPage() {
 
         {/* RIGHT — Signal Monitor + Tools + DNA History */}
         <div className="col-span-12 lg:col-span-3 space-y-5">
-
-          {/* Cohort Directory Widget */}
-          {myCohortDashboard && myCohortDashboard.startups && (
-            <Card className="p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold">Cohort Startups</p>
-                  <p className="text-xs text-muted-foreground">{myCohortDashboard.startups.length} founders in batch</p>
-                </div>
-                <Badge variant="outline" className="text-xs font-bold text-accent border-accent/20 bg-accent/5">
-                  Batch Directory
-                </Badge>
-              </div>
-
-              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-                {myCohortDashboard.startups.map((s: any) => {
-                  const hasScore = s.readiness_score > 0;
-                  
-                  return (
-                    <div key={s.user_id} className="p-3 rounded-lg border bg-card flex items-start justify-between gap-3 hover:border-border transition-all">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="text-xs font-bold truncate text-foreground leading-tight">{s.startup_name}</p>
-                          {s.user_id === user?.id && (
-                            <span className="text-xs font-black uppercase text-accent bg-accent/10 px-1 rounded">You</span>
-                          )}
-                        </div>
-                        
-                        <div className="flex flex-col text-xs text-muted-foreground leading-snug">
-                          <span>Founder: <strong className="text-foreground font-normal">{s.founder_name}</strong></span>
-                          <span className="truncate">{s.sector} · {s.stage}</span>
-                          {s.dna_archetype && s.dna_archetype !== "Gated" && s.dna_archetype !== "Private" && s.dna_archetype !== "Not assessed" && s.dna_archetype !== "Not Assessed" && (
-                            <span className="text-xs text-primary/80 font-semibold mt-0.5">{s.dna_archetype}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {hasScore ? (
-                        <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-xs font-black text-green-500 bg-green-500/10 px-2 py-0.5 rounded-lg leading-none">
-                            {Math.round(s.readiness_score)}
-                          </span>
-                          <span className="text-xs text-muted-foreground">Ready</span>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-lg leading-none">
-                            {s.dna_archetype === "Gated" ? "Private" : "—"}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
 
           {/* Signal Monitor (Thread Radar equivalent) */}
           <Card className="p-5 hidden md:block">

@@ -11,6 +11,8 @@
  * - Session ends mid-chat → input is replaced by a "sign in again" prompt.
  * - Logout or account switch → the on-screen conversation is cleared at once.
  */
+import { GeeTaskCard } from "@/components/g/GeeTasks";
+import type { GeeTask } from "@/lib/gee-tasks";
 import { useState, useRef, useEffect } from "react";
 import { X, Send, Phone, LogIn, RotateCcw } from "@/components/icons";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -44,6 +46,8 @@ function pageLabel(pathname: string): string {
   if (pathname.includes("/opportunities")) return "Funding calls";
   if (pathname.includes("/project")) return "Founder Vault";
   if (pathname.includes("/dashboard")) return "Home";
+  if (pathname.startsWith("/programme")) return "My programme";
+  if (pathname.startsWith("/portal")) return "Programme portal";
   if (pathname.includes("/toolbox")) return "Toolbox";
   if (pathname.includes("/pitch")) return "Pitch Master";
   if (pathname.includes("/crm")) return "Investor tracker";
@@ -52,6 +56,8 @@ function pageLabel(pathname: string): string {
 
 function memberChips(pathname: string): string[] {
   if (pathname.includes("/dashboard")) return ["What should I tackle first?", "How do I raise my readiness?", "Which investors match me?"];
+  if (pathname.startsWith("/programme")) return ["What's next in my programme?", "Remind me to follow up with an investor", "Ask my programme for help"];
+  if (pathname.startsWith("/portal")) return ["Who needs a hand this week?", "What should our next session be about?", "Who hasn't started yet?"];
   if (pathname.includes("/opportunities")) return ["Which of these fit my startup?", "Grant or accelerator — which first?", "What's closing soonest?"];
   if (pathname.includes("/market-intelligence")) return ["Who's active in my country?", "Which sectors are getting funded?", "How do I approach a lead investor?"];
   if (pathname.includes("/deck")) return ["What makes a great opening slide?", "Classic VC vs story-first deck?", "How does Deck Doctor review my deck?"];
@@ -68,6 +74,8 @@ interface Message {
   signInPrompt?: boolean;
   /** MyGee draws the answer (lib/gee-draw.ts) from real data, under the reply. */
   draw?: DrawRequest;
+  /** Prepared by MyGee from this message: done only on a yes. */
+  task?: GeeTask;
 }
 
 /** `aboveTabBar`: inside the signed-in app, where phones have the bottom tab bar. */
@@ -215,7 +223,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
     try {
       const res = await askVee({ message: msg, conversationId, page: location.pathname, pageLabel: pageLabel(location.pathname) });
       if (res.conversation_id) setConversationId(res.conversation_id);
-      setMessages((prev) => [...prev, { id: `b-${Date.now()}`, role: "assistant", content: res.reply, showEscalate: !!res.escalate_whatsapp, draw }]);
+      setMessages((prev) => [...prev, { id: `b-${Date.now()}`, role: "assistant", content: res.reply, showEscalate: !!res.escalate_whatsapp, draw: res.task ? undefined : draw, task: res.task ?? undefined }]);
     } catch (err) {
       const e = err instanceof VeeError ? err : new VeeError("MyGee hit an unexpected problem — please try again.", "unavailable");
       if (e.code === "auth_required") setSessionEnded(true);
@@ -347,6 +355,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                     {m.content}
                   </div>
                   {m.draw && <GeeDrawing req={m.draw} />}
+                  {m.task && <div className="w-full rounded-[8px] border border-accent/40 bg-card p-3"><GeeTaskCard task={m.task} compact /></div>}
                   {m.signInPrompt && (
                     <button onClick={goToSignIn} className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline ml-1 mt-0.5">
                       <LogIn className="h-3.5 w-3.5" /> {sessionEnded ? "Sign in again" : "Sign in for personal advice"}

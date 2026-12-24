@@ -591,3 +591,26 @@ export const G_DNA_V4 = {
     "Picking your three next moves…",
   ],
 } as const;
+
+/** MyGee's tasks (components/g/GeeTasks.tsx): prepared work that waits for a yes. */
+export const G_TASKS = {
+  title: "I've prepared these for you",
+  how: "Say yes and I'll do it. Nothing is sent, saved or shared before that.",
+  doneTitle: "Done together lately",
+  words: "The words (change anything)",
+  wish: "Want it different?",
+  wishHint: "Shorter, warmer…",
+  reword: "Rewrite it",
+  rewordKept: "I kept your version: my rewrite added something that wasn't in it.",
+  openEmail: "Open in my email",
+  emailNote: "It goes from your own email. Once it's sent, tap below and I'll log it in your tracker.",
+  look: "Take a look",
+  no: "Not now",
+  dismissed: "Okay, left for now.",
+};
+/** Programmes (join page, My programme, checkpoint pitch). */
+export const G_COHORT = {
+  join: "Good, we're doing this programme together. I'll keep track of the steps and prepare what I can.",
+  empty: "You're not in a programme right now. If a hub or accelerator invited you, open the link in their email.",
+  checkpoint: "This one counts for your programme. Pitch it as you would in a real room, without help from me. We'll go through it together after.",
+};

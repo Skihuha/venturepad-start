@@ -24,6 +24,8 @@ import { GeePointer } from "@/components/g/GeePointer";
 
 /** Set once a person has had (or skipped) "Show me around"; kept from the old tour so nobody sees it twice. */
 const TOUR_DONE_KEY = "vp_platform_tour_done";
+import { currentCohort, type MyCohort, useMyCohorts } from "@/lib/cohort";
+import { portalNav } from "@/lib/portal-nav";
 import { useFounderGoal } from "@/lib/goals";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
@@ -147,12 +149,25 @@ const investorNav: NavItem[] = [
   { label: "Investor graph", href: "/market-intelligence/graph", icon: Network, key: "market-graph", onHome: true },
 ];
 
+/** Programmes in the menus: a founder in a cohort gets "My programme" after Home; whoever runs or
+ *  mentors one gets its portal (accounts made only for that have nothing else in the bar). */
+function programmeNav(role: string | undefined, cohorts: MyCohort[] | undefined, base: NavItem[]): NavItem[] {
+  const staff = currentCohort(cohorts, true), own = currentCohort(cohorts);
+  if (role === "programme") return staff ? portalNav(staff.id, staff.role).map((x) => ({ ...x, key: `portal-${x.section}` })) : [{ label: "Programme", href: "/portal", icon: Users, key: "portal" }];
+  const add: NavItem[] = [
+    ...(role === "founder" && own ? [{ label: "My programme", short: "Programme", href: "/programme", icon: Award, key: "programme" }] : []),
+    ...(staff ? [{ label: "Programme", href: "/portal", icon: Users, key: "portal" }] : []),
+  ];
+  return add.length ? [...base.slice(0, 1), ...add, ...base.slice(1)] : base;
+}
+
 function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
-  const allNav =
+  const { data: cohorts } = useMyCohorts();
+  const allNav = programmeNav(user?.role, cohorts,
     user?.role === "admin"    ? adminNav    :
     user?.role === "advisor"  ? advisorNav  :
     user?.role === "investor" ? investorNav :
-    filterByEnabled(founderNav, enabledFeatures);
+    filterByEnabled(founderNav, enabledFeatures));
   // Parked (post-MVP) screens never show in any role's nav: see lib/mvp.ts.
   const visibleNav = allNav.filter((i) => !isParked(i.href));
   // The bar keeps only the daily things; the rest (tracker, advisors, events) sit on Home.
