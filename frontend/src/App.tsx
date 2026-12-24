@@ -9,6 +9,7 @@ import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { BrowserRouter, Route, Routes, Navigate, useParams, useLocation } from "react-router-dom";
 import { dataroomTokenFrom } from "@/lib/auth-redirect";
 import { paymentReturnPath } from "@/lib/billing";
+import { trackLanding } from "@/lib/traffic-source";
 import { countWaClick } from "@/lib/this-week";
 import { PARKED, mvpHref } from "@/lib/mvp";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -100,6 +101,16 @@ const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 const ThisWeekPage = lazy(() => import("./pages/ThisWeekPage"));
 const MethodologyPage = lazy(() => import("./pages/MethodologyPage"));
 const AfricaFundingPage = lazy(() => import("./pages/AfricaFundingPage"));
+const InvestorsHubPage = lazy(() => import("./pages/public/InvestorsHubPage"));
+const WhoInvestsPage = lazy(() => import("./pages/public/WhoInvestsPage"));
+const PublicFundPage = lazy(() => import("./pages/public/PublicFundPage"));
+const SeedRoundSizePage = lazy(() => import("./pages/public/SeedRoundSizePage"));
+const FundingReportPage = lazy(() => import("./pages/public/FundingReportPage"));
+const FundingCallsPage = lazy(() => import("./pages/public/FundingCallsPage"));
+const PublicDilutionPage = lazy(() => import("./pages/public/PublicDilutionPage"));
+const GuidesPage = lazy(() => import("./pages/public/GuidesPage"));
+const GuidePage = lazy(() => import("./pages/public/GuidePage"));
+const AboutPage = lazy(() => import("./pages/public/AboutPage"));
 const InvoicePage = lazy(() => import("./pages/InvoicePage"));
 const GeePage = lazy(() => import("./pages/GeePage"));
 const GeeUninstalledPage = lazy(() => import("./pages/GeeUninstalledPage"));
@@ -160,7 +171,7 @@ function Page({ children, main = true }: { children: React.ReactNode; main?: boo
 }
 /** A page with the small public header. */
 function Public({ children }: { children: React.ReactNode }) {
-  return <PublicLayout><Page main={false}>{children}</Page></PublicLayout>;
+  return <PublicLayout footer><Page main={false}>{children}</Page></PublicLayout>;
 }
 /** Everything else lives in the signed-in shell. An address that doesn't exist gets the public
     header for visitors, so nobody signed out sees a bell and an account button. */
@@ -203,8 +214,6 @@ function AppRoutes() {
         <Route path="/toolbox" element={<MvpGate path="/toolbox"><ProtectedRoute allowedRoles={["founder"]}><ToolboxPage /></ProtectedRoute></MvpGate>} />
         {/* /investors merged into /market-intelligence (Phase 2 full consolidation) — kept as
             redirects so old bookmarks/shared links still resolve. */}
-        <Route path="/investors" element={<Navigate to="/market-intelligence" replace />} />
-        <Route path="/investors/company/:id" element={<RedirectToCompanyProfile />} />
         <Route path="/market-intelligence" element={<ProtectedRoute allowedRoles={["founder", "advisor", "investor", "admin"]}><MarketIntelligencePage /></ProtectedRoute>} />
         {/* The investor graph and its profiles: founders and investors (decision 2026-12-02) */}
         <Route path="/market-intelligence/graph" element={<ProtectedRoute allowedRoles={["founder", "advisor", "investor", "admin"]}><GraphExplorerPage /></ProtectedRoute>} />
@@ -254,6 +263,7 @@ function AppRoutes() {
 
 function GlobalTracking() {
   useAnalytics();
+  useEffect(() => { trackLanding(); }, []);
   // A new release came out while this tab was open: load it on this navigation.
   const loc = useLocation();
   const first = useRef(true);
@@ -454,6 +464,7 @@ const App = () => {
             {/* Public pages with no layout of their own */}
             <Route path="/" element={<Page><HomeOrDataroom /></Page>} />
             <Route path="/tools" element={<Page main={false}><ToolPreviewPage /></Page>} />
+            <Route path="/tools/dilution-calculator" element={<Public><PublicDilutionPage /></Public>} />
             <Route path="/tools/:slug" element={<Page main={false}><ToolPreviewPage /></Page>} />
             <Route path="/products" element={<Navigate to="/tools" replace />} />
             <Route path="/solutions/:audience" element={<Page><SolutionsPage /></Page>} />
@@ -472,6 +483,17 @@ const App = () => {
             <Route path="/unsubscribe" element={<Public><UnsubscribePage /></Public>} />
             <Route path="/r/:token" element={<Public><SharedReviewPage /></Public>} />
             <Route path="/africa-funding" element={<Public><AfricaFundingPage /></Public>} />
+            {/* Answer pages (written nightly by rebuild_public_pages; lib/public-pages.ts) */}
+            <Route path="/africa-funding/:period" element={<Public><FundingReportPage /></Public>} />
+            <Route path="/seed-round-size" element={<Public><SeedRoundSizePage /></Public>} />
+            <Route path="/investors" element={<Public><InvestorsHubPage /></Public>} />
+            <Route path="/investors/fund/:slug" element={<Public><PublicFundPage /></Public>} />
+            <Route path="/investors/company/:id" element={<RedirectToCompanyProfile />} />
+            <Route path="/investors/:country/:sector" element={<Public><WhoInvestsPage /></Public>} />
+            <Route path="/funding-calls" element={<Public><FundingCallsPage /></Public>} />
+            <Route path="/guides" element={<Public><GuidesPage /></Public>} />
+            <Route path="/guides/:slug" element={<Public><GuidePage /></Public>} />
+            <Route path="/about" element={<Public><AboutPage /></Public>} />
             <Route path="/methodology" element={<Public><MethodologyPage /></Public>} />
             <Route path="/this-week" element={<Public><ThisWeekPage /></Public>} />
             <Route path="/events" element={<Public><PublicEventsPage /></Public>} />

@@ -1,6 +1,7 @@
 // ── Admin: funnel, tool feedback, excluded accounts ──────────────────────────
 // Reads admin_funnel() (team and excluded accounts left out), tool_feedback and
 // analytics_excluded. Admins only (RLS + the RPC check the role too).
+import { sourceLabel } from "@/lib/traffic-source";
 import { ROLE_GOALS, type Audience } from "@/lib/role-goals";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -97,6 +98,16 @@ export default function AdminFunnelPage() {
     },
   });
 
+  // Where visits and sign-ups came from (lib/traffic-source.ts, admin_traffic_sources).
+  const sources = useQuery({
+    queryKey: ["admin-traffic-sources", days],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_traffic_sources" as never, { _since: new Date(Date.now() - days * 86_400_000).toISOString() } as never);
+      if (error) throw error;
+      return (data ?? []) as { source: string; visits: number; signups: number; top_page: string | null }[];
+    },
+  });
+
   // Median minutes from install to each first step (admin_gee_timing).
   const timing = useQuery({
     queryKey: ["admin-gee-timing", days],
@@ -147,6 +158,19 @@ export default function AdminFunnelPage() {
           <p className="text-sm text-destructive">Couldn't load the funnel: {(funnel.error as Error).message}</p>
         ) : (
           <Steps steps={STEPS} byEvent={byEvent} />
+        )}
+      </Card>
+
+      <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-traffic-sources">
+        <h2 className="font-bold">Where people come from</h2>
+        <p className="text-sm text-muted-foreground">Visits by the site that sent them, and sign-ups by the first site we saw on that device. Counted from the day this card shipped; apps that hide the sender show as "direct".</p>
+        {sources.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : sources.error ? (
+          <p className="text-sm text-destructive">Couldn't load sources: {(sources.error as Error).message}</p>
+        ) : !sources.data?.length ? <p className="text-sm text-muted-foreground">No visits recorded in this period yet.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr className="text-left text-muted-foreground"><th className="py-2 pr-3 font-medium">From</th><th className="py-2 pr-3 font-medium">Visits</th><th className="py-2 pr-3 font-medium">Sign-ups</th><th className="py-2 font-medium">Most opened first</th></tr></thead>
+            <tbody>{sources.data.map((r) => <tr key={r.source} className="border-t border-border/50"><td className="py-2 pr-3 font-semibold">{sourceLabel(r.source)}</td><td className="py-2 pr-3 tabular-nums">{r.visits}</td><td className="py-2 pr-3 tabular-nums">{r.signups}</td><td className="py-2">{r.top_page ?? ""}</td></tr>)}</tbody>
+          </table></div>
         )}
       </Card>
 

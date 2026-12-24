@@ -19,8 +19,24 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!.*\\.[A-Za-z0-9]{2,5}$).*)",
-      "destination": "/index.html"
+      "source": "/market-intelligence/company/:id",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/market-intelligence/investor/:slug",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/investors/company/:id",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/r/:token",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/dataroom/:token",
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -72,6 +88,30 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(r|dataroom)/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "d"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     }

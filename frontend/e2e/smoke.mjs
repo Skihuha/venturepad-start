@@ -62,7 +62,7 @@ await check("sign-up won't continue until the founder answers", async () => {
   await page.close();
 });
 
-for (const path of ["/events", "/tools", "/privacy", "/this-week", "/welcome"]) {
+for (const path of ["/events", "/tools", "/tools/deck-doctor", "/privacy", "/this-week", "/welcome", "/about", "/africa-funding", "/funding-calls", "/tools/dilution-calculator", "/guides", "/guides/pitch-deck-slides"]) {
   await check(`${path} opens`, async () => {
     const { page, errors } = await open(path);
     await page.locator("h1, h2").first().waitFor({ timeout: 15_000 });
@@ -79,6 +79,50 @@ for (const path of ["/credits", "/dashboard", "/admin/dashboard"]) {
     await page.close();
   });
 }
+
+// ── What a crawler that runs no JavaScript gets ──────────────────────────────
+// With a closing slash: Vercel takes both forms, `vite preview` only finds the folder's page this way.
+const text = async (p) => { const r = await fetch(BASE + (/\.\w+$|\/$/.test(p) ? p : `${p}/`)); return { status: r.status, body: await r.text() }; };
+await check("public pages are readable without JavaScript, each with its own title", async () => {
+  const map = await text("/sitemap.xml");
+  const paths = [...map.body.matchAll(/<loc>https:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1]);
+  if (paths.length < 30) throw new Error(`sitemap.xml lists ${paths.length} pages`);
+  const titles = new Map();
+  for (const p of paths) {
+    const { body } = await text(p);
+    const title = /<title>([^<]*)/.exec(body)?.[1];
+    if (titles.has(title)) throw new Error(`${p} and ${titles.get(title)} share a title`);
+    titles.set(title, p);
+    if (!["/agent0", "/advisor/apply"].includes(p) && !/<h1[\s>]/.test(body)) throw new Error(`${p} has no heading in its HTML`);
+    if (!body.includes(`rel="canonical" href="https://ventureprepservices.com${p}"`)) throw new Error(`${p} doesn't name its own address`);
+    if (/name="robots" content="noindex/.test(body)) throw new Error(`${p} is in the sitemap but asks not to be listed`);
+  }
+});
+await check("private pages ask not to be listed, robots.txt points at the sitemap", async () => {
+  for (const p of ["/dashboard/", "/login/", "/admin/dashboard/", "/app.html", "/404.html"]) if (!/name="robots" content="noindex"/.test((await text(p)).body)) throw new Error(`${p} can be listed`);
+  if (!(await text("/robots.txt")).body.includes("Sitemap: https://ventureprepservices.com/sitemap.xml")) throw new Error("robots.txt has no sitemap line");
+});
+await check("the finished page never turns into a loading one", async () => {
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    window.__blank = 0;
+    const look = () => { if (document.readyState !== "loading") { const h = [...document.querySelectorAll("h1")].some((e) => e.getClientRects().length); if (!h) window.__blank++; } requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  await page.goto(`${BASE}/guides/pitch-deck-slides/`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => !document.querySelector("#root[data-page]"), null, { timeout: 10_000 });
+  const blank = await page.evaluate(() => window.__blank);
+  if (blank > 1) throw new Error(`${blank} frames without a heading`);
+  if (await page.locator("#root").count() !== 1) throw new Error("the app didn't take over");
+  await page.close();
+});
+await check("the dilution calculator adds up", async () => {
+  const { page } = await open("/tools/dilution-calculator/");
+  await page.waitForFunction(() => !document.querySelector("#root[data-page]"), null, { timeout: 10_000 });
+  await page.getByLabel(/amount you're raising/i).fill("1000000");
+  await page.getByText("Founders go from 90% to 72%. The new investor gets 20%.").waitFor({ timeout: 5_000 });
+  await page.close();
+});
 
 await browser.close();
 console.log(results.join("\n"));

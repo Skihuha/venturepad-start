@@ -1,14 +1,28 @@
+# Everyone may read the public pages, including the crawlers behind ChatGPT, Claude,
+# Perplexity, Gemini and Copilot, for search and for training (decided Dec 2026).
+# Private pages carry "noindex" in the page itself; a crawler has to be able to open them
+# to see it, so they aren't blocked here.
 User-agent: Googlebot
-Allow: /
-
+User-agent: Google-Extended
 User-agent: Bingbot
-Allow: /
-
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: CCBot
+User-agent: meta-externalagent
 User-agent: Twitterbot
-Allow: /
-
 User-agent: facebookexternalhit
-Allow: /
-
+User-agent: LinkedInBot
+User-agent: WhatsApp
 User-agent: *
 Allow: /
+
+Sitemap: https://ventureprepservices.com/sitemap.xml

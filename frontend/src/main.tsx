@@ -1,5 +1,5 @@
-import { createRoot } from "react-dom/client";
-import App from "./App.tsx";
+import App, { queryClient } from "./App.tsx";
+import { start } from "./lib/start";
 import "./fonts/fonts.css";
 import "./index.css";
 import { rerouteAuthCallback, rerouteDeepLink, rerouteRecovery } from "./lib/auth-redirect";
@@ -25,4 +25,4 @@ window.addEventListener("beforeinstallprompt", (e) => {
   (window as unknown as { __vpInstall?: Event }).__vpInstall = e;
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+start(<App />, queryClient);

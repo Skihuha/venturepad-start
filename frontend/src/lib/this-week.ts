@@ -1,6 +1,7 @@
 // ── "This week" page + WhatsApp channel helpers ──────────────────────────────
 import { supabase } from "@/lib/supabase";
 import { functionRegionHeaders } from "@/lib/backend-config";
+import { callHref } from "@/lib/opportunity-link";
 import { nairobiDayOf } from "@/lib/tz";
 
 export const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbCpU1o7tkj090SXzX40";
@@ -24,7 +25,9 @@ export async function loadThisWeek(): Promise<{ opps: WeekOpp[]; events: WeekEve
     supabase.from("networking_events").select("id, title, starts_at, event_date, venue, location, is_virtual, price_display, link, organizer")
       .eq("is_active", true).limit(200),
   ]);
-  const opps = ((o.data ?? []) as WeekOpp[]).filter((x) => (x.deadline ? x.deadline >= today : x.is_rolling));
+  const opps = ((o.data ?? []) as WeekOpp[]).filter((x) => (x.deadline ? x.deadline >= today : x.is_rolling))
+    // Only the funder's own page goes further; the list we found it on doesn't.
+    .map((x) => ({ ...x, application_url: callHref(x), source_url: null }));
   const events = ((e.data ?? []) as WeekEvent[]).filter((x) => { const d = eventDay(x); return !!d && d >= today && d <= in14; })
     .sort((a, b) => eventDay(a)!.localeCompare(eventDay(b)!));
   return { opps, events };
