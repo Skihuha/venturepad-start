@@ -7,6 +7,8 @@
 //        with a ready-made thesis (admin_test_investor_setup); signs in with that email and password.
 //   POST { action: "test_password", user_id, password } → a new password, for test accounts only.
 //        Test accounts can't contact founders or claim funds (20261231450000_test_investors.sql).
+//   POST { action: "test_cohort", email, password } → a test cohort with a hub admin, a mentor and six
+//        founders (cohort_test_seed). email is the tester's own inbox: the accounts are its +vp- addresses.
 // Suspending uses Supabase Auth's ban: the person can't sign in or refresh a
 // session; a token already in hand stops working when it expires (≤ 1 hour).
 import { serve } from "../_shared/trace.ts";
@@ -117,6 +119,39 @@ serve(async (req) => {
       admin_id: user.id, action: "test_investor", target: uid, table_name: "test_accounts", details: { type }, by_admin: true,
     });
     return json({ ok: true, ...(made as Record<string, unknown>), email });
+  }
+
+  if (body.action === "test_cohort") {
+    const m = String(body.email ?? "").trim().toLowerCase().match(/^([^\s@+]+)(?:\+[^\s@]*)?@([^\s@]+\.[^\s@]+)$/);
+    const password = String(body.password ?? "");
+    if (!m || m[0].length > 180) return json({ error: "Enter an email inbox you can open", code: "bad_request" }, 400);
+    if (!passwordOk(password)) return json({ error: PASSWORD_RULE, code: "bad_request" }, 400);
+    const people = [
+      { tag: "hub", kind: "Cohort admin", name: "Test Hub Admin" }, { tag: "mentor", kind: "Cohort mentor", name: "Test Mentor" },
+      ...["Achieng", "Brian", "Chioma", "Dennis", "Efua", "Felix"].map((n, i) => ({ tag: `f${i + 1}`, kind: "Cohort founder", name: `${n} Test` })),
+    ].map((p) => ({ ...p, email: `${m[1]}+vp-${p.tag}@${m[2]}`, uid: "" }));
+    // look at all eight first: nothing is made if one address belongs to a real person
+    for (const p of people) {
+      const { data: found } = await admin.rpc("admin_user_id_by_email", { _email: p.email });
+      p.uid = (found as string | null) ?? "";
+      if (p.uid && (await admin.rpc("is_test_account", { _uid: p.uid })).data !== true) return json({ error: `${p.email} is already a real account. Use another inbox.`, code: "exists" }, 400);
+    }
+    for (const p of people) {
+      if (p.uid) {
+        const { error } = await admin.auth.admin.updateUserById(p.uid, { password, email_confirm: true } as never);
+        if (error) return json({ error: "Couldn't set the password", code: "password" }, 500);
+      } else {
+        const { data, error } = await admin.auth.admin.createUser({ email: p.email, password, email_confirm: true, user_metadata: { full_name: p.name } });
+        if (error || !data.user) return json({ error: `Couldn't create ${p.email}`, code: "create" }, 500);
+        p.uid = data.user.id;
+      }
+      const { error } = await admin.rpc("cohort_test_account", { _uid: p.uid, _kind: p.kind, _name: p.name, _by: user.id });
+      if (error) return json({ error: error.code === "22023" ? error.message : `Couldn't set up ${p.email}`, code: "setup" }, error.code === "22023" ? 400 : 500);
+    }
+    const { data: cohortId, error } = await admin.rpc("cohort_test_seed", { _actor: user.id, _p: { admin: people[0].uid, mentor: people[1].uid, founders: people.slice(2).map((p) => p.uid) } });
+    if (error) { console.error("[admin-users] test cohort", error.message); return json({ error: "The accounts are ready but the cohort isn't. Try again.", code: "setup" }, 500); }
+    await admin.from("admin_audit_log").insert({ admin_id: user.id, action: "test_cohort", target: String(cohortId), table_name: "cohorts", details: { accounts: people.length }, by_admin: true });
+    return json({ ok: true, cohort_id: cohortId, accounts: people.map(({ email, kind, name }) => ({ email, kind, name })) });
   }
 
   if (body.action === "test_password") {

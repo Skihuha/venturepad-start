@@ -121,3 +121,9 @@ verify_jwt = false
 
 [functions.market-read]
 verify_jwt = false
+
+[functions.gee-tasks]
+verify_jwt = false
+
+[functions.cohort-jobs]
+verify_jwt = false

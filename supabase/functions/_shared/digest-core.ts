@@ -36,7 +36,7 @@ function callLine(c: Call): string {
   return `${c.title}${bits.length ? ` (${bits.join(" · ")})` : ""}`;
 }
 
-interface Section { title: string; items: Array<{ text: string; href?: string }>; more?: { href: string; label: string } }
+export interface Section { title: string; items: Array<{ text: string; href?: string }>; more?: { href: string; label: string } }
 function sectionHtml(sec: Section): string {
   if (!sec.items.length) return "";
   return `<p style="${P_STYLE}margin:22px 0 8px;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#555;">${escapeHtml(sec.title)}</p>
@@ -49,6 +49,15 @@ function sectionText(sec: Section): string {
 }
 /** Funding calls are a founder screen; everyone else gets the public weekly page. */
 const callHref = (forFounder = true) => appLink(forFounder ? "/opportunities" : "/this-week");
+
+/** A programme's email: one line, then short lists (this week's steps, sessions, who needs a hand). */
+export function programmeEmail(firstName: string, o: { subject: string; intro: string; sections: Section[]; link: string; cta: string }): RenderedEmail {
+  const href = appLink(o.link.startsWith("/") ? o.link : "/dashboard");
+  const html = baseHtml(`<h1 style="${H_STYLE}">${escapeHtml(o.subject)}</h1>
+<p style="${P_STYLE}">Hi ${escapeHtml(firstName)},</p><p style="${P_STYLE}">${escapeHtml(o.intro)}</p>${o.sections.map(sectionHtml).join("")}
+<p style="margin:22px 0;">${button(href, o.cta)}</p>`, o.intro);
+  return { subject: o.subject.slice(0, 120), html, text: `Hi ${firstName},\n\n${o.intro}\n${o.sections.map(sectionText).join("")}\n${o.cta}: ${href}` };
+}
 
 // ── 4E: new funding calls that fit ───────────────────────────────────────────
 export function callsEmail(firstName: string, calls: Call[]): RenderedEmail {
@@ -85,9 +94,9 @@ export function noticeEmail(firstName: string, n: { title: string; message?: str
 }
 
 // ── 4G: accelerator invite ───────────────────────────────────────────────────
-export function cohortInviteEmail(o: { programme: string; role: string; inviter?: string | null; url: string; expiresAt: Date }): RenderedEmail {
+export function cohortInviteEmail(o: { programme: string; role: string; inviter?: string | null; startup?: string | null; url: string; expiresAt: Date }): RenderedEmail {
   const subject = `You're invited to ${o.programme} on VenturePrep`;
-  const lead = `${o.inviter ? `${o.inviter} invited you` : "You've been invited"} to join ${o.programme} as a ${o.role}.`;
+  const lead = `${o.inviter ? `${o.inviter} invited you` : "You've been invited"} to join ${o.programme} ${o.role === "founder" ? `with ${o.startup || "your startup"}` : o.role === "admin" ? "as a programme admin" : `as a ${o.role}`}.`;
   const html = baseHtml(`<h1 style="${H_STYLE}">${escapeHtml(subject)}</h1><p style="${P_STYLE}">${escapeHtml(lead)}</p>
 <p style="margin:22px 0;">${button(o.url, "Accept the invite")}</p>
 <p style="${P_STYLE}font-size:13px;color:#666;">The link works once and ends on ${escapeHtml(fmtDate(o.expiresAt.toISOString()))}. Sign in with this email address to accept.</p>`, lead);

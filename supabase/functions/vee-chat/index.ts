@@ -8,6 +8,9 @@
 //   history follows the account rather than the browser.
 // - Grounds answers in the user's profile plus live opportunities and active
 //   investors from the database, so MyGee doesn't invent programmes.
+// - Can offer to do a few things (follow-up date, follow-up draft, message to the programme, practice,
+//   deck review): the model proposes, chatTask() checks it against the founder's own rows, and the
+//   founder gets a card with a yes button (gee_tasks). Nothing is done from the chat itself.
 // - Calls the LLM via _shared/ai.ts: Groq on our own Supabase project, the Lovable
 //   AI gateway on Lovable Cloud. Keys stay server-side.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
@@ -17,6 +20,9 @@ import { allow, daily } from "../_shared/rate-limit.ts";
 import { BodyError, readJson } from "../_shared/body.ts";
 import { contextForPrompt, loadFounderContext } from "../_shared/founder-context.ts";
 import { fence, UNTRUSTED_GUARD } from "../_shared/untrusted.ts";
+import { CHAT_ACTIONS, chatTask, type FounderInput, takeAction } from "../_shared/cohort-core.ts";
+import { founderInput, putTask } from "../_shared/gee-tasks.ts";
+import { nairobiDay } from "../_shared/tz.ts";
 
 import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
@@ -49,6 +55,7 @@ Platform features you can point to (use these exact names):
 - Market (/market-intelligence) — funding rounds, investor and company profiles
 - Funding (/opportunities) — grants, accelerators, competitions, open investor calls with checked deadlines
 - Application helper (/gee/helper) — drafts answers for application forms from the Founder Vault
+- My programme (/programme) — for founders in a hub or accelerator cohort: milestones, sessions, notes, what they share
 - Investor tracker (/crm), Founder Vault and data rooms (/project), Events (/sessions), Advisors (/advisors)
 
 Rules:
@@ -155,15 +162,25 @@ serveWithCors(async (req) => {
     console.warn("vee-chat founder context", (e as Error).message);
   }
 
+  // What MyGee may act on: the founder's own tracker and programme. Founders only.
+  let input: FounderInput | null = null;
+  const { data: roleOk } = await admin.rpc("current_app_role", { _user_id: user.id });
+  if (roleOk === "founder" || roleOk == null) {
+    try { input = await founderInput(admin, user.id); } catch (e) { console.warn("vee-chat tasks", (e as Error).message); }
+  }
+  const tracker = (input?.tracker ?? []).filter((r) => r.stage_id !== "closed").slice(0, 15)
+    .map((r) => `${r.name}${r.organization ? ` (${r.organization})` : ""}: ${r.stage_id ?? "lead"}${r.next_follow_up ? `, follow-up ${r.next_follow_up}` : ""}`).join("\n");
+  const doing = input ? `\n\nWHAT YOU CAN OFFER TO DO\n${CHAT_ACTIONS}\nToday is ${nairobiDay()}.${input.home ? `\nPROGRAMME: ${fence("programme", `${input.home.cohort.name} by ${input.home.cohort.hub}`)}` : ""}\nTRACKER:\n${tracker ? fence("tracker", tracker) : "empty"}` : "";
+
   // ── LLM ───────────────────────────────────────────────────────────────────
   const messages = [
-    { role: "system" as const, content: `${SYSTEM_PROMPT}\n\nCONTEXT\n${context}${founder ? `\n\nWHAT VENTUREPREP KNOWS ABOUT THIS FOUNDER (their own data; use it, never invent beyond it):\n${fence("founder", founder)}\n${UNTRUSTED_GUARD}` : ""}` },
+    { role: "system" as const, content: `${SYSTEM_PROMPT}${doing}\n\nCONTEXT\n${context}${founder ? `\n\nWHAT VENTUREPREP KNOWS ABOUT THIS FOUNDER (their own data; use it, never invent beyond it):\n${fence("founder", founder)}\n${UNTRUSTED_GUARD}` : ""}` },
     ...history,
     { role: "user" as const, content: message },
   ];
   let reply = "";
   try {
-    const r = await aiChain(VEE_CHAIN(), messages, { maxTokens: 700, temperature: 0.4, timeoutMs: 25_000, maxWaitS: 4 });
+    const r = await aiChain(VEE_CHAIN(), messages, { user: user.id, maxTokens: 700, temperature: 0.4, timeoutMs: 25_000, maxWaitS: 4 });
     reply = r.text ?? "";
   } catch (e) {
     console.error("[vee] all models failed", e instanceof Error ? e.message : e);
@@ -175,7 +192,12 @@ serveWithCors(async (req) => {
   if (!reply) return json({ error: "MyGee returned an empty answer — please try again." }, 502);
 
   const escalate = reply.includes("[WHATSAPP]");
-  const clean = reply.replaceAll("[WHATSAPP]", "").trim().slice(0, 8000);
+  const { text, action } = takeAction(reply.replaceAll("[WHATSAPP]", ""));
+  const draft = input ? chatTask(action, input, crypto.randomUUID()) : null;
+  const taskId = draft ? await putTask(admin, user.id, draft) : null;
+  const { data: task } = taskId ? await admin.from("gee_tasks").select("id, kind, title, reason, draft, action, yes_label, status, due_on, created_at, result").eq("id", taskId).single() : { data: null };
+  const clean = (text || (task ? "I've prepared it below. Say yes and I'll do it." : "")).slice(0, 8000);
+  if (!clean) return json({ error: "MyGee returned an empty answer — please try again." }, 502);
 
   const { error: insErr } = await admin.from("vee_messages").insert([
     { conversation_id: conversationId, user_id: user.id, role: "user", content: message, page },
@@ -184,7 +206,7 @@ serveWithCors(async (req) => {
   if (insErr) console.error("Could not save MyGee messages", insErr.message);
   await admin.from("vee_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
 
-  return json({ reply: clean, escalate_whatsapp: escalate, conversation_id: conversationId });
+  return json({ reply: clean, escalate_whatsapp: escalate, conversation_id: conversationId, ...(task ? { task } : {}) });
 });
 
 // deno-lint-ignore no-explicit-any

@@ -1,227 +1,187 @@
-// ── accelerator: the accelerator / incubator portal (/portal) ────────────────
-// POST {action, ...} with the user's token:
-//   my_cohort                        → the user's cohort and role (404 when none)
-//   dashboard   {cohort_id?}         → cohort, startups (privacy-gated), sessions
-//   invite      {cohort_id, email, role, origin?}  → single-use invite link (cohort partner/admin)
-//   accept      {token}              → join the cohort the invite is for (email must match)
-//   session     {cohort_id, title, scheduled_at, ...} → schedule a group session (partner/admin)
-//   create      {org_name, cohort_name, start_date, end_date, credit_pool?, credit_limit_per_founder?} (app admin)
-// What a founder shares with their cohort is their own choice: founder_profiles.vault_data.sharing
-// {share_dna, share_vault}. Without it, peers see only the name, startup, sector and stage.
-import { serve } from "../_shared/trace.ts";
+// ── accelerator: hub and accelerator cohorts ─────────────────────────────────
+// Founders' "My programme" (/programme), the programme team's portal (/portal) and Admin ›
+// Programmes. POST {action, …} with the user's token. Who may do what is decided in one place,
+// cohort_can() in 20261231600000_cohort_core.sql: this function checks who is calling, applies
+// two-step sign-in for programme admins, makes and emails invite links, and passes the rest on.
+//   anyone     preview {token}                          what an invite link is for
+//   signed in  accept {token, sharing}, mine, home, share, tick, write, share_report, open_report,
+//              reply, numbers, leave, checkpoint
+//   the team   overview, startup, people, invite, invite_again, invite_cancel, assign, milestone,
+//              session, register, handled, report, update, remove
+//   VenturePrep admins  admin_list, create, update, invite…, delete, test_run
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
-import { cohortInviteEmail } from "../_shared/digest-core.ts";
-import { sendLogged } from "../_shared/mailer.ts";
 import { isAdminSession } from "../_shared/admin-check.ts";
-
-import { withErrorCode } from "../_shared/respond.ts";
 import { setAiAgent } from "../_shared/ai-usage.ts";
+import { BodyError, readJson } from "../_shared/body.ts";
+import { call, HttpError, needTwoStep } from "../_shared/cohort-access.ts";
+import { type Job, JOBS, runCohortJob } from "../_shared/cohort-jobs.ts";
+import { serveWithCors } from "../_shared/cors.ts";
+import { cohortInviteEmail } from "../_shared/digest-core.ts";
+import { siteUrl } from "../_shared/email.ts";
+import { logError } from "../_shared/error-log.ts";
+import { sendLogged } from "../_shared/mailer.ts";
+import { allow, clientIp, daily } from "../_shared/rate-limit.ts";
+import { withErrorCode } from "../_shared/respond.ts";
 setAiAgent("accelerator");
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
-class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
-
+  new Response(JSON.stringify(withErrorCode(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STAFF = ["mentor", "partner", "admin"];
-const MANAGERS = ["partner", "admin"];
+const id = (v: unknown, what = "Something's missing. Refresh and try again."): string => { if (!UUID.test(String(v ?? ""))) throw new HttpError(400, what); return String(v); };
+const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? v as Row : {});
 
-interface Who { id: string; email: string; isAdmin: boolean }
+const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+/** Only the hash is stored, so a copy of the database opens no invite. */
+async function hashOf(token: unknown): Promise<string> {
+  const t = String(token ?? "").trim();
+  if (!/^[0-9a-f]{64}$/i.test(t)) throw new HttpError(404, "This invite link isn't valid. Ask your programme for a new one.");
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t.toLowerCase()))));
+}
+async function newToken() { const token = hex(crypto.getRandomValues(new Uint8Array(32))); return { token, hash: await hashOf(token) }; }
+// through "/" like every emailed link (appLink); the token stays after the #, so it is never in a server log
+const joinUrl = (token: string) => `${siteUrl()}/?to=%2Fjoin#${token}`;
 
-async function membership(admin: SupabaseClient, uid: string, cohortId?: string): Promise<Row | null> {
-  let q = admin.from("cohort_members").select("cohort_id, role, credits_consumed, joined_at").eq("user_id", uid);
-  if (cohortId) q = q.eq("cohort_id", cohortId);
-  const { data } = await q.order("joined_at", { ascending: false }).limit(1);
-  return data?.[0] ?? null;
+interface Ctx { admin: SupabaseClient; uid: string; auth: string; b: Row }
+
+async function emailInvite(c: Ctx, inviteId: string, token: string): Promise<{ emailed: boolean; url: string }> {
+  const { data: i } = await c.admin.from("cohort_invites").select("email, role, expires_at, send_count, cohorts(name, organizations(name)), cohort_startups(name)").eq("id", inviteId).single();
+  const { data: me } = await c.admin.from("profiles").select("full_name").eq("id", c.uid).maybeSingle();
+  const row = i as unknown as Row;
+  const programme = row.cohorts.organizations?.name && !row.cohorts.name.includes(row.cohorts.organizations.name) ? `${row.cohorts.organizations.name}: ${row.cohorts.name}` : row.cohorts.name;
+  const r = await sendLogged(c.admin, { to: row.email, sentBy: c.uid, template: "cohort_invite", category: "essential",
+    email: cohortInviteEmail({ programme, role: row.role, startup: row.cohort_startups?.name, inviter: me?.full_name || null, url: joinUrl(token), expiresAt: new Date(row.expires_at) }) });
+  const sent = r.status === "sent";
+  await c.admin.from("cohort_invites").update(sent ? { sent_at: new Date().toISOString(), send_count: row.send_count + 1, last_error: null } : { last_error: String(r.reason ?? "not sent").slice(0, 300) }).eq("id", inviteId);
+  return { emailed: sent, url: joinUrl(token) };
 }
 
-async function cohortWithOrg(admin: SupabaseClient, cohortId: string) {
-  const { data: cohort } = await admin.from("cohorts").select("id, name, start_date, end_date, organization_id").eq("id", cohortId).maybeSingle();
-  if (!cohort) throw new HttpError(404, "Cohort not found");
-  const { data: org } = await admin.from("organizations").select("id, name, credit_pool, credit_limit_per_founder").eq("id", cohort.organization_id).maybeSingle();
-  return { cohort, org: org ?? { name: "", credit_pool: 0, credit_limit_per_founder: 0 } };
+async function invite(c: Ctx) {
+  const rows: Row[] = Array.isArray(c.b.rows) ? c.b.rows.slice(0, 100) : [];
+  if (!rows.length) throw new HttpError(400, "Add at least one person");
+  const made = await Promise.all(rows.map(async (r) => ({ r, ...(await newToken()) })));
+  const tokenOf = new Map(made.map((m) => [m.hash, m.token]));
+  const out = await call<Row[]>(c.admin, "cohort_invite_many", { _actor: c.uid, _cohort: id(c.b.cohort_id), _rows: made.map(({ r, hash }) => ({ email: r.email, name: r.name, startup: r.startup, role: r.role, token_hash: hash })) });
+  const results: Row[] = out.map((o) => ({ email: o.email, role: o.role, ok: o.ok, why: o.why, id: o.invite_id }));
+  // three at a time: quick enough for a full cohort, gentle on the mail service
+  const queue = out.map((o, i) => ({ o, i })).filter((x) => x.o.ok);
+  await Promise.all([0, 1, 2].map(async () => { for (let q = queue.shift(); q; q = queue.shift()) Object.assign(results[q.i], await emailInvite(c, q.o.invite_id, tokenOf.get(q.o.token_hash)!)); }));
+  return { results };
 }
 
-async function myCohort(admin: SupabaseClient, who: Who) {
-  const m = await membership(admin, who.id);
-  if (!m) throw new HttpError(404, "You're not in an accelerator cohort yet. Ask your programme manager for an invite link.");
-  const { cohort, org } = await cohortWithOrg(admin, m.cohort_id);
-  return { cohort_id: m.cohort_id, role: m.role, cohort_name: cohort.name, org_name: org.name };
+async function inviteAgain(c: Ctx) {
+  const { token, hash } = await newToken();
+  await call(c.admin, "cohort_invite_change", { _actor: c.uid, _invite: id(c.b.invite_id), _token_hash: hash });
+  return emailInvite(c, c.b.invite_id, token);
 }
 
-async function dashboard(admin: SupabaseClient, who: Who, b: Row) {
-  const m = await membership(admin, who.id, UUID.test(String(b.cohort_id ?? "")) ? b.cohort_id : undefined);
-  if (!m && !(who.isAdmin && UUID.test(String(b.cohort_id ?? "")))) throw new HttpError(404, "You're not in this cohort.");
-  const cohortId = m?.cohort_id ?? b.cohort_id;
-  const role = m?.role ?? "admin";
-  const staff = who.isAdmin || STAFF.includes(role);
-  const { cohort, org } = await cohortWithOrg(admin, cohortId);
-  const { data: members } = await admin.from("cohort_members").select("user_id, role, credits_consumed").eq("cohort_id", cohortId);
-  const founders = (members ?? []).filter((x) => x.role === "founder");
-  const ids = founders.map((f) => f.user_id);
-  const { data: profiles } = ids.length
-    ? await admin.from("founder_profiles").select("user_id, full_name, startup_name, sector, stage, readiness_score, investor_persona, target_raise_usd, vault_data").in("user_id", ids)
-    : { data: [] as Row[] };
-  const byUser = new Map((profiles ?? []).map((p) => [p.user_id, p]));
-  const startups = founders.map((f) => {
-    const p: Row = byUser.get(f.user_id) ?? {};
-    const sharing = (p.vault_data && typeof p.vault_data === "object" ? p.vault_data.sharing : null) ?? {};
-    const own = f.user_id === who.id;
-    const dna = own || sharing.share_dna === true;
-    return {
-      user_id: f.user_id,
-      founder_name: p.full_name || "Founder",
-      startup_name: p.startup_name || "Unnamed startup",
-      sector: p.sector || "—",
-      stage: p.stage || "—",
-      // Programme staff see readiness; peers only when the founder shares their DNA.
-      readiness_score: staff || dna ? (p.readiness_score ?? 0) : null,
-      credits_consumed: staff || own ? f.credits_consumed ?? 0 : null,
-      dna_archetype: dna ? (p.investor_persona || "Not assessed") : "Private",
-      target_raise_usd: own || sharing.share_vault === true ? (p.target_raise_usd ?? null) : null,
-      sharing_settings: { share_dna: sharing.share_dna === true, share_vault: sharing.share_vault === true },
-    };
-  });
-  const scored = startups.filter((s) => typeof s.readiness_score === "number");
-  const { data: sessions } = await admin.from("group_sessions")
-    .select("id, title, description, session_type, scheduled_at, duration_minutes, meeting_link, status")
-    .eq("cohort_id", cohortId).order("scheduled_at", { ascending: true }).limit(50);
-  return {
-    cohort_id: cohortId,
-    cohort_name: cohort.name,
-    org_name: org.name,
-    role,
-    start_date: cohort.start_date,
-    end_date: cohort.end_date,
-    credit_pool: org.credit_pool,
-    credit_limit_per_founder: org.credit_limit_per_founder,
-    my_credits_consumed: m?.credits_consumed ?? 0,
-    stats: {
-      total_startups: founders.length,
-      total_mentors: (members ?? []).filter((x) => ["mentor", "partner"].includes(x.role)).length,
-      average_readiness: scored.length ? Math.round(scored.reduce((s, x) => s + (x.readiness_score as number), 0) / scored.length) : null,
-    },
-    startups,
-    sessions: sessions ?? [],
-  };
+/** Hides one reason on the attention list for a week. */
+async function handled(c: Ctx) {
+  const { data: s } = await c.admin.from("cohort_startups").select("id, cohort_id").eq("id", id(c.b.startup_id)).maybeSingle();
+  await call(c.admin, "cohort_need", { _actor: c.uid, _cohort: s?.cohort_id ?? null, _startup: c.b.startup_id, _scope: "coach" });
+  const rule = String(c.b.rule ?? "");
+  if (!["help", "baseline", "late", "quiet", "stuck"].includes(rule)) throw new HttpError(400, "Unknown reason");
+  await c.admin.from("cohort_attention_marks").upsert({ startup_id: c.b.startup_id, rule, marked_by: c.uid, until: new Date(Date.now() + 7 * 86_400_000).toISOString() });
+  return { ok: true };
 }
 
-async function requireManager(admin: SupabaseClient, who: Who, cohortId: string) {
-  if (!UUID.test(cohortId)) throw new HttpError(400, "Unknown cohort");
-  if (who.isAdmin) return;
-  const m = await membership(admin, who.id, cohortId);
-  if (!m || !MANAGERS.includes(m.role)) throw new HttpError(403, "Only the programme's partners and admins can do this.");
+async function testRun(c: Ctx) {
+  if (!JOBS.includes(c.b.job)) throw new HttpError(400, "Unknown job");
+  const { data } = await c.admin.from("cohorts").select("id, is_test").eq("id", id(c.b.cohort_id)).maybeSingle();
+  if (!data?.is_test) throw new HttpError(403, "Only a test cohort's emails can be sent by hand");
+  return runCohortJob(c.admin, { job: c.b.job as Job, cohortIds: [data.id], maxEmails: 12, deadline: Date.now() + 60_000, again: String(Date.now()) });
 }
 
-async function invite(admin: SupabaseClient, who: Who, b: Row) {
-  const cohortId = String(b.cohort_id ?? "");
-  await requireManager(admin, who, cohortId);
-  const email = String(b.email ?? "").trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, "Enter a valid email address.");
-  const role = ["founder", "mentor", "partner"].includes(b.role) ? b.role : "founder";
-  const hours = Math.min(Math.max(Number(b.expires_in_hours) || 72, 1), 24 * 14);
-  const { data, error } = await admin.from("cohort_invites").insert({
-    cohort_id: cohortId, email, role, expires_at: new Date(Date.now() + hours * 3600_000).toISOString(), created_by: who.id,
-  }).select("token, expires_at").single();
-  if (error) throw error;
-  const origin = /^https?:\/\/[\w.-]+(:\d+)?$/.test(String(b.origin ?? "")) ? String(b.origin) : (Deno.env.get("SITE_URL") ?? "").replace(/\/+$/, "");
-  const inviteUrl = `${origin}/portal?token=${data.token}`;
-  // Email the invite too; the link can still be copied if the email doesn't arrive.
-  const [{ data: cohort }, { data: me }] = await Promise.all([
-    admin.from("cohorts").select("name").eq("id", cohortId).maybeSingle(),
-    admin.from("profiles").select("full_name").eq("id", who.id).maybeSingle(),
-  ]);
-  const sent = await sendLogged(admin, {
-    to: email, sentBy: who.id, template: "cohort_invite", category: "essential",
-    email: cohortInviteEmail({ programme: cohort?.name || "a programme", role, inviter: me?.full_name || null, url: inviteUrl, expiresAt: new Date(data.expires_at) }),
-  });
-  return { token: data.token, invite_url: inviteUrl, expires_at: data.expires_at, email, role, emailed: sent.status === "sent" };
-}
+const rpc = (fn: string, args: (c: Ctx) => Row) => (c: Ctx) => call(c.admin, fn, { _actor: c.uid, ...args(c) }).then((r) => r ?? { ok: true });
+const cohort = (c: Ctx) => ({ _cohort: id(c.b.cohort_id) });
 
-async function accept(admin: SupabaseClient, who: Who, b: Row) {
-  const token = String(b.token ?? "").trim();
-  if (!/^[0-9a-f]{32,80}$/i.test(token)) throw new HttpError(400, "That invite link isn't valid.");
-  const { data: inv } = await admin.from("cohort_invites").select("*").eq("token", token).maybeSingle();
-  if (!inv) throw new HttpError(404, "That invite link isn't valid.");
-  if (inv.email !== who.email.toLowerCase()) throw new HttpError(403, `This invite is for ${inv.email.replace(/^(.).*(@.*)$/, "$1…$2")}. Sign in with that email.`);
-  const existing = await membership(admin, who.id, inv.cohort_id);
-  if (existing) return { ok: true, cohort_id: inv.cohort_id, role: existing.role, message: "You're already in this cohort." };
-  if (inv.accepted_at) throw new HttpError(410, "This invite has already been used.");
-  if (Date.parse(inv.expires_at) < Date.now()) throw new HttpError(410, "This invite has expired. Ask for a new one.");
-  const { error } = await admin.from("cohort_members").insert({ cohort_id: inv.cohort_id, user_id: who.id, role: inv.role, credits_consumed: 0 });
-  if (error) throw error;
-  await admin.from("cohort_invites").update({ accepted_at: new Date().toISOString(), accepted_by: who.id }).eq("id", inv.id);
-  return { ok: true, cohort_id: inv.cohort_id, role: inv.role };
-}
+const MEMBER: Record<string, (c: Ctx) => Promise<unknown>> = {
+  accept: async (c) => {
+    if (!(await allow(c.admin, { key: `hour:cohort-accept:${c.uid}`, limit: 20, windowS: 3600 }))) throw new HttpError(429, "Too many tries. Wait an hour, or ask your programme.", "rate_limited");
+    const s = obj(c.b.sharing);
+    return call(c.admin, "cohort_accept", { _actor: c.uid, _token_hash: await hashOf(c.b.token), _sharing: { progress: s.progress === true, tracker: s.tracker === true, numbers: s.numbers === true } });
+  },
+  mine: async (c) => ({ cohorts: await call(c.admin, "cohort_mine", { _actor: c.uid }) }),
+  home: rpc("cohort_home", cohort),
+  share: rpc("cohort_set_sharing", (c) => ({ ...cohort(c), _scope: String(c.b.scope), _on: c.b.on === true })),
+  tick: rpc("cohort_tick", (c) => ({ _what: c.b.what === "milestone" ? "milestone" : "action", _id: id(c.b.id), _done: c.b.done !== false })),
+  share_report: rpc("cohort_share_report", (c) => ({ ...cohort(c), _kind: String(c.b.kind), _report: id(c.b.report_id), _note: c.b.note ? String(c.b.note) : null, _on: c.b.on !== false })),
+  reply: rpc("cohort_session_reply", (c) => ({ _session: id(c.b.session_id), _reply: String(c.b.reply) })),
+  numbers: rpc("cohort_submit_numbers", (c) => ({ ...cohort(c), _p: obj(c.b.numbers) })),
+  checkpoint: rpc("cohort_checkpoint_open", (c) => ({ _checkpoint: id(c.b.checkpoint_id) })),
+  leave: rpc("cohort_leave", (c) => ({ ...cohort(c), _who: c.uid })),
+};
+// Used by founders and by the team: the two-step rule applies to whoever is a programme admin.
+const TEAM: Record<string, (c: Ctx) => Promise<unknown>> = {
+  overview: rpc("cohort_overview", cohort),
+  startup: rpc("cohort_startup", (c) => ({ _startup: id(c.b.startup_id) })),
+  write: rpc("cohort_write", (c) => ({ _startup: id(c.b.startup_id), _p: obj(c.b.note) })),
+  open_report: rpc("cohort_open_report", (c) => ({ _share: id(c.b.share_id) })),
+  people: rpc("cohort_people", cohort),
+  invite, invite_again: inviteAgain,
+  invite_cancel: rpc("cohort_invite_change", (c) => ({ _invite: id(c.b.invite_id), _token_hash: null })),
+  assign: rpc("cohort_assign", (c) => ({ _startup: id(c.b.startup_id), _mentor: id(c.b.mentor_id), _on: c.b.on !== false })),
+  milestone: rpc("cohort_save_milestone", (c) => ({ ...cohort(c), _p: obj(c.b.milestone) })),
+  session: rpc("cohort_save_session", (c) => ({ ...cohort(c), _p: obj(c.b.session) })),
+  register: rpc("cohort_register", (c) => ({ _session: id(c.b.session_id), _marks: c.b.marks ? obj(c.b.marks) : null })),
+  report: rpc("cohort_report", cohort),
+  update: rpc("cohort_update", (c) => ({ ...cohort(c), _p: obj(c.b.changes) })),
+  remove: rpc("cohort_leave", (c) => ({ ...cohort(c), _who: id(c.b.user_id) })),
+  handled,
+};
+const ADMIN: Record<string, (c: Ctx) => Promise<unknown>> = {
+  admin_list: async (c) => ({ cohorts: await call(c.admin, "cohort_admin_list", { _actor: c.uid }) }),
+  create: async (c) => ({ cohort_id: await call(c.admin, "cohort_create", { _actor: c.uid, _p: { ...obj(c.b.cohort), is_test: false } }) }),
+  delete: rpc("cohort_delete", cohort),
+  test_run: testRun,
+};
+// Admin actions that change something are in the change log like every other (admin_audit_log).
+const LOGGED = new Set(["create", "delete", "test_run"]);
+const READS = new Set(["mine", "home", "overview", "startup", "people", "report", "open_report", "admin_list", "checkpoint"]);
 
-async function session(admin: SupabaseClient, who: Who, b: Row) {
-  const cohortId = String(b.cohort_id ?? "");
-  await requireManager(admin, who, cohortId);
-  const title = String(b.title ?? "").trim().slice(0, 200);
-  const when = Date.parse(String(b.scheduled_at ?? ""));
-  if (!title) throw new HttpError(400, "Add a title.");
-  if (!Number.isFinite(when)) throw new HttpError(400, "Choose a date and time.");
-  const link = String(b.meeting_link ?? "").trim();
-  const { data, error } = await admin.from("group_sessions").insert({
-    cohort_id: cohortId, title, description: String(b.description ?? "").slice(0, 2000) || null,
-    session_type: ["workshop", "office_hours", "masterclass", "ama"].includes(b.session_type) ? b.session_type : "workshop",
-    max_attendees: Math.min(Math.max(Number(b.max_attendees) || 30, 1), 500),
-    scheduled_at: new Date(when).toISOString(), duration_minutes: Math.min(Math.max(Number(b.duration_minutes) || 60, 15), 480),
-    meeting_link: /^https?:\/\//i.test(link) ? link : null, status: "scheduled",
-  }).select("id, title, scheduled_at").single();
-  if (error) throw error;
-  return { ok: true, session_id: data.id, title: data.title, scheduled_at: data.scheduled_at };
-}
-
-async function create(admin: SupabaseClient, who: Who, b: Row) {
-  if (!who.isAdmin) throw new HttpError(403, "Only VenturePrep admins can set up a programme.");
-  const orgName = String(b.org_name ?? "").trim().slice(0, 200);
-  const cohortName = String(b.cohort_name ?? "").trim().slice(0, 200);
-  const start = Date.parse(String(b.start_date ?? ""));
-  const end = Date.parse(String(b.end_date ?? ""));
-  if (!orgName || !cohortName) throw new HttpError(400, "Add the organisation and cohort names.");
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) throw new HttpError(400, "Choose a start date and a later end date.");
-  const slug = `${orgName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50)}-${crypto.randomUUID().slice(0, 6)}`;
-  const { data: org, error: oe } = await admin.from("organizations").insert({
-    name: orgName, slug, credit_pool: Math.max(Number(b.credit_pool) || 0, 0), credit_limit_per_founder: Math.max(Number(b.credit_limit_per_founder) || 0, 0),
-  }).select("id").single();
-  if (oe) throw oe;
-  const { data: cohort, error: ce } = await admin.from("cohorts").insert({
-    organization_id: org.id, name: cohortName, start_date: new Date(start).toISOString(), end_date: new Date(end).toISOString(),
-  }).select("id").single();
-  if (ce) throw ce;
-  await admin.from("cohort_members").insert({ cohort_id: cohort.id, user_id: who.id, role: "admin", credits_consumed: 0 });
-  return { ok: true, cohort_id: cohort.id, role: "admin" };
-}
-
-serve(async (req) => {
+serveWithCors(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL")!;
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return json({ error: "Sign in first" }, 401);
-  const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
-  const { data: { user } } = await userClient.auth.getUser();
-  if (!user) return json({ error: "Your session has ended — sign in again" }, 401);
+  const auth = req.headers.get("Authorization") ?? "";
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const who: Who = { id: user.id, email: user.email ?? "", isAdmin: await isAdminSession(admin, user.id, authHeader) };
-  const b = await req.json().catch(() => ({}));
-  const actions: Record<string, (a: SupabaseClient, w: Who, b: Row) => Promise<unknown>> = {
-    my_cohort: (a, w) => myCohort(a, w), dashboard, invite, accept, session, create,
-  };
-  const fn = actions[String(b?.action)];
-  if (!fn) return json({ error: "Unknown action" }, 400);
+  let uid: string | null = null;
   try {
-    return json(await fn(admin, who, b));
+    const b = obj(await readJson(req, 64_000));
+    const action = String(b.action ?? "");
+    if (action === "preview") {
+      if (!(await allow(admin, { key: `hour:cohort-preview:${clientIp(req)}`, limit: 60, windowS: 3600 }))) throw new HttpError(429, "Too many tries. Wait an hour, then open the link again.", "rate_limited");
+      const p = await call(admin, "cohort_invite_preview", { _token_hash: await hashOf(b.token) });
+      if (!p) throw new HttpError(404, "This invite link isn't valid. Ask your programme for a new one.");
+      return json(p);
+    }
+    const { data: { user } } = await createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } }).auth.getUser();
+    if (!user) throw new HttpError(401, "Your session has ended — sign in again", "auth_required");
+    uid = user.id;
+    const c: Ctx = { admin, uid, auth, b };
+    const fn = MEMBER[action] ?? TEAM[action] ?? ADMIN[action];
+    if (!fn) throw new HttpError(400, "Unknown action");
+    if (!(await allow(admin, { key: `min:cohort:${uid}`, limit: 90, windowS: 60 }, ...(READS.has(action) ? [] : [daily("cohort-write", uid, 500)])))) throw new HttpError(429, "Slow down a little and try again in a minute.", "rate_limited");
+    if (ADMIN[action] && !(await isAdminSession(admin, uid, auth))) throw new HttpError(403, "Admins only");
+    if (TEAM[action]) {
+      // A VenturePrep admin's own powers here (setting up) need their admin session too.
+      const { data: vp } = await admin.rpc("has_role", { _user_id: uid, _role: "admin" });
+      if (vp === true && !(await isAdminSession(admin, uid, auth))) throw new HttpError(403, "Sign in with your code first", "two_step");
+      await needTwoStep(admin, uid, auth);
+    }
+    const out = await fn(c);
+    if (LOGGED.has(action)) await admin.from("admin_audit_log").insert({ admin_id: uid, action: `cohort_${action}`, target: String((out as Row)?.cohort_id ?? b.cohort_id ?? ""), table_name: "cohorts", details: action === "test_run" ? { job: b.job } : {}, by_admin: true });
+    return json(out);
   } catch (e) {
-    if (e instanceof HttpError) return json({ error: e.message }, e.status);
-    console.error("[accelerator]", e);
+    if (e instanceof HttpError) return json({ error: e.message, code: e.code }, e.status);
+    if (e instanceof BodyError) return json({ error: e.message, code: e.code }, e.status);
+    await logError("accelerator", (e as Error).message, null, uid);
     return json({ error: "Something went wrong. Try again." }, 500);
   }
 });

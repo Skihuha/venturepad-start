@@ -34,7 +34,7 @@ export const daily = (feature: string, userId: string, limit: number): RateRule 
  */
 export const BACKGROUND_AI_AGENTS = new Set([
   "deal-radar", "opportunities-feeds", "opportunities-verify", "events-feed", "graph-crawl", "graph-snapshot",
-  "gee-checks", "whatsapp-digest", "market-alerts", "email-sweep", "founder-nudges", "opportunity-reminders",
+  "gee-checks", "whatsapp-digest", "market-alerts", "email-sweep", "founder-nudges", "opportunity-reminders", "cohort-jobs",
 ]);
 
 export function aiBudgets(env: (k: string) => string | undefined = (k) => Deno.env.get(k)) {

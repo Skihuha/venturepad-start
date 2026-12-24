@@ -9,7 +9,8 @@
 //   EMAIL_REPLY_TO   optional reply-to
 //   SITE_URL         app URL used in links
 
-const RESEND_API = "https://api.resend.com";
+// RESEND_API_BASE: only the local test stack sets it, to a stand-in that sends nothing.
+const RESEND_API = Deno.env.get("RESEND_API_BASE") || "https://api.resend.com";
 // Brand: navy and green (same as the app).
 export const BRAND_NAVY = "#0F1419";
 export const BRAND_GREEN = "#7ED957";
