@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { GUIDES as INDEX } from "@/lib/guides-index";
 import { GUIDES } from "@/lib/guides";
 import { applySeo, fundSeo, isDataPage, jsonLdText, sectorSeo, seedSeo, seoFor, STATIC_PATHS } from "@/lib/seo";
-import { pageTitle } from "@/lib/page-title";
+import { HOME_TITLE, pageTitle } from "@/lib/page-title";
 import { reportSlug, shownDate, type SectorPage } from "@/lib/public-pages";
 import { cleanDescription } from "@/lib/public-calls";
 import { sourceOf } from "@/lib/traffic-source";
@@ -19,6 +19,12 @@ describe("titles and descriptions", () => {
     expect(new Set(all.map((s) => s.title)).size).toBe(all.length);
     expect(new Set(all.map((s) => s.description)).size).toBe(all.length);
     for (const s of all) { expect(s.title.length, s.title).toBeLessThanOrEqual(75); expect(s.description.length, s.description).toBeLessThanOrEqual(175); }
+  });
+  it("the homepage says the same in index.html, the tab and the sitemap page", () => {
+    const html = readFileSync("index.html", "utf8");
+    expect(seoFor("/")!.title).toBe(HOME_TITLE);
+    expect(html).toContain(`<title>${HOME_TITLE}</title>`);
+    expect(html).toContain(`<meta name="description" content="${seoFor("/")!.description}" />`);
   });
   it("match the browser tab, and private pages have none", () => {
     expect(pageTitle("/guides/pitch-deck-slides")).toBe(seoFor("/guides/pitch-deck-slides")!.title);

@@ -34,7 +34,7 @@ const SOLUTIONS: Record<string, [string, string]> = {
 };
 
 const STATIC: Record<string, Seo> = {
-  "/": { title: "VenturePrep — Close your funding round faster", description: "Find who has funded startups in your sector, then get your deck and pitch ready for them. For founders in Africa.",
+  "/": { title: "VenturePrep — Everything between you and closing the round", description: "Find investors who back startups like yours, fix your deck, practise the hard questions and share your data room, with MyGee, your co-founder. For founders in Africa.",
     jsonLd: [ORGANIZATION, { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: "VenturePrep", url: `${SITE_URL}/`, publisher }] },
   "/about": { title: t("About us"), description: `${SITE_LINE} Who runs it and where the data comes from.`, jsonLd: [{ "@type": "AboutPage", name: "About VenturePrep", url: `${SITE_URL}/about`, mainEntity: ORGANIZATION }] },
   "/tools": { title: t("Fundraising tools for founders"), description: "Deck review, pitch practice, investor matching, term sheet reading, data rooms and more for founders in Africa: what each does, a sample and what it costs." },
