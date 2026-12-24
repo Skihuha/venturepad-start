@@ -13,6 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +27,7 @@ import { trackFirstResult } from "@/lib/funnel";
 import { BuySheet } from "@/components/billing/BuySheet";
 import SimulationDebrief from "./simulation/SimulationDebrief";
 import SimulationRoom from "./simulation/SimulationRoom";
+import CheckpointCard from "./simulation/CheckpointCard";
 import SimulationLobby from "./simulation/SimulationLobby";
 
 type Screen = "lobby" | "room" | "debrief";
@@ -44,6 +46,8 @@ const store = {
 
 // ── SECTION: State ────────────────────────────────────────────────────────────
 export default function SimulationPage() {
+  // A programme's pitch: opened from My programme with its id (pages/simulation/CheckpointCard.tsx).
+  const checkpointId = useSearchParams()[0].get("checkpoint");
   const [screen, setScreen] = useState<Screen>("lobby");
   const [session, setSession] = useState<SimStartResult | null>(null);
   const [messages, setMessages] = useState<SimMessage[]>([]);
@@ -208,13 +212,13 @@ export default function SimulationPage() {
   // ── SECTION: Handlers ───────────────────────────────────────────────────────
   const [buyOpen, setBuyOpen] = useState(false);
   const handleStart = async () => {
-    if (!selectedPersona) {
+    if (!selectedPersona && !checkpointId) {
       toast({ title: "Choose an investor", description: "Pick who you're meeting first.", variant: "destructive" });
       return;
     }
     setStarting(true);
     try {
-      const res = await simRoom.start({
+      const res = checkpointId ? await simRoom.startCheckpoint(checkpointId) : await simRoom.start({
         persona_id: selectedPersona, panel_persona_id: panelPersona || undefined,
         stage: selectedStage, difficulty: selectedDifficulty, mode, brief_mode: briefMode,
       });
@@ -258,6 +262,7 @@ export default function SimulationPage() {
       setScreen("debrief");
       store.set(ACTIVE_KEY, null);
       queryClient.invalidateQueries({ queryKey: ["simMemory"] });
+      if (checkpointId) queryClient.invalidateQueries({ queryKey: ["cohort"] });
     } catch (e) {
       const err = e instanceof SimError ? e : null;
       if (err?.code === "empty") {
@@ -352,7 +357,7 @@ export default function SimulationPage() {
 
   // ── SECTION: Render ─────────────────────────────────────────────────────────
   if (screen === "debrief" && report) {
-    return <SimulationDebrief report={report} onReset={resetToLobby} sessionId={session?.id ?? null} />;
+    return <SimulationDebrief programme={!!checkpointId} report={report} onReset={resetToLobby} sessionId={session?.id ?? null} />;
   }
 
   if (ending || endError) {
@@ -412,7 +417,7 @@ export default function SimulationPage() {
   return (
     <>
     <BuySheet open={buyOpen} need="meeting" onClose={() => setBuyOpen(false)} onPaid={() => void handleStart()} />
-    <SimulationLobby
+    {checkpointId ? <CheckpointCard id={checkpointId} starting={starting} onStart={handleStart} /> : <SimulationLobby
       stageOptions={stageOptions}
       difficultyOptions={difficultyOptions}
       personas={personas}
@@ -444,7 +449,7 @@ export default function SimulationPage() {
       }}
       onCloseBrief={() => setShowBrief(false)}
       onConfirm={handleStart}
-    />
+    />}
     </>
   );
 }

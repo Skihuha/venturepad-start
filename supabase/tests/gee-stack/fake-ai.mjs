@@ -7,6 +7,7 @@
 import http from "node:http";
 const port = Number(process.argv[2]);
 let garbageCount = 0;
+const emails = [];
 
 const between = (text, open, close) => { const a = text.indexOf(open); if (a < 0) return ""; const b = text.indexOf(close, a + open.length); return text.slice(a + open.length, b < 0 ? undefined : b); };
 const section = (text, head) => {
@@ -113,10 +114,17 @@ const seen = [];
 
 http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/__prompts") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(seen)); }
+  if (req.method === "GET" && req.url === "/__emails") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(emails)); }
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
     const body = JSON.parse(raw || "{}");
+    // stands in for the email service (RESEND_API_BASE): keeps what would have been sent; "bounce" in an address fails
+    if (req.url === "/emails") {
+      if (String(body.to).includes("bounce")) { res.writeHead(422, { "content-type": "application/json" }); return res.end(JSON.stringify({ message: "Invalid address" })); }
+      emails.push({ to: body.to[0], subject: body.subject, text: body.text, at: Date.now() }); if (emails.length > 500) emails.shift();
+      res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ id: `local-${emails.length}` }));
+    }
     const msgs = body.messages ?? [];
     const sys = msgs.find((m) => m.role === "system")?.content ?? "";
     const user = msgs.filter((m) => m.role === "user").map((m) => m.content).join("\n");
@@ -157,6 +165,17 @@ http.createServer((req, res) => {
       const traction = /traction[^:]*: ([^\n]+)/i.exec(user)?.[1] ?? "[traction]";
       content = JSON.stringify({ subject: `Intro: raising for our company`, body: `Hello ${fund} team,\n\nWe are writing because your focus fits ours. ${traction}\n\nCould we have a 20-minute call?`, used_fact_ids: [], missing: [] });
     }
+    // MyGee's chat: "follow up with <name> on <date>" and "tell my programme <text>" get the matching ACTION line
+    else if (sys.startsWith("You are MyGee, the founder's co-founder inside")) {
+      const last = msgs[msgs.length - 1].content;
+      const f = /follow up with (.+?) on (\d{4}-\d{2}-\d{2})/i.exec(last), p = /tell my programme (.+)/i.exec(last);
+      content = f ? `Good idea.\nACTION: ${JSON.stringify({ type: "follow_up_on", investor: f[1], date: f[2] })}` : p ? `I'll pass it on once you say yes.\nACTION: ${JSON.stringify({ type: "ask_programme", text: p[1] })}` : "Here is what I'd do first.";
+    }
+    else if (sys.startsWith("You are MyGee, a co-founder helping")) {
+      const m = between(user, "<untrusted_message>\n", "\n</untrusted_message>");
+      content = user.includes("INVENT") ? `${m} We already have 9,000 customers.` : `${m}\nThank you for reading.`;
+    }
+    else if (!body.response_format && /investor/i.test(sys)) content = "Good to meet you. What does your company do, and for whom?";
     else content = "{}";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ id: "local", model: body.model, choices: [{ index: 0, message: { role: "assistant", content } }] }));

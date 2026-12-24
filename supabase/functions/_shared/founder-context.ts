@@ -24,6 +24,8 @@ export interface FounderContext {
   sim: { meetings: number; last_score: number | null; weak_areas: string[]; at: string | null };
   /** What the founder told MyGee they came to do (founder_goals). */
   goal: { goal: string; win_30d: string | null; raising: string | null } | null;
+  /** The hub or accelerator cohort they're in now: what's next and what they were asked to do. */
+  programme: { name: string; hub: string | null; day: number; days: number; next: string[]; actions: string[] } | null;
 }
 
 // Words for founder_goals keys (the browser's lib/goals.ts holds the same choices).
@@ -45,6 +47,12 @@ const RAISING_WORDS: Record<string, string> = { not_yet: "not raising yet", soon
 const CACHE = new Map<string, { at: number; value: FounderContext }>();
 const TTL_MS = 60_000;
 
+/** The founder's live cohort, for prompts: names and dates only, no scores and nobody else's data. */
+export async function loadProgramme(admin: SupabaseClient, uid: string): Promise<Row | null> {
+  const { data } = await admin.rpc("cohort_context", { _user: uid });
+  return (data as Row | null) ?? null;
+}
+
 /** Forget a founder's cached context (call after writing something it reads). */
 export function forgetFounderContext(uid: string) { CACHE.delete(uid); }
 
@@ -53,7 +61,7 @@ const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? 
 /** Builds the context from rows; kept separate from the queries so it can be tested. */
 export function buildFounderContext(uid: string, rows: {
   identity?: Row | null; profile?: Row | null; ledger?: Row[]; dnaReport?: Row | null; dnaAt?: string | null;
-  review?: Row | null; reviewAt?: string | null; simReports?: Row[]; simAt?: string | null; goal?: Row | null;
+  review?: Row | null; reviewAt?: string | null; simReports?: Row[]; simAt?: string | null; goal?: Row | null; programme?: Row | null;
 }): FounderContext {
   const facts = collectFacts({ identity: rows.identity ?? null, profile: rows.profile ?? null, ledger: rows.ledger ?? [] });
   const p = rows.profile;
@@ -101,13 +109,17 @@ export function buildFounderContext(uid: string, rows: {
       win_30d: (str(rows.goal.win_30d_text) ?? WIN_WORDS[rows.goal.win_30d] ?? null)?.slice(0, 300) ?? null,
       raising: RAISING_WORDS[rows.goal.raising_status] ?? null,
     } : null,
+    programme: rows.programme?.name ? {
+      name: String(rows.programme.name).slice(0, 120), hub: str(rows.programme.hub), day: Number(rows.programme.day) || 0, days: Number(rows.programme.days) || 0,
+      next: (rows.programme.next ?? []).map(String).slice(0, 3), actions: (rows.programme.actions ?? []).map(String).slice(0, 3),
+    } : null,
   };
 }
 
 export async function loadFounderContext(admin: SupabaseClient, uid: string, opts: { fresh?: boolean } = {}): Promise<FounderContext> {
   const hit = CACHE.get(uid);
   if (!opts.fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value;
-  const [identity, profile, ledger, dna, review, goal] = await Promise.all([
+  const [identity, profile, ledger, dna, review, goal, programme] = await Promise.all([
     admin.from("vault_identity").select("profile,dna,updated_at").eq("user_id", uid).maybeSingle(),
     admin.from("founder_profiles").select("id,full_name,startup_name,website,country,sector,sub_vertical,stage,founder_type,business_model,target_customer_segment,traction_summary,impact_mission,monthly_revenue_range,funding_raised_range,target_raise_usd,operating_countries,created_at")
       .eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -115,6 +127,7 @@ export async function loadFounderContext(admin: SupabaseClient, uid: string, opt
     admin.from("agent0_sessions").select("created_at, agent0_reports(report_data, archetype)").eq("user_id", uid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("deck_reviews").select("result, created_at").eq("user_id", uid).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("founder_goals").select("goal, goal_text, win_30d, win_30d_text, raising_status").eq("user_id", uid).maybeSingle(),
+    loadProgramme(admin, uid).catch(() => null),
   ]);
   let simReports: Row[] = [];
   let simAt: string | null = null;
@@ -131,7 +144,7 @@ export async function loadFounderContext(admin: SupabaseClient, uid: string, opt
     identity: identity.data as Row | null, profile: profile.data as Row | null, ledger: (ledger.data ?? []) as Row[],
     dnaReport: r0 ? { archetype: r0.archetype, ...(r0.report_data ?? {}) } : null, dnaAt: (dna.data as Row | null)?.created_at ?? null,
     review: (review.data as Row | null)?.result ?? null, reviewAt: (review.data as Row | null)?.created_at ?? null,
-    simReports, simAt, goal: goal.error ? null : (goal.data as Row | null),
+    simReports, simAt, goal: goal.error ? null : (goal.data as Row | null), programme,
   });
   CACHE.set(uid, { at: Date.now(), value });
   return value;
@@ -146,6 +159,7 @@ export function contextForPrompt(c: FounderContext, opts: { maxChars?: number; i
   const parts: string[] = [];
   if (c.profile) parts.push(`Founder: ${[c.profile.name, c.profile.company && `of ${c.profile.company}`].filter(Boolean).join(" ")}; ${[c.profile.sector, c.profile.stage, c.profile.country].filter(Boolean).join(", ")}`);
   if (c.goal) parts.push(`Goal (the founder's own choice or words): ${c.goal.goal}${c.goal.win_30d ? `; a win in the next 30 days: ${c.goal.win_30d}` : ""}${c.goal.raising ? `; ${c.goal.raising}` : ""}`);
+  if (c.programme) parts.push(`Programme: ${c.programme.name}${c.programme.hub ? ` by ${c.programme.hub}` : ""}, day ${c.programme.day} of ${c.programme.days}.${c.programme.next.length ? ` Next milestones: ${c.programme.next.join("; ")}.` : ""}${c.programme.actions.length ? ` Asked by the programme: ${c.programme.actions.join("; ")}.` : ""}`);
   if (inc.has("facts") && c.facts.length) parts.push(`Facts (with sources):\n${factsForPrompt(c.facts)}`);
   if (inc.has("facts") && c.conflicts.length) parts.push(`These facts disagree, don't pick one: ${c.conflicts.map((x) => `${x.label} (${x.values.join(" vs ")})`).join("; ")}`);
   if (inc.has("dna") && c.dna) {

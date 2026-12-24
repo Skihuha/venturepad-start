@@ -86,7 +86,7 @@ start ai node "$HERE/fake-ai.mjs" $AI_PORT
 if [ "${GEE_REAL_AI:-}" = "1" ] && [ -n "${GROQ_API_KEY:-}" ]; then AI_ENV=(GROQ_API_KEY="$GROQ_API_KEY" AI_DAILY_CALLS="${GEE_EVAL_MAX_CALLS:-150}"); echo "using the real model"
 else AI_ENV=(GROQ_API_KEY=local-test-key GROQ_API_BASE="http://127.0.0.1:$AI_PORT/v1" AI_DAILY_CALLS=100000); fi
 start fn env SUPABASE_URL="$SUPABASE_URL" SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_SERVICE_ROLE_KEY" SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-  "${AI_ENV[@]}" SITE_URL="http://127.0.0.1:4173" GEE_RATE_PER_MINUTE=300 \
+  "${AI_ENV[@]}" RESEND_API_KEY=local-test-key RESEND_API_BASE="http://127.0.0.1:$AI_PORT" CRON_SECRET=local-cron-secret SITE_URL="http://127.0.0.1:4173" GEE_RATE_PER_MINUTE=300 \
   node "$HERE/functions.mjs" $FN_PORT "$REPO/supabase/functions"
 start gw node "$HERE/gateway.mjs" $GW_PORT $AUTH_PORT $REST_PORT $FN_PORT
 

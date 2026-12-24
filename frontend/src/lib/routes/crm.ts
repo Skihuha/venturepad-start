@@ -61,18 +61,6 @@ export async function getFounderId(): Promise<string> {
   return userId;
 }
 
-// ── Accelerator portal (Edge Function accelerator) ──────────────────────────
-export const accel = async (body: Record<string, unknown>) => {
-  const userId = await requireUserId();
-  // Most founders aren't in a cohort: answer that from the table (own row via RLS)
-  // instead of waking the function on every dashboard load.
-  if ((body.action === "my_cohort" || (body.action === "dashboard" && !body.cohort_id))) {
-    const { data } = await supabase.from("cohort_members").select("cohort_id").eq("user_id", userId).limit(1);
-    if (!data?.length) throw { detail: "You're not in an accelerator cohort yet.", status_code: 404 };
-  }
-  return callFunction("accelerator", body, "The accelerator portal couldn't load. Try again.");
-};
-
 // ── CRM writing help and research (Edge Function crm-ai) ────────────────────
 export const crmAi = async (body: Record<string, unknown>, fallback = "The writing help is unavailable right now. Try again shortly.") => {
   await requireUserId();

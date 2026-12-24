@@ -32,7 +32,7 @@ const JOBS: { title: string; hrefs: string[] }[] = [
   { title: "Get ready", hrefs: ["/agent0", "/deck/review", "/simulation"] },
   { title: "Find investors and money", hrefs: ["/investor-agent", "/opportunities", "/market-intelligence", "/crm"] },
   { title: "Close the deal", hrefs: ["/term-sheet", "/toolbox", "/project"] },
-  { title: "Get help", hrefs: ["/advisors", "/sessions", "/insights"] },
+  { title: "Get help", hrefs: ["/programme", "/portal", "/advisors", "/sessions", "/insights"] },
 ];
 function byJob<T extends { href: string }>(items: T[]): { title: string; items: T[] }[] {
   const base = (h: string) => h.split("?")[0];
@@ -126,7 +126,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
         <SheetContent side="bottom" className="rounded-t-2xl max-h-[85dvh] overflow-y-auto pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           <SheetHeader className="text-left"><SheetTitle>More</SheetTitle></SheetHeader>
           <div className="mt-4 space-y-4" data-testid="more-sheet">
-            {(founder ? byJob(more) : [{ title: role === "investor" ? "Market" : "More", items: more }]).map((g) => (
+            {(founder ? byJob(more) : [{ title: role === "investor" ? "Market" : role === "programme" ? "Your programme" : "More", items: more }]).map((g) => (
               <div key={g.title}>
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
                 <div className="grid grid-cols-2 gap-2.5">

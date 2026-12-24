@@ -199,6 +199,16 @@ async function transcriptOf(admin: SupabaseClient, sessionId: string) {
 
 // ── Actions ──────────────────────────────────────────────────────────────────
 async function start(admin: SupabaseClient, userId: string, b: any) {
+  // A programme's checkpoint pitch: the server fixes everything that could change the score
+  // (investor, stage, difficulty, weights, no hints from earlier practice), whatever the browser sends.
+  let checkpoint: { id: string; key: string; stage: Stage; difficulty: Difficulty; weights: Record<string, number> } | null = null;
+  if (b.checkpoint_id) {
+    if (!UUID.test(String(b.checkpoint_id))) throw new HttpError(400, "Checkpoint pitch not found");
+    const { data, error } = await admin.rpc("cohort_checkpoint_open", { _actor: userId, _checkpoint: b.checkpoint_id });
+    if (error) throw new HttpError(error.code === "P0002" ? 404 : 409, ["22023", "P0002"].includes(error.code ?? "") ? error.message : "Couldn't open this pitch. Try again.");
+    checkpoint = data;
+    b = { ...b, persona_id: "cohort-checkpoint", panel_persona_id: null, stage: checkpoint!.stage, difficulty: checkpoint!.difficulty, mode: "real", brief_mode: "read" };
+  }
   const stage: Stage = STAGES.includes(b.stage) ? b.stage : "seed";
   const difficulty: Difficulty = DIFFS.includes(b.difficulty) ? b.difficulty : "medium";
   const mode = b.mode === "real" ? "real" : "coach";
@@ -212,7 +222,8 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
   const personas = [await loadPersona(admin, String(b.persona_id))];
   if (b.panel_persona_id && b.panel_persona_id !== b.persona_id) personas.push(await loadPersona(admin, String(b.panel_persona_id)));
   const brief = await buildBrief(admin, f);
-  const state = newState({ stage, difficulty, mode, brief_mode: briefMode, weights: await weights(admin, stage), panel: personas.length, weakDims: brief.past_weak_dims });
+  if (checkpoint) { delete brief.past_weak_dims; delete brief.past_gaps; delete brief.target_investor; }
+  const state = newState({ stage, difficulty, mode, brief_mode: briefMode, weights: checkpoint ? checkpoint.weights : await weights(admin, stage), panel: personas.length, weakDims: brief.past_weak_dims });
 
   // Charge before the meeting starts; refunded if the investor can't open it.
   const { error: payErr } = await admin.rpc("sim_spend_credits", { _user: userId, _feature: "simulation", _cost: SIM_COST });
@@ -233,6 +244,7 @@ async function start(admin: SupabaseClient, userId: string, b: any) {
     status: "active", current_phase: 1, founder_segment: "unknown", understanding_confidence: 0,
     persona: { name: lead.name, firm: lead.firm, geography: lead.geography, panel: personas.map((p) => ({ name: p.name, firm: p.firm })) },
     reasoning_state: { ...state, _brief: brief, _personas: personas }, temperature: "neutral", topics_total: progress(state).total, topics_covered: 0, phase: 1,
+    ...(checkpoint ? { cohort_checkpoint_id: checkpoint.id } : {}),
   }).select("id").single();
   if (error || !s) {
     await admin.rpc("sim_refund_credits", { _user: userId, _feature: "simulation", _cost: SIM_COST, _reason: "could not save meeting" });

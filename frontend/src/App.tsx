@@ -108,7 +108,9 @@ const GeeHelperPage = lazy(() => import("./pages/GeeHelperPage"));
 const ToolPreviewPage = lazy(() => import("./pages/ToolPreviewPage"));
 const ReferralPage = lazy(() => import("./pages/ReferralPage"));
 const AdvisorInsightsPage = lazy(() => import("./pages/AdvisorInsightsPage"));
-const CohortDashboardPage = lazy(() => import("./pages/CohortDashboardPage"));
+const PortalPage = lazy(() => import("./pages/portal/PortalPage"));
+const ProgrammePage = lazy(() => import("./pages/ProgrammePage"));
+const JoinPage = lazy(() => import("./pages/JoinPage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
@@ -245,7 +247,10 @@ function AppRoutes() {
         <Route path="/sessions" element={<ProtectedRoute><GroupSessionsPage /></ProtectedRoute>} />
         <Route path="/referrals" element={<MvpGate path="/referrals"><ProtectedRoute allowedRoles={["founder"]}><ReferralPage /></ProtectedRoute></MvpGate>} />
         <Route path="/insights" element={<ProtectedRoute><AdvisorInsightsPage /></ProtectedRoute>} />
-        <Route path="/portal" element={<ProtectedRoute><CohortDashboardPage /></ProtectedRoute>} />
+        <Route path="/portal" element={<ProtectedRoute><PortalPage /></ProtectedRoute>} />
+        <Route path="/portal/:cohort/:section" element={<ProtectedRoute><PortalPage /></ProtectedRoute>} />
+        <Route path="/portal/:cohort/startups/:startup" element={<ProtectedRoute><PortalPage /></ProtectedRoute>} />
+        <Route path="/programme" element={<ProtectedRoute><ProgrammePage /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
@@ -470,6 +475,7 @@ const App = () => {
 
             {/* Public pages with the small public header */}
             <Route path="/unsubscribe" element={<Public><UnsubscribePage /></Public>} />
+            <Route path="/join" element={<Public><JoinPage /></Public>} />
             <Route path="/r/:token" element={<Public><SharedReviewPage /></Public>} />
             <Route path="/africa-funding" element={<Public><AfricaFundingPage /></Public>} />
             <Route path="/methodology" element={<Public><MethodologyPage /></Public>} />

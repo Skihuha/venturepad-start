@@ -38,6 +38,7 @@ export const PAGES: PageRow[] = [
   row("joining", "/welcome", ["yes", "n/a", "n/a", "n/a", "yes"], null),
   row("joining", "/login", ["yes", "n/a", "yes", "n/a", "yes"]),
   row("joining", "/auth", ["yes", "n/a", "yes", "n/a", "yes"]),
+  row("joining", "/join", ["yes", "n/a", "yes", "yes", "yes"]),
   row("joining", "/complete-profile", ["yes", "n/a", "n/a", "n/a", "yes"]),
   // Founder tools
   row("founder", "/dashboard", ["yes", "yes", "yes", "yes", "yes"]),
@@ -55,6 +56,7 @@ export const PAGES: PageRow[] = [
   row("founder", "/market-intelligence/investor", ["yes", "yes", "yes", "yes", "yes"], null),
   row("founder", "/market-intelligence/investor/:slug", ["yes", "yes", "yes", "yes", "yes"], null),
   row("founder", "/market-intelligence/graph", ["yes", "yes", "n/a", "n/a", "yes"], null),
+  row("founder", "/programme", ["yes", "yes", "yes", "yes", "yes"]),
   row("founder", "/project", ["yes", "yes", "n/a", "yes", "yes"]),
   row("founder", "/crm", ["yes", "n/a", "n/a", "n/a", "yes"]),
   row("founder", "/advisors", ["yes", "yes", "yes", "yes", "yes"]),
@@ -75,6 +77,8 @@ export const PAGES: PageRow[] = [
   row("roles", "/complete-advisor-application", ["yes", "n/a", "n/a", "n/a", "yes"], null),
   row("roles", "/complete-investor-application", ["yes", "n/a", "n/a", "n/a", "yes"], null),
   row("roles", "/portal", ["yes", "n/a", "n/a", "n/a", "yes"]),
+  row("roles", "/portal/:cohort/:section", ["yes", "yes", "n/a", "yes", "yes"]),
+  row("roles", "/portal/:cohort/startups/:startup", ["yes", "yes", "n/a", "yes", "yes"]),
   // Plain
   plain("/reset-password", D), plain("/unsubscribe", D), plain("/privacy", D), plain("/terms", D), plain("/dataroom-privacy", D),
   plain("/gee/uninstalled", D), plain("/auth/callback"), plain("/account/settings"),

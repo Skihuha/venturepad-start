@@ -228,10 +228,10 @@ async function connections(admin: SupabaseClient, uid: string, b: Row) {
     paths.push({ type: direct ? "advisor_direct" : "advisor_marketplace", strength: direct ? "strong" : "medium", advisor_id: a.id,
       path: [me, { role: "advisor", name: a.full_name, context: hit, is_direct: direct, advisor_id: a.id }, target] });
   }
-  const { data: cohorts } = await admin.from("cohort_members").select("cohort_id").eq("user_id", uid);
+  const { data: cohorts } = await admin.from("cohort_members").select("cohort_id").eq("user_id", uid).is("left_at", null);
   const cids = (cohorts ?? []).map((c: Row) => c.cohort_id);
   if (cids.length && portcos.length) {
-    const { data: peers } = await admin.from("cohort_members").select("user_id").in("cohort_id", cids).eq("role", "founder").neq("user_id", uid);
+    const { data: peers } = await admin.from("cohort_members").select("user_id").in("cohort_id", cids).eq("role", "founder").is("left_at", null).neq("user_id", uid);
     const pids = [...new Set((peers ?? []).map((p: Row) => p.user_id))];
     if (pids.length) {
       const { data: fps } = await admin.from("founder_profiles").select("full_name, startup_name").in("user_id", pids);

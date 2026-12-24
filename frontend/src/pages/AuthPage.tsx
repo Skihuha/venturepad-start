@@ -30,6 +30,7 @@ import {
 import { stepMissing, allProfileStepsMissing, isNonProfitType } from "@/lib/signup-validation";
 import { MIN_PASSWORD } from "@/lib/password";
 import { ForgotPassword } from "@/components/auth/ForgotPassword";
+import { joinPath } from "@/lib/cohort";
 import { takeSharedReview } from "@/lib/report-links";
 export {
   SECTORS, STAGES, COUNTRIES, EXPERTISE_OPTIONS, GEOGRAPHY_OPTIONS, SUB_VERTICALS,
@@ -123,13 +124,16 @@ export default function AuthPage() {
   // build saved for "return after sign-in".
   useEffect(() => { forgetReturnTo(); }, []);
 
+  // Arriving from a programme's invite (/join): the email it was sent to, and what the hub already knows.
+  const invited = ((location.state as { join?: { email?: string; full_name?: string; startup_name?: string } } | null)?.join) ?? {};
+
   // ── Shared signup data ─────────────────────────────────────────────────────
   const [data, setData] = useState({
     // Role
     role: "founder" as "founder" | "advisor" | "investor",
     // Founder fields
     founder_type: "" as "" | "for_profit" | "non_profit" | "social_enterprise" | "cooperative",
-    startup_name: "",
+    startup_name: invited.startup_name ?? "",
     country: "",
     sector: "",
     stage: "",
@@ -161,13 +165,13 @@ export default function AuthPage() {
     check_size_min_usd: "",
     check_size_max_usd: "",
     // Shared
-    full_name: "",
-    email: searchParams.get("email") || "",
+    full_name: invited.full_name ?? "",
+    email: invited.email ?? (searchParams.get("email") || ""),
     password: "",
   });
 
   // Login state
-  const [loginEmail, setLoginEmail] = useState("");
+  const [loginEmail, setLoginEmail] = useState(invited.email ?? "");
   const [loginPassword, setLoginPassword] = useState("");
   const [resetting, setResetting] = useState(searchParams.get("reset") === "1");
 
@@ -343,8 +347,11 @@ export default function AuthPage() {
     const fromAgent0 = searchParams.get("from") === "agent0";
     trackEvent("login_done", { role });
 
-    const shared = takeSharedReview();
-    if (shared) navigate(shared);
+    // An invite to a programme comes first: they signed in to answer it.
+    const join = joinPath(), shared = join ? null : takeSharedReview();
+    if (join) navigate(join);
+    else if (shared) navigate(shared);
+    else if (role === "programme") navigate("/portal");
     else if (role === "admin") navigate("/admin/dashboard");
     else if (role === "advisor") navigate("/advisor/panel");
     else if (role === "investor") navigate("/investor/dashboard");

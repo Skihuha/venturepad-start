@@ -355,3 +355,11 @@ body:has([role="dialog"][data-state="open"]) .vp-floating {
   .vp-marquee-track { animation: none; }
   .vp-marquee { overflow-x: auto; }
 }
+
+/* Printing (cohort report, invoice): the page itself, dark ink on white, without menus or MyGee. */
+@media print {
+  html, html.dark { --background: 0 0% 100%; --card: 0 0% 100%; --foreground: 0 0% 8%; --card-foreground: 0 0% 8%; --muted-foreground: 0 0% 30%; --border: 0 0% 80%; --muted: 0 0% 97%; --secondary: 0 0% 97%; --popover: 0 0% 100%; --surface-base: 0 0% 100%; --surface-raised: 0 0% 100%; }
+  thead, th, td, tr { background: #fff !important; }
+  body header.sticky, nav, aside, canvas, .pill-nav-wrap, .vp-floating, [data-testid="gee-follower"], [role="region"][aria-label^="Notifications"] { display: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

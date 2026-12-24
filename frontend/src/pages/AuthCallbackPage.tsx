@@ -25,6 +25,7 @@ import { submitAdvisorApplication, submitInvestorApplication } from "@/lib/appli
 import { recordLoginHistoryOnce } from "@/lib/login-history";
 import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 import { useAuthStore } from "@/stores/auth-store";
+import { joinPath } from "@/lib/cohort";
 import { takeSharedReview } from "@/lib/report-links";
 
 export default function AuthCallbackPage() {
@@ -60,6 +61,9 @@ export default function AuthCallbackPage() {
       if (done) return;
       done = true;
       if (safetyTimer !== null) clearTimeout(safetyTimer);
+      const join = joinPath();
+      if (join) { navigate(join, { replace: true }); return; } // a programme's invite is waiting for them
+      if (role === "programme") { navigate("/portal", { replace: true }); return; }
       if (role === "admin") {
         navigate(takeSharedReview() ?? "/admin/dashboard", { replace: true });
       } else if (role === "advisor") {

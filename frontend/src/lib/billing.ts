@@ -100,10 +100,9 @@ export function packageSummary(b: Pick<BillingState, "passes" | "left">, now = D
 
 export async function loadBilling(): Promise<BillingState> {
   const { data: { user } } = await supabase.auth.getUser();
-  const nowIso = new Date().toISOString();
   const [prods, passes] = await Promise.all([
     supabase.from("billing_products").select("id, name, tagline, price_kes, hours, allowances, sort").eq("active", true).eq("public", true).order("sort"),
-    user ? supabase.from("billing_passes").select("id, product_id, starts_at, ends_at, allowances, used").eq("user_id", user.id).gt("ends_at", nowIso).order("ends_at") : Promise.resolve({ data: [] as Pass[] }),
+    user ? supabase.rpc("my_billing_passes" as never) : Promise.resolve({ data: [] as Pass[] }),
   ]);
   // Someone who paid must never read "No active package" because a request failed.
   const failed = (prods as any).error ?? (passes as any).error;

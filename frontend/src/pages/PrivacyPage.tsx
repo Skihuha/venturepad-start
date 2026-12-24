@@ -3,7 +3,7 @@ export default function PrivacyPage() {
     <div className="space-y-8 pb-16">
       <div>
         <h1 className="font-sans text-3xl font-bold">Privacy Policy</h1>
-        <p className="text-sm text-muted-foreground mt-2">Last updated: 15 December 2026 · Applies to the VenturePrep website, application and the MyGee Chrome extension</p>
+        <p className="text-sm text-muted-foreground mt-2">Last updated: 24 December 2026 · Applies to the VenturePrep website, application and the MyGee Chrome extension</p>
       </div>
 
       <p className="text-sm text-muted-foreground leading-relaxed">
@@ -77,6 +77,19 @@ export default function PrivacyPage() {
           MyGee team, they can draft answers from your Founder Vault (not change it) until you remove them. You can
           delete saved answers in MyGee, sign MyGee out on every device from Account, download everything from Account
           settings, and delete your account there.
+        </p>
+      </section>
+
+      <section className="space-y-3" id="programmes">
+        <h2 className="font-sans text-lg font-semibold">3c. Hubs and accelerators</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          If you join a hub's or accelerator's programme on VenturePrep, its admins see your name, email, startup, sector and
+          country, which programme steps are done, the sessions you came to and what you write to them. A mentor sees the
+          same for the startups they are given, without emails. Three more things are off until you switch them on, one by
+          one: your deck and pitch scores, your investor tracker as counts (never investors' names or your notes), and
+          your business numbers. A full report is seen only if you share that report. You see who opened your page, and you can
+          switch sharing off or leave at any time. Joint figures are shown only when five or more startups are in them. The programme can read
+          its records for 90 days after it ends unless we agree another period with it.
         </p>
       </section>
 

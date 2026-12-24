@@ -6,15 +6,27 @@
 // request log. Lines hold no request bodies, tokens, query strings or personal data.
 // Find a request: Supabase → Logs → Edge Functions → search the request id.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { currentAgent } from "./ai-usage.ts";
+import { currentAgent, setUserSource } from "./ai-usage.ts";
 
-const store = new AsyncLocalStorage<{ id: string }>();
+const store = new AsyncLocalStorage<{ id: string; user: string | null }>();
+// Model calls are logged under the person whose request they belong to (ai_calls.user_id).
+setUserSource(() => store.getStore()?.user ?? null);
 const SLOW_MS = 10_000;
 const ID = /^[A-Za-z0-9._-]{8,64}$/;
 
 /** The id of the request being handled, or null outside one. */
 export function requestId(): string | null {
   return store.getStore()?.id ?? null;
+}
+
+/** The account id in the caller's token, for the usage log only: never an access check (functions
+ *  verify the token themselves before any model call). Null for visitors, keys and cron jobs. */
+export function callerId(authHeader: string | null): string | null {
+  try {
+    const part = (authHeader ?? "").replace(/^Bearer\s+/i, "").split(".")[1] ?? "";
+    const p = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    return p?.role === "authenticated" && /^[0-9a-f-]{36}$/i.test(String(p.sub)) ? String(p.sub) : null;
+  } catch { return null; }
 }
 
 /** The gateway's id first, then the caller's (when well formed), else a new one. */
@@ -42,7 +54,7 @@ type Handler<A extends unknown[]> = (req: Request, ...rest: A) => Response | Pro
 export function traced<A extends unknown[]>(handler: Handler<A>, slowMs = SLOW_MS): (req: Request, ...rest: A) => Promise<Response> {
   return (req, ...rest) => {
     const id = pickRequestId(req.headers);
-    return store.run({ id }, async () => {
+    return store.run({ id, user: callerId(req.headers.get("authorization")) }, async () => {
       const t0 = Date.now();
       let res: Response;
       try {

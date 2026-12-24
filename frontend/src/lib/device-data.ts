@@ -4,6 +4,8 @@
 //   • "Sign out" clears them.
 //   • A different account signing in clears them too (after an idle sign-out, which keeps
 //     them so the same person finds their work again).
+// A programme invite being answered ("vp-join") stays: it works only for the email it was sent
+// to, and signing out of the wrong account is part of answering it.
 // Settings that aren't private (theme, menu layout, "tip seen") stay.
 import { DNA_DRAFT_KEY, DNA_V4_DRAFT_KEY } from "@/lib/founder-dna";
 

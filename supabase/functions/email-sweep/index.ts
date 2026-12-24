@@ -76,7 +76,7 @@ async function welcomes(admin: SupabaseClient, t: Tally) {
 }
 
 // ── In-app notices that also go out by email ─────────────────────────────────
-const NOTICE_CATEGORY: Record<string, Category> = { advisor: "advisor", application: "account", score: "score", intro: "account" };
+const NOTICE_CATEGORY: Record<string, Category> = { advisor: "advisor", application: "account", score: "score", intro: "account", programme: "account" };
 async function notices(admin: SupabaseClient, t: Tally) {
   const { data } = await admin.from("notifications").select("id, user_id, type, title, message, link, entity_id, entity_type")
     .eq("email_sent", false).in("type", Object.keys(NOTICE_CATEGORY)).gte("created_at", iso(-2 * DAY))
