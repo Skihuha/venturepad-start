@@ -3,7 +3,7 @@
 // title. Pages about one record (a fund, a company) set their own name with
 // setPageTitle once it has loaded.
 const SITE = "VenturePrep";
-export const HOME_TITLE = "VenturePrep — Close your funding round faster";
+export const HOME_TITLE = "VenturePrep — Everything between you and closing the round";
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Home", "/investor/dashboard": "Home", "/advisor/panel": "Advisor panel", "/advisor/dashboard": "Advisor requests",

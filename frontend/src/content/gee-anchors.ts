@@ -75,7 +75,7 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "home-deadlines": { title: "Deadlines", what: "Funding calls you saved and applications you're tracking, soonest first.", href: "/opportunities", tool: "Funding calls" },
   "home-followups": { title: "Follow-ups due", what: "Investors in your tracker you said you'd follow up with by today.", href: "/crm", tool: "Investor tracker" },
   "home-gee-checks": { title: "MyGee checked for you", what: "What my background checks found: new investors who fit, new funding calls that fit your Founder DNA, or numbers in your Vault your deck doesn't show yet. You decide what to do." },
-  "home-dna-fixes": { title: "Blind spots to fix", what: "The risks your latest Founder DNA found in your own answers. Tick each one when you've dealt with it." },
+  "fix-first": { title: "Fix this first", what: "The biggest gap across your Founder DNA, your deck review and your last practice meeting. A gap that shows up in both the deck and the pitch comes first." },
   "home-workspace": { title: "Your workspace", what: "Your investor tracker, advisors, articles and application helper." },
 
   // ── Founder DNA ────────────────────────────────────────────────────────────
@@ -115,6 +115,8 @@ export const GEE_ANCHORS: Record<string, GeeAnchor> = {
   "persona-list": { title: "Choose an investor", what: "Fictional investors, each with their own focus and style. None of them is a real person." },
   "sim-dna-questions": { title: "Questions from your Founder DNA", what: "Questions your Founder DNA says an investor will ask you. The practice investor will ask them." },
   "sim-target-investor": { title: "Practising for a real investor", what: "You came from Investor Match: the practice meeting uses what that fund is likely to ask." },
+  "sim-areas": { title: "What you'll be asked", what: "The areas an investor covers at your stage, and how much each one counts. Tap an area for a question you may get." },
+  "sim-scoring": { title: "How you're scored", what: "How each answer is rated, and how the ratings become your score out of 100." },
   "sim-enter": { title: "Start the meeting", what: "Starts the practice meeting. Answer as you would in the room; you get a debrief at the end." },
   "sim-delta": { title: "Your score", what: "Out of 100, with the change since your last practice meeting. It counts for 40 of your readiness score." },
 
