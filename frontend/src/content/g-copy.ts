@@ -18,9 +18,9 @@ export const G_LANDING = {
   hero: {
     greeting: "Habari! Welcome.",
     kicker: "For founders building in Africa",
-    headline: "Close your funding round faster",
-    headlineAccent: "through investors who already back startups like yours.",
-    sub: "MyGee, your co-founder, finds who has funded startups in your sector, then gets your deck and pitch ready for them.",
+    headline: "Everything between you and",
+    headlineAccent: "closing the round.",
+    sub: "Find investors who back startups like yours, fix your deck, practise the hard questions and share your data room. MyGee, your co-founder, does it with you.",
     primaryCta: "See who funds startups like mine",
     secondaryCta: "Take the Founder DNA check",
     note: "Free to join. Sign up or log in and Investor Match opens.",
@@ -44,15 +44,33 @@ export const G_LANDING = {
   },
   howItWorks: {
     kicker: "How it works",
-    heading: "Three steps to investor-ready.",
-    sub: "Finding investors is not the same as being ready for them. We do both.",
-    steps: [
-      { n: "1", title: "Find who backs startups like yours", body: "Investor Match lists funds by what they've actually backed in your sector, stage and country, with the reason for each.", tools: [{ label: "Investor Match", href: "/tools/investor-agent" }] },
-      { n: "2", title: "Fix what they'll question", body: "Founder DNA shows how investors will read you. Deck Doctor goes through your slides. The Pitch Simulator asks the hard questions first.", tools: [{ label: "Founder DNA", href: "/tools/founder-dna" }, { label: "Deck Doctor", href: "/tools/deck-doctor" }, { label: "Pitch Simulator", href: "/tools/simulator" }] },
-      { n: "3", title: "Share, follow up and close", body: "Share a Data Room and see when it's opened. The Deal Room reads the term sheet with you when it arrives.", tools: [{ label: "Data Room", href: "/tools/vault" }, { label: "Deal Room", href: "/tools/deal-room" }] },
+    heading: "See it work before you sign up.",
+    sub: "These are examples with made-up startups. Yours is built from your own company.",
+    example: "Example",
+    rows: [
+      { key: "pitch", n: "1", title: "Practise the hard questions first", body: "Sit a full investor meeting before the real one. The investor asks what your stage gets asked, follows up when an answer is thin, and you see each answer rated with a stronger way to say it.",
+        points: ["12 to 14 questions, picked for your stage", "Coach mode for practice, or a timed real meeting", "A score out of 100 and the memo they'd write about you"], cta: "How the Pitch Simulator works", href: "/tools/simulator" },
+      { key: "deck", n: "2", title: "Fix the slides they'll question", body: "Deck Doctor reads your deck the way an investor would, slide by slide, and gives you the words to change.",
+        points: ["The question each slide invites", "The exact words to change, line by line", "What's missing for your stage"], cta: "How Deck Doctor works", href: "/tools/deck-doctor" },
+      { key: "match", n: "3", title: "Reach investors who already back your sector", body: "Investor Match lists funds by what they've actually backed, with the reason and the source for each one.",
+        points: ["Rounds they've really done", "Who to contact first", "Your outreach and follow-ups in one place"], cta: "How Investor Match works", href: "/tools/investor-agent" },
     ],
-    more: "Tap a tool to see a sample of what it gives back. There's more: funding calls, an investor tracker and market data.",
+    more: "Then share a Data Room and see when it's opened, and go through the term sheet in the Deal Room.",
     moreCta: "See all the tools",
+    deckDemo: {
+      label: "Deck Doctor", slide: "Slide 5 · Market", was: "The market is worth $5 billion.",
+      ask: "How many of those customers can you actually reach?", now: "12,000 pharmacies in Kenya, at $30 a month: $4.3M a year we can reach first.",
+      askLabel: "An investor would ask", wasLabel: "Your slide", nowLabel: "Say this instead",
+    },
+    matchDemo: {
+      label: "Investor Match", query: "Health · Seed · Kenya",
+      funds: [
+        { name: "Acacia Ridge Capital", fit: "Strong fit", why: "Backed 4 health startups in East Africa in 2 years. Led 2 of them." },
+        { name: "Blue Kite Ventures", fit: "Good fit", why: "Joined 3 seed rounds in Kenya. One in health." },
+        { name: "Long Rains Fund", fit: "Worth a try", why: "Says it backs health. No recent round on record." },
+      ],
+      foot: "Made-up funds. Yours are real, with a link to each source.",
+    },
   },
   finalCta: {
     heading: "Start with investors who already back your sector.",

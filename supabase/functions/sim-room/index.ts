@@ -22,7 +22,7 @@ import { AiError } from "../_shared/ai.ts";
 import { speechToText } from "../_shared/stt.ts";
 import {
   type Brief, type Persona, type SimState, type Stage, type Difficulty, type TranscriptLine, type FounderTurnNote,
-  newState, openingTurn, founderTurn, debrief, progress, STAGE_ARCS,
+  newState, openingTurn, founderTurn, debrief, progress, STAGE_ARCS, stageGuide, profileStage,
 } from "../_shared/sim-engine.ts";
 import { characterName, fundDescriptor, scrubNames } from "../_shared/persona-character.ts";
 
@@ -403,6 +403,8 @@ async function memory(admin: SupabaseClient, userId: string) {
     target_investor: await targetInvestor(admin, userId),
     weak_areas: [...new Set(past.flatMap((r) => (r.dimensions ?? []).filter((d: any) => d.score !== null && d.score < 50).map((d: any) => d.label)))].slice(0, 4),
     arcs: Object.fromEntries(STAGES.map((st) => [st, STAGE_ARCS[st].map((x) => x.dim.label)])),
+    guide: Object.fromEntries(await Promise.all(STAGES.map(async (st) => [st, stageGuide(st, await weights(admin, st))] as const))),
+    profile_stage: profileStage(f.stage),
   });
 }
 

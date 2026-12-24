@@ -62,6 +62,7 @@ export interface SimReport {
   persona: { name: string; firm: string };
   stage: SimStage; difficulty: SimDifficulty; mode: SimMode;
 }
+export interface SimGuide { questions: number; areas: { key: string; label: string; weight: number; question: string; strong: string[] }[] }
 export interface SimMemory {
   meetings: number;
   last: { score: number; outcome: string; practice_focus: string; persona: { name: string; firm: string }; stage: SimStage } | null;
@@ -72,6 +73,10 @@ export interface SimMemory {
   target_investor?: { name: string; questions: string[]; angle?: string };
   weak_areas: string[];
   arcs: Record<SimStage, string[]>;
+  /** What a meeting at each stage covers, with the weights in use (stageGuide in _shared/sim-engine.ts). */
+  guide?: Record<SimStage, SimGuide>;
+  /** The stage on the founder's profile, when it says one. */
+  profile_stage?: SimStage | null;
 }
 
 export type SimErrorCode = "auth_required" | "insufficient_credits" | "ai_unavailable" | "ended" | "empty" | "legacy" | "rate_limited" | "bad_request" | "unavailable";

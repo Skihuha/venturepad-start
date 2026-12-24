@@ -1,0 +1,13 @@
+/* Example cards on the homepage and the Simulator's start page: each line arrives in turn.
+   CSS only; everything is simply there when motion is reduced. */
+.demo-step { opacity: 0; }
+.demo-run .demo-step { animation: demo-in 0.45s ease-out var(--d, 0s) both; }
+.demo-run .demo-dot { animation: demo-fill 0.3s ease-out var(--d, 0s) both; }
+.demo-run .demo-strike { animation: demo-strike 0.5s ease-out var(--d, 0s) both; }
+@keyframes demo-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes demo-fill { from { transform: scale(0.4); opacity: 0.2; } to { transform: none; opacity: 1; } }
+@keyframes demo-strike { from { text-decoration-color: transparent; } to { text-decoration-color: currentColor; } }
+@media (prefers-reduced-motion: reduce) {
+  .demo-step { opacity: 1; }
+  .demo-run .demo-step, .demo-run .demo-dot, .demo-run .demo-strike { animation: none; }
+}

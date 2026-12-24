@@ -217,7 +217,7 @@ export default function Index() {
         <div className="max-w-6xl mx-auto grid gap-x-6 gap-y-8 grid-cols-2 md:grid-cols-4">
           <div className="space-y-3 col-span-2 md:col-span-1">
             <Link to="/" className="inline-flex min-h-[44px] items-center"><VenturePrepLogo size="md" /></Link>
-            <p className="text-sm text-muted-foreground max-w-xs">Close your funding round faster through investors who already back startups like yours. For founders in Africa.</p>
+            <p className="text-sm text-muted-foreground max-w-xs">Everything between you and closing the round. For founders in Africa.</p>
             <p className="text-sm font-semibold max-w-xs">{G_PERSONA.tagline}</p>
           </div>
           {[
