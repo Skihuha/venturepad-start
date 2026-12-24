@@ -6,10 +6,9 @@
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
 //   4b. MyGee checked for you: what MyGee's background checks found (GeeChecks)
-//   5. Blind spots to fix, from the latest Founder DNA (dna_fixes; the founder ticks them)
+//   5. Fix this first: one ranked list from Founder DNA, Deck Doctor and the Simulator (FixFirst.tsx)
 //   6. Your workspace: the places that left the nav bar (tracker, advisors, articles)
 import { WeeklyOptIn } from "@/components/email/WeeklyOptIn";
-import { TRAITS, type TraitKey } from "../../../../supabase/functions/_shared/dna-traits.ts";
 import { IntroRequests } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -28,6 +27,7 @@ import { AskGButton } from "@/components/g/GGuidePanel";
 import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
 import { GeeChecks } from "./GeeChecks";
 import { GoalCard } from "./GoalCard";
+import { FixFirst } from "./FixFirst";
 
 // MyGee greets a founder on their first Home visit only (remembered on this device).
 const G_GREETED = "vp-g-greeted";
@@ -108,6 +108,9 @@ export function HomeTop({ readiness }: { readiness: any }) {
           </Button>
         )}
       </Card>
+
+      {/* The biggest gap across Founder DNA, the deck and practice meetings */}
+      <FixFirst />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* 2 ── Readiness score */}
@@ -224,7 +227,6 @@ export function HomeTop({ readiness }: { readiness: any }) {
 
       <GeeChecks />
       <IntroRequests />
-      <DnaFixes />
 
       {/* 6 ── Your workspace: kept off the nav bar so it shows only the daily things */}
       <Card className="p-4" data-testid="home-workspace">
@@ -253,66 +255,5 @@ export function HomeTop({ readiness }: { readiness: any }) {
       <BuySheet open={buyOpen} onClose={() => setBuyOpen(false)}
         onPaid={() => { qc.invalidateQueries({ queryKey: ["billing"] }); setBuyOpen(false); }} />
     </div>
-  );
-}
-
-// ── Blind spots to fix, from the latest Founder DNA ──────────────────────────
-// v4 to-dos carry the trait they come from and the tool that helps with them.
-interface Fix { id: string; text: string; done_at: string | null; session_id: string; idx: number; trait?: TraitKey | null; tool?: string | null }
-const FIX_TOOL: Record<string, { label: string; href: string }> = {
-  simulation: { label: "Pitch Simulator", href: "/simulation" }, deck: { label: "Deck Doctor", href: "/deck/review" },
-  vault: { label: "Founder Vault", href: "/project" }, deal: { label: "Deal Room", href: "/term-sheet" },
-  investor_agent: { label: "Investor Match", href: "/investor-agent" }, funding: { label: "Funding calls", href: "/opportunities" },
-  tracker: { label: "Investor tracker", href: "/crm" }, events: { label: "Events", href: "/sessions" },
-};
-async function loadFixes(): Promise<Fix[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.from("dna_fixes" as any) as any)
-    .select("*").order("created_at", { ascending: false }).limit(12);
-  if (error || !data?.length) return [];
-  const latest = data[0].session_id;
-  return (data as Fix[]).filter((f) => f.session_id === latest).sort((a, b) => a.idx - b.idx);
-}
-
-function DnaFixes() {
-  const qc = useQueryClient();
-  const { data: fixes } = useQuery({ queryKey: ["dna-fixes"], queryFn: loadFixes, staleTime: 60_000 });
-  const [busy, setBusy] = useState<string | null>(null);
-  if (!fixes?.length) return null;
-  const done = fixes.filter((f) => f.done_at).length;
-  const tick = async (f: Fix) => {
-    setBusy(f.id);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase.from("dna_fixes" as any) as any).update({ done_at: f.done_at ? null : new Date().toISOString() }).eq("id", f.id);
-    await qc.invalidateQueries({ queryKey: ["dna-fixes"] });
-    setBusy(null);
-  };
-  return (
-    <Card className="p-4" data-testid="home-dna-fixes">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Blind spots to fix · from your Founder DNA</p>
-        <span className="text-xs text-muted-foreground tabular-nums">{done} of {fixes.length} done</span>
-      </div>
-      <ul className="mt-2">
-        {fixes.map((f) => (
-          <li key={f.id} className="flex items-start gap-2">
-            <button type="button" onClick={() => tick(f)} disabled={busy === f.id} aria-pressed={!!f.done_at}
-              className="flex-1 flex items-start gap-2.5 min-h-11 py-2 text-left text-sm">
-              {f.done_at ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : <Circle className="h-5 w-5 shrink-0 text-muted-foreground" />}
-              <span>
-                <span className={cn(f.done_at && "line-through text-muted-foreground")}>{f.text}</span>
-                {f.trait && TRAITS[f.trait] && <span className="block text-xs text-muted-foreground">For how investors read your {TRAITS[f.trait].name.toLowerCase()}</span>}
-              </span>
-            </button>
-            {!f.done_at && f.tool && FIX_TOOL[f.tool] && (
-              <Link to={FIX_TOOL[f.tool].href} className="shrink-0 min-h-11 inline-flex items-center text-xs font-bold text-accent">{FIX_TOOL[f.tool].label}</Link>
-            )}
-          </li>
-        ))}
-      </ul>
-      {done === fixes.length && (
-        <Link to="/agent0" className="text-sm text-accent font-bold inline-flex items-center gap-1 mt-1">All done. Retake Founder DNA to see what moved <ArrowRight className="h-3.5 w-3.5" /></Link>
-      )}
-    </Card>
   );
 }

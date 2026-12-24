@@ -186,6 +186,25 @@ export const DIFFICULTY_TONE: Record<Difficulty, string> = {
   brutal: "An impatient senior partner. Blunt, skeptical by default, cuts people off when they ramble. Never insulting or rude — just hard to impress.",
 };
 
+// ── The guide on the start page: what a meeting at each stage covers ─────────
+export interface GuideArea { key: string; label: string; weight: number; question: string; strong: string[] }
+/** Areas in meeting order with the weights in use, one question the investor may ask, and what a strong answer has. */
+export function stageGuide(stage: Stage, weights: Record<string, number> = {}): { questions: number; areas: GuideArea[] } {
+  const areas = STAGE_ARCS[stage].map(({ dim, weight }) => ({ key: dim.key, label: dim.label, weight: weights[dim.key] ?? weight, question: dim.angles[0], strong: dim.strong }))
+    .filter((a) => a.weight > 0);
+  const total = areas.reduce((s, a) => s + a.weight, 0) || 1;
+  return { questions: STAGE_BUDGET[stage], areas: areas.map((a) => ({ ...a, weight: Math.round((a.weight / total) * 100) })) };
+}
+/** The simulator stage for what a founder's profile says ("mvp", "Series A", "pre-seed"); null when it doesn't say. */
+export function profileStage(s: unknown): Stage | null {
+  const t = String(s ?? "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  if (!t) return null;
+  if (/series [b-z]|growth|scale/.test(t)) return "series_b";
+  if (/series a/.test(t)) return "series_a";
+  if (/pre ?seed|idea|mvp|prototype|pilot/.test(t)) return "pre_seed";
+  return /seed/.test(t) ? "seed" : null;
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 export function dimDef(stage: Stage, key: string): Dim {
   if (key === "overview") return OVERVIEW;
