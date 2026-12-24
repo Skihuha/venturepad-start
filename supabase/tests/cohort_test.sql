@@ -79,7 +79,8 @@ SELECT public.cohort_set_sharing(pg_temp.u(4), pg_temp.g('c')::uuid, 'progress',
 SELECT pg_temp.check((SELECT count(*) = 5 FROM public.cohort_sharing WHERE user_id = pg_temp.u(4)), 'every choice is kept as a record');
 
 -- ── the browser gets none of this directly ──
-SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000cc004', 'role', 'authenticated')::text, true) \g /dev/null
+SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000cc004', true) \g /dev/null
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000cc004', 'role', 'authenticated')::text, true) \g /dev/null
 SELECT pg_temp.refused('SELECT * FROM public.cohort_notes', 'permission denied', 'browsers can''t read cohort tables');
 SELECT pg_temp.refused('UPDATE public.cohort_sharing SET shared = true', 'permission denied', 'or change a sharing record');
 SELECT pg_temp.refused('INSERT INTO public.gee_tasks (user_id, kind, title, reason, action, yes_label, dedupe_key) VALUES (auth.uid(), ''deck'', ''abc'', ''abc'', ''{}'', ''ok'', ''z'')', 'permission denied', 'or write MyGee''s tasks');
