@@ -72,7 +72,7 @@ export default function SimulationPage() {
   const [panelPersona, setPanelPersona] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<SimDifficulty>("medium");
   const [selectedStage, setSelectedStage] = useState<SimStage>("seed");
-  const [stageFilter, setStageFilter] = useState("all");
+  const [stageFilter, setStageFilter] = useState("seed");
   const [mode, setMode] = useState<SimMode>("coach");
   const [briefMode, setBriefMode] = useState<"read" | "cold">("read");
   const [showBrief, setShowBrief] = useState(false);
@@ -98,6 +98,17 @@ export default function SimulationPage() {
   });
   const personas: any[] = personasData?.personas || [];
   const { data: memory } = useQuery({ queryKey: ["simMemory"], queryFn: () => simRoom.memory(), retry: 1, staleTime: 60_000 });
+
+  // Start from what we know: the last meeting's stage, else the profile's. First-timers get the warm-up.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!memory || prefilled.current) return;
+    prefilled.current = true;
+    const stage = memory.last?.stage ?? memory.profile_stage;
+    if (stage) { setSelectedStage(stage); setSelectedPersona(""); }
+    setStageFilter(stage ?? "seed");
+    if (!memory.last) setSelectedDifficulty("easy");
+  }, [memory]);
 
   // ── SECTION: Resume an unfinished meeting ───────────────────────────────────
   useEffect(() => {
@@ -409,13 +420,13 @@ export default function SimulationPage() {
       isPersonasError={isPersonasError}
       memory={memory ?? null}
       selectedStage={selectedStage}
-      setSelectedStage={(v) => setSelectedStage(v as SimStage)}
+      setSelectedStage={(v) => { prefilled.current = true; setSelectedStage(v as SimStage); }}
       selectedPersona={selectedPersona}
       setSelectedPersona={(v) => { setSelectedPersona(v); if (v === panelPersona) setPanelPersona(""); }}
       panelPersona={panelPersona}
       setPanelPersona={setPanelPersona}
       selectedDifficulty={selectedDifficulty}
-      setSelectedDifficulty={(v) => setSelectedDifficulty(v as SimDifficulty)}
+      setSelectedDifficulty={(v) => { prefilled.current = true; setSelectedDifficulty(v as SimDifficulty); }}
       stageFilter={stageFilter}
       setStageFilter={setStageFilter}
       mode={mode}
