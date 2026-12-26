@@ -1,3 +1,4 @@
+import { trackEvent } from "@/lib/funnel";
 import { AppSearch } from "@/components/layout/AppSearch";
 import { clearDeviceData } from "@/lib/device-data";
 import { lazy, Suspense, useCallback, useRef, useState, useEffect } from "react";
@@ -15,7 +16,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { NotificationDropdown } from "@/components/layout/NotificationDropdown";
 import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
-import { ToolIntro, WhatsNext } from "@/components/tools/ToolIntro";
+import { WhatsNext } from "@/components/tools/WhatsNext";
 import { toolForPath } from "@/lib/tools";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { RoleOnboarding } from "@/components/onboarding/RoleOnboarding";
@@ -64,23 +65,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarInset,
-  SidebarRail,
-  SidebarSeparator
-} from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarRail, SidebarSeparator } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
 // ═══════════════════════════════════════════════════════════════════
@@ -131,8 +116,8 @@ const founderNav: NavItem[] = FEATURE_REGISTRY.filter((f) => f.group === "nav" |
 const agentTools = FEATURE_REGISTRY.filter((f) => f.group === "agents");
 
 const advisorNav: NavItem[] = [
-  { label: "My Panel",         href: "/advisor/panel",            icon: BarChart3     },
-  { label: "Optimize Profile", href: "/advisor/panel?tab=profile",icon: PenLine       },
+  { label: "Panel",            href: "/advisor/panel",            icon: BarChart3, key: "my-panel" },
+  { label: "Profile",          href: "/advisor/panel?tab=profile",icon: PenLine       },
   { label: "Insights",         href: "/advisor/panel?tab=insights",icon: BookOpen     },
   { label: "Market",           href: "/market-intelligence",       icon: BarChart3, key: "market-intel" },
   { label: "Events",         href: "/sessions",                 icon: Users         },
@@ -172,11 +157,45 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
   return { allNav: visibleNav, barNav, agents };
 }
 
+/** One look for every item in the bar and the sidebar: links and menus alike. */
+function navItemClass(active: boolean, sidebar: boolean) {
+  return cn(
+    "flex shrink-0 items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    sidebar ? "mb-1 w-full gap-3 rounded-lg px-3 py-2.5" : "flex-col justify-center gap-[3px] rounded-full px-2.5 py-1.5 sm:px-3 sm:py-2.5",
+    active
+      ? (sidebar ? "bg-accent/15 font-semibold text-accent" : "bg-accent text-accent-foreground")
+      : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+  );
+}
+
 // ── SECTION: Helper Components (CreditsBalance, AgentsDropdown, ToolboxDropdown)
 function CreditsBalance() {
   const { data } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false });
   if (!data) return <span className="tabular-nums">—</span>;
   return <span className="tabular-nums">{packageSummary(data).long}</span>;
+}
+
+/** The account behind the initial: who is signed in, settings and signing out. */
+function AccountMenu({ name, email, onLogout }: { name: string; email: string; onLogout: () => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label="Your account" data-testid="account-menu"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border text-sm font-semibold text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {name[0]?.toUpperCase() || "U"}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="font-normal">
+          <span className="block truncate text-sm font-semibold">{name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="min-h-[40px] cursor-pointer"><Link to="/account/settings"><Settings className="mr-2 h-4 w-4" /> Account settings</Link></DropdownMenuItem>
+        <DropdownMenuItem onSelect={onLogout} className="min-h-[40px] cursor-pointer"><LogOut className="mr-2 h-4 w-4" /> Sign out</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 /** Header chip: what's left and for how long, always visible (P3). */
@@ -186,7 +205,7 @@ function PackageChip() {
   const sum = packageSummary(data);
   return (
     <Link to="/credits" data-testid="package-chip" title={sum.long}
-      className={cn("h-9 px-2.5 rounded-[8px] flex items-center gap-1.5 border text-xs font-bold max-w-[150px] sm:max-w-[240px] shrink-0 transition-colors",
+      className={cn("h-9 px-2.5 rounded-lg flex items-center gap-1.5 border text-xs font-semibold max-w-[150px] sm:max-w-[240px] shrink-0 transition-colors",
         sum.active ? "border-accent/30 bg-accent/10 text-accent hover:bg-accent/15" : "border-border bg-secondary/30 text-muted-foreground hover:text-foreground")}>
       <Coins className="h-3.5 w-3.5 shrink-0" />
       <span className="truncate sm:hidden">{sum.short}</span>
@@ -213,33 +232,10 @@ function AgentsDropdown({
         {/* Must match EXACTLY the same structure as regular nav <Link> items */}
         <button
           data-tour="nav-agents"
-          className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
-            isSidebar
-              ? cn(
-                  "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
-                  isActive
-                    ? "bg-accent/15 border-accent text-accent font-bold"
-                    : cn(
-                        "border-transparent",
-                        theme === "dark"
-                          ? "text-white/70 hover:text-white hover:bg-white/5"
-                            : "text-black/70 hover:text-black hover:bg-black/5"
-                      )
-                )
-              : isActive
-                ? "text-black"
-                : theme === "dark"
-                  ? "text-white/70 hover:text-white hover:bg-white/5"
-                    : "text-black/70 hover:text-black hover:bg-black/5"
-          )}
-          style={!isSidebar && isActive ? {
-            background: "hsl(var(--accent))",
-            boxShadow:  "0 2px 12px hsl(var(--accent) / 0.45)",
-          } : {}}
+          className={navItemClass(isActive, isSidebar)}
         >
           <Layers2 className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none tracking-wide",
+          <span className={cn("font-semibold leading-none ",
             isSidebar ? "text-sm flex-1" : "text-xs"
           )}>
             Agents
@@ -250,23 +246,23 @@ function AgentsDropdown({
       <DropdownMenuContent 
         side={isSidebar ? "right" : "top"} 
         align={isSidebar ? "start" : "center"} 
-        className="w-56 p-2 rounded-[8px] bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
+        className="w-56 p-2 rounded-lg bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
       >
-        <DropdownMenuLabel className="text-xs font-black uppercase tracking-widest text-muted-foreground px-2 py-1">
-          Specialized Agents
+        <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground px-2 py-1">
+          Agents
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border/10" />
         {agents.map((agent) => (
           <DropdownMenuItem key={agent.href} asChild className="p-0 focus:bg-transparent">
             <Link 
               to={agent.href}
-              className="flex items-center gap-3 p-2.5 rounded-[8px] hover:bg-primary/10 transition-colors group cursor-pointer"
+              className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-primary/10 transition-colors group cursor-pointer"
             >
-              <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <agent.icon className="h-5 w-5 text-primary" />
+              <div className="shrink-0 text-muted-foreground">
+                <agent.icon className="h-5 w-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-bold text-foreground">{agent.label}</span>
+                <span className="text-sm font-semibold text-foreground">{agent.label}</span>
                 <span className="text-xs text-muted-foreground leading-none">{agent.description}</span>
               </div>
             </Link>
@@ -279,13 +275,13 @@ function AgentsDropdown({
 
 // ── Toolbox Dropdown ───────────────────────────────────────────────────────
 const toolboxItems = [
-  { label: "Runway Calculator", href: "/toolbox?tab=runway",   icon: TrendingDown, description: "Cash survival & burn projection",          color: "text-brand-500" },
-  { label: "Dilution Sim",      href: "/toolbox?tab=dilution", icon: PieChart,     description: "Equity split & round impact",              color: "text-blue-500" },
-  { label: "SAFE Calculator",   href: "/toolbox?tab=safe",     icon: Scale,        description: "Model SAFE note conversion & ownership",   color: "text-primary" },
-  { label: "Loan Calculator",   href: "/toolbox?tab=loan",     icon: Landmark,     description: "Amortisation schedule & interest cost",    color: "text-red-500" },
-  { label: "Venture Fund",      href: "/toolbox?tab=venture",  icon: BarChart3,    description: "Fund economics, carry & LP returns",       color: "text-violet-500" },
-  { label: "Cap Table",         href: "/toolbox?tab=captable", icon: Briefcase,    description: "Equity ownership & dilution waterfall",    color: "text-emerald-500" },
-  { label: "Compare All",       href: "/toolbox?tab=compare",  icon: GitCompare,          description: "SAFE vs Loan vs Equity side-by-side",      color: "text-cyan-500" },
+  { label: "Runway Calculator", href: "/toolbox?tab=runway",   icon: TrendingDown, description: "Cash survival & burn projection" },
+  { label: "Dilution Sim",      href: "/toolbox?tab=dilution", icon: PieChart,     description: "Equity split & round impact" },
+  { label: "SAFE Calculator",   href: "/toolbox?tab=safe",     icon: Scale,        description: "Model SAFE note conversion & ownership" },
+  { label: "Loan Calculator",   href: "/toolbox?tab=loan",     icon: Landmark,     description: "Amortisation schedule & interest cost" },
+  { label: "Venture Fund",      href: "/toolbox?tab=venture",  icon: BarChart3,    description: "Fund economics, carry & LP returns" },
+  { label: "Cap Table",         href: "/toolbox?tab=captable", icon: Briefcase,    description: "Equity ownership & dilution waterfall" },
+  { label: "Compare All",       href: "/toolbox?tab=compare",  icon: GitCompare,          description: "SAFE vs Loan vs Equity side-by-side" },
 ];
 
 function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boolean; theme: Theme; isSidebar?: boolean }) {
@@ -293,33 +289,10 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
-            isSidebar
-              ? cn(
-                  "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
-                  isActive
-                    ? "bg-accent/15 border-accent text-accent font-bold"
-                    : cn(
-                        "border-transparent",
-                        theme === "dark"
-                          ? "text-white/70 hover:text-white hover:bg-white/5"
-                            : "text-black/70 hover:text-black hover:bg-black/5"
-                      )
-                )
-              : isActive
-                ? "text-black"
-                : theme === "dark"
-                  ? "text-white/70 hover:text-white hover:bg-white/5"
-                    : "text-black/70 hover:text-black hover:bg-black/5"
-          )}
-          style={!isSidebar && isActive ? {
-            background: "hsl(var(--accent))",
-            boxShadow:  "0 2px 12px hsl(var(--accent) / 0.45)",
-          } : {}}
+          className={navItemClass(isActive, isSidebar)}
         >
           <Wrench className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none tracking-wide",
+          <span className={cn("font-semibold leading-none ",
             isSidebar ? "text-sm flex-1" : "text-xs"
           )}>
             Toolbox
@@ -330,23 +303,23 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
       <DropdownMenuContent
         side={isSidebar ? "right" : "top"}
         align={isSidebar ? "start" : "center"}
-        className="w-60 p-2 rounded-[8px] bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
+        className="w-60 p-2 rounded-lg bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
       >
-        <DropdownMenuLabel className="text-xs font-black uppercase tracking-widest text-muted-foreground px-2 py-1">
-          Founder Toolbox
+        <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground px-2 py-1">
+          Toolbox
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="bg-border/10" />
         {toolboxItems.map((item) => (
           <DropdownMenuItem key={item.href} asChild className="p-0 focus:bg-transparent">
             <Link
               to={item.href}
-              className="flex items-center gap-3 p-2.5 rounded-[8px] hover:bg-primary/10 transition-colors group cursor-pointer"
+              className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-primary/10 transition-colors group cursor-pointer"
             >
-              <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <item.icon className={cn("h-5 w-5", item.color)} />
+              <div className="shrink-0 text-muted-foreground">
+                <item.icon className="h-5 w-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-bold text-foreground">{item.label}</span>
+                <span className="text-sm font-semibold text-foreground">{item.label}</span>
                 <span className="text-xs text-muted-foreground leading-none">{item.description}</span>
               </div>
             </Link>
@@ -354,14 +327,17 @@ function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boo
         ))}
         <DropdownMenuSeparator className="bg-border/10 mt-1" />
         <DropdownMenuItem asChild className="p-0 focus:bg-transparent">
-          <Link to="/toolbox" className="flex items-center gap-2 px-2.5 py-2 rounded-[8px] hover:bg-primary/10 transition-colors text-xs font-bold text-muted-foreground hover:text-foreground">
-            <Wrench className="h-3.5 w-3.5" /> Open Full Toolbox
+          <Link to="/toolbox" className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-primary/10 transition-colors text-xs font-semibold text-muted-foreground hover:text-foreground">
+            <Wrench className="h-3.5 w-3.5" /> Open the toolbox
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
+
+/** Pages that need every pixel: boards, graphs and admin tables. The rest share one column. */
+const FULL_WIDTH = /^\/(crm|admin|market-intelligence\/graph|simulation\/room)/;
 
 // ── SECTION: Component State & Auth / Onboarding Effects ─────────────────────
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -493,14 +469,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const { allNav, barNav, agents } = useNavItems(user, enabledFeatures);
-  // Founder tool pages share one intro strip, first-visit tips and "What's next".
+  // Founder tool pages end with "What's next"; their top is layout/PageHeader.
   const activeTool = user?.role === "founder" ? toolForPath(location.pathname) : undefined;
+  const toolSlug = activeTool?.slug;
+  useEffect(() => { if (toolSlug) trackEvent("tool_open", { tool: toolSlug }); }, [toolSlug]);
 
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
   const renderNavItems = (isSidebar: boolean = false) => {
     const items = barNav.map((item) => {
       // Hrefs may carry ?tab= params (e.g. /advisor/panel?tab=profile): lib/nav-active.ts
-      const isActive = navActive(location.pathname, location.search, item.href);
+      const isActive = navActive(location.pathname, location.search, item.href, barNav.map((i) => i.href));
       const Icon = item.icon;
 
       // Special case: Toolbox — rendered as dropdown with all 5 calculators
@@ -517,33 +495,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           to={item.href}
           aria-current={isActive ? "page" : undefined}
           data-tour={`nav-${item.key ?? item.label.toLowerCase().replace(/\s+/g, "-")}`}
-          className={cn(
-            "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0",
-            isSidebar
-              ? cn(
-                  "w-full flex-row justify-start gap-4 px-4 py-3 rounded-[8px] mb-1 border-l-2",
-                  isActive
-                    ? "bg-accent/15 border-accent text-accent font-bold"
-                    : cn(
-                        "border-transparent",
-                        theme === "dark"
-                          ? "text-white/70 hover:text-white hover:bg-white/5"
-                            : "text-black/70 hover:text-black hover:bg-black/5"
-                      )
-                )
-              : isActive
-                ? "text-black"
-                : theme === "dark"
-                  ? "text-white/70 hover:text-white hover:bg-white/5"
-                    : "text-black/70 hover:text-black hover:bg-black/5"
-          )}
-          style={!isSidebar && isActive ? {
-            background: "hsl(var(--accent))",
-            boxShadow:  "0 2px 12px hsl(var(--accent) / 0.45)",
-          } : {}}
+          className={navItemClass(isActive, isSidebar)}
         >
           <Icon className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none tracking-wide", isSidebar ? "text-sm" : "text-xs")}>
+          <span className={cn("font-semibold leading-none ", isSidebar ? "text-sm" : "text-xs")}>
             {item.label}
           </span>
         </Link>
@@ -578,20 +533,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {layout === "sidebar" && user && (
             <Sidebar
               collapsible="icon"
-              className="border-r border-sidebar-border shadow-[12px_0_32px_-8px_rgba(0,0,0,0.10)] dark:shadow-[12px_0_32px_-8px_rgba(0,0,0,0.45)]"
+              className="border-r border-sidebar-border"
             >
               <SidebarHeader className="p-6">
                 <Link to="/dashboard" className="transition-opacity hover:opacity-80 relative inline-block">
-                  <div className="absolute -inset-2 bg-accent/10 blur-xl rounded-full pointer-events-none" />
                   <VenturePrepLogo size="md" />
                 </Link>
               </SidebarHeader>
               <SidebarSeparator className="mx-4 opacity-10" />
               <SidebarContent className="px-3 py-4">
                 <SidebarGroup>
-                  <SidebarGroupLabel className="px-4 text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">
-                    Venture Console
-                  </SidebarGroupLabel>
                   <SidebarGroupContent className="space-y-0.5">
                     {renderNavItems(true)}
                   </SidebarGroupContent>
@@ -601,8 +552,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="px-4 pb-2">
                   <Link
                     to="/credits"
-                    className="flex items-center gap-2 text-xs font-bold text-accent bg-accent/10 p-2.5 rounded-[8px] border border-accent/20 hover:bg-accent/15 hover:border-accent/30 transition-colors"
-                    style={{ boxShadow: "0 2px 10px hsl(var(--accent) / 0.12)" }}
+                    className="flex items-center gap-2 text-xs font-semibold text-accent bg-accent/10 p-2.5 rounded-lg border border-accent/20 hover:bg-accent/15 hover:border-accent/30 transition-colors"
                   >
                     <Coins className="h-4 w-4" />
                     <CreditsBalance />
@@ -612,15 +562,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       size="lg"
-                      className="rounded-[8px] border border-border/30 bg-secondary/40 hover:bg-secondary/70 hover:border-border/50 transition-colors"
+                      className="rounded-lg border border-border/30 bg-secondary/40 hover:bg-secondary/70 hover:border-border/50 transition-colors"
                       onClick={handleLogout}
                     >
-                      <div className="h-8 w-8 rounded-lg bg-accent/15 flex items-center justify-center font-black text-accent shrink-0">
+                      <div className="h-8 w-8 rounded-lg bg-accent/15 flex items-center justify-center font-semibold text-accent shrink-0">
                         {user?.full_name?.[0]?.toUpperCase()}
                       </div>
                       <div className="flex flex-col text-left min-w-0">
-                        <span className="text-sm font-bold truncate max-w-[120px]">{user?.full_name}</span>
-                        <span className="text-xs text-muted-foreground">Sign Out</span>
+                        <span className="text-sm font-semibold truncate max-w-[120px]">{user?.full_name}</span>
+                        <span className="text-xs text-muted-foreground">Sign out</span>
                       </div>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -653,30 +603,30 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {user && ["founder", "investor", "admin"].includes(user.role) && (
                   <button
                     onClick={() => useGraphFocus.getState().openExplore()}
-                    className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
+                    className="h-9 px-2 sm:px-3 rounded-lg hidden md:flex items-center gap-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground transition-colors"
                     title="Explore the VenturePrep network"
                     aria-label="Explore the VenturePrep network"
                   >
                     <Network className="h-3.5 w-3.5 shrink-0" />
-                    <span className="text-xs font-black uppercase tracking-wider hidden xl:block">Network</span>
+                    <span className="text-xs font-semibold hidden xl:block">Network</span>
                   </button>
                 )}
 
                 {/* Tutorials button: MyGee walks across the menus again ("Show me around") */}
                 <button
                   onClick={handleRestartTour}
-                  className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-primary hover:border-primary/30 transition-all shadow-sm"
+                  className="h-9 px-2 sm:px-3 rounded-lg hidden md:flex items-center gap-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground transition-colors"
                   title="MyGee shows you around"
                   aria-label="Tutorials: MyGee shows you around"
                 >
                   <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span className="text-xs font-black uppercase tracking-wider hidden xl:block">Tutorials</span>
+                  <span className="text-xs font-semibold hidden xl:block">Tutorials</span>
                 </button>
 
                 {/* Theme toggle: dark, light, match phone */}
                 <button
                   onClick={toggleTheme}
-                  className="h-9 px-2 sm:px-3 rounded-[8px] hidden md:flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent hover:border-accent/30 transition-all shadow-sm"
+                  className="h-9 px-2 sm:px-3 rounded-lg hidden md:flex items-center gap-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground transition-colors"
                   title={`Theme: ${THEME_LABELS[themePref]}. Click to change`}
                   aria-label={`Theme: ${THEME_LABELS[themePref]}. Change theme`}
                 >
@@ -684,7 +634,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     : themePref === "dark" ? <Moon className="h-3.5 w-3.5" />
                     : <Smartphone className="h-3.5 w-3.5" />
                   }
-                  <span className="text-xs font-black uppercase tracking-wider hidden xl:block">{THEME_LABELS[themePref]}</span>
                 </button>
 
                 <AppSearch founder={user?.role === "founder"} />
@@ -693,30 +642,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {/* Notifications */}
                 <NotificationDropdown />
 
-                <button
-                  onClick={handleLogout}
-                  aria-label="Sign out"
-                  className="hidden md:flex items-center gap-2 h-9 px-3 rounded-[8px] text-xs font-bold border border-red-500/20 bg-red-500/5 text-red-500 hover:bg-red-500/10 transition-all"
-                  title="Sign Out"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden lg:inline">Sign Out</span>
-                </button>
-
-                <button
-                  onClick={() => navigate("/account/settings")}
-                  aria-label="Your account"
-                  className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold border border-border bg-secondary/30 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-all md:hidden shrink-0"
-                >
-                  {user?.full_name?.[0]?.toUpperCase() || "U"}
-                </button>
+                <AccountMenu name={user?.full_name ?? ""} email={user?.email ?? ""} onLogout={handleLogout} />
               </div>
             </header>
 
             {/* ── SECTION: Page Content & Pill Nav Render ─────────────────────── */}
             <main id="main" tabIndex={-1} className={cn("outline-none flex-1 overflow-x-hidden relative z-10 w-full min-w-0 pb-[calc(88px+env(safe-area-inset-bottom,0px))]", layout === "pill" ? "md:pb-32" : "md:pb-12")}>
-              <div className="px-3 sm:px-4 md:px-8 py-3 sm:py-4 md:py-6 relative max-w-full">
-                 {activeTool && <ToolIntro tool={activeTool} />}
+              <div className={cn("relative mx-auto w-full px-3 py-4 sm:px-4 md:px-8 md:py-6", !FULL_WIDTH.test(location.pathname) && "max-w-6xl")}>
                  {children}
                  {activeTool && <WhatsNext tool={activeTool} />}
               </div>
@@ -728,48 +660,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {navCollapsed ? (
                   <button
                     onClick={() => setNavCollapsed(false)}
-                    className="pointer-events-auto flex items-center justify-center h-10 px-4 rounded-full border bg-card shadow-lg hover:border-primary/50 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3"
-                    style={{
-                      background: theme === "dark"
-                        ? "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)"
-                          : "linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%)",
-                      border: "1px solid hsl(var(--border) / 0.5)",
-                    }}
+                    className="pointer-events-auto flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-semibold text-muted-foreground shadow-lg hover:text-foreground"
                   >
-                    <ChevronUp className="h-4 w-4 text-primary mr-1.5 animate-pulse" />
-                    <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Show Navigation</span>
+                    <ChevronUp className="h-4 w-4" /> Show menu
                   </button>
                 ) : (
                   <nav
                     aria-label="Main"
-                    className="pointer-events-auto pill-nav-scroll flex items-center gap-0.5 px-2 py-1.5 sm:py-2 animate-in fade-in slide-in-from-bottom-3 touch-pan-x"
-                    style={{
-                      background:   theme === "dark"
-                        ? "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)"
-                          : "linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%)",
-                      borderRadius: "100px",
-                      border:       "1px solid hsl(var(--border) / 0.5)",
-                      boxShadow:    theme === "dark"
-                        ? "0 16px 48px rgba(0,0,0,0.6), 0 0 0 1px hsl(var(--accent) / 0.08)"
-                        : "0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px hsl(var(--accent) / 0.06)",
-                      overflowX:    "auto",
-                      maxWidth:     "calc(100vw - 16px)",
-                    }}
+                    className="pointer-events-auto pill-nav-scroll flex max-w-[calc(100vw-16px)] touch-pan-x items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card px-2 py-1.5 shadow-lg"
                   >
                     {renderNavItems(false)}
                     
-                    {/* Collapse Button */}
-                    <button
-                      onClick={() => setNavCollapsed(true)}
-                      className={cn(
-                        "flex flex-col items-center justify-center gap-[3px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-[80px] transition-all duration-200 shrink-0 hover:bg-red-500/10 group"
-                      )}
-                      title="Collapse Navigation"
-                    >
-                      <ChevronDown className="h-[18px] w-[18px] text-red-500" />
-                      <span className="text-xs font-semibold leading-none tracking-wide text-red-500">
-                        Hide
-                      </span>
+                    <button type="button" onClick={() => setNavCollapsed(true)} aria-label="Hide the menu" className={navItemClass(false, false)}>
+                      <ChevronDown className="h-[18px] w-[18px]" />
+                      <span className="text-xs font-semibold leading-none">Hide</span>
                     </button>
                   </nav>
                 )}

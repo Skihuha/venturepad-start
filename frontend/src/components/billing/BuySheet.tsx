@@ -146,7 +146,7 @@ export function BuySheet({ open, onClose, need, preferProduct, returnTo, onPaid 
         ) : (
           <div className="space-y-4">
             {showAll && <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">What's coming up?</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">What's coming up?</p>
               <div className="flex flex-wrap gap-2">
                 {GOALS.filter((g) => products.some((p) => p.id === g.product)).map((g) => (
                   <button aria-pressed={selected === g.product} key={g.key} type="button" onClick={() => setSelected(g.product)}
@@ -160,10 +160,10 @@ export function BuySheet({ open, onClose, need, preferProduct, returnTo, onPaid 
 
             {!product && <Loader2 className="h-5 w-5 animate-spin" />}
             {product && !showAll && (
-              <div className="rounded-[10px] border-2 border-primary bg-primary/5 p-4" data-testid="buy-recommended">
+              <div className="rounded-lg border-2 border-primary bg-primary/5 p-4" data-testid="buy-recommended">
                 <p className="flex items-center justify-between gap-2">
-                  <span className="font-bold">{product.name}</span>
-                  <span className="font-black tabular-nums">KES {product.price_kes.toLocaleString()}</span>
+                  <span className="font-semibold">{product.name}</span>
+                  <span className="font-semibold tabular-nums">KES {product.price_kes.toLocaleString()}</span>
                 </p>
                 <ul className="mt-2 space-y-1 text-sm">
                   {allowanceList(product.allowances).map((a) => (
@@ -176,11 +176,11 @@ export function BuySheet({ open, onClose, need, preferProduct, returnTo, onPaid 
             {showAll && <div className="grid gap-2" role="radiogroup" aria-label="Package">
               {products.map((p) => (
                 <button key={p.id} type="button" role="radio" aria-checked={selected === p.id} onClick={() => setSelected(p.id)}
-                  className={cn("text-left rounded-[10px] border p-3 min-h-[44px] transition-colors",
+                  className={cn("text-left rounded-lg border p-3 min-h-[44px] transition-colors",
                     selected === p.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/40")}>
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-sm">{p.name}</span>
-                    <span className="text-sm font-black tabular-nums">KES {p.price_kes.toLocaleString()}</span>
+                    <span className="text-sm font-semibold tabular-nums">KES {p.price_kes.toLocaleString()}</span>
                   </span>
                   <span className="block text-xs text-muted-foreground mt-0.5">{duration(p.hours)} · {allowanceList(p.allowances).join(", ")}</span>
                 </button>

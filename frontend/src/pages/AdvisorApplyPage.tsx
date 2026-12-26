@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { UserCheck, Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Clock, XCircle, LogIn } from "@/components/icons";
+import { Send, CheckCircle, Loader2, ChevronLeft, ArrowRight, Clock, XCircle, LogIn } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,7 @@ function MultiSelect({
     onChange(selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]);
   return (
     <div role="group" aria-label={label} className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <button aria-pressed={!!(selected.includes(o))}
@@ -138,7 +138,7 @@ export default function AdvisorApplyPage() {
         <div className="h-24 w-24 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto">
           <Clock className="h-12 w-12 text-brand-500" />
         </div>
-        <h1 className="font-sans text-3xl font-bold">Application Under Review</h1>
+        <h1 className="text-2xl font-semibold">Your application is under review</h1>
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           We've got your application. Our team typically reviews within <strong>48 hours</strong>
           {userEmail ? <> — we'll email <strong>{userEmail}</strong> with the decision.</> : "."}
@@ -156,7 +156,7 @@ export default function AdvisorApplyPage() {
         <div className="h-24 w-24 rounded-full bg-green-500/10 flex items-center justify-center mx-auto">
           <CheckCircle className="h-12 w-12 text-green-500" />
         </div>
-        <h1 className="font-sans text-3xl font-bold">You're Already an Advisor</h1>
+        <h1 className="text-2xl font-semibold">You're already an advisor</h1>
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           Your application was approved. Head to your dashboard to manage requests.
         </p>
@@ -173,7 +173,7 @@ export default function AdvisorApplyPage() {
         <div className="h-24 w-24 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto">
           <XCircle className="h-12 w-12 text-rose-500" />
         </div>
-        <h1 className="font-sans text-3xl font-bold">Application Not Approved</h1>
+        <h1 className="text-2xl font-semibold">Your application wasn't approved</h1>
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           {rejectionReason || "Your application wasn't approved this time."}
         </p>
@@ -191,12 +191,12 @@ export default function AdvisorApplyPage() {
         <div className="h-24 w-24 rounded-full bg-green-500/10 flex items-center justify-center mx-auto">
           <CheckCircle className="h-12 w-12 text-green-500" />
         </div>
-        <h1 className="font-sans text-3xl font-bold">Application Received!</h1>
+        <h1 className="text-2xl font-semibold">Application received</h1>
         <p className="text-muted-foreground text-lg max-w-md mx-auto leading-relaxed">
           Thank you, <strong>{form.full_name}</strong>. Our team will review your credentials within
           <strong> 48 hours</strong>{userEmail ? <> and notify you at <strong>{userEmail}</strong></> : null}.
         </p>
-        <div className="p-4 rounded-[8px] bg-primary/5 border border-primary/20 text-sm text-muted-foreground max-w-sm mx-auto">
+        <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 text-sm text-muted-foreground max-w-sm mx-auto">
           <p className="font-semibold text-foreground mb-1">What happens next?</p>
           <ol className="text-left space-y-1 list-decimal list-inside">
             <li>Admin reviews your application</li>
@@ -206,7 +206,7 @@ export default function AdvisorApplyPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
           <Button size="lg" onClick={() => window.location.href = '/login'} className="gap-2">
-            <LogIn className="h-4 w-4" /> Log In Now
+            <LogIn className="h-4 w-4" /> Log in
           </Button>
           <Button variant="outline" size="lg" onClick={() => window.location.href = '/'}>
             Back to Home
@@ -225,22 +225,17 @@ export default function AdvisorApplyPage() {
   return (
     <div className="max-w-2xl mx-auto py-10 space-y-8 animate-in fade-in">
       {/* Header */}
-      <div className="text-center space-y-2">
-        <div className="h-14 w-14 rounded-[8px] bg-primary/10 flex items-center justify-center mx-auto mb-4">
-          <UserCheck className="h-7 w-7 text-primary" />
-        </div>
-        <h1 className="font-sans text-2xl lg:text-3xl font-bold">Join the Expert Advisor Network</h1>
-        <p className="text-muted-foreground max-w-md mx-auto">
-          Help African founders secure funding. Monetise your expertise and make real impact.
-        </p>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Apply to be an advisor</h1>
+        <p className="text-muted-foreground">You set your own fee and choose which founders you review.</p>
       </div>
 
       {/* Progress */}
-      <div className="flex items-center gap-2 justify-center">
+      <div className="flex items-center gap-2 ">
         {STEPS.map((s, i) => (
           <div key={s} className="flex items-center gap-2">
             <div className={cn(
-              "h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors",
+              "h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold transition-colors",
               i < step ? "bg-primary text-primary-foreground" :
               i === step ? "bg-primary/20 text-primary border-2 border-primary" :
               "bg-muted text-muted-foreground"
@@ -255,30 +250,30 @@ export default function AdvisorApplyPage() {
         ))}
       </div>
 
-      <Card className="p-8 shadow-none border-border/70 rounded-[8px]">
+      <Card className="p-8 shadow-none border-border/70 rounded-lg">
         <form onSubmit={handleSubmit} className="space-y-6">
 
           {/* ── STEP 0: BACKGROUND ── */}
           {step === 0 && (
             <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4">
               <div className="space-y-1.5">
-                <Label htmlFor="fn" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</Label>
+                <Label htmlFor="fn" className="text-xs font-semibold text-muted-foreground">Full Name *</Label>
                 <Input id="fn" value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Jane Osei" required className="h-11" />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="li" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</Label>
+                <Label htmlFor="li" className="text-xs font-semibold text-muted-foreground">LinkedIn URL *</Label>
                 <Input id="li" value={form.linkedin_url} onChange={(e) => set("linkedin_url", e.target.value)} placeholder="https://linkedin.com/in/..." required className="h-11" />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="po" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Portfolio / Website (optional)</Label>
+                <Label htmlFor="po" className="text-xs font-semibold text-muted-foreground">Portfolio / Website (optional)</Label>
                 <Input id="po" value={form.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} placeholder="https://..." className="h-11" />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="advisor-apply-years-of-experience" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Years of Experience *</Label>
+                  <Label htmlFor="advisor-apply-years-of-experience" className="text-xs font-semibold text-muted-foreground">Years of Experience *</Label>
                   <select id="advisor-apply-years-of-experience" value={form.years_experience} onChange={(e) => set("years_experience", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
                     <option value="1-3">1–3 years</option>
@@ -288,7 +283,7 @@ export default function AdvisorApplyPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="advisor-apply-geography" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Geography *</Label>
+                  <Label htmlFor="advisor-apply-geography" className="text-xs font-semibold text-muted-foreground">Geography *</Label>
                   <select id="advisor-apply-geography" value={form.geography} onChange={(e) => set("geography", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
                     {GEOGRAPHY_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
@@ -335,7 +330,7 @@ export default function AdvisorApplyPage() {
           {step === 2 && (
             <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4">
               <div className="space-y-1.5">
-                <Label htmlFor="bio" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Label htmlFor="bio" className="text-xs font-semibold text-muted-foreground">
                   Professional Bio * <span className="normal-case text-muted-foreground font-normal">(this appears on your public advisor profile)</span>
                 </Label>
                 <Textarea id="bio" value={form.bio} onChange={(e) => set("bio", e.target.value)}
@@ -344,7 +339,7 @@ export default function AdvisorApplyPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="why" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Label htmlFor="why" className="text-xs font-semibold text-muted-foreground">
                   Why do you want to advise on VenturePrep? (optional)
                 </Label>
                 <Textarea id="why" value={form.why_join} onChange={(e) => set("why_join", e.target.value)}
@@ -353,7 +348,7 @@ export default function AdvisorApplyPage() {
               </div>
 
               {/* Summary box */}
-              <div className="p-4 rounded-[8px] bg-muted/40 border text-xs space-y-1">
+              <div className="p-4 rounded-lg bg-muted/40 border text-xs space-y-1">
                 <p className="font-semibold text-foreground mb-1.5">Application Summary</p>
                 <div className="flex justify-between"><span className="text-muted-foreground">Name</span><span className="font-medium">{form.full_name}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Experience</span><span className="font-medium">{form.years_experience} yrs</span></div>
@@ -367,7 +362,7 @@ export default function AdvisorApplyPage() {
                 </Button>
                 <Button type="submit" disabled={loading || !form.bio} className="flex-1 gap-2">
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  Submit Application
+                  Send application
                 </Button>
               </div>
             </div>

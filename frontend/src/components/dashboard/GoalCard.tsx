@@ -55,8 +55,8 @@ export function GoalCard() {
       <div className="flex items-start gap-3">
         <Flag className="h-5 w-5 text-primary shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{C.homeTitle}</p>
-          <p className="font-bold break-words">{goalLabel}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{C.homeTitle}</p>
+          <p className="font-semibold break-words">{goalLabel}</p>
           {win && <p className="text-sm text-muted-foreground break-words"><span className="font-semibold">{C.homeWin}</span> {win}</p>}
         </div>
         <button type="button" onClick={() => setEditing(true)} aria-label={`${C.homeChange} your goal`}
@@ -69,7 +69,7 @@ export function GoalCard() {
         {plan.map((k, i) => (
           <li key={k} className="snap-start shrink-0 w-[82%] sm:w-[300px] md:w-auto">
             <Link to={STEPS[k].href} data-testid={`home-goal-step-${k}`}
-              className="block rounded-[12px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary hover:opacity-95">
+              className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary hover:opacity-95">
               <GSketchCard step={k} seed={11 + i * 37} done={!!path?.done?.[k]} funnel={k === "crm" ? path?.funnel ?? null : null} />
             </Link>
           </li>

@@ -1,8 +1,9 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useState, type ReactNode } from "react";
 import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Clock, CheckCircle, Pencil, Loader2, Network, ArrowRight } from "@/components/icons";
+import { Clock, CheckCircle, Loader2, ArrowRight } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,20 +92,12 @@ export default function InvestorDashboardPage() {
   );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold flex items-center gap-2">
-            <Landmark className="h-6 w-6 text-primary shrink-0" /> Home
-          </h1>
-          <p className="text-muted-foreground mt-1 truncate">
-            {isLoading ? "Loading…" : profile?.firm_name
-              ? `${profile.firm_name.trim()}${profile.title ? ` · ${profile.title}` : ""}`
-              : "Add your firm and thesis to get started"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+    <div className="space-y-6">
+      <PageHeader title="Home"
+        description={isLoading ? null : profile?.firm_name
+          ? `${profile.firm_name.trim()}${profile.title ? ` · ${profile.title}` : ""}`
+          : "Add your firm so founders know who's asking."}
+        actions={<>
           {verified && (
             <span className="inline-flex items-center gap-1 rounded-full bg-green-500/10 text-green-700 dark:text-green-400 px-3 py-1 text-xs font-semibold">
               <CheckCircle className="h-3.5 w-3.5" /> Verified
@@ -115,14 +108,8 @@ export default function InvestorDashboardPage() {
               <Clock className="h-3.5 w-3.5" /> Under review
             </span>
           )}
-          <Button asChild size="sm" variant="outline">
-            <Link to="/market-intelligence/graph"><Network className="h-3.5 w-3.5 mr-1.5" /> Investor graph</Link>
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={isLoading}>
-            <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit thesis
-          </Button>
-        </div>
-      </div>
+          <Button variant="outline" onClick={() => setEditing(true)} disabled={isLoading}>Edit thesis</Button>
+        </>} />
 
       <ApplicationStatusCard kind="investor" verified={verified} />
       <RoleGoalCard />
@@ -168,7 +155,7 @@ export default function InvestorDashboardPage() {
             <ThesisField label="Impact" values={profile?.thesis_impact?.map((s) => labelOf(THESIS_IMPACT, s))} />
             <ThesisField label="Words you look for" values={profile?.thesis_keywords} />
             <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cheque size</p>
+              <p className="text-xs text-muted-foreground mb-1">Cheque size</p>
               <p className={profile && chequeText(profile) ? "" : "text-muted-foreground"}>
                 {(profile && chequeText(profile)) || "Not set"}
               </p>
@@ -186,7 +173,7 @@ export default function InvestorDashboardPage() {
 function ThesisField({ label, values }: { label: string; values?: string[] }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
+      <p className="text-xs text-muted-foreground mb-1">{label}</p>
       {values?.length ? (
         <div className="flex flex-wrap gap-1.5">
           {values.map((v) => (
@@ -308,7 +295,7 @@ function Chips({ label, hint, options, selected, onChange }: {
   const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
   return (
     <fieldset className="space-y-1.5">
-      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</legend>
+      <legend className="text-xs font-semibold text-muted-foreground">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => {
           const on = selected.includes(o.value);
@@ -328,7 +315,7 @@ function Chips({ label, hint, options, selected, onChange }: {
 function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <label className={`block space-y-1.5 ${className ?? ""}`}>
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       {children}
     </label>
   );

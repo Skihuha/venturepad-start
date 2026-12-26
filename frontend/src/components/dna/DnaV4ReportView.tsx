@@ -44,10 +44,10 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
   return (
     <div className="space-y-5" data-testid="dna-report" data-version="4">
       {/* The founder an investor meets */}
-      <Card className="p-6 sm:p-8 text-center space-y-3 bg-gradient-to-br from-primary/10 via-card to-card border-primary/30">
-        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">{G_DNA_V4.reportOpener}</p>
+      <Card className="p-6 sm:p-8 text-center space-y-3">
+        <p className="text-xs font-semibold text-muted-foreground">{G_DNA_V4.reportOpener}</p>
         <EmojiIcon emoji={t.emoji} fallback={Dna} className="h-16 w-16 mx-auto text-primary" />
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight" data-testid="dna-type">{t.name}</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight" data-testid="dna-type">{t.name}</h1>
         <p className="text-base font-semibold">{t.hype}</p>
         {r.tone === "roast" && <p className="text-sm text-muted-foreground italic">{t.roast}</p>}
         {r.headline && r.headline !== t.hype && <p className="text-sm border-t pt-3 mt-3">“{r.headline}”</p>}
@@ -65,14 +65,14 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
       {/* How you think */}
       <Card className="p-5 space-y-4" data-testid="dna-trait-bars" data-gee="dna-trait-bars">
         <div>
-          <h2 className="font-black">How you think</h2>
+          <h2 className="font-semibold">How you think</h2>
           <p className="text-xs text-muted-foreground">Both ends of every trait are fine. What matters is knowing which way you lean.</p>
         </div>
         {r.traits.map((x) => {
           const tr = TRAITS[x.key];
           return (
             <div key={x.key} className="space-y-1" data-testid={`dna-trait-${x.key}`}>
-              <div className="flex justify-between text-xs font-bold">
+              <div className="flex justify-between text-xs font-semibold">
                 <span className={cn(x.score <= -15 && "text-primary")}>{tr.low.label}</span>
                 <span className="text-muted-foreground font-semibold">{tr.name}{x.confidence === "low" && x.end ? " · leaning" : ""}</span>
                 <span className={cn(x.score >= 15 && "text-primary")}>{tr.high.label}</span>
@@ -87,7 +87,7 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
         })}
         {r.receipts.length > 0 && (
           <div className="space-y-2 border-t pt-3">
-            <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">From your stories</p>
+            <p className="text-xs font-semibold text-muted-foreground">From your stories</p>
             {r.receipts.map((x, i) => (
               <div key={i} className="rounded-lg border-l-4 border-l-primary bg-secondary/30 p-3 text-sm" data-testid="dna-receipt">
                 <p className="font-semibold">“{x.quote}”</p>
@@ -105,7 +105,7 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
 
       {/* In the investor room */}
       <section className="space-y-3" data-testid="dna-investor-room" data-gee="dna-investor-room">
-        <h2 className="font-black text-lg">In the investor room</h2>
+        <h2 className="font-semibold text-lg">In the investor room</h2>
         {r.room.length === 0 && (
           <Card className="p-4 text-sm">You're balanced on every trait, so no one side will jump out at an investor. Lead with your numbers and your story.</Card>
         )}
@@ -114,14 +114,14 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
           return (
             <Card key={x.trait} className="p-5 space-y-3" data-testid={`dna-room-${x.trait}`}>
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-black">{x.label} <span className="text-xs font-semibold text-muted-foreground">· {TRAITS[x.trait].name}</span></h3>
+                <h3 className="font-semibold">{x.label} <span className="text-xs font-semibold text-muted-foreground">· {TRAITS[x.trait].name}</span></h3>
               </div>
               {x.personal && <p className="text-sm">{x.personal}</p>}
               <dl className="grid gap-2 text-sm">
-                <div className="rounded-[8px] bg-amber-500/5 border border-amber-500/30 p-3"><dt className="text-xs font-black uppercase text-muted-foreground">What an investor may think</dt><dd className="font-semibold">“{x.reads}”</dd></div>
-                <div className="rounded-[8px] bg-secondary/40 p-3"><dt className="text-xs font-black uppercase text-muted-foreground">The question you'll get</dt><dd>{x.question}</dd></div>
-                <div className="rounded-[8px] bg-primary/5 border border-primary/20 p-3"><dt className="text-xs font-black uppercase text-muted-foreground">How to answer it</dt><dd>{x.counter}</dd></div>
-                <div className="rounded-[8px] bg-emerald-500/5 border border-emerald-500/30 p-3"><dt className="text-xs font-black uppercase text-muted-foreground">The strength to lead with</dt><dd>{x.strength}</dd></div>
+                <div className="rounded-lg bg-amber-500/5 border border-amber-500/30 p-3"><dt className="text-xs font-semibold text-muted-foreground">What an investor may think</dt><dd className="font-semibold">“{x.reads}”</dd></div>
+                <div className="rounded-lg bg-secondary/40 p-3"><dt className="text-xs font-semibold text-muted-foreground">The question you'll get</dt><dd>{x.question}</dd></div>
+                <div className="rounded-lg bg-primary/5 border border-primary/20 p-3"><dt className="text-xs font-semibold text-muted-foreground">How to answer it</dt><dd>{x.counter}</dd></div>
+                <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/30 p-3"><dt className="text-xs font-semibold text-muted-foreground">The strength to lead with</dt><dd>{x.strength}</dd></div>
               </dl>
               <div className="flex flex-wrap gap-2">
                 {tool && (
@@ -141,7 +141,7 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
       {/* Your edge */}
       {r.edge.length > 0 && (
         <Card className="p-5 space-y-2" data-testid="dna-edge" data-gee="dna-edge">
-          <h2 className="font-black flex items-center gap-2"><ThumbsUp className="h-4 w-4 text-emerald-600" />Your edge: lead with this</h2>
+          <h2 className="font-semibold flex items-center gap-2"><ThumbsUp className="h-4 w-4 text-emerald-600" />Your edge: lead with this</h2>
           <ul className="space-y-1.5 text-sm">{r.edge.map((e) => <li key={e} className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />{e}</li>)}</ul>
         </Card>
       )}
@@ -149,12 +149,12 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
       {/* Who completes you · investors who fit */}
       <div className="grid sm:grid-cols-2 gap-3">
         <Card className="p-5 space-y-2" data-testid="dna-cofounder">
-          <h2 className="font-black flex items-center gap-2"><Users className="h-4 w-4 text-primary" />Who completes you</h2>
+          <h2 className="font-semibold flex items-center gap-2"><Users className="h-4 w-4 text-primary" />Who completes you</h2>
           <p className="text-sm"><EmojiIcon emoji={r.cofounder.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle text-primary" /><b>{r.cofounder.name}</b>: {r.cofounder.hype}</p>
           <p className="text-xs text-muted-foreground">A co-founder or first hire like this covers the side investors will probe.</p>
         </Card>
         <Card className="p-5 space-y-2" data-testid="dna-investor-fit">
-          <h2 className="font-black flex items-center gap-2"><Handshake className="h-4 w-4 text-primary" />Investors who fit how you work</h2>
+          <h2 className="font-semibold flex items-center gap-2"><Handshake className="h-4 w-4 text-primary" />Investors who fit how you work</h2>
           <p className="text-sm">{r.investor_fit}</p>
           <Button size="sm" variant="outline" className="min-h-10" asChild><Link to="/investor-agent">Find them in Investor Match</Link></Button>
         </Card>
@@ -163,10 +163,10 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
       {/* Your stage, in plain words */}
       <Card className="p-5 space-y-3" data-testid="dna-checklist">
         <div className="flex items-start justify-between gap-3">
-          <div><h2 className="font-black">Your stage, in plain words</h2><p className="text-xs text-muted-foreground">Stage: {stageLabel}</p></div>
+          <div><h2 className="font-semibold">Your stage, in plain words</h2><p className="text-xs text-muted-foreground">Stage: {stageLabel}</p></div>
           <div className="text-right shrink-0">
-            <div className="text-2xl font-black">{Math.round(r.readiness_score)}<span className="text-sm text-muted-foreground font-bold">/100</span></div>
-            <div className="text-xs text-muted-foreground font-bold uppercase">Ready for your stage</div>
+            <div className="text-2xl font-semibold">{Math.round(r.readiness_score)}<span className="text-sm text-muted-foreground font-semibold">/100</span></div>
+            <div className="text-xs text-muted-foreground font-semibold">Ready for your stage</div>
           </div>
         </div>
         <ul className="space-y-2">
@@ -178,15 +178,15 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
           ))}
         </ul>
         {r.raise && (
-          <div className="rounded-[8px] border p-3 space-y-1.5 text-sm" data-testid="dna-raise">
-            <p className="font-black flex items-center gap-2"><Coins className="h-4 w-4 text-primary" />{r.raise.ready ? "You can start with " : "What fits you now: "}{MONEY[r.raise.money]?.label ?? r.raise.money}</p>
+          <div className="rounded-lg border p-3 space-y-1.5 text-sm" data-testid="dna-raise">
+            <p className="font-semibold flex items-center gap-2"><Coins className="h-4 w-4 text-primary" />{r.raise.ready ? "You can start with " : "What fits you now: "}{MONEY[r.raise.money]?.label ?? r.raise.money}</p>
             <p>{r.raise.why}</p>
             <p className="text-muted-foreground"><b>First: </b>{r.raise.before}</p>
             {!!r.funding_calls?.length && (
               <div className="space-y-1.5 pt-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Open now and a fit for you</p>
+                <p className="text-xs font-semibold text-muted-foreground">Open now and a fit for you</p>
                 {r.funding_calls.map((c) => (
-                  <Link key={c.id} to="/opportunities" className="flex items-center justify-between gap-2 min-h-11 rounded-[8px] border p-2.5 hover:border-accent/40">
+                  <Link key={c.id} to="/opportunities" className="flex items-center justify-between gap-2 min-h-11 rounded-lg border p-2.5 hover:border-accent/40">
                     <span className="min-w-0"><span className="block font-semibold truncate">{c.title}</span><span className="block text-xs text-muted-foreground truncate">{[c.organization, c.amount_display].filter(Boolean).join(" · ")}</span></span>
                     <span className="text-xs text-muted-foreground shrink-0">{c.is_rolling ? "Rolling" : c.deadline ? `Closes ${new Date(c.deadline).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
                   </Link>
@@ -199,11 +199,11 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
 
       {/* Next 3 moves */}
       <Card className="p-5 space-y-3" data-testid="dna-moves" data-gee="dna-moves">
-        <h2 className="font-black">Your next {r.moves.length === 1 ? "move" : `${r.moves.length} moves`}</h2>
+        <h2 className="font-semibold">Your next {r.moves.length === 1 ? "move" : `${r.moves.length} moves`}</h2>
         <ol className="space-y-2">
           {r.moves.map((m, i) => (
             <li key={i} className="flex items-start gap-3 text-sm">
-              <span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">{i + 1}</span>
+              <span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-semibold text-xs flex items-center justify-center">{i + 1}</span>
               <span className="flex-1">{m.text}<span className="block text-xs text-muted-foreground">For: {TRAITS[m.trait].name}</span></span>
               {TOOL[m.tool] && <Button size="sm" variant="outline" className="min-h-10" asChild><Link to={TOOL[m.tool]!.href} onClick={() => trackEvent("dna_counter_clicked", { v: 4, trait: m.trait, tool: m.tool })}>{TOOL[m.tool]!.label}</Link></Button>}
             </li>
@@ -219,7 +219,7 @@ export function DnaV4ReportView({ report: r, onRetake }: { report: DnaV4Report; 
         <Card className="p-4 text-sm flex gap-3" data-testid="dna-since">
           <History className="h-5 w-5 text-primary shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold">Since {r.since.at ? fmt(r.since.at) : "last time"}</p>
+            <p className="font-semibold">Since {r.since.at ? fmt(r.since.at) : "last time"}</p>
             {r.since.moved.length
               ? <ul className="text-muted-foreground">{r.since.moved.map((m) => <li key={m.trait}>{TRAITS[m.trait].name}: {m.from} → {m.to}</li>)}</ul>
               : <p className="text-muted-foreground">No trait moved by 10 or more. That's normal: people change slowly.</p>}
@@ -244,7 +244,7 @@ function IsThisYou({ sessionId }: { sessionId: string }) {
   };
   return (
     <Card className="p-5 space-y-2 text-center" data-testid="dna-is-this-you" data-gee="dna-is-this-you">
-      <h2 className="font-black">{G_DNA_V4.isThisYou}</h2>
+      <h2 className="font-semibold">{G_DNA_V4.isThisYou}</h2>
       <div className="flex justify-center gap-1" role="radiogroup" aria-label={G_DNA_V4.isThisYou}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} of 5`} disabled={state === "saving"}

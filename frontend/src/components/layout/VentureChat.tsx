@@ -274,9 +274,9 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-foreground text-[15px] leading-none">MyGee</h3>
+                  <h3 className="font-semibold text-foreground text-[15px] leading-none">MyGee</h3>
                   <span className={cn(
-                    "text-xs px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide",
+                    "text-xs px-1.5 py-0.5 rounded-full font-semibold ",
                     member ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground",
                   )}>
                     {member ? "Signed in" : "Guest"}
@@ -318,7 +318,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   {nextStep && (
                     <button type="button" onClick={() => { setOpen(false); navigate(nextStep.href); }}
                       className="w-full text-left rounded-[8px] border border-accent/40 bg-accent/5 px-3 py-2.5 min-h-11" data-testid="vee-next-step">
-                      <span className="block text-xs font-bold uppercase tracking-wider text-accent">Your next step</span>
+                      <span className="block text-xs font-semibold text-accent">Your next step</span>
                       <span className="block text-[13px] font-semibold">{nextStep.label} →</span>
                     </button>
                   )}

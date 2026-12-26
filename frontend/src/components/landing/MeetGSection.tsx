@@ -16,7 +16,7 @@ export function MeetGSection() {
           <GCharacter pose={visible ? "thinking" : "standing"} size="xl" className="h-28 md:h-72" title={C.artLabel} />
         </div>
         <div className="min-w-0">
-          <h2 id="meet-g-title" className="mt-3 text-3xl md:text-5xl font-extrabold tracking-tight leading-[1.1]">{C.heading.split(/(?<=\.) /).map((s, i) => <span key={s}>{i > 0 && " "}<span className="inline-block">{s}</span></span>)}</h2>
+          <h2 id="meet-g-title" className="mt-3 text-3xl md:text-5xl font-semibold tracking-tight leading-[1.1]">{C.heading.split(/(?<=\.) /).map((s, i) => <span key={s}>{i > 0 && " "}<span className="inline-block">{s}</span></span>)}</h2>
           <blockquote className="mt-6 border-l-4 border-accent pl-5 text-xl md:text-3xl font-semibold leading-snug">
             “{C.speech}”
           </blockquote>

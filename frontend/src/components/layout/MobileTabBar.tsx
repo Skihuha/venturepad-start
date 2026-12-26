@@ -60,7 +60,7 @@ const Tab = ({ label, icon: Icon, active, onClick, href, testId }: { label: stri
 
 export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onTour, onLogout }: Props) {
   const { pathname, search } = useLocation();
-  const isActive = (path: string, href: string) => navActive(path, search, href);
+  const isActive = (path: string, href: string) => navActive(path, search, href, nav.map((i) => i.href));
   const navigate = useNavigate();
   const [sheet, setSheet] = useState<"agents" | "more" | null>(null);
   const founder = role === "founder";
@@ -82,7 +82,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
 
   const tile = ({ item }: { item: TabItem }) => (
     <button aria-current={isActive(pathname, item.href) ? "page" : undefined} type="button" onClick={() => go(item.href)} data-testid="sheet-tile"
-      className={cn("flex items-start gap-3 rounded-xl border p-3.5 text-left min-h-[64px] active:scale-[0.99] transition",
+      className={cn("flex items-start gap-3 rounded-lg border p-3.5 text-left min-h-[64px] active:scale-[0.99] transition",
         isActive(pathname, item.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><item.icon className="h-5 w-5" /></span>
       <span className="min-w-0">
@@ -114,7 +114,7 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
           <div className="mt-4 space-y-4" data-testid="agents-sheet">
             {byJob(agents).map((g) => (
               <div key={g.title}>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{g.title}</p>
                 <div className="grid gap-2.5">{g.items.map((a) => <Fragment key={a.href}>{tile({ item: a })}</Fragment>)}</div>
               </div>
             ))}
@@ -128,11 +128,11 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
           <div className="mt-4 space-y-4" data-testid="more-sheet">
             {(founder ? byJob(more) : [{ title: role === "investor" ? "Market" : "More", items: more }]).map((g) => (
               <div key={g.title}>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g.title}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{g.title}</p>
                 <div className="grid grid-cols-2 gap-2.5">
                   {g.items.map((m) => (
                     <button aria-current={isActive(pathname, m.href) ? "page" : undefined} key={m.href} type="button" onClick={() => go(m.href)}
-                      className={cn("flex flex-col items-start gap-2 rounded-xl border p-3.5 min-h-[76px] text-left", isActive(pathname, m.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
+                      className={cn("flex flex-col items-start gap-2 rounded-lg border p-3.5 min-h-[76px] text-left", isActive(pathname, m.href) ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
                       <m.icon className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">{short(m.label)}</span>
                     </button>
                   ))}
@@ -142,15 +142,15 @@ export function MobileTabBar({ role, nav, agents, themeLabel, onToggleTheme, onT
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {founder && (
-              <button type="button" onClick={() => go("/credits")} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3.5 min-h-[76px] text-left">
+              <button type="button" onClick={() => go("/credits")} className="flex flex-col items-start gap-2 rounded-lg border border-border bg-card p-3.5 min-h-[76px] text-left">
                 <Coins className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">Packages</span>
               </button>
             )}
-            <button type="button" onClick={() => go("/tools")} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3.5 min-h-[76px] text-left">
+            <button type="button" onClick={() => go("/tools")} className="flex flex-col items-start gap-2 rounded-lg border border-border bg-card p-3.5 min-h-[76px] text-left">
               <Wrench className="h-5 w-5 text-primary" /><span className="text-sm font-semibold">All tools</span>
             </button>
           </div>
-          <div className="mt-4 divide-y rounded-xl border">
+          <div className="mt-4 divide-y rounded-lg border">
             <a href={HUMAN_LINK} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 min-h-[52px] text-sm font-medium">
               <MessageCircle className="h-5 w-5 text-[#25D366]" /> {HUMAN_LABEL}
             </a>

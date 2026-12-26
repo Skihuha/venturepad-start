@@ -55,7 +55,7 @@ export function InvestorCard({ r, n, runId, note, onNote, loading, onRetry }: {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground">#{n}</span>
-            <Link to={investorHref(r.slug)} className="text-lg font-bold hover:underline">{r.name}</Link>
+            <Link to={investorHref(r.slug)} className="text-lg font-semibold hover:underline">{r.name}</Link>
             <Badge variant="outline" className={cn("text-xs", s.cls)}>{s.label}{r.free ? " · free" : ""}</Badge>
           </div>
           <div className="flex flex-wrap gap-1.5">

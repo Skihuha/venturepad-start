@@ -48,8 +48,8 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
           <div className="flex items-end gap-3">
             <GCharacter pose="thinking" size="xs" className="h-16" />
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{G_PERSONA.name} · {G_PERSONA.role}</p>
-              <SheetTitle className="text-lg font-black">{g.title}</SheetTitle>
+              <p className="text-xs font-semibold text-muted-foreground">{G_PERSONA.name} · {G_PERSONA.role}</p>
+              <SheetTitle className="text-lg font-semibold">{g.title}</SheetTitle>
             </div>
           </div>
           <SheetDescription className="text-sm text-foreground">{g.intro}</SheetDescription>
@@ -65,7 +65,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
         </ul>
         {hints.length > 0 && (
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">{G_UI.firstTime}</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-1.5">{G_UI.firstTime}</p>
             <ul className="space-y-1.5">
               {hints.map((t) => (
                 <li key={t} className="flex gap-2.5 text-sm leading-relaxed">
@@ -80,7 +80,7 @@ export function GGuidePanel({ guide, open, onOpenChange, trigger }: {
         <div className="rounded-lg border border-accent/40 bg-accent/5 p-3">
           <button type="button" data-testid="gee-point-start"
             onClick={() => { onOpenChange?.(false); setTimeout(startPointing, 250); }}
-            className="w-full flex items-center justify-between gap-2 min-h-[44px] text-sm font-bold">
+            className="w-full flex items-center justify-between gap-2 min-h-[44px] text-sm font-semibold">
             <span className="inline-flex items-center gap-2"><Target className="h-4 w-4 text-accent" /> {G_POINT.pointButton}</span>
             <ArrowRight className="h-4 w-4 text-accent shrink-0" />
           </button>
@@ -118,7 +118,7 @@ function NeedAHand({ close }: { close: () => void }) {
   if (!user) return null;
   return (
     <div className="rounded-xl border border-accent/40 bg-accent/5 p-3 space-y-2" data-testid="need-a-hand">
-      <p className="text-sm font-black">{G_WALK.handTitle}</p>
+      <p className="text-sm font-semibold">{G_WALK.handTitle}</p>
       {goNext && (
         <button type="button" className={row} data-testid="hand-next" onClick={() => { close(); navigate(goNext.href); }}>
           <span className="min-w-0">{G_WALK.handNext(goNext.label)}</span> <ArrowRight className="h-4 w-4 text-accent shrink-0" />
@@ -158,7 +158,7 @@ export function AskGButton({ guide, className, compact = false }: { guide?: GGui
   return (
     <GGuidePanel guide={guide} open={open} onOpenChange={setOpen} trigger={
       <button type="button" aria-label={G_UI.askGLabel} data-testid="ask-g"
-        className={cn("g-tinted inline-flex items-center gap-1.5 rounded-full border pl-1 pr-3 min-h-[40px] text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
+        className={cn("g-tinted inline-flex items-center gap-1.5 rounded-full border pl-1 pr-3 min-h-[40px] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact && "pr-1", className)}>
         <GAvatar size="sm" />
         {!compact && <span>{G_UI.askG}</span>}
       </button>

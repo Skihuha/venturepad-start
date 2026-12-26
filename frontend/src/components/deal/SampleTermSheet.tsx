@@ -31,7 +31,7 @@ export function SampleTermSheet() {
     return (
       <Card className="p-4 flex flex-wrap items-center gap-3">
         <BookOpen className="h-5 w-5 text-primary" />
-        <div className="flex-1"><p className="text-sm font-black">Never seen a term sheet?</p><p className="text-xs text-muted-foreground">Take the 2-minute tour: a typical seed term sheet — tap any line to see what it means.</p></div>
+        <div className="flex-1"><p className="text-sm font-semibold">Never seen a term sheet?</p><p className="text-xs text-muted-foreground">Take the 2-minute tour: a typical seed term sheet — tap any line to see what it means.</p></div>
         <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="tour-open">Take the tour</Button>
       </Card>
     );
@@ -41,7 +41,7 @@ export function SampleTermSheet() {
     <Card className="p-4 space-y-3" data-testid="tour">
       <div className="flex items-center gap-2">
         <BookOpen className="h-5 w-5 text-primary" />
-        <h3 className="flex-1 font-black">A typical seed term sheet</h3>
+        <h3 className="flex-1 font-semibold">A typical seed term sheet</h3>
         <Button size="icon" variant="ghost" aria-label="Close tour" onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>
       </div>
       <p className="text-xs text-muted-foreground">An illustration, not a template to sign. <CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" />founder-friendly · <AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />worth a closer look.</p>
@@ -59,7 +59,7 @@ export function SampleTermSheet() {
         <div className="rounded-lg border p-3 text-sm space-y-2 md:sticky md:top-20 self-start" data-testid="tour-explain">
           {ex ? (
             <>
-              <p className="font-black">{CLAUSES.find((c) => c.k === sel)?.heading}</p>
+              <p className="font-semibold">{CLAUSES.find((c) => c.k === sel)?.heading}</p>
               <p>{ex.plain}</p>
               <p className="text-xs"><b>Example:</b> {ex.example((usd) => exampleMoney(usd, "USD"))}</p>
               {ex.watch && <p className="text-xs text-amber-700 dark:text-amber-400"><b>Watch out:</b> {ex.watch}</p>}

@@ -67,10 +67,10 @@ export function PracticeCall({ dealId, asks, investor, onError }: Props) {
       <div className="max-h-80 overflow-y-auto space-y-2 rounded-lg bg-secondary/20 p-3" aria-live="polite">
         {messages.map((m, n) => (
           <div key={n} className={cn("flex", m.role === "founder" ? "justify-end" : "justify-start")}>
-            <div className={cn("max-w-[85%] rounded-xl px-3 py-2 text-xs", m.role === "founder" ? "bg-primary text-primary-foreground" : "bg-card border")}>
-              {m.role === "investor" && <div className="text-xs font-black text-muted-foreground mb-0.5">{p.investor}</div>}
+            <div className={cn("max-w-[85%] rounded-lg px-3 py-2 text-xs", m.role === "founder" ? "bg-primary text-primary-foreground" : "bg-card border")}>
+              {m.role === "investor" && <div className="text-xs font-semibold text-muted-foreground mb-0.5">{p.investor}</div>}
               {m.content}
-              {m.conceded && <div className="mt-1 text-xs font-black text-emerald-600">✓ Gave ground on: {m.conceded}</div>}
+              {m.conceded && <div className="mt-1 text-xs font-semibold text-emerald-600">✓ Gave ground on: {m.conceded}</div>}
             </div>
           </div>
         ))}
@@ -93,8 +93,8 @@ export function PracticeCall({ dealId, asks, investor, onError }: Props) {
       ) : (
         <Card className="p-4 space-y-2 text-xs">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-black">How you negotiated</h4>
-            <span className="text-lg font-black">{debrief.score}/10</span>
+            <h4 className="text-sm font-semibold">How you negotiated</h4>
+            <span className="text-lg font-semibold">{debrief.score}/10</span>
           </div>
           {debrief.agreed.length > 0 && <p><b>They agreed to:</b> {debrief.agreed.join("; ")}</p>}
           {debrief.went_well.length > 0 && <div><b>What went well</b><ul className="list-disc pl-4">{debrief.went_well.map((x) => <li key={x}>{x}</li>)}</ul></div>}

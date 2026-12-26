@@ -1,3 +1,5 @@
+import { useUrlState } from "@/hooks/use-url-state";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { openUrl } from "@/lib/safe-url";
 import { useState } from "react";
@@ -51,7 +53,7 @@ function ArticleCard({
       className="p-5 cursor-pointer hover:shadow-none hover:border-primary/40 transition-all flex flex-col h-full group"
     >
       {article.image_url && (
-        <div className="h-44 rounded-[8px] overflow-hidden mb-4 bg-muted">
+        <div className="h-44 rounded-lg overflow-hidden mb-4 bg-muted">
           <img
             src={article.image_url}
             alt={article.title}
@@ -63,23 +65,23 @@ function ArticleCard({
 
       <div className="flex items-center gap-2 mb-2 flex-wrap">
         {article.category && article.category !== "general" && (
-          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
             {article.category}
           </span>
         )}
         {article.is_native && (
-          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
             Advisor Post
           </span>
         )}
         {article.is_featured && (
-          <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-brand-100 text-brand-800">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-100 text-brand-800">
             Featured
           </span>
         )}
       </div>
 
-      <h2 className="font-sans font-bold text-base leading-snug mb-2 flex-1 line-clamp-3">
+      <h2 className="font-semibold text-base leading-snug mb-2 flex-1 line-clamp-3">
         {article.title}
       </h2>
 
@@ -173,7 +175,7 @@ function ArticleReader({ article, onClose, onLike }: {
           </div>
 
           {article.image_url && (
-            <div className="h-56 rounded-[8px] overflow-hidden bg-muted">
+            <div className="h-56 rounded-lg overflow-hidden bg-muted">
               <img
                 src={article.image_url}
                 alt={article.title}
@@ -186,18 +188,18 @@ function ArticleReader({ article, onClose, onLike }: {
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {article.category && (
-                <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                   {article.category}
                 </span>
               )}
               {article.is_native && (
-                <span className="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
                   Advisor Post
                 </span>
               )}
             </div>
 
-            <h1 className="font-sans text-2xl md:text-3xl font-bold leading-tight">
+            <h1 className="text-2xl md:text-3xl font-semibold leading-tight">
               {article.title}
             </h1>
 
@@ -281,7 +283,7 @@ export default function AdvisorInsightsPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useUrlState<string>("category", "");
   const [selectedArticle, setSelectedArticle] = useState<any>(null);
 
   const { data: rawData, isLoading } = useQuery({
@@ -346,24 +348,15 @@ export default function AdvisorInsightsPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in py-4 pb-12">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-1">
-        <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
-          <BookOpen className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <h1 className="font-sans text-3xl font-bold">Advisor Insights</h1>
-          <p className="text-muted-foreground text-sm">Expert posts, curated articles, and founder wisdom.</p>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title="Insights" description="Articles by advisors and founders." />
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by title, author, or tag..."
+            placeholder="Search by title, author or tag"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10 h-11"

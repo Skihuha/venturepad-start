@@ -316,7 +316,7 @@ export function Tiles({ p }: { p: Pulse }) {
         return (
           <Card key={t.label} className="p-3 sm:p-4 min-w-0">
             <p className="text-xs text-muted-foreground">{t.label}</p>
-            <p className="text-2xl font-bold tabular-nums mt-1">{t.value}</p>
+            <p className="text-2xl font-semibold tabular-nums mt-1">{t.value}</p>
             <p className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1">
               {t.c && <span className="inline-flex items-center gap-0.5 font-medium text-foreground">
                 {up ? <TrendingUp className="h-3.5 w-3.5" /> : down ? <TrendingDown className="h-3.5 w-3.5" /> : null}{t.c === "same" ? "No change" : t.c === "new" ? "New" : t.c}

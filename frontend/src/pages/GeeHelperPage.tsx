@@ -74,10 +74,10 @@ export default function GeeHelperPage() {
   const left = e?.state === "free" ? e.free?.remaining : e?.state === "active" ? e.uses?.remaining : 0;
 
   return (
-    <div className="max-w-3xl mx-auto w-full px-4 py-6 space-y-6" data-testid="gee-helper">
+    <div className="max-w-3xl space-y-6" data-testid="gee-helper">
       <header className="space-y-2">
-        <h1 className="text-2xl md:text-3xl font-bold">Application helper</h1>
-        <p className="text-muted-foreground">Paste the questions from a grant or accelerator form. MyGee drafts each answer from your own Founder Vault, never from made-up facts. You check each one and copy it into the form yourself.</p>
+        <h1 className="text-2xl font-semibold">Application helper</h1>
+        <p className="text-muted-foreground">Paste the questions from a grant or accelerator form. MyGee drafts each answer from your Founder Vault. You check it and copy it into the form.</p>
         {e && (
           <p className="text-sm" data-testid="gee-helper-uses">
             {e.state === "free" || e.state === "active"

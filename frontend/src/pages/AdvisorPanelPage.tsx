@@ -1,9 +1,10 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { openUrl } from "@/lib/safe-url";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { useSearchParams } from "react-router-dom";
-import { Award, Clock, DollarSign, TrendingUp, BarChart3, CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft, PauseCircle, PlayCircle, Star, Shield, RefreshCw, Loader2, Send, Paperclip, FileText, Upload, Video, Mic, Link2, CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen, PenLine, Trash2, ExternalLink, Heart, Lightbulb, Target, Banknote, CreditCard, Flame, Rocket, Timer } from "@/components/icons";
+import { Award, Clock, CheckCircle2, AlertTriangle, Briefcase, MessageSquare, ChevronLeft, PauseCircle, PlayCircle, RefreshCw, Loader2, Send, Paperclip, FileText, Upload, Video, Mic, Link2, CheckCircle, XCircle, RotateCcw, Eye, Package, BookOpen, PenLine, Trash2, ExternalLink, Heart, Banknote, Flame, Rocket, Timer } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SharedReports } from "@/components/advisor/SharedReports";
 import { ApplicationStatusCard } from "@/components/onboarding/ApplicationStatusCard";
 import { AdvisorSetupChecklist } from "@/components/onboarding/AdvisorSetupChecklist";
-import { Progress } from "@/components/ui/progress";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
@@ -45,21 +45,11 @@ const DELIVERABLE_TYPES = [
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-function FocusStat({ icon: Icon, label, value, color, urgent }: {
-  icon: any; label: string; value: number; color: string; urgent?: boolean;
-}) {
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={cn(
-      "flex items-center gap-3 p-4 rounded-[8px] border bg-card transition-colors",
-      urgent && value > 0 ? "border-red-400/40 bg-red-50/40 dark:bg-red-950/20" : ""
-    )}>
-      <div className={cn("h-10 w-10 rounded-[8px] flex items-center justify-center shrink-0", color)}>
-        <Icon className="h-5 w-5" />
-      </div>
-      <div>
-        <p className="text-2xl font-black tabular-nums">{value}</p>
-        <p className="text-xs text-muted-foreground font-medium">{label}</p>
-      </div>
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -73,18 +63,18 @@ function BadgeChip({ badge }: { badge: { name: string; icon: string; color: stri
     teal: "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/30",
   };
   return (
-    <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border", colorMap[badge.color] ?? colorMap.blue)}>
+    <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border", colorMap[badge.color] ?? colorMap.blue)}>
       <Award className="h-3 w-3" />{badge.name}
     </span>
   );
 }
 
 function JobBadge({ label }: { label: string }) {
-  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-brand-500/10 text-brand-700 dark:text-brand-400"><Banknote className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />High Value</span>;
-  if (label === "Express") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/10 text-red-700 dark:text-red-400"><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</span>;
-  if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-orange-500/10 text-orange-700 dark:text-orange-400"><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</span>;
-  if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-700 dark:text-red-400"><Flame className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Urgent</span>;
-  return <span className="px-2 py-0.5 rounded text-xs font-bold bg-muted text-muted-foreground">{label}</span>;
+  if (label === "High Value") return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-brand-500/10 text-brand-700 dark:text-brand-400"><Banknote className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />High Value</span>;
+  if (label === "Express") return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-700 dark:text-red-400"><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</span>;
+  if (label === "Fast Track") return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-orange-500/10 text-orange-700 dark:text-orange-400"><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</span>;
+  if (label === "Urgent") return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/20 text-red-700 dark:text-red-400"><Flame className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Urgent</span>;
+  return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-muted text-muted-foreground">{label}</span>;
 }
 
 function DeliverableCard({ d }: { d: any }) {
@@ -99,11 +89,11 @@ function DeliverableCard({ d }: { d: any }) {
   const statusColor = d.status === "accepted" ? "text-green-600" : d.status === "revision_requested" ? "text-orange-600" : "text-muted-foreground";
 
   return (
-    <div className="p-4 rounded-[8px] border bg-muted/20 space-y-2">
+    <div className="p-4 rounded-lg border bg-muted/20 space-y-2">
       <div className="flex items-center gap-2">
         <IconComp className="h-4 w-4 text-primary shrink-0" />
         <p className="font-semibold text-sm flex-1 truncate">{d.title || "Deliverable"}</p>
-        <span className={cn("text-xs font-bold uppercase", statusColor)}>{d.status}</span>
+        <span className={cn("text-xs font-semibold capitalize ", statusColor)}>{d.status}</span>
       </div>
       {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
       {d.revision_notes && (
@@ -251,18 +241,18 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
       </button>
 
       {/* Job Header */}
-      <div className="bg-card border rounded-[8px] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-card border rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="font-sans font-bold text-xl">{job.service_type || "Review Request"}</h2>
+          <h2 className="font-semibold text-xl">{job.service_type || "Review Request"}</h2>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <span className={cn(
-              "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border",
+              "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border",
               STATUS_COLORS[job.status] || "bg-muted text-muted-foreground border-border"
             )}>
               {job.status?.replace(/_/g, " ")}
             </span>
             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
-              <span className="text-xs font-bold text-orange-600 bg-orange-100 dark:bg-orange-950/30 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-orange-600 bg-orange-100 dark:bg-orange-950/30 px-2 py-0.5 rounded-full">
                 {job.turnaround_tier === "express" ? <><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</> : <><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</>}
               </span>
             )}
@@ -274,7 +264,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
           </div>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <p className="text-2xl font-black text-primary">${job.price_usd?.toFixed(0)}</p>
+          <p className="text-2xl font-semibold text-primary">${job.price_usd?.toFixed(0)}</p>
           {job.revision_count > 0 && (
             <p className="text-xs text-muted-foreground">{job.revision_count}/{job.max_revisions} revisions</p>
           )}
@@ -284,7 +274,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
       {/* Brief */}
       {job.description && (
         <Card className="p-4 bg-muted/30">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Founder's Brief</p>
+          <p className="text-xs font-semibold text-muted-foreground mb-1">Founder's Brief</p>
           <p className="text-sm leading-relaxed">{job.description}</p>
         </Card>
       )}
@@ -343,10 +333,10 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
           <div className="px-4 py-3 border-b flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-primary" />
-              <p className="font-semibold text-sm">Workspace Chat</p>
+              <p className="font-semibold text-sm">Messages</p>
             </div>
             {job.unread_messages > 0 && (
-              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center">
                 {job.unread_messages}
               </span>
             )}
@@ -364,13 +354,13 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
             {messages.map((m: any, i: number) => (
               <div key={m.id || i} className={`flex ${m.role === "advisor" ? "justify-end" : "justify-start"}`}>
                 <div className={cn(
-                  "max-w-[75%] rounded-[8px] p-3.5 text-sm",
+                  "max-w-[75%] rounded-lg p-3.5 text-sm",
                   m.role === "advisor"
                     ? "bg-primary text-primary-foreground rounded-br-sm"
                     : "bg-muted border rounded-bl-sm"
                 )}>
                   {m.role !== "advisor" && (
-                    <p className="text-xs font-bold text-primary mb-1 uppercase tracking-wide">Founder</p>
+                    <p className="text-xs font-semibold text-primary mb-1">Founder</p>
                   )}
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.file_url && (
@@ -390,7 +380,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
             ))}
             {chatLoading && (
               <div className="flex justify-end">
-                <div className="bg-primary/20 rounded-[8px] px-4 py-3">
+                <div className="bg-primary/20 rounded-lg px-4 py-3">
                   <Loader2 className="h-4 w-4 animate-spin" />
                 </div>
               </div>
@@ -442,7 +432,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 mb-2">
                     <Package className="h-4 w-4 text-primary" />
-                    <p className="font-semibold text-sm">Submit Deliverable</p>
+                    <p className="font-semibold text-sm">Send your review</p>
                   </div>
                   {job.status === "revision_requested" && (
                     <div className="p-2.5 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-200">
@@ -518,7 +508,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
           {/* Active Deliverables */}
           {activeDeliverables.length > 0 && (
             <Card className="p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-3 flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-muted-foreground mb-3 flex items-center gap-1.5">
                 <Package className="h-3 w-3" /> Submitted
               </p>
               <div className="space-y-3">
@@ -530,7 +520,7 @@ function JobWorkspace({ job, onBack, onStatusChange }: {
           {/* Accepted Deliverables */}
           {acceptedDeliverables.length > 0 && (
             <Card className="p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-green-600 mb-3 flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-green-600 mb-3 flex items-center gap-1.5">
                 <CheckCircle className="h-3 w-3" /> Accepted Work
               </p>
               <div className="space-y-3">
@@ -612,7 +602,7 @@ function DisputePanel({ jobId }: { jobId: string }) {
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen(false)}>Cancel</Button>
         <Button size="sm" className="h-7 text-xs gap-1.5 bg-red-600 hover:bg-red-700" onClick={submit} disabled={loading || !reason.trim()}>
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-          Submit Dispute
+          Send dispute
         </Button>
       </div>
     </Card>
@@ -696,10 +686,10 @@ export default function AdvisorPanelPage() {
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8 space-y-4">
-        <div className="h-16 w-16 rounded-[8px] bg-brand-500/10 flex items-center justify-center">
+        <div className="h-16 w-16 rounded-lg bg-brand-500/10 flex items-center justify-center">
           <AlertTriangle className="h-8 w-8 text-brand-500" />
         </div>
-        <h2 className="text-xl font-bold">Panel Unavailable</h2>
+        <h2 className="text-xl font-semibold">Panel Unavailable</h2>
         <p className="text-muted-foreground max-w-sm">Your advisor profile may still be provisioning. Try refreshing — if this persists contact admin.</p>
         <Button onClick={() => refetch()} className="gap-2"><RefreshCw className="h-4 w-4" /> Try Again</Button>
       </div>
@@ -742,7 +732,7 @@ export default function AdvisorPanelPage() {
             <div
               key={job.id}
               className={cn(
-                "p-4 rounded-[8px] border bg-card hover:shadow-sm hover:border-primary/40 cursor-pointer transition-all",
+                "p-4 rounded-lg border bg-card hover:shadow-sm hover:border-primary/40 cursor-pointer transition-all",
                 isOverdue ? "border-red-400/40 bg-red-50/30 dark:bg-red-950/10" : ""
               )}
               onClick={() => setActiveJob(job)}
@@ -752,9 +742,9 @@ export default function AdvisorPanelPage() {
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <p className="font-semibold text-sm">{job.service_type}</p>
                     {job.badges?.map((b: string) => <JobBadge key={b} label={b} />)}
-                    {isOverdue && <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-600">OVERDUE</span>}
+                    {isOverdue && <span className="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/20 text-red-600">OVERDUE</span>}
                     {job.unread_messages > 0 && (
-                      <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
+                      <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center">
                         {job.unread_messages}
                       </span>
                     )}
@@ -762,7 +752,7 @@ export default function AdvisorPanelPage() {
                   <p className="text-xs text-muted-foreground line-clamp-2">{job.description || "No description."}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="font-black text-base text-primary">${job.price_usd?.toFixed(0)}</p>
+                  <p className="font-semibold text-base text-primary">${job.price_usd?.toFixed(0)}</p>
                   {job.deadline && (
                     <p className={cn("text-xs font-semibold", isOverdue ? "text-red-600" : isUrgent ? "text-brand-600" : "text-muted-foreground")}>
                       {isOverdue ? `${Math.abs(job.days_until_deadline)}d overdue` : job.days_until_deadline === 0 ? "Due today" : `${job.days_until_deadline}d left`}
@@ -781,7 +771,7 @@ export default function AdvisorPanelPage() {
                 </div>
               )}
               <div className="flex items-center justify-end mt-2">
-                <span className="text-xs text-primary font-semibold">Open Workspace →</span>
+                <span className="text-xs text-primary font-semibold">Open</span>
               </div>
             </div>
           );
@@ -791,17 +781,12 @@ export default function AdvisorPanelPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 animate-fade-in py-6 pb-16">
-
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">
-            Welcome back, {advisor?.full_name?.split(" ")[0] || "Advisor"}
-          </h1>
-          <p className="text-muted-foreground mt-1 text-sm">Your advisor command centre · Live data</p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="space-y-6">
+      <PageHeader
+        title={activeTab === "profile" ? "Your profile" : activeTab === "insights" ? "Insights" : activeTab === "shared" ? "Shared with you" : "Your panel"}
+        description={activeTab === "profile" ? "What founders see when they choose an advisor." : null}
+        actions={
+        <>
           {/* Availability selector */}
           <div className="relative">
             <select
@@ -809,248 +794,104 @@ export default function AdvisorPanelPage() {
               value={currentAvail}
               onChange={(e) => updateAvailability(e.target.value)}
               disabled={availabilityLoading}
-              className={cn(
-                "h-10 px-3 pr-8 rounded-lg border text-xs font-semibold bg-card cursor-pointer appearance-none",
-                currentAvail === "available" ? "border-green-400 text-green-700 dark:text-green-400" :
-                currentAvail === "on_leave" ? "border-red-400 text-red-600" :
-                "border-brand-400 text-brand-600"
-              )}
+              className="h-10 cursor-pointer rounded-md border border-input bg-background px-3 text-sm"
             >
               {AVAILABILITY_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
           </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
-            <RefreshCw className="h-4 w-4" /> Refresh
-          </Button>
-        </div>
-      </div>
-
-      <ApplicationStatusCard kind="advisor" />
-      <RoleGoalCard />
-      <AdvisorSetupChecklist advisor={advisor} onOpenTab={setActiveTab} />
-
-      {/* Avg Rating */}
-      {advisor?.avg_rating > 0 && (
-        <div className="flex items-center gap-2">
-          <Star className="h-4 w-4 fill-brand-400 text-brand-400" />
-          <span className="font-bold text-sm">{advisor.avg_rating.toFixed(1)}</span>
-          <span className="text-xs text-muted-foreground">avg rating · {advisor.jobs_completed} jobs completed</span>
-        </div>
-      )}
+        </>
+        }
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 mb-6">
-          <TabsList className="h-12 w-max md:w-auto px-1 bg-muted/60">
-            <TabsTrigger value="dashboard" className="text-xs px-5 font-bold">Panel Dashboard</TabsTrigger>
-            <TabsTrigger value="profile" className="text-xs px-5 font-bold">Optimize Profile</TabsTrigger>
-            <TabsTrigger value="insights" className="text-xs px-5 font-bold">Insights & Articles</TabsTrigger>
-            <TabsTrigger value="shared" className="text-xs px-5 font-bold">Shared with you</TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList>
+          <TabsTrigger value="dashboard">Requests</TabsTrigger>
+          <TabsTrigger value="shared">Shared with you</TabsTrigger>
+          <TabsTrigger value="insights">Insights</TabsTrigger>
+          <TabsTrigger value="profile">Profile</TabsTrigger>
+        </TabsList>
 
-        <TabsContent value="dashboard" className="space-y-6 mt-0">
-          {/* TODAY'S FOCUS */}
-          <div className="space-y-3">
-            <h2 className="font-sans font-bold text-lg flex items-center gap-2">
-              <Target className="h-4 w-4 text-primary" /> Today's Focus
-            </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <FocusStat icon={Briefcase} label="New Requests" value={tf.pending_new ?? 0} color="bg-primary/10 text-primary" />
-              <FocusStat icon={DollarSign} label="High-Value Jobs" value={tf.high_value_count ?? 0} color="bg-brand-500/10 text-brand-600" />
-              <FocusStat icon={Clock} label="Urgent Deadlines" value={tf.urgent_count ?? 0} color="bg-orange-500/10 text-orange-600" urgent />
-              <FocusStat icon={AlertTriangle} label="Overdue Jobs" value={tf.overdue_count ?? 0} color="bg-red-500/10 text-red-600" urgent />
+        <TabsContent value="dashboard" className="space-y-8">
+          <ApplicationStatusCard kind="advisor" />
+          <AdvisorSetupChecklist advisor={advisor} onOpenTab={setActiveTab} />
+
+          <section className="space-y-3" aria-labelledby="panel-requests">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 id="panel-requests" className="text-lg font-semibold">Requests from founders</h2>
+              <p className="text-sm text-muted-foreground">
+                {[
+                  tf.overdue_count > 0 && `${tf.overdue_count} overdue`,
+                  tf.urgent_count > 0 && `${tf.urgent_count} due soon`,
+                  `${work.active_count ?? 0} of ${advisor?.max_active_jobs || 5} active jobs`,
+                ].filter(Boolean).join(" · ")}
+              </p>
             </div>
-          </div>
-
-          {/* PERFORMANCE + EARNINGS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Card className="p-6">
-              <div className="flex items-center gap-2 mb-5">
-                <BarChart3 className="h-4 w-4 text-primary" />
-                <h2 className="font-sans font-bold">Performance</h2>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Response Rate</span>
-                    <span className={cn("text-sm font-bold", (perf.response_rate ?? 100) >= 80 ? "text-green-600 dark:text-green-400" : "text-brand-600")}>
-                      {perf.response_rate ?? "—"}%
-                    </span>
-                  </div>
-                  <Progress aria-label="Response rate" value={perf.response_rate ?? 0} className="h-2" />
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Delivery Rate</span>
-                    <span className={cn("text-sm font-bold", (perf.delivery_rate ?? 100) >= 90 ? "text-green-600 dark:text-green-400" : "text-brand-600")}>
-                      {perf.delivery_rate ?? "—"}%
-                    </span>
-                  </div>
-                  <Progress aria-label="Delivery rate" value={perf.delivery_rate ?? 0} className="h-2" />
-                </div>
-                <div className="flex justify-between pt-2 border-t">
-                  <span className="text-xs text-muted-foreground">Jobs Completed</span>
-                  <span className="text-sm font-bold">{perf.total_completed ?? 0}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-xs text-muted-foreground">Overdue</span>
-                  <span className={cn("text-sm font-bold", (perf.overdue_count ?? 0) > 0 ? "text-red-600" : "text-green-600")}>
-                    {perf.overdue_count ?? 0}
-                  </span>
-                </div>
-              </div>
-            </Card>
-
-            <Card className="p-6 bg-gradient-to-br from-primary/5 to-transparent border-primary/20">
-              <div className="flex items-center gap-2 mb-5">
-                <DollarSign className="h-4 w-4 text-primary" />
-                <h2 className="font-sans font-bold">Earnings</h2>
-              </div>
-              <div className="space-y-4">
-                <div className="flex items-end justify-between p-3 rounded-[8px] bg-green-500/10 border border-green-500/20">
-                  <div>
-                    <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Total Earned</p>
-                    <p className="text-3xl font-black text-green-700 dark:text-green-400 tabular-nums">
-                      ${(earn.total_earned ?? 0).toLocaleString()}
-                    </p>
-                  </div>
-                  <TrendingUp className="h-8 w-8 text-green-500/40" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-[8px] bg-brand-500/10 border border-brand-500/20">
-                    <p className="text-xs text-muted-foreground font-semibold mb-1">Held for you</p>
-                    <p className="text-xl font-bold text-brand-700 dark:text-brand-400">${(earn.pending_payout ?? 0).toLocaleString()}</p>
-                  </div>
-                  <div className="p-3 rounded-[8px] bg-primary/10 border border-primary/20">
-                    <p className="text-xs text-muted-foreground font-semibold mb-1">Projected</p>
-                    <p className="text-xl font-bold text-primary">${(earn.projected ?? 0).toLocaleString()}</p>
-                  </div>
-                </div>
-                <div className="p-3 rounded-[8px] bg-muted/40 border text-xs text-muted-foreground space-y-1">
-                  <p className="font-semibold text-foreground"><CreditCard className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />How payouts work</p>
-                  <p>The founder pays after you accept, and we hold the money. When you deliver and the founder accepts, payout is released within <span className="font-semibold text-foreground">3–5 business days</span>.</p>
-                  <p>Dispute? Contact support. We hold the money until it's settled.</p>
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          {/* JOB INBOX */}
-          <div className="space-y-3">
-            <h2 className="font-sans font-bold text-lg flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-primary" /> Job Inbox
-              <span className="text-xs font-normal text-muted-foreground">· Click any job to open workspace</span>
-            </h2>
             <Tabs defaultValue="new">
-              <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
               <TabsList>
-                <TabsTrigger value="new" className="gap-1.5">
-                  New
-                  {(job_counts?.new ?? 0) > 0 && (
-                    <span className="h-5 min-w-5 px-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
-                      {job_counts.new}
-                    </span>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="active">Active {job_counts?.active ? `(${job_counts.active})` : ""}</TabsTrigger>
-                <TabsTrigger value="delivered">Delivered {job_counts?.delivered ? `(${job_counts.delivered})` : ""}</TabsTrigger>
+                <TabsTrigger value="new">New {job_counts?.new ? job_counts.new : ""}</TabsTrigger>
+                <TabsTrigger value="active">Active {job_counts?.active ? job_counts.active : ""}</TabsTrigger>
+                <TabsTrigger value="delivered">Delivered {job_counts?.delivered ? job_counts.delivered : ""}</TabsTrigger>
               </TabsList>
-              </div>
-
               <TabsContent value="new" className="mt-4">{renderJobList(jobs?.new || [], true)}</TabsContent>
               <TabsContent value="active" className="mt-4">{renderJobList(jobs?.active || [], true)}</TabsContent>
               <TabsContent value="delivered" className="mt-4">{renderJobList(jobs?.delivered || [], false)}</TabsContent>
             </Tabs>
-          </div>
+          </section>
 
-          {/* SMART SUGGESTIONS + WORKLOAD */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Card className="p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <Lightbulb className="h-4 w-4 text-primary" />
-                <h2 className="font-sans font-bold">Smart Suggestions</h2>
-              </div>
-              <div className="space-y-3">
-                {(suggestions || []).map((s: any, i: number) => (
-                  <div key={i} className={cn(
-                    "flex gap-3 p-3 rounded-[8px] text-sm",
-                    s.type === "warning"
-                      ? "bg-brand-500/10 border border-brand-500/20 text-brand-800 dark:text-brand-300"
-                      : "bg-primary/5 border border-primary/10 text-foreground"
-                  )}>
-                    <span className="shrink-0 mt-0.5">{s.type === "warning" ? <AlertTriangle className="h-4 w-4 text-amber-500" /> : <Lightbulb className="h-4 w-4 text-primary" />}</span>
-                    <p className="leading-relaxed">{s.text}</p>
-                  </div>
+          {suggestions?.length > 0 && (
+            <section className="space-y-2" aria-labelledby="panel-suggestions">
+              <h2 id="panel-suggestions" className="text-lg font-semibold">Worth doing</h2>
+              <ul className="divide-y divide-border">
+                {suggestions.map((s: any, i: number) => (
+                  <li key={i} className="flex items-start gap-2 py-2.5 text-sm">
+                    {s.type === "warning" && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />}
+                    {s.text}
+                  </li>
                 ))}
-              </div>
-            </Card>
+              </ul>
+            </section>
+          )}
 
-            <Card className="p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <Shield className="h-4 w-4 text-primary" />
-                <h2 className="font-sans font-bold">Workload</h2>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Capacity</span>
-                    <span className="text-xs font-bold">{work.active_count ?? 0} / {advisor?.max_active_jobs || 5} jobs</span>
-                  </div>
-                  <Progress aria-label="Capacity used" value={work.capacity_pct ?? 0} className="h-3" />
-                  <p className="text-xs text-muted-foreground mt-1.5">
-                    {work.can_take_more ? <><CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" />You can take more work</> : <><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-500" />Near capacity — update availability status</>}
-                  </p>
-                </div>
-              </div>
-            </Card>
+          <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+            <section className="space-y-2" aria-labelledby="panel-earnings">
+              <h2 id="panel-earnings" className="text-lg font-semibold">Earnings</h2>
+              <dl className="divide-y divide-border text-sm">
+                <Fact label="Paid out">${(earn.total_earned ?? 0).toLocaleString()}</Fact>
+                <Fact label="Held for you">${(earn.pending_payout ?? 0).toLocaleString()}</Fact>
+                <Fact label="From active jobs">${(earn.projected ?? 0).toLocaleString()}</Fact>
+              </dl>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                The founder pays after you accept, and we hold the money. We pay you 3–5 business days after they accept your work. If there's a dispute, contact support: we hold the money until it's settled.
+              </p>
+            </section>
+            <section className="space-y-2" aria-labelledby="panel-record">
+              <h2 id="panel-record" className="text-lg font-semibold">Your record</h2>
+              <dl className="divide-y divide-border text-sm">
+                <Fact label="Jobs completed">{rep.total_completed ?? 0}</Fact>
+                <Fact label="Requests answered">{perf.response_rate == null ? "Not yet" : `${perf.response_rate}%`}</Fact>
+                <Fact label="Delivered on time">{perf.delivery_rate == null ? "Not yet" : `${perf.delivery_rate}%`}</Fact>
+                <Fact label="Average rating">{rep.avg_rating > 0 ? `${rep.avg_rating.toFixed(1)} of 5` : "Not yet"}</Fact>
+              </dl>
+              {rep.badges?.length > 0 ? (
+                <div className="flex flex-wrap gap-2 pt-1">{rep.badges.map((b: any, i: number) => <BadgeChip key={i} badge={b} />)}</div>
+              ) : (
+                <p className="text-xs text-muted-foreground">Your first badge comes after 10 deliveries.</p>
+              )}
+            </section>
           </div>
-
-          {/* REPUTATION ENGINE */}
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-2">
-                <Award className="h-4 w-4 text-brand-500" />
-                <h2 className="font-sans font-bold">Reputation Engine</h2>
-              </div>
-              <div className="text-right">
-                <p className="text-xs text-muted-foreground">Jobs completed</p>
-                <p className="text-xl font-black">{rep.total_completed ?? 0}</p>
-              </div>
-            </div>
-            {rep.badges?.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {rep.badges.map((b: any, i: number) => <BadgeChip key={i} badge={b} />)}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Complete more jobs to earn badges. First badge unlocks at 10 deliveries.</p>
-            )}
-            <div className="mt-4 pt-4 border-t grid grid-cols-3 gap-4 text-center">
-              <div>
-                <p className="text-xl font-bold">{perf.response_rate ?? "—"}%</p>
-                <p className="text-xs text-muted-foreground">Response Rate</p>
-              </div>
-              <div>
-                <p className="text-xl font-bold">{perf.delivery_rate ?? "—"}%</p>
-                <p className="text-xs text-muted-foreground">Delivery Rate</p>
-              </div>
-              <div>
-                <p className="text-xl font-bold">{rep.avg_rating > 0 ? rep.avg_rating.toFixed(1) : "—"}</p>
-                <p className="text-xs text-muted-foreground">Avg Rating</p>
-              </div>
-            </div>
-          </Card>
+          <RoleGoalCard />
         </TabsContent>
 
-        <TabsContent value="profile" className="mt-0">
+        <TabsContent value="profile">
           <AdvisorProfileOptimizer advisor={advisor} refetchPanel={refetch} />
         </TabsContent>
 
-        <TabsContent value="insights" className="mt-0">
+        <TabsContent value="insights">
           <InsightsEditor />
         </TabsContent>
-        <TabsContent value="shared" className="mt-0">
+        <TabsContent value="shared">
           <SharedReports />
         </TabsContent>
       </Tabs>
@@ -1167,62 +1008,59 @@ function InsightsEditor() {
   return (
     <Card className="p-6 space-y-5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <BookOpen className="h-4 w-4 text-primary" />
-          <h2 className="font-sans font-bold">Advisor Insights</h2>
-        </div>
+        <p className="text-sm text-muted-foreground">Founders read these in Insights.</p>
         {!showForm && (
           <Button size="sm" className="gap-2" onClick={() => setShowForm(true)}>
-            <PenLine className="h-3.5 w-3.5" /> Write Post
+            <PenLine className="h-3.5 w-3.5" /> Write an article
           </Button>
         )}
       </div>
 
       {showForm && (
-        <div className="space-y-4 p-4 rounded-[8px] border bg-muted/20">
+        <div className="space-y-4 p-4 rounded-lg border bg-muted/20">
           <div className="flex gap-2">
             <button aria-pressed={!!form.is_native}
               onClick={() => setForm({ ...form, is_native: true })}
               className={cn("flex-1 py-2 rounded-lg text-xs font-semibold border transition-all",
                 form.is_native ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:border-primary/40")}
             >
-              Write Original Post
+              Write it here
             </button>
             <button aria-pressed={!form.is_native}
               onClick={() => setForm({ ...form, is_native: false })}
               className={cn("flex-1 py-2 rounded-lg text-xs font-semibold border transition-all",
                 !form.is_native ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:border-primary/40")}
             >
-              Share External Link
+              Link to one elsewhere
             </button>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-title" className="text-xs font-semibold">Title *</Label>
+            <Label htmlFor="advisor-panel-title" className="text-xs font-semibold">Title</Label>
             <Input id="advisor-panel-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. The 5 things investors look for in a pitch deck" className="h-9" />
           </div>
 
           {!form.is_native && (
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-article-url" className="text-xs font-semibold">Article URL *</Label>
+              <Label htmlFor="advisor-panel-article-url" className="text-xs font-semibold">Article address</Label>
               <Input id="advisor-panel-article-url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://..." className="h-9" />
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-summary-excerpt" className="text-xs font-semibold">Summary / Excerpt</Label>
-            <Textarea id="advisor-panel-summary-excerpt" value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })} placeholder="Brief summary..." rows={2} className="text-sm" />
+            <Label htmlFor="advisor-panel-summary-excerpt" className="text-xs font-semibold">Summary (optional)</Label>
+            <Textarea id="advisor-panel-summary-excerpt" value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })} placeholder="One or two lines founders see in the list" rows={2} className="text-sm" />
           </div>
 
           {form.is_native && (
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-post-body" className="text-xs font-semibold">Post Body *</Label>
+              <Label htmlFor="advisor-panel-post-body" className="text-xs font-semibold">Article</Label>
               <Textarea id="advisor-panel-post-body"
                 value={form.body}
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
-                placeholder="Write your insight post here..."
+                placeholder=""
                 rows={8}
-                className="text-sm font-mono"
+                className="text-sm"
               />
               {form.body && (
                 <p className="text-xs text-muted-foreground">
@@ -1246,7 +1084,7 @@ function InsightsEditor() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-tags" className="text-xs font-semibold">Tags (comma-separated)</Label>
+              <Label htmlFor="advisor-panel-tags" className="text-xs font-semibold">Tags (separate with commas)</Label>
               <Input id="advisor-panel-tags" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="fundraising, pitch, vc" className="h-9 text-sm" />
             </div>
           </div>
@@ -1265,7 +1103,7 @@ function InsightsEditor() {
       {(myArticles as any[]).length === 0 && !showForm ? (
         <div className="text-center py-8 text-muted-foreground">
           <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-30" />
-          <p className="text-sm">No posts yet. Share your expertise with founders!</p>
+          <p className="text-sm">No articles yet.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -1275,7 +1113,7 @@ function InsightsEditor() {
                 <p className="text-sm font-semibold truncate">{a.title}</p>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
                   <span className="capitalize">{a.category}</span>
-                  <span>{a.is_native ? "Native Post" : "Link"}</span>
+                  <span>{a.is_native ? "Article" : "Link"}</span>
                   <span className="flex items-center gap-0.5"><Eye className="h-3 w-3" />{a.views_count ?? 0}</span>
                   <span className="flex items-center gap-0.5"><Heart className="h-3 w-3" />{a.likes_count ?? 0}</span>
                 </div>
@@ -1408,22 +1246,17 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
 
   return (
     <Card className="p-6 space-y-6">
-      <div>
-        <h2 className="font-sans font-bold text-xl">Optimize Your Advisor Profile</h2>
-        <p className="text-muted-foreground text-sm mt-0.5">Stand out to founders. Optimize the fields that matter most for early-stage capital raise vetting.</p>
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div className="space-y-4">
-          <h3 className="font-sans font-bold text-sm border-b pb-1.5 uppercase tracking-wider text-muted-foreground">Basic Profile & Branding</h3>
+          <h3 className="font-semibold text-sm border-b pb-1.5 text-muted-foreground">About you</h3>
           
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-full-name" className="text-xs font-semibold">Full Name</Label>
+            <Label htmlFor="advisor-panel-full-name" className="text-xs font-semibold">Full name</Label>
             <Input id="advisor-panel-full-name" value={form.full_name} onChange={e => setForm({...form, full_name: e.target.value})} className="h-9" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-profile-photo" className="text-xs font-semibold">Profile Photo</Label>
+            <Label htmlFor="advisor-panel-profile-photo" className="text-xs font-semibold">Photo</Label>
             <div className="flex items-center gap-3">
               {form.avatar_url ? (
                 <img src={form.avatar_url} alt="avatar" className="h-14 w-14 rounded-full object-cover border-2 border-primary/30 shrink-0" />
@@ -1436,57 +1269,57 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
                 <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} className="hidden" />
                 <Button type="button" variant="outline" size="sm" className="h-8 text-xs gap-1.5 w-full" onClick={() => photoInputRef.current?.click()} disabled={photoUploading}>
                   {photoUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                  {photoUploading ? "Uploading…" : "Upload Photo"}
+                  {photoUploading ? "Uploading…" : "Upload a photo"}
                 </Button>
-                <Input id="advisor-panel-profile-photo" value={form.avatar_url} onChange={e => setForm({...form, avatar_url: e.target.value})} placeholder="or paste image URL..." className="h-8 text-xs" />
+                <Input id="advisor-panel-profile-photo" value={form.avatar_url} onChange={e => setForm({...form, avatar_url: e.target.value})} placeholder="or paste an image address" className="h-8 text-xs" />
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-linkedin-profile-url" className="text-xs font-semibold">LinkedIn Profile URL</Label>
+              <Label htmlFor="advisor-panel-linkedin-profile-url" className="text-xs font-semibold">LinkedIn</Label>
               <Input id="advisor-panel-linkedin-profile-url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})} placeholder="https://linkedin.com/in/..." className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-portfolio-website" className="text-xs font-semibold">Portfolio / Website</Label>
+              <Label htmlFor="advisor-panel-portfolio-website" className="text-xs font-semibold">Website</Label>
               <Input id="advisor-panel-portfolio-website" value={form.portfolio_url} onChange={e => setForm({...form, portfolio_url: e.target.value})} placeholder="https://..." className="h-9" />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-calendly-calendar-link" className="text-xs font-semibold">Calendly / Calendar Link</Label>
+              <Label htmlFor="advisor-panel-calendly-calendar-link" className="text-xs font-semibold">Booking link</Label>
               <Input id="advisor-panel-calendly-calendar-link" value={form.calendar_link} onChange={e => setForm({...form, calendar_link: e.target.value})} placeholder="https://calendly.com/..." className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-years-of-experience" className="text-xs font-semibold">Years of Experience</Label>
+              <Label htmlFor="advisor-panel-years-of-experience" className="text-xs font-semibold">Years of experience</Label>
               <Input id="advisor-panel-years-of-experience" type="number" value={form.years_experience} onChange={e => setForm({...form, years_experience: parseInt(e.target.value) || 0})} className="h-9" />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="advisor-panel-video-intro-url" className="text-xs font-semibold flex items-center gap-1.5">
-              <Video className="h-3.5 w-3.5 text-primary" /> Video Intro URL
+              Intro video link
               <span className="font-normal text-muted-foreground">(Loom, YouTube, Vimeo)</span>
             </Label>
             <Input id="advisor-panel-video-intro-url" value={form.video_intro_url} onChange={e => setForm({...form, video_intro_url: e.target.value})} placeholder="https://loom.com/share/..." className="h-9" />
-            <p className="text-xs text-muted-foreground">A 60–90s intro video is the #1 trust signal for founders browsing advisors.</p>
+            <p className="text-xs text-muted-foreground">60 to 90 seconds about who you help and how.</p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-bio-pitch" className="text-xs font-semibold">Bio / Pitch (2-3 sentences)</Label>
-            <Textarea id="advisor-panel-bio-pitch" value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} placeholder="Describe your track record helping early stage founders..." className="text-sm" />
+            <Label htmlFor="advisor-panel-bio-pitch" className="text-xs font-semibold">About you (2 or 3 sentences)</Label>
+            <Textarea id="advisor-panel-bio-pitch" value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} placeholder="What you've done, and who you've helped" className="text-sm" />
           </div>
         </div>
 
         <div className="space-y-4">
-          <h3 className="font-sans font-bold text-sm border-b pb-1.5 uppercase tracking-wider text-muted-foreground">Expert Vibe & Focus Areas</h3>
+          <h3 className="font-semibold text-sm border-b pb-1.5 text-muted-foreground">What you help with</h3>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-advising-style-philosophy" className="text-xs font-semibold">Advising Style / Philosophy</Label>
-              <Input id="advisor-panel-advising-style-philosophy" value={form.advising_style} onChange={e => setForm({...form, advising_style: e.target.value})} placeholder="e.g., Financial Surgeon, Coach" className="h-9" />
+              <Label htmlFor="advisor-panel-advising-style-philosophy" className="text-xs font-semibold">How you work</Label>
+              <Input id="advisor-panel-advising-style-philosophy" value={form.advising_style} onChange={e => setForm({...form, advising_style: e.target.value})} placeholder="e.g. Written notes, then a call" className="h-9" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="advisor-panel-velvet-rope-filter" className="text-xs font-semibold">Lowest readiness score you accept</Label>
@@ -1503,68 +1336,68 @@ function AdvisorProfileOptimizer({ advisor, refetchPanel }: { advisor: any; refe
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-key-operational-win" className="text-xs font-semibold">Key Operational Win</Label>
+            <Label htmlFor="advisor-panel-key-operational-win" className="text-xs font-semibold">Your biggest win</Label>
             <Input id="advisor-panel-key-operational-win" value={form.key_win} onChange={e => setForm({...form, key_win: e.target.value})} placeholder="e.g. Guided SaaS startup to $12M exit or Ex-YCombinator Partner" className="h-9" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-expertise-tag-areas" className="text-xs font-semibold">Expertise Tag Areas (comma-separated)</Label>
+            <Label htmlFor="advisor-panel-expertise-tag-areas" className="text-xs font-semibold">Expertise (separate with commas)</Label>
             <Input id="advisor-panel-expertise-tag-areas" value={form.expertise} onChange={e => setForm({...form, expertise: e.target.value})} placeholder="e.g., Pitch Decks, Financial Modeling, GTM" className="h-9" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-deep-sector-focus" className="text-xs font-semibold">Deep Sector Focus (comma-separated)</Label>
+            <Label htmlFor="advisor-panel-deep-sector-focus" className="text-xs font-semibold">Sectors (separate with commas)</Label>
             <Input id="advisor-panel-deep-sector-focus" value={form.sector_focus} onChange={e => setForm({...form, sector_focus: e.target.value})} placeholder="e.g., fintech, B2B SaaS, agtech" className="h-9" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-startup-stage-focus" className="text-xs font-semibold">Startup Stage Focus (comma-separated)</Label>
+              <Label htmlFor="advisor-panel-startup-stage-focus" className="text-xs font-semibold">Stages</Label>
               <Input id="advisor-panel-startup-stage-focus" value={form.stage_focus} onChange={e => setForm({...form, stage_focus: e.target.value})} placeholder="e.g., pre-seed, seed" className="h-9" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="advisor-panel-geographies-covered" className="text-xs font-semibold">Geographies Covered (comma-separated)</Label>
+              <Label htmlFor="advisor-panel-geographies-covered" className="text-xs font-semibold">Countries or regions</Label>
               <Input id="advisor-panel-geographies-covered" value={form.geography} onChange={e => setForm({...form, geography: e.target.value})} placeholder="e.g., East Africa, West Africa" className="h-9" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-notable-alumni-networks" className="text-xs font-semibold">Notable Alumni Networks (comma-separated)</Label>
+            <Label htmlFor="advisor-panel-notable-alumni-networks" className="text-xs font-semibold">Companies and programmes you've been part of</Label>
             <Input id="advisor-panel-notable-alumni-networks" value={form.notable_alumni} onChange={e => setForm({...form, notable_alumni: e.target.value})} placeholder="e.g., Paystack, Y Combinator, Techstars" className="h-9" />
           </div>
         </div>
       </div>
 
       <div className="space-y-4 pt-4 border-t">
-        <h3 className="font-sans font-bold text-sm uppercase tracking-wider text-primary">In-Depth Vetting Questions (Vitals for Founder Decision-Making)</h3>
+        <h3 className="font-semibold text-sm">Questions founders read before choosing</h3>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-what-is-your-sweet-spot-when" className="text-xs font-semibold">What is your sweet spot when advising early-stage founders?</Label>
+            <Label htmlFor="advisor-panel-what-is-your-sweet-spot-when" className="text-xs font-semibold">When are you most useful to an early-stage founder?</Label>
             <Textarea id="advisor-panel-what-is-your-sweet-spot-when" value={form.vetting_sweet_spot} onChange={e => setForm({...form, vetting_sweet_spot: e.target.value})} rows={3} placeholder="Explain exactly when and how you can add the most value to a seed startup..." className="text-sm" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-which-sectors-industries-do-" className="text-xs font-semibold">Which sectors/industries do you have the deepest direct operational experience in?</Label>
+            <Label htmlFor="advisor-panel-which-sectors-industries-do-" className="text-xs font-semibold">Which sectors have you worked in yourself?</Label>
             <Textarea id="advisor-panel-which-sectors-industries-do-" value={form.vetting_experience} onChange={e => setForm({...form, vetting_experience: e.target.value})} rows={3} placeholder="Highlight companies you've founded, worked at, or exited in specific sectors..." className="text-sm" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-can-you-describe-a-key-miles" className="text-xs font-semibold">Can you describe a key milestone you recently helped an early-stage startup achieve?</Label>
+            <Label htmlFor="advisor-panel-can-you-describe-a-key-miles" className="text-xs font-semibold">What did you recently help an early-stage startup achieve?</Label>
             <Textarea id="advisor-panel-can-you-describe-a-key-miles" value={form.vetting_milestone} onChange={e => setForm({...form, vetting_milestone: e.target.value})} rows={3} placeholder="e.g., Helped an AgriTech startup build their MVP, or structure their financial model to raise $500k in 3 months..." className="text-sm" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="advisor-panel-what-is-your-typical-turnaro" className="text-xs font-semibold">What is your typical turnaround time and advisory philosophy?</Label>
+            <Label htmlFor="advisor-panel-what-is-your-typical-turnaro" className="text-xs font-semibold">How quickly do you reply, and how do you work?</Label>
             <Textarea id="advisor-panel-what-is-your-typical-turnaro" value={form.vetting_philosophy} onChange={e => setForm({...form, vetting_philosophy: e.target.value})} rows={3} placeholder="How do you work? Direct Slack feedback, Loom screen recordings, or deep collaborative work?" className="text-sm" />
           </div>
         </div>
       </div>
 
       <div className="flex justify-end pt-4 border-t">
-        <Button onClick={handleSave} disabled={loading} className="gap-2 px-8 py-2 text-sm font-bold shadow-md">
+        <Button onClick={handleSave} disabled={loading} className="gap-2">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-          Save & Optimize Live Profile
+          Save profile
         </Button>
       </div>
     </Card>

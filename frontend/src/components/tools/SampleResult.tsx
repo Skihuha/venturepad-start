@@ -8,11 +8,11 @@ export function SampleResult({ slug }: { slug: ToolSlug }) {
   const tool = toolBySlug(slug);
   if (!tool?.sample) return null;
   return (
-    <section className="rounded-2xl border-2 border-dashed border-accent/40 p-5 space-y-3" data-testid={`sample-${slug}`}>
-      <p className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-black uppercase tracking-wide text-accent">
+    <section className="rounded-lg border-2 border-dashed border-accent/40 p-5 space-y-3" data-testid={`sample-${slug}`}>
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">
         <Eye className="h-3.5 w-3.5" /> Made-up example
       </p>
-      <h2 className="text-xl font-bold">What you get back: {tool.name}</h2>
+      <h2 className="text-xl font-semibold">What you get back: {tool.name}</h2>
       {tool.sample.blocks.map((b) => (
         <div key={b.heading} className="space-y-1">
           <h3 className="font-semibold text-sm">{b.heading}</h3>

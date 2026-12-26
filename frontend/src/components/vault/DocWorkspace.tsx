@@ -1,6 +1,6 @@
 // ── One document, founder side: pages + voice notes, pre-flight, versions, shadow read ──
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Play, Square, Trash2, Rocket, GitCompare, Send, UserSearch, Upload } from "@/components/icons";
+import { Loader2, Mic, Play, Square, Trash2, Send, Upload } from "@/components/icons";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,11 @@ export function DocWorkspace({ doc, initialTab = "pages", onClose, onChanged }: 
               <DialogDescription>Version {doc.version}{doc.page_count ? ` · ${doc.page_count} pages` : ""}</DialogDescription>
             </DialogHeader>
             <Tabs value={tab} onValueChange={(v) => setTab(v as DocTab)}>
-              <TabsList className="flex-wrap h-auto">
-                {paged && <TabsTrigger value="pages"><Mic className="h-3.5 w-3.5 mr-1" /> Pages & voice notes</TabsTrigger>}
-                {paged && <TabsTrigger value="preflight"><Rocket className="h-3.5 w-3.5 mr-1" /> Pre-flight</TabsTrigger>}
-                {paged && <TabsTrigger value="shadow"><UserSearch className="h-3.5 w-3.5 mr-1" /> Investor read</TabsTrigger>}
-                <TabsTrigger value="versions"><GitCompare className="h-3.5 w-3.5 mr-1" /> Versions</TabsTrigger>
+              <TabsList>
+                {paged && <TabsTrigger value="pages">Pages & voice notes</TabsTrigger>}
+                {paged && <TabsTrigger value="preflight">Pre-flight</TabsTrigger>}
+                {paged && <TabsTrigger value="shadow">Investor read</TabsTrigger>}
+                <TabsTrigger value="versions">Versions</TabsTrigger>
               </TabsList>
               {paged && <TabsContent value="pages"><PagesTab doc={doc} /></TabsContent>}
               {paged && <TabsContent value="preflight"><PreflightTab doc={doc} /></TabsContent>}

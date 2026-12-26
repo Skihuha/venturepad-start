@@ -2,7 +2,7 @@ export default function PrivacyPage() {
   return (
     <div className="space-y-8 pb-16">
       <div>
-        <h1 className="font-sans text-3xl font-bold">Privacy Policy</h1>
+        <h1 className="text-3xl font-semibold">Privacy Policy</h1>
         <p className="text-sm text-muted-foreground mt-2">Last updated: 15 December 2026 · Applies to the VenturePrep website, application and the MyGee Chrome extension</p>
       </div>
 
@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       </p>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">1. What we collect</h2>
+        <h2 className="text-lg font-semibold">1. What we collect</h2>
         <ul className="text-sm text-muted-foreground leading-relaxed list-disc list-inside space-y-1.5">
           <li><strong className="text-foreground">Account information:</strong> email address, and profile details you provide (name, startup name, sector, stage, country, funding target).</li>
           <li><strong className="text-foreground">Content you upload or generate:</strong> pitch decks, vault documents, voice/video recordings and transcripts, simulation transcripts, founder DNA assessment answers, and the AI-generated reports produced from them.</li>
@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" id="google">
-        <h2 className="font-sans text-lg font-semibold">Sign in with Google</h2>
+        <h2 className="text-lg font-semibold">Sign in with Google</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           If you choose "Sign in with Google", Google shares your name, email address and profile picture with us
           (the basic "openid", "email" and "profile" permissions). We use them only to create your account, sign
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">2. How we use it</h2>
+        <h2 className="text-lg font-semibold">2. How we use it</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           We use your data to: operate the features you use (analyze a deck you upload, run an investor
           simulation, generate a report); personalize AI coaching to your startup's context; process payments and
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">3. AI processing and third-party model providers</h2>
+        <h2 className="text-lg font-semibold">3. AI processing and third-party model providers</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Generating your reports and coaching responses requires sending relevant content (e.g., your deck text,
           pitch transcript, or assessment answers) to third-party AI providers. Today most requests, including all
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" id="gee">
-        <h2 className="font-sans text-lg font-semibold">3b. MyGee for Chrome and the Application helper</h2>
+        <h2 className="text-lg font-semibold">3b. MyGee for Chrome and the Application helper</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           MyGee reads a web page only when you open it there (the toolbar button, the side panel, or a click into an
           answer box on a form site you allowed). It sends the page's questions and visible text, and the facts and
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" id="investor-people">
-        <h2 className="font-sans text-lg font-semibold">3a. People who work at investors</h2>
+        <h2 className="text-lg font-semibold">3a. People who work at investors</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Investor Match shows founders who works at an investment firm and who to write to first. We use public,
           work-related information only: name, job title, employer, a work email the firm publishes, and what the
@@ -94,7 +94,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">4. Other service providers we use</h2>
+        <h2 className="text-lg font-semibold">4. Other service providers we use</h2>
         <ul className="text-sm text-muted-foreground leading-relaxed list-disc list-inside space-y-1.5">
           <li><strong className="text-foreground">Supabase</strong> — authentication and database hosting.</li>
           <li><strong className="text-foreground">Pinecone</strong> — vector search powering the in-app AI assistant's knowledge base.</li>
@@ -109,7 +109,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">5. Sharing with advisors and investors</h2>
+        <h2 className="text-lg font-semibold">5. Sharing with advisors and investors</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Your pitch content is private by default. It is only shared with an advisor or investor when you
           explicitly choose to share it — e.g., by requesting an advisor review, or generating a data room link to
@@ -118,7 +118,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">6. Data retention</h2>
+        <h2 className="text-lg font-semibold">6. Data retention</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           We keep your account data and the work you save (reports, decks, data rooms, investor tracker) for as
           long as your account is open. Some records are deleted automatically, every night:
@@ -135,7 +135,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">7. Your rights</h2>
+        <h2 className="text-lg font-semibold">7. Your rights</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Depending on your location, you may have the right to access, correct, export, or delete your personal
           data, and to withdraw consent for optional communications. In Account Settings you can update your
@@ -145,7 +145,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">8. Security</h2>
+        <h2 className="text-lg font-semibold">8. Security</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           We use industry-standard measures to protect your data, including encrypted connections (HTTPS),
           access-controlled database policies, and signed authentication tokens. No system is perfectly secure;
@@ -154,14 +154,14 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">9. Children's privacy</h2>
+        <h2 className="text-lg font-semibold">9. Children's privacy</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           VenturePrep is not directed at, and does not knowingly collect data from, anyone under 18.
         </p>
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">10. Changes to this policy</h2>
+        <h2 className="text-lg font-semibold">10. Changes to this policy</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           We may update this policy from time to time. Material changes will be notified via email or an in-app
           notice before they take effect.
@@ -169,7 +169,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">11. Contact</h2>
+        <h2 className="text-lg font-semibold">11. Contact</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Questions about this policy or your data can be sent to <a href="mailto:skihuha@gmail.com" className="underline">skihuha@gmail.com</a>.
         </p>

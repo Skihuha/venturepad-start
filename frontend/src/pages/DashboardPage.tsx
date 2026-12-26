@@ -1,10 +1,12 @@
+import { G_GUIDE } from "@/content/g-copy";
+import { AskGButton } from "@/components/g/GGuidePanel";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { openUrl } from "@/lib/safe-url";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Target, AudioWaveform, Stethoscope, TrendingDown, TrendingUp, Users, BookOpen, Briefcase, Clock, Activity, PieChart, Shield, Crown, Trophy, Database, Newspaper, CheckCircle2, Coins, CreditCard, Loader2, ChevronDown, ChevronUp, FileText, Lock, Scale, ArrowRight, AlertTriangle, ListChecks, BadgeCheck, Dna, Package } from "@/components/icons";
+import { AudioWaveform, TrendingUp, Users, BookOpen, Clock, Shield, Crown, CheckCircle2, Coins, CreditCard, Loader2, ChevronDown, ChevronUp, ArrowRight, AlertTriangle, ListChecks, Dna } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { allowanceList, loadBilling, timeLeft } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card } from "@/components/ui/card";
@@ -26,15 +28,6 @@ function ScoreBar({ value, max = 100, color = "bg-primary" }: { value: number; m
   );
 }
 
-function LiveDot({ active = true }: { active?: boolean }) {
-  return (
-    <span className={cn(
-      "inline-flex h-2 w-2 rounded-full shrink-0",
-      active ? "bg-green-500 animate-pulse" : "bg-muted-foreground/30"
-    )} />
-  );
-}
-
 function StatusChip({ status }: { status: string }) {
   if (status === "completed") return <Badge className="gap-1 bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20 text-xs"><CheckCircle2 className="h-2.5 w-2.5" />Done</Badge>;
   if (status === "accepted" || status === "in_progress") return <Badge className="gap-1 bg-primary/10 text-primary border-primary/20 text-xs"><Clock className="h-2.5 w-2.5" />Active</Badge>;
@@ -42,13 +35,6 @@ function StatusChip({ status }: { status: string }) {
 }
 
 /* ─── constants ─────────────────────────────────────────────────────────── */
-const AGENTS = [
-  { id: "a0",  label: "Founder DNA",   sub: "Readiness audit",    href: "/agent0",      icon: Dna,         col: "text-primary",    bg: "bg-primary/10" },
-  { id: "a1r", label: "Deck Doctor",   sub: "Slide critique",     href: "/deck/review", icon: Stethoscope,   col: "text-blue-500",   bg: "bg-blue-500/10" },
-  { id: "a2",  label: "Investor Sim",  sub: "Investor pressure test",href: "/simulation",  icon: Target,        col: "text-emerald-500",bg: "bg-emerald-500/10" },
-  { id: "a5",  label: "Deal Room", sub: "Term sheets & raise maths",href: "/term-sheet", icon: Scale,         col: "text-rose-500",   bg: "bg-rose-500/10" },
-];
-
 // Matches the exact dimension_scores keys Agent 0's report generates
 // (backend/app/tasks/agent0_tasks.py) -- this used to be 8 invented labels
 // with no real data behind any of them, silently filled with Math.random()
@@ -57,15 +43,6 @@ const DIMENSIONS = [
   { label: "Founder DNA",        key: "dna",       color: "bg-primary" },
   { label: "Deck Doctor",        key: "deck",      color: "bg-violet-500" },
   { label: "Pitch Simulator", key: "simulator", color: "bg-emerald-500" },
-];
-
-const QUICK_TOOLS = [
-  { label: "Runway",      href: "/runway",    icon: TrendingDown, col: "text-red-500"    },
-  { label: "Cap Table",   href: "/cap-table", icon: PieChart,     col: "text-blue-500"   },
-  { label: "Vault",       href: "/project",   icon: Database,     col: "text-violet-500" },
-  { label: "Investors",   href: "/investors", icon: Briefcase,    col: "text-sky-500"    },
-  { label: "Advisors",    href: "/advisors",  icon: Trophy,       col: "text-yellow-500" },
-  { label: "Insights",    href: "/insights",  icon: Newspaper,    col: "text-teal-500"   },
 ];
 
 /* ─── main ──────────────────────────────────────────────────────────────── */
@@ -133,14 +110,10 @@ export default function DashboardPage() {
   }, []);
 
   const { data: readiness } = useQuery({ queryKey: ["readiness"],      queryFn: () => apiClient.get<any>("/dashboard/readiness"), staleTime: 60_000, refetchOnWindowFocus: true });
-  const { data: progress }  = useQuery({ queryKey: ["progress"],        queryFn: () => apiClient.get<any[]>("/dashboard/progress").catch(() => { markFailed("progress"); return []; }) });
-  const { data: vaultFiles = [] } = useQuery({ queryKey: ["vaultFiles"], queryFn: () => apiClient.get<any[]>("/vault/files").catch(() => { markFailed("vault files"); return []; }) });
   const { data: sessions }  = useQuery({ queryKey: ["sessions"],        queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => { markFailed("Founder DNA reports"); return []; }), staleTime: 30_000, refetchOnWindowFocus: true });
   const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => { markFailed("advisor jobs"); return []; }) });
   const { data: articles }  = useQuery({ queryKey: ["articles"],        queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => { markFailed("insights"); return { items: [] }; }) });
   const { data: fundingArticles } = useQuery({ queryKey: ["ecosystem-feed"], queryFn: () => apiClient.get<any>("/articles?category=funding&limit=5").catch(() => { markFailed("ecosystem feed"); return { items: [] }; }) });
-  const { data: billing } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, retry: false });
-  const activePass = billing?.passes[billing.passes.length - 1];
   
   // Accelerator Portal auto-discovery query
   const { data: cohortData, refetch: refetchCohort } = useQuery({
@@ -169,7 +142,7 @@ export default function DashboardPage() {
       
       if (res.ok) {
         toast({
-          title: "Welcome Aboard!",
+          title: "You're in",
           description: `Successfully linked your accelerator cohort as a ${res.role}.`,
         });
         setTokenInput("");
@@ -187,85 +160,61 @@ export default function DashboardPage() {
     }
   };
 
-  const score      = readiness?.overall ?? 0;
   const dims       = readiness?.dimensions ?? {};
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
-  // One clear next step, in the order that gets a founder investor-ready fastest.
-  const nextStep = reports.length === 0
-    ? { title: "Start with Founder DNA", body: "Investors back the founder before the product. Find out what kind of founder they'll meet. Free, and MyGee uses it in every other tool.", cta: "Start Founder DNA", href: "/agent0" }
-    : score > 0 && score < 60
-      ? { title: "Practise your pitch", body: "Meet a practice investor who pushes back like a real one, then read where you lost them.", cta: "Open the Pitch Simulator", href: "/simulation" }
-      : { title: "Find the investors who fit you", body: "Confirm your sector, stage and raise — get the best-fit investors, who to contact and founders who can introduce you.", cta: "Open the Investor Match", href: "/investor-agent" };
   const activeJobs: any[] = Array.isArray(jobs) ? jobs.filter((j: any) => ["accepted", "in_progress"].includes(j.status)) : [];
   const feedItems: any[]  = articles?.items ?? [];
   const ecosystemFeedItems: any[] = fundingArticles?.items ?? [];
 
-  const scoreLabel = score >= 75 ? "Investor Ready" : score >= 50 ? "Developing" : score > 0 ? "Early Stage" : "Not Assessed";
-  const scoreColor = score >= 75 ? "text-green-500" : score >= 50 ? "text-accent" : "text-muted-foreground";
-  const scoreRing  = score >= 75 ? "border-green-500/40" : score >= 50 ? "border-accent/40" : "border-border";
-
   return (
-    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-24 space-y-4 sm:space-y-6 animate-fade-in">
+    <div className="space-y-4 sm:space-y-6">
 
       {/* ── Fetch failure banner — distinguishes "backend is having trouble" from
           "you genuinely have no data yet" instead of silently looking the same ── */}
       {failedQueries.size > 0 && (
-        <div className="flex items-start gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 rounded-[8px] border border-brand-500/20 bg-brand-500/5 text-brand-700 dark:text-brand-400 text-xs sm:text-sm">
+        <div className="flex items-start gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg border border-brand-500/20 bg-brand-500/5 text-brand-700 dark:text-brand-400 text-xs sm:text-sm">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
           <span>
-            Some data couldn't load right now ({Array.from(failedQueries).join(", ")}) — this section may look empty because of a connection issue, not because there's nothing there. Try refreshing in a moment.
+            Some data couldn't load right now ({Array.from(failedQueries).join(", ")}), so some of this page may look empty. Refresh in a moment.
           </span>
         </div>
       )}
 
       {/* ── Page header ──────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/10 pb-4 shrink-0">
-        <div>
-          <h1 className="font-sans text-2xl md:text-3xl lg:text-4xl font-black tracking-tight">
-            Welcome back, <span className="text-accent">{firstName}.</span>
-          </h1>
-          <p className="text-muted-foreground text-xs sm:text-sm mt-1">Your readiness, your next step, and what's happening in your market.</p>
-        </div>
-        
-        <div className="flex flex-col sm:items-end gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2 h-9 text-xs font-bold w-full sm:w-auto"
-            onClick={openFeaturesPicker}
-            data-tour="add-features-button"
-          >
-            <ListChecks className="h-3.5 w-3.5" /> Customise menu
+      <PageHeader title={`Welcome back, ${firstName}`} actions={<>
+          <Button variant="ghost" className="gap-2" onClick={openFeaturesPicker} data-tour="add-features-button">
+            <ListChecks className="h-4 w-4" /> Customise menu
           </Button>
+          <AskGButton guide={G_GUIDE.home} />
 
           {/* Accelerator Portal Dropdown Selector — only for founders in a cohort */}
           {myCohortDashboard && <div className="relative z-40 w-full sm:w-auto" ref={portalRef}>
             <button aria-expanded={!!portalOpen}
               onClick={() => setPortalOpen(!portalOpen)}
               className={cn(
-                "flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto px-4 py-2 rounded-[8px] border transition-all text-xs font-bold shadow-sm",
+                "flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto px-4 py-2 rounded-lg border transition-all text-xs font-semibold shadow-sm",
                 portalOpen
                   ? "bg-secondary border-primary text-foreground"
                   : "bg-card hover:bg-secondary/40 border-border/60 text-muted-foreground hover:text-foreground"
               )}
             >
               <Shield className="h-4 w-4 text-primary shrink-0" />
-              <span className="truncate">{cohortData ? cohortData.cohort_name : "Accelerator Portal"}</span>
+              <span className="truncate">{cohortData ? cohortData.cohort_name : "Your accelerator"}</span>
               <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ml-auto sm:ml-0", portalOpen && "rotate-180")} />
             </button>
 
             {portalOpen && (
-              <div className="absolute right-0 mt-2 w-full sm:w-72 p-4 rounded-[12px] bg-card border-2 border-border/70 shadow-2xl space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+              <div className="absolute right-0 mt-2 w-full sm:w-72 p-4 rounded-lg bg-card border shadow-lg space-y-3.5 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
                 {cohortData ? (
                   <>
                     <div className="space-y-1">
-                      <p className="text-xs font-black uppercase tracking-widest text-primary leading-none">
+                      <p className="text-xs font-semibold text-primary leading-none">
                         {cohortData.org_name}
                       </p>
-                      <p className="text-sm font-black text-foreground leading-tight">
+                      <p className="text-sm font-semibold text-foreground leading-tight">
                         {cohortData.cohort_name}
                       </p>
-                      <span className="inline-flex items-center text-xs font-bold tracking-wider uppercase text-muted-foreground bg-secondary px-2 py-0.5 rounded">
+                      <span className="inline-flex items-center text-xs font-semibold text-muted-foreground bg-secondary px-2 py-0.5 rounded">
                         Role: {cohortData.role}
                       </span>
                     </div>
@@ -275,9 +224,9 @@ export default function DashboardPage() {
                     <div className="space-y-2">
                       <button
                         onClick={() => { setPortalOpen(false); navigate("/portal"); }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-[8px] bg-secondary/80 hover:bg-primary/10 text-xs font-black text-foreground transition-all group"
+                        className="w-full flex items-center justify-between p-2.5 rounded-lg bg-secondary/80 hover:bg-primary/10 text-xs font-semibold text-foreground transition-all group"
                       >
-                        <span className="group-hover:text-primary transition-colors">Open Cohort Dashboard</span>
+                        <span className="group-hover:text-primary transition-colors">Open your cohort</span>
                         <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-all group-hover:translate-x-0.5" />
                       </button>
                     </div>
@@ -285,7 +234,7 @@ export default function DashboardPage() {
                 ) : (
                   <>
                     <div className="space-y-1.5">
-                      <p className="text-xs font-black text-foreground">Accelerator Portal</p>
+                      <p className="text-xs font-semibold text-foreground">Accelerator Portal</p>
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         Got an invite code from your accelerator? Join with it to see your cohort and its sessions.
                       </p>
@@ -295,7 +244,7 @@ export default function DashboardPage() {
 
                     <button
                       onClick={() => { setPortalOpen(false); navigate("/portal"); }}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[8px] bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-black transition-all shadow-md group"
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-semibold transition-all"
                     >
                       <span>Join with an invite code</span>
                       <ArrowRight className="h-4 w-4 text-white transition-transform group-hover:translate-x-0.5" />
@@ -305,8 +254,7 @@ export default function DashboardPage() {
               </div>
             )}
           </div>}
-        </div>
-      </div>
+      </>} />
 
       {/* ── Next step, readiness score, path, package (Home's four blocks) ── */}
       <HomeTop readiness={readiness} />
@@ -316,10 +264,10 @@ export default function DashboardPage() {
         type="button"
         onClick={() => setMoreOpen((v) => !v)}
         aria-expanded={moreOpen}
-        className="w-full flex items-center justify-between gap-2 min-h-11 px-4 rounded-[8px] border border-border bg-card text-sm font-bold hover:bg-secondary/40"
+        className="w-full flex items-center justify-between gap-2 min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-secondary/40"
         data-testid="more-on-home"
       >
-        <span>More on Home <span className="font-normal text-muted-foreground">· tools, advisors, cohort, news</span></span>
+        <span>More on Home <span className="font-normal text-muted-foreground">· scores, reports, news</span></span>
         {moreOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
       </button>
 
@@ -331,18 +279,18 @@ export default function DashboardPage() {
 
           {/* Accelerator Portal Onboarding or Benefits */}
           {myCohortDashboard && (
-            <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/[0.02] to-transparent space-y-4">
+            <Card className="p-5 border space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-[8px] bg-primary/10 flex items-center justify-center">
+                  <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
                     <Shield className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold">{myCohortDashboard.cohort_name}</p>
+                    <p className="text-sm font-semibold">{myCohortDashboard.cohort_name}</p>
                     <p className="text-xs text-muted-foreground">{myCohortDashboard.org_name} · Founder Tier</p>
                   </div>
                 </div>
-                <Badge variant="outline" className="text-xs font-bold text-primary border-primary/20 bg-primary/5 capitalize">
+                <Badge variant="outline" className="text-xs font-semibold text-primary border-primary/20 bg-primary/5 capitalize">
                   {myCohortDashboard.role}
                 </Badge>
               </div>
@@ -350,20 +298,20 @@ export default function DashboardPage() {
               {/* Credits Allocation Bar */}
               <div className="bg-muted/30 rounded-lg p-3.5 border space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground font-medium">Cohort Credit Allocation</span>
-                  <span className="font-bold tabular-nums">
+                  <span className="text-muted-foreground font-medium">Your cohort credits</span>
+                  <span className="font-semibold tabular-nums">
                     {myCohortDashboard.my_credits_consumed} / {myCohortDashboard.credit_limit_per_founder} consumed
                   </span>
                 </div>
                 <ScoreBar value={myCohortDashboard.my_credits_consumed} max={myCohortDashboard.credit_limit_per_founder} color="bg-primary" />
                 
                 <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-                  <span>Batch central pool: <strong className="text-foreground font-bold tabular-nums">{myCohortDashboard.credit_pool}</strong> credits</span>
+                  <span>Left in the cohort: <strong className="text-foreground font-semibold tabular-nums">{myCohortDashboard.credit_pool}</strong> credits</span>
                   <button 
                     onClick={() => navigate("/credits")}
-                    className="text-accent font-bold hover:underline"
+                    className="text-accent font-semibold hover:underline"
                   >
-                    View Usage →
+                    See usage
                   </button>
                 </div>
               </div>
@@ -371,7 +319,7 @@ export default function DashboardPage() {
               {/* Upcoming Cohort Sessions */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Upcoming Cohort Sessions</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Upcoming Cohort Sessions</p>
                   <span className="text-xs text-muted-foreground">
                     {myCohortDashboard.sessions?.length || 0} scheduled
                   </span>
@@ -394,11 +342,11 @@ export default function DashboardPage() {
                         <div key={s.id} className="p-3 rounded-lg border bg-card flex flex-col gap-2 hover:border-border transition-all">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-xs font-bold truncate text-foreground leading-tight">{s.title}</p>
+                              <p className="text-xs font-semibold truncate text-foreground leading-tight">{s.title}</p>
                               <p className="text-xs text-muted-foreground mt-0.5">{formattedDate}</p>
                             </div>
                             {s.session_type && (
-                              <Badge variant="outline" className="text-xs font-semibold text-muted-foreground uppercase border-border/80 shrink-0 px-1.5 py-0.5 leading-none">
+                              <Badge variant="outline" className="text-xs font-semibold text-muted-foreground border-border/80 shrink-0 px-1.5 py-0.5 leading-none">
                                 {s.session_type}
                               </Badge>
                             )}
@@ -412,11 +360,11 @@ export default function DashboardPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="w-full mt-1 h-7 text-xs font-bold border-primary/20 text-primary hover:bg-primary/5 hover:text-primary gap-1"
+                              className="w-full mt-1 h-7 text-xs font-semibold border-primary/20 text-primary hover:bg-primary/5 hover:text-primary gap-1"
                               onClick={() => openUrl(s.meeting_link)}
                             >
                               <Users className="h-3 w-3 shrink-0" />
-                              Join Live Session
+                              Join
                             </Button>
                           )}
                         </div>
@@ -428,57 +376,29 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {/* Agent cards — on phones the Agents tab does this */}
-          <Card className="p-5 hidden md:block">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm font-bold">Agent Suite</p>
-                <p className="text-xs text-muted-foreground">Tap any agent to launch</p>
-              </div>
-              <Badge variant="outline" className="text-xs">6 Agents</Badge>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {AGENTS.map(a => (
-                <button
-                  key={a.id}
-                  onClick={() => navigate(a.href)}
-                  className="flex items-start gap-3 p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all group text-left"
-                >
-                  <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", a.bg)}>
-                    <a.icon className={cn("h-4 w-4", a.col)} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold leading-tight group-hover:text-accent transition-colors truncate">{a.label}</p>
-                    <p className="text-xs text-muted-foreground leading-tight mt-0.5 truncate">{a.sub}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          {/* Founder Signal Radar */}
+          {/* Score by tool */}
           <Card className="p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-sm font-bold">Founder Signal Radar</p>
-                <p className="text-xs text-muted-foreground">Score from each agent, out of 100</p>
+                <p className="text-sm font-semibold">Score by tool</p>
+                <p className="text-xs text-muted-foreground">Out of 100</p>
               </div>
               <button onClick={() => navigate("/agent0")} className="text-xs text-accent hover:underline underline-offset-2">
-                {Object.keys(dims).length === 0 ? "Run Assessment →" : "Full Report →"}
+                {Object.keys(dims).length === 0 ? "Start Founder DNA" : "Open the report"}
               </button>
             </div>
 
             {Object.keys(dims).length === 0 ? (
               <div className="flex flex-col items-center py-8 text-center gap-3">
-                <div className="h-12 w-12 rounded-[8px] bg-primary/10 flex items-center justify-center">
+                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
                   <Dna className="h-6 w-6 text-primary" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold">No assessment yet</p>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Complete Founder DNA to unlock your Score from each agent, out of 100</p>
+                  <p className="text-sm font-semibold">No assessment yet</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Start with Founder DNA to see a score here.</p>
                 </div>
                 <Button size="sm" className="bg-accent text-black hover:bg-accent/90 mt-1" onClick={() => navigate("/agent0")}>
-                  Start Assessment
+                  Start Founder DNA
                 </Button>
               </div>
             ) : (
@@ -490,7 +410,7 @@ export default function DashboardPage() {
                     <div key={d.key} className="flex items-center gap-2 sm:gap-3">
                       <span className="text-xs text-muted-foreground w-24 sm:w-36 shrink-0 truncate">{d.label}</span>
                       <div className="flex-1"><ScoreBar value={val ?? 0} color={d.color} /></div>
-                      <span className={cn("text-xs font-bold w-7 text-right shrink-0",
+                      <span className={cn("text-xs font-semibold w-7 text-right shrink-0",
                         val === null ? "text-muted-foreground" : val >= 70 ? "text-green-500" : val >= 50 ? "text-accent" : "text-red-500")}>
                         {val ?? "—"}
                       </span>
@@ -505,194 +425,11 @@ export default function DashboardPage() {
         {/* CENTRE — Score details + Signal Monitor */}
         <div className="col-span-12 lg:col-span-4 space-y-5">
 
-          {/* Score details — hero card */}
-          <Card className={cn("p-6 border-2 transition-all", scoreRing)}>
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <p className="text-xs uppercase tracking-widest text-muted-foreground font-bold">Score details</p>
-                <p className="text-xs text-muted-foreground">From Founder DNA, Deck Doctor and the Simulator</p>
-              </div>
-              <div className="h-8 w-8 rounded-[8px] bg-primary/10 flex items-center justify-center">
-                <Dna className="h-4 w-4 text-primary" />
-              </div>
-            </div>
-
-            <div className="my-4">
-              <p className={cn("text-6xl font-black tracking-tight font-sans", scoreColor)}>
-                {score > 0 ? Math.round(score) : "—"}
-              </p>
-              <p className={cn("text-sm font-bold mt-1", scoreColor)}>{scoreLabel}</p>
-            </div>
-
-            {readiness?.breakdown && readiness.breakdown.length > 0 && (
-              <div className="bg-secondary/15 rounded-lg p-3.5 mb-4 border border-border/40 space-y-2.5 animate-fade-in">
-                <p className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Activity className="h-3.5 w-3.5 text-accent" /> Score Breakdown & Actions
-                </p>
-                <div className="space-y-1.5">
-                  {readiness.breakdown.map((item: string, i: number) => {
-                    const isCompleted = item.includes("Completed") || item.includes("practiced") || item.includes("completed");
-                    const hasPoints = item.includes("(");
-                    return (
-                      <div key={i} className="flex items-start justify-between gap-3 text-xs leading-normal">
-                        <span className={cn("flex-1", isCompleted ? "text-foreground/90 font-medium" : "text-muted-foreground")}>
-                          {isCompleted ? "✓ " : "○ "}
-                          {hasPoints ? item.substring(0, item.indexOf("(")).trim() : item}
-                        </span>
-                        {hasPoints && (
-                          <span className="font-black text-accent shrink-0 tabular-nums">
-                            {item.substring(item.indexOf("(") + 1, item.indexOf(")"))}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2.5 pt-4 border-t border-border">
-              {[
-                { label: "Assessments",      val: reports.length,    icon: Dna },
-                { label: "Active Workspaces",val: activeJobs.length, icon: Users },
-                { label: "Package",          val: activePass ? timeLeft(activePass.ends_at) : "None", icon: Package   },
-              ].map(row => (
-                <div key={row.label} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <row.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">{row.label}</span>
-                  </div>
-                  <span className="text-xs font-bold">{row.val}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* VenturePrep Startup Dossier Checklist (Choice 4) */}
-          <Card className="p-5 border bg-gradient-to-br from-background via-background to-primary/[0.02] shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full blur-xl -mr-5 -mt-5" />
-            
-            <div className="flex items-center justify-between mb-4 relative">
-              <div>
-                <p className="text-sm font-bold text-foreground">Verified Startup Dossier</p>
-                <p className="text-xs text-muted-foreground">Core milestones to attract premium investors</p>
-              </div>
-              <Badge variant="outline" className="text-xs font-bold px-2 py-0.5 border-primary/20 bg-primary/5 text-primary">
-                {Math.round((( (score > 0 ? 1 : 0) + (vaultFiles.length > 0 ? 1 : 0) + (progress?.some?.((m: any) => m.status === "completed") || vaultFiles.some?.((f: any) => f.filename.toLowerCase().includes("model") || f.filename.toLowerCase().includes("financial") || f.filename.toLowerCase().includes("cap")) ? 1 : 0) + (score >= 80 ? 1 : 0) ) / 4) * 100)}% Done
-              </Badge>
-            </div>
-
-            <div className="space-y-2.5 relative">
-              {[
-                {
-                  id: "dna",
-                  label: "Founder DNA Diagnostic",
-                  desc: "Complete the initial readiness audit to map your team & business archetype.",
-                  done: score > 0,
-                  href: "/agent0",
-                  cta: score > 0 ? "Retake DNA" : "Run Diagnostic",
-                  icon: Dna,
-                  col: "text-primary bg-primary/10",
-                },
-                {
-                  id: "deck",
-                  label: "Core Pitch Deck Uploaded",
-                  desc: "Add your slide deck to the secure Vault for MyGee and advisors to check.",
-                  done: vaultFiles.length > 0,
-                  href: "/deck/review",
-                  cta: vaultFiles.length > 0 ? "Review Deck" : "Upload Slides",
-                  icon: FileText,
-                  col: "text-violet-500 bg-violet-500/10",
-                },
-                {
-                  id: "finance",
-                  label: "Financial Projection Model",
-                  desc: "Build verified models (Runway, Cap Table, or SAFE) in the Toolbox.",
-                  done: progress?.some?.((m: any) => m.status === "completed") || vaultFiles.some?.((f: any) => f.filename.toLowerCase().includes("model") || f.filename.toLowerCase().includes("financial") || f.filename.toLowerCase().includes("cap")),
-                  href: "/runway",
-                  cta: "Open Toolbox",
-                  icon: PieChart,
-                  col: "text-brand-500 bg-brand-500/10",
-                },
-                {
-                  id: "sim",
-                  label: "Simulator Passed (80+ Score)",
-                  desc: "Get through a tough practice investor meeting.",
-                  done: score >= 80,
-                  href: "/simulation",
-                  cta: score >= 80 ? "Re-enter Sim" : "Pass Challenge",
-                  icon: Target,
-                  col: "text-emerald-500 bg-emerald-500/10",
-                },
-              ].map((item, idx) => {
-                const Icon = item.icon;
-                return (
-                  <div 
-                    key={item.id} 
-                    className={cn(
-                      "p-3 rounded-xl border flex gap-3 transition-all",
-                      item.done 
-                        ? "bg-emerald-500/[0.02] border-emerald-500/25 dark:border-emerald-500/15" 
-                        : "bg-card border-border hover:border-primary/20"
-                    )}
-                  >
-                    <div className="flex flex-col items-center pt-0.5">
-                      {item.done ? (
-                        <div className="h-5 w-5 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3 w-3 fill-emerald-500/10" />
-                        </div>
-                      ) : (
-                        <div className="h-5 w-5 rounded-full bg-muted border border-border flex items-center justify-center text-xs font-bold text-muted-foreground">
-                          {idx + 1}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex-1 space-y-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className={cn("text-xs font-bold truncate leading-none", item.done ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
-                          {item.label}
-                        </p>
-                        <button 
-                          onClick={() => navigate(item.href)}
-                          className={cn(
-                            "text-xs font-black uppercase tracking-wider underline underline-offset-2 hover:text-accent transition-colors shrink-0",
-                            item.done ? "text-emerald-600 dark:text-emerald-400" : "text-primary"
-                          )}
-                        >
-                          {item.cta}
-                        </button>
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-normal">{item.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 pt-3.5 border-t flex items-center justify-between text-xs">
-              <span className="text-muted-foreground flex items-center gap-1.5 font-medium">
-                {score >= 80 && vaultFiles.length > 0 ? (
-                  <>
-                    <BadgeCheck className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">Dossier Verified</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>Dossier Gated</span>
-                  </>
-                )}
-              </span>
-              <span className="text-xs text-muted-foreground">Complete all for elite advisor unlocks</span>
-            </div>
-          </Card>
-
           {/* Active Advisor Jobs */}
           {activeJobs.length > 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-bold">Active Workspaces</p>
+                <p className="text-sm font-semibold">Work with advisors</p>
                 <button onClick={() => navigate("/advisors")} className="text-xs text-accent hover:underline">View all →</button>
               </div>
               <div className="space-y-2">
@@ -700,14 +437,14 @@ export default function DashboardPage() {
                   <button
                     key={j.id}
                     onClick={() => navigate("/advisors")}
-                    className="w-full flex items-center justify-between p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all"
+                    className="w-full flex items-center justify-between p-3 rounded-lg bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all"
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="h-7 w-7 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
                         <Users className="h-3.5 w-3.5 text-emerald-500" />
                       </div>
                       <div className="text-left">
-                        <p className="text-xs font-bold">{j.service_type || "Advisory Session"}</p>
+                        <p className="text-xs font-semibold">{j.service_type || "Review"}</p>
                       </div>
                     </div>
                     <StatusChip status={j.status} />
@@ -726,10 +463,10 @@ export default function DashboardPage() {
             <Card className="p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">Cohort Startups</p>
+                  <p className="text-sm font-semibold">Cohort Startups</p>
                   <p className="text-xs text-muted-foreground">{myCohortDashboard.startups.length} founders in batch</p>
                 </div>
-                <Badge variant="outline" className="text-xs font-bold text-accent border-accent/20 bg-accent/5">
+                <Badge variant="outline" className="text-xs font-semibold text-accent border-accent/20 bg-accent/5">
                   Batch Directory
                 </Badge>
               </div>
@@ -742,9 +479,9 @@ export default function DashboardPage() {
                     <div key={s.user_id} className="p-3 rounded-lg border bg-card flex items-start justify-between gap-3 hover:border-border transition-all">
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="text-xs font-bold truncate text-foreground leading-tight">{s.startup_name}</p>
+                          <p className="text-xs font-semibold truncate text-foreground leading-tight">{s.startup_name}</p>
                           {s.user_id === user?.id && (
-                            <span className="text-xs font-black uppercase text-accent bg-accent/10 px-1 rounded">You</span>
+                            <span className="text-xs font-semibold text-accent bg-accent/10 px-1 rounded">You</span>
                           )}
                         </div>
                         
@@ -759,7 +496,7 @@ export default function DashboardPage() {
 
                       {hasScore ? (
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <span className="text-xs font-black text-green-500 bg-green-500/10 px-2 py-0.5 rounded-lg leading-none">
+                          <span className="text-xs font-semibold text-green-500 bg-green-500/10 px-2 py-0.5 rounded-lg leading-none">
                             {Math.round(s.readiness_score)}
                           </span>
                           <span className="text-xs text-muted-foreground">Ready</span>
@@ -778,67 +515,18 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {/* Signal Monitor (Thread Radar equivalent) */}
-          <Card className="p-5 hidden md:block">
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-sm font-bold">Signal Monitor</p>
-              <div className="flex items-center gap-1.5">
-                <LiveDot />
-                <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Live</span>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {[
-                { label: "Founder DNA",   active: score > 0,           note: score > 0 ? (reports[0]?.archetype || `Score: ${Math.round(score)}`) : "Not started" },
-                { label: "Deck Analysis", active: false,                note: "Awaiting upload" },
-                { label: "Pitch Coach",   active: false,                note: "No sessions yet" },
-                { label: "Investor Sim",  active: false,                note: "Ready to launch" },
-                { label: "Advisor Match", active: activeJobs.length > 0,note: activeJobs.length > 0 ? `${activeJobs.length} active` : "Browse advisors" },
-              ].map(s => (
-                <div key={s.label} className="flex items-center justify-between p-2.5 rounded-lg bg-secondary/50">
-                  <div className="flex items-center gap-2">
-                    <Shield className={cn("h-3.5 w-3.5 shrink-0", s.active ? "text-green-500" : "text-muted-foreground")} />
-                    <span className="text-xs">{s.label}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground">{s.note}</span>
-                    <LiveDot active={s.active} />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground mt-3 text-center">Monitoring 5 signal sources</p>
-          </Card>
-
-          {/* Quick Tools — the bottom bar covers these on phones */}
-          <Card className="p-5 hidden md:block">
-            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Quick Access</p>
-            <div className="grid grid-cols-3 gap-2">
-              {QUICK_TOOLS.map(t => (
-                <button
-                  key={t.label}
-                  onClick={() => navigate(t.href)}
-                  className="flex flex-col items-center gap-1.5 p-2.5 rounded-[8px] bg-secondary/50 hover:bg-secondary hover:border-border border border-transparent transition-all"
-                >
-                  <t.icon className={cn("h-4 w-4", t.col)} />
-                  <span className="text-xs text-muted-foreground text-center leading-tight">{t.label}</span>
-                </button>
-              ))}
-            </div>
-          </Card>
-
           {/* DNA Report — latest archetype hero card */}
           {reports.length > 0 && reports[0]?.archetype && (
-            <Card className="p-5 border-2 border-primary/20 bg-gradient-to-br from-primary/[0.04] to-transparent">
+            <Card className="p-5 border">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-black uppercase tracking-widest text-primary/70">Founder DNA</p>
+                <p className="text-xs font-semibold text-primary/70">Founder DNA</p>
                 <button onClick={() => navigate("/agent0")} className="text-xs text-accent hover:underline">Retake →</button>
               </div>
               <button
                 onClick={() => navigate(`/agent0?report=${reports[0].session_id}`)}
                 className="w-full text-left group"
               >
-                <p className="text-xl font-black text-foreground group-hover:text-primary transition-colors leading-tight">
+                <p className="text-xl font-semibold text-foreground group-hover:text-primary transition-colors leading-tight">
                   {reports[0].archetype}
                 </p>
                 {reports[0].archetype_tag && (
@@ -848,10 +536,10 @@ export default function DashboardPage() {
                   {reports[0].readiness_score != null && (
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">Readiness</span>
-                      <span className="text-sm font-black text-accent">{Math.round(reports[0].readiness_score)}</span>
+                      <span className="text-sm font-semibold text-accent">{Math.round(reports[0].readiness_score)}</span>
                     </div>
                   )}
-                  <span className="text-xs text-primary font-bold group-hover:underline">View full report →</span>
+                  <span className="text-xs text-primary font-semibold group-hover:underline">View full report →</span>
                 </div>
               </button>
               {reports.length > 1 && (
@@ -868,11 +556,11 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {/* Ecosystem Feed — recent funding news (Market Intelligence) */}
+          {/* Funding news — recent funding news (Market Intelligence) */}
           {ecosystemFeedItems.length > 0 && (
             <Card className="p-5">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-bold">Ecosystem Feed</p>
+                <p className="text-sm font-semibold">Funding news</p>
                 <button onClick={() => navigate("/market-intelligence?tab=reports")} className="text-xs text-accent hover:underline">See all →</button>
               </div>
               <div className="space-y-2">
@@ -880,7 +568,7 @@ export default function DashboardPage() {
                   <button
                     key={a.id}
                     onClick={() => a.url ? openUrl(a.url) : navigate("/market-intelligence?tab=reports")}
-                    className="w-full flex items-start gap-2.5 p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
+                    className="w-full flex items-start gap-2.5 p-3 rounded-lg bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
                   >
                     <TrendingUp className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
                     <p className="text-xs line-clamp-2 font-medium">{a.title}</p>
@@ -894,7 +582,7 @@ export default function DashboardPage() {
           {feedItems.length > 0 && (
             <Card className="p-5 hidden md:block">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-bold">Insights</p>
+                <p className="text-sm font-semibold">Insights</p>
                 <button onClick={() => navigate("/insights")} className="text-xs text-accent hover:underline">See all →</button>
               </div>
               <div className="space-y-2">
@@ -902,7 +590,7 @@ export default function DashboardPage() {
                   <button
                     key={a.id}
                     onClick={() => a.url ? openUrl(a.url) : navigate("/insights")}
-                    className="w-full flex items-start gap-2.5 p-3 rounded-[8px] bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
+                    className="w-full flex items-start gap-2.5 p-3 rounded-lg bg-secondary/50 hover:bg-secondary border border-transparent hover:border-border transition-all text-left"
                   >
                     <BookOpen className="h-3.5 w-3.5 text-violet-500 shrink-0 mt-0.5" />
                     <p className="text-xs line-clamp-2 font-medium">{a.title}</p>

@@ -1,4 +1,5 @@
 // ── One saved deal: the document, the terms, the numbers, the clauses, the asks ──
+import { askConfirm } from "@/components/ui/confirm";
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -110,7 +111,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Delete "${deal.title}" and all its versions?`)) return;
+    if (!(await askConfirm({ title: `Delete "${deal.title}"?`, body: "All its versions go too.", action: "Delete deal" }))) return;
     try { await dealRoom.remove(deal.id); onDeleted(); } catch (e) { fail(e as DealError); }
   };
 
@@ -125,7 +126,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
       <Card className="p-4 space-y-3">
         <div className="grid sm:grid-cols-[2fr_1fr_auto] gap-3 items-end">
           <div className="space-y-1">
-            <label htmlFor="deal-title" className="text-xs font-bold text-muted-foreground">Deal name</label>
+            <label htmlFor="deal-title" className="text-xs font-semibold text-muted-foreground">Deal name</label>
             <Input id="deal-title" value={deal.title} onChange={(e) => patch({ title: e.target.value.slice(0, 160) })} />
           </div>
           <InvestorPicker name={deal.investor_name} crmId={deal.crm_entry_id} onPick={(name, id) => patch({ investor_name: name, crm_entry_id: id })} />
@@ -136,7 +137,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
         <div className="flex gap-1 rounded-lg bg-secondary/40 p-1 w-fit">
           {([["plan", "Planning my raise"], ["review", "Reviewing a term sheet"], ["compare", "Comparing offers"]] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => patch({ path: k, ...(k === "compare" && !deal.compare_terms ? { compare_terms: { ...terms, investor_name: null } } : {}) })}
-              className={cn("px-3 py-1.5 rounded-md text-xs font-bold", deal.path === k ? "bg-card shadow-sm" : "text-muted-foreground")}>{l}</button>
+              className={cn("px-3 py-1.5 rounded-md text-xs font-semibold", deal.path === k ? "bg-card shadow-sm" : "text-muted-foreground")}>{l}</button>
           ))}
         </div>
       </Card>
@@ -144,7 +145,7 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
       {/* One-line verdict */}
       {hasTerms && (
         <Card className={cn("p-4 border-l-4", v.tone === "good" ? "border-l-emerald-500" : v.tone === "mixed" ? "border-l-amber-500" : "border-l-red-500")} data-testid="deal-verdict">
-          <p className="text-sm font-black">{dealLine(terms)}</p>
+          <p className="text-sm font-semibold">{dealLine(terms)}</p>
           <p className="text-xs text-muted-foreground mt-1">{v.text}</p>
         </Card>
       )}
@@ -201,11 +202,11 @@ export function DealWorkspace({ initial, onBack, onDeleted }: Props) {
           {asks.length > 0 && (
             <div className="space-y-4 pt-2">
               <div className="space-y-2">
-                <h4 className="text-xs font-black uppercase tracking-wide text-muted-foreground">1 · Practise the conversation</h4>
+                <h4 className="text-xs font-semibold text-muted-foreground">1 · Practise the conversation</h4>
                 <PracticeCall dealId={deal.id} asks={asks} investor={deal.investor_name || ""} onError={fail} />
               </div>
               <div className="space-y-2">
-                <h4 className="text-xs font-black uppercase tracking-wide text-muted-foreground">2 · Send a counter</h4>
+                <h4 className="text-xs font-semibold text-muted-foreground">2 · Send a counter</h4>
                 <div className="flex flex-wrap items-center gap-2">
                   <select aria-label="Tone" className="h-9 rounded-md border bg-background px-2 text-xs" value={tone} onChange={(e) => setTone(e.target.value as "warm" | "firm")}>
                     <option value="warm">Warm</option><option value="firm">Friendly but firm</option>
@@ -251,7 +252,7 @@ function Section({ icon: Icon, title, sub, children }: { icon: typeof FileText; 
   return (
     <Card className="p-4 space-y-3">
       <div>
-        <h3 className="text-sm font-black flex items-center gap-2"><Icon className="h-4 w-4 text-primary" />{title}</h3>
+        <h3 className="text-sm font-semibold flex items-center gap-2"><Icon className="h-4 w-4 text-primary" />{title}</h3>
         {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
       </div>
       {children}
@@ -264,7 +265,7 @@ function Versions({ versions, currency }: { versions: DealVersion[]; currency: s
   const changes = a && b ? diffTerms(b.terms, a.terms).filter((d) => TERM_LABEL[d.key]) : [];
   return (
     <div className="space-y-2 border-t pt-3">
-      <h4 className="text-xs font-black uppercase tracking-wide text-muted-foreground">Versions</h4>
+      <h4 className="text-xs font-semibold text-muted-foreground">Versions</h4>
       <ul className="text-xs space-y-1">
         {versions.map((x) => (
           <li key={x.id} className="flex gap-2"><b>v{x.version}</b><span className="truncate">{x.source_name || "Document"}</span>
@@ -273,14 +274,14 @@ function Versions({ versions, currency }: { versions: DealVersion[]; currency: s
       </ul>
       {b && (
         <div data-testid="version-diff">
-          <p className="text-xs font-bold mb-1">What changed from v{b.version} to v{a.version}</p>
+          <p className="text-xs font-semibold mb-1">What changed from v{b.version} to v{a.version}</p>
           {changes.length === 0 ? <p className="text-xs text-muted-foreground">No change to the terms we track.</p> : (
             <table className="w-full text-xs"><tbody>
               {changes.map((d) => (
                 <tr key={d.key} className="border-t border-border/40">
-                  <td className="py-1 font-bold">{TERM_LABEL[d.key]}</td>
+                  <td className="py-1 font-semibold">{TERM_LABEL[d.key]}</td>
                   <td className="text-muted-foreground line-through">{formatTerm(d.key, d.before, currency)}</td>
-                  <td className="font-bold">{formatTerm(d.key, d.after, currency)}</td>
+                  <td className="font-semibold">{formatTerm(d.key, d.after, currency)}</td>
                 </tr>
               ))}
             </tbody></table>
@@ -301,7 +302,7 @@ function InvestorPicker({ name, crmId, onPick }: { name: string | null; crmId: s
   }, []);
   return (
     <div className="space-y-1">
-      <label htmlFor="deal-investor" className="text-xs font-bold text-muted-foreground">Investor</label>
+      <label htmlFor="deal-investor" className="text-xs font-semibold text-muted-foreground">Investor</label>
       <Input id="deal-investor" list="deal-crm-investors" value={name ?? ""} placeholder={rows?.length ? "Type or pick from your CRM" : "Who sent it?"}
         onChange={(e) => {
           const val = e.target.value;

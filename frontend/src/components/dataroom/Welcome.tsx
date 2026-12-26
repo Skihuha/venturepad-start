@@ -58,14 +58,14 @@ export function CoverHero({ cover, name, title, logoUrl, accent, investorName }:
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         {logoUrl ? (
-          <img src={logoUrl} alt="" className="h-14 w-14 rounded-2xl object-contain bg-white p-1.5 border border-border/60 shrink-0" />
+          <img src={logoUrl} alt="" className="h-14 w-14 rounded-lg object-contain bg-white p-1.5 border border-border/60 shrink-0" />
         ) : (
-          <div className="h-14 w-14 rounded-2xl flex items-center justify-center text-2xl font-black shrink-0 text-white"
+          <div className="h-14 w-14 rounded-lg flex items-center justify-center text-2xl font-semibold shrink-0 text-white"
             style={{ background: accent ?? "hsl(var(--primary))" }} aria-hidden>{initial}</div>
         )}
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Data room</p>
-          <h1 className="text-2xl sm:text-3xl font-black leading-tight break-words">{name || title}</h1>
+          <p className="text-xs font-semibold text-muted-foreground">Data room</p>
+          <h1 className="text-2xl sm:text-3xl font-semibold leading-tight break-words">{name || title}</h1>
           {name && title && title.toLowerCase() !== name.toLowerCase() && <p className="text-sm text-muted-foreground truncate">{title}</p>}
         </div>
       </div>
@@ -81,7 +81,7 @@ export function CoverHero({ cover, name, title, logoUrl, accent, investorName }:
       {bits.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {bits.map((b, i) => (
-            <span key={b} className={cn("text-sm rounded-full px-3 py-1.5 border", i === 0 ? "font-bold" : "text-muted-foreground")}
+            <span key={b} className={cn("text-sm rounded-full px-3 py-1.5 border", i === 0 ? "font-semibold" : "text-muted-foreground")}
               style={i === 0 && accent ? { borderColor: accent, background: tint(accent, "14") } : undefined}>{b}</span>
           ))}
         </div>
@@ -89,12 +89,12 @@ export function CoverHero({ cover, name, title, logoUrl, accent, investorName }:
 
       {cover.folders.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">What's inside</p>
+          <p className="text-xs font-semibold text-muted-foreground">What's inside</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {cover.folders.map((f) => {
               const Icon = folderIcon(f.name);
               return (
-                <div key={f.name} className="flex items-center gap-3 rounded-xl border border-border/60 px-3 py-2.5 min-h-[48px]">
+                <div key={f.name} className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5 min-h-[48px]">
                   <span className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", accent ? "text-foreground/80" : "bg-primary/10 text-primary")}
                     style={tileStyle(accent)}><Icon className="h-4 w-4" /></span>
                   <span className="text-sm font-medium truncate flex-1">{f.name}</span>
@@ -112,7 +112,7 @@ export function CoverHero({ cover, name, title, logoUrl, accent, investorName }:
 function WelcomeVideo({ video }: { video: NonNullable<Cover["video"]> }) {
   if (video.embed_url) {
     return (
-      <div className="aspect-video w-full overflow-hidden rounded-2xl border border-border/60 bg-black">
+      <div className="aspect-video w-full overflow-hidden rounded-lg border border-border/60 bg-black">
         <iframe src={video.embed_url} title="A word from the founder" className="h-full w-full" loading="lazy"
           allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
       </div>
@@ -120,7 +120,7 @@ function WelcomeVideo({ video }: { video: NonNullable<Cover["video"]> }) {
   }
   if (!video.url) return null;
   return (
-    <video src={video.url} controls playsInline preload="metadata" className="w-full rounded-2xl border border-border/60 bg-black aspect-video">
+    <video src={video.url} controls playsInline preload="metadata" className="w-full rounded-lg border border-border/60 bg-black aspect-video">
       {video.type && <source src={video.url} type={video.type} />}
     </video>
   );
@@ -137,11 +137,11 @@ export function FolderRow({ name, files, accent, open, onToggle, newCount, extra
   const peek = files.slice(0, 3).map((f) => f.display_name || f.filename).join(" · ");
   const id = `folder-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
   return (
-    <div className={cn("rounded-2xl border bg-card transition-colors", open ? "border-border shadow-sm" : "border-border/60")}>
+    <div className={cn("rounded-lg border bg-card transition-colors", open ? "border-border shadow-sm" : "border-border/60")}>
       <button type="button" aria-expanded={open} aria-controls={id}
         onClick={() => { setTouched(true); onToggle(); }}
-        className="w-full flex items-center gap-3 px-4 py-3 min-h-[64px] text-left rounded-2xl hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-        <span className={cn("h-10 w-10 rounded-xl flex items-center justify-center shrink-0", accent ? "text-foreground/80" : "bg-primary/10 text-primary")}
+        className="w-full flex items-center gap-3 px-4 py-3 min-h-[64px] text-left rounded-lg hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+        <span className={cn("h-10 w-10 rounded-lg flex items-center justify-center shrink-0", accent ? "text-foreground/80" : "bg-primary/10 text-primary")}
           style={tileStyle(accent)}><Icon className="h-5 w-5" /></span>
         <span className="flex-1 min-w-0">
           <span className="flex items-center gap-2">

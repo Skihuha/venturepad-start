@@ -169,7 +169,7 @@ export function LookingForYou({ ov }: { ov: Overview }) {
   );
 }
 const Num = ({ n, label }: { n: number; label: string }) => (
-  <div className="rounded-lg bg-muted/50 p-3"><p className="text-2xl font-bold">{n}</p><p className="text-xs text-muted-foreground">{label}</p></div>
+  <div className="rounded-lg bg-muted/50 p-3"><p className="text-2xl font-semibold">{n}</p><p className="text-xs text-muted-foreground">{label}</p></div>
 );
 
 // ── Deal flow ──────────────────────────────────────────────────────────────

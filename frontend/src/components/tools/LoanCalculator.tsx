@@ -63,7 +63,7 @@ export function LoanCalculator() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
-          <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Loan Terms</h3>
+          <h3 className="font-semibold text-sm text-muted-foreground">Loan Terms</h3>
           {[
             { label: "Loan Amount (Principal)", val: principal, set: setPrincipal, icon: DollarSign },
             { label: "Annual Interest Rate (%)", val: annualRate, set: setAnnualRate, icon: TrendingUp },
@@ -71,19 +71,19 @@ export function LoanCalculator() {
             { label: "Grace Period (Months)", val: gracePeriod, set: setGracePeriod, icon: Info },
           ].map(({ label, val, set, icon: Icon }) => (
             <div key={label} className="space-y-1.5">
-              <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">{label}</Label>
+              <Label className="text-xs font-semibold text-muted-foreground">{label}</Label>
               <div className="relative">
                 <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-semibold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>
           ))}
 
-          <div className="p-3 rounded-[8px] bg-primary/5 border border-primary/10 flex gap-2">
+          <div className="p-3 rounded-lg bg-primary/5 border border-primary/10 flex gap-2">
             <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground leading-relaxed">
-              No equity dilution. Monthly obligation of <span className="font-bold text-foreground">{fmt(monthlyPayment)}</span> must be covered by revenue.
+              No equity dilution. Monthly obligation of <span className="font-semibold text-foreground">{fmt(monthlyPayment)}</span> must be covered by revenue.
             </p>
           </div>
         </Card>
@@ -97,15 +97,15 @@ export function LoanCalculator() {
               { label: "Interest %", val: pct((totalInterest / principal) * 100), sub: "of principal", color: "border-b-blue-500" },
             ].map(({ label, val, sub, color }) => (
               <Card key={label} className={cn("p-5 border-b-4", color)}>
-                <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{label}</p>
-                <p className="text-2xl font-black">{val}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{label}</p>
+                <p className="text-2xl font-semibold">{val}</p>
                 <p className="text-xs text-muted-foreground mt-1 font-semibold">{sub}</p>
               </Card>
             ))}
           </div>
 
           <Card className="p-6">
-            <h3 className="font-bold text-sm mb-1">Loan Balance Over Time</h3>
+            <h3 className="font-semibold text-sm mb-1">Loan Balance Over Time</h3>
             <p className="text-xs text-muted-foreground mb-5">Remaining principal balance month by month</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -133,9 +133,9 @@ export function LoanCalculator() {
             <div className="flex gap-3">
               <AlertCircle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
               <p className="text-sm text-muted-foreground leading-relaxed">
-                <span className="font-bold text-foreground">Cash flow check: </span>
-                Your monthly obligation of <span className="font-bold text-foreground">{fmt(monthlyPayment)}</span> must be covered by revenue before paying yourself or your team.
-                Total cost of this loan is <span className="font-bold text-foreground">{fmt(totalInterest)}</span> in interest over {termMonths} months.
+                <span className="font-semibold text-foreground">Cash flow check: </span>
+                Your monthly obligation of <span className="font-semibold text-foreground">{fmt(monthlyPayment)}</span> must be covered by revenue before paying yourself or your team.
+                Total cost of this loan is <span className="font-semibold text-foreground">{fmt(totalInterest)}</span> in interest over {termMonths} months.
               </p>
             </div>
           </Card>

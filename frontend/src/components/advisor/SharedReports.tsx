@@ -43,7 +43,7 @@ function SharedCard({ s }: { s: SharedWithMe }) {
           <p className="font-semibold">{s.founder_name}{s.startup ? ` · ${s.startup}` : ""}</p>
           <p className="text-xs text-muted-foreground">{s.kind === "deck" ? "Deck Doctor" : "Pitch Simulator"}: {s.title ?? "report"} · shared {new Date(s.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</p>
         </div>
-        {s.score !== null && <span className="text-lg font-black tabular-nums shrink-0">{Math.round(Number(s.score))}<span className="text-xs font-normal text-muted-foreground">/100</span></span>}
+        {s.score !== null && <span className="text-lg font-semibold tabular-nums shrink-0">{Math.round(Number(s.score))}<span className="text-xs font-normal text-muted-foreground">/100</span></span>}
       </div>
       {s.note && <p className="text-sm rounded-md bg-muted/60 p-2"><span className="font-semibold">Their note: </span>{s.note}</p>}
       {sum.headline && <p className="text-sm">{sum.headline}</p>}

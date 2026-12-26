@@ -1,8 +1,9 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { safeUrl } from "@/lib/safe-url";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, Target, CalendarPlus, PenLine } from "@/components/icons";
+import { Award, GraduationCap, Megaphone, HeartHandshake, Users2, RefreshCw, ShieldCheck, ExternalLink, Flag, CalendarClock, MapPin, Mail, Bookmark, BookmarkCheck, CalendarPlus, PenLine } from "@/components/icons";
 import { deadlineIcs, downloadIcs } from "@/lib/ics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import { apiClient } from "@/lib/api-client";
 import { loadCountries } from "@/lib/market-intel-cloud";
 import type { Opportunity } from "@/lib/opportunities-cloud";
 import { CountdownBadge } from "@/components/market-intel/CountdownBadge";
-import { OpportunityFilters, EMPTY_FILTERS, type OpportunityFilterState } from "@/components/market-intel/OpportunityFilters";
+import { OpportunityFilters, type OpportunityFilterState } from "@/components/market-intel/OpportunityFilters";
 import { cn } from "@/lib/utils";
 import { useSavedOpportunities } from "@/lib/saved-opportunities";
 import { RaisingLikeYouPanel } from "@/components/market-intel/RaisingLikeYou";
@@ -78,14 +79,14 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
   const long = (o.description?.length ?? 0) > 220;
   const official = officialPage(o);
   return (
-    <Card className={cn("p-5 flex flex-col gap-3 h-full", o.matches_profile && "ring-1 ring-emerald-500/40")}>
+    <Card className={"p-5 flex flex-col gap-3 h-full"}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="secondary" className="text-xs">{TYPE_LABEL[o.type]}</Badge>
-          {o.is_equity_free && <Badge className="text-xs bg-teal-500/10 text-teal-700 dark:text-teal-300 border-none">Equity-free</Badge>}
+          {o.is_equity_free && <Badge variant="secondary" className="text-xs">Equity-free</Badge>}
           {o.matches_profile && (
-            <Badge className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-none gap-1">
-              <Target className="h-3 w-3" /> Fits your profile
+            <Badge className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-none">
+              Fits your profile
             </Badge>
           )}
         </div>
@@ -95,7 +96,7 @@ function OpportunityCard({ o, onReport, saved, onToggleSave }: {
       </div>
 
       <div>
-        <h3 className="font-bold leading-snug">{o.title}</h3>
+        <h3 className="font-semibold leading-snug">{o.title}</h3>
         <p className="text-xs text-muted-foreground mt-0.5">{o.organization}</p>
       </div>
 
@@ -241,8 +242,16 @@ export default function OpportunitiesPage() {
   const activeView = searchParams.get("tab") || "grants";
   const raisingView = activeView === "raising";
   const savedOnly = searchParams.get("saved") === "1";
-  const setActiveView = (view: string) => setSearchParams({ ...(view === "grants" ? {} : { tab: view }), ...(savedOnly ? { saved: "1" } : {}) });
-  const setSavedOnly = (on: boolean) => setSearchParams({ ...(activeView === "grants" ? {} : { tab: activeView }), ...(on ? { saved: "1" } : {}) });
+  const setActiveView = (view: string) => setSearchParams((now) => {
+    const p = new URLSearchParams(now);
+    if (view === "grants") p.delete("tab"); else p.set("tab", view);
+    return p;
+  });
+  const setSavedOnly = (on: boolean) => setSearchParams((now) => {
+    const p = new URLSearchParams(now);
+    if (on) p.set("saved", "1"); else p.delete("saved");
+    return p;
+  });
   const { saved, toggle } = useSavedOpportunities();
   const onToggleSave = (o: Opportunity) => toggle.mutate(o.id, {
     onSuccess: (now) => toast.success(now
@@ -250,7 +259,17 @@ export default function OpportunitiesPage() {
       : "Removed from saved"),
     onError: (e: any) => toast.error(e?.message || "Could not save"),
   });
-  const [filters, setFilters] = useState<OpportunityFilterState>(EMPTY_FILTERS);
+  // Filters live in the address, so a refresh or a shared link keeps them.
+  const rolling = searchParams.get("rolling");
+  const filters: OpportunityFilterState = {
+    country: searchParams.get("country") ?? "", sector: searchParams.get("sector") ?? "",
+    rolling: rolling === "true" || rolling === "false" ? rolling : "",
+  };
+  const setFilters = (next: OpportunityFilterState) => setSearchParams((now) => {
+    const p = new URLSearchParams(now);
+    for (const [k, v] of Object.entries(next)) { if (v) p.set(k, v); else p.delete(k); }
+    return p;
+  }, { replace: true });
   const [reporting, setReporting] = useState<Opportunity | null>(null);
 
   const { data: countries } = useQuery({ queryKey: ["ref-countries"], queryFn: loadCountries, staleTime: Infinity });
@@ -292,22 +311,14 @@ export default function OpportunitiesPage() {
   const matched = items.filter((i) => i.matches_profile).length;
 
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold">Funding</h1>
-          <p className="text-muted-foreground mt-1">Grants, accelerators, pitch competitions and open investor calls — closest deadline first</p>
-        </div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0 self-start sm:self-auto">
-          <ShieldCheck className="h-3.5 w-3.5" /> Official links · checked daily
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader tool="funding" description="Grants, accelerators, competitions and investor calls, closest deadline first. Links go to the official page and are checked daily." />
 
       <Tabs value={activeView} onValueChange={setActiveView}>
-        <TabsList className="w-full overflow-x-auto h-12 px-2 border justify-start scrollbar-none flex scroll-fade-x">
+        <TabsList>
           {[...VIEWS, RAISING].map((v) => (
-            <TabsTrigger key={v.value} value={v.value} className="px-3 sm:px-4 gap-1.5 shrink-0 text-xs sm:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-              <v.icon className="h-3.5 w-3.5" /> {v.label}
+            <TabsTrigger key={v.value} value={v.value}>
+              {v.label}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -316,7 +327,7 @@ export default function OpportunitiesPage() {
           {raisingView && <RaisingLikeYouPanel />}
         </TabsContent>
 
-        <div className={cn("mt-4 space-y-3", raisingView && "hidden")}>
+        <div className={cn("mt-4 flex flex-wrap items-center gap-2", raisingView && "hidden")}>
           <OpportunityFilters filters={filters} onChange={setFilters} countries={countryOptions} sectors={data?.facets.sectors ?? []} />
           <Button size="sm" variant={savedOnly ? "default" : "outline"} className="h-10 gap-1.5" onClick={() => setSavedOnly(!savedOnly)}
             aria-pressed={savedOnly} data-testid="opps-saved">
@@ -328,16 +339,16 @@ export default function OpportunitiesPage() {
           <TabsContent key={v.value} value={v.value} className="mt-6">
             {activeView !== v.value ? null : isLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-72 rounded-[8px] border bg-card animate-pulse" />)}
+                {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-72 rounded-lg border bg-card animate-pulse" />)}
               </div>
             ) : isError ? (
-              <div className="text-center py-20 bg-card border rounded-[8px]">
+              <div className="text-center py-20 bg-card border rounded-lg">
                 <v.icon className="h-10 w-10 text-destructive mx-auto mb-3 opacity-50" />
                 <h3 className="font-semibold">Couldn't load {v.label.toLowerCase()}</h3>
                 <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Try again</Button>
               </div>
             ) : items.length === 0 ? (
-              <div className="text-center py-20 bg-card border rounded-[8px] px-4">
+              <div className="text-center py-20 bg-card border rounded-lg px-4">
                 <v.icon className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
                 <h3 className="font-semibold">{savedOnly ? "Nothing saved here yet" : "Nothing open right now"}</h3>
                 <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
@@ -349,14 +360,14 @@ export default function OpportunitiesPage() {
             ) : (
               <div className="space-y-8">
                 {matched > 0 && (
-                  <p className="text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                    <Target className="h-4 w-4" /> {matched} of {items.length} fit your country and sector.
+                  <p className="text-sm text-muted-foreground">
+                    {matched} of {items.length} fit your country and sector.
                   </p>
                 )}
                 {groups.map((g) => (
                   <section key={g.key} aria-labelledby={`grp-${g.key}`}>
-                    <h2 id={`grp-${g.key}`} className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
-                      <g.icon className="h-3.5 w-3.5" /> {g.title} <span className="font-normal">({g.all.length})</span>
+                    <h2 id={`grp-${g.key}`} className="text-sm font-semibold mb-3">
+                      {g.title} <span className="font-normal tabular-nums text-muted-foreground">{g.all.length}</span>
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {g.items.map((o) => <OpportunityCard key={o.id} o={o} onReport={setReporting} saved={saved.has(o.id)} onToggleSave={onToggleSave} />)}

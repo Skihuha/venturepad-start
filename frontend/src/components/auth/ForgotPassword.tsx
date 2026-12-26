@@ -28,7 +28,7 @@ export function ForgotPassword({ startEmail, onBack }: { startEmail: string; onB
 
   return (
     <div className="space-y-5" data-testid="forgot-form">
-      <h1 className="text-center text-2xl font-extrabold tracking-tight">Reset your password</h1>
+      <h1 className="text-center text-2xl font-semibold tracking-tight">Reset your password</h1>
       {sentTo ? (
         <div role="status" className="space-y-2 text-sm text-center">
           <p>If <strong className="break-words">{sentTo}</strong> has a VenturePrep account, a link is on its way. It works once, for one hour.</p>

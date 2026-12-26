@@ -95,7 +95,7 @@ export default function CompleteInvestorApplicationPage() {
             result.autoVerified ? "bg-green-500/10" : "bg-brand-500/10")}>
             <CheckCircle className={cn("h-10 w-10", result.autoVerified ? "text-green-500" : "text-brand-500")} />
           </div>
-          <h1 className="font-sans text-3xl font-bold">{result.autoVerified ? "You're verified!" : "Application Submitted!"}</h1>
+          <h1 className="text-2xl font-semibold">{result.autoVerified ? "You're verified!" : "Application sent"}</h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
             {result.autoVerified
               ? "We recognised your firm's work email domain, so your account is verified — you're in."
@@ -113,34 +113,34 @@ export default function CompleteInvestorApplicationPage() {
         <div className="flex items-center justify-center mb-8">
           <VenturePrepLogo size="lg" />
         </div>
-        <Card className="p-8 shadow-none rounded-3xl bg-card border border-border">
+        <Card className="p-8 shadow-none rounded-lg bg-card border border-border">
           <div className="text-center mb-6">
-            <div className="h-12 w-12 rounded-[8px] bg-primary/10 flex items-center justify-center mx-auto mb-3">
+            <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center mx-auto mb-3">
               <Landmark className="h-6 w-6 text-primary" />
             </div>
-            <h1 className="text-2xl font-extrabold">Finish your investor application</h1>
+            <h1 className="text-2xl font-semibold">Finish your investor application</h1>
             <p className="text-sm text-muted-foreground mt-1">Firm details and thesis — verified via your work email.</p>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="complete-investor-application-full-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+              <label htmlFor="complete-investor-application-full-name" className="text-xs font-semibold text-muted-foreground">Full Name *</label>
               <Input id="complete-investor-application-full-name" placeholder="e.g. Jane Osei" value={fullName} onChange={(e) => setFullName(e.target.value)} required
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="complete-investor-application-firm-fund-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm / Fund Name *</label>
+                <label htmlFor="complete-investor-application-firm-fund-name" className="text-xs font-semibold text-muted-foreground">Firm / Fund Name *</label>
                 <Input id="complete-investor-application-firm-fund-name" placeholder="e.g. Novastar Ventures" value={firmName} onChange={(e) => setFirmName(e.target.value)} required
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="complete-investor-application-title" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Title</label>
+                <label htmlFor="complete-investor-application-title" className="text-xs font-semibold text-muted-foreground">Title</label>
                 <Input id="complete-investor-application-title" placeholder="e.g. Principal" value={title} onChange={(e) => setTitle(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="complete-investor-application-investor-type" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Investor Type *</label>
+              <label htmlFor="complete-investor-application-investor-type" className="text-xs font-semibold text-muted-foreground">Investor Type *</label>
               <select id="complete-investor-application-investor-type" value={investorType} onChange={(e) => setInvestorType(e.target.value)}
                 className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                 <option value="VC">VC</option>
@@ -153,7 +153,7 @@ export default function CompleteInvestorApplicationPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="complete-investor-application-linkedin-url" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</label>
+              <label htmlFor="complete-investor-application-linkedin-url" className="text-xs font-semibold text-muted-foreground">LinkedIn URL *</label>
               <Input id="complete-investor-application-linkedin-url" placeholder="https://linkedin.com/in/..." value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} required
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
@@ -161,7 +161,7 @@ export default function CompleteInvestorApplicationPage() {
             <TagSelect label="Target Sectors (optional)" options={SECTORS} selected={targetSectors} onChange={setTargetSectors} />
 
             <div role="group" aria-label="Target Stages" className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Stages (optional)</p>
+              <p className="text-xs font-semibold text-muted-foreground">Target Stages (optional)</p>
               <div className="flex flex-wrap gap-2">
                 {STAGES.map((s) => {
                   const selected = targetStages.includes(s.value);
@@ -181,21 +181,20 @@ export default function CompleteInvestorApplicationPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="complete-investor-application-check-size-min" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Min (USD)</label>
+                <label htmlFor="complete-investor-application-check-size-min" className="text-xs font-semibold text-muted-foreground">Check Size Min (USD)</label>
                 <Input id="complete-investor-application-check-size-min" type="number" placeholder="e.g. 25000" value={checkSizeMin} onChange={(e) => setCheckSizeMin(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="complete-investor-application-check-size-max" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Max (USD)</label>
+                <label htmlFor="complete-investor-application-check-size-max" className="text-xs font-semibold text-muted-foreground">Check Size Max (USD)</label>
                 <Input id="complete-investor-application-check-size-max" type="number" placeholder="e.g. 500000" value={checkSizeMax} onChange={(e) => setCheckSizeMax(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
             </div>
 
-            <Button type="submit" size="lg" className="w-full h-11 font-semibold border-0 mt-2" disabled={submitting}
-              style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
+            <Button type="submit" size="lg" className="w-full h-11 font-semibold border-0 mt-2" disabled={submitting}>
               {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Submit Application <ArrowRight className="h-4 w-4 ml-2" />
+              Send application <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
           </form>
         </Card>

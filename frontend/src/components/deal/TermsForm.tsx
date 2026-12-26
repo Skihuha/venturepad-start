@@ -77,7 +77,7 @@ export function TermsForm({ terms, onChange, highlight, idPrefix = "t" }: Props)
         {i === "loan" && text("security", "e.g. company assets, personal guarantee")}
       </div>
 
-      <button type="button" onClick={() => setMore((m) => !m)} className="flex items-center gap-1 text-xs font-bold text-primary">
+      <button type="button" onClick={() => setMore((m) => !m)} className="flex items-center gap-1 text-xs font-semibold text-primary">
         {more ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         {more ? "Fewer terms" : "More terms (board, vesting, vetoes, structure…)"}
       </button>
@@ -133,7 +133,7 @@ function Field({ k, hint, children, highlight, id }: { k: keyof DealTerms; hint?
   return (
     <div className={cn("space-y-1 rounded-md", hi && "ring-2 ring-amber-400/60 ring-offset-2 ring-offset-background")}>
       <div className="flex items-center gap-1">
-        <Label htmlFor={id} className="text-xs font-bold text-muted-foreground">{TERM_LABEL[k] ?? k}{hi && <span className="ml-1 text-amber-600">· read from document</span>}</Label>
+        <Label htmlFor={id} className="text-xs font-semibold text-muted-foreground">{TERM_LABEL[k] ?? k}{hi && <span className="ml-1 text-amber-600">· read from document</span>}</Label>
         {ex && (
           <button type="button" onClick={() => setOpen((o) => !o)} aria-label={`Explain ${TERM_LABEL[k] ?? k}`} aria-expanded={open}
             className="text-muted-foreground hover:text-primary" data-testid={`explain-${k}`}><HelpCircle className="h-3.5 w-3.5" /></button>

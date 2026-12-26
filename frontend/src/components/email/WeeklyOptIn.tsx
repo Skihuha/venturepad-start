@@ -36,7 +36,7 @@ export function WeeklyOptIn({ variant }: { variant: "card" | "tick" }) {
   if (variant === "tick") {
     if (on === null) return null;
     return (
-      <label className="flex items-start gap-3 rounded-[10px] border border-border p-3 min-h-[52px] cursor-pointer" data-testid="weekly-optin-tick">
+      <label className="flex items-start gap-3 rounded-lg border border-border p-3 min-h-[52px] cursor-pointer" data-testid="weekly-optin-tick">
         <Checkbox checked={on} onCheckedChange={(v) => set(v === true)} className="mt-0.5" aria-label="Weekly market email" />
         <span className="text-sm"><span className="font-semibold block">Email me the weekly market roundup</span><span className="text-xs text-muted-foreground">{BLURB} Stop any time.</span></span>
       </label>
@@ -45,7 +45,7 @@ export function WeeklyOptIn({ variant }: { variant: "card" | "tick" }) {
   if (on !== false || answered) return null;
   return (
     <Card className="p-4" data-testid="weekly-optin-card">
-      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Monday market email</p>
+      <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Monday market email</p>
       <p className="text-sm mt-1">{BLURB}</p>
       <div className="flex gap-2 mt-3">
         <Button size="sm" className="h-10 flex-1" onClick={() => set(true)}>Yes, send it</Button>

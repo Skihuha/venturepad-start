@@ -18,10 +18,10 @@ export default function InvestorsHubPage() {
         answer="Pick a country and sector to see investors who backed startups there in the last three years. Every name comes from a published funding round, with the article that reported it." />
       {countries.map((c) => (
         <section key={c} className="space-y-3">
-          <h2 className="text-xl font-bold">Investors in {c}</h2>
+          <h2 className="text-xl font-semibold">Investors in {c}</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {sectors.filter((s) => s.country === c).map((s) => (
-              <li key={s.key}><Link to={`/${s.key}`} className="block rounded-xl border border-border p-4 min-h-[64px] hover:border-accent/50">
+              <li key={s.key}><Link to={`/${s.key}`} className="block rounded-lg border border-border p-4 min-h-[64px] hover:border-accent/50">
                 <span className="block font-semibold">{s.sector} startups in {c}</span>
                 <span className="block text-sm text-muted-foreground">{s.investors} investors in {s.rounds} rounds</span>
               </Link></li>
@@ -31,7 +31,7 @@ export default function InvestorsHubPage() {
       ))}
       {funds.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-xl font-bold">Investors in the most rounds</h2>
+          <h2 className="text-xl font-semibold">Investors in the most rounds</h2>
           <ul className="grid gap-x-6 sm:grid-cols-2">
             {funds.map((f) => <li key={f.key}><Link to={`/${f.key}`} className="flex min-h-11 items-center justify-between gap-3 border-b border-border/50 text-sm hover:text-accent"><span className="font-semibold">{f.name}</span><span className="text-muted-foreground shrink-0">{f.rounds} rounds</span></Link></li>)}
           </ul>

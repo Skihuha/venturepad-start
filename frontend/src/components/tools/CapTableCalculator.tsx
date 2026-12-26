@@ -175,7 +175,7 @@ export function CapTableCalculator() {
         {/* Controls */}
         <div className="lg:col-span-4 space-y-4">
           <div className="flex flex-col gap-2 mb-2">
-            <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Historical Deal Autopsies</h3>
+            <h3 className="font-semibold text-sm text-muted-foreground">Historical Deal Autopsies</h3>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" className="text-xs" onClick={loadHealthySeriesA}>Healthy Series A</Button>
               <Button size="sm" variant="outline" className="text-xs border-blue-500/30 text-blue-600 hover:bg-blue-50" onClick={loadFacebookSeed}>Facebook's Angel Round</Button>
@@ -184,13 +184,13 @@ export function CapTableCalculator() {
           </div>
 
           <Card className="p-5 space-y-4">
-            <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Founding Shares</h3>
+            <h3 className="font-semibold text-sm text-muted-foreground">Founding Shares</h3>
             {[
               { label: "Founder Shares", val: founderShares, set: setFounderShares, tooltip: "The amount of shares issued to the founders at incorporation." },
               { label: "ESOP Pool Shares", val: esopShares, set: setEsopShares, tooltip: "Employee Stock Option Pool. Investors force you to create this out of YOUR equity, instantly diluting you by ~10-15% before they even invest." },
             ].map(({ label, val, set, tooltip }) => (
               <div key={label} className="space-y-1.5 group">
-                <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center justify-between">
+                <Label className="text-xs font-semibold text-muted-foreground flex items-center justify-between">
                   {label}
                   <div className="relative cursor-help">
                      <Info className="h-3.5 w-3.5 text-muted-foreground opacity-50 group-hover:opacity-100 transition-opacity" />
@@ -199,7 +199,7 @@ export function CapTableCalculator() {
                      </div>
                   </div>
                 </Label>
-                <Input aria-label={label} type="number" className="h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="h-11 font-semibold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             ))}
@@ -207,15 +207,15 @@ export function CapTableCalculator() {
 
           <Card className="p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Funding Rounds</h3>
+              <h3 className="font-semibold text-sm text-muted-foreground">Funding Rounds</h3>
               <Button size="sm" variant="outline" className="h-7 gap-1" onClick={addRound}>
                 <Plus className="h-3.5 w-3.5" /> Add Round
               </Button>
             </div>
             {rounds.filter(r => r.type === "investor").map(round => (
-              <div key={round.id} className="rounded-[8px] border border-border/50 p-3 space-y-2">
+              <div key={round.id} className="rounded-lg border border-border/50 p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <Input className="h-8 text-sm font-bold border-0 p-0 focus-visible:ring-0 w-40" value={round.name}
+                  <Input className="h-8 text-sm font-semibold border-0 p-0 focus-visible:ring-0 w-40" value={round.name}
                     onChange={e => updateRound(round.id, "name", e.target.value)} />
                   <Button aria-label="Remove this round" size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive"
                     onClick={() => removeRound(round.id)}>
@@ -224,13 +224,13 @@ export function CapTableCalculator() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label className="text-xs text-muted-foreground font-bold uppercase">Pre-Money ($)</Label>
-                    <Input aria-label="Pre-Money ($)" type="number" className="h-9 text-sm font-bold" value={round.preMoneyVal}
+                    <Label className="text-xs text-muted-foreground font-semibold">Pre-Money ($)</Label>
+                    <Input aria-label="Pre-Money ($)" type="number" className="h-9 text-sm font-semibold" value={round.preMoneyVal}
                       onChange={e => updateRound(round.id, "preMoneyVal", Number(e.target.value))} />
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground font-bold uppercase">Investment ($)</Label>
-                    <Input aria-label="Investment ($)" type="number" className="h-9 text-sm font-bold" value={round.investment}
+                    <Label className="text-xs text-muted-foreground font-semibold">Investment ($)</Label>
+                    <Input aria-label="Investment ($)" type="number" className="h-9 text-sm font-semibold" value={round.investment}
                       onChange={e => updateRound(round.id, "investment", Number(e.target.value))} />
                   </div>
                 </div>
@@ -243,13 +243,13 @@ export function CapTableCalculator() {
         <div className="lg:col-span-8 space-y-5">
           <div className="grid grid-cols-2 gap-4">
             <Card className="p-5 border-b-4 border-b-primary">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Founder Ownership</p>
-              <p className="text-3xl font-black">{pct(capTable.find(h => h.name === "Founders")?.ownership || 0)}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Founder Ownership</p>
+              <p className="text-3xl font-semibold">{pct(capTable.find(h => h.name === "Founders")?.ownership || 0)}</p>
               <p className="text-xs text-muted-foreground mt-1 font-semibold">Current diluted ownership</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-blue-500">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Latest Post-Money</p>
-              <p className="text-3xl font-black">{latestPostMoney > 0 ? fmt(latestPostMoney) : "—"}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Latest Post-Money</p>
+              <p className="text-3xl font-semibold">{latestPostMoney > 0 ? fmt(latestPostMoney) : "—"}</p>
               <p className="text-xs text-muted-foreground mt-1 font-semibold">Current valuation</p>
             </Card>
           </div>
@@ -258,7 +258,7 @@ export function CapTableCalculator() {
             <div className="flex gap-3">
               {verdictIcon}
               <div className="space-y-1">
-                <p className="text-sm font-black uppercase tracking-wider text-foreground">{verdictTitle}</p>
+                <p className="text-sm font-semibold text-foreground">{verdictTitle}</p>
                 <p className="text-sm text-foreground/80 leading-relaxed font-medium">
                   {verdictText}
                 </p>
@@ -268,7 +268,7 @@ export function CapTableCalculator() {
 
           {/* Ownership table */}
           <Card className="p-5">
-            <h3 className="font-bold text-sm mb-4">Ownership Breakdown</h3>
+            <h3 className="font-semibold text-sm mb-4">Ownership Breakdown</h3>
             <div className="space-y-2">
               {capTable.map(holder => (
                 <div key={holder.name} className="flex items-center gap-3">
@@ -277,7 +277,7 @@ export function CapTableCalculator() {
                   <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${holder.ownership}%`, backgroundColor: holder.color }} />
                   </div>
-                  <span className="text-sm font-black w-16 text-right">{pct(holder.ownership)}</span>
+                  <span className="text-sm font-semibold w-16 text-right">{pct(holder.ownership)}</span>
                 </div>
               ))}
             </div>
@@ -286,7 +286,7 @@ export function CapTableCalculator() {
           {/* Donut + waterfall */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="p-5">
-              <h3 className="font-bold text-sm mb-3">Current Ownership</h3>
+              <h3 className="font-semibold text-sm mb-3">Current Ownership</h3>
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -302,7 +302,7 @@ export function CapTableCalculator() {
             </Card>
 
             <Card className="p-5">
-              <h3 className="font-bold text-sm mb-3">Founder Dilution Waterfall</h3>
+              <h3 className="font-semibold text-sm mb-3">Founder Dilution Waterfall</h3>
               <div className="h-52 w-full overflow-x-auto">
                 <div className="min-w-[400px] h-full">
                   <ResponsiveContainer width="100%" height="100%">

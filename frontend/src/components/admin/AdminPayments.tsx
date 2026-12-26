@@ -74,7 +74,7 @@ export function AdminPayments() {
         ].map(([t, v, s]) => (
           <Card key={t} className="p-4">
             <p className="text-xs text-muted-foreground">{t}</p>
-            <p className="text-xl font-bold mt-1">{v}</p>
+            <p className="text-xl font-semibold mt-1">{v}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{s}</p>
           </Card>
         ))}

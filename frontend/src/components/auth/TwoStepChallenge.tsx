@@ -53,7 +53,7 @@ export function TwoStepChallenge({ reason }: { reason?: string }) {
               maxLength={6}
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              className="h-11 text-lg tracking-widest"
+              className="h-11 text-lg"
               autoFocus
             />
           </div>

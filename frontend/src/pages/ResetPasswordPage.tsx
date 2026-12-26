@@ -53,17 +53,17 @@ export default function ResetPasswordPage() {
     <main id="main" tabIndex={-1} className="outline-none min-h-screen flex items-center justify-center p-4 bg-background">
       <div className="w-full max-w-[440px]">
         <Link to="/" aria-label="VenturePrep home" className="flex items-center justify-center mb-6"><VenturePrepLogo size="lg" /></Link>
-        <Card className="p-5 sm:p-8 rounded-2xl space-y-5">
+        <Card className="p-5 sm:p-8 rounded-lg space-y-5">
           {!user ? (
             <div className="space-y-4 text-center" data-testid="reset-expired">
-              <h1 className="text-2xl font-extrabold">This link has expired</h1>
+              <h1 className="text-2xl font-semibold">This link has expired</h1>
               <p className="text-sm text-muted-foreground">Reset links work once and for one hour. Ask for a new one and open it from your email.</p>
               <Button asChild className="w-full h-11"><Link to="/login?reset=1">Send me a new link</Link></Button>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-4" data-testid="reset-form">
               <div className="text-center">
-                <h1 className="text-2xl font-extrabold">Choose a new password</h1>
+                <h1 className="text-2xl font-semibold">Choose a new password</h1>
                 <p className="mt-1 text-sm text-muted-foreground break-words">For {user.email}</p>
               </div>
               {/* Lets password managers save the new password against the right account. */}

@@ -62,7 +62,7 @@ export function VentureCalculator() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
-          <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Fund Parameters</h3>
+          <h3 className="font-semibold text-sm text-muted-foreground">Fund Parameters</h3>
           {[
             { label: "Fund Size ($)", val: fundSize, set: setFundSize, icon: DollarSign },
             { label: "Management Fee (%/yr)", val: mgmtFeePct, set: setMgmtFeePct, icon: TrendingDown },
@@ -73,10 +73,10 @@ export function VentureCalculator() {
             { label: "Portfolio Exit Multiple", val: exitMultiple, set: setExitMultiple, icon: Layers },
           ].map(({ label, val, set, icon: Icon }) => (
             <div key={label} className="space-y-1.5">
-              <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">{label}</Label>
+              <Label className="text-xs font-semibold text-muted-foreground">{label}</Label>
               <div className="relative">
                 <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-semibold" value={val}
                   onChange={e => set(Number(e.target.value))} step={label.includes("%") ? 0.5 : undefined} />
               </div>
             </div>
@@ -94,15 +94,15 @@ export function VentureCalculator() {
               { label: "LP Net IRR", val: `${lpIRR.toFixed(1)}%`, sub: `Over ${investmentPeriod} year period`, color: "border-b-cyan-500" },
             ].map(({ label, val, sub, color }) => (
               <Card key={label} className={cn("p-5 border-b-4", color)}>
-                <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{label}</p>
-                <p className="text-2xl font-black">{val}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{label}</p>
+                <p className="text-2xl font-semibold">{val}</p>
                 <p className="text-xs text-muted-foreground mt-1 font-semibold">{sub}</p>
               </Card>
             ))}
           </div>
 
           <Card className="p-6">
-            <h3 className="font-bold text-sm mb-1">LP Returns vs GP Carry at Exit</h3>
+            <h3 className="font-semibold text-sm mb-1">LP Returns vs GP Carry at Exit</h3>
             <p className="text-xs text-muted-foreground mb-5">How returns split between LPs and the GP at various portfolio exit multiples ($M)</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -125,9 +125,9 @@ export function VentureCalculator() {
             <div className="flex gap-3">
               <Info className="h-5 w-5 text-violet-500 shrink-0 mt-0.5" />
               <p className="text-sm text-muted-foreground leading-relaxed">
-                <span className="font-bold text-foreground">Founder's perspective: </span>
+                <span className="font-semibold text-foreground">Founder's perspective: </span>
                 Investors from a {fmt(fundSize)} fund need a {fmt(fundSize * 10)}-scale exit to return the fund (10x rule).
-                Your startup must have the potential to be a <span className="font-bold text-foreground">fund-returner</span> for a VC to be interested.
+                Your startup must have the potential to be a <span className="font-semibold text-foreground">fund-returner</span> for a VC to be interested.
               </p>
             </div>
           </Card>

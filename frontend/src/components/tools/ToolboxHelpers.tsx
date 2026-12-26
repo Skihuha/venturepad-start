@@ -36,20 +36,20 @@ export const CHART_COLORS = [
 export function HowToCard({ title, items }: { title: string; items: string[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-[8px] border border-primary/20 bg-primary/5 overflow-hidden">
+    <div className="rounded-lg border border-primary/20 bg-primary/5 overflow-hidden">
       <button
         onClick={() => setOpen(!open)}
         className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-primary/10 transition-colors"
       >
         <BookOpen className="h-4 w-4 text-primary shrink-0" />
-        <span className="text-sm font-bold text-primary">{title}</span>
+        <span className="text-sm font-semibold text-primary">{title}</span>
         <ChevronRight className={cn("h-4 w-4 text-primary ml-auto transition-transform", open && "rotate-90")} />
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-2">
           {items.map((item, i) => (
             <div key={i} className="flex gap-2.5 text-sm text-muted-foreground">
-              <span className="text-primary font-bold shrink-0">{i + 1}.</span>
+              <span className="text-primary font-semibold shrink-0">{i + 1}.</span>
               <span className="leading-relaxed">{item}</span>
             </div>
           ))}

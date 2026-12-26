@@ -106,7 +106,7 @@ export function WalkthroughVideo({ cursor, via, onClose, onFail }: WalkthroughVi
         {!started && (
           <button type="button" onClick={toggle} data-testid="walkthrough-start"
             className="absolute inset-0 flex items-end justify-center pb-6 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#2F661A]">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#0F1419] px-5 min-h-[48px] text-base font-bold text-white shadow-lg"><Play className="h-4 w-4" /> {G_WALK.videoStart}</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#0F1419] px-5 min-h-[48px] text-base font-semibold text-white shadow-lg"><Play className="h-4 w-4" /> {G_WALK.videoStart}</span>
           </button>
         )}
       </div>
@@ -115,7 +115,7 @@ export function WalkthroughVideo({ cursor, via, onClose, onFail }: WalkthroughVi
         {showButton ? (
           <>
             <button type="button" onClick={goNext} data-testid="walkthrough-next"
-              className="flex-1 min-w-0 min-h-[44px] rounded-full bg-[#7ED957] px-3 text-sm font-bold text-[#0F1419] inline-flex items-center justify-center gap-2 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2F661A]">
+              className="flex-1 min-w-0 min-h-[44px] rounded-full bg-[#7ED957] px-3 text-sm font-semibold text-[#0F1419] inline-flex items-center justify-center gap-2 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2F661A]">
               <span className="truncate">{next?.cta ?? G_WALK.videoDone}</span> {next && <ArrowRight className="h-4 w-4 shrink-0" />}
             </button>
             <button type="button" className={BTN} onClick={replay} aria-label={G_WALK.videoAgain}><RotateCcw className="h-[18px] w-[18px]" /></button>

@@ -72,12 +72,12 @@ export default function AdvisorCrossSell({ context }: { context: CrossSellContex
             <button
               key={a.id}
               onClick={() => navigate("/advisors")}
-              className="flex items-center gap-2.5 p-2.5 rounded-[8px] border bg-background hover:border-primary/40 transition-colors text-left"
+              className="flex items-center gap-2.5 p-2.5 rounded-lg border bg-background hover:border-primary/40 transition-colors text-left"
             >
               {a.avatar_url ? (
                 <img src={a.avatar_url} alt={a.full_name} className="h-9 w-9 rounded-full object-cover shrink-0" />
               ) : (
-                <div className="h-9 w-9 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-full bg-primary/10 text-primary font-semibold text-xs flex items-center justify-center shrink-0">
                   {a.full_name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                 </div>
               )}

@@ -1,4 +1,5 @@
 // ── The founder's documents: upload, prepare for investors, manage ───────────
+import { askConfirm } from "@/components/ui/confirm";
 import { useEffect, useRef, useState } from "react";
 import { Upload, Link2, Loader2, MoreHorizontal, Share2, Rocket, Mic, Trash2, Pencil, RefreshCw, Star, GitCompare, FolderOpen, Presentation, CheckCircle2, AlertCircle, ScanText, Fingerprint } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
   };
 
   const remove = async (d: VaultDoc) => {
-    if (!confirm(`Delete "${docTitle(d)}"? Links that show it will stop showing it.`)) return;
+    if (!(await askConfirm({ title: `Delete "${docTitle(d)}"?`, body: "Links that show it will stop showing it.", action: "Delete document" }))) return;
     try { await deleteDoc(d); setDocs((l) => l.filter((x) => x.id !== d.id)); }
     catch (e) { toast({ variant: "destructive", title: "Delete failed", description: errMsg(e) }); }
   };
@@ -180,7 +181,7 @@ export function DocumentsPanel({ docs, loading, setDocs, onShare, onOpen }: {
               || (office && server && d.render_status !== "processing" && !paged);
             const canOcr = server && paged && (d.low_text_pages ?? 0) > 0 && d.ocr_status !== "running" && d.ocr_status !== "done";
             return (
-              <div key={d.id} className={cn("flex items-center gap-3 p-3 rounded-xl border transition-colors",
+              <div key={d.id} className={cn("flex items-center gap-3 p-3 rounded-lg border transition-colors",
                 d.is_featured ? "border-yellow-500/30 bg-yellow-500/[0.03]" : "border-border/60 hover:border-primary/20")}>
                 <DocIcon doc={d} />
                 <div className="flex-1 min-w-0">

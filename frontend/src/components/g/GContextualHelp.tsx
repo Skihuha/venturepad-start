@@ -1,15 +1,14 @@
-// ── MyGee at the top of a tool: the opening line + the Ask MyGee button ──────────────
+// ── MyGee at the top of a tool: the opening line ─────────────────────────────────
 // On the founder's first visit to a tool, MyGee walks to the control that starts
 // it and says the tool's opening line there (lib/gee-walk.ts firstVisitStop,
 // shown by GeePointer). When that control isn't on screen, the line shows here
-// at the top instead, dismissed for good with the ×. Either way MyGee says it
-// once (the rule: once at the start of a task). Ask MyGee stays available.
+// under the title instead, dismissed for good with the ×. Either way MyGee says it
+// once (the rule: once at the start of a task). Ask MyGee is in the PageHeader.
 import { useEffect, useState } from "react";
 import type { ToolSlug } from "@/lib/tools";
-import { G_TOOL_INTRO, G_GUIDE } from "@/content/g-copy";
+import { G_TOOL_INTRO } from "@/content/g-copy";
 import { firstVisitStop } from "@/lib/gee-walk";
 import { GSpeechBubble } from "./GSpeechBubble";
-import { AskGButton } from "./GGuidePanel";
 import { walkWithGee } from "./GeePointer";
 
 const KEY = "vp-g-intro-done:";
@@ -20,7 +19,6 @@ export function GContextualHelp({ slug }: { slug: ToolSlug }) {
   const line = G_TOOL_INTRO[slug];
   // "walk": MyGee is trying to walk to the tool's start; "inline": show the line here; "off": said already.
   const [mode, setMode] = useState<"walk" | "inline" | "off">(() => (!line || seen(slug) ? "off" : firstVisitStop(slug) ? "walk" : "inline"));
-  const guide = G_GUIDE[slug];
 
   useEffect(() => {
     if (mode !== "walk") return;
@@ -34,12 +32,6 @@ export function GContextualHelp({ slug }: { slug: ToolSlug }) {
     return () => clearTimeout(t);
   }, [mode, slug]);
 
-  if (!line && !guide) return null;
-  const dismiss = () => { markSeen(slug); setMode("off"); };
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-start gap-2" data-testid="g-help">
-      {mode === "inline" && line && <GSpeechBubble message={line} dismissible onDismiss={dismiss} className="flex-1" testId="g-intro" />}
-      {guide && <AskGButton guide={guide} className="self-start sm:mt-1" />}
-    </div>
-  );
+  if (mode !== "inline" || !line) return null;
+  return <GSpeechBubble message={line} dismissible onDismiss={() => { markSeen(slug); setMode("off"); }} testId="g-intro" />;
 }

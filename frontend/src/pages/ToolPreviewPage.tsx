@@ -37,7 +37,7 @@ export default function ToolPreviewPage() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-border/40 max-w-4xl mx-auto">
         <Link to="/" aria-label="VenturePrep home" className="flex items-center min-h-[44px]"><VenturePrepLogo size="sm" /></Link>
-        <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
+        <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">Log in</Link>
       </header>
 
       <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-8" data-testid="tool-preview">
@@ -45,7 +45,7 @@ export default function ToolPreviewPage() {
           <ArrowLeft className="h-4 w-4" /> All tools
         </Link>
         <div className="space-y-3">
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">{tool.name}</h1>
+          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">{tool.name}</h1>
           <p className="text-lg text-muted-foreground">{tool.oneLine}</p>
           <p className="inline-flex items-center gap-2 rounded-full border border-border/60 px-3 py-1 text-sm font-semibold">
             {tool.costText === "Free" ? <span className="text-emerald-500">Free</span> : <>{tool.costText}</>}
@@ -53,7 +53,7 @@ export default function ToolPreviewPage() {
         </div>
 
         <section>
-          <h2 className="font-bold mb-3">What you get</h2>
+          <h2 className="font-semibold mb-3">What you get</h2>
           <ul className="space-y-2">
             {tool.whatYouGet.map((w) => (
               <li key={w} className="flex items-start gap-2"><Check className="h-5 w-5 text-accent shrink-0 mt-0.5" /> {w}</li>
@@ -63,23 +63,23 @@ export default function ToolPreviewPage() {
 
         {OPEN_NOW[tool.slug] && (
           <section className="space-y-2">
-            <h2 className="font-bold">Open to everyone</h2>
+            <h2 className="font-semibold">Open to everyone</h2>
             <p>{OPEN_NOW[tool.slug].line}</p>
             <Link to={OPEN_NOW[tool.slug].to} className="inline-flex min-h-[40px] items-center gap-1 font-semibold text-accent">{OPEN_NOW[tool.slug].label} <ArrowRight className="h-4 w-4" /></Link>
           </section>
         )}
 
         <section>
-          <h2 className="font-bold mb-3">Good to know</h2>
+          <h2 className="font-semibold mb-3">Good to know</h2>
           <ul className="list-disc pl-5 space-y-2">{tool.hints.map((h) => <li key={h}>{h}</li>)}</ul>
         </section>
 
         {tool.sample && (
-          <section id="sample" className="scroll-mt-20 rounded-2xl border-2 border-dashed border-accent/40 p-5 space-y-4" data-testid="tool-sample">
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-black uppercase tracking-wide text-accent">
+          <section id="sample" className="scroll-mt-20 rounded-lg border-2 border-dashed border-accent/40 p-5 space-y-4" data-testid="tool-sample">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">
               <Eye className="h-3.5 w-3.5" /> Sample
             </p>
-            <h2 className="font-bold">{tool.sample.title}</h2>
+            <h2 className="font-semibold">{tool.sample.title}</h2>
             {tool.sample.blocks.map((b) => (
               <div key={b.heading} className="space-y-1">
                 <p className="font-semibold text-sm">{b.heading}</p>
@@ -91,7 +91,7 @@ export default function ToolPreviewPage() {
         )}
 
         {tool.costText !== "Free" && (
-          <p className="flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm">
+          <p className="flex items-start gap-2 rounded-lg border border-accent/30 bg-accent/10 p-4 text-sm">
             <Gift className="h-5 w-5 text-accent shrink-0" />
             MyGee's gift to you when you join: 2 deck reviews, 2 pitch practices and 2 investor profiles, yours until you use them.
           </p>
@@ -99,10 +99,10 @@ export default function ToolPreviewPage() {
 
         {others.length > 0 && (
           <section>
-            <h2 className="font-bold mb-3">Other tools</h2>
+            <h2 className="font-semibold mb-3">Other tools</h2>
             <div className="grid gap-2 sm:grid-cols-3">
               {others.map((o) => (
-                <Link key={o.slug} to={`/tools/${o.slug}`} className="rounded-xl border border-border/60 p-3 min-h-[44px] hover:border-accent/50">
+                <Link key={o.slug} to={`/tools/${o.slug}`} className="rounded-lg border border-border/60 p-3 min-h-[44px] hover:border-accent/50">
                   <span className="font-semibold text-sm">{o.name}</span>
                 </Link>
               ))}
@@ -115,7 +115,7 @@ export default function ToolPreviewPage() {
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           <p className="hidden sm:block flex-1 text-sm text-muted-foreground">{tool.slug === "founder-dna" ? "No account needed to start." : "Free account, and my gift to start: 2 deck reviews and 2 pitch practices."}</p>
           <Link to={start} data-testid="tool-preview-start"
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl font-black text-black bg-accent hover:bg-accent/90">
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-lg font-semibold text-black bg-accent hover:bg-accent/90">
             {tool.slug === "founder-dna" ? "Start Founder DNA" : `Start ${tool.name}`} <ArrowRight className="h-5 w-5" />
           </Link>
         </div>
@@ -131,20 +131,20 @@ function ToolsIndex() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-16 px-4 md:px-6 flex items-center justify-between border-b border-border/40 max-w-4xl mx-auto">
         <Link to={user ? "/dashboard" : "/"} aria-label="VenturePrep home" className="flex items-center min-h-[44px]"><VenturePrepLogo size="sm" /></Link>
-        {!user && <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>}
+        {!user && <Link to="/login" className="min-h-[40px] inline-flex items-center px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">Log in</Link>}
       </header>
       <main id="main" tabIndex={-1} className="outline-none max-w-3xl mx-auto px-4 md:px-6 py-8 pb-32 space-y-6" data-testid="tools-index">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Every tool, in one place</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Every tool, in one place</h1>
           <p className="text-muted-foreground mt-1">What each one does, what it costs, and a sample where there is one. Not sure? Start with Founder DNA: it's free and shapes the rest.</p>
         </div>
         <ul className="space-y-3">
           {TOOLS.map((t) => (
             <li key={t.slug}>
               <Link to={user?.role === "founder" ? t.href : `/tools/${t.slug}`}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 rounded-xl border border-border p-4 hover:border-accent/50 min-h-[64px]">
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 rounded-lg border border-border p-4 hover:border-accent/50 min-h-[64px]">
                 <span className="min-w-0">
-                  <span className="block font-bold">{t.name}</span>
+                  <span className="block font-semibold">{t.name}</span>
                   <span className="block text-sm text-muted-foreground">{t.oneLine}</span>
                 </span>
                 <span className="text-xs font-semibold shrink-0 text-accent sm:text-foreground sm:text-right">{t.costText}<ArrowRight className="h-4 w-4 inline ml-1" /></span>

@@ -22,7 +22,8 @@ export function CountdownBadge({ deadline, mode = "deadline" }: { deadline: stri
     <Badge
       variant="outline"
       className={cn(
-        "border-none font-bold text-xs py-1",
+        "shrink-0 whitespace-nowrap",
+        "border-none font-semibold text-xs py-1",
         days < 0 ? "bg-secondary text-muted-foreground" : urgent ? "bg-red-500/10 text-red-600" : "bg-emerald-500/10 text-emerald-600"
       )}
     >

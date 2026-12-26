@@ -27,7 +27,7 @@ export default function WhoInvestsPage() {
           ? <>{repeat.slice(0, 3).map((x) => x.name).join(", ")} backed more than one.</>
           : <>They include {p.top.slice(0, 3).map((x) => x.name).join(", ")}.</>}</>} />
       <section className="space-y-3">
-        <h2 className="text-xl font-bold">{p.top.length} investors, and what they backed</h2>
+        <h2 className="text-xl font-semibold">{p.top.length} investors, and what they backed</h2>
         <p className="text-sm text-muted-foreground">Most startups backed here first, then the most active across Africa.</p>
         <ol className="space-y-3">
           {p.top.map((i) => (
@@ -41,7 +41,7 @@ export default function WhoInvestsPage() {
         </ol>
       </section>
       <section className="space-y-3">
-        <h2 className="text-xl font-bold">Latest {p.noun} rounds in {p.country}</h2>
+        <h2 className="text-xl font-semibold">Latest {p.noun} rounds in {p.country}</h2>
         <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Latest rounds">
           <table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2 pr-3 font-medium">Startup</th><th className="py-2 pr-3 font-medium">Stage</th><th className="py-2 pr-3 font-medium">Amount</th><th className="py-2 font-medium">Date</th></tr></thead>
             <tbody>{p.latest.map((r) => <tr key={r.company + r.date + r.url} className="border-t border-border/50"><td className="pr-3"><Article url={r.url}>{r.company}</Article></td><td className="pr-3">{r.stage ?? "Not stated"}</td><td className="pr-3 tabular-nums">{usd(r.usd)}</td><td className="whitespace-nowrap">{shownDate(r.date)}</td></tr>)}</tbody></table>
@@ -49,13 +49,13 @@ export default function WhoInvestsPage() {
         {p.median && <p className="text-sm">The median round here is {usd(p.median.usd)}, from the {p.median.n} rounds that gave an amount. <Link to="/seed-round-size" className="underline inline-flex min-h-10 items-center">Compare seed rounds across Africa</Link></p>}
       </section>
       <section className="space-y-2">
-        <h2 className="text-xl font-bold">What this list leaves out</h2>
+        <h2 className="text-xl font-semibold">What this list leaves out</h2>
         <p className="text-sm leading-relaxed">Rounds nobody announced, grants and loans, individual angels, and investors whose type we haven't confirmed. Having backed a startup here doesn't mean a fund is investing now: check its own site before you write.</p>
       </section>
       <NextStep line={`Raising for a ${p.noun} startup? See which investors fit your stage, and why.`} />
       {near.length > 0 && (
         <nav aria-label="Related pages" className="space-y-2">
-          <h2 className="text-xl font-bold">Related</h2>
+          <h2 className="text-xl font-semibold">Related</h2>
           <ul>{near.slice(0, 8).map((x) => <li key={x.key}><Link to={`/${x.key}`} className="underline inline-flex min-h-10 items-center">Who invests in {x.noun} startups in {x.country}?</Link></li>)}</ul>
         </nav>
       )}

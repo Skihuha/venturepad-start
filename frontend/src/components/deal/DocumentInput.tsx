@@ -39,14 +39,14 @@ export function DocumentInput({ busy, cost, again, onSubmit }: Props) {
     <div className="space-y-3">
       <div className="flex gap-1 rounded-lg bg-secondary/40 p-1 w-fit">
         {([["upload", "Upload"], ["paste", "Paste text"], ["vault", "From my Vault"]] as const).map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setTab(k)} className={cn("px-3 py-1.5 rounded-md text-xs font-bold", tab === k ? "bg-card shadow-sm" : "text-muted-foreground")}>{l}</button>
+          <button key={k} type="button" onClick={() => setTab(k)} className={cn("px-3 py-1.5 rounded-md text-xs font-semibold", tab === k ? "bg-card shadow-sm" : "text-muted-foreground")}>{l}</button>
         ))}
       </div>
 
       {tab === "upload" && (
-        <div className="rounded-xl border-2 border-dashed p-6 text-center space-y-2">
+        <div className="rounded-lg border-2 border-dashed p-6 text-center space-y-2">
           <FileUp className="h-6 w-6 mx-auto text-muted-foreground" />
-          <p className="text-sm font-bold">PDF, Word (.docx) or text file</p>
+          <p className="text-sm font-semibold">PDF, Word (.docx) or text file</p>
           <p className="text-xs text-muted-foreground">The file is read on your device; only its text is sent for review.</p>
           <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md,application/pdf" className="hidden" aria-label="Term sheet file"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) load(() => fileText(f), f.name); e.target.value = ""; }} />
@@ -73,7 +73,7 @@ export function DocumentInput({ busy, cost, again, onSubmit }: Props) {
               <button key={d.id} type="button" disabled={reading} onClick={() => load(() => vaultDocText(d), d.display_name || d.filename)}
                 className="w-full flex items-center gap-2 rounded-lg border p-2 text-left text-xs hover:bg-secondary/40">
                 <Vault className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="flex-1 truncate font-bold">{d.display_name || d.filename}</span>
+                <span className="flex-1 truncate font-semibold">{d.display_name || d.filename}</span>
                 <span className="text-muted-foreground uppercase text-xs">{d.kind}</span>
               </button>
             ))}

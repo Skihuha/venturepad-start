@@ -37,7 +37,7 @@ function DraftChips({ title, items, show, onRemove }: { title: string; items: st
   if (!items.length) return null;
   return (
     <div className="mt-3">
-      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{title}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{title}</p>
       <div className="mt-1.5 flex flex-wrap gap-2">
         {items.map((v) => (
           <button key={v} type="button" onClick={() => onRemove(v)} aria-label={`Remove ${show ? show(v) : v}`}
@@ -188,17 +188,17 @@ export function RoleOnboarding({ userId, firstName, startAudience, investorType,
         {step === "hello" ? (
           <div className="text-center g-rise">
             <div className="flex justify-center"><GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="MyGee, the VenturePrep giraffe, saying hello" /></div>
-            <DialogTitle className="mt-3 text-2xl font-extrabold">{C.hello(name)}</DialogTitle>
+            <DialogTitle className="mt-3 text-2xl font-semibold">{C.hello(name)}</DialogTitle>
             <DialogDescription className="mt-2 text-base text-muted-foreground">{C.roleHelloBody}</DialogDescription>
             <GeeColourPicker where="onboarding" showHelp={false} className="mt-5 [&_[role=radiogroup]]:justify-center" />
             <button ref={beginRef} type="button" onClick={() => go("heard")} data-testid="onboard-begin"
-              className="mt-6 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2">
+              className="mt-6 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2">
               {C.helloCta} <ArrowRight className="h-5 w-5" />
             </button>
           </div>
         ) : step === "plan" ? (
           <div className="g-rise" data-testid="onboard-plan">
-            <DialogTitle className="text-xl font-extrabold">{C.planTitle(name)}</DialogTitle>
+            <DialogTitle className="text-xl font-semibold">{C.planTitle(name)}</DialogTitle>
             <DialogDescription className="mt-1 text-sm text-muted-foreground">{C.planBody}</DialogDescription>
             {echo && <GSpeechBubble message={echo} className="mt-3" testId="onboard-echo" />}
             {saveFailed && (
@@ -210,10 +210,10 @@ export function RoleOnboarding({ userId, firstName, startAudience, investorType,
             <ol className="mt-4 space-y-2">
               {plan.map((k, i) => (
                 <li key={k}>
-                  <div className={cn("w-full flex items-center gap-3 rounded-[10px] border p-3 min-h-[56px]", i === 0 ? "border-2 border-primary bg-primary/5" : "border-border")}>
-                    <span className={cn("h-7 w-7 shrink-0 rounded-full inline-flex items-center justify-center text-sm font-bold", i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+                  <div className={cn("w-full flex items-center gap-3 rounded-lg border p-3 min-h-[56px]", i === 0 ? "border-2 border-primary bg-primary/5" : "border-border")}>
+                    <span className={cn("h-7 w-7 shrink-0 rounded-full inline-flex items-center justify-center text-sm font-semibold", i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{i + 1}</span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">{i === 0 ? C.planStart : C.planThen}</span>
+                      <span className="block text-xs font-semibold text-muted-foreground">{i === 0 ? C.planStart : C.planThen}</span>
                       <span className="block text-sm font-semibold">{ROLE_STEPS[k].tool}</span>
                       <span className="block text-xs text-muted-foreground">{ROLE_STEPS[k].why}</span>
                     </span>
@@ -222,7 +222,7 @@ export function RoleOnboarding({ userId, firstName, startAudience, investorType,
               ))}
             </ol>
             <button type="button" onClick={() => go("practice")} disabled={saveFailed} data-testid="onboard-plan-next"
-              className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50">
+              className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50">
               {C.helloCta} <ArrowRight className="h-5 w-5" />
             </button>
           </div>
@@ -288,7 +288,7 @@ export function RoleOnboarding({ userId, firstName, startAudience, investorType,
                 )}
                 {draftNote && <p className="mt-2 text-sm text-destructive" role="alert">{draftNote}</p>}
                 <button type="button" onClick={() => void saveThesis()} disabled={drafting} data-testid="thesis-save"
-                  className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50">
+                  className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50">
                   {drafting ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {C.thesisSave}
                 </button>
                 <div className="mt-2 flex flex-wrap gap-2 justify-center">

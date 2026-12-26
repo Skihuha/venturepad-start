@@ -64,7 +64,7 @@ export default function PublicDilutionPage() {
         </div>
       </Card>
       <section className="space-y-3">
-        <h2 className="text-xl font-bold">How the sums work</h2>
+        <h2 className="text-xl font-semibold">How the sums work</h2>
         <ul className="list-disc pl-5 space-y-2 leading-relaxed">
           <li><strong>Post-money SAFE:</strong> investor's share = amount ÷ valuation cap. It turns into shares at your next priced round, and that round dilutes you again.</li>
           <li><strong>Priced round:</strong> investor's share = amount ÷ (pre-money valuation + amount). $500,000 at $4.5M pre-money is also 10%.</li>
@@ -72,7 +72,7 @@ export default function PublicDilutionPage() {
         </ul>
       </section>
       <section className="space-y-2">
-        <h2 className="text-xl font-bold">What this leaves out</h2>
+        <h2 className="text-xl font-semibold">What this leaves out</h2>
         <p className="leading-relaxed">A discount without a cap, pre-money SAFEs, convertible notes with interest, and a pool increase agreed before the round. VenturePrep's <Link to="/tools/deal-room" className="underline">Deal Room</Link> handles those and reads your term sheet. This is a guide, not legal or financial advice.</p>
       </section>
       <p><Link to="/seed-round-size" className="underline inline-flex min-h-10 items-center">How big is a seed round in Africa?</Link></p>

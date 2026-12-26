@@ -38,8 +38,8 @@ export function RoleGoalCard({ className }: { className?: string }) {
       <div className="flex items-start gap-3">
         <Flag className="h-5 w-5 text-primary shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{C.homeTitle}</p>
-          <p className="font-bold break-words">{goal.goal_text || choice?.label}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{C.homeTitle}</p>
+          <p className="font-semibold break-words">{goal.goal_text || choice?.label}</p>
         </div>
         <button type="button" onClick={() => setChanging(true)} aria-label={`${C.homeChange} your goal`}
           className="inline-flex items-center gap-1 min-h-[40px] px-2 text-sm font-semibold text-primary hover:underline shrink-0">
@@ -50,8 +50,8 @@ export function RoleGoalCard({ className }: { className?: string }) {
         {plan.map((k, i) => (
           <li key={k}>
             <Link to={ROLE_STEPS[k].href} data-testid={`home-role-step-${k}`}
-              className={cn("block h-full rounded-[10px] border p-3 min-h-[56px] hover:border-primary/60", i === 0 ? "border-2 border-primary bg-primary/5" : "border-border")}>
-              <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">{i === 0 ? C.planStart : C.planThen}</span>
+              className={cn("block h-full rounded-lg border p-3 min-h-[56px] hover:border-primary/60", i === 0 ? "border-2 border-primary bg-primary/5" : "border-border")}>
+              <span className="block text-xs font-semibold text-muted-foreground">{i === 0 ? C.planStart : C.planThen}</span>
               <span className="block text-sm font-semibold">{ROLE_STEPS[k].tool}</span>
             </Link>
           </li>

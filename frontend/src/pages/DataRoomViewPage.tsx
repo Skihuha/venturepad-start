@@ -170,7 +170,7 @@ export default function DataRoomViewPage() {
       <Centered>
         <div className="text-center max-w-sm space-y-3">
           <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
-          <h1 className="text-xl font-bold">Data Room Unavailable</h1>
+          <h1 className="text-xl font-semibold">Data Room Unavailable</h1>
           <p className="text-sm text-muted-foreground">{error || "This link is invalid or has been deactivated."}</p>
         </div>
       </Centered>
@@ -310,10 +310,10 @@ function GateForm({ token, gates, onEnter, onFatal, previewEnter }: {
           <form onSubmit={submit} className="relative max-w-xl mx-auto px-5 pt-10 pb-12 space-y-8">
             <CoverHero cover={gates.cover} name={gates.startup_name} title={gates.title} logoUrl={gates.branding?.logo_url ?? null}
               accent={accent} investorName={gates.investor_name} />
-            <div className="space-y-4 rounded-2xl border border-border/60 bg-card p-5">
+            <div className="space-y-4 rounded-lg border border-border/60 bg-card p-5">
               {fields}
               {formError && <p className="text-sm text-destructive">{formError}</p>}
-              <Button type="submit" size="lg" className="w-full h-12 text-base font-bold" disabled={busy || (!previewEnter && !canSubmit)}
+              <Button type="submit" size="lg" className="w-full h-12 text-base font-semibold" disabled={busy || (!previewEnter && !canSubmit)}
                 style={accent ? { background: accent, color: "#fff" } : undefined}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : awaitingCode ? <Mail className="h-4 w-4 mr-2" /> : <FolderOpen className="h-4 w-4 mr-2" />}
                 {enterLabel}
@@ -339,7 +339,7 @@ function GateForm({ token, gates, onEnter, onFatal, previewEnter }: {
                 {gates.requires_nda ? <Shield className="h-7 w-7 text-primary" /> : <Lock className="h-7 w-7 text-primary" />}
               </div>
             )}
-            <h1 className="text-xl font-black">{gates.title || gates.startup_name || "Data Room"}</h1>
+            <h1 className="text-xl font-semibold">{gates.title || gates.startup_name || "Data Room"}</h1>
             {gates.startup_name && gates.title !== gates.startup_name && <p className="text-sm font-medium">{gates.startup_name}</p>}
             <p className="text-sm text-muted-foreground">
               {gates.investor_name ? `Shared with ${gates.investor_name}. ` : ""}
@@ -464,7 +464,7 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
         )}
         {room.branding?.logo_url && <img src={room.branding.logo_url} alt="" className="h-8 max-w-[120px] object-contain shrink-0" />}
         <div className="min-w-0 flex-1">
-          <h1 className="text-base font-black truncate">{openFile ? openFile.display_name || openFile.filename : room.title || room.startup_name || "Data Room"}</h1>
+          <h1 className="text-base font-semibold truncate">{openFile ? openFile.display_name || openFile.filename : room.title || room.startup_name || "Data Room"}</h1>
           <p className="text-xs text-muted-foreground truncate">
             {room.startup_name}{openFile ? ` · ${fileMeta(openFile)}` : ` · ${room.total_files} document${room.total_files !== 1 ? "s" : ""}`}
           </p>
@@ -553,20 +553,20 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
               <>
                 {(startHere.length > 0 || bits.length > 0) && (
                   <section className="space-y-2" aria-label="Start here">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
+                    <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                       <Star className="h-3.5 w-3.5 text-yellow-500" /> Start here
                     </p>
                     {startHere.map((f) => {
                       const st = fileState(f);
                       return (
                         <button key={f.id} type="button" onClick={() => open(f)}
-                          className="w-full text-left flex items-center gap-4 p-4 rounded-2xl border-2 bg-card hover:shadow-md transition-shadow min-h-[72px]"
+                          className="w-full text-left flex items-center gap-4 p-4 rounded-lg border-2 bg-card hover:shadow-md transition-shadow min-h-[72px]"
                           style={{ borderColor: accent ?? "hsl(var(--primary) / 0.4)" }}>
-                          <span className={cn("h-12 w-12 rounded-xl flex items-center justify-center shrink-0", accent ? "" : "bg-primary/10")}
+                          <span className={cn("h-12 w-12 rounded-lg flex items-center justify-center shrink-0", accent ? "" : "bg-primary/10")}
                             style={tileStyle(accent)}>{fileIcon(f)}</span>
                           <span className="flex-1 min-w-0">
                             <span className="flex items-center gap-2">
-                              <span className="font-bold truncate">{f.display_name || f.filename}</span>
+                              <span className="font-semibold truncate">{f.display_name || f.filename}</span>
                               <SeenMark status={st.status} isNew={st.isNew} />
                             </span>
                             <span className="block text-xs text-muted-foreground mt-0.5">{fileMeta(f)}{f.description ? ` · ${f.description}` : ""}</span>
@@ -578,7 +578,7 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
                       );
                     })}
                     {bits.length > 0 && (
-                      <div className="rounded-2xl border border-border/60 bg-card">
+                      <div className="rounded-lg border border-border/60 bg-card">
                         <button type="button" onClick={() => setRoundOpen((o) => !o)} aria-expanded={roundOpen}
                           className="w-full flex items-center gap-2 px-4 py-3 min-h-[48px] text-left text-sm">
                           <Banknote className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -594,7 +594,7 @@ function RoomView({ token, viewerToken, room }: { token: string; viewerToken: st
 
                 <section className="space-y-2" aria-label="Folders">
                   {folders.length > 1 && (
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Folders · tap one to open it</p>
+                    <p className="text-xs font-semibold text-muted-foreground">Folders · tap one to open it</p>
                   )}
                   {folders.map((name) => {
                     const inFolder = filesIn(name);
@@ -646,7 +646,7 @@ function FileCard({ file, onOpen, status = null, isNew = false }: {
 }) {
   return (
     <button type="button" onClick={onOpen}
-      className="w-full text-left flex items-start gap-3 p-3.5 min-h-[56px] rounded-xl border border-border/60 bg-background hover:border-primary/30 hover:bg-primary/[0.02] transition-colors group">
+      className="w-full text-left flex items-start gap-3 p-3.5 min-h-[56px] rounded-lg border border-border/60 bg-background hover:border-primary/30 hover:bg-primary/[0.02] transition-colors group">
       <div className="mt-0.5 flex-shrink-0">{fileIcon(file)}</div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -673,14 +673,14 @@ function Updates({ updates }: { updates: RoomUpdate[] }) {
         <Card key={u.id} className="p-5 space-y-3">
           <div>
             <p className="text-xs text-muted-foreground">{new Date(u.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</p>
-            <h3 className="text-lg font-bold">{u.title}</h3>
+            <h3 className="text-lg font-semibold">{u.title}</h3>
           </div>
           {u.kpis && u.kpis.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {u.kpis.map((k, i) => (
                 <div key={i} className="rounded-lg bg-muted/50 p-2.5">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground truncate">{k.label}</p>
-                  <p className="text-base font-bold tabular-nums">{k.value}</p>
+                  <p className="text-xs text-muted-foreground truncate">{k.label}</p>
+                  <p className="text-base font-semibold tabular-nums">{k.value}</p>
                   {k.change && <p className="text-xs text-emerald-500">{k.change}</p>}
                 </div>
               ))}

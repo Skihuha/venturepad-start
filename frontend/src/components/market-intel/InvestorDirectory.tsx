@@ -41,7 +41,7 @@ export interface DirectoryInvestor {
   deals_total: number; deals_12m: number; leads_12m: number; portfolio_count: number; last_deal_date: string | null;
 }
 
-const selectClass = "h-10 rounded-[6px] border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary min-w-0";
+const selectClass = "h-10 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary min-w-0";
 
 function ActivityLine({ inv }: { inv: DirectoryInvestor }) {
   if (inv.deals_total === 0 && inv.portfolio_count === 0) {
@@ -70,7 +70,7 @@ function DirectoryCard({ inv, onAdd }: { inv: DirectoryInvestor; onAdd: (i: Dire
         {inv.tags?.includes("green-finance") && <Badge variant="outline" className="text-xs">Green finance</Badge>}
       </div>
       <div>
-        <Link to={investorHref(inv.slug)} className="font-bold leading-snug hover:underline">{inv.name}</Link>
+        <Link to={investorHref(inv.slug)} className="font-semibold leading-snug hover:underline">{inv.name}</Link>
         {where && <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1"><MapPin className="h-3 w-3" />{where}</p>}
       </div>
       {inv.description && <p className="text-sm text-muted-foreground line-clamp-3">{inv.description}</p>}
@@ -142,7 +142,7 @@ export function InvestorDirectory({ defaultCountry, defaultSector }: { defaultCo
   return (
     <div className="space-y-4">
       {/* Filters: one row on desktop, wraps on phones */}
-      <div className="flex flex-col gap-2 p-3 bg-card border rounded-[8px]">
+      <div className="flex flex-col gap-2 p-3 bg-card border rounded-lg">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search funds, angels, DFIs, cities…" className="pl-9 h-10 text-base sm:text-sm" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search investors" />
@@ -184,17 +184,17 @@ export function InvestorDirectory({ defaultCountry, defaultSector }: { defaultCo
       </div>
 
       {isError ? (
-        <div className="text-center py-16 bg-card border rounded-[8px]">
+        <div className="text-center py-16 bg-card border rounded-lg">
           <Building2 className="h-10 w-10 text-destructive mx-auto mb-3 opacity-50" />
           <p className="font-semibold">Couldn't load investors</p>
           <Button size="sm" variant="outline" className="mt-3" onClick={() => refetch()}>Try again</Button>
         </div>
       ) : isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-64 rounded-[8px] border bg-card animate-pulse" />)}
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-64 rounded-lg border bg-card animate-pulse" />)}
         </div>
       ) : (data?.items.length ?? 0) === 0 ? (
-        <div className="text-center py-16 bg-card border rounded-[8px] px-4">
+        <div className="text-center py-16 bg-card border rounded-lg px-4">
           <Building2 className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
           <p className="font-semibold">No investors match these filters</p>
           <p className="text-sm text-muted-foreground mt-1">Try another sector, untick "active in 12 months", or clear the search.</p>

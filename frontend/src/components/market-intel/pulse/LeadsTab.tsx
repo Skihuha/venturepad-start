@@ -194,7 +194,7 @@ function Tile({ label, value, note, change }: { label: string; value: string; no
   return (
     <Card className="p-3 sm:p-4 min-w-0">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-bold tabular-nums mt-1">{value}</p>
+      <p className="text-2xl font-semibold tabular-nums mt-1">{value}</p>
       {change && <p className="text-xs font-medium mt-1">{change}</p>}
       {note && <p className="text-xs text-muted-foreground mt-1">{note}</p>}
     </Card>

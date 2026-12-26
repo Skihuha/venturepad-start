@@ -26,7 +26,7 @@ function Card({ title, children, foot, testid }: { title: string; children: Reac
   return (
     <figure className="w-full max-w-[88%] rounded-[10px] border border-border overflow-hidden bg-card shadow-sm" data-testid={testid}>
       <div className="g-sketch-paper px-3 pt-2.5 pb-2">
-        <figcaption className="text-sm font-extrabold leading-tight">{title}</figcaption>
+        <figcaption className="text-sm font-semibold leading-tight">{title}</figcaption>
         {children}
       </div>
       {foot && <div className="border-t border-border px-3 py-1.5 text-xs">{foot}</div>}
@@ -55,7 +55,7 @@ function FunnelDrawing() {
           return (
             <g key={i}>
               <Rough d={roughRect((full - w) / 2 + 4, y, w, 26, 11 + i * 7)} hot={i === 3 && n > 0} late={i > 0} />
-              <text x={full + 16} y={y + 17} {...T} className={i === 3 ? "font-bold" : ""}>{C.funnelBands[i]}: {n}</text>
+              <text x={full + 16} y={y + 17} {...T} className={i === 3 ? "font-semibold" : ""}>{C.funnelBands[i]}: {n}</text>
             </g>
           );
         })}
@@ -76,14 +76,14 @@ function TimelineDrawing() {
       <svg viewBox="0 0 300 62" className="w-full h-auto mt-1" role="img" aria-label={pts.map((p) => `${p.title} ${C.days(p.days)}`).join(", ")}>
         <Rough d={roughLine(x0, y, x1, y, 5)} />
         <Rough d={roughCircle(x0, y, 5, 6)} hot />
-        <text x={x0 - 6} y={y + 22} {...T} className="font-bold">{C.today}</text>
+        <text x={x0 - 6} y={y + 22} {...T} className="font-semibold">{C.today}</text>
         {pts.map((p, i) => {
           const x = x0 + 18 + p.at * (x1 - x0 - 18);
           return (
             <g key={p.href + i}>
               <Rough d={roughLine(x, y - 8, x, y + 8, 20 + i)} hot={i === 0} late />
               {/* close ticks: numbers alternate above and below so they don't touch */}
-              <text x={x} y={i % 2 ? y + 22 : y - 14} {...T} textAnchor="middle" className="font-bold">{i + 1}</text>
+              <text x={x} y={i % 2 ? y + 22 : y - 14} {...T} textAnchor="middle" className="font-semibold">{i + 1}</text>
             </g>
           );
         })}
@@ -92,7 +92,7 @@ function TimelineDrawing() {
         {pts.map((p, i) => (
           <li key={p.href + i}>
             <Link to={p.href} className="min-h-[40px] flex items-center gap-2 hover:underline">
-              <span className="w-5 shrink-0 font-bold text-accent">{i + 1}</span>
+              <span className="w-5 shrink-0 font-semibold text-accent">{i + 1}</span>
               <span className="min-w-0 flex-1 truncate font-semibold">{p.title}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{C.days(p.days)}</span>
             </Link>
@@ -120,7 +120,7 @@ function DilutionDrawing({ raise, pre }: { raise: number | null; pre: number | n
         <Rough d={roughRect(x, 64, split, 26, 8)} late />
         <Rough d={roughRect(x + split, 64, W - split, 26, 9)} hot late />
         <text x={x + split / 2} y={81} {...T} textAnchor="middle">{pct(d.existing)}</text>
-        {W - split > 30 && <text x={x + split + (W - split) / 2} y={81} {...T} textAnchor="middle" className="font-bold">{pct(d.investors)}</text>}
+        {W - split > 30 && <text x={x + split + (W - split) / 2} y={81} {...T} textAnchor="middle" className="font-semibold">{pct(d.investors)}</text>}
       </svg>
       <ul className="text-xs space-y-0.5 mb-1">
         <li className="flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-sm border-2 border-muted-foreground" />{C.existing}: {pct(d.existing)}</li>
@@ -175,7 +175,7 @@ function InvestorDrawing({ name }: { name: string }) {
             {rs.p25 != null && rs.p75 != null && <Rough d={roughRect(80, 12, 140, 16, 42)} hot late />}
             <Rough d={roughLine(150, 6, 150, 34, 43)} hot late />
             {rs.p25 != null && <text x={80} y={44} {...T} textAnchor="middle">{usd(rs.p25)}</text>}
-            <text x={150} y={44} {...T} textAnchor="middle" className="font-bold">{usd(rs.median)}</text>
+            <text x={150} y={44} {...T} textAnchor="middle" className="font-semibold">{usd(rs.median)}</text>
             {rs.p75 != null && <text x={220} y={44} {...T} textAnchor="middle">{usd(rs.p75)}</text>}
           </svg>
         </div>

@@ -1,6 +1,7 @@
 // ── Admin: funnel, tool feedback, excluded accounts ──────────────────────────
 // Reads admin_funnel() (team and excluded accounts left out), tool_feedback and
 // analytics_excluded. Admins only (RLS + the RPC check the role too).
+import { PageHeader } from "@/components/layout/PageHeader";
 import { sourceLabel } from "@/lib/traffic-source";
 import { ROLE_GOALS, type Audience } from "@/lib/role-goals";
 import { useState } from "react";
@@ -141,15 +142,12 @@ export default function AdminFunnelPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-6 pb-24 space-y-6">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight">Funnel</h1>
-        <p className="text-sm text-muted-foreground">People (signed-in users, or browser sessions before sign-in) who reached each step. Admins and excluded accounts are left out.</p>
-      </div>
+    <div className="max-w-4xl space-y-6">
+      <PageHeader title="Funnel" description="People (signed-in users, or browser sessions before sign-in) who reached each step. Admins and excluded accounts are left out." />
 
       <div className="flex gap-2" role="group" aria-label="Period">
         {PERIODS.map((d) => (
-          <Button key={d} size="sm" variant={d === days ? "default" : "outline"} className="h-10" onClick={() => setDays(d)}>Last {d} days</Button>
+          <Button key={d} aria-pressed={d === days} variant={d === days ? "secondary" : "ghost"} onClick={() => setDays(d)}>Last {d} days</Button>
         ))}
       </div>
 
@@ -162,7 +160,7 @@ export default function AdminFunnelPage() {
       </Card>
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-traffic-sources">
-        <h2 className="font-bold">Where people come from</h2>
+        <h2 className="font-semibold">Where people come from</h2>
         <p className="text-sm text-muted-foreground">Visits by the site that sent them, and sign-ups by the first site we saw on that device. Counted from the day this card shipped; apps that hide the sender show as "direct".</p>
         {sources.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : sources.error ? (
           <p className="text-sm text-destructive">Couldn't load sources: {(sources.error as Error).message}</p>
@@ -175,12 +173,12 @@ export default function AdminFunnelPage() {
       </Card>
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee">
-        <h2 className="font-bold">MyGee</h2>
+        <h2 className="font-semibold">MyGee</h2>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_STEPS} byEvent={byEvent} />}
       </Card>
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-funnel-gee-first">
-        <h2 className="font-bold">MyGee extension: first steps after install</h2>
+        <h2 className="font-semibold">MyGee extension: first steps after install</h2>
         <p className="text-sm text-muted-foreground">People who reached each step once, and the median time from install.</p>
         {funnel.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : funnel.error ? null : <Steps steps={GEE_FIRST_STEPS} byEvent={byEvent} minutes={minutes} />}
       </Card>
@@ -190,14 +188,14 @@ export default function AdminFunnelPage() {
       <AdminDnaQuality days={days} />
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-goal-mix">
-        <h2 className="font-bold">What founders came for, and how they found us</h2>
+        <h2 className="font-semibold">What founders came for, and how they found us</h2>
         {goals.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : goals.error ? (
           <p className="text-sm text-destructive">Couldn't load goals: {(goals.error as Error).message}</p>
         ) : !goals.data?.length ? <p className="text-sm text-muted-foreground">No goals set in this period yet.</p> : (
           <div className="grid sm:grid-cols-2 gap-4">
             {(["goal", "heard_from"] as const).map((kind) => (
               <ul key={kind} className="space-y-1 text-sm">
-                <li className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{kind === "goal" ? "Goal" : "Found us through"}</li>
+                <li className="text-xs font-semibold text-muted-foreground">{kind === "goal" ? "Goal" : "Found us through"}</li>
                 {goals.data.filter((r) => r.kind === kind).map((r) => (
                   <li key={r.key} className="flex justify-between gap-3">
                     <span>{(kind === "goal" ? GOALS : HEARD_FROM).find((x) => x.key === r.key)?.label ?? roleGoalLabel(r.key) ?? (r.key === "not_said" ? "Didn't say" : r.key)}</span>
@@ -213,7 +211,7 @@ export default function AdminFunnelPage() {
       <AgentUsageCard days={days} />
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-feedback">
-        <h2 className="font-bold">Was this useful? (last 200 answers)</h2>
+        <h2 className="font-semibold">Was this useful? (last 200 answers)</h2>
         {feedback.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : !feedback.data?.length ? (
           <p className="text-sm text-muted-foreground">No answers yet.</p>
         ) : (
@@ -228,7 +226,7 @@ export default function AdminFunnelPage() {
             <ul className="divide-y divide-border">
               {feedback.data.filter((f) => f.comment).slice(0, 30).map((f, i) => (
                 <li key={i} className="py-2 text-sm">
-                  <span className={cn("font-bold", f.useful ? "text-green-600" : "text-destructive")}>{f.useful ? "Useful" : "Not useful"}</span>
+                  <span className={cn("font-semibold", f.useful ? "text-green-600" : "text-destructive")}>{f.useful ? "Useful" : "Not useful"}</span>
                   <span className="text-muted-foreground"> · {f.tool} · {new Date(f.created_at).toLocaleDateString()}</span>
                   <p>{f.comment}</p>
                 </li>
@@ -239,7 +237,7 @@ export default function AdminFunnelPage() {
       </Card>
 
       <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-excluded">
-        <h2 className="font-bold">Accounts left out of the numbers</h2>
+        <h2 className="font-semibold">Accounts left out of the numbers</h2>
         <p className="text-sm text-muted-foreground">Admins are always left out. Add test or team accounts by user ID.</p>
         <div className="flex flex-col sm:flex-row gap-2">
           <Input value={newId} onChange={(e) => setNewId(e.target.value)} placeholder="User ID" className="h-11" />
@@ -272,7 +270,7 @@ function Steps({ steps, byEvent, minutes }: { steps: { event: string; label: str
           <li key={s.event}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span>{s.label}{minutes?.get(s.event) != null ? <span className="text-muted-foreground text-xs"> · median {fmtMin(Number(minutes.get(s.event)))} after install</span> : null}</span>
-              <span className="tabular-nums font-bold">{n}{i > 0 && prev > 0 ? <span className="font-normal text-muted-foreground text-xs"> · {Math.round((n / prev) * 100)}% of previous</span> : null}</span>
+              <span className="tabular-nums font-semibold">{n}{i > 0 && prev > 0 ? <span className="font-normal text-muted-foreground text-xs"> · {Math.round((n / prev) * 100)}% of previous</span> : null}</span>
             </div>
             <div className="h-2 rounded-full bg-border mt-1"><div className="h-full rounded-full bg-accent" style={{ width: `${(n / top) * 100}%` }} /></div>
           </li>

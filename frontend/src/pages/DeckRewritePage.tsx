@@ -4,6 +4,7 @@
 // then the founder accepts, edits or rejects each line and downloads their own file.
 // PowerPoint → the same .pptx back. PDF → a rewrite sheet measured to fit each box.
 // Google Slides (when switched on) → written straight into the presentation.
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Download, Eye, FileText, Info, Loader2, PenLine, RotateCcw, Save, Stethoscope, X } from "@/components/icons";
@@ -86,16 +87,10 @@ export default function DeckRewritePage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-5" data-testid="deck-rewrite">
+    <div className="space-y-5" data-testid="deck-rewrite">
       <BuySheet open={buyOpen} need="deck" onClose={() => setBuyOpen(false)} onPaid={() => setBuyOpen(false)} />
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center"><PenLine className="h-5 w-5 text-blue-500" /></div>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-black tracking-tight">Deck Rewrite</h1>
-          <p className="text-sm text-muted-foreground">New words inside your own text boxes. Your template, layout, pictures and charts stay as they are.</p>
-        </div>
-        {review && <Button asChild variant="outline" size="sm" className="h-10"><Link to={`/deck/review?id=${review.id}`}><ArrowLeft className="h-4 w-4 mr-1" />Back to the review</Link></Button>}
-      </div>
+      <PageHeader title="Deck Rewrite" description="New words in your own text boxes. Your template, layout, pictures and charts stay as they are."
+        actions={review && <Button asChild variant="outline" className="h-10"><Link to={`/deck/review?id=${review.id}`}><ArrowLeft className="h-4 w-4 mr-1" />Back to the review</Link></Button>} />
 
       {phase === "loading" && <Card className="p-8 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></Card>}
 
@@ -106,7 +101,7 @@ export default function DeckRewritePage() {
       {phase === "setup" && !review && (
         <Card className="p-6 text-center space-y-3">
           <Stethoscope className="h-6 w-6 mx-auto text-blue-500" />
-          <p className="font-bold">Start with a Deck Doctor review</p>
+          <p className="font-semibold">Start with a Deck Doctor review</p>
           <p className="text-sm text-muted-foreground">The rewrite answers what the review found, so review your deck first. Upload the PowerPoint (.pptx) to get your own file back rewritten.</p>
           <Button asChild><Link to="/deck/review">Review my deck</Link></Button>
         </Card>
@@ -153,14 +148,14 @@ function Setup({ review, onStart }: { review: DeckReviewRow; onStart: (o: { slid
       </div>
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <p className="text-sm font-bold flex-1">Slides to rewrite</p>
+          <p className="text-sm font-semibold flex-1">Slides to rewrite</p>
           <Button size="sm" variant="ghost" onClick={() => setPicked(cards.map((c) => c.n))}>All</Button>
           <Button size="sm" variant="ghost" onClick={() => setPicked(weak)}>Only the ones to fix</Button>
         </div>
         <div className="flex flex-wrap gap-2">
           {cards.map((c) => (
             <button key={c.n} type="button" onClick={() => toggle(c.n)} data-testid={`rewrite-slide-${c.n}`}
-              className={cn("min-h-[40px] min-w-[40px] rounded-lg border px-3 text-sm font-bold", picked.includes(c.n) ? "border-primary bg-primary/10" : "text-muted-foreground")}
+              className={cn("min-h-[40px] min-w-[40px] rounded-lg border px-3 text-sm font-semibold", picked.includes(c.n) ? "border-primary bg-primary/10" : "text-muted-foreground")}
               aria-pressed={picked.includes(c.n)} title={c.doing}>
               {c.n}{c.verdict === "rewrite" ? " !" : ""}
             </button>
@@ -364,8 +359,8 @@ function Result({ row, review, gmodel, onRow, onAgain, onReviewed }: {
       {bySlide.slice(0, shown).map(([n, cs]) => (
         <Card key={n} className="p-4 space-y-3" data-testid={`rewrite-slide-card-${n}`}>
           <div className="flex items-center gap-2">
-            <span className="h-8 w-8 rounded-lg bg-secondary flex items-center justify-center text-sm font-black">{n}</span>
-            <p className="font-black text-sm flex-1">{jobOf(n) || `Slide ${n}`}</p>
+            <span className="h-8 w-8 rounded-lg bg-secondary flex items-center justify-center text-sm font-semibold">{n}</span>
+            <p className="font-semibold text-sm flex-1">{jobOf(n) || `Slide ${n}`}</p>
           </div>
           {previews[n] && <Preview pair={previews[n]} n={n} />}
           {cs.map((c) => <ChangeCard key={c.id} change={c} geometry={row.extras?.geometry?.[c.id]} state={status(c)} decision={decisions[c.id]} onDecide={decide} />)}
@@ -375,21 +370,21 @@ function Result({ row, review, gmodel, onRow, onAgain, onReviewed }: {
 
       {ex.order && (
         <Card className="p-4 space-y-2">
-          <p className="font-black text-sm">The order investors expect</p>
+          <p className="font-semibold text-sm">The order investors expect</p>
           <p className="text-sm">Slides in this order: <b>{ex.order.join(" → ")}</b></p>
           <label className="flex items-center gap-3 text-sm min-h-[40px]"><Checkbox checked={useOrder} onCheckedChange={(v) => setUseOrder(!!v)} />Use this order in my file</label>
         </Card>
       )}
       {(ex.new_slides?.length ?? 0) > 0 && (
         <Card className="p-4 space-y-3">
-          <p className="font-black text-sm">Missing slides, drafted in your own layout</p>
+          <p className="font-semibold text-sm">Missing slides, drafted in your own layout</p>
           <p className="text-xs text-muted-foreground">Each is a copy of slide {ex.new_slides[0].from}'s layout with new words, placed where investors expect it. Drafts with [your number] can't be added until you have the number: edit it in after downloading.</p>
           {ex.new_slides.map((s) => {
             const blocked = s.preview.some((t) => t.includes("[your number]"));
             return (
               <label key={s.job} className={cn("flex items-start gap-3 text-sm rounded-lg border p-3 min-h-[40px]", blocked && "opacity-70")}>
                 <Checkbox disabled={blocked} checked={addJobs.includes(s.job)} onCheckedChange={(v) => setAddJobs((j) => (v ? [...j, s.job] : j.filter((x) => x !== s.job)))} className="mt-0.5" />
-                <span className="flex-1"><b>{s.label}</b> (after slide {s.after}){s.preview.map((t, i) => <span key={i} className={cn("block", i === 0 ? "font-bold mt-1" : "text-muted-foreground")}>{t}</span>)}</span>
+                <span className="flex-1"><b>{s.label}</b> (after slide {s.after}){s.preview.map((t, i) => <span key={i} className={cn("block", i === 0 ? "font-semibold mt-1" : "text-muted-foreground")}>{t}</span>)}</span>
               </label>
             );
           })}
@@ -442,7 +437,7 @@ function ChangeCard({ change: c, geometry, state, decision, onDecide }: {
   return (
     <div className={cn("rounded-lg border p-3 space-y-2", state === "rejected" && "opacity-60", needs && "border-amber-500/50")} data-gee={needs ? "rewrite-numbers" : "rewrite-change"} data-testid="rewrite-change">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span className="font-bold uppercase tracking-wide">{KIND_LABEL[c.kind]}</span>
+        <span className="font-semibold">{KIND_LABEL[c.kind]}</span>
         {c.kind !== "notes" && <span>{c.lines} of {c.max_lines} line{c.max_lines === 1 ? "" : "s"}</span>}
         {c.flags.includes("vault_number") && <span className="rounded bg-blue-500/10 px-1.5 py-0.5 text-blue-700 dark:text-blue-300">number from your Vault</span>}
         {needs && <span data-gee="rewrite-numbers" className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-800 dark:text-amber-300"><AlertTriangle className="inline h-3 w-3 -mt-0.5 mr-0.5" />needs your number</span>}
@@ -478,7 +473,7 @@ function DesignNotes({ row }: { row: RewriteRow }) {
   if (!notes.length) return null;
   return (
     <Card className="p-4 space-y-2" data-testid="rewrite-design-notes">
-      <p className="font-black text-sm">Design notes (nothing was changed)</p>
+      <p className="font-semibold text-sm">Design notes (nothing was changed)</p>
       <p className="text-xs text-muted-foreground">Your design is yours. These are things investors notice, if you want to look at them.</p>
       <ul className="text-sm space-y-1">{notes.map((n, i) => <li key={i}>{n.slide ? <b>Slide {n.slide}: </b> : null}{n.note}</li>)}</ul>
     </Card>
@@ -491,7 +486,7 @@ function SkippedNote({ skipped }: { skipped: RewriteRow["extras"]["skipped"] }) 
   for (const s of skipped) why.set(s.reason, (why.get(s.reason) ?? 0) + 1);
   return (
     <Card className="p-4 text-sm space-y-2">
-      <button type="button" className="font-bold text-left min-h-[40px]" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="font-semibold text-left min-h-[40px]" onClick={() => setOpen((o) => !o)}>
         {skipped.length} line{skipped.length === 1 ? " was" : "s were"} kept as you wrote {skipped.length === 1 ? "it" : "them"} {open ? "▴" : "▾"}
       </button>
       {open && <ul className="text-xs text-muted-foreground space-y-1">{[...why.entries()].map(([r, n]) => <li key={r}>{n} × the new words {REASON_LABEL[r] ?? r}</li>)}</ul>}
@@ -508,7 +503,7 @@ function GoogleSlidesStart({ onReady, reopen }: { onReady: (review: DeckReviewRo
   if (!GSLIDES_ON) {
     return (
       <Card className="p-6 text-center space-y-3">
-        <p className="font-bold">Using Google Slides?</p>
+        <p className="font-semibold">Using Google Slides?</p>
         <p className="text-sm text-muted-foreground">In Google Slides choose File → Download → Microsoft PowerPoint (.pptx), then upload it to Deck Doctor. You'll get the same deck back, rewritten, to open in Google Slides again.</p>
         <Button asChild><Link to="/deck/review">Upload my deck</Link></Button>
       </Card>
@@ -535,13 +530,13 @@ function GoogleSlidesStart({ onReady, reopen }: { onReady: (review: DeckReviewRo
   };
   return (
     <Card className="p-5 space-y-3">
-      <p className="font-black">{reopen ? "Open your Google Slides deck again" : "Rewrite a Google Slides deck"}</p>
+      <p className="font-semibold">{reopen ? "Open your Google Slides deck again" : "Rewrite a Google Slides deck"}</p>
       <p className="text-sm text-muted-foreground">Sign in with the Google account that can edit the deck. Deck Doctor reviews it, rewrites the words in place, and Google keeps the old version under File → Version history.</p>
       {!reopen && <Input placeholder="https://docs.google.com/presentation/d/…" value={link} onChange={(e) => setLink(e.target.value)} />}
       {!reopen && (
         <div className="grid grid-cols-3 gap-2">
           {(["pre_seed", "seed", "series_a"] as const).map((s) => (
-            <button aria-pressed={stage === s} key={s} type="button" onClick={() => setStage(s)} className={cn("rounded-lg border p-2 text-sm font-bold min-h-[40px]", stage === s ? "border-primary bg-primary/5" : "")}>{s === "pre_seed" ? "Pre-seed" : s === "seed" ? "Seed" : "Series A"}</button>
+            <button aria-pressed={stage === s} key={s} type="button" onClick={() => setStage(s)} className={cn("rounded-lg border p-2 text-sm font-semibold min-h-[40px]", stage === s ? "border-primary bg-primary/5" : "")}>{s === "pre_seed" ? "Pre-seed" : s === "seed" ? "Seed" : "Series A"}</button>
           ))}
         </div>
       )}

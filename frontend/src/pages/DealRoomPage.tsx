@@ -3,10 +3,11 @@
 // Each path saves a deal file (deal_files) that every screen reads and writes.
 // Query params: ?deal=<id> opens a deal; ?new=plan|review|compare&investor=<name>
 // starts one (the simulation debrief links here); ?mode=tools opens the calculators.
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Calculator, FileSearch, GitCompare, Loader2, Plus, ShieldAlert, Target } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import { FileSearch, GitCompare, Loader2, Plus, ShieldAlert, Target } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -65,22 +66,18 @@ export default function DealRoomPage() {
   const startScreen = showStart || !!newPath || (deals !== null && deals.length === 0);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <Badge variant="outline" className="text-rose-500 border-rose-500/30 bg-rose-500/5 px-3 py-1 text-xs font-bold tracking-widest uppercase mb-1">Before you sign</Badge>
-          <h1 className="font-sans text-2xl md:text-3xl font-black tracking-tight">Deal Room</h1>
-          <p className="text-sm text-muted-foreground">Know what you're signing — and what you'd take home — before you sign it.</p>
-        </div>
-        <div className="flex gap-1 rounded-lg bg-secondary/40 p-1 w-fit">
-          <button type="button" onClick={() => go({})} className={cn("px-3 py-1.5 rounded-md text-xs font-bold", tab === "deals" ? "bg-card shadow-sm" : "text-muted-foreground")}>My deals</button>
-          <button type="button" onClick={() => go({ mode: "tools" })} className={cn("px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1", tab === "tools" ? "bg-card shadow-sm" : "text-muted-foreground")}><Calculator className="h-3.5 w-3.5" />Calculators</button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader tool="deal-room" description="Know what you're signing, and what you'd take home, before you sign it." />
 
+      <Tabs value={tab} onValueChange={(v) => go(v === "tools" ? { mode: "tools" } : {})}>
+        <TabsList>
+          <TabsTrigger value="deals">Your deals</TabsTrigger>
+          <TabsTrigger value="tools">Calculators</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab} className="mt-6 space-y-6">
       <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground" role="note">
         <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-px" />
-        <span>Not legal or financial advice. The clause guide hasn't yet been reviewed by a lawyer — use it to prepare, then have a lawyer check the documents before you sign.</span>
+        <span>Not legal or financial advice. A lawyer hasn't reviewed the clause guide yet. Use it to prepare, then have a lawyer check the documents before you sign.</span>
       </div>
 
       {tab === "tools" && <ToolboxPage embedded />}
@@ -93,7 +90,7 @@ export default function DealRoomPage() {
         <p className="text-sm text-muted-foreground"><Loader2 className="h-4 w-4 inline animate-spin mr-1" />Loading your deals…</p>
       ) : startScreen ? (
         <div className="space-y-4" data-testid="deal-start">
-          <h2 className="text-xl font-black">Where are you in your raise?</h2>
+          <h2 className="text-xl font-semibold">Where are you in your raise?</h2>
           <SampleTermSheet />
           <div className="grid sm:grid-cols-2 gap-3 max-w-xl">
             <Input aria-label="Deal name (optional)" placeholder="Deal name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -102,28 +99,27 @@ export default function DealRoomPage() {
           <div className="grid md:grid-cols-3 gap-4">
             {PATHS.map((p) => (
               <button key={p.key} type="button" disabled={!!starting} onClick={() => start(p.key)}
-                className={cn("text-left rounded-2xl border-2 p-5 space-y-2 transition-all hover:border-primary/50 hover:bg-primary/[0.03]", newPath === p.key && "border-primary/60 bg-primary/[0.04]")}>
-                <p.icon className="h-6 w-6 text-primary" />
-                <h3 className="font-black">{p.title}</h3>
-                <p className="text-xs text-muted-foreground">{p.sub}</p>
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{starting === p.key ? "Opening…" : p.note}</p>
+                className={cn("flex flex-col items-start justify-start text-left rounded-lg border bg-card p-5 gap-2 transition-colors hover:border-foreground/30", newPath === p.key && "border-primary/60 bg-primary/[0.04]")}>
+                <h3 className="font-semibold">{p.title}</h3>
+                <p className="text-sm text-muted-foreground">{p.sub}</p>
+                <p className="text-xs font-semibold text-muted-foreground">{starting === p.key ? "Opening…" : p.note}</p>
               </button>
             ))}
           </div>
-          {deals.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setShowStart(false); if (newPath) go({}); }}>Back to my deals</Button>}
+          {deals.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setShowStart(false); if (newPath) go({}); }}>Back to your deals</Button>}
         </div>
       ) : (
         <div className="space-y-3" data-testid="deal-list">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-black">My deals</h2>
+            <h2 className="text-lg font-semibold">Your deals</h2>
             <Button size="sm" onClick={() => setShowStart(true)}><Plus className="h-4 w-4 mr-1" />New deal</Button>
           </div>
           {deals.map((d) => (
             <Card key={d.id} className="relative p-4 hover:border-primary/40 focus-within:ring-2 focus-within:ring-ring">
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className="font-black text-left outline-none after:absolute after:inset-0" onClick={() => { setOpen(d); go({ deal: d.id }); }}>{d.title}</button>
+                <button type="button" className="font-semibold text-left outline-none after:absolute after:inset-0" onClick={() => { setOpen(d); go({ deal: d.id }); }}>{d.title}</button>
                 {d.investor_name && <span className="text-xs text-muted-foreground">· {d.investor_name}</span>}
-                <span className="ml-auto text-xs font-bold uppercase text-muted-foreground">
+                <span className="ml-auto text-xs font-semibold text-muted-foreground">
                   {d.status === "signed" ? "Signed" : d.status === "declined" ? "Declined" : d.path === "plan" ? "Planning" : d.path === "compare" ? "Comparing" : "Negotiating"}
                   {d.latest_version > 0 && ` · v${d.latest_version}`}
                 </span>
@@ -133,6 +129,8 @@ export default function DealRoomPage() {
           ))}
         </div>
       ))}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

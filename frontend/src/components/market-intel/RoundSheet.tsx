@@ -33,7 +33,7 @@ export function RoundSheet({ id, onClose }: { id: string | null; onClose: () => 
         {error && <p className="text-sm text-destructive">We couldn't open this round. It may have been removed.</p>}
         {r && <>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-2xl font-bold">{usd(r.amount_usd)}</span>
+            <span className="text-2xl font-semibold">{usd(r.amount_usd)}</span>
             {written && <span className="text-sm text-muted-foreground">as written: {written}{r.amount_usd != null ? " (converted at that day's rate)" : ""}</span>}
             {r.instrument && <Badge variant="outline">{r.instrument}</Badge>}
             {r.scope === "exit" && <Badge variant="secondary">Exit</Badge>}

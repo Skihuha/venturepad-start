@@ -34,7 +34,7 @@ export default function GeePage() {
     <div className="max-w-4xl mx-auto w-full px-4 py-8 space-y-10" data-testid="gee-page">
       <header className="space-y-3">
         <Badge variant="outline">MyGee by VenturePrep</Badge>
-        <h1 className="text-3xl md:text-4xl font-bold">Fill funding applications from your own files</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold">Fill funding applications from your own files</h1>
         <p className="text-muted-foreground max-w-2xl">MyGee drafts answers to grant, accelerator and investor forms from the documents in your Founder Vault, within each question's word limit. You stay in charge of every word.</p>
         <p className="text-sm">Every signed-in founder gets free uses to try it; one application counts as one use. Saved answers you reuse never count. After that, every package includes applications: 3 in Day Access (KES 100), 10 in the Pitch Pack (KES 300).</p>
         <div className="flex flex-wrap gap-2 pt-1">
@@ -60,8 +60,8 @@ export default function GeePage() {
         ))}
       </section>
 
-      <section className="rounded-2xl border-2 border-dashed border-accent/40 p-5 space-y-3" data-testid="gee-sample">
-        <p className="inline-flex rounded-full bg-accent/15 px-2.5 py-1 text-xs font-black uppercase tracking-wide text-accent">Made-up example</p>
+      <section className="rounded-lg border-2 border-dashed border-accent/40 p-5 space-y-3" data-testid="gee-sample">
+        <p className="inline-flex rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">Made-up example</p>
         <h2 className="font-semibold">The form asks: "What traction do you have? (50 words)"</h2>
         <p className="text-sm">"140 pharmacies in Nairobi and Kisumu order through us, up from 30 five months ago. Each one orders [how often] and pays when stock arrives. Three owners sent us their neighbours, which is how we now find most new shops."</p>
         <p className="text-sm text-muted-foreground">The figures come from the founder's own deck. The deck doesn't say how often shops order, so MyGee leaves [how often] for the founder to fill in.</p>

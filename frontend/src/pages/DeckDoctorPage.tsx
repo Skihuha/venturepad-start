@@ -1,13 +1,15 @@
 // ── Deck Doctor: slide-by-slide investor review ─────────────────────────────
 // Upload a PDF or PowerPoint → format check → per slide: what an investor will push back on, and
-// "replace this → with this" → the structure map → the 5 changes that matter most.
+// "replace this → with this". The result opens on the changes that matter most; sharing is last.
+import { askConfirm } from "@/components/ui/confirm";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { EmailReportButton } from "@/components/email/EmailReportButton";
 import { ShareWithAdvisor } from "@/components/advisor/ShareWithAdvisor";
 import { ShareReviewLink } from "@/components/deck/ShareReviewLink";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, MessageSquareWarning, PenLine, RefreshCw, Stethoscope, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
+import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, PenLine, RefreshCw, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,7 +36,7 @@ const STAGES: Array<{ id: Stage; label: string; hint: string }> = [
 ];
 const VERDICT: Record<SlideCard["verdict"], { label: string; cls: string }> = {
   works: { label: "Works", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  fix: { label: "Needs fixes", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
+  fix: { label: "Needs fixes", cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
   rewrite: { label: "Rewrite", cls: "bg-red-500/15 text-red-700 dark:text-red-400" },
 };
 const ISSUE: Record<string, string> = { unclear: "Unclear", unsupported: "No proof", jargon: "Jargon", risky: "Risky claim", wordy: "Too wordy", weak: "Weak" };
@@ -118,7 +120,7 @@ export default function DeckDoctorPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-5" data-testid="deck-doctor">
+    <div className="space-y-5" data-testid="deck-doctor">
       <BuySheet open={buyOpen} need="deck"
         onClose={() => setBuyOpen(false)}
         onPaid={() => { const f = pendingFile; setPendingFile(null); if (f) void run(f); }} />
@@ -129,12 +131,7 @@ export default function DeckDoctorPage() {
           <Button size="sm" variant="ghost" onClick={() => setPendingFile(null)}>Clear</Button>
         </Card>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center"><Stethoscope className="h-5 w-5 text-blue-500" /></div>
-        <div className="flex-1">
-          <h1 className="text-2xl font-black tracking-tight">Deck Doctor</h1>
-          <p className="text-sm text-muted-foreground">Every slide read the way an investor reads it — what they'll push back on, and exactly what to write instead.</p>
-        </div>
+      <PageHeader tool="deck-doctor" description="Every slide read the way an investor reads it: what they'll push back on, and what to write instead." actions={view.kind === "result" && <>
         {view.kind === "result" && lastFile && (
           <Button variant="outline" size="sm" className="h-10" onClick={saveToVault} disabled={vaultState !== "idle"} data-testid="deck-save-vault">
             {vaultState === "saving" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : vaultState === "saved" ? <CheckCircle2 className="h-4 w-4 mr-1" /> : null}
@@ -142,7 +139,7 @@ export default function DeckDoctorPage() {
           </Button>
         )}
         {view.kind === "result" && <Button variant="outline" size="sm" onClick={() => { setParams({}, { replace: true }); setParent(null); setView({ kind: "start" }); }}>New deck</Button>}
-      </div>
+      </>} />
 
       {view.kind === "start" && (
         <>
@@ -155,35 +152,35 @@ export default function DeckDoctorPage() {
               </div>
             )}
             <div className="space-y-1">
-              <p className="text-sm font-bold">What stage are you raising at?</p>
+              <p className="text-sm font-semibold">What stage are you raising at?</p>
               <div className="grid grid-cols-3 gap-2">
                 {STAGES.map((s) => (
                   <button aria-pressed={stage === s.id} key={s.id} type="button" onClick={() => setStage(s.id)} data-testid={`deck-stage-${s.id}`}
                     className={cn("rounded-lg border p-3 text-left transition", stage === s.id ? "border-primary bg-primary/5" : "hover:bg-secondary/50")}>
-                    <div className="font-bold text-sm">{s.label}</div><div className="text-xs text-muted-foreground">{s.hint}</div>
+                    <div className="font-semibold text-sm">{s.label}</div><div className="text-xs text-muted-foreground">{s.hint}</div>
                   </button>
                 ))}
               </div>
             </div>
-            <Input placeholder="Deck name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} />
+            <Input aria-label="Deck name (optional)" placeholder="Deck name (optional)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} />
             <input ref={fileRef} type="file" accept="application/pdf,.pdf,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" className="hidden" data-testid="deck-file"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
             <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()} data-testid="deck-upload"><FileUp className="h-4 w-4 mr-2" />Upload your deck (PowerPoint or PDF)</Button>
             <p className="text-xs text-muted-foreground text-center">
-              Checking the format is free. A full review uses 1 deck review from your package or MyGee's gift — given back if the review fails. Upload the PowerPoint (.pptx) and Deck Doctor can also rewrite it for you in your own design. Keynote, Canva and Google Slides can all download a .pptx.
+              With a PowerPoint (.pptx), Deck Doctor can also rewrite the deck in your own design. Keynote, Canva and Google Slides can all download one. If a review fails, you get it back.
             </p>
           </Card>
 
           {history.length > 0 && (
             <Card className="p-5 space-y-2">
-              <h2 className="font-black text-sm">Your reviews</h2>
+              <h2 className="font-semibold text-sm">Your reviews</h2>
               {history.map((h) => (
                 <div key={h.id} className="flex items-center gap-3 text-sm border-b last:border-0 py-2">
                   <button type="button" className="flex-1 text-left hover:underline" onClick={() => setParams({ id: h.id })} disabled={h.status !== "done"}>
                     <b>{h.title}</b> <span className="text-muted-foreground">v{h.version} · {new Date(h.created_at).toLocaleDateString()} · {h.status === "done" ? `${h.health ?? "—"}/100` : "not a pitch deck"}</span>
                   </button>
                   {h.status === "done" && <Button size="sm" variant="outline" onClick={() => newVersion(h)}>New version</Button>}
-                  <Button size="icon" variant="ghost" aria-label="Delete review" onClick={async () => { const row = await deckDoctor.get(h.id); if (row) await deckDoctor.remove(row); refresh(); }}><Trash2 className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" aria-label="Delete review" onClick={async () => { if (!(await askConfirm({ title: `Delete the review of "${h.title}"?`, body: "Its notes and any link you shared go too.", action: "Delete review" }))) return; const row = await deckDoctor.get(h.id); if (row) await deckDoctor.remove(row); refresh(); }}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
             </Card>
@@ -215,7 +212,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
   if (r.status === "not_a_deck") {
     return (
       <Card className="p-6 space-y-3 border-amber-500/40" data-testid="deck-not-a-deck">
-        <h2 className="text-xl font-black flex items-center gap-2"><XCircle className="h-5 w-5 text-amber-600" />This doesn't look like a pitch deck yet</h2>
+        <h2 className="text-xl font-semibold flex items-center gap-2"><XCircle className="h-5 w-5 text-amber-600" />This doesn't look like a pitch deck yet</h2>
         <ul className="list-disc pl-5 text-sm space-y-1">{r.format.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
         <p className="text-sm text-muted-foreground">Nothing was charged. A pitch deck is 10–15 landscape slides, one message each: problem, solution, market, traction, business model, team, the ask.</p>
       </Card>
@@ -229,61 +226,26 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
     <div className="space-y-5" data-testid="deck-result">
       <Card className="p-5 flex flex-wrap items-center gap-5">
         <div className="text-center">
-          <div className="text-4xl font-black" data-testid="deck-health">{r.health ?? "—"}</div>
-          <div className="text-xs font-bold uppercase text-muted-foreground">Deck health</div>
-          {delta !== null && <div className={cn("text-xs font-bold", delta >= 0 ? "text-emerald-600" : "text-red-600")}>{delta >= 0 ? "+" : ""}{delta} since last version</div>}
+          <div className="text-4xl font-semibold" data-testid="deck-health">{r.health ?? "—"}</div>
+          <div className="text-xs font-semibold text-muted-foreground">Deck health</div>
+          {delta !== null && <div className={cn("text-xs font-semibold", delta >= 0 ? "text-emerald-600" : "text-red-600")}>{delta >= 0 ? "+" : ""}{delta} since last version</div>}
         </div>
         <div className="flex-1 min-w-[220px] space-y-1">
-          <p className="font-black">{title}{r.version ? ` · v${r.version}` : ""}</p>
+          <p className="font-semibold">{title}{r.version ? ` · v${r.version}` : ""}</p>
           {r.deck?.verdict && <p className="text-sm">{r.deck.verdict}</p>}
           <p className="text-xs text-muted-foreground">{cards.filter((c) => c.verdict === "works").length} of {cards.length} slides work · {missing.length} standard slide{missing.length === 1 ? "" : "s"} missing</p>
         </div>
-        <Button size="sm" variant="outline" onClick={onNewVersion}><RefreshCw className="h-4 w-4 mr-1" />Upload new version</Button>
+        <Button asChild size="sm" variant="ghost" className="h-10"><a href="#deck-share">Share or download</a></Button>
+        <Button size="sm" variant="outline" className="h-10" onClick={onNewVersion}><RefreshCw className="h-4 w-4 mr-1" />Upload new version</Button>
       </Card>
-
-      <DeckFindingsByPriority cards={cards} rows={r.map?.rows ?? []} />
-
-      {r.id && <RewriteOffer reviewId={r.id} source={source} hasBlocks={slides.some((s) => (s.blocks?.length ?? 0) > 0)} />}
-
-      {r.id && <ShareReviewLink reviewId={r.id} title={title} />}
-      {r.id && <EmailReportButton kind="deck" id={r.id} shareLabel="Email it to someone" shareNote="They get a short summary with your name on it, and a link to download the full review as a PDF after signing up to VenturePrep (free)." />}
-      {r.id && <ShareWithAdvisor kind="deck" reportId={r.id} />}
-      <InvestorOptIn context="deck" />
-      <Card className="p-4 flex flex-wrap items-center gap-2" data-testid="deck-export">
-        <div className="flex-1 min-w-[200px]">
-          <p className="font-black text-sm">Take this to your design</p>
-          <p className="text-xs text-muted-foreground">Saved under “Your reviews”. Paste the brief into Claude with your deck, or hand it to a designer — it lists every change, slide by slide.</p>
-        </div>
-        <Button size="sm" onClick={async () => {
-          try { await navigator.clipboard.writeText(deckBrief(r, slides, title)); toast({ title: "Brief copied", description: "Paste it into Claude together with your deck." }); }
-          catch { toast({ title: "Couldn't copy — use Download instead", variant: "destructive" }); }
-        }} data-testid="deck-copy-brief"><ClipboardCopy className="h-4 w-4 mr-1" />Copy brief for Claude</Button>
-        <Button size="sm" variant="outline" onClick={() => downloadText(briefFileName(title, r.version), deckBrief(r, slides, title))} data-testid="deck-download-brief"><Download className="h-4 w-4 mr-1" />Download brief</Button>
-        <Button size="sm" variant="outline" onClick={() => downloadText(outlineFileName(title, r.version), deckOutlineDoc(r, slides, title), "application/msword")} data-testid="deck-download-outline"><FileText className="h-4 w-4 mr-1" />Slide outline (Word)</Button>
-        <Button size="sm" variant="outline" onClick={() => { if (!printReport(r, slides, title, thumbs)) toast({ title: "Allow pop-ups to print the report", variant: "destructive" }); }} data-testid="deck-print"><Printer className="h-4 w-4 mr-1" />Print with slide pictures</Button>
-      </Card>
-
-      {r.format.warnings.length > 0 && (
-        <Card className="p-4 text-sm border-amber-500/40 bg-amber-500/5 space-y-1">{r.format.warnings.map((w) => <p key={w}><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />{w}</p>)}</Card>
-      )}
-
-      {r.compare && r.compare.length > 0 && (
-        <Card className="p-5 space-y-2">
-          <h2 className="font-black">What changed since last version</h2>
-          {r.matched_previous && <p className="text-xs text-muted-foreground">Compared with your earlier review of this deck (same name).</p>}
-          {r.compare.map((c) => (
-            <p key={c.job} className="text-sm">{c.better ? <CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" /> : c.better === false ? <TrendingDown className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-rose-500" /> : <ArrowRightLeft className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-muted-foreground" />}<b>{c.label}</b>: {c.before} → {c.after}</p>
-          ))}
-        </Card>
-      )}
 
       {(r.deck?.top_changes.length ?? 0) > 0 && (
-        <Card className="p-5 space-y-3 border-primary/40" data-testid="deck-top">
-          <h2 className="font-black">The 5 changes that matter most</h2>
+        <Card className="p-5 space-y-3" data-testid="deck-top">
+          <h2 className="font-semibold">The changes that matter most</h2>
           <ol className="space-y-2">
             {r.deck!.top_changes.map((t, i) => (
               <li key={i} className="flex gap-3 text-sm">
-                <span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">{i + 1}</span>
+                <span aria-hidden className="w-4 shrink-0 font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
                 <div><p className="font-semibold">{t.slide ? <a className="underline" href={`#slide-${t.slide}`}>Slide {t.slide}:</a> : null} {t.change}</p>{t.why && <p className="text-muted-foreground text-xs">{t.why}</p>}</div>
               </li>
             ))}
@@ -291,9 +253,27 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
         </Card>
       )}
 
+      <DeckFindingsByPriority cards={cards} rows={r.map?.rows ?? []} />
+
+      {r.id && <RewriteOffer reviewId={r.id} source={source} hasBlocks={slides.some((s) => (s.blocks?.length ?? 0) > 0)} />}
+
+      {r.format.warnings.length > 0 && (
+        <Card className="p-4 text-sm border-amber-500/40 bg-amber-500/5 space-y-1">{r.format.warnings.map((w) => <p key={w}><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />{w}</p>)}</Card>
+      )}
+
+      {r.compare && r.compare.length > 0 && (
+        <Card className="p-5 space-y-2">
+          <h2 className="font-semibold">What changed since last version</h2>
+          {r.matched_previous && <p className="text-xs text-muted-foreground">Compared with your earlier review of this deck (same name).</p>}
+          {r.compare.map((c) => (
+            <p key={c.job} className="text-sm">{c.better ? <CheckCircle2 className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-emerald-600" /> : c.better === false ? <TrendingDown className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-rose-500" /> : <ArrowRightLeft className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-muted-foreground" />}<b>{c.label}</b>: {c.before} → {c.after}</p>
+          ))}
+        </Card>
+      )}
+
       {r.map && (
         <Card className="p-5 space-y-3" data-testid="deck-map">
-          <h2 className="font-black">Your deck vs. the standard order</h2>
+          <h2 className="font-semibold">Your deck vs. the standard order</h2>
           <p className="text-xs text-muted-foreground">Investors expect a story in roughly this order. Required at your stage are marked ●.</p>
           <div className="grid sm:grid-cols-2 gap-1.5">
             {r.map.rows.filter((x) => x.status !== "optional_missing" || x.slides.length).map((x) => (
@@ -311,7 +291,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
 
       {r.ask && (r.ask.vault_usd || r.ask.deal) && (
         <Card className="p-5 space-y-1 text-sm" data-testid="deck-ask">
-          <h2 className="font-black">Does your ask match?</h2>
+          <h2 className="font-semibold">Does your ask match?</h2>
           <p><b>Deck says:</b> {r.ask.deck_text ? `“${r.ask.deck_text.slice(0, 200)}”` : "no clear ask slide"}</p>
           {r.ask.vault_usd ? <p><b>Your Vault says:</b> raising USD {r.ask.vault_usd.toLocaleString()}</p> : null}
           {r.ask.deal ? <p><b>Your Deal Room says:</b> {r.ask.deal.currency} {r.ask.deal.amount.toLocaleString()} ({r.ask.deal.instrument})</p> : null}
@@ -321,7 +301,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
 
       {(r.deck?.consistency.length ?? 0) > 0 && (
         <Card className="p-5 space-y-2">
-          <h2 className="font-black">Numbers that don't match</h2>
+          <h2 className="font-semibold">Numbers that don't match</h2>
           {r.deck!.consistency.map((c, i) => <p key={i} className="text-sm"><AlertTriangle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-amber-600" />{c.what} {c.slides.length ? <span className="text-muted-foreground">(slides {c.slides.join(", ")})</span> : null} → <b>{c.fix}</b></p>)}
         </Card>
       )}
@@ -332,11 +312,11 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
 
       {(r.deck?.drafts.length ?? 0) > 0 && (
         <Card className="p-5 space-y-3" data-testid="deck-drafts">
-          <h2 className="font-black">Drafts for your missing slides</h2>
+          <h2 className="font-semibold">Drafts for your missing slides</h2>
           {r.deck!.drafts.map((d) => (
             <div key={d.job} className="rounded-lg border p-3 text-sm space-y-1">
-              <p className="text-xs font-black uppercase text-muted-foreground">{d.label}</p>
-              <p className="font-bold">{d.headline}</p>
+              <p className="text-xs font-semibold text-muted-foreground">{d.label}</p>
+              <p className="font-semibold">{d.headline}</p>
               <ul className="list-disc pl-5">{d.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
               <CopyButton text={[d.headline, ...d.bullets.map((b) => `• ${b}`)].join("\n")} />
             </div>
@@ -345,10 +325,30 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
         </Card>
       )}
 
-      <Card className="p-5 flex flex-wrap items-center gap-3 bg-primary/5 border-primary/30">
-        <MessageSquareWarning className="h-5 w-5 text-primary" />
+      <section id="deck-share" className="space-y-3 scroll-mt-20" aria-labelledby="deck-share-h">
+        <h2 id="deck-share-h" className="text-lg font-semibold">Share this review</h2>
+      {r.id && <ShareReviewLink reviewId={r.id} title={title} />}
+      {r.id && <EmailReportButton kind="deck" id={r.id} shareLabel="Email it to someone" shareNote="They get a short summary with your name on it, and a link to download the full review as a PDF after signing up to VenturePrep (free)." />}
+      {r.id && <ShareWithAdvisor kind="deck" reportId={r.id} />}
+      <InvestorOptIn context="deck" />
+      <Card className="p-4 flex flex-wrap items-center gap-2" data-testid="deck-export">
+        <div className="flex-1 min-w-[200px]">
+          <p className="font-semibold text-sm">Take this to your design</p>
+          <p className="text-xs text-muted-foreground">Saved under “Your reviews”. Paste the brief into Claude with your deck, or hand it to a designer. It lists every change, slide by slide.</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={async () => {
+          try { await navigator.clipboard.writeText(deckBrief(r, slides, title)); toast({ title: "Brief copied", description: "Paste it into Claude together with your deck." }); }
+          catch { toast({ title: "Couldn't copy — use Download instead", variant: "destructive" }); }
+        }} data-testid="deck-copy-brief"><ClipboardCopy className="h-4 w-4 mr-1" />Copy brief for Claude</Button>
+        <Button size="sm" variant="outline" onClick={() => downloadText(briefFileName(title, r.version), deckBrief(r, slides, title))} data-testid="deck-download-brief"><Download className="h-4 w-4 mr-1" />Download brief</Button>
+        <Button size="sm" variant="outline" onClick={() => downloadText(outlineFileName(title, r.version), deckOutlineDoc(r, slides, title), "application/msword")} data-testid="deck-download-outline"><FileText className="h-4 w-4 mr-1" />Slide outline (Word)</Button>
+        <Button size="sm" variant="outline" onClick={() => { if (!printReport(r, slides, title, thumbs)) toast({ title: "Allow pop-ups to print the report", variant: "destructive" }); }} data-testid="deck-print"><Printer className="h-4 w-4 mr-1" />Print with slide pictures</Button>
+      </Card>
+      </section>
+
+      <Card className="p-5 flex flex-wrap items-center gap-3">
         <p className="flex-1 text-sm font-semibold">Ready for the pushback? Practise answering these questions live with an investor.</p>
-        <Button asChild><Link to="/simulation">Practise in Pitch Simulator <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
+        <Button asChild variant="outline"><Link to="/simulation">Practise in Pitch Simulator <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
       </Card>
     </div>
   );
@@ -357,7 +357,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
 // MyGee walks through the review by priority; each item links to its slide card below.
 const Item = ({ f }: { f: DeckFinding }) => (
   <li className="text-sm">
-    {f.slide ? <a href={`#slide-${f.slide}`} className="font-bold underline-offset-2 hover:underline">{f.title}</a> : <span className="font-bold">{f.title}</span>}
+    {f.slide ? <a href={`#slide-${f.slide}`} className="font-semibold underline-offset-2 hover:underline">{f.title}</a> : <span className="font-semibold">{f.title}</span>}
     <span className="text-muted-foreground"> · {f.detail}</span>
   </li>
 );
@@ -366,7 +366,7 @@ function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: Non
   const groups = groupDeckFindings(cards, rows);
   const first = firstFinding(groups);
   const order = ["critical", "important", "minor", "strengths"] as const;
-  const tone = { critical: "border-red-500/40", important: "border-amber-500/40", minor: "border-border", strengths: "border-emerald-500/40" };
+  const dot = { critical: "bg-red-500", important: "bg-amber-500", minor: "bg-muted-foreground", strengths: "bg-emerald-500" };
   return (
     <section className="space-y-3" aria-label="Findings by priority" data-testid="deck-findings">
       <div className="relative">
@@ -377,9 +377,9 @@ function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: Non
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {order.map((k) => groups[k].length > 0 && (
-          <Card key={k} className={cn("p-4 space-y-2 border-l-4", tone[k])} data-testid={`deck-group-${k}`}>
+          <Card key={k} className="p-4 space-y-2" data-testid={`deck-group-${k}`}>
             <div>
-              <h2 className="font-black text-sm">{G_DECK_GROUPS[k].title} <span className="text-muted-foreground font-semibold">({groups[k].length})</span></h2>
+              <h2 className="flex items-center gap-2 font-semibold text-sm"><span aria-hidden className={cn("h-2 w-2 rounded-full", dot[k])} />{G_DECK_GROUPS[k].title} <span className="text-muted-foreground font-semibold">({groups[k].length})</span></h2>
               <p className="text-xs text-muted-foreground">{G_DECK_GROUPS[k].hint}</p>
             </div>
             <ul className="space-y-1.5">{groups[k].slice(0, 6).map((f, i) => <Item key={`${f.title}-${i}`} f={f} />)}</ul>
@@ -402,8 +402,8 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
         </div>
         <div className="flex-1 space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-black">Slide {c.n}</span>
-            <span className={cn("text-xs font-bold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span>
+            <span className="font-semibold">Slide {c.n}</span>
+            <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span>
             {c.jobs.map((j) => <span key={j} className="text-xs rounded-full bg-secondary px-2 py-0.5">{jobLabel(j)}</span>)}
           </div>
           {c.doing && <p className="text-xs text-muted-foreground">Trying to: {c.doing}</p>}
@@ -413,16 +413,16 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
       </div>
 
       {c.pushbacks.map((p, i) => (
-        <div key={i} className="rounded-lg border-l-4 border-l-amber-500 bg-secondary/30 p-3 text-sm space-y-1.5" data-testid="deck-pushback">
-          <p><span className="text-xs font-black uppercase text-muted-foreground">Investor asks </span><b>“{p.question}”</b></p>
+        <div key={i} className="rounded-md bg-secondary/40 p-3 text-sm space-y-1.5" data-testid="deck-pushback">
+          <p><span className="text-xs font-semibold text-muted-foreground">Investor asks </span><b>“{p.question}”</b></p>
           {p.why && <p className="text-xs text-muted-foreground">{p.why}</p>}
           {p.from && p.to && <ReplaceWith from={p.from} to={p.to} />}
-          {p.prepare && <p><span className="text-xs font-black uppercase text-muted-foreground">Prepare to say </span>{p.prepare}</p>}
+          {p.prepare && <p><span className="text-xs font-semibold text-muted-foreground">Prepare to say </span>{p.prepare}</p>}
         </div>
       ))}
       {c.edits.map((e, i) => (
         <div key={i} className="text-sm space-y-1">
-          <span className="text-xs font-black uppercase rounded bg-secondary px-1.5 py-0.5">{ISSUE[e.issue] ?? e.issue}</span>
+          <span className="text-xs font-semibold rounded bg-secondary px-1.5 py-0.5">{ISSUE[e.issue] ?? e.issue}</span>
           <ReplaceWith from={e.from} to={e.to} />
         </div>
       ))}
@@ -434,8 +434,8 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
 function ReplaceWith({ from, to }: { from: string; to: string }) {
   return (
     <div className="grid sm:grid-cols-2 gap-2" data-testid="deck-replace">
-      <div className="rounded-md bg-red-500/10 p-2"><p className="text-xs font-black uppercase text-red-700 dark:text-red-400">Replace this</p><p className="line-through decoration-red-400/60">{from}</p></div>
-      <div className="rounded-md bg-emerald-500/10 p-2"><p className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-400 flex items-center justify-between">With this <CopyButton text={to} inline /></p><p className="font-semibold">{to}</p></div>
+      <div className="rounded-md bg-red-500/10 p-2"><p className="text-xs font-semibold text-red-700 dark:text-red-400">Replace this</p><p className="line-through decoration-red-400/60">{from}</p></div>
+      <div className="rounded-md bg-emerald-500/10 p-2"><p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">With this <CopyButton text={to} inline /></p><p className="font-semibold">{to}</p></div>
     </div>
   );
 }
@@ -456,7 +456,7 @@ function RewriteOffer({ reviewId, source, hasBlocks }: { reviewId: string; sourc
   return (
     <Card className="p-4 flex flex-wrap items-center gap-3 border-primary/40 bg-primary/5" data-testid="deck-rewrite-offer" data-gee="deck-rewrite-offer">
       <div className="flex-1 min-w-[220px]">
-        <p className="font-black text-sm">{editable ? "Rewrite my deck, keep my design" : "Get the rewrite, slide by slide"}</p>
+        <p className="font-semibold text-sm">{editable ? "Rewrite my deck, keep my design" : "Get the rewrite, slide by slide"}</p>
         <p className="text-xs text-muted-foreground">
           {editable
             ? "Deck Doctor rewrites the words inside your own text boxes, using this review and your Vault facts. Same template, same layout, same pictures and charts. You accept each change, then download your file."

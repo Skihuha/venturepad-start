@@ -102,11 +102,11 @@ export function Results({ run, onBack, onUpdate }: { run: AgentRun; onBack: () =
       {!!run.sector_map?.length && <SectorMap rows={run.sector_map} cr={cr} />}
       {paid.map((r, i) => (
         <div key={r.id} className="space-y-4">
-          {groupTitle(r, paid[i - 1], cr) && <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground pt-2" data-testid="agent-group">{groupTitle(r, paid[i - 1], cr)}</h2>}
+          {groupTitle(r, paid[i - 1], cr) && <h2 className="text-sm font-semibold text-muted-foreground pt-2" data-testid="agent-group">{groupTitle(r, paid[i - 1], cr)}</h2>}
           <InvestorCard r={r} n={i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />
         </div>
       ))}
-      {free.length > 0 && <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground pt-2">Worth a try — free</h2>}
+      {free.length > 0 && <h2 className="text-sm font-semibold text-muted-foreground pt-2">Worth a try — free</h2>}
       {free.map((r, i) => <InvestorCard key={r.id} r={r} n={paid.length + i + 1} runId={run.id} note={notes.get(r.id)} onNote={(p) => patchNote(r.id, p)} loading={busy.has(r.id)} onRetry={() => enrichOne(r.id)} />)}
       <RaisingLikeYouTeaser sector={cr.sector} country={cr.country} />
     </div>

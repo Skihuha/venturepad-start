@@ -23,7 +23,6 @@ import {
   ResponsiveContainer
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { HowToButton } from "@/components/ui/HowToButton";
 
 export default function RunwayCalculatorPage() {
   const [cashOnHand, setCashOnHand] = useState<number>(150000);
@@ -66,15 +65,14 @@ export default function RunwayCalculatorPage() {
       {/* ── Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-3">
             <TrendingDown className="h-3.5 w-3.5" />
             VentureCalc · Cash & Runway
           </div>
-          <h1 className="font-sans text-4xl font-black tracking-tight">Runway Calculator</h1>
+          <h1 className="text-4xl font-semibold tracking-tight">Runway Calculator</h1>
           <p className="text-muted-foreground mt-1 text-sm">Project your survival time and capital requirements.</p>
         </div>
         <div className="flex items-center gap-3">
-           <HowToButton agentId="runway" size="sm" />
         </div>
       </div>
 
@@ -83,14 +81,14 @@ export default function RunwayCalculatorPage() {
         <Card className="lg:col-span-4 p-6 space-y-6 self-start">
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="cash" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Current Cash on Hand</Label>
+              <Label htmlFor="cash" className="text-xs font-semibold text-muted-foreground">Current Cash on Hand</Label>
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                   id="cash"
                   type="number"
                   placeholder="150000"
-                  className="pl-9 h-12 font-bold"
+                  className="pl-9 h-12 font-semibold"
                   value={cashOnHand}
                   onChange={(e) => setCashOnHand(Number(e.target.value))}
                 />
@@ -98,14 +96,14 @@ export default function RunwayCalculatorPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="burn" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Monthly Gross Burn</Label>
+              <Label htmlFor="burn" className="text-xs font-semibold text-muted-foreground">Monthly Gross Burn</Label>
               <div className="relative">
                 <TrendingDown className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-red-500" />
                 <Input 
                   id="burn"
                   type="number"
                   placeholder="15000"
-                  className="pl-9 h-12 font-bold"
+                  className="pl-9 h-12 font-semibold"
                   value={monthlyBurn}
                   onChange={(e) => setMonthlyBurn(Number(e.target.value))}
                 />
@@ -113,14 +111,14 @@ export default function RunwayCalculatorPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="rev" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Monthly Revenue</Label>
+              <Label htmlFor="rev" className="text-xs font-semibold text-muted-foreground">Monthly Revenue</Label>
               <div className="relative">
                 <TrendingUp className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
                 <Input 
                   id="rev"
                   type="number"
                   placeholder="2000"
-                  className="pl-9 h-12 font-bold"
+                  className="pl-9 h-12 font-semibold"
                   value={monthlyRevenue}
                   onChange={(e) => setMonthlyRevenue(Number(e.target.value))}
                 />
@@ -128,14 +126,14 @@ export default function RunwayCalculatorPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="growth" className="text-xs font-black uppercase tracking-widest text-muted-foreground">MoM Revenue Growth (%)</Label>
+              <Label htmlFor="growth" className="text-xs font-semibold text-muted-foreground">MoM Revenue Growth (%)</Label>
               <div className="relative">
                 <TrendingUp className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                   id="growth"
                   type="number"
                   placeholder="0"
-                  className="pl-9 h-12 font-bold"
+                  className="pl-9 h-12 font-semibold"
                   value={growthRate}
                   onChange={(e) => setGrowthRate(Number(e.target.value))}
                 />
@@ -144,10 +142,10 @@ export default function RunwayCalculatorPage() {
           </div>
 
           <div className="pt-4 border-t border-border/40">
-            <div className="flex items-start gap-3 p-4 rounded-[8px] bg-primary/5 border border-primary/10">
+            <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/5 border border-primary/10">
               <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" />
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Runway is calculated based on <span className="text-foreground font-bold">Net Burn</span> (Gross Burn - Revenue). 
+                Runway is calculated based on <span className="text-foreground font-semibold">Net Burn</span> (Gross Burn - Revenue). 
                 VCs typically advocate for 18+ months of runway.
               </p>
             </div>
@@ -159,10 +157,10 @@ export default function RunwayCalculatorPage() {
           {/* Main Metrics */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="p-6 space-y-2 border-b-4 border-b-primary">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Runway</p>
+              <p className="text-xs font-semibold text-muted-foreground">Runway</p>
               <div className="flex items-baseline gap-1">
-                <span className="text-4xl font-black">{runwayMonths === Infinity ? "∞" : runwayMonths}</span>
-                <span className="text-sm font-bold text-muted-foreground">MONTHS</span>
+                <span className="text-4xl font-semibold">{runwayMonths === Infinity ? "∞" : runwayMonths}</span>
+                <span className="text-sm font-semibold text-muted-foreground">MONTHS</span>
               </div>
               <Badge className={cn("mt-1", runwayStatus.bg, runwayStatus.color, "border-none")}>
                 {runwayStatus.label}
@@ -170,21 +168,21 @@ export default function RunwayCalculatorPage() {
             </Card>
 
             <Card className="p-6 space-y-2">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Net Monthly Burn</p>
+              <p className="text-xs font-semibold text-muted-foreground">Net Monthly Burn</p>
               <div className="flex items-baseline gap-1">
-                <span className="text-4xl font-black">${netBurn.toLocaleString()}</span>
+                <span className="text-4xl font-semibold">${netBurn.toLocaleString()}</span>
               </div>
-              <p className="text-xs text-muted-foreground uppercase font-bold">Capital Outflow</p>
+              <p className="text-xs text-muted-foreground font-semibold">Capital Outflow</p>
             </Card>
 
             <Card className="p-6 space-y-2">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Default Alive?</p>
+              <p className="text-xs font-semibold text-muted-foreground">Default Alive?</p>
               <div className="flex items-baseline gap-1">
-                <span className={cn("text-4xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
+                <span className={cn("text-4xl font-semibold", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
                   {monthlyRevenue >= monthlyBurn ? "YES" : "NO"}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground uppercase font-bold">Profitability Check</p>
+              <p className="text-xs text-muted-foreground font-semibold">Profitability Check</p>
             </Card>
           </div>
 
@@ -192,17 +190,17 @@ export default function RunwayCalculatorPage() {
           <Card className="p-8">
             <div className="flex items-center justify-between mb-8">
               <div>
-                <h3 className="text-xl font-bold">Cash Projection</h3>
+                <h3 className="text-xl font-semibold">Cash Projection</h3>
                 <p className="text-sm text-muted-foreground">Forecasted cash balance over the next 24 months.</p>
               </div>
               <div className="flex gap-4">
                 <div className="flex items-center gap-2">
                   <div className="h-3 w-3 rounded-full bg-primary" />
-                  <span className="text-xs font-bold uppercase">Cash</span>
+                  <span className="text-xs font-semibold">Cash</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="h-3 w-3 rounded-full bg-green-500" />
-                  <span className="text-xs font-bold uppercase">Revenue</span>
+                  <span className="text-xs font-semibold">Revenue</span>
                 </div>
               </div>
             </div>
@@ -266,11 +264,11 @@ export default function RunwayCalculatorPage() {
 
           {/* Advice Section */}
           <Card className="p-6 bg-secondary/20 flex flex-col md:flex-row items-center gap-6">
-             <div className="h-16 w-16 rounded-[8px] bg-primary/10 flex items-center justify-center shrink-0">
+             <div className="h-16 w-16 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <AlertCircle className="h-8 w-8 text-primary" />
              </div>
              <div className="space-y-1 text-center md:text-left">
-                <h4 className="font-bold text-lg">Strategy Insight</h4>
+                <h4 className="font-semibold text-lg">Strategy Insight</h4>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   {runwayMonths < 6 
                     ? "Your runway is critical. Immediate focus should be on aggressive cost-cutting or intensive fundraising." 

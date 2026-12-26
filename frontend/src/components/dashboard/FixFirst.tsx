@@ -36,18 +36,18 @@ export function FixFirst() {
   };
   return (
     <Card className="p-4 sm:p-5" id="fix-first" data-testid="fix-first">
-      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Fix this first</p>
+      <p className="text-xs font-semibold text-muted-foreground">Fix this first</p>
       {top ? (
         <>
           <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-lg font-bold leading-snug">{top.title}</p>
+              <p className="text-lg font-semibold leading-snug">{top.title}</p>
               {top.detail && <p className="mt-1 text-sm leading-relaxed">{top.detail}</p>}
               <p className="mt-1 text-sm text-muted-foreground">{top.why} <span className="whitespace-nowrap">({from(top)})</span></p>
             </div>
             <div className="flex gap-2 shrink-0">
               {top.dnaId && <button type="button" onClick={() => setDone(top.dnaId!, top.title, true)} disabled={busy === top.dnaId} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">Done</button>}
-              <Link to={top.href} className="inline-flex flex-1 sm:flex-none min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">{top.cta} <ArrowRight className="h-4 w-4" /></Link>
+              <Link to={top.href} className="inline-flex flex-1 sm:flex-none min-h-11 items-center justify-center gap-1.5 rounded-md border border-border px-4 text-sm font-medium hover:bg-foreground/5">{top.cta} <ArrowRight className="h-4 w-4" /></Link>
             </div>
           </div>
           {rest.length > 0 && (
@@ -66,19 +66,19 @@ export function FixFirst() {
               ))}
             </ul>
           )}
-          {rest.length > 3 && <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="min-h-11 text-sm font-bold text-accent">{all ? "Show fewer" : `Show ${rest.length - 3} more`}</button>}
+          {rest.length > 3 && <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="min-h-11 text-sm font-semibold text-accent">{all ? "Show fewer" : `Show ${rest.length - 3} more`}</button>}
         </>
       ) : (
         <p className="mt-2 flex items-start gap-2 text-sm"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> Nothing big left from your last results. Run them again after your next change.</p>
       )}
       {undo && (
         <p className="mt-2 text-sm text-muted-foreground" role="status">Done: {undo.title}{" "}
-          <button type="button" onClick={() => setDone(undo.id, undo.title, false)} className="min-h-[40px] font-bold text-accent">Undo</button>
+          <button type="button" onClick={() => setDone(undo.id, undo.title, false)} className="min-h-[40px] font-semibold text-accent">Undo</button>
         </p>
       )}
       {todo.length > 0 && (
         <p className="mt-2 text-sm text-muted-foreground">Not checked yet:{" "}
-          {todo.map((t, n) => <span key={t.href}>{n > 0 && " · "}<Link to={t.href} className="inline-flex min-h-[40px] items-center font-bold text-accent">{t.label}</Link></span>)}
+          {todo.map((t, n) => <span key={t.href}>{n > 0 && " · "}<Link to={t.href} className="inline-flex min-h-[40px] items-center font-semibold text-accent">{t.label}</Link></span>)}
         </p>
       )}
     </Card>

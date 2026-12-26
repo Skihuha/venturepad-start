@@ -49,7 +49,7 @@ export function GeeChecks() {
     <Card className="p-4" data-testid="home-gee-checks">
       <div className="flex items-center gap-2">
         <GAvatar size="sm" />
-        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{G_DASHBOARD.checksTitle}</p>
+        <p className="text-xs font-semibold text-muted-foreground">{G_DASHBOARD.checksTitle}</p>
       </div>
       <p className="text-xs text-muted-foreground mt-1">{G_DASHBOARD.checksHow}</p>
       <ul className="mt-3 space-y-3">
@@ -60,11 +60,11 @@ export function GeeChecks() {
               <Icon className="h-5 w-5 shrink-0 mt-0.5 text-accent" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">
-                  {!c.seen_at && <span className="inline-block h-2 w-2 rounded-full bg-accent mr-1.5 align-middle" aria-label="New" />}
+                  {!c.seen_at && <span className="inline-block h-2 w-2 rounded-full bg-accent mr-1.5 align-middle" role="img" aria-label="New" />}
                   {c.title}
                 </p>
                 <p className="text-sm text-muted-foreground">{c.body}</p>
-                <Link to={c.link} className="text-sm text-accent font-bold inline-flex items-center gap-1 min-h-10">
+                <Link to={c.link} className="text-sm text-accent font-semibold inline-flex items-center gap-1 min-h-10">
                   {c.action_label} <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

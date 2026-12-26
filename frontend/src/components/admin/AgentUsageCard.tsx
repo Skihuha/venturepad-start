@@ -51,7 +51,7 @@ export default function AgentUsageCard({ days }: { days: number }) {
   return (
     <Card className="p-4 sm:p-5 space-y-4" data-testid="admin-agent-usage">
       <div>
-        <h2 className="font-bold">AI usage and cost per agent</h2>
+        <h2 className="font-semibold">AI usage and cost per agent</h2>
         <p className="text-xs text-muted-foreground">
           Model calls each agent made, and the uses people were charged for.{" "}
           {anyPriced ? <>Estimated cost {usd(totalCost)} (from the prices under "Model prices").</> : "Enter each model's price under \"Model prices\" to see estimated cost."}
@@ -69,7 +69,7 @@ export default function AgentUsageCard({ days }: { days: number }) {
                 className={cn("w-full text-left rounded-md px-2 py-1.5 min-h-10 hover:bg-muted/60", agent === r.agent && "bg-muted")}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="font-semibold truncate">{r.agent}</span>
-                  <span className="tabular-nums font-bold shrink-0">{nf.format(r.calls)} calls</span>
+                  <span className="tabular-nums font-semibold shrink-0">{nf.format(r.calls)} calls</span>
                 </div>
                 <div className="h-2 rounded-full bg-border mt-1"><div className="h-full rounded-full bg-accent" style={{ width: `${(r.calls / top) * 100}%` }} /></div>
                 <p className="text-xs text-muted-foreground mt-1">

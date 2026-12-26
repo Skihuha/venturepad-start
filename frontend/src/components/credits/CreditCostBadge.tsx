@@ -19,10 +19,10 @@ export default function CreditCostBadge({ feature, className }: { feature: strin
   if (!data || !unit) return null;
 
   return (
-    <div className={cn("flex items-center justify-between text-xs", className)}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-x-3 text-xs", className)}>
       <span className="flex items-center gap-1.5 text-muted-foreground">
         <Coins className="h-3.5 w-3.5 text-primary" />
-        Uses <span className="font-bold text-foreground">1 {UNIT_LABEL[unit].one}</span>
+        Uses <span className="font-semibold text-foreground">1 {UNIT_LABEL[unit].one}</span>
         <span className="text-muted-foreground">· {left > 0 ? `${plural(unit, left)} left` : "none left"}</span>
       </span>
       {short && (

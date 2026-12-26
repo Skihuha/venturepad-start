@@ -61,12 +61,12 @@ const qualityTone = (q: number) => (q >= 4 ? "text-emerald-600 dark:text-emerald
 function CoachCard({ coach, quality }: { coach: SimCoach; quality: number | null | undefined }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="w-full rounded-[8px] border border-amber-500/30 bg-amber-500/5 text-left text-xs">
+    <div className="w-full rounded-lg border border-amber-500/30 bg-amber-500/5 text-left text-xs">
       <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-2 px-3 py-2" aria-expanded={open}>
         <Lightbulb className="h-3.5 w-3.5 text-amber-500 shrink-0" />
         <span className="font-semibold text-foreground/80">Coach</span>
         {quality !== null && quality !== undefined && (
-          <span className={cn("font-bold", qualityTone(quality))}>{QUALITY[Math.max(0, Math.min(5, Math.round(quality)))]}</span>
+          <span className={cn("font-semibold", qualityTone(quality))}>{QUALITY[Math.max(0, Math.min(5, Math.round(quality)))]}</span>
         )}
         <span className="text-muted-foreground truncate flex-1">{coach.heard}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", open && "rotate-180")} />
@@ -106,7 +106,7 @@ function MeetingArc({ progress }: { progress: SimProgress }) {
             <div className="flex items-center gap-1.5 text-xs">
               <Icon className={cn("h-3.5 w-3.5 shrink-0",
                 d.status === "covered" ? "text-emerald-500" : d.status === "gap" ? "text-orange-500" : active ? "text-primary" : "text-muted-foreground")} />
-              <span className={cn("flex-1 truncate", active ? "font-bold text-foreground" : "text-muted-foreground")}>{d.label}</span>
+              <span className={cn("flex-1 truncate", active ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.label}</span>
               <span className="text-xs text-muted-foreground tabular-nums" title="How much this weighs at your stage">{d.weight}%</span>
             </div>
             <div className="h-1 bg-muted rounded-full overflow-hidden ml-5" title={d.score === null ? "Not assessed yet" : `Conviction ${d.score}/100`}>
@@ -140,12 +140,12 @@ export default function SimulationRoom(p: SimulationRoomProps) {
 
   return (
     <div className="max-w-6xl mx-auto w-full h-[calc(100vh-7rem)] sm:h-[calc(100vh-5.5rem)] flex gap-4 animate-fade-in">
-      <div className="flex-1 flex flex-col bg-card border rounded-[8px] shadow-sm overflow-hidden min-w-0">
+      <div className="flex-1 flex flex-col bg-card border rounded-lg shadow-sm overflow-hidden min-w-0">
         {/* ── Header ── */}
         <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 sm:py-3 border-b bg-muted/30 shrink-0">
           <div className="flex -space-x-2 shrink-0">
             {panel.map((x, i) => (
-              <div key={i} className={cn("h-8 w-8 sm:h-10 sm:w-10 rounded-full flex items-center justify-center border-2 border-card text-xs sm:text-sm font-bold text-primary-foreground",
+              <div key={i} className={cn("h-8 w-8 sm:h-10 sm:w-10 rounded-full flex items-center justify-center border-2 border-card text-xs sm:text-sm font-semibold text-primary-foreground",
                 i === 0 ? "bg-primary" : "bg-violet-600")}>{initials(x.name)}</div>
             ))}
           </div>
@@ -174,11 +174,11 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         {/* Mobile arc strip */}
         {progress && (
           <div className="lg:hidden flex items-center gap-2 px-3 py-1.5 border-b text-xs text-muted-foreground overflow-x-auto">
-            <span className={cn("font-bold shrink-0", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</span>
+            <span className={cn("font-semibold shrink-0", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</span>
             <span className="shrink-0">·</span>
             {progress.dims.filter((d) => d.weight > 0).map((d) => (
               <span key={d.key} className={cn("shrink-0 px-1.5 py-0.5 rounded-full border",
-                d.key === progress.current_dim ? "border-primary text-primary font-bold" : d.status === "covered" ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400" : d.status === "gap" ? "border-orange-500/40 text-orange-600" : "border-border")}>
+                d.key === progress.current_dim ? "border-primary text-primary font-semibold" : d.status === "covered" ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400" : d.status === "gap" ? "border-orange-500/40 text-orange-600" : "border-border")}>
                 {d.label}
               </span>
             ))}
@@ -186,7 +186,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         )}
 
         {p.autoEndPending && (
-          <div className="px-3 sm:px-5 py-2.5 bg-brand-500/10 border-b border-brand-500/20 text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-2">
+          <div className="px-3 sm:px-5 py-2.5 bg-brand-500/10 border-b border-brand-500/20 text-xs font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
             The meeting is wrapping up. Your debrief is on its way…
           </div>
@@ -199,13 +199,13 @@ export default function SimulationRoom(p: SimulationRoomProps) {
             const name = isFounder ? "You" : m.speaker_name || panel[m.speaker ?? 0]?.name || lead.name;
             return (
               <div key={i} className={cn("flex gap-2.5 sm:gap-3", isFounder ? "flex-row-reverse" : "flex-row")}>
-                <div className={cn("h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold",
+                <div className={cn("h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-semibold",
                   isFounder ? "bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200" : (m.speaker ?? 0) === 1 ? "bg-violet-600 text-primary-foreground" : "bg-primary text-primary-foreground")}>
                   {isFounder ? "You" : initials(name)}
                 </div>
                 <div className={cn("flex flex-col gap-1 max-w-[82%] sm:max-w-[76%]", isFounder && "items-end")}>
                   <span className="text-xs font-semibold text-muted-foreground">{name}</span>
-                  <div className={cn("rounded-[8px] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap",
+                  <div className={cn("rounded-lg px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap",
                     isFounder ? "bg-primary text-primary-foreground rounded-tr-sm" : "bg-card border shadow-sm rounded-tl-sm",
                     m.pending && "opacity-70", m.failed && "ring-2 ring-red-500/60")}>
                     {m.content}
@@ -222,8 +222,8 @@ export default function SimulationRoom(p: SimulationRoomProps) {
           })}
           {p.sending && (
             <div className="flex gap-3">
-              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shrink-0 text-primary-foreground text-xs font-bold">{initials(lead.name)}</div>
-              <div className="bg-card border shadow-sm rounded-[8px] rounded-tl-sm px-4 py-3 flex gap-1 items-center h-10" aria-label={`${waitingName} is thinking`}>
+              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shrink-0 text-primary-foreground text-xs font-semibold">{initials(lead.name)}</div>
+              <div className="bg-card border shadow-sm rounded-lg rounded-tl-sm px-4 py-3 flex gap-1 items-center h-10" aria-label={`${waitingName} is thinking`}>
                 <span className="h-2 w-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:0ms]" />
                 <span className="h-2 w-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:150ms]" />
                 <span className="h-2 w-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:300ms]" />
@@ -236,7 +236,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
         {/* ── Input ── */}
         <div className="p-3 sm:p-4 bg-card border-t shrink-0">
           {p.questionTimer !== null && (
-            <div className={cn("mb-2 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold",
+            <div className={cn("mb-2 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold",
               p.questionTimer <= 15 ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-muted text-muted-foreground")}>
               <Clock className="h-3.5 w-3.5 shrink-0" />
               <span>{p.questionTimer}s to answer</span>
@@ -256,7 +256,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
                 {p.isTranscribing || p.sending ? <Loader2 className="h-6 w-6 animate-spin" /> : p.isRecording ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
               </button>
               <p className="text-xs text-muted-foreground text-center" aria-live="polite">
-                {p.isRecording ? <span className="text-red-600 font-bold">Listening. Tap again when you're done and your answer is sent.</span>
+                {p.isRecording ? <span className="text-red-600 font-semibold">Listening. Tap again when you're done and your answer is sent.</span>
                   : p.isTranscribing ? "Writing down your answer…"
                   : p.sending ? `${waitingName} is thinking…`
                   : "Tap the mic and answer out loud, as you would in the room."}
@@ -276,7 +276,7 @@ export default function SimulationRoom(p: SimulationRoomProps) {
                 onKeyDown={p.onKeyDown}
                 aria-label="Your answer"
                 placeholder={p.isTranscribing ? "Transcribing your answer…" : lastInvestor ? "Answer as you would in the room…" : "Type your answer…"}
-                className={cn("min-h-[64px] max-h-[160px] rounded-[8px] text-sm resize-none", p.phone && "pr-12", p.isRecording && "border-red-500")}
+                className={cn("min-h-[64px] max-h-[160px] rounded-lg text-sm resize-none", p.phone && "pr-12", p.isRecording && "border-red-500")}
                 rows={3}
               />
               {p.phone && <Button size="icon" variant="ghost"
@@ -287,12 +287,12 @@ export default function SimulationRoom(p: SimulationRoomProps) {
                 {p.isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : p.isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </Button>}
             </div>
-            <Button size="icon" disabled={blocked || !p.chatInput.trim()} className="h-11 w-11 rounded-[8px] shrink-0 mb-0.5" onClick={p.onSend} aria-label="Send answer">
+            <Button size="icon" disabled={blocked || !p.chatInput.trim()} className="h-11 w-11 rounded-lg shrink-0 mb-0.5" onClick={p.onSend} aria-label="Send answer">
               {p.sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground mt-2">
-            {p.isRecording ? <span className="text-red-600 font-bold">Recording — tap the mic again when you're done</span>
+            {p.isRecording ? <span className="text-red-600 font-semibold">Recording — tap the mic again when you're done</span>
               : p.phone ? (coachMode ? "Coach mode: no clock, and a tip after each answer." : "Real meeting: answer before the clock runs out.")
               : coachMode ? "Coach mode: no clock, and a tip after each answer. Enter to send · Shift+Enter for a new line."
               : "Real meeting: answer before the clock runs out. Enter to send · Shift+Enter for a new line."}
@@ -310,23 +310,23 @@ export default function SimulationRoom(p: SimulationRoomProps) {
       <div className="hidden lg:flex w-72 flex-col gap-3 shrink-0 overflow-y-auto">
         {progress && (
           <Card className="p-4">
-            <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">The meeting</h4>
+            <h4 className="text-xs font-semibold text-muted-foreground mb-3">The meeting</h4>
             <MeetingArc progress={progress} />
           </Card>
         )}
         <Card className="p-4">
-          <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Room temperature</h4>
-          <p className={cn("text-sm font-bold", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</p>
+          <h4 className="text-xs font-semibold text-muted-foreground mb-2">Room temperature</h4>
+          <p className={cn("text-sm font-semibold", temp.color)}><EmojiIcon emoji={temp.emoji} className="inline-block h-4 w-4 mr-1 -mt-0.5 align-middle" />{temp.label}</p>
           <div className="flex justify-between text-xs text-muted-foreground mt-3">
-            <span>Elapsed</span><span className="font-mono font-bold text-foreground">{formatTime(p.elapsedSeconds)}</span>
+            <span>Elapsed</span><span className="font-mono font-semibold text-foreground">{formatTime(p.elapsedSeconds)}</span>
           </div>
         </Card>
         <Card className="p-4">
           {panel.map((x, i) => (
             <div key={i} className={cn("flex items-center gap-3", i > 0 && "mt-3 pt-3 border-t")}>
-              <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0", i === 0 ? "bg-primary text-primary-foreground" : "bg-violet-600 text-primary-foreground")}>{initials(x.name)}</div>
+              <div className={cn("h-10 w-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0", i === 0 ? "bg-primary text-primary-foreground" : "bg-violet-600 text-primary-foreground")}>{initials(x.name)}</div>
               <div className="min-w-0">
-                <p className="text-sm font-bold truncate">{x.name}</p>
+                <p className="text-sm font-semibold truncate">{x.name}</p>
                 <p className="text-xs text-muted-foreground truncate">{x.firm}</p>
               </div>
             </div>

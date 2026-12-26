@@ -37,7 +37,7 @@ export function AdminFundClaims() {
           </Button>
         </div>
       </Card>
-      <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Fund claims waiting</p>
+      <p className="text-xs font-semibold text-muted-foreground">Fund claims waiting</p>
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" />
         : !claims?.length ? <p className="text-sm text-muted-foreground">No fund claims waiting. Claims from the fund's own email domain are approved automatically.</p>
         : claims.map((c) => (

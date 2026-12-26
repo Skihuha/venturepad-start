@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export function PillNavPreview({ active }: { active: boolean }) {
   return (
     <div className={cn(
-      "relative h-[72px] rounded-[8px] border overflow-hidden transition-colors",
+      "relative h-[72px] rounded-lg border overflow-hidden transition-colors",
       active ? "border-accent/40 bg-accent/5" : "border-border bg-muted/30"
     )}>
       {/* mock content lines */}
@@ -28,7 +28,7 @@ export function PillNavPreview({ active }: { active: boolean }) {
 export function SidebarNavPreview({ active }: { active: boolean }) {
   return (
     <div className={cn(
-      "relative h-[72px] rounded-[8px] border overflow-hidden flex transition-colors",
+      "relative h-[72px] rounded-lg border overflow-hidden flex transition-colors",
       active ? "border-accent/40 bg-accent/5" : "border-border bg-muted/30"
     )}>
       {/* vertical bar */}

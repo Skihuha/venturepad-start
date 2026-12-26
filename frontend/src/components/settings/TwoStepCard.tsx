@@ -97,9 +97,9 @@ export function TwoStepCard() {
       <div className="flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 mt-0.5 text-primary shrink-0" />
         <div>
-          <h2 className="font-sans font-semibold">Two-step sign-in</h2>
+          <h2 className="font-semibold">Two-step sign-in</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            After your email code, also ask for a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).
+            After your password, also ask for a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).
             {isAdmin && " Admin accounts should keep this on."}
           </p>
         </div>
@@ -128,7 +128,7 @@ export function TwoStepCard() {
           <div className="space-y-1">
             <Label htmlFor="two-step-new-code">2. Type the 6-digit code it shows</Label>
             <Input id="two-step-new-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="h-11 max-w-[12rem] tracking-widest" />
+              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="h-11 max-w-[12rem]" />
           </div>
           <div className="flex gap-2">
             <Button className="h-10" disabled={code.length !== 6 || busy === "confirm"} onClick={confirm}>

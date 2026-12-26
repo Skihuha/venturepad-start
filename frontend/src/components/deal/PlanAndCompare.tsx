@@ -28,7 +28,7 @@ export function PlanPanel({ terms, assumptions, onAssumptions, onUseAmount }: {
   const need = raiseForRunway(assumptions.burn ?? 0, assumptions.runway_months ?? 18, assumptions.cash ?? 0);
   const num = (k: "burn" | "runway_months" | "cash", label: string) => (
     <div className="space-y-1">
-      <Label htmlFor={`plan-${k}`} className="text-xs font-bold text-muted-foreground">{label}</Label>
+      <Label htmlFor={`plan-${k}`} className="text-xs font-semibold text-muted-foreground">{label}</Label>
       <Input id={`plan-${k}`} type="number" min={0} value={assumptions[k] ?? (k === "runway_months" ? 18 : "")}
         onChange={(e) => onAssumptions({ ...assumptions, [k]: e.target.value === "" ? null : Number(e.target.value) })} />
     </div>
@@ -37,7 +37,7 @@ export function PlanPanel({ terms, assumptions, onAssumptions, onUseAmount }: {
 
   return (
     <Card className="p-4 space-y-3">
-      <h3 className="text-sm font-black">How much should you raise?</h3>
+      <h3 className="text-sm font-semibold">How much should you raise?</h3>
       <p className="text-xs text-muted-foreground">Investors expect a round to last 18–24 months. We add a 20% buffer because things take longer than planned.</p>
       <div className="grid grid-cols-3 gap-3">
         {num("burn", `Monthly spend after the raise (${c})`)}
@@ -53,12 +53,12 @@ export function PlanPanel({ terms, assumptions, onAssumptions, onUseAmount }: {
       {vaultAsk !== undefined && (
         mismatch ? (
           <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="ask-mismatch">
-            Your Vault (and so your deck and pitch practice) says you're raising <b>{money(vaultAsk)}</b>, but this plan says <b>{money(terms.amount)}</b>. Investors notice when the numbers don't match — <Link to="/project" className="underline font-bold">update your Vault</Link> or change the plan.
+            Your Vault (and so your deck and pitch practice) says you're raising <b>{money(vaultAsk)}</b>, but this plan says <b>{money(terms.amount)}</b>. Investors notice when the numbers don't match — <Link to="/project" className="underline font-semibold">update your Vault</Link> or change the plan.
           </p>
         ) : vaultAsk && terms.amount ? (
           <p className="text-xs text-emerald-700 dark:text-emerald-400">Matches the raise in your Vault ({money(vaultAsk)}).</p>
         ) : !vaultAsk ? (
-          <p className="text-xs text-muted-foreground">Add your raise to your <Link to="/project" className="underline font-bold">Vault</Link> so your deck review and pitch practice use the same number.</p>
+          <p className="text-xs text-muted-foreground">Add your raise to your <Link to="/project" className="underline font-semibold">Vault</Link> so your deck review and pitch practice use the same number.</p>
         ) : null
       )}
     </Card>
@@ -78,12 +78,12 @@ export function ComparePanel({ a, b, cap, exits, nextPreMoney, onB }: {
   return (
     <div className="space-y-4">
       <Card className="p-4 space-y-3">
-        <h3 className="text-sm font-black">The other offer</h3>
+        <h3 className="text-sm font-semibold">The other offer</h3>
         <TermsForm terms={b} onChange={onB} idPrefix="b" />
       </Card>
       <Card className="p-4 overflow-x-auto">
         <table className="w-full text-xs" data-testid="compare-table">
-          <thead><tr className="text-left text-muted-foreground"><th className="py-1" /><th className="font-black text-foreground">This offer</th><th className="font-black text-foreground">Other offer</th></tr></thead>
+          <thead><tr className="text-left text-muted-foreground"><th className="py-1" /><th className="font-semibold text-foreground">This offer</th><th className="font-semibold text-foreground">Other offer</th></tr></thead>
           <tbody>
             <Row label="The deal" cells={offers.map((o) => dealLine(o.t))} />
             <Row label="Founders keep" cells={offers.map((o) => (o.t.instrument === "loan" ? `${pct(o.r.founders)} (no shares sold)` : o.r.ok ? pct(o.r.founders) : o.r.reason ?? "—"))} bold />
@@ -104,8 +104,8 @@ export function ComparePanel({ a, b, cap, exits, nextPreMoney, onB }: {
 function Row({ label, cells, bold }: { label: string; cells: string[]; bold?: boolean }) {
   return (
     <tr className="border-t border-border/40 align-top">
-      <td className="py-1.5 pr-2 font-bold text-muted-foreground">{label}</td>
-      {cells.map((x, n) => <td key={n} className={bold ? "font-black" : ""}>{x}</td>)}
+      <td className="py-1.5 pr-2 font-semibold text-muted-foreground">{label}</td>
+      {cells.map((x, n) => <td key={n} className={bold ? "font-semibold" : ""}>{x}</td>)}
     </tr>
   );
 }

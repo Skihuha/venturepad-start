@@ -432,7 +432,7 @@ function Tile({ label, value, note, small }: { label: string; value: string; not
   return (
     <Card className="p-3 sm:p-4 min-w-0">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`${small ? "text-base leading-snug" : "text-2xl"} font-bold tabular-nums mt-1 break-words`}>{value}</p>
+      <p className={`${small ? "text-base leading-snug" : "text-2xl"} font-semibold tabular-nums mt-1 break-words`}>{value}</p>
       {note && <p className="text-xs text-muted-foreground mt-1">{note}</p>}
     </Card>
   );

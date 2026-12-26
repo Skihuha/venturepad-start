@@ -107,49 +107,49 @@ export function CompareCalculator() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
-          <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Shared Parameters</h3>
+          <h3 className="font-semibold text-sm text-muted-foreground">Shared Parameters</h3>
           <div className="space-y-1.5">
-            <Label htmlFor="compare-calculator-capital-raised" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Capital Raised ($)</Label>
+            <Label htmlFor="compare-calculator-capital-raised" className="text-xs font-semibold text-muted-foreground">Capital Raised ($)</Label>
             <div className="relative"><DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input id="compare-calculator-capital-raised" type="number" className="pl-9 h-11 font-bold" value={amount} onChange={e => setAmount(Number(e.target.value))} /></div>
+              <Input id="compare-calculator-capital-raised" type="number" className="pl-9 h-11 font-semibold" value={amount} onChange={e => setAmount(Number(e.target.value))} /></div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="compare-calculator-shares-outstanding" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Shares Outstanding</Label>
-            <Input id="compare-calculator-shares-outstanding" type="number" className="h-11 font-bold" value={sharesOutstanding} onChange={e => setSharesOutstanding(Number(e.target.value))} />
+            <Label htmlFor="compare-calculator-shares-outstanding" className="text-xs font-semibold text-muted-foreground">Shares Outstanding</Label>
+            <Input id="compare-calculator-shares-outstanding" type="number" className="h-11 font-semibold" value={sharesOutstanding} onChange={e => setSharesOutstanding(Number(e.target.value))} />
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
-            <p className="text-xs font-black uppercase tracking-widest text-primary">SAFE Terms</p>
+            <p className="text-xs font-semibold text-primary">SAFE Terms</p>
             {[
               { label: "Valuation Cap ($)", val: valuationCap, set: setValuationCap },
               { label: "Discount Rate (%)", val: discountRate, set: setDiscountRate },
               { label: "Next Round Pre-Money ($)", val: realNextRoundPre, set: setRealNextRoundPre },
             ].map(({ label, val, set }) => (
               <div key={label} className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-bold">{label}</Label>
-                <Input aria-label={label} type="number" className="h-9 font-bold" value={val} onChange={e => set(Number(e.target.value))} />
+                <Label className="text-xs text-muted-foreground font-semibold">{label}</Label>
+                <Input aria-label={label} type="number" className="h-9 font-semibold" value={val} onChange={e => set(Number(e.target.value))} />
               </div>
             ))}
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
-            <p className="text-xs font-black uppercase tracking-widest text-red-500">Loan Terms</p>
+            <p className="text-xs font-semibold text-red-500">Loan Terms</p>
             {[
               { label: "Annual Rate (%)", val: loanRate, set: setLoanRate },
               { label: "Term (Months)", val: loanTerm, set: setLoanTerm },
             ].map(({ label, val, set }) => (
               <div key={label} className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-bold">{label}</Label>
-                <Input aria-label={label} type="number" className="h-9 font-bold" value={val} onChange={e => set(Number(e.target.value))} />
+                <Label className="text-xs text-muted-foreground font-semibold">{label}</Label>
+                <Input aria-label={label} type="number" className="h-9 font-semibold" value={val} onChange={e => set(Number(e.target.value))} />
               </div>
             ))}
           </div>
 
           <div className="pt-2 border-t border-border/40 space-y-3">
-            <p className="text-xs font-black uppercase tracking-widest text-blue-500">Equity Terms</p>
+            <p className="text-xs font-semibold text-blue-500">Equity Terms</p>
             <div className="space-y-1">
-              <Label htmlFor="compare-calculator-pre-money-valuation" className="text-xs text-muted-foreground font-bold">Pre-Money Valuation ($)</Label>
-              <Input id="compare-calculator-pre-money-valuation" type="number" className="h-9 font-bold" value={equityPreMoney} onChange={e => setEquityPreMoney(Number(e.target.value))} />
+              <Label htmlFor="compare-calculator-pre-money-valuation" className="text-xs text-muted-foreground font-semibold">Pre-Money Valuation ($)</Label>
+              <Input id="compare-calculator-pre-money-valuation" type="number" className="h-9 font-semibold" value={equityPreMoney} onChange={e => setEquityPreMoney(Number(e.target.value))} />
             </div>
           </div>
         </Card>
@@ -163,8 +163,8 @@ export function CompareCalculator() {
               { label: "Equity", dilution: `${equityOwnership.toFixed(1)}%`, cost: "No cash cost", color: "border-blue-500/40 bg-blue-500/5", badge: "text-blue-500 bg-blue-500/10" },
             ].map(({ label, dilution, cost, color, badge }) => (
               <Card key={label} className={cn("p-5 border-2", color)}>
-                <Badge className={cn("text-xs font-black mb-3", badge)}>{label}</Badge>
-                <p className="text-xl font-black">{dilution}</p>
+                <Badge className={cn("text-xs font-semibold mb-3", badge)}>{label}</Badge>
+                <p className="text-xl font-semibold">{dilution}</p>
                 <p className="text-xs text-muted-foreground mt-1">{cost}</p>
               </Card>
             ))}
@@ -172,20 +172,20 @@ export function CompareCalculator() {
 
           {/* Comparison table */}
           <Card className="p-5 overflow-x-auto">
-            <h3 className="font-bold text-sm mb-4">Side-by-Side Breakdown</h3>
+            <h3 className="font-semibold text-sm mb-4">Side-by-Side Breakdown</h3>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border/50">
-                  <th className="text-left py-2 pr-4 text-xs font-black uppercase tracking-widest text-muted-foreground">Factor</th>
-                  <th className="text-left py-2 px-3 text-xs font-black uppercase tracking-widest text-primary">SAFE</th>
-                  <th className="text-left py-2 px-3 text-xs font-black uppercase tracking-widest text-red-500">Loan</th>
-                  <th className="text-left py-2 px-3 text-xs font-black uppercase tracking-widest text-blue-500">Equity</th>
+                  <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground">Factor</th>
+                  <th className="text-left py-2 px-3 text-xs font-semibold text-primary">SAFE</th>
+                  <th className="text-left py-2 px-3 text-xs font-semibold text-red-500">Loan</th>
+                  <th className="text-left py-2 px-3 text-xs font-semibold text-blue-500">Equity</th>
                 </tr>
               </thead>
               <tbody>
                 {comparison.map((row, i) => (
                   <tr key={i} className="border-b border-border/30 last:border-0">
-                    <td className="py-3 pr-4 font-bold text-xs text-muted-foreground whitespace-nowrap">{row.factor}</td>
+                    <td className="py-3 pr-4 font-semibold text-xs text-muted-foreground whitespace-nowrap">{row.factor}</td>
                     <td className="py-3 px-3 text-xs leading-snug">{row.SAFE}</td>
                     <td className="py-3 px-3 text-xs leading-snug">{row.Loan}</td>
                     <td className="py-3 px-3 text-xs leading-snug">{row.Equity}</td>
@@ -197,7 +197,7 @@ export function CompareCalculator() {
 
           {/* Exit cost chart */}
           <Card className="p-6">
-            <h3 className="font-bold text-sm mb-1">True Cost at Exit — Equity Value Given Up ($k)</h3>
+            <h3 className="font-semibold text-sm mb-1">True Cost at Exit — Equity Value Given Up ($k)</h3>
             <p className="text-xs text-muted-foreground mb-5">As your company value grows, equity-based financing (SAFE/Equity) becomes exponentially more expensive vs a fixed-cost loan</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">

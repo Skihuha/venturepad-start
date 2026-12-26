@@ -1,6 +1,7 @@
 // ── Data rooms: a checklist-driven builder instead of an empty folder ────────
+import { askConfirm } from "@/components/ui/confirm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, FolderOpen, Loader2, Palette, Plus, Share2, Trash2, Upload, X, Newspaper, Send, ShieldAlert, Banknote, Eye, ChevronDown, ChevronUp } from "@/components/icons";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Circle, Loader2, Plus, Share2, Trash2, Upload, X, Send, ShieldAlert, Eye, ChevronDown, ChevronUp } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -82,7 +83,7 @@ export function RoomsPanel({ rooms, setRooms, docs, setDocs, onShare, openRoomId
       ) : (
         <div className="grid sm:grid-cols-2 gap-3">
           {rooms.map((r) => (
-            <button key={r.id} onClick={() => setOpenRoomId(r.id)} className="text-left rounded-xl border border-border/60 p-4 hover:border-primary/30 transition-colors">
+            <button key={r.id} onClick={() => setOpenRoomId(r.id)} className="text-left rounded-lg border border-border/60 p-4 hover:border-primary/30 transition-colors">
               <div className="flex items-center gap-2">
                 <div className="h-3 w-3 rounded-full shrink-0" style={{ background: r.branding?.accent || "hsl(var(--primary))" }} />
                 <p className="font-semibold truncate">{r.name}</p>
@@ -126,7 +127,7 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
   }, [room.id]);
 
   const remove = async () => {
-    if (!confirm(`Delete "${room.name}"? Its documents stay in your vault, but links to this room stop working.`)) return;
+    if (!(await askConfirm({ title: `Delete "${room.name}"?`, body: "Its documents stay in your vault, but links to this room stop working.", action: "Delete room" }))) return;
     try { await deleteRoom(room.id); onDeleted(); } catch (e) { toast({ variant: "destructive", title: errMsg(e) }); }
   };
 
@@ -167,12 +168,12 @@ function RoomBuilder({ room, docs, setDocs, onBack, onShare, onChanged, onDelete
       </Card>
 
       <Tabs defaultValue="contents">
-        <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="contents"><FolderOpen className="h-3.5 w-3.5 mr-1" /> Contents</TabsTrigger>
-          <TabsTrigger value="round"><Banknote className="h-3.5 w-3.5 mr-1" /> Round & proof</TabsTrigger>
-          <TabsTrigger value="checks"><ShieldAlert className="h-3.5 w-3.5 mr-1" /> Checks</TabsTrigger>
-          <TabsTrigger value="updates"><Newspaper className="h-3.5 w-3.5 mr-1" /> Investor updates</TabsTrigger>
-          <TabsTrigger value="brand"><Palette className="h-3.5 w-3.5 mr-1" /> Look & welcome</TabsTrigger>
+        <TabsList>
+          <TabsTrigger value="contents">Contents</TabsTrigger>
+          <TabsTrigger value="round">Round & proof</TabsTrigger>
+          <TabsTrigger value="checks">Checks</TabsTrigger>
+          <TabsTrigger value="updates">Investor updates</TabsTrigger>
+          <TabsTrigger value="brand">Look & welcome</TabsTrigger>
         </TabsList>
         <TabsContent value="contents">
           {items === null ? <div className="py-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
@@ -234,7 +235,7 @@ function Contents({ room, items, docs, setDocs, reload }: {
         if (!slots.length && !loose.length) return null;
         return (
           <div key={folder} className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{folder}</p>
+            <p className="text-xs font-semibold text-muted-foreground">{folder}</p>
             {slots.map((c) => {
               const it = byKey.get(c.key);
               const d = it ? docsById.get(it.file_id) : undefined;
@@ -263,7 +264,7 @@ function Contents({ room, items, docs, setDocs, reload }: {
       })}
 
       <div className="space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Anything else</p>
+        <p className="text-xs font-semibold text-muted-foreground">Anything else</p>
         {extras.filter((i) => !FOLDERS.slice(0, -1).includes(i.folder)).map((it) =>
           <ExtraRow key={it.file_id} room={room} item={it} doc={docsById.get(it.file_id)} onRemove={() => detach(it.file_id)} reload={reload} />)}
         <div className="flex gap-2">
@@ -362,7 +363,7 @@ function Updates({ room }: { room: Room }) {
   };
 
   const del = async (u: Update) => {
-    if (!confirm("Delete this update?")) return;
+    if (!(await askConfirm({ title: "Delete this update?", action: "Delete update" }))) return;
     try { await deleteUpdate(u.id); await load(); } catch (e) { toast({ variant: "destructive", title: errMsg(e) }); }
   };
 

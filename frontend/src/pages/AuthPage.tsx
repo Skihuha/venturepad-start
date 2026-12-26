@@ -60,7 +60,7 @@ function SelectCard({ selected, onClick, icon: Icon, label, desc }: {
 }) {
   return (
     <button aria-pressed={!!selected} type="button" onClick={onClick} className={cn(
-      "w-full text-left p-4 rounded-[8px] border-2 transition-all duration-200 flex items-start gap-4 group",
+      "w-full text-left p-4 rounded-lg border-2 transition-all duration-200 flex items-start gap-4 group",
       selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40 hover:bg-muted/30"
     )}>
       <span className={cn(
@@ -86,7 +86,7 @@ export function TagSelect({ options, selected, onChange, label, optional = false
     onChange(selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]);
   return (
     <div role="group" aria-label={label} className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <button aria-pressed={!!(selected.includes(o))} key={o} type="button" onClick={() => toggle(o)} className={cn(
@@ -466,11 +466,11 @@ export default function AuthPage() {
           <div className="h-20 w-20 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto">
             <Clock className="h-10 w-10 text-brand-500" />
           </div>
-          <h1 className="font-sans text-3xl font-bold">Application Submitted!</h1>
+          <h1 className="text-3xl font-semibold">Application sent</h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
             Thanks, <strong className="text-foreground">{data.full_name.split(" ")[0]}</strong>! Your advisor application is now with our team for review.
           </p>
-          <div className="p-5 rounded-[8px] bg-muted/40 border text-sm text-left space-y-3 max-w-sm mx-auto">
+          <div className="p-5 rounded-lg bg-muted/40 border text-sm text-left space-y-3 max-w-sm mx-auto">
             <p className="font-semibold text-foreground">What happens next:</p>
             <div className="space-y-2">
               {[
@@ -479,7 +479,7 @@ export default function AuthPage() {
                 "Once approved, log in to access your Advisor Dashboard",
               ].map((s, i) => (
                 <div key={i} className="flex items-start gap-3">
-                  <span className="h-5 w-5 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                  <span className="h-5 w-5 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
                   <span className="text-muted-foreground">{s}</span>
                 </div>
               ))}
@@ -509,8 +509,8 @@ export default function AuthPage() {
               ? <CheckCircle className="h-10 w-10 text-green-500" />
               : <Clock className="h-10 w-10 text-brand-500" />}
           </div>
-          <h1 className="font-sans text-3xl font-bold">
-            {investorResult.autoVerified ? "You're verified!" : "Application Submitted!"}
+          <h1 className="text-3xl font-semibold">
+            {investorResult.autoVerified ? "You're verified!" : "Application sent"}
           </h1>
           <p className="text-muted-foreground text-lg leading-relaxed max-w-md mx-auto">
             {investorResult.autoVerified
@@ -539,7 +539,7 @@ export default function AuthPage() {
           <VenturePrepLogo size="lg" />
         </Link>
 
-        <Card className="p-4 sm:p-8 shadow-none rounded-2xl sm:rounded-3xl bg-card border border-border">
+        <Card className="p-4 sm:p-8 shadow-none rounded-lg sm:rounded-lg bg-card border border-border">
 
           {inAppBrowser && !dismissedInApp ? (
             <EmbeddedBrowserScreen onContinue={() => setDismissedInApp(true)} />
@@ -549,7 +549,7 @@ export default function AuthPage() {
             <>
               {/* MyGee greets returning founders. */}
               <div className="mb-6">
-                <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.loginHeading}</h1>
+                <h1 className="text-center text-2xl font-semibold tracking-tight">{G_AUTH.loginHeading}</h1>
                 <GSpeechBubble message={toMatch ? G_AUTH.loginMatchSpeech : G_AUTH.loginSpeech} className="mt-4" testId="g-auth-login" />
               </div>
 
@@ -569,15 +569,14 @@ export default function AuthPage() {
                   <div className="flex justify-end -my-1">
                     <button type="button" onClick={() => setResetting(true)} className="min-h-[40px] text-sm font-medium text-primary underline underline-offset-4" data-testid="forgot-password">Forgot your password?</button>
                   </div>
-                  <Button type="submit" size="lg" className="w-full h-11 font-semibold border-0" disabled={loading}
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="submit" size="lg" className="w-full h-11 font-semibold border-0" disabled={loading}>
                     {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    Log In to VenturePrep
+                    Log in
                   </Button>
 
                   <div className="relative my-4 flex items-center justify-center">
                     <span className="absolute w-full border-t border-border"></span>
-                    <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or continue with</span>
+                    <span className="relative bg-card px-3 text-xs text-muted-foreground font-semibold">Or continue with</span>
                   </div>
 
                   <Button type="button" variant="outline" onClick={() => handleGoogleSignIn()} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
@@ -592,7 +591,7 @@ export default function AuthPage() {
                 <p className="text-center text-sm text-muted-foreground mt-6">
                   Don't have an account?{" "}
                   <button onClick={() => { setIsSignUp(true); setStep(0); }} className="inline-flex min-h-10 items-center text-primary font-semibold hover:underline">
-                    Start your journey
+                    Sign up
                   </button>
                 </p>
               )}
@@ -608,9 +607,9 @@ export default function AuthPage() {
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 {/* MyGee says why the account helps, before the first question. */}
                 <div className="mb-6">
-                  <h1 className="text-center text-2xl font-extrabold tracking-tight">{G_AUTH.signupHeading}</h1>
+                  <h1 className="text-center text-2xl font-semibold tracking-tight">{G_AUTH.signupHeading}</h1>
                   <GSpeechBubble message={toMatch ? G_AUTH.signupMatchSpeech : G_AUTH.signupSpeech} className="mt-4" testId="g-auth-signup" />
-                  <h2 className="mt-6 text-center text-lg font-bold">I am joining as a...</h2>
+                  <h2 className="mt-6 text-center text-lg font-semibold">I am joining as a...</h2>
                   <p className="text-center text-sm text-muted-foreground mt-1">This determines your tools and experience.</p>
                 </div>
                 <SelectCard selected={data.role === "founder"} onClick={() => set("role", "founder")}
@@ -623,8 +622,7 @@ export default function AuthPage() {
                   icon={Landmark} label="Investor"
                   desc="I want to see deal flow from founders on VenturePrep. Requires a work email." />
                 <Button type="button" size="lg" className="w-full mt-2 border-0"
-                  onClick={() => setStep(1)}
-                  style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  onClick={() => setStep(1)}>
                   Continue <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>
                 <p className="text-xs text-muted-foreground text-center">
@@ -639,7 +637,7 @@ export default function AuthPage() {
             {step === 1 && data.role === "founder" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-6">
-                  <h1 className="text-2xl font-extrabold">What kind of organisation?</h1>
+                  <h1 className="text-2xl font-semibold">What kind of organisation?</h1>
                   <p className="text-sm text-muted-foreground mt-1">Shapes the funding calls, questions and investors MyGee brings you.</p>
                 </div>
                 <SelectCard selected={data.founder_type === "for_profit"} onClick={() => set("founder_type", "for_profit")}
@@ -652,8 +650,7 @@ export default function AuthPage() {
                   icon={Users} label="Cooperative / Community" desc="Member-owned, seeking cooperative or community development capital." />
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(0)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="flex-1 border-0">Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
                 </div>
               </div>
             )}
@@ -662,18 +659,18 @@ export default function AuthPage() {
             {step === 2 && data.role === "founder" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Tell us about yourself</h1>
+                  <h1 className="text-2xl font-semibold">Tell us about yourself</h1>
                   <p className="text-sm text-muted-foreground mt-1">So MyGee's advice fits your business in every tool.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-full-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+                    <label htmlFor="auth-full-name" className="text-xs font-semibold text-muted-foreground">Full Name *</label>
                     <Input id="auth-full-name" name="name" autoComplete="name" placeholder="e.g. Amara Osei" value={data.full_name}
                       onChange={(e) => set("full_name", e.target.value)} required
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-field" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <label htmlFor="auth-field" className="text-xs font-semibold text-muted-foreground">
                       {isNonProfit ? "Organisation Name *" : "Startup Name *"}
                     </label>
                     <Input id="auth-field" placeholder={isNonProfit ? "e.g. GreenRoots Africa" : "e.g. Paystack"}
@@ -682,7 +679,7 @@ export default function AuthPage() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-country-region" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Country / Region (optional)</label>
+                  <label htmlFor="auth-country-region" className="text-xs font-semibold text-muted-foreground">Country / Region (optional)</label>
                   <select id="auth-country-region" value={data.country} onChange={(e) => set("country", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                     <option value="">Select country (optional)</option>
@@ -691,7 +688,7 @@ export default function AuthPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-sector" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sector *</label>
+                    <label htmlFor="auth-sector" className="text-xs font-semibold text-muted-foreground">Sector *</label>
                     <select id="auth-sector" value={data.sector} onChange={(e) => { set("sector", e.target.value); set("sub_vertical", ""); }}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select sector</option>
@@ -699,7 +696,7 @@ export default function AuthPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-stage" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stage *</label>
+                    <label htmlFor="auth-stage" className="text-xs font-semibold text-muted-foreground">Stage *</label>
                     <select id="auth-stage" value={data.stage} onChange={(e) => set("stage", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select stage</option>
@@ -708,8 +705,8 @@ export default function AuthPage() {
                   </div>
                 </div>
                 {isNonProfit && (
-                  <div className="p-4 rounded-[8px] bg-green-500/5 border border-green-500/20 space-y-3">
-                    <p className="text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide">Impact Profile</p>
+                  <div className="p-4 rounded-lg bg-green-500/5 border border-green-500/20 space-y-3">
+                    <p className="text-xs font-semibold text-green-700 dark:text-green-400">Impact Profile</p>
                     <Input aria-label="Impact mission (required)" placeholder="Impact mission * e.g. Climate adaptation for smallholder farmers"
                       value={data.impact_mission} onChange={(e) => set("impact_mission", e.target.value)}
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
@@ -720,7 +717,7 @@ export default function AuthPage() {
                 )}
                 {!isNonProfit && (
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-raise-target" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Raise Target *</label>
+                    <label htmlFor="auth-raise-target" className="text-xs font-semibold text-muted-foreground">Raise Target *</label>
                     <Input id="auth-raise-target" placeholder="e.g. $750K seed round" value={data.funding_target}
                       onChange={(e) => set("funding_target", e.target.value)}
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
@@ -728,8 +725,7 @@ export default function AuthPage() {
                 )}
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(3)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(3)} className="flex-1 border-0">Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
                 </div>
               </div>
             )}
@@ -738,13 +734,13 @@ export default function AuthPage() {
             {step === 3 && data.role === "founder" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">A bit more detail</h1>
+                  <h1 className="text-2xl font-semibold">A bit more detail</h1>
                   <p className="text-sm text-muted-foreground mt-1">This sharpens your investor matches. Every field is needed.</p>
                 </div>
 
                 {!!SUB_VERTICALS[data.sector]?.length && (
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-specialisation" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{data.sector} Specialisation *</label>
+                    <label htmlFor="auth-specialisation" className="text-xs font-semibold text-muted-foreground">{data.sector} Specialisation *</label>
                     <select id="auth-specialisation" value={data.sub_vertical} onChange={(e) => set("sub_vertical", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select one</option>
@@ -755,7 +751,7 @@ export default function AuthPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-business-model" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Business Model *</label>
+                    <label htmlFor="auth-business-model" className="text-xs font-semibold text-muted-foreground">Business Model *</label>
                     <select id="auth-business-model" value={data.business_model} onChange={(e) => set("business_model", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select</option>
@@ -763,7 +759,7 @@ export default function AuthPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-target-customer" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Customer *</label>
+                    <label htmlFor="auth-target-customer" className="text-xs font-semibold text-muted-foreground">Target Customer *</label>
                     <select id="auth-target-customer" value={data.target_customer_segment} onChange={(e) => set("target_customer_segment", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select</option>
@@ -774,7 +770,7 @@ export default function AuthPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-monthly-revenue" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Monthly Revenue *</label>
+                    <label htmlFor="auth-monthly-revenue" className="text-xs font-semibold text-muted-foreground">Monthly Revenue *</label>
                     <select id="auth-monthly-revenue" value={data.monthly_revenue_range} onChange={(e) => set("monthly_revenue_range", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select</option>
@@ -782,7 +778,7 @@ export default function AuthPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-funding-raised-so-far" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Raised So Far *</label>
+                    <label htmlFor="auth-funding-raised-so-far" className="text-xs font-semibold text-muted-foreground">Funding Raised So Far *</label>
                     <select id="auth-funding-raised-so-far" value={data.funding_raised_range} onChange={(e) => set("funding_raised_range", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select</option>
@@ -801,8 +797,7 @@ export default function AuthPage() {
 
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(4)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(4)} className="flex-1 border-0">Continue <ArrowRight className="h-4 w-4 ml-2" /></Button>
                 </div>
               </div>
             )}
@@ -811,37 +806,36 @@ export default function AuthPage() {
             {step === 4 && data.role === "founder" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Create your login</h1>
+                  <h1 className="text-2xl font-semibold">Create your login</h1>
                   <p className="text-sm text-muted-foreground mt-1">Almost done, <strong className="text-foreground">{data.full_name.split(" ")[0] || "there"}</strong>!</p>
                 </div>
-                <div className="p-3 rounded-[8px] bg-muted/50 border text-xs space-y-1 mb-2">
+                <div className="p-3 rounded-lg bg-muted/50 border text-xs space-y-1 mb-2">
                   <div className="flex justify-between"><span className="text-muted-foreground">Type</span><span className="font-semibold capitalize">{data.founder_type.replace(/_/g, " ")}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Sector</span><span className="font-semibold">{data.sector}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Country</span><span className="font-semibold">{data.country || "Not given"}</span></div>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-email-address-2" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Email Address *</label>
+                  <label htmlFor="auth-email-address-2" className="text-xs font-semibold text-muted-foreground">Email Address *</label>
                   <Input id="auth-email-address-2" name="email" autoComplete="email" autoCapitalize="none" type="email" placeholder="founder@startup.com" value={data.email}
                     onChange={(e) => set("email", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-password-2" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 10 characters)</label>
+                  <label htmlFor="auth-password-2" className="text-xs font-semibold text-muted-foreground">Password * (min 10 characters)</label>
                   <Input id="auth-password-2" name="new-password" autoComplete="new-password" type="password" placeholder="••••••••" value={data.password}
                     onChange={(e) => set("password", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(3)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="submit" disabled={loading || !canContinue} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="submit" disabled={loading || !canContinue} className="flex-1 border-0">
                     {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                     Create Account <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
                 <div className="relative my-2 flex items-center justify-center">
                   <span className="absolute w-full border-t border-border"></span>
-                  <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or</span>
+                  <span className="relative bg-card px-3 text-xs text-muted-foreground font-semibold">Or</span>
                 </div>
                 <Button type="button" variant="outline" onClick={handleGoogleSignUpWithData} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
                   <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
@@ -861,18 +855,18 @@ export default function AuthPage() {
             {step === 1 && data.role === "advisor" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Your Background</h1>
+                  <h1 className="text-2xl font-semibold">Your Background</h1>
                   <p className="text-sm text-muted-foreground mt-1">Tell us about your professional experience.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-full-name-2" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+                    <label htmlFor="auth-full-name-2" className="text-xs font-semibold text-muted-foreground">Full Name *</label>
                     <Input id="auth-full-name-2" name="name" autoComplete="name" placeholder="Jane Osei" value={data.full_name}
                       onChange={(e) => set("full_name", e.target.value)} required
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-years-experience" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Years Experience *</label>
+                    <label htmlFor="auth-years-experience" className="text-xs font-semibold text-muted-foreground">Years Experience *</label>
                     <select id="auth-years-experience" value={data.years_experience} onChange={(e) => set("years_experience", e.target.value)}
                       className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                       <option value="">Select</option>
@@ -884,19 +878,19 @@ export default function AuthPage() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-linkedin-url" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</label>
+                  <label htmlFor="auth-linkedin-url" className="text-xs font-semibold text-muted-foreground">LinkedIn URL *</label>
                   <Input id="auth-linkedin-url" placeholder="https://linkedin.com/in/..." value={data.linkedin_url}
                     onChange={(e) => set("linkedin_url", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-portfolio-website" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Portfolio / Website *</label>
+                  <label htmlFor="auth-portfolio-website" className="text-xs font-semibold text-muted-foreground">Portfolio / Website *</label>
                   <Input id="auth-portfolio-website" placeholder="https://..." value={data.portfolio_url}
                     onChange={(e) => set("portfolio_url", e.target.value)}
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-geography" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Geography *</label>
+                  <label htmlFor="auth-geography" className="text-xs font-semibold text-muted-foreground">Geography *</label>
                   <select id="auth-geography" value={data.geography} onChange={(e) => set("geography", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                     <option value="">Select</option>
@@ -905,8 +899,7 @@ export default function AuthPage() {
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(0)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="flex-1 border-0">
                     Next: Expertise <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
@@ -917,7 +910,7 @@ export default function AuthPage() {
             {step === 2 && data.role === "advisor" && (
               <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Areas of Expertise</h1>
+                  <h1 className="text-2xl font-semibold">Areas of Expertise</h1>
                   <p className="text-sm text-muted-foreground mt-1">Select everything that applies to your experience.</p>
                 </div>
                 <TagSelect label="Expertise Areas * (select all that apply)"
@@ -925,8 +918,7 @@ export default function AuthPage() {
                   onChange={(v) => set("expertise_areas", v)} />
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(3)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(3)} className="flex-1 border-0">
                     Next: Your Story <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
@@ -937,25 +929,24 @@ export default function AuthPage() {
             {step === 3 && data.role === "advisor" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Your Story</h1>
+                  <h1 className="text-2xl font-semibold">Your Story</h1>
                   <p className="text-sm text-muted-foreground mt-1">This appears on your public advisor profile.</p>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-professional-bio" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Professional Bio *</label>
+                  <label htmlFor="auth-professional-bio" className="text-xs font-semibold text-muted-foreground">Professional Bio *</label>
                   <Textarea id="auth-professional-bio" placeholder="e.g. I was VP of Investments at a pan-African VC, reviewed 300+ startups annually for 7 years..."
                     value={data.bio} onChange={(e) => set("bio", e.target.value)} rows={5} required
                     className="resize-none bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-why-do-you-want-to-advise-on" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Why do you want to advise on VenturePrep? *</label>
+                  <label htmlFor="auth-why-do-you-want-to-advise-on" className="text-xs font-semibold text-muted-foreground">Why do you want to advise on VenturePrep? *</label>
                   <Textarea id="auth-why-do-you-want-to-advise-on" placeholder="What motivates you to help African founders..."
                     value={data.why_join} onChange={(e) => set("why_join", e.target.value)} rows={2}
                     className="resize-none bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(4)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(4)} className="flex-1 border-0">
                     Final Step <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
@@ -966,38 +957,37 @@ export default function AuthPage() {
             {step === 4 && data.role === "advisor" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Create your login</h1>
+                  <h1 className="text-2xl font-semibold">Create your login</h1>
                   <p className="text-sm text-muted-foreground mt-1">
                     Almost done, <strong className="text-foreground">{data.full_name.split(" ")[0] || "there"}</strong>! Your application goes to admin for approval.
                   </p>
                 </div>
-                <div className="p-3 rounded-[8px] bg-brand-500/5 border border-brand-200 text-xs space-y-1">
+                <div className="p-3 rounded-lg bg-brand-500/5 border border-brand-200 text-xs space-y-1">
                   <p className="font-semibold text-brand-700"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Approval required</p>
                   <p className="text-muted-foreground">After signing up, an admin reviews your application within 48 hours. You'll be notified by email.</p>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-email-address-3" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Email Address *</label>
+                  <label htmlFor="auth-email-address-3" className="text-xs font-semibold text-muted-foreground">Email Address *</label>
                   <Input id="auth-email-address-3" name="email" autoComplete="email" autoCapitalize="none" type="email" placeholder="jane@vcfirm.com" value={data.email}
                     onChange={(e) => set("email", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-password-3" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 10 characters)</label>
+                  <label htmlFor="auth-password-3" className="text-xs font-semibold text-muted-foreground">Password * (min 10 characters)</label>
                   <Input id="auth-password-3" name="new-password" autoComplete="new-password" type="password" placeholder="••••••••" value={data.password}
                     onChange={(e) => set("password", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(3)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="submit" disabled={loading || !canContinue} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="submit" disabled={loading || !canContinue} className="flex-1 border-0">
                     {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    Submit Application <ArrowRight className="h-4 w-4 ml-2" />
+                    Send application <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
                 <div className="relative my-2 flex items-center justify-center">
                   <span className="absolute w-full border-t border-border"></span>
-                  <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or</span>
+                  <span className="relative bg-card px-3 text-xs text-muted-foreground font-semibold">Or</span>
                 </div>
                 <Button type="button" variant="outline" onClick={handleGoogleSignUpWithData} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
                   <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
@@ -1017,31 +1007,31 @@ export default function AuthPage() {
             {step === 1 && data.role === "investor" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Your Background</h1>
+                  <h1 className="text-2xl font-semibold">Your Background</h1>
                   <p className="text-sm text-muted-foreground mt-1">We verify investor accounts via your work email domain.</p>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-full-name-3" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+                  <label htmlFor="auth-full-name-3" className="text-xs font-semibold text-muted-foreground">Full Name *</label>
                   <Input id="auth-full-name-3" name="name" autoComplete="name" placeholder="e.g. Jane Osei" value={data.full_name}
                     onChange={(e) => set("full_name", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-firm-fund-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm / Fund Name *</label>
+                    <label htmlFor="auth-firm-fund-name" className="text-xs font-semibold text-muted-foreground">Firm / Fund Name *</label>
                     <Input id="auth-firm-fund-name" autoComplete="organization" placeholder="e.g. Novastar Ventures" value={data.firm_name}
                       onChange={(e) => set("firm_name", e.target.value)} required
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-title" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Title *</label>
+                    <label htmlFor="auth-title" className="text-xs font-semibold text-muted-foreground">Title *</label>
                     <Input id="auth-title" placeholder="e.g. Principal" value={data.title}
                       onChange={(e) => set("title", e.target.value)}
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-investor-type" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Investor Type *</label>
+                  <label htmlFor="auth-investor-type" className="text-xs font-semibold text-muted-foreground">Investor Type *</label>
                   <select id="auth-investor-type" value={data.investor_type} onChange={(e) => set("investor_type", e.target.value)}
                     className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                     <option value="">Select</option>
@@ -1055,15 +1045,14 @@ export default function AuthPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-linkedin-url-2" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">LinkedIn URL *</label>
+                  <label htmlFor="auth-linkedin-url-2" className="text-xs font-semibold text-muted-foreground">LinkedIn URL *</label>
                   <Input id="auth-linkedin-url-2" placeholder="https://linkedin.com/in/..." value={data.linkedin_url}
                     onChange={(e) => set("linkedin_url", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(0)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(2)} className="flex-1 border-0">
                     Next: Thesis <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
@@ -1074,12 +1063,12 @@ export default function AuthPage() {
             {step === 2 && data.role === "investor" && (
               <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Your Thesis</h1>
+                  <h1 className="text-2xl font-semibold">Your Thesis</h1>
                   <p className="text-sm text-muted-foreground mt-1">This powers your deal-flow matches. Target geographies are optional.</p>
                 </div>
                 <TagSelect label="Target Sectors *" options={SECTORS} selected={data.target_sectors} onChange={(v) => set("target_sectors", v)} />
                 <div role="group" aria-label="Target Stages" className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Stages *</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Target Stages *</p>
                   <div className="flex flex-wrap gap-2">
                     {STAGES.map((s) => {
                       const selected = data.target_stages.includes(s.value);
@@ -1098,13 +1087,13 @@ export default function AuthPage() {
                 <TagSelect label="Business Models *" options={BUSINESS_MODELS} selected={data.target_business_models} onChange={(v) => set("target_business_models", v)} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-check-size-min" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Min (USD) *</label>
+                    <label htmlFor="auth-check-size-min" className="text-xs font-semibold text-muted-foreground">Check Size Min (USD) *</label>
                     <Input id="auth-check-size-min" type="number" placeholder="e.g. 25000" value={data.check_size_min_usd}
                       onChange={(e) => set("check_size_min_usd", e.target.value)}
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="auth-check-size-max" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Check Size Max (USD) *</label>
+                    <label htmlFor="auth-check-size-max" className="text-xs font-semibold text-muted-foreground">Check Size Max (USD) *</label>
                     <Input id="auth-check-size-max" type="number" placeholder="e.g. 500000" value={data.check_size_max_usd}
                       onChange={(e) => set("check_size_max_usd", e.target.value)}
                       className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
@@ -1112,8 +1101,7 @@ export default function AuthPage() {
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="button" disabled={!canContinue} onClick={() => setStep(3)} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="button" disabled={!canContinue} onClick={() => setStep(3)} className="flex-1 border-0">
                     Final Step <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
@@ -1124,12 +1112,12 @@ export default function AuthPage() {
             {step === 3 && data.role === "investor" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-400">
                 <div className="text-center mb-4">
-                  <h1 className="text-2xl font-extrabold">Create your login</h1>
+                  <h1 className="text-2xl font-semibold">Create your login</h1>
                   <p className="text-sm text-muted-foreground mt-1">
                     Almost done, <strong className="text-foreground">{data.full_name.split(" ")[0] || "there"}</strong>!
                   </p>
                 </div>
-                <div className="p-3 rounded-[8px] bg-primary/5 border border-primary/20 text-xs space-y-1">
+                <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs space-y-1">
                   <p className="font-semibold text-foreground"><Lock className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Work email required</p>
                   <p className="text-muted-foreground">
                     We verify investor accounts by matching your work email domain against our investor directory —
@@ -1137,28 +1125,27 @@ export default function AuthPage() {
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-work-email-address" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Work Email Address *</label>
+                  <label htmlFor="auth-work-email-address" className="text-xs font-semibold text-muted-foreground">Work Email Address *</label>
                   <Input id="auth-work-email-address" name="email" autoComplete="email" autoCapitalize="none" type="email" placeholder="jane@yourfund.com" value={data.email}
                     onChange={(e) => set("email", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-password-4" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Password * (min 10 characters)</label>
+                  <label htmlFor="auth-password-4" className="text-xs font-semibold text-muted-foreground">Password * (min 10 characters)</label>
                   <Input id="auth-password-4" name="new-password" autoComplete="new-password" type="password" placeholder="••••••••" value={data.password}
                     onChange={(e) => set("password", e.target.value)} required
                     className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
                 </div>
                 <div className="flex gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1"><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
-                  <Button type="submit" disabled={loading || !canContinue} className="flex-1 border-0"
-                    style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(var(--accent) / 0.25)" }}>
+                  <Button type="submit" disabled={loading || !canContinue} className="flex-1 border-0">
                     {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                     Create Account <ArrowRight className="h-4 w-4 ml-2" />
                   </Button>
                 </div>
                 <div className="relative my-2 flex items-center justify-center">
                   <span className="absolute w-full border-t border-border"></span>
-                  <span className="relative bg-card px-3 text-xs text-muted-foreground uppercase tracking-wider font-semibold">Or</span>
+                  <span className="relative bg-card px-3 text-xs text-muted-foreground font-semibold">Or</span>
                 </div>
                 <Button type="button" variant="outline" onClick={handleGoogleSignUpWithData} size="lg" className="w-full h-11 font-semibold" disabled={loading}>
                   <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
@@ -1180,7 +1167,7 @@ export default function AuthPage() {
 
             <p className="text-center text-sm text-muted-foreground mt-6">
               Already have an account?{" "}
-              <button type="button" onClick={() => setIsSignUp(false)} className="inline-flex min-h-10 items-center text-primary font-semibold hover:underline">Log In</button>
+              <button type="button" onClick={() => setIsSignUp(false)} className="inline-flex min-h-10 items-center text-primary font-semibold hover:underline">Log in</button>
             </p>
           </form>
           )}

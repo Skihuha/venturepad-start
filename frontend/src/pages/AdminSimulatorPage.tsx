@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save, Scale, FlaskConical, CheckCircle2, XCircle, ChevronDown } from "@/components/icons";
@@ -87,7 +88,7 @@ function WeightsEditor() {
   return (
     <Card className="p-4 sm:p-6 space-y-4">
       <div>
-        <h2 className="flex items-center gap-2 font-bold text-lg"><Scale className="h-5 w-5 text-primary" /> What investors weigh</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-lg"><Scale className="h-5 w-5 text-primary" /> What investors weigh</h2>
         <p className="text-sm text-muted-foreground mt-1">
           How much each area counts at each stage. A higher weight means more questions on it and a bigger share of the score. 0 skips the area. Changes apply to meetings started after you save.
         </p>
@@ -111,11 +112,11 @@ function WeightsEditor() {
                   className="col-span-2 sm:col-span-1 row-start-2 sm:row-start-auto accent-primary" aria-label={`${label} weight slider`} />
                 <input id={`w-${k}`} type="number" min={0} max={100} value={draft[k] ?? 0}
                   onChange={(e) => setDraft((d) => ({ ...d, [k]: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) }))}
-                  className="w-[72px] h-9 rounded-[8px] border bg-background px-2 text-sm text-right tabular-nums col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto" />
+                  className="w-[72px] h-9 rounded-lg border bg-background px-2 text-sm text-right tabular-nums col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto" />
               </div>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t">
-              <p className={cn("text-sm font-bold", total === 100 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>
+              <p className={cn("text-sm font-semibold", total === 100 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>
                 Total {total}/100{total !== 100 && ` — ${total > 100 ? "take away" : "add"} ${Math.abs(100 - total)}`}
               </p>
               <Button onClick={save} disabled={saving || total !== 100 || !dirty} className="gap-2">
@@ -144,7 +145,7 @@ function EvalRuns() {
   return (
     <Card className="p-4 sm:p-6 space-y-4">
       <div>
-        <h2 className="flex items-center gap-2 font-bold text-lg"><FlaskConical className="h-5 w-5 text-primary" /> Nightly quality checks</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-lg"><FlaskConical className="h-5 w-5 text-primary" /> Nightly quality checks</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Each night an AI founder (strong, vague, overconfident, first-timer or rambling) plays a full meeting.
           {passRate !== null && <> Last {data!.length} runs: <b>{passRate}% passed</b>.</>}
@@ -180,7 +181,7 @@ function EvalRuns() {
                         </li>
                       ))}
                     </ul>
-                    <div className="max-h-80 overflow-y-auto rounded-[8px] border bg-muted/30 p-3 space-y-2 text-xs">
+                    <div className="max-h-80 overflow-y-auto rounded-lg border bg-muted/30 p-3 space-y-2 text-xs">
                       {r.transcript.map((t, i) => (
                         <p key={i}><b className={t.speaker === "persona" ? "text-primary" : ""}>{t.speaker === "persona" ? "Investor" : "Founder"}:</b> {t.content}</p>
                       ))}
@@ -197,11 +198,8 @@ function EvalRuns() {
 
 export default function AdminSimulatorPage() {
   return (
-    <div className="max-w-4xl mx-auto w-full space-y-5 py-6 pb-12">
-      <div>
-        <h1 className="text-2xl font-black">Pitch Simulator</h1>
-        <p className="text-sm text-muted-foreground">Tune what the investor weighs, and check the meetings stay human.</p>
-      </div>
+    <div className="max-w-4xl space-y-5">
+      <PageHeader title="Pitch Simulator" description="What the investor weighs, and checks that the meetings stay human." />
       <WeightsEditor />
       <EvalRuns />
     </div>

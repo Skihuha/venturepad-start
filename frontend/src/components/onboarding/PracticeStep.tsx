@@ -63,7 +63,7 @@ export function PracticeStep({ audience, userId, onDone }: { audience: Audience 
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <a href={valid ? googleSlotUrl(s) : undefined} target="_blank" rel="noopener noreferrer" onClick={() => void keep("google")}
           aria-disabled={!valid} data-testid="practice-google"
-          className="min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2 px-4 aria-disabled:opacity-50">
+          className="min-h-[48px] rounded-full bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2 px-4 aria-disabled:opacity-50">
           <CalendarPlus className="h-5 w-5" /> {C.practiceGoogle}
         </a>
         <button type="button" onClick={() => void keep("ics")} disabled={!valid} data-testid="practice-ics"

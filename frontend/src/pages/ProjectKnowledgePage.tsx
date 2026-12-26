@@ -1,7 +1,8 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { LoadError } from "@/components/layout/LoadError";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Database, FolderLock, Home, Loader2, MessageSquare, Save, Share2, Files, Fingerprint } from "@/components/icons";
+import { FolderLock, Home, Loader2, MessageSquare, Save, Share2, Files, Fingerprint } from "@/components/icons";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -96,15 +97,8 @@ export default function FounderVaultPage() {
   const workspaceDoc = workspace ? docs.find((d) => d.id === workspace.id) ?? null : null;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6 p-2 sm:p-4">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black flex items-center gap-2">
-            <Database className="h-5 w-5 sm:h-6 sm:w-6 text-primary shrink-0" /> Founder Vault
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">Share your deck or data room with investors, and see what they actually read.</p>
-        </div>
-      </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader tool="vault" description="Share your deck or data room with investors, and see what they read." />
 
       {redraw && (redraw.done < redraw.total || redraw.failed > 0) && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm space-y-2" role="status">
@@ -124,9 +118,9 @@ export default function FounderVaultPage() {
       <div className="flex gap-1 border-b border-border/60 overflow-x-auto mobile-scroll-x">
         {tabs.map((t) => (
           <button aria-pressed={activeTab === t.id} key={t.id} id={`vault-tab-${t.id}`} onClick={() => go(t.id)}
-            className={cn("flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0",
-              activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            <t.icon className="h-4 w-4" /> {t.label}
+            className={cn("flex h-11 items-center gap-1.5 px-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              activeTab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {t.label}
             {(t.id === "questions" || (isMobile && t.id === "activity")) && openQuestions > 0 && <Badge className="h-4 px-1 text-xs ml-0.5">{openQuestions}</Badge>}
           </button>
         ))}

@@ -78,7 +78,7 @@ export function AfricaTileMap({ data, names, metricLabel, formatValue = (v) => S
                   backgroundColor: b >= 0 ? `hsl(var(--primary) / ${STEPS[b]})` : undefined,
                 }}
                 className={cn(
-                  "aspect-square rounded-[4px] text-xs font-semibold flex items-center justify-center transition-shadow outline-none",
+                  "aspect-square rounded-sm text-xs font-semibold flex items-center justify-center transition-shadow outline-none",
                   b < 0 && "bg-muted text-muted-foreground",
                   b >= 0 && (b >= 3 ? "text-primary-foreground" : "text-foreground"),
                   (selected === iso || hover === iso) && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
@@ -114,10 +114,10 @@ export function AfricaTileMap({ data, names, metricLabel, formatValue = (v) => S
 
       {/* Legend */}
       <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-[3px] bg-muted inline-block" /> none</span>
+        <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-sm bg-muted inline-block" /> none</span>
         <span>fewer</span>
         {STEPS.map((o) => (
-          <span key={o} className="h-3 w-5 rounded-[3px] inline-block" style={{ backgroundColor: `hsl(var(--primary) / ${o})` }} />
+          <span key={o} className="h-3 w-5 rounded-sm inline-block" style={{ backgroundColor: `hsl(var(--primary) / ${o})` }} />
         ))}
         <span>more {metricLabel}</span>
       </div>

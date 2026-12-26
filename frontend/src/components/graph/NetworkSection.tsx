@@ -51,7 +51,7 @@ export function InvestorNetworkSection({ investorId }: { investorId?: string }) 
       </div>
       {isLoading ? <div className="h-24 rounded bg-muted/40 animate-pulse" /> : (
         <Tabs defaultValue="co">
-          <TabsList className="w-full sm:w-auto overflow-x-auto justify-start">
+          <TabsList>
             <TabsTrigger value="co">Co-investors ({co.length})</TabsTrigger>
             <TabsTrigger value="pf">Portfolio ({pf.length})</TabsTrigger>
             {aff.length > 0 && <TabsTrigger value="aff">Affiliations ({aff.length})</TabsTrigger>}
@@ -121,7 +121,7 @@ export function CompanyNetworkSection({ companyId }: { companyId?: string }) {
       </div>
       {isLoading ? <div className="h-24 rounded bg-muted/40 animate-pulse" /> : (
         <Tabs defaultValue="inv">
-          <TabsList className="w-full sm:w-auto overflow-x-auto justify-start">
+          <TabsList>
             <TabsTrigger value="inv">Investors ({inv.length})</TabsTrigger>
             <TabsTrigger value="sim">Same investors ({sim.length})</TabsTrigger>
           </TabsList>

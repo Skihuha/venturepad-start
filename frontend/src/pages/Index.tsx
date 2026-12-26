@@ -77,7 +77,7 @@ const kes = (n: number) => `KES ${n.toLocaleString("en-KE")}`;
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border border-border/60 rounded-xl bg-card/40">
+    <div className="border border-border/60 rounded-lg bg-card/40">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="w-full min-h-[56px] flex items-center justify-between gap-4 px-5 py-4 text-left">
         <span className="font-semibold">{q}</span>
@@ -138,8 +138,8 @@ export default function Index() {
             <button type="button" onClick={toggle} aria-label={`Theme: ${THEME_LABELS[themePref]}`} className="hidden sm:flex h-10 w-10 items-center justify-center rounded-lg border border-border/60 text-muted-foreground hover:text-foreground">
               {theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <Link to="/login" className="hidden sm:inline-flex whitespace-nowrap items-center min-h-[40px] px-4 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">Log in</Link>
-            <Link to="/login?signup=1" className="inline-flex whitespace-nowrap items-center min-h-[40px] px-4 rounded-lg text-sm font-black text-black bg-accent hover:bg-accent/90" data-testid="nav-signup">Sign up free</Link>
+            <Link to="/login" className="hidden sm:inline-flex whitespace-nowrap items-center min-h-[40px] px-4 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground">Log in</Link>
+            <Link to="/login?signup=1" className="inline-flex whitespace-nowrap items-center min-h-[40px] px-4 rounded-lg text-sm font-semibold text-black bg-accent hover:bg-accent/90" data-testid="nav-signup">Sign up free</Link>
             <button type="button" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu} className="lg:hidden flex h-10 w-10 items-center justify-center rounded-lg border border-border/60" data-testid="home-menu">
               {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -171,11 +171,11 @@ export default function Index() {
         <div className="max-w-6xl mx-auto">
           <SectionHead kicker="Pricing" title="Pay for the days you need." sub="Founder DNA is free, and MyGee's gift when you join is 2 investor profiles, 2 deck reviews and 2 pitch practices, yours until you use them. After that, short packages: M-Pesa or card, one payment, nothing renews." />
           <div className={cn("flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:overflow-visible", allPrices ? "md:grid-cols-5" : "md:grid-cols-3")} data-testid="home-prices" tabIndex={0} role="group" aria-label="Packages and prices">
-            {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-2xl bg-card/60 animate-pulse" />)}
+            {prices.isLoading && [0, 1, 2].map((i) => <div key={i} className="h-40 min-w-[70%] md:min-w-0 rounded-lg bg-card/60 animate-pulse" />)}
             {(shown.length ? shown : prices.data ?? []).map((p) => (
-              <Link key={p.id} to="/login?signup=1" aria-label={`${p.name}, ${kes(p.price_kes)}, ${duration(p.hours)}: sign up free first, pay when you need it`} className={cn("transition-colors hover:border-accent snap-start shrink-0 min-w-[70%] sm:min-w-[45%] md:min-w-0 rounded-2xl border bg-background p-5 flex flex-col", p.id === "pitch" ? "border-accent/60" : "border-border/60")}>
-                <p className="font-bold">{p.name}</p>
-                <p className="mt-2 text-2xl font-black tabular-nums">{kes(p.price_kes)}</p>
+              <Link key={p.id} to="/login?signup=1" aria-label={`${p.name}, ${kes(p.price_kes)}, ${duration(p.hours)}: sign up free first, pay when you need it`} className={cn("transition-colors hover:border-accent snap-start shrink-0 min-w-[70%] sm:min-w-[45%] md:min-w-0 rounded-lg border bg-background p-5 flex flex-col", p.id === "pitch" ? "border-accent/60" : "border-border/60")}>
+                <p className="font-semibold">{p.name}</p>
+                <p className="mt-2 text-2xl font-semibold tabular-nums">{kes(p.price_kes)}</p>
                 <p className="text-xs font-semibold text-muted-foreground">{duration(p.hours)}</p>
                 {p.tagline && <p className="mt-3 text-sm text-muted-foreground leading-snug">{p.tagline}</p>}
                 <ul className="mt-3 space-y-1 text-xs flex-1" data-testid="price-includes">
@@ -200,13 +200,13 @@ export default function Index() {
           <SectionHead kicker="Questions" title="Before you start." />
           <div className="grid gap-3">{(allFaq ? FAQ : FAQ.slice(0, 4)).map((f) => <FaqItem key={f.q} {...f} />)}</div>
           {!allFaq && FAQ.length > 4 && (
-            <button type="button" onClick={() => setAllFaq(true)} className="mt-3 w-full min-h-[48px] rounded-xl border border-border/60 font-bold text-sm">
+            <button type="button" onClick={() => setAllFaq(true)} className="mt-3 w-full min-h-[48px] rounded-lg border border-border/60 font-semibold text-sm">
               {FAQ.length - 4} more questions
             </button>
           )}
           <p className="mt-8 text-sm text-muted-foreground">
-            Running an accelerator? <Link to="/solutions/accelerators" className="inline-flex min-h-[40px] items-center font-bold text-accent underline">Get your whole cohort investor-ready</Link>
-            {HUMAN_CHAT_READY && <> or <a href={HUMAN_LINK} target="_blank" rel="noreferrer" className="inline-flex min-h-[40px] items-center font-bold text-accent underline">talk to us</a></>}.
+            Running an accelerator? <Link to="/solutions/accelerators" className="inline-flex min-h-[40px] items-center font-semibold text-accent underline">Get your whole cohort investor-ready</Link>
+            {HUMAN_CHAT_READY && <> or <a href={HUMAN_LINK} target="_blank" rel="noreferrer" className="inline-flex min-h-[40px] items-center font-semibold text-accent underline">talk to us</a></>}.
           </p>
         </div>
       </section>
@@ -227,7 +227,7 @@ export default function Index() {
             { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], ["About us", "/about"], [HUMAN_CHAT_READY ? "Contact us" : "WhatsApp channel", HUMAN_LINK]] },
           ].map((col) => (
             <div key={col.h}>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">{col.h}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">{col.h}</p>
               <ul>
                 {col.items.map(([l, h]) => (
                   <li key={l}>
@@ -257,8 +257,8 @@ export default function Index() {
       {pastHero && (
         <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur px-3 pt-2.5 flex gap-2"
           style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))" }} data-testid="sticky-start">
-          <Link to={matchHref} onClick={() => trackEvent("match_cta", { place: "sticky" })} className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-xl font-black text-black bg-accent text-sm shadow-[0_3px_0_0_hsl(96_45%_36%)] active:translate-y-[2px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow] duration-100">See who funds mine <ArrowRight className="h-4 w-4" /></Link>
-          <Link to="/login?signup=1" className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-xl border border-border/70 font-bold text-sm">Sign up</Link>
+          <Link to={matchHref} onClick={() => trackEvent("match_cta", { place: "sticky" })} className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[48px] rounded-lg font-semibold text-black bg-accent text-sm shadow-[0_3px_0_0_hsl(96_45%_36%)] active:translate-y-[2px] active:shadow-[0_1px_0_0_hsl(96_45%_36%)] transition-[transform,box-shadow] duration-100">See who funds mine <ArrowRight className="h-4 w-4" /></Link>
+          <Link to="/login?signup=1" className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-lg border border-border/70 font-semibold text-sm">Sign up</Link>
           <span aria-hidden className="w-12 shrink-0" />
         </div>
       )}

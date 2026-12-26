@@ -218,8 +218,7 @@ function DnaV3Page() {
       {screen === "intro" && (
         <div className="space-y-6">
           <div className="text-center space-y-2">
-            <Dna className="h-12 w-12 mx-auto text-primary" />
-            <h1 className="text-3xl font-black tracking-tight">What kind of founder are you, really?</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">What kind of founder are you, really?</h1>
             <p className="text-muted-foreground">14 questions, about 8 minutes. MyGee reads every word you write, quotes it back to you, and tells you whether to raise now. Investors will read you just as closely.</p>
           </div>
           {/* Signed-in founders get MyGee's line in the tool intro above; guests get it here. */}
@@ -232,23 +231,23 @@ function DnaV3Page() {
             </Card>
           )}
           <div className="space-y-2">
-            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">Where's your startup today?</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">Where's your startup today?</h2>
             <div className="grid sm:grid-cols-2 gap-2">
               {STAGES.map((s) => (
                 <button aria-pressed={draft.stage === s.id} key={s.id} type="button" onClick={() => update({ stage: s.id })}
-                  className={cn("rounded-xl border-2 p-3 text-left text-sm font-bold transition-all", draft.stage === s.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
+                  className={cn("rounded-lg border-2 p-3 text-left text-sm font-semibold transition-all", draft.stage === s.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
                   <EmojiIcon emoji={s.emoji} className="inline-block h-5 w-5 mr-2 -mt-0.5 align-middle text-primary" />{s.label}
                 </button>
               ))}
             </div>
           </div>
           <div className="space-y-2">
-            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should MyGee talk to you?</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">How should MyGee talk to you?</h2>
             <div className="grid sm:grid-cols-3 gap-2">
               {TONES.map((t) => (
                 <button aria-pressed={draft.tone === t.id} key={t.id} type="button" onClick={() => update({ tone: t.id })}
-                  className={cn("rounded-xl border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
-                  <div className="font-black text-sm"><EmojiIcon emoji={t.emoji} className="inline-block h-4 w-4 mr-1.5 -mt-0.5 align-middle text-primary" />{t.label}</div>
+                  className={cn("rounded-lg border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
+                  <div className="font-semibold text-sm"><EmojiIcon emoji={t.emoji} className="inline-block h-4 w-4 mr-1.5 -mt-0.5 align-middle text-primary" />{t.label}</div>
                   <div className="text-xs text-muted-foreground">{t.sub}</div>
                 </button>
               ))}
@@ -263,7 +262,7 @@ function DnaV3Page() {
 
       {(screen === "quiz" || screen === "teaser") && (
         <div className="space-y-1">
-          <div className="flex justify-between text-xs font-bold text-muted-foreground">
+          <div className="flex justify-between text-xs font-semibold text-muted-foreground">
             <span>Level {level.level} of 3 · {level.title}</span><span>{progress}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} /></div>
@@ -272,13 +271,13 @@ function DnaV3Page() {
 
       {screen === "quiz" && (
         <Card className="p-5 sm:p-6 space-y-4" data-testid={`dna-q-${q.id}`}>
-          <h2 className="text-xl font-black leading-snug">{follow ? <><span className="text-primary">MyGee asks:</span> {follow.question}</> : q.text}</h2>
+          <h2 className="text-xl font-semibold leading-snug">{follow ? <><span className="text-primary">MyGee asks:</span> {follow.question}</> : q.text}</h2>
           {!follow && q.hint && <p className="text-xs text-muted-foreground">{q.hint}</p>}
           {q.kind === "tap" ? (
             <div className="grid gap-2">
               {q.choices!.map((c) => (
                 <button key={c.id} type="button" onClick={() => tap(c.id)}
-                  className={cn("rounded-xl border-2 p-3 text-left text-sm font-semibold flex items-center gap-3 transition-all hover:border-primary/50 hover:bg-primary/[0.03]", draft.taps[q.id] === c.id && "border-primary bg-primary/5")}>
+                  className={cn("rounded-lg border-2 p-3 text-left text-sm font-semibold flex items-center gap-3 transition-all hover:border-primary/50 hover:bg-primary/[0.03]", draft.taps[q.id] === c.id && "border-primary bg-primary/5")}>
                   <EmojiIcon emoji={c.emoji} className="h-6 w-6 shrink-0 text-primary" />{c.label}
                 </button>
               ))}
@@ -316,8 +315,8 @@ function DnaV3Page() {
         return (
           <Card className="p-6 text-center space-y-3" data-testid="dna-teaser">
             <Award className="h-8 w-8 mx-auto text-primary" />
-            <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">Level {done.level} done · {done.title}</p>
-            <p className="text-xl font-black">{line}</p>
+            <p className="text-xs font-semibold text-muted-foreground">Level {done.level} done · {done.title}</p>
+            <p className="text-xl font-semibold">{line}</p>
             <p className="text-sm text-muted-foreground">{last ? "That's everything. Ready to meet yourself?" : `${3 - done.level} more level${done.level === 2 ? "" : "s"} to find out what that costs you.`}</p>
             <Button onClick={() => (last ? generate() : setScreen("quiz"))}>{last ? "Reveal my Founder Type" : "Keep going"} <ArrowRight className="h-4 w-4 ml-1" /></Button>
           </Card>
@@ -327,7 +326,7 @@ function DnaV3Page() {
       {screen === "gate" && (
         <Card className="p-6 text-center space-y-3" data-testid="dna-gate">
           <Lock className="h-12 w-12 mx-auto text-muted-foreground" />
-          <h2 className="text-xl font-black">Your Founder Type is ready.</h2>
+          <h2 className="text-xl font-semibold">Your Founder Type is ready.</h2>
           <p className="text-sm text-muted-foreground">{user
             ? "Something went wrong building it. Your answers are safe — try again."
             : "Sign up free to reveal it — we'll email you a copy too. Your answers are saved on this device, so nothing is lost."}</p>

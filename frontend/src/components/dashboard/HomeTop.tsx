@@ -1,7 +1,7 @@
 // ── Home, top half ────────────────────────────────────────────────────────────
 // Blocks, in the order a founder needs them on a phone:
+//   1. Your next step (first unfinished step of the path): the page's one main action
 //   0. Your goal and its plan (GoalCard; "Change" reopens MyGee's interview)
-//   1. Your next step (first unfinished step of the path)
 //   2. Readiness score + what would raise it + history line
 //   3. Your path to investor-ready (checklist) + continue where you left off
 //   4. Package (top up in place) + saved deadlines + follow-ups + your market
@@ -13,7 +13,7 @@ import { IntroRequests } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, Circle, CalendarDays, Bell, Compass, History, Package, Briefcase, UserCheck, Newspaper } from "@/components/icons";
+import { ArrowRight, CheckCircle2, Circle, History, Briefcase, UserCheck, Newspaper } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -23,8 +23,7 @@ import { BuySheet } from "@/components/billing/BuySheet";
 import { supabase } from "@/lib/supabase";
 import { InstallPrompt } from "@/components/layout/InstallPrompt";
 import { GSpeechBubble } from "@/components/g/GSpeechBubble";
-import { AskGButton } from "@/components/g/GGuidePanel";
-import { G_DASHBOARD, G_GUIDE } from "@/content/g-copy";
+import { G_DASHBOARD } from "@/content/g-copy";
 import { GeeChecks } from "./GeeChecks";
 import { GoalCard } from "./GoalCard";
 import { FixFirst } from "./FixFirst";
@@ -80,24 +79,19 @@ export function HomeTop({ readiness }: { readiness: any }) {
 
   return (
     <div className="space-y-4 sm:space-y-5" data-testid="home-top">
-      <div className="flex flex-col sm:flex-row sm:items-start gap-2">
-        {greeting.open && <GSpeechBubble message={G_DASHBOARD.firstGreeting} dismissible onDismiss={greeting.close} className="flex-1" testId="g-greeting" />}
-        <AskGButton guide={G_GUIDE.home} className="self-start sm:ml-auto sm:mt-1" />
-      </div>
-      {/* 0 ── Your goal (from MyGee's first-sign-in interview) */}
-      <GoalCard />
+      {greeting.open && <GSpeechBubble message={G_DASHBOARD.firstGreeting} dismissible onDismiss={greeting.close} testId="g-greeting" />}
       {/* 1 ── Your next step */}
-      <Card className="p-4 sm:p-5 border-2 border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
+      <Card className="p-4 sm:p-5 border-primary/40 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-testid="next-step">
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">Your next step</p>
+          <p className="text-xs font-semibold text-muted-foreground">Your next step</p>
           {isLoading ? <div className="h-6 w-48 rounded bg-muted animate-pulse mt-1" /> : next ? (
             <>
-              <p className="text-base sm:text-lg font-bold mt-0.5">{next.label}</p>
+              <p className="text-base sm:text-lg font-semibold mt-0.5">{next.label}</p>
               <p className="text-sm text-muted-foreground">{next.why}</p>
             </>
           ) : (
             <>
-              <p className="text-base sm:text-lg font-bold mt-0.5">You've done every step. Keep it fresh.</p>
+              <p className="text-base sm:text-lg font-semibold mt-0.5">You've done every step. Keep it fresh.</p>
               <p className="text-sm text-muted-foreground">Check your follow-ups and new funding calls each week.</p>
             </>
           )}
@@ -109,26 +103,29 @@ export function HomeTop({ readiness }: { readiness: any }) {
         )}
       </Card>
 
+      {/* 0 ── Your goal (from MyGee's first-sign-in interview) */}
+      <GoalCard />
+
       {/* The biggest gap across Founder DNA, the deck and practice meetings */}
       <FixFirst />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 items-start gap-4 sm:gap-5">
         {/* 2 ── Readiness score */}
         <Card className="p-4 sm:p-5 lg:col-span-4" data-testid="readiness-score">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Readiness score</p>
+          <p className="text-xs font-semibold text-muted-foreground">Readiness score</p>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-5xl font-black tracking-tight tabular-nums">{score > 0 ? score : "—"}</span>
+            <span className="text-5xl font-semibold tracking-tight tabular-nums">{score > 0 ? score : "—"}</span>
             <span className="text-sm text-muted-foreground">/ 100 · {label}</span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">Built from Founder DNA, Deck Doctor and the Pitch Simulator.</p>
           <ScoreLine points={path?.history ?? []} />
           {tips.length > 0 && (
             <div className="mt-3 pt-3 border-t border-border space-y-1">
-              <p className="text-xs font-bold">What would raise it</p>
+              <p className="text-xs font-semibold">What would raise it</p>
               {tips.map((t) => (
                 <Link key={t.label} to={t.href} className="flex items-center justify-between gap-3 min-h-10 text-sm hover:text-accent">
                   <span>{t.label}</span>
-                  <span className="text-accent font-bold tabular-nums shrink-0">+{t.points}</span>
+                  <span className="text-accent font-semibold tabular-nums shrink-0">+{t.points}</span>
                 </Link>
               ))}
             </div>
@@ -138,8 +135,8 @@ export function HomeTop({ readiness }: { readiness: any }) {
         {/* 3 ── Path checklist + continue */}
         <Card className="p-4 sm:p-5 lg:col-span-5" data-testid="founder-path">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your path to investor-ready</p>
-            {path && <span className="text-xs font-bold tabular-nums">{path.doneCount} of {path.steps.length}</span>}
+            <p className="text-xs font-semibold text-muted-foreground">Your path to investor-ready</p>
+            {path && <span className="text-xs font-semibold tabular-nums">{path.doneCount} of {path.steps.length}</span>}
           </div>
           {path && (
             <div className="h-1.5 rounded-full bg-border mt-2">
@@ -149,7 +146,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
           <ol className="mt-2">
             {(path?.steps ?? []).map((s) => (
               <li key={s.key}>
-                <Link to={s.href} className={cn("flex items-center gap-2.5 min-h-11 text-sm rounded-md px-1 hover:bg-secondary/50", next?.key === s.key && "font-bold")}>
+                <Link to={s.href} className={cn("flex items-center gap-2.5 min-h-11 text-sm rounded-md px-1 hover:bg-secondary/50", next?.key === s.key && "font-semibold")}>
                   {s.done
                     ? <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 shrink-0" />
                     : <Circle className="h-4 w-4 text-muted-foreground shrink-0" />}
@@ -161,7 +158,7 @@ export function HomeTop({ readiness }: { readiness: any }) {
           </ol>
           {!!path?.continueItems.length && (
             <div className="mt-3 pt-3 border-t border-border">
-              <p className="text-xs font-bold mb-1">Continue where you left off</p>
+              <p className="text-xs font-semibold mb-1">Continue where you left off</p>
               {path.continueItems.map((c) => (
                 <Link key={c.href + c.label} to={c.href} className="flex items-center justify-between gap-3 min-h-11 text-sm hover:text-accent">
                   <span className="min-w-0"><span className="block truncate">{c.label}</span><span className="block text-xs text-muted-foreground">{c.detail}</span></span>
@@ -175,35 +172,35 @@ export function HomeTop({ readiness }: { readiness: any }) {
         {/* 4 ── Package, deadlines, follow-ups, market */}
         <div className="lg:col-span-3 space-y-4">
           <Card className="p-4" data-testid="dashboard-package">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Package className="h-3.5 w-3.5" /> Your package</p>
-            <p className="text-sm font-bold mt-1">{pkg?.long ?? "…"}</p>
+            <p className="text-xs font-semibold text-muted-foreground">Your package</p>
+            <p className="text-sm font-semibold mt-1">{pkg?.long ?? "…"}</p>
             <div className="flex gap-2 mt-3">
-              <Button size="sm" className="h-10 flex-1" onClick={() => setBuyOpen(true)}>{pkg?.active ? "Top up" : "Get access"}</Button>
-              <Button size="sm" variant="outline" className="h-10" onClick={() => navigate("/credits")}>Details</Button>
+              <Button size="sm" variant="outline" className="h-10 flex-1" onClick={() => setBuyOpen(true)}>{pkg?.active ? "Top up" : "Get access"}</Button>
+              <Button size="sm" variant="ghost" className="h-10" onClick={() => navigate("/credits")}>Details</Button>
             </div>
           </Card>
 
           <Card className="p-4" data-testid="home-deadlines">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Your funding deadlines</p>
+            <p className="text-xs font-semibold text-muted-foreground">Your funding deadlines</p>
             {path?.deadlines.length ? path.deadlines.map((d) => (
               <a key={d.id} href={d.href} target={d.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer"
                 className="flex items-center justify-between gap-2 min-h-10 text-sm hover:text-accent">
                 <span className="truncate">{d.title}</span>
-                <span className={cn("text-xs shrink-0 tabular-nums", d.deadline && daysTo(d.deadline) <= 7 ? "text-destructive font-bold" : "text-muted-foreground")}>
+                <span className={cn("text-xs shrink-0 tabular-nums", d.deadline && daysTo(d.deadline) <= 7 ? "text-destructive font-semibold" : "text-muted-foreground")}>
                   {d.deadline ? fmtDate(d.deadline) : "Rolling"}
                 </span>
               </a>
             )) : (
               <p className="text-sm text-muted-foreground mt-1">
                 Save a funding call, or track an application with MyGee, and its deadline shows here. We email you 7 days and 1 day before it closes.{" "}
-                <Link to="/opportunities" className="text-accent font-bold">Find funding calls</Link>
+                <Link to="/opportunities" className="text-accent font-semibold">Find funding calls</Link>
               </p>
             )}
           </Card>
 
           {!!path?.followUps.length && (
             <Card className="p-4" data-testid="home-followups">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Bell className="h-3.5 w-3.5" /> Follow up today</p>
+              <p className="text-xs font-semibold text-muted-foreground">Follow up today</p>
               {path.followUps.map((f) => (
                 <Link key={f.id} to="/crm" className="flex items-center justify-between gap-2 min-h-10 text-sm hover:text-accent">
                   <span className="truncate">{f.name}</span>
@@ -217,9 +214,9 @@ export function HomeTop({ readiness }: { readiness: any }) {
 
           <Link to="/market-intelligence" className="block">
             <Card className="p-4 hover:border-accent/40 transition-colors">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Compass className="h-3.5 w-3.5" /> This week in your market</p>
+              <p className="text-xs font-semibold text-muted-foreground">This week in your market</p>
               <p className="text-sm mt-1">Who's raising in your sector, how much, and from whom.</p>
-              <span className="text-sm text-accent font-bold inline-flex items-center gap-1 mt-1">See your market <ArrowRight className="h-3.5 w-3.5" /></span>
+              <span className="text-sm text-accent font-semibold inline-flex items-center gap-1 mt-1">See your market <ArrowRight className="h-3.5 w-3.5" /></span>
             </Card>
           </Link>
         </div>
@@ -230,19 +227,19 @@ export function HomeTop({ readiness }: { readiness: any }) {
 
       {/* 6 ── Your workspace: kept off the nav bar so it shows only the daily things */}
       <Card className="p-4" data-testid="home-workspace">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Your workspace</p>
+        <p className="text-xs font-semibold text-muted-foreground">Your workspace</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
           {[
             { to: "/crm", icon: Briefcase, title: "Investor tracker",
               note: path?.followUps.length ? `${path.followUps.length} to follow up` : "Every investor you've contacted" },
-            { to: "/advisors", icon: UserCheck, title: "Advisors", note: "Book 1:1 help" },
+            { to: "/advisors", icon: UserCheck, title: "Advisors", note: "Someone experienced reads your work" },
             { to: "/insights", icon: Newspaper, title: "Articles", note: "From advisors" },
           ].map(({ to, icon: Icon, title, note }) => (
             <Link key={to} to={to} data-testid={`workspace-${to.slice(1)}`}
-              className="flex items-center gap-3 min-h-14 rounded-[8px] border border-border p-3 hover:border-accent/40 hover:bg-secondary/40 transition-colors">
-              <span className="h-9 w-9 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center"><Icon className="h-[18px] w-[18px] text-primary" /></span>
+              className="flex items-center gap-3 min-h-14 rounded-lg border border-border p-3 hover:border-accent/40 hover:bg-secondary/40 transition-colors">
+              <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
               <span className="min-w-0">
-                <span className="block text-sm font-bold truncate">{title}</span>
+                <span className="block text-sm font-semibold truncate">{title}</span>
                 <span className="block text-xs text-muted-foreground truncate">{note}</span>
               </span>
             </Link>
