@@ -1,0 +1,5 @@
+window.tall=n=>{cv.width=1080;cv.height=1920;T=3+n;BO=3;sd=0;g.setTransform(1.5,0,0,1.5,0,0);const m=n?2:0;g.fillStyle=grad(0,0,0,1280,WALL,'#c9ad6c');g.fillRect(0,0,720,1280);for(let i=0;i<3;i++){sky(34+i*224,210,204,330,m);box(34+i*224,210,204,330,0,6)}g.fillStyle=CAR;g.fillRect(0,800,720,500);Q([[-10,800],[730,800]],0,4,{open:1});for(let i=0;i<8;i++)Q([[i*110-30,800],[i*210-380,1290]],0,1.6,{open:1,c:'rgba(28,23,20,.3)'});
+boss(400,740,1.28,{open:n?[1,0]:[0,0],brow:n?4:0,cup:n?[-30,-170]:[118,-120],steam:1});desk(400,740,560,190);
+if(n){founder(190,1190,1.3,{side:0,lan:0,m:'cat',brow:2,px:.5,feet:[[-26,0],[26,0]],hands:[[-34,-140],[74,-330]],ed:[1,1]});rock(286,680,.62,...Q1,1,.03);at(490,960,1,()=>bub(0,0,340,120,-210,-34,'#5cc433',['$4 each.','It was $9 in June.'],34))}
+else{founder(140,1150,1.25,{side:1,m:'wob',eye:'wide',lean:-.12,hands:[[40,-150],[52,-140]],px:.4});rock(480,1080,1.02,...Q1,1,.02)}
+at(360,142,1,()=>txt(n?'This one is real.':'You get one meeting.',0,0,60,'#fffdf6',{st:INK,sw:16}));paper(n?.24:.42)};
