@@ -1,4 +1,4 @@
-// ── Home: the founder's goal and the plan built from it ─────────────────────
+// ── Home: the founder's goal and the plan built from it ("Your goal" row) ───
 // Shows what the founder told MyGee in the first-sign-in interview (founder_goals)
 // and the plan as sketch cards (GSketchCard), each a link to its tool, ticked
 // when the founder has used it. The tracker card shows their own funnel.
@@ -7,12 +7,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarPlus, Flag, Pencil } from "@/components/icons";
+import { CalendarPlus, Pencil } from "@/components/icons";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PracticeStep } from "@/components/onboarding/PracticeStep";
 import { slotText } from "@/lib/practice";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { GSketchCard } from "@/components/g/GSketchCard";
 import { useAuthStore } from "@/stores/auth-store";
@@ -20,7 +19,7 @@ import { G_ONBOARD as C } from "@/content/g-copy";
 import { GOALS, WINS, STEPS, planFor, useFounderGoal } from "@/lib/goals";
 import { loadFounderPath } from "@/lib/founder-path";
 
-export function GoalCard() {
+export function GoalPlan() {
   const user = useAuthStore((s) => s.user);
   const { data: goal, isLoading, isError } = useFounderGoal(!!user);
   const { data: path } = useQuery({ queryKey: ["founder-path"], queryFn: loadFounderPath, staleTime: 30_000, enabled: !!goal });
@@ -35,15 +34,14 @@ export function GoalCard() {
 
   if (!goal) {
     return (
-      <Card className="p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="home-goal-none">
-        <Flag className="h-5 w-5 text-primary shrink-0" />
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3" data-testid="home-goal-none">
         <p className="flex-1 text-sm">{C.homeNone}</p>
         <button type="button" onClick={() => setEditing(true)}
           className="min-h-[40px] px-4 rounded-full border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 shrink-0">
           {C.homeNoneCta}
         </button>
         {flow}
-      </Card>
+      </div>
     );
   }
 
@@ -51,14 +49,9 @@ export function GoalCard() {
   const win = goal.win_30d_text || (goal.win_30d ? WINS[goal.win_30d]?.label : null);
   const plan = planFor(goal);
   return (
-    <Card className="p-4" data-testid="home-goal">
-      <div className="flex items-start gap-3">
-        <Flag className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-muted-foreground">{C.homeTitle}</p>
-          <p className="font-semibold break-words">{goalLabel}</p>
-          {win && <p className="text-sm text-muted-foreground break-words"><span className="font-semibold">{C.homeWin}</span> {win}</p>}
-        </div>
+    <div data-testid="home-goal">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <p className="min-w-0 text-sm break-words">{win ? <><span className="font-medium">{C.homeWin}</span> {win}</> : goalLabel}</p>
         <button type="button" onClick={() => setEditing(true)} aria-label={`${C.homeChange} your goal`}
           className="inline-flex items-center gap-1 min-h-[40px] px-2 text-sm font-semibold text-primary hover:underline shrink-0">
           <Pencil className="h-4 w-4" /> {C.homeChange}
@@ -92,6 +85,6 @@ export function GoalCard() {
         </DialogContent>
       </Dialog>
       {flow}
-    </Card>
+    </div>
   );
 }

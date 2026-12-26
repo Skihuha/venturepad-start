@@ -210,7 +210,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
           {report.practice_focus && (
             <p className="text-sm rounded-lg bg-primary/5 border border-primary/20 p-3"><span className="font-semibold">Practise this first: </span>{report.practice_focus}</p>
           )}
-          <Link to="/dashboard#fix-first" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent" data-testid="sim-fix-first">See what to fix first across your deck and pitch <ArrowRight className="h-4 w-4" /></Link>
+          <Link to="/dashboard?open=fixes#fix-first" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent" data-testid="sim-fix-first">See what to fix first across your deck and pitch <ArrowRight className="h-4 w-4" /></Link>
           {report.next_meeting_prep?.length > 0 && (
             <>
               <p className="text-xs text-muted-foreground">Questions you'll face next time — the next simulator meeting will come back to them.</p>

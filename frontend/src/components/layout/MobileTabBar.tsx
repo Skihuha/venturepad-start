@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { cn } from "@/lib/utils";
 import { HUMAN_LINK, HUMAN_LABEL } from "@/lib/contact";
 import { navActive } from "@/lib/nav-active";
+import { byJob } from "@/lib/nav-groups";
 
 export interface TabItem { label: string; href: string; icon: ElementType; description?: string; /** shorter label for the tab bar */ short?: string }
 
@@ -27,21 +28,6 @@ interface Props {
 
 /** "A1 · Deck Doctor" → "Deck Doctor" */
 const short = (label: string) => label.replace(/^A\d+\s*·\s*/, "");
-// Menus grouped by the job a founder is doing, not by product name.
-const JOBS: { title: string; hrefs: string[] }[] = [
-  { title: "Get ready", hrefs: ["/agent0", "/deck/review", "/simulation"] },
-  { title: "Find investors and money", hrefs: ["/investor-agent", "/opportunities", "/market-intelligence", "/crm"] },
-  { title: "Close the deal", hrefs: ["/term-sheet", "/toolbox", "/project"] },
-  { title: "Get help", hrefs: ["/advisors", "/sessions", "/insights"] },
-];
-function byJob<T extends { href: string }>(items: T[]): { title: string; items: T[] }[] {
-  const base = (h: string) => h.split("?")[0];
-  const groups = JOBS.map((j) => ({ title: j.title, items: items.filter((i) => j.hrefs.includes(base(i.href))) }));
-  const rest = items.filter((i) => !JOBS.some((j) => j.hrefs.includes(base(i.href))));
-  if (rest.length) groups.push({ title: "Other", items: rest });
-  return groups.filter((g) => g.items.length);
-}
-
 
 const Tab = ({ label, icon: Icon, active, onClick, href, testId }: { label: string; icon: ElementType; active: boolean; onClick?: () => void; href?: string; testId: string }) => {
   const inner = (

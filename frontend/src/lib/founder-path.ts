@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { loadDraft } from "@/lib/founder-dna";
 import { loadGoal, pathOrder, goalNext, STEPS, type FounderGoal, type StepKey } from "@/lib/goals";
 import { G_SKETCH } from "@/content/g-copy";
+import { nairobiDay } from "@/lib/tz";
 import { funnelFrom, type Funnel } from "@/lib/sketch";
 
 export type PathKey = "dna" | "deck" | "sim" | "investors" | "dataroom" | "outreach";
@@ -22,7 +23,8 @@ export interface PathStep {
 /** What Home's "Your next step" card shows: a path step, or a tool from the goal's plan. */
 export interface NextStep { key: string; label: string; why: string; href: string; cta: string }
 
-export interface ContinueItem { label: string; detail: string; href: string }
+/** `open`: started and not finished, so it belongs in this week's list. */
+export interface ContinueItem { label: string; detail: string; href: string; open?: boolean }
 
 export interface FounderPath {
   steps: PathStep[];
@@ -106,10 +108,9 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
     outreach = crmRows.length;
     funnel = funnelFrom(crmRows);
     advisorRequests = req;
-    const today = new Date().toISOString().slice(0, 10);
     const { data: fu } = await supabase.from("crm_investor_entries" as never)
       .select("id, name, organization, next_follow_up").eq("founder_id", founderId)
-      .not("next_follow_up", "is", null).lte("next_follow_up", today).order("next_follow_up").limit(5);
+      .not("next_follow_up", "is", null).lte("next_follow_up", nairobiDay(6)).order("next_follow_up").limit(10);
     followUps = ((fu ?? []) as any[]).map((r) => ({ id: r.id, name: r.organization || r.name || "Investor", due: r.next_follow_up }));
   }
 
@@ -135,11 +136,14 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
 
   const continueItems: ContinueItem[] = [];
   const draft = loadDraft();
-  if (draft.step > 0) continueItems.push({ label: "Finish your Founder DNA", detail: `${draft.step} questions answered`, href: "/agent0" });
+  if (draft.step > 0) continueItems.push({ label: "Finish your Founder DNA", detail: `${draft.step} questions answered`, href: "/agent0", open: true });
   if (deck[0]) continueItems.push({ label: `Deck review: ${deck[0].title || "your deck"}`, detail: `Reviewed ${ago(deck[0].created_at)}`, href: `/deck/review?id=${deck[0].id}` });
-  if (sim[0]) continueItems.push({ label: "Your last Simulator meeting", detail: `${sim[0].status === "completed" ? "Finished" : "Started"} ${ago(sim[0].created_at)}`, href: "/simulation" });
+  if (sim[0]) {
+    const finished = sim[0].status === "completed";
+    continueItems.push({ label: finished ? "Your last practice meeting" : "Finish your practice meeting", detail: `${finished ? "Finished" : "Started"} ${ago(sim[0].created_at)}`, href: "/simulation", open: !finished });
+  }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = nairobiDay();
   const saved = ((savedRes.data ?? []) as any[]).map((r) => r.opportunities).filter(Boolean);
   const savedLinks = new Set(saved.map((o) => String(o.application_url || o.source_url || "").replace(/[?#].*$/, "").toLowerCase()).filter(Boolean));
   const tracked = ((geeRes.data ?? []) as any[])
@@ -148,7 +152,7 @@ export async function loadFounderPath(): Promise<FounderPath | null> {
   const deadlines = [...saved, ...tracked]
     .filter((o) => o && (!o.deadline || o.deadline >= today))
     .sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"))
-    .slice(0, 4)
+    .slice(0, 8)
     .map((o) => ({ id: o.id, title: o.title, deadline: o.deadline, href: o.application_url || o.source_url || "/opportunities" }));
 
   return {

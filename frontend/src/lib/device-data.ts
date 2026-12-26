@@ -8,7 +8,9 @@
 import { DNA_DRAFT_KEY, DNA_V4_DRAFT_KEY } from "@/lib/founder-dna";
 
 const OWNER_KEY = "vp-device-owner";
-const PRIVATE = [DNA_DRAFT_KEY, DNA_V4_DRAFT_KEY, "vp-dna-pending", "vp-dna-email", "vp_mpesa_phone", "vp-article-draft"];
+/** What was typed in the Investor tracker's search box. */
+export const CRM_SEARCH_KEY = "vp-crm-search";
+const PRIVATE = [CRM_SEARCH_KEY, DNA_DRAFT_KEY, DNA_V4_DRAFT_KEY, "vp-dna-pending", "vp-dna-email", "vp_mpesa_phone", "vp-article-draft"];
 const PRIVATE_PREFIXES = ["vp_toolbox_", "vp_sim_active"];
 
 export function clearDeviceData() {

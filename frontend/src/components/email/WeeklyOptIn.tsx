@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Mail } from "@/components/icons";
 import { useToast } from "@/hooks/use-toast";
 import { loadEmailPrefs, saveEmailPref } from "@/lib/email";
 import { trackEvent } from "@/lib/funnel";
@@ -44,11 +43,10 @@ export function WeeklyOptIn({ variant }: { variant: "card" | "tick" }) {
   }
   if (on !== false || answered) return null;
   return (
-    <Card className="p-4" data-testid="weekly-optin-card">
-      <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> Monday market email</p>
-      <p className="text-sm mt-1">{BLURB}</p>
-      <div className="flex gap-2 mt-3">
-        <Button size="sm" className="h-10 flex-1" onClick={() => set(true)}>Yes, send it</Button>
+    <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center" data-testid="weekly-optin-card">
+      <p className="min-w-0 flex-1 text-sm"><span className="font-medium">Monday market email.</span> <span className="text-muted-foreground">{BLURB}</span></p>
+      <div className="flex shrink-0 gap-2">
+        <Button size="sm" variant="outline" className="h-10" onClick={() => set(true)}>Yes, send it</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={() => set(false)}>No thanks</Button>
       </div>
     </Card>

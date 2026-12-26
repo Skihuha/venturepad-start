@@ -5,15 +5,26 @@
 - **4 → 1** title sizes on signed-in screens, on a computer
 - **0** accessibility errors found, 73 screens at 1440 and 390px
 
-Home and the menu were not restructured: three layouts are waiting for a decision (see "Still open").
-A: the left menu by default and Home as one next step plus one dated list (recommended). B: the four stages of a raise
-as the menu. C: Home is the investor tracker, with preparation in a strip.
+Layout A was chosen on 26 December and built, with the rest of the open list below.
+
+## Second round: layout A and the open list
+
+| What | What was wrong | What changed |
+| --- | --- | --- |
+| Menu on computers | A floating bar and two round buttons covered the page. Most tools sat behind "Agents" or on Home. | Menu on the left, every tool listed by job, MyGee chat at its foot. It folds to icons, and starts folded below 1280px. The bottom bar is still a choice in Account settings. Phones keep their tab bar. |
+| Home | Up to 13 blocks, with the next step in four of them. 2,523px tall. | One card "Do this next", one dated list "This week", four closed rows (Readiness, What to fix, Your goal, Reports and news). 1,208px with the same account. |
+| WhatsApp | A round button beside MyGee's on every page. | In the account menu. |
+| Deck Doctor result | Slides that already work took as much room as the ones to fix. | Those slides are one line each until opened. In the test deck (4 of 9 slides) that takes the page from about 5,200px to 4,760px. |
+| Investor Home | 3,556px, repeating the Market's charts. | 1,883px. Four tiles and links into the Market with the thesis already set as filters. Your fund and Your thesis are closed rows. |
+| Market filters | Up to five rows at 1024px. | Place, sector, time and amount stay. Stage, instrument, investor and lead sit under "More filters", which counts the ones in use. |
+| Search boxes | Cleared on refresh. | Events, articles and advisors keep the words in the address. The investor tracker keeps them in that browser tab only, because addresses reach the site's analytics; signing out clears them. |
+| Walkthrough video | Showed the old bar and the old Home. | Both site versions redrawn. |
 
 ## Page by page
 
 | Page | What was wrong | What changed |
 | --- | --- | --- |
-| Home | Next step sat under the goal card. The closed section held a "Live" monitor with fixed text, a "verified dossier" nobody verified, and a second copy of the menu and score. | Next step first. Those panels removed; scores, reports, cohort, advisor work and news stay. |
+| Home | Next step sat under the goal card. The closed section held a "Live" monitor with fixed text, a "verified dossier" nobody verified, and a second copy of the menu and score. | Those panels removed; scores, reports, cohort, advisor work and news stay. Rebuilt in the second round. |
 | Deck Doctor | Result had 24 filled buttons, and export came before the advice. | 2 filled buttons. Advice first, sharing last. Deleting a review now asks first. |
 | Deck Rewrite, Investor Match, Application helper | Help rows pushed the title down; cost shown twice. | One header with cost, sample and Ask MyGee. |
 | Pitch Simulator | Long introduction shown on every visit. | Introduction only for a first practice. |
@@ -22,7 +33,7 @@ as the menu. C: Home is the investor tracker, with preparation in a strip.
 | Deal Room, Founder Vault, Packages, Settings, Insights | Each had its own title size, width and tab style. | Same header, width and tabs. |
 | Advisors | The founder's old request page duplicated this one. | Old address opens "Your requests" here. |
 | Advisor panel | Totals shown twice, requests below the fold. | Requests first, one set of totals. |
-| Investor Home | Larger title with an icon, and a duplicate link to the graph. | Same header. The list itself is unchanged and still long. |
+| Investor Home | Larger title with an icon, and a duplicate link to the graph. | Same header. Shortened in the second round. |
 | Public pages | Events had a glowing banner, and a spinner beside "No events". | Events rebuilt. Homepage, guides and data pages keep their layout. |
 | Sign-in and applications | Glowing buttons, "Start your journey". | Standard buttons, "Sign up", "Send application". |
 | Admin | Mixed titles, empty strips on cards. | Same header; empty strips removed. |
@@ -80,20 +91,14 @@ as the menu. C: Home is the investor tracker, with preparation in a strip.
 | Screen sizes | 73 screens (62 addresses, some opened with two accounts) at 1440, 1280, 1024, 768 and 390px: no sideways scroll, no page errors. I looked at the main pages myself, not all 365 pictures. |
 | Light and dark | All 73 screens at 1440 and 390px in both. |
 | Accessibility | axe (WCAG A and AA): 0 errors in light and dark at 1440 and 390px. Before: 5 on 3 pages in light. |
-| Use | 28 checks by keyboard, mouse and touch: menus, tabs, Back, refresh, filters, delete and cancel, saving, loading and error. All passed. One failed once while a build ran beside it, then passed in every later run, the last on the final build. |
-| Unit tests | 353 of 353 passed. |
+| Use | 65 checks by keyboard, mouse and touch: both menus, Home's rows, chat, tabs, Back, refresh, searches, filters, delete and cancel, saving, sign-out, loading and error. All passed on the final build. |
+| Unit tests | 360 of 360 passed. |
 | Type check, lint, secrets | Clean. |
 | Production build | Built with its 71 public pages; 22 of 22 smoke checks passed. |
-| Not checked | Real payments, Google sign-in, sent emails, real MyGee answers, a real phone, a screen reader, voice, and a live practice meeting. The test copy has no keys for these. |
+| Not checked | Real payments, Google sign-in, sent emails, real MyGee answers, a real phone, a screen reader, voice, a live practice meeting, and the investor graph (the test copy has no graph data). The test copy has no keys for these. |
 
 ## Still open
 
-- Choose layout A, B or C for Home and the menu.
-- WhatsApp and MyGee buttons sit side by side on computers. I'd move WhatsApp into the account menu; it's your support channel, so it's your call.
-- The Deck Doctor result is still long: about 5,200px on a computer. Folding the slides that already work would shorten it.
-- Investor Home is still about 3,700px long. It could stop after the thesis list and link to Market.
-- Market shows up to five rows of filters at 1024px. A "More filters" button would hide the rarer ones.
-- Search boxes are still cleared on refresh.
 - Parked screens (Deck Maker, the old calculators and the Solutions page) only got the shared style changes.
 
 References: [Linear on aligning its menu and cutting icons](https://linear.app/now/how-we-redesigned-the-linear-ui), [Nielsen Norman Group on left-side menus](https://www.nngroup.com/articles/vertical-nav/), [Shopify on what an app's home page should show](https://shopify.dev/docs/apps/design/user-experience/app-home-page).

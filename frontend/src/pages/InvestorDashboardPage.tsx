@@ -1,10 +1,11 @@
 import { PageHeader } from "@/components/layout/PageHeader";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { HomeRow } from "@/components/dashboard/HomeRow";
+import { useUrlState } from "@/hooks/use-url-state";
 import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, CheckCircle, Loader2, ArrowRight } from "@/components/icons";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -74,6 +75,15 @@ export default function InvestorDashboardPage() {
     queryFn: () => apiClient.get<AppStatus>("/investor/application-status"),
   });
 
+  // "Your fund" in MyGee's plan links to #home-fund-h: open that row and go to it.
+  const [row, setRow] = useUrlState<"none" | "fund" | "thesis">("open", "none", ["none", "fund", "thesis"]);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== "#home-fund-h") return;
+    setRow("fund");
+    document.getElementById("row-fund")?.scrollIntoView();
+  }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const verified = !!profile?.verified || appStatus?.status === "approved";
   const { data: ov } = useQuery({ queryKey: ["investor-overview"], queryFn: dealflow.overview, enabled: verified, retry: false });
   const pending = !verified && appStatus?.status === "pending";
@@ -122,24 +132,20 @@ export default function InvestorDashboardPage() {
              accelerators see founders first: the press rarely covers the rounds they join. ── */}
       {earlyKind ? <>{founders}{market}</> : <>{market}{founders}</>}
 
-      {/* ── 4. Your fund: claim, confirm its rounds, its co-investors ── */}
-      <section className="space-y-4" aria-labelledby="home-fund-h">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="home-fund-h" className="text-lg font-semibold">Your fund</h2>
-          {ov?.claim?.status === "approved" && (
-            <Link to="/market-intelligence?tab=coinvestors" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Its co-investors <ArrowRight className="h-4 w-4" /></Link>
-          )}
-        </div>
-        {ov && <FundCard ov={ov} />}
-        <FundRoundsPanel />
-      </section>
-
-      {/* ── 4. Thesis ── */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Your thesis</h2>
-          <button className="min-h-10 text-sm font-semibold text-primary hover:underline" onClick={() => setEditing(true)}>Edit</button>
-        </div>
+      {/* ── 4. Set once, changed rarely: the fund and the thesis open when needed (?open=) ── */}
+      <div className="-mx-2 divide-y divide-border border-y border-border">
+        <HomeRow id="fund" title="Your fund" open={row === "fund"} onToggle={() => setRow(row === "fund" ? "none" : "fund")}
+          note={!ov ? null : ov.claim.status === "approved" ? ov.claim.fund?.name : ov.claim.status === "pending" ? "Being checked" : "Claim it so founders can find you"}>
+          <div className="space-y-4">
+            {ov?.claim?.status === "approved" && (
+              <Link to="/market-intelligence?tab=coinvestors" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Its co-investors <ArrowRight className="h-4 w-4" /></Link>
+            )}
+            {ov && <FundCard ov={ov} />}
+            <FundRoundsPanel />
+          </div>
+        </HomeRow>
+        <HomeRow id="thesis" title="Your thesis" open={row === "thesis"} onToggle={() => setRow(row === "thesis" ? "none" : "thesis")}
+          note={isLoading ? null : [profile?.target_sectors?.slice(0, 3).join(", "), profile && chequeText(profile)].filter(Boolean).join(" · ") || "Not set yet"}>
         {isLoading ? (
           <div className="h-16 rounded-lg bg-muted animate-pulse" />
         ) : (
@@ -162,7 +168,8 @@ export default function InvestorDashboardPage() {
             </div>
           </div>
         )}
-      </Card>
+        </HomeRow>
+      </div>
 
       {editing && !isLoading && <EditThesisDialog profile={profile} onClose={() => setEditing(false)} />}
     </div>

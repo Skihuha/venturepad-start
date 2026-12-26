@@ -1,6 +1,8 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { askConfirm } from "@/components/ui/confirm";
+import { useDeviceSearch } from "@/hooks/use-url-search";
+import { CRM_SEARCH_KEY } from "@/lib/device-data";
 import { useUrlState } from "@/hooks/use-url-state";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { LoadError } from "@/components/layout/LoadError";
@@ -189,7 +191,7 @@ export default function InvestorCRMPage() {
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [vaultData, setVaultData] = useState<Record<string, string>>({});
   const [activeTemplateIdx, setActiveTemplateIdx] = useState(0);
-  const [searchQ, setSearchQ] = useState("");
+  const [searchQ, setSearchQ] = useDeviceSearch(CRM_SEARCH_KEY);
   const [activePathwayTab, setActivePathwayTab] = useState<"portco" | "direct" | "warm" | "history">("portco");
   const [connectionPaths, setConnectionPaths] = useState<any[]>([]);
   const [loadingPaths, setLoadingPaths] = useState(false);

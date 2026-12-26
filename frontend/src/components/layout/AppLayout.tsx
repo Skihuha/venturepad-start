@@ -2,10 +2,10 @@ import { trackEvent } from "@/lib/funnel";
 import { AppSearch } from "@/components/layout/AppSearch";
 import { clearDeviceData } from "@/lib/device-data";
 import { lazy, Suspense, useCallback, useRef, useState, useEffect } from "react";
-import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
+import { useTheme, THEME_LABELS } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
-import { LayoutDashboard, Mail, Layers2, Target, Building2, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, ChevronDown, ChevronUp, LogOut, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Newspaper, PenLine, GitCompare, TrendingUp, Activity, Users2 } from "@/components/icons";
+import { MessageCircle, LayoutDashboard, Mail, Layers2, Target, Building2, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, ChevronDown, ChevronUp, LogOut, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Newspaper, PenLine, GitCompare, TrendingUp, Activity, Users2 } from "@/components/icons";
 import { navActive } from "@/lib/nav-active";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +36,10 @@ const TOUR_DONE_KEY = "vp_platform_tour_done";
 import { useFounderGoal } from "@/lib/goals";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { VentureChat } from "@/components/layout/VentureChat";
-import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { SideNav, type SideGroup } from "@/components/layout/SideNav";
+import { HUMAN_LINK, HUMAN_LABEL } from "@/lib/contact";
+import { readMenuLayout, readMenuOpen, saveMenuOpen } from "@/lib/menu-layout";
+import { byJob } from "@/lib/nav-groups";
 import { GeeFollower } from "@/components/g/GeeFollower";
 import { walkWithGee } from "@/components/g/GeePointer";
 import { GEE_TOUR_EVENT, tourStops } from "@/lib/gee-walk";
@@ -46,7 +49,7 @@ const WalkthroughVideo = lazy(() => import("@/components/walkthrough/Walkthrough
 import { NetworkBackground } from "@/components/graph/NetworkBackground";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
-import { FEATURE_REGISTRY, DEFAULT_ENABLED_KEYS, filterByEnabled } from "@/lib/feature-registry";
+import { type FeatureDef, FEATURE_REGISTRY, DEFAULT_ENABLED_KEYS, filterByEnabled } from "@/lib/feature-registry";
 import { isParked } from "@/lib/mvp";
 
 import { 
@@ -65,7 +68,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Sidebar, SidebarContent, SidebarHeader, SidebarProvider, SidebarTrigger, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarRail, SidebarSeparator } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
 // ═══════════════════════════════════════════════════════════════════
@@ -87,20 +90,6 @@ import { Button } from "@/components/ui/button";
 
 // ── SECTION: Theme Hook & Layout Preference Hook ──────────────────────────────
 // Themes live in lib/theme (light, dark, match phone).
-
-// ── Layout Preference ──────────────────────────────────────────────────────
-type LayoutPref = "sidebar" | "pill";
-function useLayoutPref() {
-  const [layout, setLayout] = useState<LayoutPref>(() => {
-    return (localStorage.getItem("vp-layout") as LayoutPref) || "pill";
-  });
-
-  useEffect(() => {
-    localStorage.setItem("vp-layout", layout);
-  }, [layout]);
-
-  return { layout, setLayout };
-}
 
 // ── SECTION: Navigation Items Definition ─────────────────────────────────────
 interface NavItem { label: string; href: string; icon: React.ElementType; key?: string; alwaysOn?: boolean; onHome?: boolean; /** phone tab label */ short?: string }
@@ -154,17 +143,19 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
   // The bar keeps only the daily things; the rest (tracker, advisors, events) sit on Home.
   const barNav = visibleNav.filter((i) => !(i as { onHome?: boolean }).onHome);
   const agents = user?.role === "founder" ? filterByEnabled(agentTools, enabledFeatures) : agentTools;
-  return { allNav: visibleNav, barNav, agents };
+  // The left menu has room for all of it, grouped by job.
+  const sideGroups: SideGroup[] = user?.role === "founder"
+    ? [{ items: visibleNav.filter((i) => i.href === "/dashboard") },
+       ...byJob([...agents, ...visibleNav.filter((i) => i.href !== "/dashboard")])]
+    : [{ items: barNav }];
+  return { allNav: visibleNav, barNav, agents, sideGroups };
 }
 
-/** One look for every item in the bar and the sidebar: links and menus alike. */
-function navItemClass(active: boolean, sidebar: boolean) {
+/** One look for every item in the bar at the bottom: links and menus alike. */
+function navItemClass(active: boolean) {
   return cn(
-    "flex shrink-0 items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    sidebar ? "mb-1 w-full gap-3 rounded-lg px-3 py-2.5 text-left" : "flex-col justify-center gap-[3px] rounded-full px-2.5 py-1.5 sm:px-3 sm:py-2.5",
-    active
-      ? (sidebar ? "bg-accent/15 font-semibold text-accent" : "bg-accent text-accent-foreground")
-      : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+    "flex shrink-0 flex-col items-center justify-center gap-[3px] rounded-full px-2.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3 sm:py-2.5",
+    active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
   );
 }
 
@@ -186,6 +177,7 @@ function AccountMenu({ name, email, onLogout }: { name: string; email: string; o
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="min-h-[40px] cursor-pointer"><Link to="/account/settings"><Settings className="mr-2 h-4 w-4" /> Account settings</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild className="min-h-[40px] cursor-pointer"><a href={HUMAN_LINK} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-2 h-4 w-4" /> {HUMAN_LABEL}</a></DropdownMenuItem>
         <DropdownMenuItem onSelect={onLogout} className="min-h-[40px] cursor-pointer"><LogOut className="mr-2 h-4 w-4" /> Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -209,37 +201,24 @@ function PackageChip() {
 }
 
 // ── Agents Dropdown ────────────────────────────────────────────────────────
-function AgentsDropdown({ 
-  agents, 
-  isActive, 
-  theme, 
-  isSidebar = false 
-}: { 
-  agents: any[], 
-  isActive: boolean, 
-  theme: Theme,
-  isSidebar?: boolean
-}) {
+function AgentsDropdown({ agents, isActive }: { agents: FeatureDef[]; isActive: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {/* Must match EXACTLY the same structure as regular nav <Link> items */}
         <button
           data-tour="nav-agents"
-          className={navItemClass(isActive, isSidebar)}
+          className={navItemClass(isActive)}
         >
-          <Layers2 className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none ",
-            isSidebar ? "text-sm flex-1" : "text-xs"
-          )}>
+          <Layers2 className="h-[18px] w-[18px]" />
+          <span className="text-xs font-semibold leading-none">
             Agents
           </span>
-          {isSidebar && <ChevronDown className="ml-auto h-4 w-4 opacity-50" />}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent 
-        side={isSidebar ? "right" : "top"} 
-        align={isSidebar ? "start" : "center"} 
+        side="top" 
+        align="center" 
         className="w-56 p-2 rounded-lg bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
       >
         <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground px-2 py-1">
@@ -278,25 +257,22 @@ const toolboxItems = [
   { label: "Compare All",       href: "/toolbox?tab=compare",  icon: GitCompare,          description: "SAFE vs Loan vs Equity side-by-side" },
 ];
 
-function ToolboxDropdown({ isActive, theme, isSidebar = false }: { isActive: boolean; theme: Theme; isSidebar?: boolean }) {
+function ToolboxDropdown({ isActive }: { isActive: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className={navItemClass(isActive, isSidebar)}
+          className={navItemClass(isActive)}
         >
-          <Wrench className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none ",
-            isSidebar ? "text-sm flex-1" : "text-xs"
-          )}>
+          <Wrench className="h-[18px] w-[18px]" />
+          <span className="text-xs font-semibold leading-none">
             Toolbox
           </span>
-          {isSidebar && <ChevronDown className="ml-auto h-4 w-4 opacity-50" />}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side={isSidebar ? "right" : "top"}
-        align={isSidebar ? "start" : "center"}
+        side="top"
+        align="center"
         className="w-60 p-2 rounded-lg bg-card border-border/40 shadow-none animate-in fade-in zoom-in-95 duration-200"
       >
         <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground px-2 py-1">
@@ -339,8 +315,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
-  const { theme: themePref, resolved: theme, setTheme, toggle: toggleTheme } = useTheme();
-  const { layout } = useLayoutPref();
+  const { theme: themePref, toggle: toggleTheme } = useTheme();
+  const [layout] = useState(readMenuLayout);
+  const [menuOpen, setMenuOpen] = useState(() => readMenuOpen(window.innerWidth));
   const queryClient = useQueryClient();
   const [showWelcome, setShowWelcome] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
@@ -462,14 +439,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }, 100);
   };
 
-  const { allNav, barNav, agents } = useNavItems(user, enabledFeatures);
+  const { allNav, barNav, agents, sideGroups } = useNavItems(user, enabledFeatures);
   // Founder tool pages end with "What's next"; their top is layout/PageHeader.
   const activeTool = user?.role === "founder" ? toolForPath(location.pathname) : undefined;
   const toolSlug = activeTool?.slug;
   useEffect(() => { if (toolSlug) trackEvent("tool_open", { tool: toolSlug }); }, [toolSlug]);
 
   // ── SECTION: renderNavItems Function ─────────────────────────────────────────
-  const renderNavItems = (isSidebar: boolean = false) => {
+  const renderNavItems = () => {
     const items = barNav.map((item) => {
       // Hrefs may carry ?tab= params (e.g. /advisor/panel?tab=profile): lib/nav-active.ts
       const isActive = navActive(location.pathname, location.search, item.href, barNav.map((i) => i.href));
@@ -479,7 +456,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       if (item.label === "Toolbox" && user?.role === "founder") {
         const toolboxActive = location.pathname === "/toolbox";
         return (
-          <ToolboxDropdown key="toolbox" isActive={toolboxActive} theme={theme} isSidebar={isSidebar} />
+          <ToolboxDropdown key="toolbox" isActive={toolboxActive} />
         );
       }
 
@@ -489,10 +466,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           to={item.href}
           aria-current={isActive ? "page" : undefined}
           data-tour={`nav-${item.key ?? item.label.toLowerCase().replace(/\s+/g, "-")}`}
-          className={navItemClass(isActive, isSidebar)}
+          className={navItemClass(isActive)}
         >
-          <Icon className={isSidebar ? "h-5 w-5" : "h-[18px] w-[18px]"} />
-          <span className={cn("font-semibold leading-none ", isSidebar ? "text-sm" : "text-xs")}>
+          <Icon className="h-[18px] w-[18px]" />
+          <span className="text-xs font-semibold leading-none">
             {item.label}
           </span>
         </Link>
@@ -507,7 +484,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       const agentsActive = agents.some((a) => location.pathname.startsWith(a.href));
       const homeAt = barNav.findIndex((i) => i.href === "/dashboard");
       items.splice(homeAt + 1, 0,
-        <AgentsDropdown key="agents-group" agents={agents} isActive={agentsActive} theme={theme} isSidebar={isSidebar} />
+        <AgentsDropdown key="agents-group" agents={agents} isActive={agentsActive} />
       );
     }
 
@@ -516,7 +493,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <SidebarProvider defaultOpen={true}>
+      <SidebarProvider open={menuOpen} onOpenChange={(o) => { setMenuOpen(o); saveMenuOpen(o); }}
+        style={{ "--sidebar-width": "15rem", "--sidebar-width-icon": "3.75rem" } as React.CSSProperties}>
         <div className="min-h-screen flex w-full bg-background text-foreground transition-colors duration-300 relative">
           
           {/* Global background: the VenturePrep investor ↔ startup network
@@ -524,27 +502,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <NetworkBackground />
 
           {/* ── SECTION: Sidebar Layout Render ─────────────────────────────────── */}
-          {layout === "sidebar" && user && (
-            <Sidebar
-              collapsible="icon"
-              className="border-r border-sidebar-border"
-            >
-              <SidebarHeader className="p-6">
-                <Link to="/dashboard" className="transition-opacity hover:opacity-80 relative inline-block">
-                  <VenturePrepLogo size="md" />
-                </Link>
-              </SidebarHeader>
-              <SidebarSeparator className="mx-4 opacity-10" />
-              <SidebarContent className="px-3 py-4">
-                <SidebarGroup>
-                  <SidebarGroupContent className="space-y-0.5">
-                    {renderNavItems(true)}
-                  </SidebarGroupContent>
-                </SidebarGroup>
-              </SidebarContent>
-              <SidebarRail />
-            </Sidebar>
-          )}
+          {layout === "sidebar" && user && <SideNav home="/dashboard" groups={sideGroups} />}
 
           <SidebarInset className="flex flex-col flex-1 min-w-0 bg-transparent">
             {/* ── SECTION: Top Bar Render ─────────────────────────────────────── */}
@@ -557,8 +515,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               }}
             >
               <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-                {layout === "sidebar" && user && <SidebarTrigger className="h-9 w-9 bg-secondary/50 rounded-lg hover:bg-accent/10 hover:text-accent shrink-0" />}
-                <Link to="/dashboard" aria-label="VenturePrep home" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0 min-h-[40px]", layout === "sidebar" ? "md:hidden" : "")}>
+                {layout === "sidebar" && user && <SidebarTrigger aria-label={menuOpen ? "Close the menu" : "Open the menu"} title={menuOpen ? "Close the menu" : "Open the menu"} aria-expanded={menuOpen} className="hidden h-10 w-10 shrink-0 text-muted-foreground md:inline-flex" />}
+                <Link to="/dashboard" aria-label="VenturePrep home" className={cn("hover:opacity-80 transition-opacity flex items-center shrink-0 min-h-[40px]", layout === "sidebar" && menuOpen && "md:hidden")}>
                   <VenturePrepLogo size="md" />
                 </Link>
               </div>
@@ -635,9 +593,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     aria-label="Main"
                     className="pointer-events-auto pill-nav-scroll flex max-w-[calc(100vw-16px)] touch-pan-x items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card px-2 py-1.5 shadow-lg"
                   >
-                    {renderNavItems(false)}
+                    {renderNavItems()}
                     
-                    <button type="button" onClick={() => setNavCollapsed(true)} aria-label="Hide the menu" className={navItemClass(false, false)}>
+                    <button type="button" onClick={() => setNavCollapsed(true)} aria-label="Hide the menu" className={navItemClass(false)}>
                       <ChevronDown className="h-[18px] w-[18px]" />
                       <span className="text-xs font-semibold leading-none">Hide</span>
                     </button>
@@ -662,8 +620,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onLogout={handleLogout}
         />
       )}
-      <aside aria-label="Talk to a person"><WhatsAppButton /></aside>
-      <VentureChat aboveTabBar={!!user} />
+      {/* The left menu holds the chat button on computers; phones and the bottom bar keep the round one */}
+      <VentureChat aboveTabBar={!!user} inMenu={layout === "sidebar" && !!user} />
       {user && <GeePointer />}
       {user && <GeeFollower />}
       {tourVideo && user?.role === "founder" && (

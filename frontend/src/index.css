@@ -258,6 +258,7 @@ body:has([role="dialog"][data-state="open"]) .vp-floating {
 @media (min-width: 640px) {
   .vee-fab { bottom: 1.5rem; }
   .vee-panel { bottom: 5.5rem; }
+  .vee-panel.vee-panel-low { bottom: 1.5rem; }
 }
 
 /* Horizontally scrolling tab rows: fade the right edge so it's clear there's more. */

@@ -1,12 +1,10 @@
+import { useUrlSearch } from "@/hooks/use-url-search";
 import { useUrlState } from "@/hooks/use-url-state";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { openUrl } from "@/lib/safe-url";
 import { useState } from "react";
-import {
-  BookOpen, Heart, Eye, Clock, Search, ExternalLink,
-  ArrowLeft, Loader2, Tag, User, Calendar,
-} from "@/components/icons";
+import { BookOpen, Heart, Eye, Clock, Search, ExternalLink, ArrowLeft, Loader2, User } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -282,7 +280,7 @@ export default function AdvisorInsightsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useUrlSearch();
   const [category, setCategory] = useUrlState<string>("category", "");
   const [selectedArticle, setSelectedArticle] = useState<any>(null);
 

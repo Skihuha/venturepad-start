@@ -3,6 +3,7 @@
 // GDG Nairobi, and a curated list of African trade events). Past events never
 // show: the query only returns today onwards.
 import { useSearchParams } from "react-router-dom";
+import { useUrlSearch } from "@/hooks/use-url-search";
 import { useUrlState } from "@/hooks/use-url-state";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useMemo, useState } from "react";
@@ -31,7 +32,7 @@ export default function GroupSessionsPage() {
   const [who, setWho] = useUrlState<Who>("for", "all", ["all", "founders", "developers", "business"]);
   const [when, setWhen] = useUrlState<When>("when", "all", ["all", "week", "month"]);
   const [where, setWhere] = useUrlState<Where>("where", "all", ["all", "nairobi", "africa"]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useUrlSearch();
 
   const { data: events = [], isLoading, isError } = useQuery({
     queryKey: ["networkingEvents"],

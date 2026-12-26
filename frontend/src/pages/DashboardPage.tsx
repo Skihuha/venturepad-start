@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { openUrl } from "@/lib/safe-url";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AudioWaveform, TrendingUp, Users, BookOpen, Clock, Shield, Crown, CheckCircle2, Coins, CreditCard, Loader2, ChevronDown, ChevronUp, ArrowRight, AlertTriangle, ListChecks, Dna } from "@/components/icons";
+import { TrendingUp, Users, BookOpen, Clock, Shield, CheckCircle2, Loader2, ChevronDown, ArrowRight, AlertTriangle, ListChecks } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
@@ -16,7 +16,8 @@ import { useToast } from "@/hooks/use-toast";
 import { FeaturePicker, countSelectedFeatures } from "@/components/onboarding/FeaturePicker";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { DEFAULT_ENABLED_KEYS } from "@/lib/feature-registry";
-import { HomeTop } from "@/components/dashboard/HomeTop";
+import { useUrlState } from "@/hooks/use-url-state";
+import { HomeTop, type HomeSection } from "@/components/dashboard/HomeTop";
 
 /* ─── helpers ──────────────────────────────────────────────────────────── */
 function ScoreBar({ value, max = 100, color = "bg-primary" }: { value: number; max?: number; color?: string }) {
@@ -34,17 +35,6 @@ function StatusChip({ status }: { status: string }) {
   return <Badge variant="outline" className="text-xs text-muted-foreground">Pending</Badge>;
 }
 
-/* ─── constants ─────────────────────────────────────────────────────────── */
-// Matches the exact dimension_scores keys Agent 0's report generates
-// (backend/app/tasks/agent0_tasks.py) -- this used to be 8 invented labels
-// with no real data behind any of them, silently filled with Math.random()
-// on every render. These 4 are what the assessment actually measures.
-const DIMENSIONS = [
-  { label: "Founder DNA",        key: "dna",       color: "bg-primary" },
-  { label: "Deck Doctor",        key: "deck",      color: "bg-violet-500" },
-  { label: "Pitch Simulator", key: "simulator", color: "bg-emerald-500" },
-];
-
 /* ─── main ──────────────────────────────────────────────────────────────── */
 export default function DashboardPage() {
   const navigate  = useNavigate();
@@ -59,13 +49,10 @@ export default function DashboardPage() {
   const [failedQueries, setFailedQueries] = useState<Set<string>>(new Set());
   const markFailed = (label: string) => setFailedQueries((prev) => new Set(prev).add(label));
   
-  // Accelerator Portal Onboarding States
-  const [tokenInput, setTokenInput] = useState("");
-  const [redeeming, setRedeeming] = useState(false);
-
   // Accelerator Portal Dropdown states
   const [portalOpen, setPortalOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
+  // The panels under "Reports and news" load when that row is opened (?open=more).
+  const moreOpen = useUrlState<HomeSection>("open", "none")[0] === "more";
   const portalRef = React.useRef<HTMLDivElement>(null);
 
   // Feature picker -- first-login selection is now a mandatory gate in
@@ -110,57 +97,24 @@ export default function DashboardPage() {
   }, []);
 
   const { data: readiness } = useQuery({ queryKey: ["readiness"],      queryFn: () => apiClient.get<any>("/dashboard/readiness"), staleTime: 60_000, refetchOnWindowFocus: true });
-  const { data: sessions }  = useQuery({ queryKey: ["sessions"],        queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => { markFailed("Founder DNA reports"); return []; }), staleTime: 30_000, refetchOnWindowFocus: true });
-  const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => { markFailed("advisor jobs"); return []; }) });
-  const { data: articles }  = useQuery({ queryKey: ["articles"],        queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => { markFailed("insights"); return { items: [] }; }) });
-  const { data: fundingArticles } = useQuery({ queryKey: ["ecosystem-feed"], queryFn: () => apiClient.get<any>("/articles?category=funding&limit=5").catch(() => { markFailed("ecosystem feed"); return { items: [] }; }) });
+  const { data: sessions }  = useQuery({ queryKey: ["sessions"],        enabled: moreOpen, queryFn: () => apiClient.get<any>("/agent0/my-reports").catch(() => { markFailed("Founder DNA reports"); return []; }), staleTime: 30_000, refetchOnWindowFocus: true });
+  const { data: jobs }      = useQuery({ queryKey: ["adv-jobs"],        enabled: moreOpen, queryFn: () => apiClient.get<any[]>("/advisor/jobs").catch(() => { markFailed("advisor jobs"); return []; }) });
+  const { data: articles }  = useQuery({ queryKey: ["articles"],        enabled: moreOpen, queryFn: () => apiClient.get<any>("/articles?limit=3").catch(() => { markFailed("insights"); return { items: [] }; }) });
+  const { data: fundingArticles } = useQuery({ queryKey: ["ecosystem-feed"], enabled: moreOpen, queryFn: () => apiClient.get<any>("/articles?category=funding&limit=5").catch(() => { markFailed("ecosystem feed"); return { items: [] }; }) });
   
   // Accelerator Portal auto-discovery query
-  const { data: cohortData, refetch: refetchCohort } = useQuery({
+  const { data: cohortData } = useQuery({
     queryKey: ["myCohort"],
     queryFn: () => apiClient.get<{ cohort_id: string; role: string; cohort_name: string; org_name: string }>("/accelerator/my-cohort").catch(() => null)
   });
 
   // Fetch my-cohort dashboard details (founder-safe matrix and directory)
-  const { data: myCohortDashboard, refetch: refetchCohortDashboard } = useQuery({
+  const { data: myCohortDashboard } = useQuery({
     queryKey: ["myCohortDashboard"],
     queryFn: () => apiClient.get<any>("/accelerator/my-cohort/dashboard").catch(() => null),
     enabled: !!user
   });
 
-  // Onboard / Link Accelerator Program
-  const handleRedeemInvite = async () => {
-    if (!tokenInput.trim()) return;
-    setRedeeming(true);
-    try {
-      const cleanToken = tokenInput.trim();
-      const token = cleanToken.includes("token=") ? cleanToken.split("token=")[1].split("&")[0] : cleanToken;
-      
-      const res = await apiClient.post<{ ok: boolean; cohort_id: string; role: string }>("/accelerator/invite/accept", {
-        token
-      });
-      
-      if (res.ok) {
-        toast({
-          title: "You're in",
-          description: `Successfully linked your accelerator cohort as a ${res.role}.`,
-        });
-        setTokenInput("");
-        await refetchCohort();
-        await refetchCohortDashboard();
-      }
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Linking Failed",
-        description: err.detail || "Invite token has expired or is invalid.",
-      });
-    } finally {
-      setRedeeming(false);
-    }
-  };
-
-  const dims       = readiness?.dimensions ?? {};
   const reports: any[]    = Array.isArray(sessions) ? sessions : [];
   const activeJobs: any[] = Array.isArray(jobs) ? jobs.filter((j: any) => ["accepted", "in_progress"].includes(j.status)) : [];
   const feedItems: any[]  = articles?.items ?? [];
@@ -256,26 +210,10 @@ export default function DashboardPage() {
           </div>}
       </>} />
 
-      {/* ── Next step, readiness score, path, package (Home's four blocks) ── */}
-      <HomeTop readiness={readiness} />
+      {/* ── Next step, this week, then the closed rows; "Reports and news" holds these panels ── */}
+      <HomeTop readiness={readiness} more={<div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
 
-      {/* ── Everything else lives in "More on Home", closed by default ───── */}
-      <button
-        type="button"
-        onClick={() => setMoreOpen((v) => !v)}
-        aria-expanded={moreOpen}
-        className="w-full flex items-center justify-between gap-2 min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-secondary/40"
-        data-testid="more-on-home"
-      >
-        <span>More on Home <span className="font-normal text-muted-foreground">· scores, reports, news</span></span>
-        {moreOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-      </button>
-
-      {/* ── Main 3-column grid ───────────────────────────────────────────── */}
-      {moreOpen && <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-        {/* LEFT — Agent suite + Signal Radar */}
-        <div className="col-span-12 lg:col-span-5 space-y-5">
+        <div className="contents">
 
           {/* Accelerator Portal Onboarding or Benefits */}
           {myCohortDashboard && (
@@ -376,54 +314,9 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {/* Score by tool */}
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm font-semibold">Score by tool</p>
-                <p className="text-xs text-muted-foreground">Out of 100</p>
-              </div>
-              <button onClick={() => navigate("/agent0")} className="text-xs text-accent hover:underline underline-offset-2">
-                {Object.keys(dims).length === 0 ? "Start Founder DNA" : "Open the report"}
-              </button>
-            </div>
-
-            {Object.keys(dims).length === 0 ? (
-              <div className="flex flex-col items-center py-8 text-center gap-3">
-                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Dna className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">No assessment yet</p>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">Start with Founder DNA to see a score here.</p>
-                </div>
-                <Button size="sm" className="bg-accent text-black hover:bg-accent/90 mt-1" onClick={() => navigate("/agent0")}>
-                  Start Founder DNA
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {DIMENSIONS.map(d => {
-                  const raw = dims[d.key];
-                  const val = typeof raw === "number" ? Math.round(raw) : null;
-                  return (
-                    <div key={d.key} className="flex items-center gap-2 sm:gap-3">
-                      <span className="text-xs text-muted-foreground w-24 sm:w-36 shrink-0 truncate">{d.label}</span>
-                      <div className="flex-1"><ScoreBar value={val ?? 0} color={d.color} /></div>
-                      <span className={cn("text-xs font-semibold w-7 text-right shrink-0",
-                        val === null ? "text-muted-foreground" : val >= 70 ? "text-green-500" : val >= 50 ? "text-accent" : "text-red-500")}>
-                        {val ?? "—"}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
         </div>
 
-        {/* CENTRE — Score details + Signal Monitor */}
-        <div className="col-span-12 lg:col-span-4 space-y-5">
+        <div className="contents">
 
           {/* Active Advisor Jobs */}
           {activeJobs.length > 0 && (
@@ -455,8 +348,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* RIGHT — Signal Monitor + Tools + DNA History */}
-        <div className="col-span-12 lg:col-span-3 space-y-5">
+        <div className="contents">
 
           {/* Cohort Directory Widget */}
           {myCohortDashboard && myCohortDashboard.startups && (
@@ -600,7 +492,8 @@ export default function DashboardPage() {
             </Card>
           )}
         </div>
-      </div>}
+      </div>} />
+
       {/* ── Customise menu (reopens the onboarding feature picker) ──────────── */}
       <ResponsiveModal
         open={featuresOpen}

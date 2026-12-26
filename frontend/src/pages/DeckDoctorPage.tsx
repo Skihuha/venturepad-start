@@ -9,7 +9,7 @@ import { ShareReviewLink } from "@/components/deck/ShareReviewLink";
 import { InvestorOptIn } from "@/components/investor/FounderInvestorCards";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardCopy, Download, Printer, AlertTriangle, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, PenLine, RefreshCw, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
+import { ClipboardCopy, Download, Printer, AlertTriangle, ChevronDown, ArrowRight, CheckCircle2, Copy, FileUp, Loader2, PenLine, RefreshCw, Trash2, XCircle, ArrowRightLeft, TrendingDown, FileText } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -306,7 +306,7 @@ function ResultView({ result: r, slides, title, source, onNewVersion }: { result
         </Card>
       )}
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {cards.map((c) => <SlideView key={c.n} card={c} slide={slides[c.n - 1]} thumb={thumbs[c.n]} />)}
       </div>
 
@@ -393,8 +393,31 @@ function DeckFindingsByPriority({ cards, rows }: { cards: SlideCard[]; rows: Non
 
 function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSlide; thumb?: string }) {
   const v = VERDICT[c.verdict];
+  // A slide that works is one line until it's opened, or a link to #slide-n points at it.
+  const folds = c.verdict === "works";
+  const [open, setOpen] = useState(() => !folds || window.location.hash === `#slide-${c.n}`);
+  useEffect(() => {
+    if (!folds) return;
+    const onHash = () => { if (window.location.hash === `#slide-${c.n}`) setOpen(true); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [folds, c.n]);
+  const fold = folds && (
+    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="deck-slide-fold"
+      className="flex min-h-12 w-full items-center gap-2 rounded-lg px-4 text-left hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="shrink-0 text-sm font-semibold">Slide {c.n}</span>
+      <span className={cn("shrink-0 text-xs font-semibold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span>
+      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+        {c.pushbacks.length > 0 ? `${c.pushbacks.length} question${c.pushbacks.length === 1 ? "" : "s"} to prepare for` : c.jobs.map(jobLabel).join(", ")}
+      </span>
+      <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+    </button>
+  );
+  if (!open) return <Card className="scroll-mt-20" id={`slide-${c.n}`} data-testid="deck-slide">{fold}</Card>;
   return (
-    <Card className="p-4 space-y-3 scroll-mt-20" id={`slide-${c.n}`} data-testid="deck-slide">
+    <Card className="scroll-mt-20" id={`slide-${c.n}`} data-testid="deck-slide">
+      {fold}
+      <div className={cn("space-y-3 p-4", folds && "pt-2")}>
       <div className="flex gap-4">
         <div className="w-40 shrink-0">
           {thumb ? <img src={thumb} alt={`Slide ${c.n}`} className="w-full rounded border" loading="lazy" />
@@ -402,8 +425,8 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
         </div>
         <div className="flex-1 space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">Slide {c.n}</span>
-            <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span>
+            {!folds && <><span className="font-semibold">Slide {c.n}</span>
+            <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5", v.cls)}>{v.label}</span></>}
             {c.jobs.map((j) => <span key={j} className="text-xs rounded-full bg-secondary px-2 py-0.5">{jobLabel(j)}</span>)}
           </div>
           {c.doing && <p className="text-xs text-muted-foreground">Trying to: {c.doing}</p>}
@@ -427,6 +450,7 @@ function SlideView({ card: c, slide, thumb }: { card: SlideCard; slide?: ReadSli
         </div>
       ))}
       {c.missing.length > 0 && <p className="text-xs"><b>Missing:</b> {c.missing.join(" · ")}</p>}
+      </div>
     </Card>
   );
 }

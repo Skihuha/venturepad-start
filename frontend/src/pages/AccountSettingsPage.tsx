@@ -1,3 +1,4 @@
+import { readMenuLayout, saveMenuLayout, type MenuLayout } from "@/lib/menu-layout";
 import { useUrlState } from "@/hooks/use-url-state";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useState, useEffect } from "react";
@@ -50,14 +51,12 @@ export default function AccountSettingsPage() {
   // change here can't reactively repaint the live nav. A full reload is the
   // simplest reliable way to actually apply it, same tradeoff other purely
   // localStorage-driven prefs in this app already accept.
-  const [navLayout, setNavLayout] = useState<"pill" | "sidebar">(
-    () => (localStorage.getItem("vp-layout") as "pill" | "sidebar") || "pill"
-  );
-  const applyNavLayout = (value: "pill" | "sidebar") => {
+  const [navLayout, setNavLayout] = useState<MenuLayout>(readMenuLayout);
+  const applyNavLayout = (value: MenuLayout) => {
     if (value === navLayout) return;
     setNavLayout(value);
-    localStorage.setItem("vp-layout", value);
-    toast({ title: "Navigation style updated", description: "Reloading to apply..." });
+    saveMenuLayout(value);
+    toast({ title: "Menu moved", description: "Reloading the page." });
     setTimeout(() => window.location.reload(), 600);
   };
 
@@ -140,6 +139,18 @@ export default function AccountSettingsPage() {
               <p className="text-sm text-muted-foreground mt-0.5">Where the menu sits on a computer. The page reloads when you switch.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button aria-pressed={navLayout === "sidebar"}
+                type="button"
+                onClick={() => applyNavLayout("sidebar")}
+                className={cn(
+                  "flex flex-col gap-3 p-4 rounded-lg border-2 transition-all text-left",
+                  navLayout === "sidebar" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
+                )}
+              >
+                <SidebarNavPreview active={navLayout === "sidebar"} />
+                <span className="flex min-h-5 items-center justify-between text-sm font-semibold">Menu on the left{navLayout === "sidebar" && <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />}</span>
+              </button>
+
               <button aria-pressed={navLayout === "pill"}
                 type="button"
                 onClick={() => applyNavLayout("pill")}
@@ -150,18 +161,6 @@ export default function AccountSettingsPage() {
               >
                 <PillNavPreview active={navLayout === "pill"} />
                 <span className="flex min-h-5 items-center justify-between text-sm font-semibold">Bar at the bottom{navLayout === "pill" && <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />}</span>
-              </button>
-
-              <button aria-pressed={navLayout === "sidebar"}
-                type="button"
-                onClick={() => applyNavLayout("sidebar")}
-                className={cn(
-                  "flex flex-col gap-3 p-4 rounded-lg border-2 transition-all text-left",
-                  navLayout === "sidebar" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
-                )}
-              >
-                <SidebarNavPreview active={navLayout === "sidebar"} />
-                <span className="flex min-h-5 items-center justify-between text-sm font-semibold">Sidebar on the left{navLayout === "sidebar" && <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />}</span>
               </button>
             </div>
           </Card>

@@ -1,3 +1,4 @@
+import { useUrlSearch } from "@/hooks/use-url-search";
 import { useUrlState } from "@/hooks/use-url-state";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
@@ -6,14 +7,14 @@ import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState, useRef, useEffect } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import { UserCheck, Star, Briefcase, Search, ArrowRight, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Handshake, Lightbulb, Rocket, Trophy } from "@/components/icons";
+import { UserCheck, Star, Briefcase, Search, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Handshake, Lightbulb, Rocket, Trophy } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { kenyanPhone, paymentStatus, startCheckout, waitForPayment } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
@@ -630,7 +631,7 @@ export default function AdvisorsPage() {
   }, []);
 
   // Browse state
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? ""); // ?q=lawyer from the Deal Room
+  const [search, setSearch] = useUrlSearch(); // ?q=lawyer from the Deal Room
   const [viewingAdvisor, setViewingAdvisor] = useState<any>(null);
   const { data: viewingAdvisorReviews = [] } = useQuery({
     queryKey: ["advisorReviews", viewingAdvisor?.id],
