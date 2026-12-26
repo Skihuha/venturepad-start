@@ -416,6 +416,17 @@ export const G_WALK = {
   handTitle: "Need a hand?",
   handNext: (step: string) => `Go to my next step: ${step}`,
   handTour: "Show me around (3 stops)",
+  /** Founders: the one-minute video (components/walkthrough/WalkthroughVideo.tsx) */
+  handTourVideo: "Show me around (1 minute)",
+  videoLabel: "MyGee shows you around: a one-minute video",
+  videoStart: "Show me around",
+  videoPlay: "Play",
+  videoPause: "Pause",
+  videoSoundOn: "Turn sound on",
+  videoSoundOff: "Turn sound off",
+  videoAgain: "Watch again",
+  videoClose: "Close the video",
+  videoDone: "Got it",
   handAsk: "Ask MyGee a question",
   /** Hold to talk (phones) */
   holdLabel: "Hold to talk to MyGee",

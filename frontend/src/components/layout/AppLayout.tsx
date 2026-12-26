@@ -1,6 +1,6 @@
 import { AppSearch } from "@/components/layout/AppSearch";
 import { clearDeviceData } from "@/lib/device-data";
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useCallback, useRef, useState, useEffect } from "react";
 import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
@@ -22,6 +22,14 @@ import { RoleOnboarding } from "@/components/onboarding/RoleOnboarding";
 import { audienceFor, useUserGoal, type Audience } from "@/lib/role-goals";
 import { GeePointer } from "@/components/g/GeePointer";
 
+/** If the video's code can't download, the walk runs instead: never a broken page over a tour. */
+class ErrorBoundaryQuiet extends React.Component<{ onFail: () => void; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 /** Set once a person has had (or skipped) "Show me around"; kept from the old tour so nobody sees it twice. */
 const TOUR_DONE_KEY = "vp_platform_tour_done";
 import { useFounderGoal } from "@/lib/goals";
@@ -31,6 +39,9 @@ import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { GeeFollower } from "@/components/g/GeeFollower";
 import { walkWithGee } from "@/components/g/GeePointer";
 import { GEE_TOUR_EVENT, tourStops } from "@/lib/gee-walk";
+import { isWalkthroughDue, walkthroughDue, walkthroughSeen } from "@/lib/walkthrough";
+// The one-minute video (its player and icons load only when it opens)
+const WalkthroughVideo = lazy(() => import("@/components/walkthrough/WalkthroughVideo"));
 import { NetworkBackground } from "@/components/graph/NetworkBackground";
 import { useGraphFocus } from "@/stores/graph-focus-store";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
@@ -388,8 +399,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     enabled: !!user && user.role === "investor", retry: false,
   });
   const [roleWelcome, setRoleWelcome] = useState<Audience | null>(null);
-  // "Show me around": MyGee walks across the menus for this role, founders' ordered by their goal.
+  // "Show me around": founders get MyGee's one-minute video beside the cursor; other roles, and
+  // founders whose browser can't load it, get MyGee walking across the menus for their role.
+  const [tourVideo, setTourVideo] = useState<{ via: "auto" | "replay"; at: { x: number; y: number } | null } | null>(null);
+  const cursor = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const on = (e: PointerEvent) => { if (e.pointerType === "mouse") cursor.current = { x: e.clientX, y: e.clientY }; };
+    document.addEventListener("pointermove", on, { passive: true });
+    return () => document.removeEventListener("pointermove", on);
+  }, []);
+  const openTourVideo = useCallback((via: "auto" | "replay") => {
+    if (user?.id) walkthroughSeen(user.id);
+    setTourVideo({ via, at: cursor.current });
+  }, [user?.id]);
   const startTour = () => {
+    if (user?.role === "founder") { openTourVideo("replay"); return; }
+    startWalk();
+  };
+  const startWalk = () => {
     try { localStorage.setItem(TOUR_DONE_KEY, "1"); } catch { /* storage blocked */ }
     walkWithGee({ id: "tour", stops: tourStops({ role: user?.role, phone: window.matchMedia("(max-width: 767px)").matches, goal: founderGoal }) });
   };
@@ -413,6 +440,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       if (!goalFetched || goalError) return; // wait for the goal: a founder who set one on another device skips it
       // Every founder needs a goal (it can't be skipped); the server row decides, not this device.
       if (!founderGoal) {
+        walkthroughDue(user.id); // a new founder: MyGee's video plays when they reach Home
         const t = setTimeout(() => setShowWelcome(true), 400);
         return () => clearTimeout(t);
       }
@@ -431,6 +459,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, accountSettings, goalFetched, founderGoal, userGoalFetched, userGoal, invFetched]);
+
+  // A new founder's first time on Home, after the goal questions: the video opens by itself, once.
+  useEffect(() => {
+    if (user?.role !== "founder" || !founderGoal || showWelcome || location.pathname !== "/dashboard" || !isWalkthroughDue(user.id)) return;
+    const t = setTimeout(() => {
+      if (!document.querySelector('[role="dialog"][data-state="open"]')) openTourVideo("auto");
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [user?.id, user?.role, founderGoal, showWelcome, location.pathname, openTourVideo]);
 
   const handleRestartTour = () => startTour();
   // "Show me around" from Ask MyGee's "Need a hand?" (it doesn't know the role or goal)
@@ -759,6 +796,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <VentureChat aboveTabBar={!!user} />
       {user && <GeePointer />}
       {user && <GeeFollower />}
+      {tourVideo && user?.role === "founder" && (
+        <ErrorBoundaryQuiet onFail={() => { setTourVideo(null); startWalk(); }}>
+          <Suspense fallback={null}>
+            <WalkthroughVideo via={tourVideo.via} cursor={tourVideo.at} onClose={() => setTourVideo(null)} onFail={() => { setTourVideo(null); startWalk(); }} />
+          </Suspense>
+        </ErrorBoundaryQuiet>
+      )}
 
       
       <Dialog open={idleWarning} onOpenChange={(o) => { if (!o) stay(); }}>
