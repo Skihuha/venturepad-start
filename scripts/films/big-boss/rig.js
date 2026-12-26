@@ -2,7 +2,7 @@
 const K=+(new URLSearchParams(location.search).get('k')||1.5),W=1280,H=720,cv=document.getElementById('c');cv.width=W*K;cv.height=H*K;cv.style.width=W+'px';
 const g=cv.getContext('2d');let T=0,BO=0,sd=0;
 const INK='#1c1714',cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),pr=(t,a,b)=>cl((t-a)/(b-a)),lerp=(a,b,k)=>a+(b-a)*k,io=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2,out=k=>1-Math.pow(1-k,3),inn=k=>k*k*k,back=k=>1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2),sin=Math.sin,cos=Math.cos,PI=Math.PI;
-const hs=n=>{const x=sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)},J=(a=1)=>(hs(++sd*1.37+BO*17.3)-.5)*2*a;
+const hs=n=>{const x=sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};let J=(a=1)=>(hs(++sd*1.37+BO*17.3)-.5)*2*a;
 function ink(w=3,c=INK){g.lineWidth=w;g.strokeStyle=c;g.lineCap=g.lineJoin='round'}
 function path(p,closed,j=1.1){p=p.map(([x,y])=>[x+J(j),y+J(j)]);const n=p.length,a=i=>closed?p[(i+n)%n]:p[cl(i,0,n-1)];g.beginPath();g.moveTo(...p[0]);for(let i=0;i<(closed?n:n-1);i++){const p0=a(i-1),p1=a(i),p2=a(i+1),p3=a(i+2);g.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,...p2)}if(closed)g.closePath()}
 function P(p,f,w=3,o={}){path(p,o.open?0:1,o.j);if(f){g.fillStyle=f;g.fill()}if(o.shade){g.save();g.clip();o.shade();g.restore();path(p,o.open?0:1,o.j)}if(w){ink(w,o.c);g.stroke()}}
