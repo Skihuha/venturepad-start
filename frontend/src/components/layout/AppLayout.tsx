@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useRef, useState, useEffect } from "react"
 import { useTheme, THEME_LABELS, type Theme } from "@/lib/theme";
 import { Link, useLocation } from "react-router-dom";
 import * as React from "react";
-import { LayoutDashboard, Mail, Layers2, Target, AudioWaveform, Building2, UserCheck, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, Database, ChevronDown, ChevronUp, ChevronRight, Palette, MonitorCheck, X, LogOut, Crown, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Gift, Newspaper, PenLine, Award, FileText, GitCompare, TrendingUp, Activity, Users2 } from "@/components/icons";
+import { LayoutDashboard, Mail, Layers2, Target, Building2, BookOpen, Shield, Settings, Network, Coins, BarChart3, Briefcase, Sun, Moon, Smartphone, ChevronDown, ChevronUp, LogOut, TrendingDown, PieChart, Wrench, Scale, Landmark, Users, Newspaper, PenLine, GitCompare, TrendingUp, Activity, Users2 } from "@/components/icons";
 import { navActive } from "@/lib/nav-active";
 import { VenturePrepLogo } from "@/components/ui/VenturePrepLogo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +65,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarRail, SidebarSeparator } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarHeader, SidebarProvider, SidebarTrigger, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarRail, SidebarSeparator } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
 // ═══════════════════════════════════════════════════════════════════
@@ -74,7 +74,7 @@ import { Button } from "@/components/ui/button";
 // KEY SECTIONS: (auto-generated — grep "SECTION:" to find line numbers)
 //   • Theme hook & layout preference hook
 //   • Navigation items definition (founderNav, agentTools, advisorNav, adminNav)
-//   • CreditsBalance, AgentsDropdown, ToolboxDropdown helper components
+//   • AgentsDropdown, ToolboxDropdown helper components
 //   • Main AppLayout component state
 //   • Auth / onboarding effects (tour trigger logic)
 //   • renderNavItems function
@@ -161,20 +161,14 @@ function useNavItems(user: any, enabledFeatures: string[] | null | undefined) {
 function navItemClass(active: boolean, sidebar: boolean) {
   return cn(
     "flex shrink-0 items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    sidebar ? "mb-1 w-full gap-3 rounded-lg px-3 py-2.5" : "flex-col justify-center gap-[3px] rounded-full px-2.5 py-1.5 sm:px-3 sm:py-2.5",
+    sidebar ? "mb-1 w-full gap-3 rounded-lg px-3 py-2.5 text-left" : "flex-col justify-center gap-[3px] rounded-full px-2.5 py-1.5 sm:px-3 sm:py-2.5",
     active
       ? (sidebar ? "bg-accent/15 font-semibold text-accent" : "bg-accent text-accent-foreground")
       : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
   );
 }
 
-// ── SECTION: Helper Components (CreditsBalance, AgentsDropdown, ToolboxDropdown)
-function CreditsBalance() {
-  const { data } = useQuery({ queryKey: ["billing"], queryFn: loadBilling, staleTime: 60_000, retry: false });
-  if (!data) return <span className="tabular-nums">—</span>;
-  return <span className="tabular-nums">{packageSummary(data).long}</span>;
-}
-
+// ── SECTION: Helper Components (AgentsDropdown, ToolboxDropdown)
 /** The account behind the initial: who is signed in, settings and signing out. */
 function AccountMenu({ name, email, onLogout }: { name: string; email: string; onLogout: () => void }) {
   return (
@@ -346,7 +340,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const navigate  = useNavigate();
   const user      = useAuthStore((s) => s.user);
   const { theme: themePref, resolved: theme, setTheme, toggle: toggleTheme } = useTheme();
-  const { layout, setLayout } = useLayoutPref();
+  const { layout } = useLayoutPref();
   const queryClient = useQueryClient();
   const [showWelcome, setShowWelcome] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
@@ -548,34 +542,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </SidebarGroupContent>
                 </SidebarGroup>
               </SidebarContent>
-              <SidebarFooter className="p-4 gap-2">
-                <div className="px-4 pb-2">
-                  <Link
-                    to="/credits"
-                    className="flex items-center gap-2 text-xs font-semibold text-accent bg-accent/10 p-2.5 rounded-lg border border-accent/20 hover:bg-accent/15 hover:border-accent/30 transition-colors"
-                  >
-                    <Coins className="h-4 w-4" />
-                    <CreditsBalance />
-                  </Link>
-                </div>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      size="lg"
-                      className="rounded-lg border border-border/30 bg-secondary/40 hover:bg-secondary/70 hover:border-border/50 transition-colors"
-                      onClick={handleLogout}
-                    >
-                      <div className="h-8 w-8 rounded-lg bg-accent/15 flex items-center justify-center font-semibold text-accent shrink-0">
-                        {user?.full_name?.[0]?.toUpperCase()}
-                      </div>
-                      <div className="flex flex-col text-left min-w-0">
-                        <span className="text-sm font-semibold truncate max-w-[120px]">{user?.full_name}</span>
-                        <span className="text-xs text-muted-foreground">Sign out</span>
-                      </div>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarFooter>
               <SidebarRail />
             </Sidebar>
           )}
