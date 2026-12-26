@@ -1,11 +1,12 @@
 // ── Welcome to MyGee: the tab that opens after install ─────────────────────────
 // Four steps: sign in, pin MyGee to the toolbar, try it on a practice form, learn the
-// keys. Each step ticks itself off from what really happened (signed in, pinned).
+// keys. MyGee's 45-second tour plays beside them once (views/TourVideo.tsx). Each step ticks itself off from what really happened (signed in, pinned).
 import { createRoot } from "react-dom/client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Busy, ErrorBox } from "./ui";
 import { useBoot } from "./boot";
 import { SignIn } from "./views/SignIn";
+import { TourVideo, tourSeen } from "./views/TourVideo";
 import { SITE_URL } from "../lib/config";
 import { trackEvent } from "../lib/api";
 import { reportCrashes } from "../lib/telemetry";
@@ -44,6 +45,16 @@ function Welcome() {
   const { boot, load } = useBoot();
   const [isPinned, setPinned] = useState<boolean | null>(null);
   const [tried, setTried] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [toured, setToured] = useState(false);
+  useEffect(() => { void tourSeen().then((seen) => { if (!seen) setTour(true); }); }, []);
+  const closeTour = useCallback(() => setTour(false), []);
+  const goSignIn = () => {
+    setTour(false);
+    const step = document.querySelector<HTMLElement>('[data-gee="welcome-step-1"]');
+    step?.scrollIntoView({ block: "center" });
+    step?.querySelector<HTMLElement>("input, button")?.focus();
+  };
   useEffect(() => {
     let alive = true;
     const tick = async () => { const p = await pinned(); if (alive) setPinned(p); };
@@ -59,11 +70,13 @@ function Welcome() {
     chrome.tabs.create({ url: `${SITE_URL.replace(/\/+$/, "")}/gee/try` }).catch(() => undefined);
   };
   const finish = () => {
-    if (signedIn) trackEvent("gee_welcome_done", { pinned: !!isPinned, tried });
+    if (signedIn) trackEvent("gee_welcome_done", { pinned: !!isPinned, tried, tour: toured });
     window.close();
   };
 
   return (
+    <div className={`welcome-page${tour ? " with-tour" : ""}`}>
+    {tour && <TourVideo signedIn={signedIn} onTry={() => { setTour(false); tryIt(); }} onSignIn={goSignIn} onClose={closeTour} onEnd={() => setToured(true)} />}
     <div className="welcome-wrap">
       <header className="welcome-top">
         <img src="gee-avatar.svg" alt="" width={56} height={56} />
@@ -71,6 +84,7 @@ function Welcome() {
           <h1>{name ? `Welcome, ${name}. MyGee is ready.` : "Welcome to MyGee"}</h1>
           <p className="muted">MyGee writes your funding applications from your Founder Vault, right in the form. You read every word, and you submit.</p>
           <p className="muted">MyGee reads a page only when it is an application, a funding call, an investor's page or LinkedIn, or when you ask. It never reads your email, chats, documents or code.</p>
+          {!tour && <button className="link" onClick={() => setTour(true)} data-gee="tour-open">Watch the 45-second tour</button>}
         </div>
       </header>
 
@@ -109,6 +123,7 @@ function Welcome() {
       </section>
 
       <div className="row welcome-end"><button className="btn primary" onClick={finish} data-gee="welcome-done">{signedIn ? "I'm ready" : "Close"}</button></div>
+    </div>
     </div>
   );
 }
