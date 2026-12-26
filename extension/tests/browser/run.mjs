@@ -165,6 +165,10 @@ ptest("installing MyGee opens the welcome tab: sign in, pin, a practice form, th
   await welcome.getByRole("heading", { level: 1 }).waitFor();
   await welcome.locator('[data-gee="welcome-try"]').waitFor();
   await welcome.getByText(/Alt\+Shift\+F/).first().waitFor();
+  // MyGee's tour plays beside the steps, once; closing it leaves the steps, and it can be played again
+  await welcome.locator('[data-gee="welcome-tour"] video').waitFor();
+  await welcome.locator('[data-gee="tour-close"]').click();
+  await welcome.locator('[data-gee="tour-open"]').waitFor();
   // after sign-in (done in setup) the practice form opens VenturePrep's /gee/try
   await welcome.reload();
   await welcome.locator('[data-gee="welcome-try"]:not([disabled])').waitFor({ timeout: 15_000 });

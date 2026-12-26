@@ -125,7 +125,7 @@ function NeedAHand({ close }: { close: () => void }) {
         </button>
       )}
       <button type="button" className={row} data-testid="hand-tour" onClick={() => { close(); setTimeout(startTourFromAnywhere, 300); }}>
-        {G_WALK.handTour} <ArrowRight className="h-4 w-4 text-accent shrink-0" />
+        {founder ? G_WALK.handTourVideo : G_WALK.handTour} <ArrowRight className="h-4 w-4 text-accent shrink-0" />
       </button>
       <div className="flex items-center gap-2">
         <button type="button" className={row} data-testid="hand-ask" onClick={() => { close(); setTimeout(() => askGee(""), 250); }}>
