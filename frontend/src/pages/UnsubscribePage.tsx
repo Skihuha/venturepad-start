@@ -33,7 +33,7 @@ export default function UnsubscribePage() {
         {state === "off" && (
           <>
             <CheckCircle2 className="h-10 w-10 mx-auto text-primary" />
-            <h1 className="text-xl font-black">Done. No more {UNSUB_LABEL[kind]}.</h1>
+            <h1 className="text-xl font-semibold">Done. No more {UNSUB_LABEL[kind]}.</h1>
             <p className="text-sm text-muted-foreground">Receipts and sign-in codes still arrive. You can change this any time in your settings.</p>
             <div className="flex flex-col gap-2">
               <Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => run(kind, true)}>Undo</Button>
@@ -44,14 +44,14 @@ export default function UnsubscribePage() {
         )}
         {state === "on" && (
           <>
-            <h1 className="text-xl font-black">Back on.</h1>
+            <h1 className="text-xl font-semibold">Back on.</h1>
             <p className="text-sm text-muted-foreground">You'll get {UNSUB_LABEL[kind]} again.</p>
             <Button asChild className="min-h-[44px]"><Link to="/">Go to VenturePrep</Link></Button>
           </>
         )}
         {state === "error" && (
           <>
-            <h1 className="text-xl font-black">That link didn't work.</h1>
+            <h1 className="text-xl font-semibold">That link didn't work.</h1>
             <p className="text-sm text-muted-foreground">It may be old or cut short. Sign in and choose your emails in settings instead.</p>
             <Button asChild className="min-h-[44px]"><Link to="/account/settings?tab=notifications">Open email settings</Link></Button>
           </>

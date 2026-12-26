@@ -10,7 +10,7 @@ export const EVIDENCE_LABEL: Record<string, string> = { deal_quote: "quoted in d
 export function WhoBlock({ w, org }: { w: WhoToEmail; org: string }) {
   return (
     <div className="rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1" data-testid="agent-who">
-      <p className="text-xs font-semibold uppercase tracking-wide text-primary flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" /> Email first</p>
+      <p className="text-xs font-semibold text-primary flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" /> Email first</p>
       <p className="text-sm"><span className="font-semibold">{w.name}</span>{w.title ? <span className="text-muted-foreground"> · {w.title}</span> : null}</p>
       <p className="text-xs text-muted-foreground">{w.why}</p>
       <div className="flex flex-wrap items-center gap-x-3 text-xs">

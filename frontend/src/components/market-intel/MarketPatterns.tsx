@@ -33,8 +33,8 @@ function Bar({ value, max, label, title }: { value: number; max: number; label: 
   const w = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
   return (
     <div className="flex items-center gap-2 min-w-0" title={title}>
-      <div className="flex-1 h-3 bg-muted rounded-[4px] overflow-hidden" aria-hidden>
-        <div className="h-full bg-primary rounded-[4px]" style={{ width: `${w}%` }} />
+      <div className="flex-1 h-3 bg-muted rounded-sm overflow-hidden" aria-hidden>
+        <div className="h-full bg-primary rounded-sm" style={{ width: `${w}%` }} />
       </div>
       <span className="text-xs tabular-nums w-24 text-right shrink-0">{label}</span>
     </div>

@@ -51,7 +51,7 @@ export function Heartbeat({ weeks, newest }: { weeks: VisualWeek[]; newest: Puls
   return (
     <div className="space-y-3" data-testid="viz-heartbeat">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-1">
-        <p><span className="text-3xl font-bold tabular-nums">{last?.rounds ?? 0}</span> <span className="text-sm text-muted-foreground">rounds this week so far</span></p>
+        <p><span className="text-3xl font-semibold tabular-nums">{last?.rounds ?? 0}</span> <span className="text-sm text-muted-foreground">rounds this week so far</span></p>
         <p className="text-sm text-muted-foreground">Weekly average over the year: <span className="font-semibold text-foreground tabular-nums">{avg.toFixed(1)}</span></p>
       </div>
       <div ref={ref} className="w-full">

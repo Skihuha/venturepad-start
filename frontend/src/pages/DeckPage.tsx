@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import DeckReviewPage from "./DeckReviewPage";
 import DeckBuildPage from "./DeckBuildPage";
 import deckStudioVisual from "@/assets/deck-studio-visual.png";
-import { HowToButton } from "@/components/ui/HowToButton";
 import { DECK_BUILDER_PARKED } from "@/lib/mvp";
 
 type DeckTab = "architect" | "doctor" | null;
@@ -73,10 +72,10 @@ export default function DeckPage() {
     return (
       <div className="max-w-5xl mx-auto w-full flex flex-col items-center justify-center min-h-[75vh] space-y-10 animate-in fade-in zoom-in-95 duration-500 py-10 px-4">
         <div className="text-center space-y-4">
-          <div className="inline-flex items-center justify-center p-2 bg-primary/10 rounded-2xl mb-2">
+          <div className="inline-flex items-center justify-center p-2 bg-primary/10 rounded-lg mb-2">
             <Presentation className="h-6 w-6 text-primary" />
           </div>
-          <h1 className="text-4xl md:text-5xl font-black font-sans tracking-tight">Deck Studio Gateway</h1>
+          <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">Deck Studio Gateway</h1>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
             Pick a tool below based on where you are in your fundraising journey.
           </p>
@@ -88,10 +87,10 @@ export default function DeckPage() {
             className="group relative overflow-hidden p-8 border-2 border-border hover:border-purple-500/40 hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col h-full bg-card hover:bg-purple-500/[0.02]"
             onClick={() => setActiveTab("architect")}
           >
-            <div className="h-16 w-16 rounded-2xl bg-purple-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
+            <div className="h-16 w-16 rounded-lg bg-purple-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
               <Presentation className="h-8 w-8 text-purple-600 dark:text-purple-400" />
             </div>
-            <h2 className="text-2xl font-black mb-2">Deck Architect</h2>
+            <h2 className="text-2xl font-semibold mb-2">Deck Architect</h2>
             <p className="font-semibold text-purple-600 dark:text-purple-400 mb-4 text-sm">I need to build a deck from scratch</p>
             <p className="text-muted-foreground text-sm leading-relaxed mb-8 flex-1">
               Start with your Founder DNA profile and let MyGee draft a complete, investor-ready deck structure tailored to your raise.
@@ -114,10 +113,10 @@ export default function DeckPage() {
             className="group relative overflow-hidden p-8 border-2 border-border hover:border-blue-500/40 hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col h-full bg-card hover:bg-blue-500/[0.02]"
             onClick={() => setActiveTab("doctor")}
           >
-            <div className="h-16 w-16 rounded-2xl bg-blue-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
+            <div className="h-16 w-16 rounded-lg bg-blue-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
               <Stethoscope className="h-8 w-8 text-blue-600 dark:text-blue-400" />
             </div>
-            <h2 className="text-2xl font-black mb-2">Deck Doctor</h2>
+            <h2 className="text-2xl font-semibold mb-2">Deck Doctor</h2>
             <p className="font-semibold text-blue-600 dark:text-blue-400 mb-4 text-sm">I have an existing deck to review</p>
             <p className="text-muted-foreground text-sm leading-relaxed mb-8 flex-1">
               Upload your PDF pitch deck and get brutal, slide-by-slide feedback exactly how a VC would analyze it, plus actionable rewrites.
@@ -154,19 +153,18 @@ export default function DeckPage() {
       </button>}
 
       {/* ── Agent description banner ── */}
-      <div className="mb-6 rounded-xl border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
+      <div className="mb-6 rounded-lg border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
         <div className="flex-1 p-6 lg:p-8 space-y-4">
           <div className="flex items-start gap-4">
-            <div className={cn("h-12 w-12 rounded-xl flex items-center justify-center shrink-0 shadow-inner", meta.bg)}>
+            <div className={cn("h-12 w-12 rounded-lg flex items-center justify-center shrink-0 shadow-inner", meta.bg)}>
               <Icon className={cn("h-6 w-6", meta.color)} />
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
-                <h1 className="font-sans text-2xl font-black">{meta.label}</h1>
-                <span className={cn("text-xs font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border", meta.bg, meta.color, `border-${meta.color.split('-')[1]}-200`)}>Tool</span>
-                <HowToButton agentId="deck" size="sm" />
+                <h1 className="text-2xl font-semibold">{meta.label}</h1>
+                <span className={cn("text-xs font-semibold px-2.5 py-0.5 rounded-full border", meta.bg, meta.color, `border-${meta.color.split('-')[1]}-200`)}>Tool</span>
               </div>
-              <p className={cn("text-sm font-bold", meta.color)}>{meta.tagline}</p>
+              <p className={cn("text-sm font-semibold", meta.color)}>{meta.tagline}</p>
             </div>
           </div>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">{meta.description}</p>
@@ -191,7 +189,7 @@ export default function DeckPage() {
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={cn(
-                "flex items-center gap-2 px-5 py-2 rounded-md text-sm font-bold transition-all duration-150",
+                "flex items-center gap-2 px-5 py-2 rounded-md text-sm font-semibold transition-all duration-150",
                 activeTab === tab
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted-foreground/5"
@@ -205,7 +203,7 @@ export default function DeckPage() {
       </div>}
 
       {/* ── Page content ── */}
-      <div className="flex-1 min-h-0 bg-card rounded-xl border p-1 shadow-sm">
+      <div className="flex-1 min-h-0 bg-card rounded-lg border p-1 shadow-sm">
         {activeTab === "doctor" ? <DeckReviewPage /> : <DeckBuildPage />}
       </div>
     </div>

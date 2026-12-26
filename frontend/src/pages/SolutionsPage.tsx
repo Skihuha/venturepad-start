@@ -148,7 +148,7 @@ export default function SolutionsPage() {
         <div className="flex items-center gap-4">
           <Link
             to="/login"
-            className="text-sm font-black px-6 py-3 rounded-[8px] text-black bg-accent hover:opacity-90 shadow-none shadow-gold/30 transition-all"
+            className="text-sm font-semibold px-6 py-3 rounded-lg text-black bg-accent hover:opacity-90 shadow-none shadow-gold/30 transition-all"
           >
             Get Started
           </Link>
@@ -161,17 +161,17 @@ export default function SolutionsPage() {
 
           {/* Left: headline + pain + CTA */}
           <div className="flex-1 space-y-8">
-            <div className="inline-flex items-center px-4 py-2 rounded-full text-xs font-black uppercase tracking-widest border border-accent/40 text-accent bg-accent/5">
+            <div className="inline-flex items-center px-4 py-2 rounded-full text-xs font-semibold border border-accent/40 text-accent bg-accent/5">
               {data.badge}
             </div>
-            <h1 className="font-sans font-black text-4xl md:text-6xl leading-tight tracking-tight">
+            <h1 className="font-semibold text-4xl md:text-6xl leading-tight tracking-tight">
               {data.title}
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed max-w-xl">
               {data.desc}
             </p>
             {data.pain && (
-              <div className="p-6 rounded-[8px] border border-accent/20 bg-accent/5">
+              <div className="p-6 rounded-lg border border-accent/20 bg-accent/5">
                 <p className="text-base text-foreground/80 leading-relaxed">
                   {data.pain}
                 </p>
@@ -180,13 +180,13 @@ export default function SolutionsPage() {
             <div className="flex flex-wrap gap-4 pt-2">
               <Link
                 to="/login?signup=1"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-[8px] bg-accent text-black font-black text-base shadow-none shadow-gold/20 hover:scale-105 transition-all"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-lg bg-accent text-black font-semibold text-base shadow-none shadow-gold/20 hover:scale-105 transition-all"
               >
                 Get started free <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-[8px] border border-border/60 font-black text-base hover:bg-secondary transition-all"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-lg border border-border/60 font-semibold text-base hover:bg-secondary transition-all"
               >
                 Back to the homepage
               </Link>
@@ -197,18 +197,18 @@ export default function SolutionsPage() {
           {data.tools.length > 0 && (
             <div className="flex-1 w-full relative">
               <div className="absolute inset-0 bg-accent/5 blur-[120px] rounded-full pointer-events-none" />
-              <div className="bg-card/40 backdrop-blur-2xl border border-border/40 p-8 rounded-[2.5rem] shadow-none space-y-2 relative">
-                <p className="text-xs font-black uppercase tracking-[0.3em] text-muted-foreground mb-6">What's inside</p>
+              <div className="bg-card/40 backdrop-blur-2xl border border-border/40 p-8 rounded-lg shadow-none space-y-2 relative">
+                <p className="text-xs font-semibold text-muted-foreground mb-6">What's inside</p>
                 {data.tools.map((t, idx) => (
                   <div
                     key={idx}
-                    className="flex gap-4 p-4 rounded-[8px] hover:bg-muted/50 transition-colors border border-transparent hover:border-border/40 group"
+                    className="flex gap-4 p-4 rounded-lg hover:bg-muted/50 transition-colors border border-transparent hover:border-border/40 group"
                   >
-                    <div className="h-10 w-10 rounded-[8px] bg-accent/10 flex items-center justify-center shrink-0 group-hover:bg-accent/20 transition-colors">
+                    <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0 group-hover:bg-accent/20 transition-colors">
                       <t.icon className="h-5 w-5 text-accent" />
                     </div>
                     <div>
-                      <h2 className="font-bold text-base leading-tight mb-1">{t.title}</h2>
+                      <h2 className="font-semibold text-base leading-tight mb-1">{t.title}</h2>
                       <p className="text-sm text-muted-foreground leading-relaxed">{t.desc}</p>
                     </div>
                   </div>
@@ -222,8 +222,8 @@ export default function SolutionsPage() {
       {/* ── Proof: a marked sample, or for investors the real public data ── */}
       <div className="px-6 md:px-12 pb-20 max-w-3xl mx-auto">
         {data.sample ? <SampleResult slug={data.sample} /> : (
-          <section className="rounded-2xl border border-border p-5 space-y-2" data-testid="solutions-real-data">
-            <h2 className="text-xl font-bold">See it before you sign up</h2>
+          <section className="rounded-lg border border-border p-5 space-y-2" data-testid="solutions-real-data">
+            <h2 className="text-xl font-semibold">See it before you sign up</h2>
             <p className="text-sm text-muted-foreground">Recent African startup rounds are open to everyone, each from a published article.</p>
             <Link to="/africa-funding" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-accent">See recent rounds <ArrowRight className="h-4 w-4" /></Link>
           </section>
@@ -235,16 +235,16 @@ export default function SolutionsPage() {
         <section className="px-6 md:px-12 py-24 bg-secondary/20 border-y border-border/30">
           <div className="max-w-5xl mx-auto space-y-16">
             <div className="space-y-4">
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-accent">How it starts</p>
-              <h2 className="font-sans font-black text-4xl md:text-5xl leading-tight">What happens when you sign up</h2>
+              <p className="text-xs font-semibold text-accent">How it starts</p>
+              <h2 className="font-semibold text-4xl md:text-5xl leading-tight">What happens when you sign up</h2>
             </div>
             <div className="grid md:grid-cols-3 gap-10">
               {data.steps.map((s) => (
                 <div key={s.step} className="space-y-4">
-                  <div className="h-12 w-12 rounded-[8px] border border-accent/30 bg-accent/10 flex items-center justify-center shrink-0">
-                    <span className="font-sans font-black text-accent text-sm">{s.step}</span>
+                  <div className="h-12 w-12 rounded-lg border border-accent/30 bg-accent/10 flex items-center justify-center shrink-0">
+                    <span className="font-sans font-semibold text-accent text-sm">{s.step}</span>
                   </div>
-                  <h3 className="font-bold text-xl">{s.title}</h3>
+                  <h3 className="font-semibold text-xl">{s.title}</h3>
                   <p className="text-muted-foreground leading-relaxed text-[15px]">{s.desc}</p>
                 </div>
               ))}
@@ -256,10 +256,10 @@ export default function SolutionsPage() {
       {/* ── Footer CTA ─────────────────────────────────────────────────── */}
       <footer className="px-6 md:px-12 py-32 border-t border-border/40 text-center bg-background">
         <div className="max-w-2xl mx-auto space-y-8">
-          <h2 className="font-sans font-black text-3xl md:text-5xl leading-tight">{data.footer_cta}</h2>
+          <h2 className="font-semibold text-3xl md:text-5xl leading-tight">{data.footer_cta}</h2>
           <Link
             to="/login?signup=1"
-            className="inline-flex items-center gap-2 px-10 py-5 rounded-[8px] bg-accent text-black font-black text-lg shadow-none shadow-gold/20 hover:scale-105 transition-all"
+            className="inline-flex items-center gap-2 px-10 py-5 rounded-lg bg-accent text-black font-semibold text-lg shadow-none shadow-gold/20 hover:scale-105 transition-all"
           >
             Create your account <ArrowRight className="h-5 w-5" />
           </Link>

@@ -69,7 +69,7 @@ export default function SharedReviewPage() {
 
       {!data && err && (
         <Card className="p-6 space-y-3 text-center">
-          <h1 className="text-xl font-black">We can't open this review</h1>
+          <h1 className="text-xl font-semibold">We can't open this review</h1>
           <p className="text-sm text-muted-foreground" role="alert">{err}</p>
           <p className="text-sm">Ask the founder for a new link, or see what the review does.</p>
           <Button asChild variant="outline" className="min-h-[44px]"><Link to="/tools/deck-doctor">What is Deck Doctor?</Link></Button>
@@ -78,7 +78,7 @@ export default function SharedReviewPage() {
 
       {data && data.state !== "ok" && (
         <Card className="p-5 space-y-2">
-          <h1 className="font-black"><AlertTriangle className="inline h-4 w-4 mr-1 -mt-0.5 text-amber-600" />{data.message}</h1>
+          <h1 className="font-semibold"><AlertTriangle className="inline h-4 w-4 mr-1 -mt-0.5 text-amber-600" />{data.message}</h1>
           <Button asChild variant="outline" className="min-h-[44px]"><Link to="/tools/deck-doctor">What is Deck Doctor?</Link></Button>
         </Card>
       )}
@@ -86,17 +86,17 @@ export default function SharedReviewPage() {
       {p && (
         <>
           <Card className="p-5 space-y-3">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Deck Doctor review</p>
-            <h1 className="text-2xl font-black leading-tight">{p.title}</h1>
+            <p className="text-xs text-muted-foreground">Deck Doctor review</p>
+            <h1 className="text-2xl font-semibold leading-tight">{p.title}</h1>
             {p.health !== null && (
-              <div className="flex items-baseline gap-2"><span className="text-4xl font-black text-primary">{p.health}</span><span className="text-sm text-muted-foreground">/ 100 deck health</span></div>
+              <div className="flex items-baseline gap-2"><span className="text-4xl font-semibold text-primary">{p.health}</span><span className="text-sm text-muted-foreground">/ 100 deck health</span></div>
             )}
             {p.verdict && <p className="text-sm"><b>What an investor would think: </b>{p.verdict}</p>}
           </Card>
 
           {p.top.length > 0 && (
             <Card className="p-5 space-y-2">
-              <h2 className="font-black">The changes that matter most</h2>
+              <h2 className="font-semibold">The changes that matter most</h2>
               <ol className="list-decimal pl-5 space-y-1 text-sm">
                 {p.top.map((t, i) => <li key={i}>{t.slide ? <b>Slide {t.slide}: </b> : null}{t.change}</li>)}
               </ol>
@@ -105,7 +105,7 @@ export default function SharedReviewPage() {
           )}
 
           <Card className="p-5 space-y-3 border-primary/40 bg-primary/5" data-gee="shared-review-download">
-            <p className="font-black"><FileText className="inline h-4 w-4 mr-1 -mt-0.5" />The full review (PDF)</p>
+            <p className="font-semibold"><FileText className="inline h-4 w-4 mr-1 -mt-0.5" />The full review (PDF)</p>
             <p className="text-sm text-muted-foreground">
               Every slide{p.slides ? ` (${p.slides})` : ""}: what it does, the questions an investor will ask, and the words to change.
               {!signedIn && " Sign up to VenturePrep to download it. It's free, and you'll come straight back here."}
@@ -125,7 +125,7 @@ export default function SharedReviewPage() {
 
           {signedIn && !data?.own && (
             <Card className="p-5 space-y-2">
-              <p className="font-black">Have a deck of your own?</p>
+              <p className="font-semibold">Have a deck of your own?</p>
               <p className="text-sm text-muted-foreground">Deck Doctor reviews it slide by slide, the way an investor reads it.</p>
               <Button asChild variant="outline" className="min-h-[44px]"><Link to="/deck/review">Review my deck</Link></Button>
             </Card>

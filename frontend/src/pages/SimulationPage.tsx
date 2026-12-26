@@ -369,8 +369,8 @@ export default function SimulationPage() {
             <p className="text-lg font-semibold">The debrief didn't come through</p>
             <p className="text-sm text-muted-foreground max-w-sm">{endError} Your meeting is saved.</p>
             <div className="flex gap-3">
-              <button onClick={() => { setEndError(null); setScreen("room"); }} className="px-4 py-2 rounded-[8px] border text-sm font-semibold hover:bg-muted">Back to the meeting</button>
-              <button onClick={handleEnd} className="px-4 py-2 rounded-[8px] bg-primary text-primary-foreground text-sm font-bold">Try again</button>
+              <button onClick={() => { setEndError(null); setScreen("room"); }} className="px-4 py-2 rounded-lg border text-sm font-semibold hover:bg-muted">Back to the meeting</button>
+              <button onClick={handleEnd} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">Try again</button>
             </div>
           </>
         )}

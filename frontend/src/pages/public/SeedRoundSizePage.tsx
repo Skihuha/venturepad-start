@@ -10,7 +10,7 @@ function Sizes({ title, first, rows, note }: { title: string; first: string; row
   if (!rows.length) return null;
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-bold">{title}</h2>
+      <h2 className="text-xl font-semibold">{title}</h2>
       <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={title}>
         <table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2 pr-3 font-medium">{first}</th><th className="py-2 pr-3 font-medium">Median</th><th className="py-2 pr-3 font-medium">Middle half</th><th className="py-2 font-medium">Rounds</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.name} className="border-t border-border/50"><td className="py-3 pr-3 font-semibold">{r.name}</td><td className="py-3 pr-3 tabular-nums">{usd(r.median)}</td><td className="py-3 pr-3 tabular-nums whitespace-nowrap">{usd(r.low)} to {usd(r.high)}</td><td className="py-3 tabular-nums">{r.n}</td></tr>)}</tbody></table>
@@ -35,7 +35,7 @@ export default function SeedRoundSizePage() {
       <Sizes title="Seed rounds by country" first="Country" rows={s.countries} note="Last two years. Only countries with at least 10 seed rounds that gave an amount." />
       <Sizes title="Seed rounds by year" first="Year" rows={s.years} note="Only years with at least 10 seed rounds that gave an amount. Our older records are thinner, so read changes between years with care." />
       <section className="space-y-2">
-        <h2 className="text-xl font-bold">How to read this</h2>
+        <h2 className="text-xl font-semibold">How to read this</h2>
         <p className="text-sm leading-relaxed">We count equity rounds whose article names the stage and the amount. Larger rounds are announced more often than small ones, so the true middle is probably lower. Use it to check your number, not to set it: raise what gets you to your next milestone.</p>
       </section>
       <p><Link to="/tools/dilution-calculator" className="underline inline-flex min-h-10 items-center">How much of your company would that cost you? Try the calculator</Link></p>

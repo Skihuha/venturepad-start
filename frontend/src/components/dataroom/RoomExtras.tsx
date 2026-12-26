@@ -23,7 +23,7 @@ export function RoundCardView({ round, accent }: { round: NonNullable<Room["roun
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
         {rows.map(([k, label]) => (
           <div key={k}>
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="text-sm font-semibold">{round[k]}</dd>
           </div>
         ))}

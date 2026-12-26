@@ -28,11 +28,11 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
   return (
     <div className="space-y-4">
       <Card className="p-4 space-y-3">
-        <h3 className="text-sm font-black">Who owns the company today</h3>
+        <h3 className="text-sm font-semibold">Who owns the company today</h3>
         <div className="grid grid-cols-3 gap-3">
           {(["founders", "investors", "pool"] as const).map((k) => (
             <div key={k} className="space-y-1">
-              <Label htmlFor={`cap-${k}`} className="text-xs font-bold text-muted-foreground">{k === "founders" ? "Founders %" : k === "investors" ? "Earlier investors %" : "Option pool %"}</Label>
+              <Label htmlFor={`cap-${k}`} className="text-xs font-semibold text-muted-foreground">{k === "founders" ? "Founders %" : k === "investors" ? "Earlier investors %" : "Option pool %"}</Label>
               <Input id={`cap-${k}`} type="number" min={0} max={100} value={cap[k]} onChange={(e) => onCap({ ...cap, [k]: Number(e.target.value) || 0 })} />
             </div>
           ))}
@@ -42,7 +42,7 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
 
       {terms.instrument === "loan" ? (
         <Card className="p-4 space-y-2">
-          <h3 className="text-sm font-black">What this loan costs</h3>
+          <h3 className="text-sm font-semibold">What this loan costs</h3>
           {loan?.monthly ? (
             <div className="grid grid-cols-3 gap-3 text-center">
               <Stat label="Monthly repayment" value={money(loan.monthly, c)} />
@@ -54,11 +54,11 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
         </Card>
       ) : (
         <Card className="p-4 space-y-3">
-          <h3 className="text-sm font-black">What you keep</h3>
+          <h3 className="text-sm font-semibold">What you keep</h3>
           {conv && (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="next-pre" className="text-xs font-bold text-muted-foreground">Next round's expected pre-money (optional)</Label>
+                <Label htmlFor="next-pre" className="text-xs font-semibold text-muted-foreground">Next round's expected pre-money (optional)</Label>
                 <Input id="next-pre" type="number" min={0} value={assumptions.next_pre_money ?? ""} onChange={(e) => onAssumptions({ ...assumptions, next_pre_money: e.target.value ? Number(e.target.value) : null })} />
               </div>
               <p className="text-xs text-muted-foreground self-end">A {terms.instrument === "safe" ? "SAFE" : "note"} turns into shares at your next priced round, at the cap or the discount — whichever gives the investor more shares.</p>
@@ -68,11 +68,11 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
             <>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead><tr className="text-muted-foreground text-left"><th className="py-1 font-bold">Who</th><th className="font-bold">Today</th><th className="font-bold">After this deal</th><th className="font-bold">After the next round*</th></tr></thead>
+                  <thead><tr className="text-muted-foreground text-left"><th className="py-1 font-semibold">Who</th><th className="font-semibold">Today</th><th className="font-semibold">After this deal</th><th className="font-semibold">After the next round*</th></tr></thead>
                   <tbody>
                     {rows.filter(([, a, b]) => a > 0 || b > 0).map(([who, before, after]) => (
                       <tr key={who} className="border-t border-border/40">
-                        <td className="py-1.5 font-bold">{who}</td><td>{pct(before)}</td><td className="font-black">{pct(after)}</td><td>{pct(afterNextRound(after, nextDil))}</td>
+                        <td className="py-1.5 font-semibold">{who}</td><td>{pct(before)}</td><td className="font-semibold">{pct(after)}</td><td>{pct(afterNextRound(after, nextDil))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -95,7 +95,7 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
       )}
 
       {(r.ok || terms.instrument === "loan") && <Card className="p-4 space-y-3">
-        <h3 className="text-sm font-black">If the company is sold</h3>
+        <h3 className="text-sm font-semibold">If the company is sold</h3>
         <p className="text-xs text-muted-foreground">Change the sale prices to ones that feel realistic for you. Assumes a sale right after this deal.</p>
         <div className="grid grid-cols-3 gap-2">
           {exits.map((x, n) => (
@@ -105,14 +105,14 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead><tr className="text-muted-foreground text-left"><th className="py-1 font-bold">Sale price</th><th className="font-bold">Founders get</th><th className="font-bold">{terms.instrument === "loan" ? "Lender is repaid" : "This investor gets"}</th><th className="font-bold">Others</th></tr></thead>
+            <thead><tr className="text-muted-foreground text-left"><th className="py-1 font-semibold">Sale price</th><th className="font-semibold">Founders get</th><th className="font-semibold">{terms.instrument === "loan" ? "Lender is repaid" : "This investor gets"}</th><th className="font-semibold">Others</th></tr></thead>
             <tbody>
               {exits.filter((x) => x > 0).map((x) => {
                 const p = payout(terms, r, x);
                 return (
                   <tr key={x} className="border-t border-border/40">
-                    <td className="py-1.5 font-bold">{money(x, c)}</td>
-                    <td className="font-black">{money(p.founders, c)}</td>
+                    <td className="py-1.5 font-semibold">{money(x, c)}</td>
+                    <td className="font-semibold">{money(p.founders, c)}</td>
                     <td>{money(p.newInvestor + p.debtRepaid, c)}{p.investorTakesPreference && <span className="ml-1 text-xs text-amber-600">(takes preference)</span>}</td>
                     <td>{money(p.others, c)}</td>
                   </tr>
@@ -130,5 +130,5 @@ export function DealNumbers({ terms, cap, r, exits, assumptions, onCap, onAssump
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg bg-secondary/40 p-2"><div className="text-xs text-muted-foreground font-bold uppercase">{label}</div><div className="text-sm font-black">{value}</div></div>;
+  return <div className="rounded-lg bg-secondary/40 p-2"><div className="text-xs text-muted-foreground font-semibold">{label}</div><div className="text-sm font-semibold">{value}</div></div>;
 }

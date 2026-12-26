@@ -1,12 +1,9 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  TrendingDown, PieChart as PieIcon, Scale, Layers, Landmark,
-  BarChart2, Users, GitCompare, ChevronRight, Wrench, BookOpen,
-} from "@/components/icons";
+import { TrendingDown, PieChart as PieIcon, Scale, Layers, Landmark, BarChart2, Users, GitCompare, ChevronRight, BookOpen } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { HowToButton } from "@/components/ui/HowToButton";
 
 // Import sub-components
 import { RunwayCalculator } from "@/components/tools/RunwayCalculator";
@@ -101,31 +98,9 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
   };
 
   return (
-    <div className={cn("max-w-6xl mx-auto space-y-8 animate-fade-in", pinnedScenarios.length > 0 && "pb-40")}>
+    <div className={cn("space-y-6 animate-fade-in", pinnedScenarios.length > 0 && "pb-40")}>
       {/* Header */}
-      {!embedded && <div className="rounded-[8px] border bg-gradient-to-br from-card to-muted/30 flex flex-col md:flex-row overflow-hidden shadow-sm">
-        <div className="flex-1 p-4 sm:p-6 space-y-3 sm:space-y-4">
-          <div className="flex items-start gap-3 sm:gap-4">
-            <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-[8px] bg-brand-500/10 flex items-center justify-center shrink-0">
-              <Wrench className="h-5 w-5 sm:h-6 sm:w-6 text-brand-500" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-sans text-xl sm:text-2xl font-black">Financial Workbench</h1>
-                <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-500">8 Calculators</span>
-                <HowToButton agentId="toolbox" size="sm" />
-              </div>
-              <p className="text-xs sm:text-sm font-semibold mt-0.5 text-brand-600 dark:text-brand-400">
-                Model your financing decisions before you sign anything
-              </p>
-            </div>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            Real-time financial calculators for founders. Model SAFE notes, loan repayments, venture fund economics,
-            and cap table dilution — then compare all three financing instruments side-by-side. Pin scenarios to compare two versions of the same deal. Every chart updates live as you type.
-          </p>
-        </div>
-      </div>}
+      {!embedded && <PageHeader title="Calculators" description="Model SAFEs, loans, fund economics and dilution, and compare two versions of the same deal." />}
 
       {/* Tab bar */}
       <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-2 -mb-2 mobile-scroll-x">
@@ -137,7 +112,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-[8px] border text-xs sm:text-sm font-bold whitespace-nowrap transition-all shrink-0",
+                "flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm font-semibold whitespace-nowrap transition-all shrink-0",
                 isActive
                   ? "bg-card border-primary shadow-sm text-foreground"
                   : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
@@ -152,10 +127,10 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
 
       {/* Vault context banner */}
       {vaultCtx.startup_name && (activeTab === "runway" || activeTab === "safe" || activeTab === "dilution") && (
-        <div className="flex items-center gap-3 px-4 py-2.5 rounded-[8px] bg-primary/5 border border-primary/20">
+        <div className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-primary/5 border border-primary/20">
           <BookOpen className="h-4 w-4 text-primary shrink-0" />
           <p className="text-xs text-muted-foreground">
-            <span className="font-bold text-foreground">{vaultCtx.startup_name}</span> context loaded from your Vault.
+            <span className="font-semibold text-foreground">{vaultCtx.startup_name}</span> context loaded from your Vault.
             {vaultCtx.fundraising_ask ? ` Target raise: ${vaultCtx.fundraising_ask}.` : ""}
             {" "}Your saved inputs are pre-loaded below.
           </p>
@@ -181,7 +156,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <GitCompare className="h-4 w-4 text-primary" />
-                <span className="text-sm font-bold">Scenario Comparison</span>
+                <span className="text-sm font-semibold">Scenario Comparison</span>
                 <span className="text-xs text-muted-foreground">({pinnedScenarios.length} pinned — max 4)</span>
               </div>
               <div className="flex gap-2">
@@ -196,7 +171,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
                 {pinnedScenarios.map((s, idx) => (
                   <div key={idx} className="space-y-2 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-primary truncate">{s.label}</span>
+                      <span className="text-xs font-semibold text-primary truncate">{s.label}</span>
                       <button onClick={() => setPinnedScenarios(prev => prev.filter((_, i) => i !== idx))}
                         className="text-xs text-muted-foreground hover:text-destructive shrink-0 ml-1">✕</button>
                     </div>
@@ -204,7 +179,7 @@ export default function ToolboxPage({ embedded = false }: { embedded?: boolean }
                       {s.metrics.map((m, mi) => (
                         <div key={mi} className="flex justify-between text-xs gap-2">
                           <span className="text-muted-foreground truncate">{m.name}</span>
-                          <span className="font-bold shrink-0">{m.value}</span>
+                          <span className="font-semibold shrink-0">{m.value}</span>
                         </div>
                       ))}
                     </div>

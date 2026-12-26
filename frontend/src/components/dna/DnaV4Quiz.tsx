@@ -7,7 +7,7 @@
 // The steps live in lib/dna-flow.ts; progress is kept on the device.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Award, Dna, Loader2, Lock, Mic, StopCircle } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Award, Loader2, Lock, Mic, StopCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { BuySheet } from "@/components/billing/BuySheet";
 import { Card } from "@/components/ui/card";
@@ -132,7 +132,7 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
     <div className="space-y-5" data-testid="dna-v4">
       {step.kind !== "intro" && step.kind !== "done" && (
         <div className="space-y-1">
-          <div className="flex justify-between text-xs font-bold text-muted-foreground">
+          <div className="flex justify-between text-xs font-semibold text-muted-foreground">
             <span>{step.kind === "context" ? "Where you are" : step.kind === "reveal" ? fill(G_DNA_V4.chapterDone, { n: step.chapter }) : `Chapter ${chapter} of 3`}</span>
             <span>{progress}%</span>
           </div>
@@ -145,18 +145,17 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
       {step.kind === "intro" && (
         <div className="space-y-6" data-testid="dna-intro">
           <div className="text-center space-y-2">
-            <Dna className="h-12 w-12 mx-auto text-primary" />
-            <h1 className="text-3xl font-black tracking-tight">{G_DNA_V4.title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{G_DNA_V4.title}</h1>
             <p className="text-muted-foreground">{G_DNA_V4.introSub}</p>
           </div>
           <GSpeechBubble message={G_DNA_V4.intro} />
           <div className="space-y-2">
-            <h2 className="text-sm font-black uppercase tracking-wide text-muted-foreground">How should MyGee talk to you?</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">How should MyGee talk to you?</h2>
             <div className="grid sm:grid-cols-3 gap-2" role="radiogroup" aria-label="How should MyGee talk to you?">
               {TONES.map((t) => (
                 <button key={t.id} type="button" role="radio" aria-checked={draft.tone === t.id} onClick={() => update({ tone: t.id })}
-                  className={cn("min-h-11 rounded-xl border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
-                  <div className="font-black text-sm">{t.label}</div>
+                  className={cn("min-h-11 rounded-lg border-2 p-3 text-left transition-all", draft.tone === t.id ? "border-primary bg-primary/5" : "hover:border-primary/40")}>
+                  <div className="font-semibold text-sm">{t.label}</div>
                   <div className="text-xs text-muted-foreground">{t.sub}</div>
                 </button>
               ))}
@@ -180,13 +179,13 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
         const q = qs.find((x) => x.key === step.key)!;
         return (
           <Card className="p-5 sm:p-6 space-y-4" data-testid={`dna-q-${q.key}`}>
-            <h2 className="text-xl font-black leading-snug">{q.text}</h2>
+            <h2 className="text-xl font-semibold leading-snug">{q.text}</h2>
             {q.hint && <p className="text-xs text-muted-foreground">{q.hint}</p>}
             <div className="grid gap-2">
               {shuffled(q.choices ?? [], draft.seed, q.key).map((c) => (
                 <button key={c.id} type="button" data-choice={c.id}
                   onClick={() => { update((d) => ({ taps: { ...d.taps, [q.key]: c.id } })); setTimeout(next, 180); }}
-                  className={cn("min-h-11 rounded-xl border-2 p-3 text-left text-sm font-semibold transition-all hover:border-primary/50 hover:bg-primary/[0.03]", draft.taps[q.key] === c.id && "border-primary bg-primary/5")}>
+                  className={cn("min-h-11 rounded-lg border-2 p-3 text-left text-sm font-semibold transition-all hover:border-primary/50 hover:bg-primary/[0.03]", draft.taps[q.key] === c.id && "border-primary bg-primary/5")}>
                   {c.label}
                 </button>
               ))}
@@ -207,8 +206,8 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
         return (
           <Card className="p-6 text-center space-y-3" data-testid="dna-reveal">
             <Award className="h-8 w-8 mx-auto text-primary" />
-            <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{fill(G_DNA_V4.chapterDone, { n: step.chapter })}</p>
-            <p className="text-xl font-black">{end ? G_DNA_V4.reveal[end] : G_DNA_V4.revealBalanced}</p>
+            <p className="text-xs font-semibold text-muted-foreground">{fill(G_DNA_V4.chapterDone, { n: step.chapter })}</p>
+            <p className="text-xl font-semibold">{end ? G_DNA_V4.reveal[end] : G_DNA_V4.revealBalanced}</p>
             <p className="text-sm text-muted-foreground">{last ? "That's everything. Ready to see the founder investors will meet?" : "Keep going to see what that means in front of an investor."}</p>
             <Button className="min-h-11" onClick={next}>{last ? "Show me" : "Keep going"} <ArrowRight className="h-4 w-4 ml-1" /></Button>
           </Card>
@@ -218,7 +217,7 @@ export function DnaV4Quiz({ signedIn, onReport }: { signedIn: boolean; onReport:
       {step.kind === "done" && (
         <Card className="p-6 text-center space-y-3" data-testid="dna-gate">
           <Lock className="h-12 w-12 mx-auto text-muted-foreground" />
-          <h2 className="text-xl font-black">{G_DNA_V4.gateTitle}</h2>
+          <h2 className="text-xl font-semibold">{G_DNA_V4.gateTitle}</h2>
           {signedIn ? (
             <>
               <p className="text-sm text-muted-foreground">Something went wrong building it. Your answers are safe on this device.</p>
@@ -287,7 +286,7 @@ function ContextStep({ which, draft, update, onNext }: { which: "stage" | "proof
       {which === "stage" && <p className="text-sm text-muted-foreground">{G_DNA_V4.contextIntro}</p>}
       {confirming ? (
         <>
-          <h2 className="text-xl font-black leading-snug">{fill(G_DNA_V4.confirm, { label: options.find((o) => o.id === current)?.label ?? "" })}</h2>
+          <h2 className="text-xl font-semibold leading-snug">{fill(G_DNA_V4.confirm, { label: options.find((o) => o.id === current)?.label ?? "" })}</h2>
           <div className="flex flex-wrap gap-2">
             <Button className="min-h-11" onClick={() => { update((d) => ({ prefilled: { ...d.prefilled, [which]: false } })); onNext(); }}>Yes, still right</Button>
             <Button variant="outline" className="min-h-11" onClick={() => setConfirming(false)}>It's changed</Button>
@@ -295,11 +294,11 @@ function ContextStep({ which, draft, update, onNext }: { which: "stage" | "proof
         </>
       ) : (
         <>
-          <h2 className="text-xl font-black leading-snug">{title}</h2>
+          <h2 className="text-xl font-semibold leading-snug">{title}</h2>
           <div className="grid gap-2">
             {options.map((o) => (
               <button key={o.id} type="button" onClick={() => pick(o.id)}
-                className={cn("min-h-11 rounded-xl border-2 p-3 text-left text-sm font-semibold transition-all hover:border-primary/50", current === o.id && "border-primary bg-primary/5")}>
+                className={cn("min-h-11 rounded-lg border-2 p-3 text-left text-sm font-semibold transition-all hover:border-primary/50", current === o.id && "border-primary bg-primary/5")}>
                 {o.label}
               </button>
             ))}
@@ -369,8 +368,8 @@ function StoryStep({ qkey, draft, update, text: q, onBack, onNext }: {
 
   return (
     <Card className="p-5 sm:p-6 space-y-4" data-testid={`dna-q-${qkey}`}>
-      <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{G_DNA_V4.storyIntro}</p>
-      <h2 className="text-xl font-black leading-snug">{q.text}</h2>
+      <p className="text-xs font-semibold text-muted-foreground">{G_DNA_V4.storyIntro}</p>
+      <h2 className="text-xl font-semibold leading-snug">{q.text}</h2>
       {q.hint && <p className="text-xs text-muted-foreground">{q.hint}</p>}
       {playback ? (
         <div className="space-y-3">

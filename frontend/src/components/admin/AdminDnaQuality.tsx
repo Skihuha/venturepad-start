@@ -57,12 +57,12 @@ export default function AdminDnaQuality({ days }: { days: number }) {
   return (
     <Card className="p-4 sm:p-5 space-y-4" data-testid="admin-dna-quality">
       <div>
-        <h2 className="font-bold">Founder DNA: v3 against v4</h2>
+        <h2 className="font-semibold">Founder DNA: v3 against v4</h2>
         <p className="text-xs text-muted-foreground">People counted once per step. Ratings are the founder's own "Is this you?" (1 to 5).</p>
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
-          <span className="block text-xs font-bold text-muted-foreground">New visitors on v4 (%)</span>
+          <span className="block text-xs font-semibold text-muted-foreground">New visitors on v4 (%)</span>
           <Input inputMode="numeric" className="w-24 h-10" value={value} onChange={(e) => { setValue(e.target.value); setMsg(""); }} aria-label="Share of new visitors on v4" />
         </label>
         <Button className="h-10" onClick={() => void save()}>Save</Button>
@@ -85,7 +85,7 @@ export default function AdminDnaQuality({ days }: { days: number }) {
             </table>
           </div>
           <div className="space-y-1">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">"Is this you?" by founder type</h3>
+            <h3 className="text-xs font-semibold text-muted-foreground">"Is this you?" by founder type</h3>
             {!q.data?.ratings.length ? <p className="text-sm text-muted-foreground">No ratings in this period yet.</p> : (
               <ul className="text-sm divide-y">
                 {q.data.ratings.map((r, i) => (

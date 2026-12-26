@@ -32,22 +32,22 @@ export function ShareHome({ docs, setDocs, rooms, shares, openQuestions, onShare
   return (
     <div className="space-y-5">
       <div className="grid md:grid-cols-2 gap-3">
-        <button onClick={() => setWizard(true)} className="text-left rounded-2xl border border-primary/30 bg-primary/[0.04] p-5 hover:bg-primary/[0.07] transition-colors group">
+        <button onClick={() => setWizard(true)} className="text-left rounded-lg border border-primary/30 bg-primary/[0.04] p-5 hover:bg-primary/[0.07] transition-colors group">
           <Presentation className="h-7 w-7 text-primary mb-3" />
-          <p className="text-lg font-black">Send my deck</p>
+          <p className="text-lg font-semibold">Send my deck</p>
           <p className="text-sm text-muted-foreground mt-1">Check it, get a link for one investor, and see exactly which slides they read.</p>
           <p className="text-sm font-semibold text-primary mt-3 flex items-center gap-1">Start <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" /></p>
         </button>
-        <button onClick={onGoRooms} className="text-left rounded-2xl border border-border/60 p-5 hover:border-primary/30 transition-colors group">
+        <button onClick={onGoRooms} className="text-left rounded-lg border border-border/60 p-5 hover:border-primary/30 transition-colors group">
           <FolderLock className="h-7 w-7 text-primary mb-3" />
-          <p className="text-lg font-black">Open a data room</p>
+          <p className="text-lg font-semibold">Open a data room</p>
           <p className="text-sm text-muted-foreground mt-1">For investors who want to go deeper: a checklist of what to include for your stage, then one link.</p>
           <p className="text-sm font-semibold text-primary mt-3 flex items-center gap-1">{rooms.length ? `${rooms.length} room${rooms.length > 1 ? "s" : ""}` : "Build one"} <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" /></p>
         </button>
       </div>
 
       {openQuestions > 0 && (
-        <button onClick={onGoQuestions} className="w-full flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-left">
+        <button onClick={onGoQuestions} className="w-full flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-left">
           <MessageSquare className="h-5 w-5 text-amber-500" />
           <p className="text-sm flex-1"><b>{openQuestions} investor question{openQuestions > 1 ? "s" : ""}</b> waiting for you</p>
           <ArrowRight className="h-4 w-4 text-amber-500" />
@@ -123,7 +123,7 @@ function DeckWizard({ open, onClose, docs, setDocs, onShare }: {
               <Button variant="outline" onClick={() => setImportOpen(true)}><Presentation className="h-4 w-4 mr-1.5" /> From Deck Master</Button>
             </div>
             <UploadJobs jobs={uploader.jobs} onClear={uploader.clear} />
-            {decks.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pt-2">Or use one you've uploaded</p>}
+            {decks.length > 0 && <p className="text-xs font-semibold text-muted-foreground pt-2">Or use one you've uploaded</p>}
             {decks.map((d) => (
               <button key={d.id} onClick={() => setPicked(d.id)} className="w-full flex items-center gap-3 rounded-lg border border-border/60 p-3 text-left hover:border-primary/30">
                 <DocIcon doc={d} />

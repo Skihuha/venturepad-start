@@ -3,8 +3,9 @@
 @tailwind utilities;
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   VenturePrep: Antigravity Design System
-   Institutional SaaS. Precision. Restraint.
+   VenturePrep design tokens and base styles
+   Type: one page title size (24px, set by layout/PageHeader), h2 20px, h3 16px,
+   body 14px, captions 12px. Three weights: 400, 500, 600. Corners: sm 4, md 6, lg 8.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @layer base {
@@ -152,45 +153,33 @@
   }
 
   /* Typography Scale */
-  h1, h2, h3 {
+  h1, h2 {
     font-family: theme('fontFamily.display');
   }
 
   h1 {
-    font-size: 32px;
-    font-weight: 500;
+    font-size: 24px;
+    font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.02em;
   }
   
   h2 {
-    font-size: 24px;
-    font-weight: 500;
+    font-size: 20px;
+    font-weight: 600;
     line-height: 1.3;
     letter-spacing: -0.015em;
   }
   
   h3 {
-    font-size: 18px;
-    font-weight: 500;
+    font-size: 16px;
+    font-weight: 600;
     line-height: 1.4;
   }
   
   h4 {
     font-size: 16px;
     font-weight: 600;
-    line-height: 1.4;
-  }
-
-  .text-small {
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 1.5;
-  }
-
-  .text-micro {
-    font-size: 11px;
-    font-weight: 400;
     line-height: 1.4;
   }
 
@@ -205,66 +194,6 @@
 }
 
 @layer components {
-  /* Institutional Buttons */
-  .btn-primary {
-    @apply bg-accent text-[#0F1419] text-[14px] font-semibold px-[20px] py-[10px] rounded-[6px] border-none transition-all duration-100 ease-in-out;
-  }
-  .btn-primary:hover {
-    @apply opacity-90;
-  }
-  .btn-primary:active {
-    @apply opacity-80 scale-[0.98];
-  }
-  .btn-primary:focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2;
-  }
-  .btn-primary:disabled {
-    @apply opacity-50 cursor-not-allowed scale-100;
-  }
-
-  .btn-secondary {
-    @apply bg-transparent text-foreground text-[14px] font-normal px-[20px] py-[10px] rounded-[6px] border-[0.5px] border-border transition-all duration-100 ease-in-out;
-  }
-  .btn-secondary:hover {
-    @apply bg-secondary border-[#D1D5DB] dark:border-[#4B5563];
-  }
-  .btn-secondary:focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2;
-  }
-
-  .btn-tertiary {
-    @apply bg-transparent text-muted-foreground text-[14px] font-normal px-[20px] py-[10px] border-none transition-all duration-100 ease-in-out;
-  }
-  .btn-tertiary:hover {
-    @apply bg-[#F3F4F6] text-[#374151] dark:bg-[#1A1F26] dark:text-[#F9FAFB];
-  }
-  .btn-tertiary:focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2;
-  }
-
-  /* Form Elements */
-  .form-input {
-    @apply h-[36px] border-[0.5px] border-border rounded-[6px] px-[12px] py-[8px] text-[14px] font-normal bg-transparent transition-all duration-100;
-  }
-  .form-input:focus-visible {
-    @apply outline-none border-ring shadow-[0_0_0_3px_rgba(126,217,87,0.15)];
-  }
-  .form-input:disabled {
-    @apply bg-[#F9FAFB] text-[#9CA3AF] dark:bg-[#1A1F26] dark:text-[#6B7280];
-  }
-
-  /* Standard Cards */
-  .card-standard {
-    @apply bg-card border-[0.5px] border-border rounded-[8px] p-[16px] shadow-none transition-colors duration-150;
-  }
-  .card-standard:hover {
-    @apply border-[#D1D5DB] dark:border-[#4B5563];
-  }
-
-  .card-metric {
-    @apply bg-[#F9FAFB] dark:bg-[#1A1F26] border-[0.5px] border-border rounded-[8px] p-[16px] min-h-[120px] shadow-none;
-  }
-
   /* ── Mobile Touch & Alignment Helpers ── */
   @media (max-width: 640px) {
     button, [role="button"] {
@@ -317,11 +246,6 @@ table td {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: 16px !important; }
 }
 
-/* Utility to ensure monospace tabular figures */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-  font-family: 'Roboto Mono', monospace;
-}
 
 /* Floating helpers (MyGee, WhatsApp) step aside while a dialog or bottom sheet is
    open, so they never cover its controls — e.g. the feature picker on phones. */
@@ -334,6 +258,7 @@ body:has([role="dialog"][data-state="open"]) .vp-floating {
 @media (min-width: 640px) {
   .vee-fab { bottom: 1.5rem; }
   .vee-panel { bottom: 5.5rem; }
+  .vee-panel.vee-panel-low { bottom: 1.5rem; }
 }
 
 /* Horizontally scrolling tab rows: fade the right edge so it's clear there's more. */

@@ -1,6 +1,9 @@
+import { readMenuLayout, saveMenuLayout, type MenuLayout } from "@/lib/menu-layout";
+import { useUrlState } from "@/hooks/use-url-state";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Settings, User, Bell, CreditCard, Trash2, Loader2, Monitor, PanelLeft, CheckCircle2 } from "@/components/icons";
+import { Settings, CreditCard, Trash2, Loader2, CheckCircle2 } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +27,11 @@ interface AccountSettings {
   subscription?: { plan: string; status: string };
 }
 
+const SETTINGS_TABS = ["profile", "notifications", "billing"] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number];
+
 export default function AccountSettingsPage() {
+  const [tab, setTab] = useUrlState<SettingsTab>("tab", "profile", SETTINGS_TABS);
   const { toast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -44,14 +51,12 @@ export default function AccountSettingsPage() {
   // change here can't reactively repaint the live nav. A full reload is the
   // simplest reliable way to actually apply it, same tradeoff other purely
   // localStorage-driven prefs in this app already accept.
-  const [navLayout, setNavLayout] = useState<"pill" | "sidebar">(
-    () => (localStorage.getItem("vp-layout") as "pill" | "sidebar") || "pill"
-  );
-  const applyNavLayout = (value: "pill" | "sidebar") => {
+  const [navLayout, setNavLayout] = useState<MenuLayout>(readMenuLayout);
+  const applyNavLayout = (value: MenuLayout) => {
     if (value === navLayout) return;
     setNavLayout(value);
-    localStorage.setItem("vp-layout", value);
-    toast({ title: "Navigation style updated", description: "Reloading to apply..." });
+    saveMenuLayout(value);
+    toast({ title: "Menu moved", description: "Reloading the page." });
     setTimeout(() => window.location.reload(), 600);
   };
 
@@ -86,17 +91,14 @@ export default function AccountSettingsPage() {
   });
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h1 className="font-sans text-2xl lg:text-3xl font-bold">Account Settings</h1>
-        <p className="text-muted-foreground mt-1">Manage your profile and preferences</p>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title="Account settings" />
 
-      <Tabs defaultValue="profile">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)}>
         <TabsList>
-          <TabsTrigger value="profile" className="gap-2"><User className="h-4 w-4" /> Profile</TabsTrigger>
-          <TabsTrigger value="notifications" className="gap-2"><Bell className="h-4 w-4" /> Notifications</TabsTrigger>
-          <TabsTrigger value="billing" className="gap-2"><CreditCard className="h-4 w-4" /> Billing</TabsTrigger>
+          <TabsTrigger value="profile">Profile</TabsTrigger>
+          <TabsTrigger value="notifications">Notifications</TabsTrigger>
+          <TabsTrigger value="billing">Billing</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-6 space-y-6">
@@ -109,7 +111,7 @@ export default function AccountSettingsPage() {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="account-settings-full-name">Full Name</Label>
+                    <Label htmlFor="account-settings-full-name">Full name</Label>
                     <Input id="account-settings-full-name" placeholder="Your name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
                   </div>
                   <div className="space-y-2">
@@ -119,7 +121,7 @@ export default function AccountSettingsPage() {
                 </div>
                 <Button onClick={() => saveProfile.mutate()} disabled={saveProfile.isPending}>
                   {saveProfile.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Save Changes
+                  Save changes
                 </Button>
               </>
             )}
@@ -133,58 +135,45 @@ export default function AccountSettingsPage() {
 
           <Card className="p-6 space-y-4">
             <div>
-              <h2 className="font-sans font-semibold">Navigation Style</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">Switch anytime — takes a moment to reload.</p>
+              <h2 className="font-semibold">Menu</h2>
+              <p className="text-sm text-muted-foreground mt-0.5">Where the menu sits on a computer. The page reloads when you switch.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <button aria-pressed={navLayout === "pill"}
-                type="button"
-                onClick={() => applyNavLayout("pill")}
-                className={cn(
-                  "flex flex-col gap-3 p-4 rounded-[8px] border-2 transition-all text-left",
-                  navLayout === "pill" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
-                )}
-              >
-                <PillNavPreview active={navLayout === "pill"} />
-                <div className="flex items-center justify-between">
-                  <div className={cn("h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0", navLayout === "pill" ? "bg-accent text-black" : "bg-secondary")}>
-                    <Monitor className="h-4 w-4" />
-                  </div>
-                  {navLayout === "pill" && <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />}
-                </div>
-                <p className="text-sm font-bold italic">Focus Bar (Dynamic Pill)</p>
-              </button>
-
               <button aria-pressed={navLayout === "sidebar"}
                 type="button"
                 onClick={() => applyNavLayout("sidebar")}
                 className={cn(
-                  "flex flex-col gap-3 p-4 rounded-[8px] border-2 transition-all text-left",
+                  "flex flex-col gap-3 p-4 rounded-lg border-2 transition-all text-left",
                   navLayout === "sidebar" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
                 )}
               >
                 <SidebarNavPreview active={navLayout === "sidebar"} />
-                <div className="flex items-center justify-between">
-                  <div className={cn("h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0", navLayout === "sidebar" ? "bg-accent text-black" : "bg-secondary")}>
-                    <PanelLeft className="h-4 w-4" />
-                  </div>
-                  {navLayout === "sidebar" && <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />}
-                </div>
-                <p className="text-sm font-bold italic">System Sidebar</p>
+                <span className="flex min-h-5 items-center justify-between text-sm font-semibold">Menu on the left{navLayout === "sidebar" && <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />}</span>
+              </button>
+
+              <button aria-pressed={navLayout === "pill"}
+                type="button"
+                onClick={() => applyNavLayout("pill")}
+                className={cn(
+                  "flex flex-col gap-3 p-4 rounded-lg border-2 transition-all text-left",
+                  navLayout === "pill" ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50"
+                )}
+              >
+                <PillNavPreview active={navLayout === "pill"} />
+                <span className="flex min-h-5 items-center justify-between text-sm font-semibold">Bar at the bottom{navLayout === "pill" && <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />}</span>
               </button>
             </div>
           </Card>
 
           <DownloadDataCard />
 
-          <Card className="p-6 border-destructive/30">
-            <h2 className="font-sans font-semibold text-destructive mb-2">Danger Zone</h2>
+          <Card className="p-6">
+            <h2 className="font-semibold mb-2">Delete account</h2>
             <p className="text-sm text-muted-foreground mb-4">
-              Permanently delete your account and all associated data. This action cannot be undone.
+              This deletes your account and everything in it. It can't be undone.
             </p>
             {deleteConfirming ? (
               <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-                <p className="text-sm font-medium">Are you sure? This can't be undone.</p>
                 <div className="flex gap-2">
                   <Button
                     variant="destructive"
@@ -199,9 +188,9 @@ export default function AccountSettingsPage() {
                 </div>
               </div>
             ) : (
-              <Button variant="destructive" className="gap-2" onClick={() => setDeleteConfirming(true)}>
+              <Button variant="outline" className="gap-2 text-destructive hover:text-destructive" onClick={() => setDeleteConfirming(true)}>
                 <Trash2 className="h-4 w-4" />
-                Delete Account
+                Delete account
               </Button>
             )}
           </Card>
@@ -213,9 +202,9 @@ export default function AccountSettingsPage() {
 
         <TabsContent value="billing" className="mt-6">
           <Card className="p-6">
-            <h2 className="font-sans font-semibold mb-2">Current Plan</h2>
+            <h2 className="font-semibold mb-2">Packages</h2>
             <p className="text-sm text-muted-foreground mb-4">
-              VenturePrep is pay as you go, not a subscription. Buy a package for the days you need it — from KES 100 — with M-Pesa or a card.
+              Pay for the days you need, with M-Pesa or a card. Nothing renews.
             </p>
             <Button className="gap-2" onClick={() => navigate("/credits")}>
               <CreditCard className="h-4 w-4" />

@@ -14,7 +14,7 @@ export const Wrap = ({ children, testid }: { children: React.ReactNode; testid: 
 export function AnswerHead({ title, answer, updated }: { title: string; answer: React.ReactNode; updated?: string }) {
   return (
     <header className="space-y-3">
-      <h1 className="text-3xl md:text-4xl font-bold leading-tight">{title}</h1>
+      <h1 className="text-3xl md:text-4xl font-semibold leading-tight">{title}</h1>
       <p className="text-lg leading-relaxed">{answer}</p>
       {updated && <p className="text-sm text-muted-foreground">Updated <time dateTime={updated}>{shownDate(updated)}</time>. <Link to="/methodology" className="underline inline-flex min-h-10 items-center">How we collect it</Link></p>}
     </header>
@@ -39,7 +39,7 @@ export function Loading({ error, retry }: { error: unknown; retry: () => void })
 export function Gone() {
   return (
     <Wrap testid="public-gone">
-      <h1 className="text-2xl font-bold">We don't have enough rounds for this page</h1>
+      <h1 className="text-2xl font-semibold">We don't have enough rounds for this page</h1>
       <p className="text-muted-foreground">We only publish a page when there are enough published rounds to be useful.</p>
       <Button asChild className="h-11"><Link to="/investors">See the pages we have</Link></Button>
     </Wrap>

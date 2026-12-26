@@ -21,6 +21,9 @@ the button is part of the page, never drawn in the video. Player `components/wal
 **Counting.** Site: funnel event `gee_tour_video` with `action` (`open`, `sound`, `next_step`, `close`, `finish`, `error`), `via`
 (`auto`, `replay`), `cut` and, on closing, the `stop` (1 to 8) and seconds. Extension: `tour` on `gee_welcome_done`.
 
+**The two site cuts differ.** Computers show the menu on the left with MyGee at the bottom of it (`side`, `SIDE`, `tellSide`); phones
+show the tab bar. Both open on Home as it is: "Do this next", "This week", readiness.
+
 **Changing it.** Scenes and lines are in `scripts/walkthrough/tour.js`. Check a frame with
 `node scripts/walkthrough/render.cjs still web 17.2`, then `node scripts/walkthrough/render.cjs` redraws all three. When a menu
 name, a tool or a line changes, also change `transcript()` in `lib/walkthrough.ts` (and `LINES` in `TourVideo.tsx`): that is what screen

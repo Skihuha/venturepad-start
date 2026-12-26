@@ -6,10 +6,11 @@
 //    invest, who to contact, founders to ask for an intro, deals; then write the first
 //    email, prep for the meeting (→ Simulator), and mark what happened.
 // 3. Past lists re-open for free; "Email me these investors" sends the whole list.
+import { PageHeader } from "@/components/layout/PageHeader";
 import { trackFirstResult } from "@/lib/funnel";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { History, Loader2, UserSearch } from "@/components/icons";
+import { Loader2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -40,15 +41,8 @@ export default function InvestorAgentPage() {
   const opened = (r: AgentRun) => { trackFirstResult("investor-agent"); setRun(r); setParams({ run: r.id }); refreshRuns(); };
 
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12" data-testid="investor-agent">
-      <header className="space-y-1">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary"><UserSearch className="h-4 w-4" /> Investor Match</div>
-        <h1 className="text-2xl md:text-3xl font-bold">Find investors who fit you — not just the obvious names</h1>
-        <p className="text-muted-foreground max-w-2xl">
-          We rank every investor we track by what they've <em>actually</em> backed, put the less obvious ones first, and read their own website
-          for who to contact and what they look for. You get the founders they've funded who can introduce you, a first email, and the questions they'll ask.
-        </p>
-      </header>
+    <div className="space-y-6" data-testid="investor-agent">
+      <PageHeader tool="investor-agent" description="Investors ranked by what they've actually backed, the less obvious ones first, with who to contact and what they'll ask." />
 
       {loadingRun ? (
         <Card className="p-10 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Opening your list…</Card>
@@ -60,7 +54,7 @@ export default function InvestorAgentPage() {
 
       {runs.length > 0 && !run && (
         <Card className="p-5 space-y-3" data-testid="agent-history">
-          <h2 className="font-semibold flex items-center gap-2"><History className="h-4 w-4" /> Your lists</h2>
+          <h2 className="font-semibold">Your lists</h2>
           <ul className="divide-y">
             {runs.slice(0, 20).map((r) => (
               <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">

@@ -185,12 +185,12 @@ export default function AdminInvestorScraperPage() {
   });
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-sans text-3xl font-bold tracking-tight">Investor Database</h1>
-          <p className="text-muted-foreground mt-1">Scrape, validate, and manage the live investor directory</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Investors</h1>
+          <p className="text-muted-foreground mt-1">The live investor directory</p>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -226,7 +226,7 @@ export default function AdminInvestorScraperPage() {
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-card border rounded-[8px] p-5 animate-pulse h-28" />
+            <div key={i} className="bg-card border rounded-lg p-5 animate-pulse h-28" />
           ))}
         </div>
       ) : (
@@ -237,12 +237,12 @@ export default function AdminInvestorScraperPage() {
             { label: "Hidden Gems", value: stats?.hidden_gems ?? 0, icon: Gem, color: "text-violet-600" },
             { label: "AI Verified", value: stats?.ai_verified ?? 0, icon: BadgeCheck, color: "text-brand-500" },
           ].map((stat) => (
-            <div key={stat.label} className="bg-card border rounded-[8px] p-5 shadow-sm">
+            <div key={stat.label} className="bg-card border rounded-lg p-5 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
                 <stat.icon className={cn("h-5 w-5", stat.color)} />
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{stat.label}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{stat.label}</span>
               </div>
-              <p className="font-sans text-3xl font-bold">{stat.value}</p>
+              <p className="font-sans text-3xl font-semibold">{stat.value}</p>
             </div>
           ))}
         </div>
@@ -250,8 +250,8 @@ export default function AdminInvestorScraperPage() {
 
       {/* By category */}
       {stats?.by_category && Object.keys(stats.by_category).length > 0 && (
-        <div className="bg-card border rounded-[8px] p-6 shadow-sm">
-          <h2 className="font-sans font-bold text-lg mb-4 flex items-center gap-2">
+        <div className="bg-card border rounded-lg p-6 shadow-sm">
+          <h2 className="font-semibold text-lg mb-4 flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-primary" />
             By Category
           </h2>
@@ -260,7 +260,7 @@ export default function AdminInvestorScraperPage() {
               <div
                 key={cat}
                 className={cn(
-                  "flex items-center gap-2 px-4 py-2 rounded-[8px] border text-sm font-semibold",
+                  "flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-semibold",
                   CATEGORY_COLORS[cat] || CATEGORY_COLORS.unknown
                 )}
               >
@@ -273,8 +273,8 @@ export default function AdminInvestorScraperPage() {
       )}
 
       {/* Workflow info */}
-      <div className="bg-card border rounded-[8px] p-6 shadow-sm">
-        <h2 className="font-sans font-bold text-lg mb-4 flex items-center gap-2">
+      <div className="bg-card border rounded-lg p-6 shadow-sm">
+        <h2 className="font-semibold text-lg mb-4 flex items-center gap-2">
           <Globe className="h-5 w-5 text-primary" />
           Scraping Workflow
         </h2>
@@ -285,8 +285,8 @@ export default function AdminInvestorScraperPage() {
             { step: "3", label: "Deduplication", desc: "Checks existing names — updates closed listings, skips active duplicates" },
             { step: "4", label: "Auto-seed fallback", desc: "If fewer than 5 listings exist, seeds from the 42-investor curated static list" },
           ].map((item) => (
-            <div key={item.step} className="flex items-start gap-4 p-3 rounded-[8px] bg-muted/50">
-              <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+            <div key={item.step} className="flex items-start gap-4 p-3 rounded-lg bg-muted/50">
+              <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
                 {item.step}
               </span>
               <div>
@@ -303,9 +303,9 @@ export default function AdminInvestorScraperPage() {
       </div>
 
       {/* Discover & Enrich — scale-up pipeline */}
-      <div className="bg-card border rounded-[8px] p-6 shadow-sm space-y-5">
+      <div className="bg-card border rounded-lg p-6 shadow-sm space-y-5">
         <div>
-          <h2 className="font-sans font-bold text-lg flex items-center gap-2">
+          <h2 className="font-semibold text-lg flex items-center gap-2">
             <Search className="h-5 w-5 text-primary" />
             Discover &amp; Enrich (scale-up)
           </h2>
@@ -380,8 +380,8 @@ export default function AdminInvestorScraperPage() {
         {/* Job status */}
         {jobs && jobs.length > 0 && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Recent Jobs</p>
-            <div className="border rounded-[8px] divide-y">
+            <p className="text-xs font-semibold text-muted-foreground mb-2">Recent Jobs</p>
+            <div className="border rounded-lg divide-y">
               {jobs.slice(0, 6).map((j) => (
                 <div key={j.id} className="flex items-center justify-between px-4 py-2 text-sm">
                   <span className="font-medium">{j.source}</span>
@@ -405,10 +405,10 @@ export default function AdminInvestorScraperPage() {
         {/* Pending queue review */}
         {pendingQueue && pendingQueue.length > 0 && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+            <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1.5">
               <ListChecks className="h-3.5 w-3.5" /> Needs Review — {pendingQueue.length} pending
             </p>
-            <div className="border rounded-[8px] divide-y max-h-64 overflow-y-auto">
+            <div className="border rounded-lg divide-y max-h-64 overflow-y-auto">
               {pendingQueue.slice(0, 30).map((item) => (
                 <div key={item.id} className="flex items-center justify-between px-4 py-2 text-sm gap-3">
                   <div className="min-w-0">
@@ -440,9 +440,9 @@ export default function AdminInvestorScraperPage() {
 
       {/* Run log */}
       {runLog.length > 0 && (
-        <div className="bg-card border rounded-[8px] p-6 shadow-sm">
-          <h2 className="font-sans font-bold text-lg mb-3">Run Log</h2>
-          <div className="bg-muted/60 rounded-[8px] p-4 font-mono text-xs space-y-1.5">
+        <div className="bg-card border rounded-lg p-6 shadow-sm">
+          <h2 className="font-semibold text-lg mb-3">Run Log</h2>
+          <div className="bg-muted/60 rounded-lg p-4 font-mono text-xs space-y-1.5">
             {runLog.map((line, i) => (
               <p key={i} className={cn(
                 line.includes("✓") ? "text-emerald-600" :

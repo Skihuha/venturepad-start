@@ -98,7 +98,7 @@ export default function MethodologyPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 space-y-8">
       <header className="space-y-2">
-        <h1 className="text-2xl lg:text-3xl font-bold">How we collect funding data</h1>
+        <h1 className="text-2xl lg:text-3xl font-semibold">How we collect funding data</h1>
         <p className="text-muted-foreground">The rounds, investor profiles and patterns in Market Intelligence: where they come from, how they are checked, and what is missing.</p>
       </header>
       {SECTIONS.map((s) => (

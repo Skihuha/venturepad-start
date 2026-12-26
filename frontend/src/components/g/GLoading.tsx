@@ -72,7 +72,7 @@ export function GLoading({ message = G_LOADING_COPY.generic, loading = true, pro
   return (
     <div className={cn("flex flex-col items-center gap-3 py-4 text-center", className)} role="status" aria-live="polite" aria-busy="true" data-testid={testId} data-phase={phase}>
       <GCharacter pose="running" size="sm" ground reducedMotion={still} className="h-24" />
-      <p className="font-bold">{message}</p>
+      <p className="font-semibold">{message}</p>
       {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
       {phase === "long" && (hasProgress ? (
         <div className="w-full max-w-xs space-y-1">

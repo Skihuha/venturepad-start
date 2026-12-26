@@ -41,7 +41,7 @@ export default function CompanyProfilePage() {
   }
   const c = p.company;
   return (
-    <div className="max-w-4xl mx-auto w-full space-y-4 animate-fade-in pb-12" data-testid="company-profile">
+    <div className="max-w-4xl space-y-4" data-testid="company-profile">
       <BackToResults fallback="/market-intelligence?tab=deals" />
       <Header p={p} />
       <WhatItDoes p={p} />
@@ -77,7 +77,7 @@ function Header({ p }: { p: CompanyProfile }) {
       <div className="flex items-start gap-3">
         {c.logo_url && <img src={c.logo_url} alt="" className="h-12 w-12 rounded object-contain border bg-white shrink-0" />}
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold break-words">{c.name}</h1>
+          <h1 className="text-2xl font-semibold break-words">{c.name}</h1>
           {c.one_liner && <p className="text-base text-muted-foreground">{c.one_liner}</p>}
         </div>
       </div>
@@ -158,7 +158,7 @@ function Funding({ p }: { p: CompanyProfile }) {
         {tiles.map(([l, v, sub]) => (
           <Card key={l} className="p-3">
             <p className="text-xs text-muted-foreground">{l}</p>
-            <p className="text-xl font-bold">{v}</p>
+            <p className="text-xl font-semibold">{v}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
           </Card>
         ))}

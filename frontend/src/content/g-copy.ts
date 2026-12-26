@@ -97,12 +97,6 @@ export const TRUSTED_QUOTES: { quote: string; name: string; role: string; busine
 // ── Inside the product ───────────────────────────────────────────────────────
 export const G_DASHBOARD = {
   firstGreeting: "I'm MyGee, your co-founder. Before we look for investors, let's see where we stand.",
-  returning: "Here's your next step, based on what you've done so far.",
-  allDone: "You've done every step. Keep your materials current as things change.",
-  /** "MyGee checked for you": what the background checks found (gee-checks). */
-  checksTitle: "MyGee checked for you",
-  checksHow: "Every week MyGee runs your last Investor Match search again, and each day it looks for new funding calls that fit your Founder DNA and for numbers in your Vault your deck doesn't show yet. MyGee tells you here; you decide what to do.",
-  checksNone: "Nothing new this week. MyGee will look again.",
 };
 
 /** Opening line for each tool, shown once at the top (dismissable). */
@@ -394,6 +388,8 @@ export const G_WALK = {
     "nav-opportunities": "Funding calls: grants, competitions and programmes with deadlines, checked daily.",
     "m-tab-funding": "Funding calls: grants, competitions and programmes with deadlines, checked daily.",
     "nav-vault": "Founder Vault: upload your deck and numbers once. Every tool reads them, and you share them as a data room.",
+    "nav-crm": "Investor tracker: every investor you talk to, with a date to follow up. Home reminds you.",
+    "nav-advisors": "Advisors: people who have raised before, to check your work with you.",
     "home-workspace": "Your investor tracker and advisors live here on Home.",
     "m-tab-more": "Your Vault, investor tracker, advisors, events and settings.",
     "nav-market-intel": "Market: recent deals and investor activity in your sector.",

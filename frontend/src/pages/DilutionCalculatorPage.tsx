@@ -24,7 +24,6 @@ import {
   Legend
 } from "recharts";
 import { cn } from "@/lib/utils";
-import { HowToButton } from "@/components/ui/HowToButton";
 
 interface Stakeholder {
   id: string;
@@ -118,15 +117,14 @@ export default function DilutionCalculatorPage() {
       {/* ── Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-3">
             <PieChartIcon className="h-3.5 w-3.5" />
             VentureCalc · Equity & Cap Table
           </div>
-          <h1 className="font-sans text-4xl font-black tracking-tight">Dilution Simulator</h1>
+          <h1 className="text-4xl font-semibold tracking-tight">Dilution Simulator</h1>
           <p className="text-muted-foreground mt-1">Model your next round and see the impact on ownership.</p>
         </div>
         <div className="flex items-center gap-3">
-          <HowToButton agentId="dilution" size="sm" />
         </div>
       </div>
 
@@ -135,17 +133,17 @@ export default function DilutionCalculatorPage() {
         <div className="lg:col-span-5 space-y-6">
           <Card className="p-6 space-y-6">
             <div className="space-y-4">
-              <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
+              <h3 className="text-xs font-semibold text-primary flex items-center gap-2">
                 <Users className="h-4 w-4" /> Current Cap Table
               </h3>
               <div className="space-y-3">
                 {stakeholders.map((s) => (
-                  <div key={s.id} className="flex items-end gap-3 p-3 rounded-[8px] bg-secondary/20 border border-border/20 group">
+                  <div key={s.id} className="flex items-end gap-3 p-3 rounded-lg bg-secondary/20 border border-border/20 group">
                     <div className="flex-1 space-y-1.5">
-                      <Label className="text-xs uppercase font-bold text-muted-foreground">{s.name}</Label>
+                      <Label className="text-xs font-semibold text-muted-foreground">{s.name}</Label>
                       <Input aria-label={s.name} 
                         type="number"
-                        className="h-10 font-bold bg-background"
+                        className="h-10 font-semibold bg-background"
                         value={s.shares}
                         onChange={(e) => updateShares(s.id, Number(e.target.value))}
                       />
@@ -169,29 +167,29 @@ export default function DilutionCalculatorPage() {
             </div>
 
             <div className="pt-6 border-t border-border/40 space-y-4">
-              <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
+              <h3 className="text-xs font-semibold text-primary flex items-center gap-2">
                 <TrendingUp className="h-4 w-4" /> New Round Terms
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="dilution-calculator-pre-money-valuation" className="text-xs uppercase font-bold text-muted-foreground">Pre-Money Valuation</Label>
+                  <Label htmlFor="dilution-calculator-pre-money-valuation" className="text-xs font-semibold text-muted-foreground">Pre-Money Valuation</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input id="dilution-calculator-pre-money-valuation" 
                       type="number"
-                      className="pl-9 font-bold"
+                      className="pl-9 font-semibold"
                       value={preMoneyValuation}
                       onChange={(e) => setPreMoneyValuation(Number(e.target.value))}
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="dilution-calculator-investment-amount" className="text-xs uppercase font-bold text-muted-foreground">Investment Amount</Label>
+                  <Label htmlFor="dilution-calculator-investment-amount" className="text-xs font-semibold text-muted-foreground">Investment Amount</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input id="dilution-calculator-investment-amount" 
                       type="number"
-                      className="pl-9 font-bold border-primary/40 bg-primary/5"
+                      className="pl-9 font-semibold border-primary/40 bg-primary/5"
                       value={investmentAmount}
                       onChange={(e) => setInvestmentAmount(Number(e.target.value))}
                     />
@@ -204,7 +202,7 @@ export default function DilutionCalculatorPage() {
           <Card className="p-5 bg-primary/5 border-primary/20 flex gap-4">
             <Info className="h-5 w-5 text-primary shrink-0" />
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Real-world dilution often involves <span className="font-bold text-foreground">Option Pool Shuffling</span> and <span className="font-bold text-foreground">Anti-Dilution</span> clauses. This simulator provides a baseline standard arithmetic model.
+              Real-world dilution often involves <span className="font-semibold text-foreground">Option Pool Shuffling</span> and <span className="font-semibold text-foreground">Anti-Dilution</span> clauses. This simulator provides a baseline standard arithmetic model.
             </p>
           </Card>
         </div>
@@ -213,17 +211,17 @@ export default function DilutionCalculatorPage() {
         <div className="lg:col-span-7 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="p-6 space-y-1 border-b-4 border-b-blue-500">
-               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Post-Money Valuation</p>
-               <h2 className="text-3xl font-black">${postMoneyValuation.toLocaleString()}</h2>
+               <p className="text-xs font-semibold text-muted-foreground">Post-Money Valuation</p>
+               <h2 className="text-3xl font-semibold">${postMoneyValuation.toLocaleString()}</h2>
             </Card>
             <Card className="p-6 space-y-1 border-b-4 border-b-primary">
-               <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">New Investor Ownership</p>
-               <h2 className="text-3xl font-black">{investmentDilution.toFixed(2)}%</h2>
+               <p className="text-xs font-semibold text-muted-foreground">New Investor Ownership</p>
+               <h2 className="text-3xl font-semibold">{investmentDilution.toFixed(2)}%</h2>
             </Card>
           </div>
 
           <Card className="p-8">
-            <h3 className="text-xl font-bold mb-8">Post-Money Cap Table</h3>
+            <h3 className="text-xl font-semibold mb-8">Post-Money Cap Table</h3>
             <div className="flex flex-col md:flex-row items-center gap-8">
               <div className="h-[300px] w-full md:w-1/2">
                 <ResponsiveContainer width="100%" height="100%">
@@ -251,12 +249,12 @@ export default function DilutionCalculatorPage() {
 
               <div className="w-full md:w-1/2 space-y-4">
                  {chartData.map((item, idx) => (
-                   <div key={idx} className="flex items-center justify-between p-3 rounded-[8px] border border-border/40 bg-secondary/10">
+                   <div key={idx} className="flex items-center justify-between p-3 rounded-lg border border-border/40 bg-secondary/10">
                       <div className="flex items-center gap-3">
                         <div className="h-3 w-3 rounded-full" style={{ backgroundColor: item.color }} />
-                        <span className="text-sm font-bold">{item.name}</span>
+                        <span className="text-sm font-semibold">{item.name}</span>
                       </div>
-                      <span className="text-sm font-black">{item.value.toFixed(2)}%</span>
+                      <span className="text-sm font-semibold">{item.value.toFixed(2)}%</span>
                    </div>
                  ))}
               </div>
@@ -266,12 +264,12 @@ export default function DilutionCalculatorPage() {
           <Card className="p-6 space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-green-500" />
-              <h4 className="font-bold">Dilution Analysis</h4>
+              <h4 className="font-semibold">Dilution Analysis</h4>
             </div>
             <div className="space-y-4">
-              <div className="p-4 rounded-[8px] bg-secondary/30 border border-border/40">
+              <div className="p-4 rounded-lg bg-secondary/30 border border-border/40">
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  The current round will dilute existing shareholders by <span className="font-bold text-foreground">{investmentDilution.toFixed(1)}%</span>. 
+                  The current round will dilute existing shareholders by <span className="font-semibold text-foreground">{investmentDilution.toFixed(1)}%</span>. 
                   {investmentDilution > 25 ? " This is a relatively high dilution for a single round. Ensure the cash injection justifies the equity give-up." : " This is within the standard 10-25% range for a VC round."}
                 </p>
               </div>

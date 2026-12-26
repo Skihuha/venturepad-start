@@ -30,7 +30,7 @@ when asked, or once at the start of a task, and only about results that exist.
 | Assets | `frontend/public` (logo PNGs, icons, OG images), `src/assets` (illustrations, not product screenshots). |
 | Animation library | `framer-motion` is installed (used by a few pages). G does not use it: plain SVG + CSS keyframes was enough. |
 | Breakpoints | Tailwind defaults (`sm` 640, `md` 768, `lg` 1024); `useIsMobile` at 768. |
-| Tool intro | `components/tools/ToolIntro.tsx` wraps every founder tool from `AppLayout` — the natural place for G's opening line and "Ask G". |
+| Tool intro | `components/layout/PageHeader.tsx` heads every founder tool — the natural place for G's opening line and "Ask G". |
 | foundable.com | Could not be reviewed: this environment's network does not allow the site. The narrative follows the brief directly. |
 
 ## 2. What was built
@@ -118,7 +118,7 @@ same icon, larger.
 
 | Screen | G |
 |---|---|
-| Every founder tool | Opening line once + Ask G (`ToolIntro`). |
+| Every founder tool | Opening line once + Ask G (`PageHeader`). |
 | Home | First-visit greeting (once per device), Ask G; next step was already progress-based. |
 | Founder DNA | Guest intro line; G runs while the report builds; completion line chosen by whether the report has blind spots; tilt on the "be more specific" nudge. |
 | Deck Doctor | Findings grouped into Critical gaps / Important improvements / Minor refinements / Existing strengths (`lib/deck-findings.ts`, tested), G points at the first finding and its slide; G loader with real slide-reading progress; G's message for unreadable files. |

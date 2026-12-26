@@ -23,7 +23,7 @@ export function TrustedStrip() {
   return (
     <section className="py-6 md:py-8 border-y border-border/40" aria-labelledby="trusted-title" data-testid="trusted-by">
       <div className="max-w-6xl mx-auto px-4 md:px-6 flex flex-col md:flex-row md:items-center gap-4 md:gap-10">
-        <h2 id="trusted-title" className="shrink-0 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">{G_LANDING.trustedBy.label}</h2>
+        <h2 id="trusted-title" className="shrink-0 text-xs font-semibold text-muted-foreground">{G_LANDING.trustedBy.label}</h2>
         <div className="vp-marquee group/marquee min-w-0 flex-1 overflow-hidden" tabIndex={0} aria-label={`${G_LANDING.trustedBy.label}: ${TRUSTED_BY.map((b) => b.name).join(", ")}`}>
           <div className="vp-marquee-track flex w-max">
             <Logos />

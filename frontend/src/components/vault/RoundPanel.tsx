@@ -1,4 +1,5 @@
 // ── The round card (what investors ask first) and verified revenue ───────────
+import { askConfirm } from "@/components/ui/confirm";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Banknote, Loader2, ShieldCheck, Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -76,7 +77,7 @@ export function VerifiedRevenue({ showInRoom, onToggle }: { showInRoom: boolean;
     finally { setBusy(false); }
   };
   const remove = async () => {
-    if (!v || !confirm("Remove the verified revenue from your rooms?")) return;
+    if (!v || !(await askConfirm({ title: "Remove the verified revenue from your rooms?", action: "Remove" }))) return;
     try { await deleteVerification(v.id); setV(null); } catch (e) { toast({ variant: "destructive", title: errMsg(e) }); }
   };
 

@@ -75,14 +75,14 @@ export function ConvertibleNoteCalculator() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
           <div className="flex flex-col gap-2 mb-6">
-            <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Load Scenarios</h3>
+            <h3 className="font-semibold text-sm text-muted-foreground">Load Scenarios</h3>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" className="text-xs" onClick={loadStandardNote}>Standard Deal</Button>
               <Button size="sm" variant="outline" className="text-xs border-rose-500/30 text-rose-600 hover:bg-rose-50" onClick={loadPredatoryInterest}>Predatory Terms</Button>
             </div>
           </div>
 
-          <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground pt-4 border-t border-border/50">Note Terms</h3>
+          <h3 className="font-semibold text-sm text-muted-foreground pt-4 border-t border-border/50">Note Terms</h3>
           {[
             { label: "Principal Amount", val: principal, set: setPrincipal, icon: DollarSign, tooltip: "The initial cash amount loaned to you." },
             { label: "Interest Rate (%)", val: interestRate, set: setInterestRate, icon: TrendingUp, tooltip: "Annual interest that accrues on the loan." },
@@ -93,7 +93,7 @@ export function ConvertibleNoteCalculator() {
             { label: "Shares Outstanding", val: sharesOutstanding, set: setSharesOutstanding, icon: PieIcon, tooltip: "Your current total shares." },
           ].map(({ label, val, set, icon: Icon, tooltip }) => (
             <div key={label} className="space-y-1.5 group">
-              <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center justify-between">
+              <Label className="text-xs font-semibold text-muted-foreground flex items-center justify-between">
                 {label}
                 <div className="relative cursor-help">
                    <Info className="h-3.5 w-3.5 text-muted-foreground opacity-50 group-hover:opacity-100 transition-opacity" />
@@ -104,7 +104,7 @@ export function ConvertibleNoteCalculator() {
               </Label>
               <div className="relative">
                 <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-semibold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>
@@ -114,23 +114,23 @@ export function ConvertibleNoteCalculator() {
         <div className="lg:col-span-8 space-y-5">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Card className="p-5 border-b-4 border-b-primary">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Accrued Interest</p>
-              <p className="text-2xl font-black">{fmt(accruedInterest)}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Accrued Interest</p>
+              <p className="text-2xl font-semibold">{fmt(accruedInterest)}</p>
               <p className="text-xs text-muted-foreground mt-1 font-semibold">Over {monthsToConversion} months</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-rose-500">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Total Conversion</p>
-              <p className="text-2xl font-black">{fmt(totalConversionAmount)}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Total Conversion</p>
+              <p className="text-2xl font-semibold">{fmt(totalConversionAmount)}</p>
               <p className="text-xs text-muted-foreground mt-1 font-semibold">Principal + Interest</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-emerald-500">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Ownership Loss</p>
-              <p className="text-2xl font-black">{pct(noteOwnership)}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Ownership Loss</p>
+              <p className="text-2xl font-semibold">{pct(noteOwnership)}</p>
               <p className="text-xs text-muted-foreground mt-1 font-semibold">At conversion</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-blue-500">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Effective Cap</p>
-              <p className="text-2xl font-black">{fmt(effectiveValuation)}</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Effective Cap</p>
+              <p className="text-2xl font-semibold">{fmt(effectiveValuation)}</p>
               <p className="text-xs text-muted-foreground mt-1 font-semibold">Conversion valuation</p>
             </Card>
           </div>
@@ -139,7 +139,7 @@ export function ConvertibleNoteCalculator() {
             <div className="flex gap-3">
               {verdictIcon}
               <div className="space-y-1">
-                <p className="text-sm font-black uppercase tracking-wider text-foreground">{verdictTitle}</p>
+                <p className="text-sm font-semibold text-foreground">{verdictTitle}</p>
                 <p className="text-sm text-foreground/80 leading-relaxed font-medium">
                   {verdictText}
                 </p>

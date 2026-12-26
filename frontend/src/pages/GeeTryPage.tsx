@@ -28,8 +28,8 @@ export default function GeeTryPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 pb-24 space-y-5">
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Practice application</p>
-        <h1 className="text-2xl font-black tracking-tight">Seed Fund Application (practice)</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Practice application</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Seed Fund Application (practice)</h1>
         <p className="text-sm text-muted-foreground">
           Try MyGee here before a real application. Click into a box: MyGee shows your answer or three options to pick from.
           Press <kbd className="px-1.5 py-0.5 rounded border border-border text-xs">Tab</kbd> to put one in,
@@ -44,7 +44,7 @@ export default function GeeTryPage() {
       {done ? (
         <Card className="p-5 space-y-3 text-center" data-testid="gee-try-done">
           <CheckCircle2 className="h-8 w-8 mx-auto text-green-600" />
-          <h2 className="font-bold">That's how it works</h2>
+          <h2 className="font-semibold">That's how it works</h2>
           <p className="text-sm text-muted-foreground">Nothing was sent. On a real application, read every answer before you press submit.</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button className="h-11" onClick={() => { setValues({}); setDone(false); }}>Try again</Button>

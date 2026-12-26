@@ -88,7 +88,8 @@ export function InvestorOptIn({ className, context }: { className?: string; cont
 }
 
 /** Home: investors asking to meet you. Hidden when there are none. */
-export function IntroRequests() {
+/** "pending": waiting for an answer. "answered": the last five already answered. */
+export function IntroRequests({ show }: { show: "pending" | "answered" }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["intro-requests"], queryFn: dealflow.incoming, staleTime: 60_000 });
@@ -100,7 +101,15 @@ export function IntroRequests() {
   });
   const pending = (data ?? []).filter((r) => r.status === "pending");
   const done = (data ?? []).filter((r) => r.status !== "pending").slice(0, 5);
-  if (!pending.length && !done.length) return null;
+  if (show === "answered") return done.length ? (
+    <div className="mb-5">
+      <h3 className="text-sm font-medium">Investors who asked to meet you</h3>
+      <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
+        {done.map((r) => <li key={r.id}>{r.investor.firm || r.investor.name}: {r.status === "accepted" ? "you accepted" : "you declined"}</li>)}
+      </ul>
+    </div>
+  ) : null;
+  if (!pending.length) return null;
   return (
     <Card className="p-5 space-y-3" id="intros" data-testid="intro-requests">
       <h2 className="font-semibold flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> Investors asking to meet you</h2>
@@ -125,11 +134,6 @@ export function IntroRequests() {
           </div>
         </div>
       ))}
-      {done.length > 0 && (
-        <ul className="text-sm text-muted-foreground space-y-1">
-          {done.map((r) => <li key={r.id}>{r.investor.firm || r.investor.name}: {r.status === "accepted" ? "you accepted" : "you declined"}</li>)}
-        </ul>
-      )}
     </Card>
   );
 }

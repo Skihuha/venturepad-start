@@ -1,4 +1,5 @@
 // ── Links & activity: who read what, how hot each investor is, where they stopped ──
+import { askConfirm } from "@/components/ui/confirm";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Copy, Download, Eye, FileSignature, Link2, Loader2, MessageSquare, Pencil, Power, Share2, Trash2, Users,
@@ -79,7 +80,7 @@ export function LinksPanel({ shares, setShares, docs, rooms, selectedId, setSele
     catch (e) { toast({ variant: "destructive", title: "Couldn't change the link", description: errMsg(e) }); }
   };
   const remove = async (s: Share) => {
-    if (!confirm("Delete this link? Anyone who has it loses access, and its activity is deleted.")) return;
+    if (!(await askConfirm({ title: "Delete this link?", body: "Anyone who has it loses access, and its activity is deleted.", action: "Delete link" }))) return;
     try { await deleteShare(s.id); setShares((l) => l.filter((x) => x.id !== s.id && x.parent_share_id !== s.id)); setSelectedId(null); }
     catch (e) { toast({ variant: "destructive", title: "Delete failed", description: errMsg(e) }); }
   };
@@ -107,7 +108,7 @@ export function LinksPanel({ shares, setShares, docs, rooms, selectedId, setSele
         const team = heat?.stats?.team_links ?? 0;
         return (
           <div key={s.id} onClick={() => setSelectedId(s.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setSelectedId(s.id)}
-            className={cn("flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-colors hover:border-primary/30", s.is_active ? "border-border/60" : "border-border/40 opacity-60")}>
+            className={cn("flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors hover:border-primary/30", s.is_active ? "border-border/60" : "border-border/40 opacity-60")}>
             <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -299,9 +300,9 @@ function FolderCard({ share, rooms, tick }: { share: Share; rooms: Room[]; tick:
     <Card className="p-4 space-y-3">
       <p className="text-sm font-semibold flex items-center gap-1.5"><FolderOpen className="h-4 w-4" /> Welcome screen and folders</p>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-bold tabular-nums">{act.covers}</p><p className="text-xs text-muted-foreground">saw the welcome</p></div>
-        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-bold tabular-nums">{act.entered}</p><p className="text-xs text-muted-foreground">went in</p></div>
-        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-bold tabular-nums">{act.withEmail}</p><p className="text-xs text-muted-foreground">left their email</p></div>
+        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-semibold tabular-nums">{act.covers}</p><p className="text-xs text-muted-foreground">saw the welcome</p></div>
+        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-semibold tabular-nums">{act.entered}</p><p className="text-xs text-muted-foreground">went in</p></div>
+        <div className="rounded-lg bg-muted/40 p-2"><p className="text-lg font-semibold tabular-nums">{act.withEmail}</p><p className="text-xs text-muted-foreground">left their email</p></div>
       </div>
       {act.covers > 0 && act.entered < act.covers && (
         <p className="text-xs text-muted-foreground">
@@ -333,8 +334,8 @@ function FolderCard({ share, rooms, tick }: { share: Share; rooms: Room[]; tick:
 function Stat({ icon: Icon, label, value }: { icon: typeof Eye; label: string; value: string }) {
   return (
     <Card className="p-3">
-      <p className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Icon className="h-3 w-3" /> {label}</p>
-      <p className="text-lg font-bold tabular-nums">{value}</p>
+      <p className="text-xs text-muted-foreground flex items-center gap-1"><Icon className="h-3 w-3" /> {label}</p>
+      <p className="text-lg font-semibold tabular-nums">{value}</p>
     </Card>
   );
 }

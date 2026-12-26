@@ -46,13 +46,13 @@ export default function DataRoomPrivacyPage() {
     <main id="main" tabIndex={-1} className="outline-none min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-5 py-12 space-y-8">
         <header className="space-y-2">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">VenturePrep data rooms</p>
-          <h1 className="text-2xl font-black">Privacy notice for investors and readers</h1>
+          <p className="text-xs text-muted-foreground">VenturePrep data rooms</p>
+          <h1 className="text-2xl font-semibold">Privacy notice for investors and readers</h1>
           <p className="text-sm text-muted-foreground">What happens when you open a deck or data room a founder shared with you through VenturePrep.</p>
         </header>
         {SECTIONS.map((s) => (
           <section key={s.h} className="space-y-2">
-            <h2 className="text-base font-bold">{s.h}</h2>
+            <h2 className="text-base font-semibold">{s.h}</h2>
             {s.p.length > 1 ? (
               <ul className="list-disc pl-5 space-y-1.5 text-sm leading-relaxed">{s.p.map((t) => <li key={t}>{t}</li>)}</ul>
             ) : <p className="text-sm leading-relaxed">{s.p[0]}</p>}

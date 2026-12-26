@@ -276,7 +276,7 @@ export function GeePointer() {
             <GAvatar size="md" facing />
             <div className="flex-1 min-w-0">
               {walking && shown.step && shown.step.n > 1 && <p className="text-xs font-semibold text-muted-foreground tabular-nums">{W.count(shown.step.i, shown.step.n)}</p>}
-              <p className="font-bold leading-snug">{title}</p>
+              <p className="font-semibold leading-snug">{title}</p>
               <p className="text-sm text-muted-foreground mt-0.5">{body}</p>
             </div>
             <button type="button" onClick={close} aria-label={C.close} className="-mr-2 -mt-2 h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground">

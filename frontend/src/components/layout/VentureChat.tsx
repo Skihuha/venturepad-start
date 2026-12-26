@@ -70,8 +70,9 @@ interface Message {
   draw?: DrawRequest;
 }
 
-/** `aboveTabBar`: inside the signed-in app, where phones have the bottom tab bar. */
-export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } = {}) {
+/** `aboveTabBar`: inside the signed-in app, where phones have the bottom tab bar.
+ *  `inMenu`: the left menu has the chat button, so the round one shows on phones only. */
+export function VentureChat({ aboveTabBar = false, inMenu = false }: { aboveTabBar?: boolean; inMenu?: boolean } = {}) {
   const { isAuthenticated, isLoading: authLoading, user } = useAuthStore();
   const userId = user?.id ?? null;
   const location = useLocation();
@@ -106,10 +107,14 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
     return () => { window.removeEventListener("scroll", onScroll); document.removeEventListener("focusin", onFocusIn); document.removeEventListener("focusout", onFocusOut); };
   }, []);
   const phoneBottom = aboveTabBar ? "calc(76px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))";
+  // Closing gives the keyboard back to whatever opened the chat.
+  const opener = useRef<HTMLElement | null>(null);
+  const close = () => { setOpen(false); opener.current?.focus?.(); opener.current = null; };
   // "Ask a follow-up" from Ask MyGee about this (GeePointer): open with the question started.
   useEffect(() => {
     const onAsk = (e: Event) => {
       const text = (e as CustomEvent<{ text?: string }>).detail?.text;
+      opener.current = document.activeElement as HTMLElement | null;
       setOpen(true);
       if (text) setInput(text.slice(0, 500));
       setTimeout(() => inputRef.current?.focus(), 150);
@@ -264,7 +269,8 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
             role="dialog"
             aria-label="Chat with MyGee"
             data-vee-panel
-            className="vp-floating vee-panel fixed right-2 sm:right-6 z-[100] w-[calc(100vw-16px)] sm:w-[370px] max-w-[370px] flex flex-col rounded-[8px] overflow-hidden bg-card border border-border/40"
+            onKeyDown={(e) => { if (e.key === "Escape") close(); }}
+            className={cn("vp-floating vee-panel fixed right-2 sm:right-6 z-[100] w-[calc(100vw-16px)] sm:w-[370px] max-w-[370px] flex flex-col rounded-[8px] overflow-hidden bg-card border border-border/40", inMenu && "vee-panel-low")}
             style={{ ["--vee-bottom" as string]: `calc(${phoneBottom} + 56px)`, maxHeight: `min(540px, calc(100dvh - ${aboveTabBar ? 150 : 90}px))` }}
           >
             {/* Header */}
@@ -274,9 +280,9 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-foreground text-[15px] leading-none">MyGee</h3>
+                  <h3 className="font-semibold text-foreground text-[15px] leading-none">MyGee</h3>
                   <span className={cn(
-                    "text-xs px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide",
+                    "text-xs px-1.5 py-0.5 rounded-full font-semibold ",
                     member ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground",
                   )}>
                     {member ? "Signed in" : "Guest"}
@@ -297,7 +303,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                 </button>
               )}
               <button
-                onClick={() => setOpen(false)}
+                onClick={close}
                 aria-label="Close chat"
                 className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-muted text-muted-foreground shrink-0 transition-colors"
               >
@@ -318,7 +324,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
                   {nextStep && (
                     <button type="button" onClick={() => { setOpen(false); navigate(nextStep.href); }}
                       className="w-full text-left rounded-[8px] border border-accent/40 bg-accent/5 px-3 py-2.5 min-h-11" data-testid="vee-next-step">
-                      <span className="block text-xs font-bold uppercase tracking-wider text-accent">Your next step</span>
+                      <span className="block text-xs font-semibold text-accent">Your next step</span>
                       <span className="block text-[13px] font-semibold">{nextStep.label} →</span>
                     </button>
                   )}
@@ -427,6 +433,7 @@ export function VentureChat({ aboveTabBar = false }: { aboveTabBar?: boolean } =
         className={cn(
           "vp-floating vee-fab fixed right-3 sm:right-10 w-12 h-12 sm:w-[3.25rem] sm:h-[3.25rem] z-[98] flex items-center justify-center rounded-full transition-all duration-200 hover:scale-105 active:scale-95",
           pulsing && !open ? "animate-pulse" : "",
+          inMenu && "md:hidden",
           tucked && !open ? "translate-y-24 opacity-0 pointer-events-none" : "",
         )}
         data-testid="vee-fab"

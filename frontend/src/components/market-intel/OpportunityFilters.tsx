@@ -1,4 +1,4 @@
-import { Filter, X } from "@/components/icons";
+import { X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { REGION_FILTERS } from "@/lib/opportunities-cloud";
 
@@ -19,26 +19,22 @@ interface OpportunityFiltersProps {
 
 const ROLLING_OPTIONS: { value: OpportunityFilterState["rolling"]; label: string }[] = [
   { value: "", label: "All" },
-  { value: "false", label: "Has Deadline" },
-  { value: "true", label: "Rolling Basis" },
+  { value: "false", label: "Has a deadline" },
+  { value: "true", label: "Rolling" },
 ];
 
 export function OpportunityFilters({ filters, onChange, countries, sectors }: OpportunityFiltersProps) {
   const hasActiveFilters = filters.country || filters.sector || filters.rolling;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 p-4 bg-card border rounded-[8px]">
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground shrink-0">
-        <Filter className="h-3.5 w-3.5" /> Filter
-      </span>
-
+    <div className="flex flex-wrap items-center gap-2">
       <select
         value={filters.country}
         onChange={(e) => onChange({ ...filters, country: e.target.value })}
         aria-label="Where you are"
-        className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background max-w-full"
+        className="h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm"
       >
-        <option value="">All Countries</option>
+        <option value="">All countries</option>
         <optgroup label="Regions">
           {REGION_FILTERS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </optgroup>
@@ -55,7 +51,7 @@ export function OpportunityFilters({ filters, onChange, countries, sectors }: Op
         aria-label="Sector"
         className="text-sm px-3 py-1.5 h-10 md:h-auto rounded-md border bg-background"
       >
-        <option value="">All Sectors</option>
+        <option value="">All sectors</option>
         {sectors.map((s) => (
           <option key={s} value={s}>{s}</option>
         ))}

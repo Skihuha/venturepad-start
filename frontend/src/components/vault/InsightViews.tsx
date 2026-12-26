@@ -11,7 +11,7 @@ const where = (r: Ref, names: DocNames, many: boolean) =>
 
 function Score({ value }: { value: number }) {
   const tone = value >= 75 ? "text-emerald-500 border-emerald-500/40" : value >= 50 ? "text-amber-500 border-amber-500/40" : "text-red-500 border-red-500/40";
-  return <div className={cn("h-14 w-14 shrink-0 rounded-full border-4 flex items-center justify-center text-lg font-black", tone)}>{value}</div>;
+  return <div className={cn("h-14 w-14 shrink-0 rounded-full border-4 flex items-center justify-center text-lg font-semibold", tone)}>{value}</div>;
 }
 
 // ── Pre-flight ──────────────────────────────────────────────────────────────
@@ -33,7 +33,7 @@ export function PreflightView({ data }: { data: PreflightData }) {
       </div>
       {data.weakest.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fix these pages first</p>
+          <p className="text-xs font-semibold text-muted-foreground">Fix these pages first</p>
           {data.weakest.map((w, i) => (
             <div key={i} className="rounded-lg border border-border/60 p-3">
               <p className="font-medium">Page {w.page_no}: {w.title}</p>
@@ -54,7 +54,7 @@ function List({ title, items, icon: Icon, tone }: { title: string; items: unknow
   if (!list.length) return null;
   return (
     <div className="space-y-1">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{title}</p>
       {list.map((s, i) => <p key={i} className="flex gap-1.5 text-xs"><Icon className={cn("h-3.5 w-3.5 shrink-0 mt-px", tone)} /> {s}</p>)}
     </div>
   );
@@ -76,7 +76,7 @@ export function AuditView({ data }: { data: AuditData }) {
         <p className="flex items-center gap-2 text-emerald-500 font-medium"><CheckCircle2 className="h-4 w-4" /> No contradictions found across {data.documents.length} document{many ? "s" : ""}.</p>
       ) : (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Numbers that don't match ({data.conflicts.length})</p>
+          <p className="text-xs font-semibold text-muted-foreground">Numbers that don't match ({data.conflicts.length})</p>
           {data.conflicts.map((c, i) => (
             <div key={i} className={cn("rounded-lg border p-3", c.severity === "high" ? "border-red-500/40 bg-red-500/5" : "border-amber-500/40 bg-amber-500/5")}>
               <div className="flex items-center gap-2">
@@ -96,7 +96,7 @@ export function AuditView({ data }: { data: AuditData }) {
       )}
       {data.unsupported.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Claims with nothing behind them</p>
+          <p className="text-xs font-semibold text-muted-foreground">Claims with nothing behind them</p>
           {data.unsupported.map((u, i) => (
             <div key={i} className="text-xs">
               <p><Flag className="inline h-3 w-3 text-amber-500 mr-1" />{u.claim} <span className="text-muted-foreground">— {where(u, names, many)}</span></p>

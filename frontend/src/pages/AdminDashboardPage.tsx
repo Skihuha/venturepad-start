@@ -1,7 +1,10 @@
+import { askConfirm } from "@/components/ui/confirm";
+import { useUrlState } from "@/hooks/use-url-state";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState } from "react";
-import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, Gem, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings, Hourglass } from "@/components/icons";
+import { Shield, Users, FileText, DollarSign, AlertTriangle, Loader2, CheckCircle, XCircle, Clock, ChevronDown, ChevronRight, RefreshCw, Activity, Star, TrendingUp, BarChart3, AlertCircle, CheckCircle2, ArrowRight, TrendingDown, AlertOctagon, PlusCircle, Pencil, Trash2, Eye, EyeOff, Building2, Calendar, Settings, Hourglass } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -46,7 +49,7 @@ const STATUS_COLORS: Record<string, string> = {
 function StatusBadge({ label }: { label: string }) {
   return (
     <span className={cn(
-      "px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border",
+      "px-2.5 py-0.5 rounded-full text-xs font-semibold border",
       STATUS_COLORS[label] || "bg-muted text-muted-foreground border-border"
     )}>
       {label}
@@ -58,17 +61,17 @@ function StatusBadge({ label }: { label: string }) {
 
 function EngineStatus({ status }: { status: "healthy" | "warning" | "critical" }) {
   if (status === "healthy") return (
-    <span className="flex items-center gap-1.5 text-xs font-bold text-green-600 dark:text-green-400">
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-green-600 dark:text-green-400">
       <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" /> Healthy
     </span>
   );
   if (status === "warning") return (
-    <span className="flex items-center gap-1.5 text-xs font-bold text-brand-600 dark:text-brand-400">
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
       <span className="h-2 w-2 rounded-full bg-brand-500" /> Warning
     </span>
   );
   return (
-    <span className="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400">
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
       <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" /> Critical
     </span>
   );
@@ -103,7 +106,7 @@ function EngineCard({ engine }: { engine: any }) {
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex items-start gap-3">
           <div className={cn(
-            "h-9 w-9 rounded-[8px] flex items-center justify-center shrink-0",
+            "h-9 w-9 rounded-lg flex items-center justify-center shrink-0",
             engine.status === "critical" ? "bg-red-500/10 text-red-600"
             : engine.status === "warning" ? "bg-brand-500/10 text-brand-600"
             : "bg-primary/10 text-primary"
@@ -111,7 +114,7 @@ function EngineCard({ engine }: { engine: any }) {
             <Icon className="h-4 w-4" />
           </div>
           <div>
-            <p className="font-bold text-sm">{engine.title}</p>
+            <p className="font-semibold text-sm">{engine.title}</p>
             <EngineStatus status={engine.status} />
           </div>
         </div>
@@ -122,15 +125,11 @@ function EngineCard({ engine }: { engine: any }) {
 
       {/* Key metric */}
       <div className="mb-3">
-        <p className="text-3xl font-black tabular-nums text-foreground">{engine.metric}</p>
+        <p className="text-3xl font-semibold tabular-nums text-foreground">{engine.metric}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{engine.metric_label}</p>
       </div>
 
-      {/* Threshold info */}
-      <div className="flex items-start gap-2 p-2.5 rounded-lg bg-muted/50 text-xs text-muted-foreground">
-        <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-        <span>{engine.threshold}</span>
-      </div>
+      {engine.threshold && <p className="text-xs text-muted-foreground">{engine.threshold}</p>}
 
       {/* Action if not healthy */}
       {engine.status !== "healthy" && (
@@ -147,7 +146,7 @@ function EngineCard({ engine }: { engine: any }) {
             if (key === "steps" && Array.isArray(val)) {
               return (
                 <div key={key} className="space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Funnel Steps</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Funnel Steps</p>
                   {(val as any[]).map((step: any) => (
                     <div key={step.step}>
                       <div className="flex justify-between text-xs mb-1">
@@ -210,12 +209,12 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center font-bold text-primary shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center font-semibold text-primary shrink-0">
             {app.full_name?.[0] || "?"}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-bold text-base">{app.full_name}</p>
+              <p className="font-semibold text-base">{app.full_name}</p>
               <StatusBadge label={app.status} />
             </div>
             <p className="text-sm text-muted-foreground">{app.email}</p>
@@ -256,12 +255,12 @@ function AdvisorAppCard({ app, onAction }: { app: any; onAction: () => void }) {
       {expanded && (
         <div className="mt-4 pt-4 border-t space-y-3 text-sm">
           <div>
-            <p className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-1">Professional Bio</p>
+            <p className="font-semibold text-xs text-muted-foreground mb-1">Professional Bio</p>
             <p className="text-muted-foreground leading-relaxed">{app.bio}</p>
           </div>
           {app.why_join && (
             <div>
-              <p className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-1">Motivation</p>
+              <p className="font-semibold text-xs text-muted-foreground mb-1">Motivation</p>
               <p className="text-muted-foreground leading-relaxed">{app.why_join}</p>
             </div>
           )}
@@ -356,12 +355,12 @@ function DealReviewCard({ deal, onAction }: { deal: any; onAction: () => void })
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center font-bold text-primary shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center font-semibold text-primary shrink-0">
             {deal.company_name?.[0] || "?"}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-bold text-base">{deal.company_name}</p>
+              <p className="font-semibold text-base">{deal.company_name}</p>
               <StatusBadge label={deal.submission_status} />
               {deal.is_self_reported && (
                 <span className="px-2 py-0.5 rounded text-xs font-semibold bg-blue-500/10 text-blue-600">Self-reported</span>
@@ -487,12 +486,12 @@ function InvestorAppCard({ app, onAction }: { app: any; onAction: () => void }) 
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center font-bold text-primary shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center font-semibold text-primary shrink-0">
             {app.full_name?.[0] || "?"}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-bold text-base">{app.full_name}</p>
+              <p className="font-semibold text-base">{app.full_name}</p>
               <StatusBadge label={app.status} />
             </div>
             <p className="text-sm text-muted-foreground">{app.work_email}</p>
@@ -596,12 +595,12 @@ function ErrorLogCard({ log, onAction }: { log: any; onAction: () => void }) {
     )}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3 flex-1 min-w-0">
-          <div className="h-10 w-10 rounded-[8px] bg-red-500/10 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-red-500/10 flex items-center justify-center shrink-0">
             <AlertOctagon className="h-5 w-5 text-red-500" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+              <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
                 {log.feature}
               </span>
               {!log.resolved && <StatusBadge label="pending" />}
@@ -655,7 +654,7 @@ function DataroomFunnelCard() {
   return (
     <Card className="p-5 space-y-3">
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Data rooms, last 30 days</span>
+        <span className="text-xs font-semibold text-muted-foreground">Data rooms, last 30 days</span>
         {data && <span className="text-xs text-muted-foreground ml-auto">
           {data.team_links} forwarded to colleagues · {data.followed_up} followed up · {data.ai_answers} AI answers ({data.ai_corrected} corrected)
           {data.stuck_docs > 0 && <span className="text-red-600 font-semibold"> · {data.stuck_docs} documents stuck preparing</span>}
@@ -665,7 +664,7 @@ function DataroomFunnelCard() {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {steps.map((s) => (
             <div key={s.label}>
-              <p className="text-xl font-bold">{s.value}</p>
+              <p className="text-xl font-semibold">{s.value}</p>
               <p className="text-xs">{s.label}</p>
               <p className="text-xs text-muted-foreground">{s.sub}</p>
             </div>
@@ -677,6 +676,7 @@ function DataroomFunnelCard() {
 }
 
 export default function AdminDashboardPage() {
+  const [tab, setTab] = useUrlState<string>("tab", "engines");
   const { toast } = useToast();
 
   const [invModal, setInvModal] = useState<any>(null); // null = closed, {} = new, {...} = edit
@@ -819,7 +819,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleDeleteInvestor = async (id: string) => {
-    if (!confirm("Remove this investor listing?")) return;
+    if (!(await askConfirm({ title: "Remove this investor listing?", action: "Remove" }))) return;
     try {
       await apiClient.delete(`/admin/investors/${id}`);
       toast({ title: "Investor removed" });
@@ -846,7 +846,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleDeleteTestimonial = async (id: string) => {
-    if (!confirm("Remove this testimonial?")) return;
+    if (!(await askConfirm({ title: "Remove this testimonial?", action: "Remove" }))) return;
     try {
       await apiClient.delete(`/testimonials/${id}`);
       toast({ title: "Testimonial removed" });
@@ -873,7 +873,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleDeleteEvent = async (id: string) => {
-    if (!confirm("Remove this networking event?")) return;
+    if (!(await askConfirm({ title: "Remove this networking event?", action: "Remove" }))) return;
     try {
       await apiClient.delete(`/networking-events/${id}`);
       toast({ title: "Event removed" });
@@ -891,10 +891,10 @@ export default function AdminDashboardPage() {
     const isForbidden = (statsError as any)?.status_code === 403;
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-8">
-        <div className="h-16 w-16 rounded-[8px] bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+        <div className="h-16 w-16 rounded-lg bg-red-500/10 flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="h-8 w-8 text-red-500" />
         </div>
-        <h2 className="text-xl font-bold">{isForbidden ? "Access Denied" : "Couldn't load admin dashboard"}</h2>
+        <h2 className="text-xl font-semibold">{isForbidden ? "Access Denied" : "Couldn't load admin dashboard"}</h2>
         <p className="text-muted-foreground mt-2 max-w-sm">
           {isForbidden
             ? "You must be logged in as an Admin to view this page."
@@ -910,51 +910,43 @@ export default function AdminDashboardPage() {
   }
 
   const statCards = [
-    { label: "Total Users", value: stats?.total_users ?? "—", icon: Users, color: "text-blue-500" },
-    { label: "Decks Analyzed", value: stats?.total_decks_analyzed ?? "—", icon: FileText, color: "text-purple-500" },
-    { label: "Simulations Run", value: stats?.total_simulations ?? "—", icon: Shield, color: "text-green-500" },
+    { label: "Accounts", value: stats?.total_users ?? "—", icon: Users, color: "text-blue-500" },
+    { label: "Decks reviewed", value: stats?.total_decks_analyzed ?? "—", icon: FileText, color: "text-purple-500" },
+    { label: "Practice meetings", value: stats?.total_simulations ?? "—", icon: Shield, color: "text-green-500" },
     { label: "Active (30 days)", value: stats?.active_users_30d ?? "—", icon: Activity, color: "text-brand-500" },
     { label: "AI calls (24 h)", value: stats?.ai_calls_24h ?? "—", icon: BarChart3, color: "text-orange-500" },
   ];
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in pb-12">
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold flex items-center gap-2">
-            <Shield className="h-7 w-7 text-primary" /> Admin Console
-          </h1>
-          <p className="text-muted-foreground mt-1">Platform management · Decision engines · Advisor approvals</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => { refetchStats(); refetchApps(); refetchEngines(); }} className="gap-2">
+    <div className="space-y-6">
+      <PageHeader title="Console" actions={
+        <Button variant="outline" onClick={() => { refetchStats(); refetchApps(); refetchEngines(); }} className="gap-2">
           <RefreshCw className="h-4 w-4" /> Refresh
         </Button>
-      </div>
+      } />
 
       {/* Alert banners */}
       {pendingApps.length > 0 && (
-        <div className="p-4 rounded-[8px] bg-brand-500/10 border border-brand-300 flex items-center gap-3">
+        <div className="p-4 rounded-lg bg-brand-500/10 border border-brand-300 flex items-center gap-3">
           <Clock className="h-5 w-5 text-brand-600 shrink-0" />
           <p className="text-sm font-semibold text-brand-700">
             {pendingApps.length} advisor application{pendingApps.length > 1 ? "s" : ""} awaiting your review
           </p>
           <Button size="sm" variant="outline" className="ml-auto border-brand-300 text-brand-700 hover:bg-brand-50"
             onClick={() => document.getElementById("advisors-tab")?.click()}>
-            Review Now →
+            Review them
           </Button>
         </div>
       )}
       {criticalEngines > 0 && (
-        <div className="p-4 rounded-[8px] bg-red-500/10 border border-red-300 flex items-center gap-3">
+        <div className="p-4 rounded-lg bg-red-500/10 border border-red-300 flex items-center gap-3">
           <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
           <p className="text-sm font-semibold text-red-700">
-            {criticalEngines} engine{criticalEngines > 1 ? "s are" : " is"} in critical state — action required
+            {criticalEngines} engine{criticalEngines > 1 ? "s are" : " is"} failing
           </p>
           <Button size="sm" variant="outline" className="ml-auto border-red-300 text-red-700 hover:bg-red-50"
             onClick={() => document.getElementById("engines-tab")?.click()}>
-            View Engines →
+            See them
           </Button>
         </div>
       )}
@@ -965,12 +957,12 @@ export default function AdminDashboardPage() {
           <Card key={stat.label} className="p-5">
             <div className="flex items-center gap-2 mb-3">
               <stat.icon className={cn("h-4 w-4", stat.color)} />
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{stat.label}</span>
+              <span className="text-xs font-semibold text-muted-foreground">{stat.label}</span>
             </div>
             {statsLoading ? (
               <div className="h-8 w-16 rounded bg-muted animate-pulse" />
             ) : (
-              <span className="font-sans text-2xl font-bold">{stat.value}</span>
+              <span className="font-sans text-2xl font-semibold">{stat.value}</span>
             )}
           </Card>
         ))}
@@ -979,80 +971,77 @@ export default function AdminDashboardPage() {
       <DataroomFunnelCard />
 
       {/* Tabs */}
-      <Tabs defaultValue="engines">
+      <Tabs value={tab} onValueChange={setTab}>
         <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
-        <TabsList className="h-11 w-max">
-          <TabsTrigger value="engines" id="engines-tab" className="gap-2 relative">
-            <Settings className="h-4 w-4" />
-            Decision Engines
+        <TabsList>
+          <TabsTrigger value="engines" id="engines-tab">
+            Engines
             {(criticalEngines + warningEngines) > 0 && (
               <span className={cn(
-                "h-5 w-5 rounded-full text-white text-xs font-bold flex items-center justify-center",
+                "h-5 w-5 rounded-full text-white text-xs font-semibold flex items-center justify-center",
                 criticalEngines > 0 ? "bg-red-500" : "bg-brand-500"
               )}>
                 {criticalEngines + warningEngines}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="advisors" id="advisors-tab" className="gap-2 relative">
-            Advisor Applications
+          <TabsTrigger value="advisors" id="advisors-tab">
+            Advisor applications
             {pendingApps.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-foreground text-background text-xs font-semibold flex items-center justify-center">
                 {pendingApps.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="investor-apps" id="investor-apps-tab" className="gap-2 relative">
-            Investor Applications
+          <TabsTrigger value="investor-apps" id="investor-apps-tab">
+            Investor applications
             {pendingInvestorApps.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-foreground text-background text-xs font-semibold flex items-center justify-center">
                 {pendingInvestorApps.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="deal-verification" id="deal-verification-tab" className="gap-2 relative">
-            Deal Verification
+          <TabsTrigger value="deal-verification" id="deal-verification-tab">
+            Deal checks
             {pendingDeals.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-foreground text-background text-xs font-semibold flex items-center justify-center">
                 {pendingDeals.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="errors" id="errors-tab" className="gap-2 relative">
-            <AlertOctagon className="h-4 w-4" />
+          <TabsTrigger value="errors" id="errors-tab">
             Errors
             {unresolvedErrorLogs.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-red-700 text-white text-xs font-bold flex items-center justify-center">
+              <span className="h-5 w-5 rounded-full bg-red-700 text-white text-xs font-semibold flex items-center justify-center">
                 {unresolvedErrorLogs.length}
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="users">All Users</TabsTrigger>
-          <TabsTrigger value="login-history" className="gap-2">
-            <Clock className="h-4 w-4" /> Login history
+          <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="login-history">
+            Login history
           </TabsTrigger>
           <TabsTrigger value="audit">Audit</TabsTrigger>
-          <TabsTrigger value="intel-directory" id="intel-directory-tab" className="gap-2 relative font-semibold text-primary">
-            <Gem className="h-4 w-4 text-brand-500" />
-            Intelligence Directory
+          <TabsTrigger value="intel-directory" id="intel-directory-tab">
+                        Investor directory
           </TabsTrigger>
-          <TabsTrigger value="investors">Legacy Listings</TabsTrigger>
-          <TabsTrigger value="testimonials" className="gap-2">
-            <Star className="h-4 w-4" /> Testimonials
+          <TabsTrigger value="investors">Old listings</TabsTrigger>
+          <TabsTrigger value="testimonials">
+            Testimonials
           </TabsTrigger>
-          <TabsTrigger value="events" className="gap-2">
-            <Calendar className="h-4 w-4" /> VC Events
+          <TabsTrigger value="events">
+            Events
           </TabsTrigger>
-          <TabsTrigger value="marketplace" className="gap-2">
-            <Building2 className="h-4 w-4" /> Marketplace
+          <TabsTrigger value="marketplace">
+            Marketplace
           </TabsTrigger>
-          <TabsTrigger value="payments" className="gap-2">Payments</TabsTrigger>
-          <TabsTrigger value="whatsapp" className="gap-2">WhatsApp</TabsTrigger>
-          <TabsTrigger value="news-sources" className="gap-2">News sources</TabsTrigger>
-          <TabsTrigger value="data-quality" className="gap-2">Data quality</TabsTrigger>
-          <TabsTrigger value="error-reports" className="gap-2">Error reports and fund rounds</TabsTrigger>
-          <TabsTrigger value="price-list" className="gap-2">Price list</TabsTrigger>
-          <TabsTrigger value="health" className="gap-2">Health</TabsTrigger>
+          <TabsTrigger value="payments">Payments</TabsTrigger>
+          <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
+          <TabsTrigger value="news-sources">News sources</TabsTrigger>
+          <TabsTrigger value="data-quality">Data quality</TabsTrigger>
+          <TabsTrigger value="error-reports">Error reports and fund rounds</TabsTrigger>
+          <TabsTrigger value="price-list">Price list</TabsTrigger>
+          <TabsTrigger value="health">Health</TabsTrigger>
         </TabsList>
         </div>
 
@@ -1065,7 +1054,7 @@ export default function AdminDashboardPage() {
           ) : (
             <>
               {/* Summary row */}
-              <div className="flex items-center gap-4 mb-5 p-4 rounded-[8px] bg-muted/40 border">
+              <div className="flex items-center gap-4 mb-5 p-4 rounded-lg bg-muted/40 border">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
                   <span className="text-sm font-semibold">{engines.filter((e: any) => e.status === "healthy").length} healthy</span>
@@ -1110,7 +1099,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingApps.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingApps.length})</p>
+                  <p className="text-xs font-semibold text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingApps.length})</p>
                   {pendingApps.map((app) => (
                     <AdvisorAppCard key={app.id} app={app} onAction={refetchApps} />
                   ))}
@@ -1118,7 +1107,7 @@ export default function AdminDashboardPage() {
               )}
               {applications?.filter((a) => a.status !== "pending").length > 0 && (
                 <div className="space-y-3 mt-6">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Previous Decisions</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Previous Decisions</p>
                   {applications?.filter((a) => a.status !== "pending").map((app) => (
                     <AdvisorAppCard key={app.id} app={app} onAction={refetchApps} />
                   ))}
@@ -1147,7 +1136,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingInvestorApps.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingInvestorApps.length})</p>
+                  <p className="text-xs font-semibold text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingInvestorApps.length})</p>
                   {pendingInvestorApps.map((app) => (
                     <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
                   ))}
@@ -1155,7 +1144,7 @@ export default function AdminDashboardPage() {
               )}
               {investorApplications?.filter((a) => a.status !== "pending").length > 0 && (
                 <div className="space-y-3 mt-6">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Previous Decisions</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Previous Decisions</p>
                   {investorApplications?.filter((a) => a.status !== "pending").map((app) => (
                     <InvestorAppCard key={app.id} app={app} onAction={refetchInvestorApps} />
                   ))}
@@ -1184,7 +1173,7 @@ export default function AdminDashboardPage() {
             <>
               {pendingDeals.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingDeals.length})</p>
+                  <p className="text-xs font-semibold text-brand-600"><Hourglass className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Pending Review ({pendingDeals.length})</p>
                   {pendingDeals.map((deal) => (
                     <DealReviewCard key={deal.id} deal={deal} onAction={refetchDealsQueue} />
                   ))}
@@ -1192,7 +1181,7 @@ export default function AdminDashboardPage() {
               )}
               {dealsQueue.filter((d) => d.submission_status !== "pending_review").length > 0 && (
                 <div className="space-y-3 mt-6">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Previous Decisions</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Previous Decisions</p>
                   {dealsQueue.filter((d) => d.submission_status !== "pending_review").map((deal) => (
                     <DealReviewCard key={deal.id} deal={deal} onAction={refetchDealsQueue} />
                   ))}
@@ -1221,7 +1210,7 @@ export default function AdminDashboardPage() {
             <>
               {unresolvedErrorLogs.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-red-600"><AlertCircle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Unresolved ({unresolvedErrorLogs.length})</p>
+                  <p className="text-xs font-semibold text-red-600"><AlertCircle className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Unresolved ({unresolvedErrorLogs.length})</p>
                   {unresolvedErrorLogs.map((log) => (
                     <ErrorLogCard key={log.id} log={log} onAction={refetchErrorLogs} />
                   ))}
@@ -1229,7 +1218,7 @@ export default function AdminDashboardPage() {
               )}
               {errorLogs?.filter((e) => e.resolved).length > 0 && (
                 <div className="space-y-3 mt-6">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Resolved</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Resolved</p>
                   {errorLogs?.filter((e) => e.resolved).map((log) => (
                     <ErrorLogCard key={log.id} log={log} onAction={refetchErrorLogs} />
                   ))}
@@ -1248,7 +1237,7 @@ export default function AdminDashboardPage() {
         <TabsContent value="login-history" className="mt-6">
           <Card className="overflow-hidden">
             <div className="flex items-center justify-between gap-4 border-b border-border p-5">
-              <h2 className="font-sans text-lg font-bold">Recent successful sign-ins</h2>
+              <h2 className="text-lg font-semibold">Recent successful sign-ins</h2>
               <Button
                 type="button"
                 variant="ghost"
@@ -1274,10 +1263,10 @@ export default function AdminDashboardPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-muted/30">
-                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Name</th>
-                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Email</th>
-                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Provider</th>
-                      <th className="p-4 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground">Signed in</th>
+                      <th className="p-4 text-left text-xs font-semibold text-muted-foreground">Name</th>
+                      <th className="p-4 text-left text-xs font-semibold text-muted-foreground">Email</th>
+                      <th className="p-4 text-left text-xs font-semibold text-muted-foreground">Provider</th>
+                      <th className="p-4 text-left text-xs font-semibold text-muted-foreground">Signed in</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1312,7 +1301,7 @@ export default function AdminDashboardPage() {
         <TabsContent value="investors" className="mt-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-sans font-bold text-xl">Investor Database</h2>
+              <h2 className="font-semibold text-xl">Investor Database</h2>
               <p className="text-muted-foreground text-sm">{(investorsList || []).length} listings in DB</p>
             </div>
             <div className="flex gap-2">
@@ -1370,7 +1359,7 @@ export default function AdminDashboardPage() {
           {invModal !== null && (
             <OverlayPanel title={invModal?.id ? "Edit investor" : "Add investor"} onClose={() => setInvModal(null)}>
               <Card className="max-w-2xl w-full p-6 shadow-none max-h-[90vh] overflow-y-auto">
-                <h2 className="font-sans font-bold text-xl mb-4">{invModal?.id ? "Edit Investor" : "Add New Investor"}</h2>
+                <h2 className="font-semibold text-xl mb-4">{invModal?.id ? "Edit Investor" : "Add New Investor"}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   <div className="space-y-1">
                     <Label htmlFor="admin-dashboard-name">Name *</Label>
@@ -1473,7 +1462,7 @@ export default function AdminDashboardPage() {
         <TabsContent value="testimonials" className="mt-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-sans font-bold text-xl">Testimonials Database</h2>
+              <h2 className="font-semibold text-xl">Testimonials Database</h2>
               <p className="text-muted-foreground text-sm">{(testimonialsList || []).length} active testimonials</p>
             </div>
             <Button onClick={() => { setTestForm({ is_active: true }); setTestModal({}); }} size="sm">
@@ -1504,12 +1493,12 @@ export default function AdminDashboardPage() {
                         {t.image ? (
                           <img src={t.image} alt={t.name} className="h-10 w-10 rounded-full object-cover border border-border" />
                         ) : (
-                          <div className="h-10 w-10 rounded-full bg-accent/10 flex items-center justify-center font-bold text-accent border border-accent/20">
+                          <div className="h-10 w-10 rounded-full bg-accent/10 flex items-center justify-center font-semibold text-accent border border-accent/20">
                             {t.name?.[0] || "?"}
                           </div>
                         )}
                         <div>
-                          <p className="font-bold text-sm">{t.name}</p>
+                          <p className="font-semibold text-sm">{t.name}</p>
                           <p className="text-xs text-muted-foreground">{t.role}</p>
                         </div>
                       </div>
@@ -1536,7 +1525,7 @@ export default function AdminDashboardPage() {
           {testModal !== null && (
             <OverlayPanel title={testModal?.id ? "Edit testimonial" : "Add testimonial"} onClose={() => setTestModal(null)}>
               <Card className="max-w-md w-full p-6 shadow-none">
-                <h2 className="font-sans font-bold text-xl mb-4">{testModal?.id ? "Edit Testimonial" : "Add Testimonial"}</h2>
+                <h2 className="font-semibold text-xl mb-4">{testModal?.id ? "Edit Testimonial" : "Add Testimonial"}</h2>
                 <div className="space-y-4 mb-6">
                   <div className="space-y-1">
                     <Label htmlFor="admin-dashboard-founder-name">Founder Name *</Label>
@@ -1572,7 +1561,7 @@ export default function AdminDashboardPage() {
         <TabsContent value="events" className="mt-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-sans font-bold text-xl">VC Events & Networking Database</h2>
+              <h2 className="font-semibold text-xl">VC Events & Networking Database</h2>
               <p className="text-muted-foreground text-sm">{(eventsList || []).length} active Luma mixers/summits in the system</p>
             </div>
             <Button onClick={() => { setEventForm({ is_active: true, category: "mixer" }); setEventModal({}); }} size="sm">
@@ -1600,10 +1589,10 @@ export default function AdminDashboardPage() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between">
                       <div>
-                        <span className="text-xs font-black uppercase tracking-wider bg-secondary/80 px-2 py-0.5 rounded mr-2">
+                        <span className="text-xs font-semibold bg-secondary/80 px-2 py-0.5 rounded mr-2">
                           {ev.category}
                         </span>
-                        <h3 className="font-sans font-bold text-base mt-1 leading-tight">{ev.title}</h3>
+                        <h3 className="font-semibold text-base mt-1 leading-tight">{ev.title}</h3>
                         <p className="text-xs text-muted-foreground mt-0.5">{ev.location}</p>
                       </div>
                       <Badge variant={ev.is_active ? "default" : "secondary"}>
@@ -1636,7 +1625,7 @@ export default function AdminDashboardPage() {
           {eventModal !== null && (
             <OverlayPanel title={eventModal?.id ? "Edit event" : "Add event"} onClose={() => setEventModal(null)}>
               <Card className="max-w-lg w-full p-6 shadow-none max-h-[90vh] overflow-y-auto space-y-4">
-                <h2 className="font-sans font-bold text-xl">{eventModal?.id ? "Edit VC Event" : "Add VC Event"}</h2>
+                <h2 className="font-semibold text-xl">{eventModal?.id ? "Edit VC Event" : "Add VC Event"}</h2>
                 <div className="space-y-3">
                   <div className="space-y-1">
                     <Label htmlFor="admin-dashboard-event-title">Event Title *</Label>
@@ -1648,7 +1637,7 @@ export default function AdminDashboardPage() {
                       <select id="admin-dashboard-category-2" 
                         value={eventForm.category || "mixer"} 
                         onChange={e => setEventForm({...eventForm, category: e.target.value})}
-                        className="w-full h-10 rounded-[8px] border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <option value="mixer">Mixer / Social</option>
                         <option value="pitch">Pitch / Speed Dating</option>
@@ -1761,7 +1750,7 @@ function AdvisorMarketplacePanel() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-sans font-bold text-xl">Advisor Marketplace</h2>
+        <h2 className="font-semibold text-xl">Advisor Marketplace</h2>
         <p className="text-muted-foreground text-sm">Real-time overview of advisor activity and revenue</p>
       </div>
 
@@ -1776,9 +1765,9 @@ function AdvisorMarketplacePanel() {
           <Card key={c.label} className="p-5">
             <div className="flex items-center gap-2 mb-2">
               <c.icon className={cn("h-4 w-4", c.color)} />
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{c.label}</span>
+              <span className="text-xs font-semibold text-muted-foreground">{c.label}</span>
             </div>
-            <span className="font-sans text-2xl font-bold">{c.value}</span>
+            <span className="font-sans text-2xl font-semibold">{c.value}</span>
           </Card>
         ))}
       </div>
@@ -1792,7 +1781,7 @@ function AdvisorMarketplacePanel() {
           { label: "Total Requests", value: s.total_requests ?? 0, color: "text-muted-foreground" },
         ].map((c) => (
           <div key={c.label} className="p-3 rounded-lg border bg-muted/20 text-center">
-            <p className={cn("text-xl font-black", c.color)}>{c.value}</p>
+            <p className={cn("text-xl font-semibold", c.color)}>{c.value}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{c.label}</p>
           </div>
         ))}
@@ -1801,7 +1790,7 @@ function AdvisorMarketplacePanel() {
       {/* Disputed requests */}
       {disputed.length > 0 && (
         <Card className="p-5 border-red-200 dark:border-red-800">
-          <h3 className="font-sans font-bold text-lg mb-3 flex items-center gap-2 text-red-600">
+          <h3 className="font-semibold text-lg mb-3 flex items-center gap-2 text-red-600">
             <AlertTriangle className="h-5 w-5" /> Open Disputes ({disputed.length})
           </h3>
           <div className="space-y-3">
@@ -1813,7 +1802,7 @@ function AdvisorMarketplacePanel() {
                     {r.dispute?.raised_by} · "{r.dispute?.reason}" · {r.dispute?.raised_at?.split("T")[0]}
                   </p>
                 </div>
-                <span className="text-sm font-bold text-red-600">${r.price_usd}</span>
+                <span className="text-sm font-semibold text-red-600">${r.price_usd}</span>
               </div>
             ))}
           </div>
@@ -1822,12 +1811,12 @@ function AdvisorMarketplacePanel() {
 
       {/* Advisor roster */}
       <Card className="p-5">
-        <h3 className="font-sans font-bold text-lg mb-4">Active Advisors ({advisors.length})</h3>
+        <h3 className="font-semibold text-lg mb-4">Active Advisors ({advisors.length})</h3>
         <div className="space-y-2 max-h-80 overflow-y-auto">
           {advisors.map((a: any) => (
             <div key={a.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/40 transition-colors">
               <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary">
                   {a.full_name?.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
                 </div>
                 <div>
@@ -1837,8 +1826,8 @@ function AdvisorMarketplacePanel() {
               </div>
               <div className="flex items-center gap-3 text-right">
                 {a.verified && <CheckCircle className="h-4 w-4 text-green-500" />}
-                {a.avg_rating > 0 && <span className="text-xs font-bold text-brand-600 inline-flex items-center gap-0.5"><Star className="h-3 w-3" /> {a.avg_rating.toFixed(1)}</span>}
-                <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full",
+                {a.avg_rating > 0 && <span className="text-xs font-semibold text-brand-600 inline-flex items-center gap-0.5"><Star className="h-3 w-3" /> {a.avg_rating.toFixed(1)}</span>}
+                <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full",
                   a.availability_status === "available" ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-800"
                 )}>{a.availability_status}</span>
               </div>
@@ -1849,7 +1838,7 @@ function AdvisorMarketplacePanel() {
 
       {/* Recent requests */}
       <Card className="p-5">
-        <h3 className="font-sans font-bold text-lg mb-4">Recent Requests (last 50)</h3>
+        <h3 className="font-semibold text-lg mb-4">Recent Requests (last 50)</h3>
         <div className="space-y-2 max-h-80 overflow-y-auto">
           {requests.map((r: any) => (
             <div key={r.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/40 border-b border-border/30 last:border-0">
@@ -1858,8 +1847,8 @@ function AdvisorMarketplacePanel() {
                 <p className="text-xs text-muted-foreground">{r.created_at?.split("T")[0]} · {r.message_count} messages</p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-sm font-bold">${r.price_usd}</span>
-                <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full border",
+                <span className="text-sm font-semibold">${r.price_usd}</span>
+                <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full border",
                   r.status === "completed" ? "bg-green-100 text-green-700 border-green-200" :
                   r.status === "in_progress" ? "bg-purple-100 text-purple-700 border-purple-200" :
                   r.status === "declined" ? "bg-red-100 text-red-700 border-red-200" :

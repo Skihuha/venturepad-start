@@ -134,20 +134,20 @@ export default function CompleteProfilePage() {
         <div className="flex items-center justify-center mb-8">
           <VenturePrepLogo size="lg" />
         </div>
-        <Card className="p-8 shadow-none rounded-3xl bg-card border border-border">
+        <Card className="p-8 shadow-none rounded-lg bg-card border border-border">
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-extrabold">One last step</h1>
+            <h1 className="text-2xl font-semibold">One last step</h1>
             <p className="text-sm text-muted-foreground mt-1">Tell us about your company so we can personalise your matches.</p>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="complete-profile-full-name" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Full Name *</label>
+              <label htmlFor="complete-profile-full-name" className="text-xs font-semibold text-muted-foreground">Full Name *</label>
               <Input id="complete-profile-full-name" placeholder="e.g. Amara Osei" value={fullName} onChange={(e) => setFullName(e.target.value)} required
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
             <div role="group" aria-label="Organisation Type" className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Organisation Type *</p>
+              <p className="text-xs font-semibold text-muted-foreground">Organisation Type *</p>
               <div className="grid grid-cols-2 gap-2">
                 {FOUNDER_TYPES.map((t) => (
                   <button aria-pressed={founderType === t.value}
@@ -166,7 +166,7 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="complete-profile-field" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <label htmlFor="complete-profile-field" className="text-xs font-semibold text-muted-foreground">
                 {isNonProfit ? "Organisation Name *" : "Startup Name *"}
               </label>
               <Input id="complete-profile-field" placeholder="e.g. Paystack" value={startupName} onChange={(e) => setStartupName(e.target.value)} required
@@ -174,7 +174,7 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="complete-profile-country-region" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Country / Region (optional)</label>
+              <label htmlFor="complete-profile-country-region" className="text-xs font-semibold text-muted-foreground">Country / Region (optional)</label>
               <select id="complete-profile-country-region" value={country} onChange={(e) => setCountry(e.target.value)}
                 className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                 <option value="">Select country (optional)</option>
@@ -184,7 +184,7 @@ export default function CompleteProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-sector" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sector *</label>
+                <label htmlFor="complete-profile-sector" className="text-xs font-semibold text-muted-foreground">Sector *</label>
                 <select id="complete-profile-sector" value={sector} onChange={(e) => { setSector(e.target.value); setSubVertical(""); }}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select sector</option>
@@ -192,7 +192,7 @@ export default function CompleteProfilePage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-stage" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stage *</label>
+                <label htmlFor="complete-profile-stage" className="text-xs font-semibold text-muted-foreground">Stage *</label>
                 <select id="complete-profile-stage" value={stage} onChange={(e) => setStage(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select stage</option>
@@ -203,7 +203,7 @@ export default function CompleteProfilePage() {
 
             {!!SUB_VERTICALS[sector]?.length && (
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-specialisation" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sector} Specialisation *</label>
+                <label htmlFor="complete-profile-specialisation" className="text-xs font-semibold text-muted-foreground">{sector} Specialisation *</label>
                 <select id="complete-profile-specialisation" value={subVertical} onChange={(e) => setSubVertical(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select one</option>
@@ -214,7 +214,7 @@ export default function CompleteProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-business-model" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Business Model *</label>
+                <label htmlFor="complete-profile-business-model" className="text-xs font-semibold text-muted-foreground">Business Model *</label>
                 <select id="complete-profile-business-model" value={businessModel} onChange={(e) => setBusinessModel(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select</option>
@@ -222,7 +222,7 @@ export default function CompleteProfilePage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-target-customer" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Customer *</label>
+                <label htmlFor="complete-profile-target-customer" className="text-xs font-semibold text-muted-foreground">Target Customer *</label>
                 <select id="complete-profile-target-customer" value={customerSegment} onChange={(e) => setCustomerSegment(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select</option>
@@ -233,7 +233,7 @@ export default function CompleteProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-monthly-revenue" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Monthly Revenue *</label>
+                <label htmlFor="complete-profile-monthly-revenue" className="text-xs font-semibold text-muted-foreground">Monthly Revenue *</label>
                 <select id="complete-profile-monthly-revenue" value={revenueRange} onChange={(e) => setRevenueRange(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select</option>
@@ -241,7 +241,7 @@ export default function CompleteProfilePage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-funding-raised" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Funding Raised *</label>
+                <label htmlFor="complete-profile-funding-raised" className="text-xs font-semibold text-muted-foreground">Funding Raised *</label>
                 <select id="complete-profile-funding-raised" value={fundingRange} onChange={(e) => setFundingRange(e.target.value)}
                   className="flex h-11 w-full rounded-md border border-input bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
                   <option value="">Select</option>
@@ -251,14 +251,14 @@ export default function CompleteProfilePage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="complete-profile-field-2" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{isNonProfit ? "Funding Target *" : "Raise Target *"}</label>
+              <label htmlFor="complete-profile-field-2" className="text-xs font-semibold text-muted-foreground">{isNonProfit ? "Funding Target *" : "Raise Target *"}</label>
               <Input id="complete-profile-field-2" placeholder="e.g. $750K seed round" value={fundingTarget} onChange={(e) => setFundingTarget(e.target.value)}
                 className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
             </div>
 
             {isNonProfit && (
               <div className="space-y-1.5">
-                <label htmlFor="complete-profile-impact-mission" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Impact Mission *</label>
+                <label htmlFor="complete-profile-impact-mission" className="text-xs font-semibold text-muted-foreground">Impact Mission *</label>
                 <Input id="complete-profile-impact-mission" placeholder="e.g. Climate adaptation for smallholder farmers" value={impactMission} onChange={(e) => setImpactMission(e.target.value)}
                   className="h-11 bg-input border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/50" />
               </div>
@@ -272,8 +272,7 @@ export default function CompleteProfilePage() {
               onChange={setOperatingCountries}
             />
 
-            <Button type="submit" size="lg" className="w-full h-11 font-semibold border-0 mt-2" disabled={saving}
-              style={{ background: "hsl(var(--accent))", color: "#000", boxShadow: "0 4px 16px hsl(46 91% 53% / 0.4)" }}>
+            <Button type="submit" size="lg" className="w-full h-11 font-semibold border-0 mt-2" disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               Finish Setup <ArrowRight className="h-4 w-4 ml-2" />
             </Button>

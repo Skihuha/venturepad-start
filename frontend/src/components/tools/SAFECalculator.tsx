@@ -122,7 +122,7 @@ export function SAFECalculator() {
         {/* Inputs */}
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
           <div className="flex flex-col gap-2 mb-6">
-            <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Load Challenge Scenarios</h3>
+            <h3 className="font-semibold text-sm text-muted-foreground">Load Challenge Scenarios</h3>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" className="text-xs" onClick={loadStandardSAFE}>Standard YC Deal</Button>
               <Button size="sm" variant="outline" className="text-xs border-rose-500/30 text-rose-600 hover:bg-rose-50" onClick={loadPredatoryCap}>The Predatory Cap</Button>
@@ -130,12 +130,12 @@ export function SAFECalculator() {
             </div>
           </div>
 
-          <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground pt-4 border-t border-border/50">SAFE Terms</h3>
+          <h3 className="font-semibold text-sm text-muted-foreground pt-4 border-t border-border/50">SAFE Terms</h3>
           
           <div className="flex bg-muted p-1 rounded-md mb-2">
-            <button className={cn("flex-1 text-xs font-bold py-1.5 rounded-sm transition-all", safeType === "pre" ? "bg-background shadow text-foreground" : "text-muted-foreground")}
+            <button className={cn("flex-1 text-xs font-semibold py-1.5 rounded-sm transition-all", safeType === "pre" ? "bg-background shadow text-foreground" : "text-muted-foreground")}
               onClick={() => setSafeType("pre")}>Pre-Money</button>
-            <button className={cn("flex-1 text-xs font-bold py-1.5 rounded-sm transition-all", safeType === "post" ? "bg-background shadow text-foreground" : "text-muted-foreground")}
+            <button className={cn("flex-1 text-xs font-semibold py-1.5 rounded-sm transition-all", safeType === "post" ? "bg-background shadow text-foreground" : "text-muted-foreground")}
               onClick={() => setSafeType("post")}>Post-Money</button>
           </div>
           
@@ -147,7 +147,7 @@ export function SAFECalculator() {
             { label: "Shares Outstanding (pre-round)", val: sharesOutstanding, set: setSharesOutstanding, icon: PieIcon, prefix: "", tooltip: "Total shares currently issued. Usually 10M at incorporation." },
           ].map(({ label, val, set, icon: Icon, prefix, tooltip }) => (
             <div key={label} className="space-y-1.5 group">
-              <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center justify-between">
+              <Label className="text-xs font-semibold text-muted-foreground flex items-center justify-between">
                 {label}
                 <div className="relative cursor-help">
                    <Info className="h-3.5 w-3.5 text-muted-foreground opacity-50 group-hover:opacity-100 transition-opacity" />
@@ -158,16 +158,16 @@ export function SAFECalculator() {
               </Label>
               <div className="relative">
                 <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-semibold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>
           ))}
 
-          <div className="p-3 rounded-[8px] bg-primary/5 border border-primary/10 flex gap-2">
+          <div className="p-3 rounded-lg bg-primary/5 border border-primary/10 flex gap-2">
             <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Cap activates when next round pre-money exceeds <span className="font-bold text-foreground">{fmt(triggerPre)}</span>
+              Cap activates when next round pre-money exceeds <span className="font-semibold text-foreground">{fmt(triggerPre)}</span>
             </p>
           </div>
         </Card>
@@ -182,15 +182,15 @@ export function SAFECalculator() {
               { label: "Price Savings", val: pct(priceSavings), sub: "vs paying full price", color: "border-b-violet-500" },
             ].map(({ label, val, sub, color }) => (
               <Card key={label} className={cn("p-5 border-b-4", color)}>
-                <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{label}</p>
-                <p className="text-2xl font-black">{val}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{label}</p>
+                <p className="text-2xl font-semibold">{val}</p>
                 <p className="text-xs text-muted-foreground mt-1 font-semibold">{sub}</p>
               </Card>
             ))}
           </div>
 
           <Card className="p-6">
-            <h3 className="font-bold text-sm mb-1">SAFE Ownership vs Future Valuation</h3>
+            <h3 className="font-semibold text-sm mb-1">SAFE Ownership vs Future Valuation</h3>
             <p className="text-xs text-muted-foreground mb-5">Investor ownership % at different next-round pre-money valuations</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -211,7 +211,7 @@ export function SAFECalculator() {
               </ResponsiveContainer>
             </div>
             <p className="text-xs text-muted-foreground mt-2 text-center">
-              Cap triggers at pre-money ≥ <span className="font-bold text-foreground">{fmt(triggerPre)}</span> — investor ownership stabilises above this point
+              Cap triggers at pre-money ≥ <span className="font-semibold text-foreground">{fmt(triggerPre)}</span> — investor ownership stabilises above this point
             </p>
           </Card>
 
@@ -219,7 +219,7 @@ export function SAFECalculator() {
             <div className="flex gap-3">
               {verdictIcon}
               <div className="space-y-1">
-                <p className="text-sm font-black uppercase tracking-wider text-foreground">{verdictTitle}</p>
+                <p className="text-sm font-semibold text-foreground">{verdictTitle}</p>
                 <p className="text-sm text-foreground/80 leading-relaxed font-medium">
                   {verdictText}
                 </p>

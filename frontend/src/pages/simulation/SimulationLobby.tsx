@@ -9,22 +9,18 @@
 //     (three presets, the rest folded), 3 investor (one picked already), how you're scored, Start
 // ═══════════════════════════════════════════════════════════════════
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useEffect, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
-import {
-  Target, Loader2, ArrowRight, MapPin, DollarSign,
-  TrendingUp, CheckCircle2, Briefcase, GraduationCap, Swords, BookOpen, EyeOff, Users, History, ChevronDown,
-} from "@/components/icons";
+import { Target, Loader2, CheckCircle2, GraduationCap, Swords, BookOpen, EyeOff, Users, ChevronDown } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { HowToButton } from "@/components/ui/HowToButton";
 import { PitchExample } from "@/components/simulation/PitchExample";
 import { HowYoureScored, WhatYoullBeAsked } from "@/components/simulation/SimGuide";
 import { stageOptions, difficultyOptions } from "./simulationConstants";
 import ObjectionPracticeDesk from "./ObjectionPracticeDesk";
-import CreditCostBadge from "@/components/credits/CreditCostBadge";
 import type { SimMemory, SimMode, SimStage } from "@/lib/sim-room";
 
 // ── SECTION: Props Interface ──────────────────────────────────────────────────
@@ -63,9 +59,9 @@ const OUTCOME_LABEL: Record<string, string> = {
   pass: "Passed",
 };
 
-const CHOICE = "rounded-xl border-2 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const CHOSEN = "border-primary bg-primary/5";
-const UNCHOSEN = "border-border hover:border-primary/40";
+const CHOICE = "rounded-lg border p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const CHOSEN = "border-primary bg-primary/5 ring-1 ring-primary";
+const UNCHOSEN = "border-border hover:border-foreground/30";
 
 /** Three ways to practise; "More choices" has every setting. Times match startQuestionTimer in SimulationPage. */
 export const PRESETS = [
@@ -103,7 +99,7 @@ const DEFAULT_PERSONAS = [
 ];
 
 function StepNo({ n }: { n: number }) {
-  return <span aria-hidden className="text-accent">{n}. </span>;
+  return <span aria-hidden className="text-muted-foreground">{n}. </span>;
 }
 
 // ── SECTION: Lobby + Vault Brief Combined Component ───────────────────────────
@@ -146,14 +142,14 @@ export default function SimulationLobby({
     const partner = personas.find((p: any) => p.id === panelPersona);
     return (
       <OverlayPanel title={`Meeting ${persona?.name || "the investor"}`} onClose={onCloseBrief}>
-        <div className="bg-card border border-border rounded-[8px] max-w-md w-full p-5 sm:p-7 space-y-5 shadow-none animate-fade-in max-h-[90vh] overflow-y-auto">
+        <div className="bg-card border border-border rounded-lg max-w-md w-full p-5 sm:p-7 space-y-5 shadow-none animate-fade-in max-h-[90vh] overflow-y-auto">
           <div className="space-y-1">
-            <p className="text-xs font-black uppercase tracking-widest text-emerald-500">Before you go in</p>
-            <h2 className="font-sans text-xl sm:text-2xl font-black">
+            <p className="text-xs font-semibold text-emerald-500">Before you go in</p>
+            <h2 className="text-xl sm:text-2xl font-semibold">
               Meeting {persona?.name || "the investor"}{partner ? ` & ${partner.name}` : ""}
             </h2>
           </div>
-          <div className="p-4 rounded-[8px] bg-emerald-500/5 border border-emerald-500/20 space-y-2 text-sm">
+          <div className="p-4 rounded-lg bg-emerald-500/5 border border-emerald-500/20 space-y-2 text-sm">
             {briefMode === "read" ? (
               <p className="text-foreground">
                 They've read your founder profile and your latest deck review, so they'll ask about <i>your</i> company — and notice if your answers don't match it.
@@ -168,30 +164,30 @@ export default function SimulationLobby({
           </div>
           {!!memory?.target_investor && (
             <div className="space-y-1.5" data-testid="sim-target-investor">
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Practising for {memory.target_investor.name} — they'll likely ask</p>
+              <p className="text-xs font-semibold text-muted-foreground">Practising for {memory.target_investor.name} — they'll likely ask</p>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {memory.target_investor.questions.slice(0, 3).map((q, i) => (
-                  <li key={i} className="flex gap-2"><span className="text-primary font-bold shrink-0">→</span><span>{q}</span></li>
+                  <li key={i} className="flex gap-2"><span className="text-primary font-semibold shrink-0">→</span><span>{q}</span></li>
                 ))}
               </ul>
             </div>
           )}
           {!!memory?.dna_questions?.length && (
             <div className="space-y-1.5" data-testid="sim-dna-questions">
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">From your Founder DNA — the investor will ask</p>
+              <p className="text-xs font-semibold text-muted-foreground">From your Founder DNA — the investor will ask</p>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {memory.dna_questions.slice(0, 3).map((q, i) => (
-                  <li key={i} className="flex gap-2"><span className="text-primary font-bold shrink-0">→</span><span>{q}</span></li>
+                  <li key={i} className="flex gap-2"><span className="text-primary font-semibold shrink-0">→</span><span>{q}</span></li>
                 ))}
               </ul>
             </div>
           )}
           {memory?.focus && memory.focus.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">From your last meetings — expect these</p>
+              <p className="text-xs font-semibold text-muted-foreground">From your last meetings — expect these</p>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {memory.focus.slice(0, 3).map((q, i) => (
-                  <li key={i} className="flex gap-2"><span className="text-emerald-500 font-bold shrink-0">→</span><span>{q}</span></li>
+                  <li key={i} className="flex gap-2"><span className="text-emerald-500 font-semibold shrink-0">→</span><span>{q}</span></li>
                 ))}
               </ul>
             </div>
@@ -204,7 +200,7 @@ export default function SimulationLobby({
               mode === "coach" ? "Coach mode: no clock, and a tip after every answer" : "Real meeting: a clock on every answer, no tips until the debrief",
             ].map((tip, i) => (
               <li key={i} className="flex gap-2 items-start">
-                <span className="text-emerald-500 font-bold shrink-0">✓</span>
+                <span className="text-emerald-500 font-semibold shrink-0">✓</span>
                 <span>{tip}</span>
               </li>
             ))}
@@ -213,14 +209,14 @@ export default function SimulationLobby({
             <button
               onClick={onCloseBrief}
               disabled={loading}
-              className="flex-1 px-4 py-2.5 rounded-[8px] border border-border text-sm font-semibold hover:bg-muted transition-colors"
+              className="flex-1 px-4 py-2.5 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-colors"
             >
               Back
             </button>
             <button
               onClick={onConfirm}
               disabled={loading}
-              className="flex-1 px-4 py-2.5 rounded-[8px] bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
+              className="flex-1 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -242,35 +238,28 @@ export default function SimulationLobby({
   const stage = stageOptions.find((s) => s.value === selectedStage) ?? stageOptions[0];
   const preset = PRESETS.find((p) => p.mode === mode && p.difficulty === selectedDifficulty);
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-8 animate-fade-in py-6 pb-12">
-      {/* What it is, with an example. Open for first-timers, folded once they've had a meeting. */}
-      <div className={cn("grid gap-6", first && "md:grid-cols-2 md:items-center md:gap-10")}>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Pitch Simulator</h1>
-            <HowToButton agentId="simulation" size="sm" />
-          </div>
-          <p className="mt-2 text-base sm:text-lg font-semibold leading-snug">Meet a tough practice investor, and see exactly which answers would lose a real one.</p>
-          <ol className="mt-4 space-y-2 text-sm sm:text-base">
-            {["You say what you do, as in any first meeting.", "They ask about what matters at your stage, and follow up when an answer is thin.", "They decide: pass, second meeting, or let's talk terms.", "You get your score, a stronger version of your weak answers, and what to practise next."].map((s, i) => (
-              <li key={s} className="flex gap-3"><span aria-hidden className="font-black text-accent tabular-nums">{i + 1}</span><span>{s}</span></li>
+    <div className="space-y-8">
+      <PageHeader tool="simulator" description="Meet a tough practice investor and see which answers would lose a real one. The investors are fictional; the questions are about your company." />
+
+      {/* How it goes, for first-timers only */}
+      {first && (
+        <div className="grid gap-6 md:grid-cols-2 md:items-center md:gap-10">
+          <ol className="space-y-2 text-sm">
+            {["You say what you do, as in any first meeting.", "They ask about what matters at your stage, and follow up when an answer is thin.", "They decide: pass, second meeting, or let's talk terms.", "You get your score, stronger versions of your weak answers, and what to practise next."].map((s, i) => (
+              <li key={s} className="flex gap-3"><span aria-hidden className="font-semibold tabular-nums text-muted-foreground">{i + 1}</span><span>{s}</span></li>
             ))}
           </ol>
-          <p className="mt-4 text-sm text-muted-foreground">The investors are fictional. Questions are about your own company.</p>
+          <PitchExample key={selectedStage} initial={selectedStage as SimStage} />
         </div>
-        {first && <PitchExample key={selectedStage} initial={selectedStage as SimStage} />}
-      </div>
+      )}
 
       {/* Last meeting */}
       {memory?.last && (
         <Card className="p-4 sm:p-5 flex flex-col sm:flex-row gap-4 sm:items-center">
           <div className="flex items-center gap-3 shrink-0">
-            <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
-              <History className="h-5 w-5 text-primary" />
-            </div>
             <div>
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Your last meeting</p>
-              <p className="text-sm font-bold">
+              <p className="text-xs font-semibold text-muted-foreground">Your last meeting</p>
+              <p className="text-sm font-semibold">
                 {memory.last.score}/100 · {OUTCOME_LABEL[memory.last.outcome] ?? memory.last.outcome}
                 <span className="font-normal text-muted-foreground"> with {memory.last.persona?.name}</span>
               </p>
@@ -286,13 +275,13 @@ export default function SimulationLobby({
 
       {/* 1. Stage, and what gets asked there */}
       <section className="space-y-4" aria-labelledby="sim-stage">
-        <h2 id="sim-stage" className="font-bold text-xl"><StepNo n={1} />Your stage</h2>
+        <h2 id="sim-stage" className="font-semibold text-lg"><StepNo n={1} />Your stage</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3" role="group" aria-labelledby="sim-stage">
           {stageOptions.map((opt) => (
             <button key={opt.value} type="button" aria-pressed={selectedStage === opt.value}
               onClick={() => { setSelectedStage(opt.value); setStageFilter(opt.value); setSelectedPersona(""); }}
               className={cn(CHOICE, "text-center", selectedStage === opt.value ? CHOSEN : UNCHOSEN)}>
-              <span className="block font-bold">{opt.label}</span>
+              <span className="block font-semibold">{opt.label}</span>
               <span className="block text-xs text-muted-foreground mt-1 leading-snug">{opt.description}</span>
             </button>
           ))}
@@ -302,19 +291,19 @@ export default function SimulationLobby({
 
       {/* 2. How to practise */}
       <section className="space-y-4" aria-labelledby="sim-mode">
-        <h2 id="sim-mode" className="font-bold text-xl"><StepNo n={2} />How do you want to practise?</h2>
+        <h2 id="sim-mode" className="font-semibold text-lg"><StepNo n={2} />How do you want to practise?</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="group" aria-labelledby="sim-mode">
           {PRESETS.map((p) => (
             <button key={p.key} type="button" aria-pressed={preset?.key === p.key} data-testid={`sim-preset-${p.key}`}
               onClick={() => { setMode(p.mode); setSelectedDifficulty(p.difficulty); }}
               className={cn(CHOICE, "text-left", preset?.key === p.key ? CHOSEN : UNCHOSEN)}>
-              <span className="flex items-center gap-2 font-bold"><p.icon className="h-5 w-5 text-accent shrink-0" />{p.title}</span>
+              <span className="flex items-center gap-2 font-semibold">{p.title}</span>
               <span className="block text-sm text-muted-foreground mt-1.5 leading-snug">{p.what}</span>
               <span className="block text-sm mt-1.5 leading-snug"><b>Best for:</b> {p.best}</span>
             </button>
           ))}
         </div>
-        <details className="group rounded-[8px] border bg-card" data-testid="sim-more">
+        <details className="group rounded-lg border bg-card" data-testid="sim-more">
           <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold">
             More choices: pressure, what they know, a second partner
             <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -324,34 +313,33 @@ export default function SimulationLobby({
               {difficultyOptions.map((opt) => (
                 <button key={opt.value} type="button" aria-pressed={selectedDifficulty === opt.value} onClick={() => setSelectedDifficulty(opt.value)}
                   className={cn(CHOICE, "p-3 text-center", selectedDifficulty === opt.value ? CHOSEN : UNCHOSEN)}>
-                  <opt.icon className={cn("h-6 w-6 mx-auto mb-1.5", opt.color)} />
-                  <span className="block font-bold text-sm">{opt.label}</span>
+                  <span className="block font-semibold text-sm">{opt.label}</span>
                   <span className="block text-xs text-muted-foreground mt-1 leading-snug">{opt.description}</span>
                 </button>
               ))}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Card className="p-4 space-y-2">
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">What the investor knows</p>
+            <p className="text-xs font-semibold text-muted-foreground">What the investor knows</p>
             {([
               { v: "read", icon: BookOpen, t: "Read my materials", d: "Your profile and deck review. Questions about your company." },
               { v: "cold", icon: EyeOff, t: "Cold intro", d: "Knows nothing. You explain everything from scratch." },
             ] as const).map((o) => (
               <button key={o.v} onClick={() => setBriefMode(o.v)} aria-pressed={briefMode === o.v}
-                className={cn("w-full text-left flex gap-2.5 p-2.5 rounded-[8px] border-2 transition-all", briefMode === o.v ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted")}>
+                className={cn("w-full text-left flex gap-2.5 p-2.5 rounded-lg border-2 transition-all", briefMode === o.v ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted")}>
                 <o.icon className={cn("h-4 w-4 mt-0.5 shrink-0", briefMode === o.v ? "text-primary" : "text-muted-foreground")} />
-                <span><span className="block text-sm font-bold">{o.t}</span><span className="block text-xs text-muted-foreground">{o.d}</span></span>
+                <span><span className="block text-sm font-semibold">{o.t}</span><span className="block text-xs text-muted-foreground">{o.d}</span></span>
               </button>
             ))}
           </Card>
           <Card className="p-4 space-y-2">
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> Add a second partner</p>
+            <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> Add a second partner</p>
             <p className="text-xs text-muted-foreground">Optional. Two partners take turns asking, like a partner meeting.</p>
             <select
               value={panelPersona}
               onChange={(e) => setPanelPersona(e.target.value)}
               aria-label="Second partner"
-              className="w-full h-9 rounded-[8px] border bg-background px-2 text-sm"
+              className="w-full h-9 rounded-lg border bg-background px-2 text-sm"
             >
               <option value="">Just one investor</option>
               {personas.filter((p: any) => p.id !== selectedPersona).map((p: any) => (
@@ -368,10 +356,10 @@ export default function SimulationLobby({
       <section className="space-y-4" aria-labelledby="sim-investor">
         <div className="flex items-end justify-between flex-wrap gap-x-3">
           <div>
-            <h2 id="sim-investor" className="font-bold text-xl"><StepNo n={3} />Your investor</h2>
+            <h2 id="sim-investor" className="font-semibold text-lg"><StepNo n={3} />Your investor</h2>
             <p className="text-sm text-muted-foreground mt-1">We picked one for your stage. Tap another to change.</p>
           </div>
-          <button type="button" onClick={() => setStageFilter(stageFilter === "all" ? selectedStage : "all")} className="min-h-[44px] text-sm font-bold text-accent">
+          <button type="button" onClick={() => setStageFilter(stageFilter === "all" ? selectedStage : "all")} className="min-h-[44px] text-sm font-semibold text-accent">
             {stageFilter === "all" ? `Only ${stage.label} investors` : "Show every stage"}
           </button>
         </div>
@@ -388,10 +376,10 @@ export default function SimulationLobby({
                 <div className="flex items-center gap-3 mb-4">
                   <div
                     className={cn(
-                      "h-12 w-12 rounded-full flex items-center justify-center text-lg font-black shrink-0",
+                      "h-10 w-10 rounded-full flex items-center justify-center text-sm font-semibold shrink-0",
                       selectedPersona === persona.id
                         ? "bg-primary text-primary-foreground"
-                        : "bg-gradient-to-br from-zinc-500 to-zinc-600 text-white"
+                        : "bg-muted text-foreground"
                     )}
                   >
                     {persona.name
@@ -401,7 +389,7 @@ export default function SimulationLobby({
                       .slice(0, 2)}
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm">{persona.name}</h3>
+                    <h3 className="font-semibold text-sm">{persona.name}</h3>
                     <p className="text-xs text-muted-foreground">{persona.firm}</p>
                   </div>
                   {selectedPersona === persona.id && (
@@ -410,30 +398,18 @@ export default function SimulationLobby({
                 </div>
                 <div className="space-y-2">
                   {persona.sector_focus && persona.sector_focus.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {persona.sector_focus.slice(0, 3).map((s: string) => (
-                        <span
-                          key={s}
-                          className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20"
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-xs">{persona.sector_focus.slice(0, 3).join(" · ")}</p>
                   )}
                   {persona.geography && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin className="h-3 w-3 shrink-0" /> {persona.geography}
+                    <div className="text-xs text-muted-foreground"> {persona.geography}
                     </div>
                   )}
                   {persona.ticket_size && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <DollarSign className="h-3 w-3 shrink-0" /> {persona.ticket_size}
+                    <div className="text-xs text-muted-foreground"> {persona.ticket_size}
                     </div>
                   )}
                   {persona.stage_focus && persona.stage_focus.length > 0 && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <TrendingUp className="h-3 w-3 shrink-0" />{" "}
+                    <div className="text-xs text-muted-foreground">
                       {persona.stage_focus.slice(0, 2).map((x: string) => stageOptions.find((o) => o.value === x)?.label ?? x).join(" · ")}
                     </div>
                   )}
@@ -443,21 +419,7 @@ export default function SimulationLobby({
                     </p>
                   )}
                   {persona.last_investments && persona.last_investments.length > 0 && (
-                    <div className="pt-1 border-t border-border/50 mt-1">
-                      <div className="flex items-center gap-1 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
-                        <Briefcase className="h-2.5 w-2.5 shrink-0" /> Last backed
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {persona.last_investments.map((inv: string) => (
-                          <span
-                            key={inv}
-                            className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/60"
-                          >
-                            {inv}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+                    <p className="text-xs text-muted-foreground">Last backed: {persona.last_investments.join(", ")}</p>
                   )}
                 </div>
               </button>
@@ -465,13 +427,11 @@ export default function SimulationLobby({
           </div>
         )}
         {!isLoadingPersonas && list.length > 6 && !allPersonas && (
-          <button type="button" onClick={() => setAllPersonas(true)} className="min-h-[44px] text-sm font-bold text-accent">Show {list.length - 6} more investors</button>
+          <button type="button" onClick={() => setAllPersonas(true)} className="min-h-[44px] text-sm font-semibold text-accent">Show {list.length - 6} more investors</button>
         )}
       </section>
 
       <HowYoureScored defaultOpen={first && !isMobile} />
-
-      <CreditCostBadge feature="simulation" className="px-1" />
 
       {/* CTA — opens the pre-meeting card. Phones: stays in reach above the tab bar. */}
       <div className="sticky z-30 md:static bottom-[calc(64px+env(safe-area-inset-bottom,0px))] -mx-3 px-3 py-2 md:m-0 md:p-0 bg-background/95 backdrop-blur md:bg-transparent">
@@ -479,26 +439,26 @@ export default function SimulationLobby({
         size="lg"
         onClick={onShowBrief}
         disabled={loading || !selectedPersona}
-        className="w-full gap-2 h-14 text-base"
+        className="w-full gap-2 h-12 text-base md:w-auto md:px-8"
         data-testid="sim-enter"
       >
         {loading ? (
           <>
-            <Loader2 className="h-5 w-5 animate-spin" /> Entering the room...
+            <Loader2 className="h-5 w-5 animate-spin" /> Entering the room…
           </>
         ) : (
           <>
-            <Target className="h-5 w-5" /> Start the meeting <ArrowRight className="h-5 w-5" />
+            Start the meeting
           </>
         )}
       </Button>
       </div>
 
       {/* Objection Practice Desk — a separate quick drill, folded away */}
-      <details className="group rounded-[8px] border bg-card">
+      <details className="group rounded-lg border bg-card">
         <summary className="cursor-pointer list-none flex items-center justify-between px-4 min-h-[52px] text-sm font-semibold">
           Quick drill: answer one tough investor objection
-          <span className="text-muted-foreground group-open:rotate-180 transition-transform">⌄</span>
+          <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-2 sm:p-4 pt-0"><ObjectionPracticeDesk /></div>
       </details>

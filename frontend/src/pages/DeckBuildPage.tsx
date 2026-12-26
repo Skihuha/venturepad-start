@@ -218,7 +218,7 @@ function ProviderSelector({ value, onChange, options }: {
 }) {
   return (
     <div className="flex items-center gap-2 flex-wrap bg-background border rounded-full px-1.5 py-1.5 shadow-sm">
-      <span className="text-xs uppercase font-bold tracking-widest text-muted-foreground ml-2 mr-1">Engine</span>
+      <span className="text-xs font-semibold text-muted-foreground ml-2 mr-1">Engine</span>
       {options.map((opt) => (
         <button aria-pressed={value === opt.id}
           key={opt.id}
@@ -537,11 +537,11 @@ export default function DeckBuildPage() {
       <div className="max-w-5xl mx-auto py-8 px-4 animate-fade-in">
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
               <Layers className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h1 className="font-sans text-2xl font-black">Deck Architect</h1>
+              <h1 className="text-2xl font-semibold">Deck Architect</h1>
               <p className="text-sm text-muted-foreground">MyGee drafts your pitch deck with you</p>
             </div>
           </div>
@@ -562,25 +562,25 @@ export default function DeckBuildPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setSelectedTemplate(t.id)}
-                className={`text-left rounded-[8px] border-2 p-5 transition-all duration-200 hover:shadow-none group relative ${
+                className={`text-left rounded-lg border-2 p-5 transition-all duration-200 hover:shadow-none group relative ${
                   active
                     ? "border-primary shadow-none bg-primary/3"
                     : "border-border hover:border-primary/40"
                 }`}
               >
                 {t.badge && (
-                  <span className="absolute top-3 right-3 text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                  <span className="absolute top-3 right-3 text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                     {t.badge}
                   </span>
                 )}
 
                 {/* Icon */}
-                <div className={`h-12 w-12 rounded-[8px] bg-gradient-to-br ${t.gradient} flex items-center justify-center mb-4 shadow-sm`}>
+                <div className={`h-12 w-12 rounded-lg bg-gradient-to-br ${t.gradient} flex items-center justify-center mb-4 shadow-sm`}>
                   <Icon className="h-6 w-6 text-white" />
                 </div>
 
                 {/* Name + tagline */}
-                <p className="font-bold text-base mb-0.5">{t.name}</p>
+                <p className="font-semibold text-base mb-0.5">{t.name}</p>
                 <p className="text-xs text-primary font-medium mb-2">{t.tagline}</p>
                 <p className="text-xs text-muted-foreground leading-relaxed mb-4">{t.description}</p>
 
@@ -618,7 +618,7 @@ export default function DeckBuildPage() {
         </div>
 
         <div className="flex justify-end">
-          <Button size="lg" onClick={() => setScreen("form")} className="gap-2 px-8 rounded-[8px]">
+          <Button size="lg" onClick={() => setScreen("form")} className="gap-2 px-8 rounded-lg">
             Continue with {TEMPLATES.find((t) => t.id === selectedTemplate)?.name}
             <ArrowRight className="h-4 w-4" />
           </Button>
@@ -646,11 +646,11 @@ export default function DeckBuildPage() {
         </button>
 
         <div className="flex items-center gap-4 mb-6">
-          <div className={`h-12 w-12 rounded-[8px] bg-gradient-to-br ${templateConfig.gradient} flex items-center justify-center shadow-sm`}>
+          <div className={`h-12 w-12 rounded-lg bg-gradient-to-br ${templateConfig.gradient} flex items-center justify-center shadow-sm`}>
             <TemplateIcon className="h-6 w-6 text-white" />
           </div>
           <div>
-            <h2 className="font-sans text-xl font-black">{templateConfig.name} Deck</h2>
+            <h2 className="text-xl font-semibold">{templateConfig.name} Deck</h2>
             <p className="text-sm text-muted-foreground">{templateConfig.tagline}</p>
           </div>
         </div>
@@ -658,11 +658,11 @@ export default function DeckBuildPage() {
         {/* ── Vault Context Alert ── */}
         <Card className="border-accent/20 bg-primary/5 dark:bg-accent/5 overflow-hidden mb-8 animate-slide-up">
           <div className="flex flex-col sm:flex-row items-center gap-4 p-4 text-center sm:text-left">
-            <div className="h-10 w-10 rounded-[8px] bg-accent/20 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-lg bg-accent/20 flex items-center justify-center shrink-0">
               <Database className="h-5 w-5 text-accent" />
             </div>
             <div className="flex-1">
-              <h3 className="text-sm font-bold leading-tight">Extracting from Founder Vault</h3>
+              <h3 className="text-sm font-semibold leading-tight">Extracting from Founder Vault</h3>
               <p className="text-xs text-muted-foreground mt-0.5">The Architect will automatically incorporate your latest metrics and Founder Persona from the Vault.</p>
             </div>
             <Button 
@@ -779,22 +779,22 @@ export default function DeckBuildPage() {
             </summary>
             <div className="mt-4 space-y-4 pl-6 border-l-2 border-border">
               <div>
-                <label htmlFor="deck-build-market-size" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Market size</label>
+                <label htmlFor="deck-build-market-size" className="text-xs font-semibold mb-1 block text-muted-foreground">Market size</label>
                 <Input id="deck-build-market-size" value={form.market_size} onChange={(e) => setField("market_size", e.target.value)}
                   placeholder="e.g. $2.4B SAM in East Africa — sourced from GSMA 2024" className="text-sm" />
               </div>
               <div>
-                <label htmlFor="deck-build-revenue-model" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Revenue model</label>
+                <label htmlFor="deck-build-revenue-model" className="text-xs font-semibold mb-1 block text-muted-foreground">Revenue model</label>
                 <Input id="deck-build-revenue-model" value={form.revenue_model} onChange={(e) => setField("revenue_model", e.target.value)}
                   placeholder="e.g. 2% transaction fee + $8/month SaaS per enterprise client" className="text-sm" />
               </div>
               <div>
-                <label htmlFor="deck-build-team-background" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Team background</label>
+                <label htmlFor="deck-build-team-background" className="text-xs font-semibold mb-1 block text-muted-foreground">Team background</label>
                 <Input id="deck-build-team-background" value={form.team_background} onChange={(e) => setField("team_background", e.target.value)}
                   placeholder="e.g. Ex-Safaricom CPO, 2× founder with exits, Stanford MBA" className="text-sm" />
               </div>
               <div>
-                <label htmlFor="deck-build-funding-ask" className="text-xs font-semibold mb-1 block text-muted-foreground uppercase tracking-wide">Funding ask</label>
+                <label htmlFor="deck-build-funding-ask" className="text-xs font-semibold mb-1 block text-muted-foreground">Funding ask</label>
                 <Input id="deck-build-funding-ask" value={form.ask_amount} onChange={(e) => setField("ask_amount", e.target.value)}
                   placeholder="e.g. $1.5M pre-seed" className="text-sm" />
               </div>
@@ -823,7 +823,7 @@ export default function DeckBuildPage() {
               size="lg"
               disabled={!canSubmit || isSubmitting}
               onClick={handleGenerate}
-              className="gap-2 px-8 rounded-[8px] shrink-0"
+              className="gap-2 px-8 rounded-lg shrink-0"
             >
               {isSubmitting ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Building…</>
@@ -856,11 +856,11 @@ export default function DeckBuildPage() {
             : step?.label;
     return (
       <div className="max-w-sm mx-auto py-24 animate-fade-in flex flex-col items-center gap-8 text-center">
-        <div className={`h-20 w-20 rounded-[8px] bg-gradient-to-br ${templateConfig.gradient} flex items-center justify-center shadow-none`}>
+        <div className={`h-20 w-20 rounded-lg bg-gradient-to-br ${templateConfig.gradient} flex items-center justify-center shadow-none`}>
           <TemplateIcon className="h-10 w-10 text-white" />
         </div>
         <div>
-          <h2 className="font-sans text-2xl font-black mb-1">Building your deck</h2>
+          <h2 className="text-2xl font-semibold mb-1">Building your deck</h2>
           <p className="text-sm text-muted-foreground">{templateConfig.name} · {form.funding_stage}</p>
         </div>
         <div className="w-full space-y-3">
@@ -1050,7 +1050,7 @@ export default function DeckBuildPage() {
                   {/* Slide number + type */}
                   <div className="flex items-center justify-between mb-5">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         Slide {slide.slide_number} / {slides.length}
                       </span>
                       {slide.slide_type && (
@@ -1061,7 +1061,7 @@ export default function DeckBuildPage() {
                   </div>
 
                   {/* Title */}
-                  <h2 className="font-sans text-xl lg:text-2xl font-black leading-tight mb-3 text-foreground">
+                  <h2 className="text-xl lg:text-2xl font-semibold leading-tight mb-3 text-foreground">
                     {slide.title}
                   </h2>
 
@@ -1104,7 +1104,7 @@ export default function DeckBuildPage() {
                   )}
                   {showVisualDir && slide.visual_direction && (
                     <div className="mt-3 p-3 rounded-lg bg-muted/50 border border-dashed border-border">
-                      <p className="text-xs text-muted-foreground font-medium mb-1 uppercase tracking-wide">Visual direction</p>
+                      <p className="text-xs text-muted-foreground font-medium mb-1">Visual direction</p>
                       <p className="text-xs text-foreground/70 leading-relaxed">{slide.visual_direction}</p>
                     </div>
                   )}

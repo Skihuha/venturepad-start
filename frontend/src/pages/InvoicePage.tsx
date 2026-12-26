@@ -33,17 +33,17 @@ export default function InvoicePage() {
   });
 
   if (isLoading) return <p className="p-8 text-muted-foreground animate-pulse">Loading invoice…</p>;
-  if (!id || isError || !inv) return <div className="p-8 space-y-2"><h1 className="text-xl font-bold">Invoice not found</h1><p>It may belong to another account. <Link to="/credits" className="underline">Back to packages</Link></p></div>;
+  if (!id || isError || !inv) return <div className="p-8 space-y-2"><h1 className="text-xl font-semibold">Invoice not found</h1><p>It may belong to another account. <Link to="/credits" className="underline">Back to packages</Link></p></div>;
   return (
     <div className="max-w-2xl mx-auto py-6 pb-16 space-y-6">
       <article className="border rounded-lg p-6 space-y-5 bg-background print:border-0" data-testid="invoice">
         <header className="flex flex-col sm:flex-row sm:justify-between gap-3">
           <div>
-            <p className="font-bold text-lg">{inv.issuer?.name ?? "VenturePrep"}</p>
+            <p className="font-semibold text-lg">{inv.issuer?.name ?? "VenturePrep"}</p>
             {inv.issuer?.lines?.map((l, i) => <p key={i} className="text-sm text-muted-foreground">{l}</p>)}
           </div>
           <div className="sm:text-right">
-            <h1 className="font-bold text-lg">Invoice {inv.invoice_no}</h1>
+            <h1 className="font-semibold text-lg">Invoice {inv.invoice_no}</h1>
             <p className="text-sm text-muted-foreground">Paid {nairobiDayOf(inv.paid_at)}</p>
           </div>
         </header>

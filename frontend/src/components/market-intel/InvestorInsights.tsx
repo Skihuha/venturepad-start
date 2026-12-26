@@ -75,25 +75,25 @@ export function InvestorInsights({ investorId }: { investorId: string }) {
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Pace</p>
-          <p className="text-lg font-bold mt-1">{st.label}</p>
+          <p className="text-xs text-muted-foreground font-semibold">Pace</p>
+          <p className="text-lg font-semibold mt-1">{st.label}</p>
           <p className="text-xs text-muted-foreground">{q.rounds_90d} rounds in 90 days · {q.rounds_12m} in 12 months</p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Round size joined</p>
-          <p className="text-lg font-bold mt-1">{q.round_size?.n ? usd(q.round_size.median) : "–"}</p>
+          <p className="text-xs text-muted-foreground font-semibold">Round size joined</p>
+          <p className="text-lg font-semibold mt-1">{q.round_size?.n ? usd(q.round_size.median) : "–"}</p>
           <p className="text-xs text-muted-foreground">
             {q.round_size?.n ? `median, middle half ${usd(q.round_size.p25)}–${usd(q.round_size.p75)} · n = ${q.round_size.n}` : "no round with a known size"}
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Seed companies that raised again</p>
-          <p className="text-lg font-bold mt-1">{fo ?? "–"}</p>
+          <p className="text-xs text-muted-foreground font-semibold">Seed companies that raised again</p>
+          <p className="text-lg font-semibold mt-1">{fo ?? "–"}</p>
           <p className="text-xs text-muted-foreground">backed at seed since 2021, next round within 24 months</p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Home vs abroad</p>
-          <p className="text-lg font-bold mt-1">{local + foreign ? `${local} / ${foreign}` : "–"}</p>
+          <p className="text-xs text-muted-foreground font-semibold">Home vs abroad</p>
+          <p className="text-lg font-semibold mt-1">{local + foreign ? `${local} / ${foreign}` : "–"}</p>
           <p className="text-xs text-muted-foreground">rounds in its HQ country / elsewhere (where both are known)</p>
         </Card>
       </div>

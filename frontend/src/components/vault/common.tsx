@@ -124,7 +124,7 @@ export function EmptyState({ icon: Icon, title, body, children }: {
   icon: typeof FolderOpen; title: string; body?: string; children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 px-4 text-center border-2 border-dashed border-border/50 rounded-xl">
+    <div className="flex flex-col items-center justify-center py-12 px-4 text-center border-2 border-dashed border-border/50 rounded-lg">
       <Icon className="h-10 w-10 text-muted-foreground/40 mb-3" />
       <p className="font-medium">{title}</p>
       {body && <p className="text-xs text-muted-foreground mt-1 max-w-sm">{body}</p>}

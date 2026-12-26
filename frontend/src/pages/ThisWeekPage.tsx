@@ -36,7 +36,7 @@ export default function ThisWeekPage() {
     <div className="max-w-4xl mx-auto w-full px-4 py-8 space-y-8" data-testid="this-week">
       <header className="space-y-2">
         <Badge variant="outline" className="gap-1"><CalendarDays className="h-3.5 w-3.5" /> This week</Badge>
-        <h1 className="text-3xl md:text-4xl font-bold">Funding and events for African founders</h1>
+        <h1 className="text-3xl md:text-4xl font-semibold">Funding and events for African founders</h1>
         <p className="text-muted-foreground max-w-2xl">Open grants, competitions, accelerators and investor calls — and the events worth going to in the next two weeks. Every link goes to the official page.</p>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button asChild variant="outline" size="sm" className="gap-1"><a href={WHATSAPP_CHANNEL} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4" /> Follow on WhatsApp</a></Button>

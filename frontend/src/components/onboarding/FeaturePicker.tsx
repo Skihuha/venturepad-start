@@ -59,7 +59,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
     return (
       <div>
         <div className="sticky top-0 z-10 bg-background pb-2 -mx-1 px-1" role="tablist" aria-label="Feature groups">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-[8px] bg-muted">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-muted">
             {GROUPS.map((g) => {
               const total = FEATURE_REGISTRY.filter((f) => f.group === g).length;
               const on = FEATURE_REGISTRY.filter((f) => f.group === g && (f.alwaysOn || value.includes(f.key))).length;
@@ -71,7 +71,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
                   aria-selected={group === g}
                   onClick={() => setGroup(g)}
                   className={cn(
-                    "h-10 rounded-[6px] text-xs font-semibold transition-colors",
+                    "h-10 rounded-md text-xs font-semibold transition-colors",
                     group === g ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                   )}
                 >
@@ -89,7 +89,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
             return (
               <li key={item.key} className="py-2">
                 <div className="flex items-center gap-3 min-h-[56px]">
-                  <div className={cn("h-9 w-9 rounded-[8px] flex items-center justify-center shrink-0", checked ? "bg-accent text-black" : "bg-secondary")}>
+                  <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center shrink-0", checked ? "bg-accent text-black" : "bg-secondary")}>
                     <item.icon className="h-4 w-4" />
                   </div>
                   <button
@@ -132,7 +132,7 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
         if (!items.length) return null;
         return (
           <div key={g}>
-            <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">{GROUP_LABELS[g]}</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-2">{GROUP_LABELS[g]}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {items.map((item) => {
                 const checked = !!item.alwaysOn || value.includes(item.key);
@@ -144,16 +144,16 @@ export function FeaturePicker({ value, onChange }: FeaturePickerProps) {
                     aria-pressed={checked}
                     onClick={() => setOn(item.key, !checked)}
                     className={cn(
-                      "flex items-start gap-3 p-3 rounded-[8px] border-2 text-left transition-all",
+                      "flex items-start gap-3 p-3 rounded-lg border-2 text-left transition-all",
                       checked ? "border-accent bg-accent/5" : "border-border hover:border-accent/30 hover:bg-muted/50",
                       item.alwaysOn ? "opacity-70 cursor-not-allowed" : "cursor-pointer",
                     )}
                   >
-                    <div className={cn("h-8 w-8 rounded-[8px] flex items-center justify-center shrink-0", checked ? "bg-accent text-black" : "bg-secondary")}>
+                    <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", checked ? "bg-accent text-black" : "bg-secondary")}>
                       <item.icon className="h-4 w-4" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold leading-tight">{item.label}</p>
+                      <p className="text-sm font-semibold leading-tight">{item.label}</p>
                       {item.description && <p className="text-xs text-muted-foreground mt-0.5 leading-snug line-clamp-3">{item.description}</p>}
                     </div>
                     {checked && <CheckCircle2 className="h-4 w-4 text-accent shrink-0 mt-0.5" />}

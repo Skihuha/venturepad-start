@@ -224,10 +224,7 @@ export function DealsExplorer() {
 
   return (
     <div className="space-y-4" data-testid="deals-explorer">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Every African startup round we can source</h2>
-        <p className="text-sm text-muted-foreground">Each round links to the articles it came from. Exits are counted apart. Free while we test it: tell us what's missing.</p>
-      </div>
+      <p className="text-sm text-muted-foreground">Each round links to the articles it came from. Exits are counted apart. Free while we test it: tell us what's missing.</p>
       <ExplorerFilters f={f} set={set} investorName={investorName} setInvestorName={setInvestorName} />
 
       <div className="flex flex-wrap gap-2">
@@ -246,7 +243,7 @@ export function DealsExplorer() {
       {first && <Summary d={first} f={f} set={set} />}
 
       {first && first.total === 0 && (
-        <div className="text-center py-16 bg-card border rounded-[8px] space-y-2">
+        <div className="text-center py-16 bg-card border rounded-lg space-y-2">
           <TrendingUp className="h-10 w-10 text-muted-foreground mx-auto opacity-50" />
           <h3 className="font-semibold">No rounds match these filters</h3>
           <p className="text-sm text-muted-foreground">Try a wider amount or year, or <button type="button" className="underline" onClick={() => setAskOpen(true)}>ask us</button>: we may know of rounds we haven't sourced yet.</p>

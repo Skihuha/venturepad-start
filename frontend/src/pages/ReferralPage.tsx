@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useState } from "react";
 import { Gift, Copy, CheckCircle, Users, TrendingUp, Loader2, ExternalLink, Share2, Coins } from "@/components/icons";
 import { Card } from "@/components/ui/card";
@@ -68,17 +69,8 @@ export default function ReferralPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto w-full space-y-6 animate-fade-in py-4 pb-12">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-1">
-        <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
-          <Gift className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <h1 className="font-sans text-3xl font-bold">Refer & Earn</h1>
-          <p className="text-muted-foreground text-sm">Invite fellow founders and earn credits for each one who joins.</p>
-        </div>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title="Refer a founder" description="Invite founders you know and earn credits for each one who joins." />
 
       {/* How it works */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -122,7 +114,7 @@ export default function ReferralPage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Your code:</span>
-              <code className="text-sm font-bold font-mono bg-primary/10 text-primary px-2 py-0.5 rounded">
+              <code className="text-sm font-semibold font-mono bg-primary/10 text-primary px-2 py-0.5 rounded">
                 {stats.code}
               </code>
             </div>
@@ -134,7 +126,7 @@ export default function ReferralPage() {
             </p>
             <Button onClick={() => generateCode()} disabled={generating} className="gap-2">
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
-              Generate My Referral Code
+              Get my referral code
             </Button>
           </div>
         )}
@@ -150,7 +142,7 @@ export default function ReferralPage() {
             ].map((s) => (
               <Card key={s.label} className="p-4 flex flex-col items-center text-center gap-1">
                 <s.icon className="h-5 w-5 text-primary opacity-60 mb-1" />
-                <p className="text-2xl font-bold">{s.value}</p>
+                <p className="text-2xl font-semibold">{s.value}</p>
                 <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
               </Card>
             ))}
@@ -177,15 +169,15 @@ export default function ReferralPage() {
                     <p className="text-sm font-medium">{r.referred_name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                       {new Date(r.joined_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                      <span className="text-xs bg-secondary border border-border/60 px-1.5 py-0.5 rounded uppercase font-black tracking-widest">{r.status || (r.credits_awarded ? "Active" : "Signed Up")}</span>
+                      <span className="text-xs bg-secondary border border-border/60 px-1.5 py-0.5 rounded font-semibold">{r.status || (r.credits_awarded ? "Active" : "Signed Up")}</span>
                     </p>
                   </div>
                   {r.credits_awarded ? (
-                    <span className="text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
+                    <span className="text-xs font-semibold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
                       <CheckCircle className="h-3.5 w-3.5" /> +{r.credits_amount || 50} credits
                     </span>
                   ) : (
-                    <span className="text-xs font-bold text-brand-600 bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full uppercase tracking-widest w-fit">Pending Action</span>
+                    <span className="text-xs font-semibold text-brand-600 bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full w-fit">Pending Action</span>
                   )}
                 </div>
               ));
@@ -202,7 +194,7 @@ export default function ReferralPage() {
               placeholder="e.g. CHIDI-A3F2"
               value={applyCode}
               onChange={(e) => setApplyCode(e.target.value.toUpperCase())}
-              className="font-mono uppercase h-10"
+              className="font-mono h-10"
               maxLength={10}
             />
             <Button onClick={handleApply} disabled={applying || !applyCode.trim()} className="shrink-0 gap-2 h-10">

@@ -49,10 +49,10 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
   return (
     <div className="space-y-5" data-testid="dna-report">
       {/* The type */}
-      <Card className="p-6 sm:p-8 text-center space-y-3 bg-gradient-to-br from-primary/10 via-card to-card border-primary/30">
-        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Your Founder Type</p>
+      <Card className="p-6 sm:p-8 text-center space-y-3">
+        <p className="text-xs font-semibold text-muted-foreground">Your Founder Type</p>
         <EmojiIcon emoji={t.emoji} fallback={Dna} className="h-16 w-16 mx-auto text-primary" />
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight" data-testid="dna-type">{t.name}</h1>
+        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight" data-testid="dna-type">{t.name}</h1>
         <p className="text-base font-semibold">{t.hype}</p>
         {r.tone !== "gentle" && <p className="text-sm text-muted-foreground italic"><Flame className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-orange-500" />{t.roast}</p>}
         {r.headline && r.headline !== t.hype && <p className="text-sm border-t pt-3 mt-3">“{r.headline}”</p>}
@@ -70,7 +70,7 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
             <p>Your last Founder DNA ({fmt(since.at)}) was scored the old way, so the numbers can't be compared. From now on, each retake shows what moved.</p>
           ) : (
             <div className="space-y-1">
-              <p className="font-bold">Since {fmt(since.at)}: {since.prev_score} → {Math.round(r.readiness_score)}
+              <p className="font-semibold">Since {fmt(since.at)}: {since.prev_score} → {Math.round(r.readiness_score)}
                 {(since.fixes_total ?? 0) > 0 && <span className="font-normal text-muted-foreground"> · {since.fixes_done} of {since.fixes_total} blind spots fixed</span>}</p>
               {!!since.now_yes?.length && <p className="text-muted-foreground">Now ticked: {since.now_yes.join(" · ")}</p>}
             </div>
@@ -88,12 +88,12 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       <Card className="p-5 space-y-3" data-testid="dna-checklist">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-black">{byChecklist ? "What investors at your stage check" : "How specific your answers were"}</h2>
+            <h2 className="font-semibold">{byChecklist ? "What investors at your stage check" : "How specific your answers were"}</h2>
             <p className="text-xs text-muted-foreground">Stage: {stageLabel}</p>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-2xl font-black">{Math.round(r.readiness_score)}<span className="text-sm text-muted-foreground font-bold">/100</span></div>
-            <div className="text-xs text-muted-foreground font-bold uppercase">{byChecklist ? "Ready for your stage" : r.version === 3 ? "Answer clarity" : "Investor-ready"}</div>
+            <div className="text-2xl font-semibold">{Math.round(r.readiness_score)}<span className="text-sm text-muted-foreground font-semibold">/100</span></div>
+            <div className="text-xs text-muted-foreground font-semibold">{byChecklist ? "Ready for your stage" : r.version === 3 ? "Answer clarity" : "Investor-ready"}</div>
           </div>
         </div>
         {byChecklist ? (
@@ -119,15 +119,15 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       {/* Should you raise now? */}
       {r.raise && (
         <Card className={cn("p-5 space-y-3 border-2", r.raise.ready ? "border-emerald-500/40" : "border-amber-500/40")} data-testid="dna-raise">
-          <h2 className="font-black flex items-center gap-2"><Coins className="h-5 w-5 text-primary" />Should you raise now?</h2>
-          <p className="text-lg font-black">{r.raise.ready ? "Yes — start with " : "Not yet. What fits you now: "}{MONEY[r.raise.money]?.label ?? r.raise.money}</p>
+          <h2 className="font-semibold flex items-center gap-2"><Coins className="h-5 w-5 text-primary" />Should you raise now?</h2>
+          <p className="text-lg font-semibold">{r.raise.ready ? "Yes — start with " : "Not yet. What fits you now: "}{MONEY[r.raise.money]?.label ?? r.raise.money}</p>
           <p className="text-sm">{r.raise.why}</p>
-          {r.raise.before && <p className="text-sm rounded-[8px] bg-primary/5 border border-primary/20 p-3"><b>Before you ask anyone for money: </b>{r.raise.before}</p>}
+          {r.raise.before && <p className="text-sm rounded-lg bg-primary/5 border border-primary/20 p-3"><b>Before you ask anyone for money: </b>{r.raise.before}</p>}
           {!!r.funding_calls?.length && (
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Open now and a fit for you</p>
+              <p className="text-xs font-semibold text-muted-foreground">Open now and a fit for you</p>
               {r.funding_calls.map((c) => (
-                <Link key={c.id} to="/opportunities" className="flex items-center justify-between gap-2 min-h-11 rounded-[8px] border p-2.5 text-sm hover:border-accent/40">
+                <Link key={c.id} to="/opportunities" className="flex items-center justify-between gap-2 min-h-11 rounded-lg border p-2.5 text-sm hover:border-accent/40">
                   <span className="min-w-0">
                     <span className="block font-semibold truncate">{c.title}</span>
                     <span className="block text-xs text-muted-foreground truncate">{[c.organization, c.amount_display].filter(Boolean).join(" · ")}</span>
@@ -168,10 +168,10 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       {/* Questions investors will ask */}
       {!!r.investor_questions?.length && (
         <Card className="p-5 space-y-3" data-testid="dna-questions">
-          <h2 className="font-black flex items-center gap-2"><HelpCircle className="h-4 w-4 text-primary" />Questions investors will ask you</h2>
+          <h2 className="font-semibold flex items-center gap-2"><HelpCircle className="h-4 w-4 text-primary" />Questions investors will ask you</h2>
           <ol className="space-y-2">
             {r.investor_questions.map((q, i) => (
-              <li key={i} className="flex gap-3 text-sm"><span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">{i + 1}</span><span className="flex-1">{q}</span></li>
+              <li key={i} className="flex gap-3 text-sm"><span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-semibold text-xs flex items-center justify-center">{i + 1}</span><span className="flex-1">{q}</span></li>
             ))}
           </ol>
           <Button size="sm" asChild><Link to="/simulation">Practise them in the Pitch Simulator <ArrowRight className="h-4 w-4 ml-1" /></Link></Button>
@@ -180,16 +180,16 @@ export function DnaReportView({ report: r, onRetake }: { report: DnaReport; onRe
       )}
 
       {r.investor_hears && (
-        <Card className="p-5 space-y-1"><h2 className="font-black">What an investor will hear</h2><p className="text-sm">{r.investor_hears}</p></Card>
+        <Card className="p-5 space-y-1"><h2 className="font-semibold">What an investor will hear</h2><p className="text-sm">{r.investor_hears}</p></Card>
       )}
 
       {/* Plan */}
       <Card className="p-5 space-y-3">
-        <h2 className="font-black">Your next 2 weeks</h2>
+        <h2 className="font-semibold">Your next 2 weeks</h2>
         <ol className="space-y-2">
           {r.plan.map((p, i) => (
             <li key={i} className="flex items-start gap-3 text-sm">
-              <span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">{i + 1}</span>
+              <span className="h-6 w-6 shrink-0 rounded-full bg-primary/10 text-primary font-semibold text-xs flex items-center justify-center">{i + 1}</span>
               <span className="flex-1">{p.action}</span>
               {TOOL[p.tool] && <Button size="sm" variant="outline" asChild><Link to={TOOL[p.tool]!.href}>{TOOL[p.tool]!.label}</Link></Button>}
             </li>
@@ -241,7 +241,7 @@ function SaveToVault({ report: r }: { report: DnaReport }) {
   };
   return (
     <Card className="p-5 space-y-2" data-testid="dna-save-vault">
-      <h2 className="font-black">Use these answers everywhere</h2>
+      <h2 className="font-semibold">Use these answers everywhere</h2>
       <p className="text-sm text-muted-foreground">Save {fields.map(([, l]) => l.toLowerCase()).join(", ")} to your Founder Vault, so Deck Doctor, the Simulator and the Investor Match start from what you wrote. Anything you've already written there is kept.</p>
       <Button size="sm" onClick={save} disabled={state !== "idle"}>
         <Save className="h-4 w-4 mr-1" />{state === "done" ? "Saved" : state === "saving" ? "Saving…" : "Save to my Founder Vault"}
@@ -256,7 +256,7 @@ function AboutType({ report: r }: { report: DnaReport }) {
   return (
     <Card className="p-0 overflow-hidden" data-testid="dna-about-type">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="w-full flex items-center justify-between gap-2 min-h-12 px-5 text-left font-black">
+        className="w-full flex items-center justify-between gap-2 min-h-12 px-5 text-left font-semibold">
         About {t.name}: your dials and traits
         <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
       </button>
@@ -266,7 +266,7 @@ function AboutType({ report: r }: { report: DnaReport }) {
             const v = dialPct(r.dials[d.key]);
             return (
               <div key={d.key} className="space-y-1">
-                <div className="flex justify-between text-xs font-bold"><span className={cn(v <= 0 && "text-primary")}>{d.left}</span><span className={cn(v > 0 && "text-primary")}>{d.right}</span></div>
+                <div className="flex justify-between text-xs font-semibold"><span className={cn(v <= 0 && "text-primary")}>{d.left}</span><span className={cn(v > 0 && "text-primary")}>{d.right}</span></div>
                 <div className="relative h-2 rounded-full bg-secondary">
                   <div className="absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-primary border-2 border-background shadow" style={{ left: `calc(${(v + 100) / 2}% - 8px)` }} />
                 </div>
@@ -274,8 +274,8 @@ function AboutType({ report: r }: { report: DnaReport }) {
             );
           })}
           <div className="grid sm:grid-cols-2 gap-3 text-sm">
-            <div><p className="font-bold mb-1">Usually great at</p><ul className="list-disc pl-4 space-y-0.5">{t.strengths.map((s) => <li key={s}>{s}</li>)}</ul></div>
-            <div><p className="font-bold mb-1">Usually trips over</p><ul className="list-disc pl-4 space-y-0.5">{t.risks.map((s) => <li key={s}>{s}</li>)}</ul></div>
+            <div><p className="font-semibold mb-1">Usually great at</p><ul className="list-disc pl-4 space-y-0.5">{t.strengths.map((s) => <li key={s}>{s}</li>)}</ul></div>
+            <div><p className="font-semibold mb-1">Usually trips over</p><ul className="list-disc pl-4 space-y-0.5">{t.risks.map((s) => <li key={s}>{s}</li>)}</ul></div>
           </div>
           <p className="text-sm"><b>The co-founder who completes you:</b> <EmojiIcon emoji={t.cofounder.emoji} className="inline-block h-4 w-4 mx-1 -mt-0.5 align-middle text-primary" />{t.cofounder.name}, your opposite on every dial.</p>
         </div>
@@ -285,15 +285,15 @@ function AboutType({ report: r }: { report: DnaReport }) {
 }
 
 function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <Card className="p-5 space-y-3"><h2 className="font-black flex items-center gap-2">{icon}{title}</h2>{children}</Card>;
+  return <Card className="p-5 space-y-3"><h2 className="font-semibold flex items-center gap-2">{icon}{title}</h2>{children}</Card>;
 }
 
 function ReceiptCard({ quote, means, fix, question, good }: { quote: string; means: string; fix?: string; question?: string; good?: boolean }) {
   return (
     <div className={cn("rounded-lg border-l-4 bg-secondary/30 p-3 text-sm space-y-1", good ? "border-l-emerald-500" : "border-l-amber-500")} data-testid="dna-receipt">
-      <p><span className="text-xs font-black uppercase text-muted-foreground">You said</span>{question && <span className="text-xs text-muted-foreground"> · {question}</span>}</p>
+      <p><span className="text-xs font-semibold text-muted-foreground">You said</span>{question && <span className="text-xs text-muted-foreground"> · {question}</span>}</p>
       <p className="font-semibold">“{quote}”</p>
-      <p><span className="text-xs font-black uppercase text-muted-foreground">What that means </span>{means}</p>
+      <p><span className="text-xs font-semibold text-muted-foreground">What that means </span>{means}</p>
       {fix && <p className="text-primary font-semibold">→ {fix}</p>}
     </div>
   );
@@ -355,16 +355,16 @@ export function LegacyReportView({ report: r, onRetake }: { report: Record<strin
   return (
     <div className="space-y-4" data-testid="dna-legacy">
       <Card className="p-6 text-center space-y-2">
-        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Your earlier Founder DNA</p>
-        <h1 className="text-3xl font-black">{String(r.archetype ?? "Founder")}</h1>
+        <p className="text-xs font-semibold text-muted-foreground">Your earlier Founder DNA</p>
+        <h1 className="text-3xl font-semibold">{String(r.archetype ?? "Founder")}</h1>
         {r.archetype_tag ? <p className="text-muted-foreground">{String(r.archetype_tag)}</p> : null}
       </Card>
       <div className="grid sm:grid-cols-2 gap-3">
-        <Card className="p-4"><h3 className="font-black text-sm mb-1">Strengths</h3><ul className="list-disc pl-4 text-sm">{list(r.strengths).slice(0, 5).map((s) => <li key={s}>{s}</li>)}</ul></Card>
-        <Card className="p-4"><h3 className="font-black text-sm mb-1">Blind spots</h3><ul className="list-disc pl-4 text-sm">{list(r.weaknesses ?? r.blind_spots).slice(0, 5).map((s) => <li key={s}>{s}</li>)}</ul></Card>
+        <Card className="p-4"><h3 className="font-semibold text-sm mb-1">Strengths</h3><ul className="list-disc pl-4 text-sm">{list(r.strengths).slice(0, 5).map((s) => <li key={s}>{s}</li>)}</ul></Card>
+        <Card className="p-4"><h3 className="font-semibold text-sm mb-1">Blind spots</h3><ul className="list-disc pl-4 text-sm">{list(r.weaknesses ?? r.blind_spots).slice(0, 5).map((s) => <li key={s}>{s}</li>)}</ul></Card>
       </div>
       <Card className="p-5 text-center space-y-2 border-primary/40">
-        <p className="font-black">Founder DNA got a glow-up</p>
+        <p className="font-semibold">Founder DNA got a glow-up</p>
         <p className="text-sm text-muted-foreground">New questions, a Founder Type, and a report that quotes your own words back to you. First one's free.</p>
         <Button onClick={onRetake}>Find my Founder Type</Button>
       </Card>

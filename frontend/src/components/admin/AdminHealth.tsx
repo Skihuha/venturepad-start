@@ -79,7 +79,7 @@ export function AdminHealth() {
     <div className="space-y-8">
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-lg font-bold">Scheduled jobs</h2>
+          <h2 className="text-lg font-semibold">Scheduled jobs</h2>
           {jobs.isSuccess && (failing.length === 0
             ? <span className="flex items-center gap-1 text-xs font-semibold text-green-600"><CheckCircle2 className="h-4 w-4" /> All running</span>
             : <span className="flex items-center gap-1 text-xs font-semibold text-red-600"><AlertTriangle className="h-4 w-4" /> {failing.length} need a look</span>)}
@@ -95,7 +95,7 @@ export function AdminHealth() {
                 <Card key={j.jobname} className={cn("p-3 text-sm", bad && "border-red-300")}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold truncate">{j.jobname}</span>
-                    <span className={cn("text-xs font-bold", bad ? "text-red-600" : "text-green-600")}>
+                    <span className={cn("text-xs font-semibold", bad ? "text-red-600" : "text-green-600")}>
                       {!j.active ? "paused" : j.last_status ?? "not run yet"}
                     </span>
                   </div>
@@ -111,7 +111,7 @@ export function AdminHealth() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">Hidden funding calls {hidden.data ? `(${hidden.data.total})` : ""}</h2>
+        <h2 className="text-lg font-semibold">Hidden funding calls {hidden.data ? `(${hidden.data.total})` : ""}</h2>
         <p className="text-xs text-muted-foreground">
           Hidden after two failed link checks, or imported without enough detail to show. Restore one only after opening its link.
         </p>

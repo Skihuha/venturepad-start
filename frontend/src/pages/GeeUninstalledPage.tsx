@@ -30,7 +30,7 @@ export default function GeeUninstalledPage() {
 
   return (
     <div className="max-w-xl mx-auto w-full px-4 py-10 space-y-6" data-testid="gee-uninstalled">
-      <h1 className="text-2xl font-bold">MyGee has been removed</h1>
+      <h1 className="text-2xl font-semibold">MyGee has been removed</h1>
       <p className="text-muted-foreground">Your saved answers and Founder Vault are still on VenturePrep. You can use them from the website any time.</p>
       {sent ? (
         <Card className="p-4 flex gap-2 items-center"><CheckCircle2 className="h-5 w-5" /> Thank you. That helps us make MyGee better.</Card>

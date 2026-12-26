@@ -4,9 +4,7 @@ import { BackToResults } from "@/components/layout/BackToResults";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft, Globe, MapPin, Activity, Briefcase, Users2, ExternalLink, Mail, Phone, Building, Plus, ShieldCheck, Info,
-} from "@/components/icons";
+import { ArrowLeft, Globe, MapPin, Briefcase, Users2, ExternalLink, Mail, Phone, Building, Plus, ShieldCheck, Info } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,9 +70,9 @@ function fmtUsd(n: number) {
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
-    <div className="p-4 rounded-[8px] border bg-card">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
-      <p className="text-2xl font-bold mt-1 tabular-nums">{value}</p>
+    <div className="p-4 rounded-lg border bg-card">
+      <p className="text-xs text-muted-foreground font-semibold">{label}</p>
+      <p className="text-2xl font-semibold mt-1 tabular-nums">{value}</p>
       {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
     </div>
   );
@@ -160,7 +158,7 @@ export default function InvestorProfilePage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in pb-12">
+    <div className="space-y-6">
       <BackToResults fallback="/investor-agent" />
 
       {/* Header */}
@@ -174,7 +172,7 @@ export default function InvestorProfilePage() {
             {inv.tags?.includes("us-only") && <Badge variant="outline">US entity needed</Badge>}
             {inv.tags?.includes("native-cdfi") && <Badge variant="outline">Native CDFI</Badge>}
           </div>
-          <h1 className="text-2xl lg:text-3xl font-bold break-words">{inv.name}</h1>
+          <h1 className="text-2xl font-semibold break-words">{inv.name}</h1>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {where && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{where}</span>}
             {inv.website && (
@@ -188,7 +186,7 @@ export default function InvestorProfilePage() {
           {inv.application_url && (
             <Button asChild className="gap-1"><a href={safeUrl(inv.application_url)} target="_blank" rel="noopener noreferrer">Pitch / apply <ExternalLink className="h-4 w-4" /></a></Button>
           )}
-          <Button variant="outline" className="gap-1" onClick={addToCrm}><Plus className="h-4 w-4" /> Add to CRM</Button>
+          <Button variant="outline" className="gap-1" onClick={addToCrm}><Plus className="h-4 w-4" /> Add to tracker</Button>
         </div>
       </div>
 
@@ -197,7 +195,7 @@ export default function InvestorProfilePage() {
       <InvestorGate investorKey={String(inv.id)} name={inv.name}>
       {/* Activity */}
       <section aria-labelledby="activity-h" className="space-y-3">
-        <h2 id="activity-h" className="font-semibold flex items-center gap-2"><Activity className="h-4 w-4" /> Activity</h2>
+        <h2 id="activity-h" className="font-semibold flex items-center gap-2">Activity</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Stat label="Deals · last 12 months" value={act?.deals_12m ?? 0} hint={act?.leads_12m ? `${act.leads_12m} as lead` : undefined} />
           <Stat label="Deals on record" value={act?.deals_total ?? 0} hint={act?.leads_total ? `${act.leads_total} as lead` : undefined} />
@@ -234,7 +232,7 @@ export default function InvestorProfilePage() {
               aria-pressed={yearFilter === year} disabled={deals === 0}
               className={`rounded-lg border p-2 text-left transition-colors disabled:opacity-50 ${yearFilter === year ? "border-primary bg-primary/10" : "hover:bg-muted"}`}>
               <span className="block text-xs text-muted-foreground">{year}</span>
-              <span className="block text-lg font-bold tabular-nums">{deals}</span>
+              <span className="block text-lg font-semibold tabular-nums">{deals}</span>
               <span className="block h-1.5 mt-1 rounded bg-muted overflow-hidden">
                 <span className="block h-full bg-primary" style={{ width: `${maxYear ? (deals / maxYear) * 100 : 0}%` }} />
               </span>

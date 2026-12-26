@@ -40,14 +40,14 @@ export function InstallPrompt() {
     close();
   };
   return (
-    <div className="flex items-start gap-3 rounded-[10px] border border-border bg-card p-3.5" data-testid="install-prompt">
+    <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-3.5" data-testid="install-prompt">
       <Smartphone className="h-5 w-5 text-accent shrink-0 mt-0.5" />
       <div className="flex-1 text-sm">
-        <p className="font-bold">Add VenturePrep to your home screen</p>
+        <p className="font-semibold">Add VenturePrep to your home screen</p>
         {canPrompt
           ? <p className="text-muted-foreground">Open it like an app, one tap from your phone's home screen.</p>
           : <p className="text-muted-foreground">In Safari, tap Share, then <b>Add to Home Screen</b>.</p>}
-        {canPrompt && <button type="button" onClick={install} className="mt-2 h-10 px-4 rounded-[8px] bg-primary text-primary-foreground font-semibold">Add it</button>}
+        {canPrompt && <button type="button" onClick={install} className="mt-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground font-semibold">Add it</button>}
       </div>
       <button type="button" onClick={close} aria-label="Close" className="h-10 w-10 -m-1.5 flex items-center justify-center text-muted-foreground"><X className="h-4 w-4" /></button>
     </div>

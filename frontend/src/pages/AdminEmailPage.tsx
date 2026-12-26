@@ -2,6 +2,7 @@
 // Is email set up (Resend key, sender, verified domain)? A test send to yourself,
 // the welcome catch-up for accounts that never got one, and the log of every email
 // with its error. Data: send-email (status/test/missed/catch_up), admin_email_log().
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, XCircle } from "@/components/icons";
@@ -59,14 +60,11 @@ export default function AdminEmailPage() {
 
   const s = status.data;
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-5" data-testid="admin-email">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight">Email</h1>
-        <p className="text-sm text-muted-foreground">Whether email can go out, and every email the app sent or tried to send.</p>
-      </div>
+    <div className="max-w-4xl space-y-5" data-testid="admin-email">
+      <PageHeader title="Email" description="Whether email can go out, and every email the app sent or tried to send." />
 
       <Card className="p-4 sm:p-6">
-        <h2 className="font-bold mb-1">Set-up</h2>
+        <h2 className="font-semibold mb-1">Set-up</h2>
         {status.isLoading && <Loader2 className="h-5 w-5 animate-spin" />}
         {status.error && <p className="text-sm text-destructive">{(status.error as Error).message}</p>}
         {s && (
@@ -86,15 +84,15 @@ export default function AdminEmailPage() {
       </Card>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <Card className="p-4"><div className="text-2xl font-black">{counts.sent}</div><div className="text-xs text-muted-foreground">sent, last 7 days</div></Card>
-        <Card className="p-4"><div className={cn("text-2xl font-black", counts.failed && "text-red-600")}>{counts.failed}</div><div className="text-xs text-muted-foreground">failed, last 7 days</div></Card>
-        <Card className="p-4 col-span-2 sm:col-span-1"><div className="text-2xl font-black">{missed.data ? `${missed.data.missed}${missed.data.capped ? "+" : ""}` : "—"}</div><div className="text-xs text-muted-foreground">accounts with no welcome email</div></Card>
+        <Card className="p-4"><div className="text-2xl font-semibold">{counts.sent}</div><div className="text-xs text-muted-foreground">sent, last 7 days</div></Card>
+        <Card className="p-4"><div className={cn("text-2xl font-semibold", counts.failed && "text-red-600")}>{counts.failed}</div><div className="text-xs text-muted-foreground">failed, last 7 days</div></Card>
+        <Card className="p-4 col-span-2 sm:col-span-1"><div className="text-2xl font-semibold">{missed.data ? `${missed.data.missed}${missed.data.capped ? "+" : ""}` : "—"}</div><div className="text-xs text-muted-foreground">accounts with no welcome email</div></Card>
       </div>
       {lastError && <p className="text-sm text-destructive bg-red-50 dark:bg-red-950/30 rounded-md p-3 break-words"><b>Last error:</b> {lastError}</p>}
 
       {!!missed.data?.missed && (
         <Card className="p-4 sm:p-6 space-y-2">
-          <h2 className="font-bold">Welcome emails nobody got</h2>
+          <h2 className="font-semibold">Welcome emails nobody got</h2>
           <p className="text-sm text-muted-foreground">New sign-ups get theirs automatically within 10 minutes. These {missed.data.missed} accounts signed up before that, or their email failed. Send it to up to 40 at a time (Resend's free plan allows 100 emails a day). Send a test first to check it arrives.</p>
           <Button variant="outline" className="min-h-[44px]" disabled={busy !== null} onClick={catchUp}>{busy === "catch" && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Send the welcome email to them</Button>
         </Card>
@@ -102,7 +100,7 @@ export default function AdminEmailPage() {
 
       <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h2 className="font-bold">Log</h2>
+          <h2 className="font-semibold">Log</h2>
           <div className="flex gap-1">
             {(["all", "failed"] as const).map((f) => (
               <Button key={f} size="sm" variant={filter === f ? "default" : "ghost"} className="min-h-[40px]" onClick={() => { setFilter(f); setPage(0); }}>{f === "all" ? "All" : "Failed"}</Button>
@@ -116,7 +114,7 @@ export default function AdminEmailPage() {
           {rows.slice(page * PAGE, page * PAGE + PAGE).map((r: EmailLogRow, i) => (
             <li key={`${r.created_at}-${i}`} className="py-2 text-sm">
               <div className="flex flex-wrap items-center gap-x-2">
-                <span className={cn("font-bold", r.status === "failed" ? "text-red-600" : r.status === "sent" ? "text-emerald-700" : "text-muted-foreground")}>{r.status}</span>
+                <span className={cn("font-semibold", r.status === "failed" ? "text-red-600" : r.status === "sent" ? "text-emerald-700" : "text-muted-foreground")}>{r.status}</span>
                 <span className="font-medium">{r.template}</span>
                 <span className="text-muted-foreground break-all">{r.recipient}</span>
                 <span className="text-xs text-muted-foreground ml-auto">{new Date(r.created_at).toLocaleString()}</span>

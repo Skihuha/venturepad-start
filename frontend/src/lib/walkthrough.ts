@@ -25,7 +25,7 @@ export function transcript(cut: VideoCut): string[] {
   return [
     "Hi! I'm MyGee, your co-founder. One minute, and you'll know your way around.",
     "Start each visit on Home. It shows our next step.",
-    `${phone ? "In Tools" : "In Agents"} we get ready: know yourself, fix the deck, practise the pitch.`,
+    phone ? "In Tools we get ready: know yourself, fix the deck, practise the pitch." : "Every tool is in the menu on the left. First we get ready: know yourself, fix the deck, practise.",
     "Then we find investors who fit, and see what you'd keep.",
     "Funding calls, closest deadline first. Save one and I'll keep the date.",
     "In the Founder Vault, upload your deck once. Every tool reads it, and you share it from here.",

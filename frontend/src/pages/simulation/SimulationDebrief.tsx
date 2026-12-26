@@ -48,7 +48,7 @@ const QUALITY = ["No answer", "Weak", "Thin", "OK", "Good", "Excellent"];
 function Section({ icon: Icon, title, children, className }: { icon: typeof FileText; title: string; children: React.ReactNode; className?: string }) {
   return (
     <Card className={cn("p-4 sm:p-6 space-y-4", className)}>
-      <h2 className="flex items-center gap-2 font-bold text-base sm:text-lg"><Icon className="h-5 w-5 text-primary shrink-0" />{title}</h2>
+      <h2 className="flex items-center gap-2 font-semibold text-base sm:text-lg"><Icon className="h-5 w-5 text-primary shrink-0" />{title}</h2>
       {children}
     </Card>
   );
@@ -95,22 +95,22 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
       <Card className="p-5 sm:p-7">
         <div className="flex flex-col sm:flex-row gap-5 sm:items-center">
           <div className="text-center sm:text-left shrink-0">
-            <div className={cn("text-6xl font-black tabular-nums", scoreTone(report.score))}>{Math.round(report.score)}</div>
+            <div className={cn("text-6xl font-semibold tabular-nums", scoreTone(report.score))}>{Math.round(report.score)}</div>
             <div className="text-sm text-muted-foreground font-semibold">out of 100</div>
             {delta !== null && (
-              <div className={cn("text-xs font-bold mt-1", delta > 0 ? "text-emerald-600 dark:text-emerald-400" : delta < 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground")} data-testid="sim-delta">
+              <div className={cn("text-xs font-semibold mt-1", delta > 0 ? "text-emerald-600 dark:text-emerald-400" : delta < 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground")} data-testid="sim-delta">
                 {delta === 0 ? "Same as last time" : `${delta > 0 ? "+" : ""}${delta} since last time (${Math.round(prev!.score)})`}
               </div>
             )}
           </div>
           <div className="flex-1 space-y-2 sm:border-l sm:pl-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={cn("text-xs font-bold px-2.5 py-1 rounded-full border", outcome.tone)}>{outcome.label}</span>
+              <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full border", outcome.tone)}>{outcome.label}</span>
               <span className="text-xs text-muted-foreground">
                 {report.persona.name}{report.persona.firm ? `, ${report.persona.firm}` : ""} · {stageOptions.find((o) => o.value === report.stage)?.label ?? report.stage} · {Math.round(report.coverage * 100)}% of the meeting covered
               </span>
             </div>
-            {report.headline && <h1 className="text-lg sm:text-xl font-black leading-snug">{report.headline}</h1>}
+            {report.headline && <h1 className="text-lg sm:text-xl font-semibold leading-snug">{report.headline}</h1>}
             {report.outcome_reason && <p className="text-sm text-muted-foreground leading-relaxed">"{report.outcome_reason}"</p>}
           </div>
         </div>
@@ -134,7 +134,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
                 <span className="text-sm font-semibold">
                   {d.label} <span className="text-xs font-normal text-muted-foreground">· weighs {d.weight}%</span>
                 </span>
-                <span className={cn("text-sm font-bold tabular-nums shrink-0", scoreTone(d.score))}>
+                <span className={cn("text-sm font-semibold tabular-nums shrink-0", scoreTone(d.score))}>
                   {d.score === null ? "Not reached" : `${d.score}/100`}
                   {d.score !== null && prevDim.get(d.key) != null && d.score !== prevDim.get(d.key) && (
                     <span className="ml-1 text-xs font-semibold text-muted-foreground">({d.score - (prevDim.get(d.key) as number) > 0 ? "+" : ""}{d.score - (prevDim.get(d.key) as number)})</span>
@@ -149,7 +149,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
           ))}
         </div>
         {report.contradictions?.length > 0 && (
-          <div className="rounded-[8px] border border-orange-500/30 bg-orange-500/5 p-3 text-sm space-y-1">
+          <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 text-sm space-y-1">
             <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="h-4 w-4 text-orange-500" /> Things that didn't add up</p>
             <ul className="text-muted-foreground text-xs space-y-0.5">{report.contradictions.map((c, i) => <li key={i}>• {c}</li>)}</ul>
           </div>
@@ -163,20 +163,20 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {!!memo.strengths?.length && (
               <div className="space-y-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5"><ThumbsUp className="h-3.5 w-3.5" /> Strengths</p>
+                <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5"><ThumbsUp className="h-3.5 w-3.5" /> Strengths</p>
                 <ul className="text-sm text-muted-foreground space-y-1">{memo.strengths.map((s, i) => <li key={i}>• {s}</li>)}</ul>
               </div>
             )}
             {!!memo.concerns?.length && (
               <div className="space-y-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400 flex items-center gap-1.5"><ThumbsDown className="h-3.5 w-3.5" /> Concerns</p>
+                <p className="text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-1.5"><ThumbsDown className="h-3.5 w-3.5" /> Concerns</p>
                 <ul className="text-sm text-muted-foreground space-y-1">{memo.concerns.map((s, i) => <li key={i}>• {s}</li>)}</ul>
               </div>
             )}
           </div>
           {!!memo.diligence_questions?.length && (
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><HelpCircle className="h-3.5 w-3.5" /> What they'd need before investing</p>
+              <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5"><HelpCircle className="h-3.5 w-3.5" /> What they'd need before investing</p>
               <ul className="text-sm text-muted-foreground space-y-1">{memo.diligence_questions.map((s, i) => <li key={i}>• {s}</li>)}</ul>
             </div>
           )}
@@ -193,8 +193,8 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
                 {k.quote && <p className="text-sm italic">"{k.quote}"{k.turn ? <span className="not-italic text-xs text-muted-foreground"> — answer {k.turn}</span> : null}</p>}
                 {k.what_happened && <p className="text-sm text-muted-foreground">{k.what_happened}</p>}
                 {k.better_answer && (
-                  <div className="rounded-[8px] bg-emerald-500/5 border border-emerald-500/20 p-3">
-                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">A stronger answer</p>
+                  <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/20 p-3">
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1">A stronger answer</p>
                     <p className="text-sm leading-relaxed">{k.better_answer}</p>
                   </div>
                 )}
@@ -208,9 +208,9 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
       {(report.next_meeting_prep?.length > 0 || report.practice_focus) && (
         <Section icon={ListChecks} title="Prepare for the next meeting">
           {report.practice_focus && (
-            <p className="text-sm rounded-[8px] bg-primary/5 border border-primary/20 p-3"><span className="font-bold">Practise this first: </span>{report.practice_focus}</p>
+            <p className="text-sm rounded-lg bg-primary/5 border border-primary/20 p-3"><span className="font-semibold">Practise this first: </span>{report.practice_focus}</p>
           )}
-          <Link to="/dashboard#fix-first" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-accent" data-testid="sim-fix-first">See what to fix first across your deck and pitch <ArrowRight className="h-4 w-4" /></Link>
+          <Link to="/dashboard?open=fixes#fix-first" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent" data-testid="sim-fix-first">See what to fix first across your deck and pitch <ArrowRight className="h-4 w-4" /></Link>
           {report.next_meeting_prep?.length > 0 && (
             <>
               <p className="text-xs text-muted-foreground">Questions you'll face next time — the next simulator meeting will come back to them.</p>
@@ -223,7 +223,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
       {/* ── Answer review ── */}
       {report.answers?.length > 0 && (
         <Card className="p-4 sm:p-6">
-          <button onClick={() => setShowAnswers((v) => !v)} className="w-full flex items-center justify-between font-bold text-base" aria-expanded={showAnswers}>
+          <button onClick={() => setShowAnswers((v) => !v)} className="w-full flex items-center justify-between font-semibold text-base" aria-expanded={showAnswers}>
             Every answer, reviewed ({report.answers.length})
             <ChevronDown className={cn("h-5 w-5 transition-transform", showAnswers && "rotate-180")} />
           </button>
@@ -233,7 +233,7 @@ export default function SimulationDebrief({ report, onReset, sessionId }: { repo
                 <div key={a.index} className="space-y-1.5 border-t pt-4 first:border-t-0 first:pt-0">
                   <p className="text-xs font-semibold text-muted-foreground">Q{a.index}. {a.question}</p>
                   <p className="text-sm">{a.answer}</p>
-                  <p className={cn("text-xs font-bold", scoreTone(a.quality * 20))}>{QUALITY[Math.max(0, Math.min(5, Math.round(a.quality)))]}{a.coach?.heard ? <span className="font-normal text-muted-foreground"> — {a.coach.heard}</span> : null}</p>
+                  <p className={cn("text-xs font-semibold", scoreTone(a.quality * 20))}>{QUALITY[Math.max(0, Math.min(5, Math.round(a.quality)))]}{a.coach?.heard ? <span className="font-normal text-muted-foreground"> — {a.coach.heard}</span> : null}</p>
                   {a.coach?.better_answer && <p className="text-xs text-muted-foreground italic">Better: "{a.coach.better_answer}"</p>}
                 </div>
               ))}

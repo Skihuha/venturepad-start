@@ -40,8 +40,8 @@ const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
-      <p className="text-2xl font-bold mt-1 tabular-nums">{value}</p>
+      <p className="text-xs text-muted-foreground font-semibold">{label}</p>
+      <p className="text-2xl font-semibold mt-1 tabular-nums">{value}</p>
       {note && <p className="text-xs text-muted-foreground mt-1">{note}</p>}
     </Card>
   );
@@ -57,7 +57,7 @@ function Compare() {
   return (
     <section id="compare" className="space-y-3 scroll-mt-20">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold">How we compare with other trackers</h2>
+        <h2 className="text-xl font-semibold">How we compare with other trackers</h2>
         <select className="h-10 rounded-md border bg-background px-2 text-sm" value={y} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year">
           {years.map((v) => <option key={v} value={v}>{v}</option>)}
         </select>
@@ -95,7 +95,7 @@ function Reports() {
   if (!data.length) return null;
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-bold">Monthly and quarterly reports</h2>
+      <h2 className="text-xl font-semibold">Monthly and quarterly reports</h2>
       {data.slice(0, 6).map((r) => <ReportCard key={r.month + r.period} r={r} link />)}
       {data.length > 6 && <ul className="flex flex-wrap gap-x-4">{data.slice(6).map((r) => <li key={r.month + r.period}><Link to={`/africa-funding/${reportSlug(r)}`} className="underline inline-flex min-h-10 items-center text-sm">{periodLabel(r.month, r.period)}</Link></li>)}</ul>}
     </section>
@@ -113,7 +113,7 @@ export default function AfricaFundingPage() {
   return (
     <div className="max-w-4xl mx-auto w-full px-4 py-10 space-y-10" data-testid="africa-funding">
       <header className="space-y-3">
-        <h1 className="text-3xl font-bold">African startup funding, round by round</h1>
+        <h1 className="text-3xl font-semibold">African startup funding, round by round</h1>
         <p className="text-muted-foreground">Every round we can source from news, fund websites and funds themselves, each one linked to the articles it came from. Acquisitions and listings are counted apart from funding rounds.</p>
         <div className="flex flex-wrap gap-2">{cta}<Button asChild variant="outline" className="h-11"><Link to="/methodology">How we collect it</Link></Button></div>
         <p className="text-sm"><Link to="/seed-round-size" className="underline inline-flex min-h-10 items-center mr-4">How big is a seed round?</Link><Link to="/investors" className="underline inline-flex min-h-10 items-center">Who invests, by country and sector</Link></p>
@@ -122,7 +122,7 @@ export default function AfricaFundingPage() {
       {error && <p className="text-sm text-muted-foreground">The numbers didn't load. Refresh to try again.</p>}
       {h && (
         <section className="space-y-3">
-          <h2 className="text-xl font-bold">The last 12 months</h2>
+          <h2 className="text-xl font-semibold">The last 12 months</h2>
           <p className="text-sm text-muted-foreground">{roundDate(h.from)} to {end ? roundDate(end) : ""}, from published rounds.</p>
           {headlineReady(h) ? (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -149,7 +149,7 @@ export default function AfricaFundingPage() {
       <Reports />
 
       <Card className="p-5 space-y-3 bg-primary/5 border-primary/20">
-        <h2 className="text-lg font-bold">See the rounds behind these numbers</h2>
+        <h2 className="text-lg font-semibold">See the rounds behind these numbers</h2>
         <p className="text-sm text-muted-foreground">Filter by country, sector, stage, amount and investor. See who led, who joined, who co-invests with whom, and the article behind every fact. Save a search and get new rounds by email. Free while we build it with the people who use it.</p>
         {cta}
       </Card>

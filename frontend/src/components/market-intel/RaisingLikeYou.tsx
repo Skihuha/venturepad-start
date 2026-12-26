@@ -66,7 +66,7 @@ function RaisingCard({ c }: { c: RaisingCompany }) {
   return (
     <Card className="p-4 flex flex-col gap-2 min-w-0">
       <div className="flex items-start justify-between gap-2">
-        <Link to={companyHref(c.slug || c.id)} className="font-bold leading-tight hover:text-accent min-h-[40px] flex items-center">{c.name}</Link>
+        <Link to={companyHref(c.slug || c.id)} className="font-semibold leading-tight hover:text-accent min-h-[40px] flex items-center">{c.name}</Link>
         <span className="text-xs font-semibold rounded-full bg-accent/15 px-2 py-0.5 shrink-0">{c.latest_round.stage || "Round"}</span>
       </div>
       <p className="text-xs text-muted-foreground flex items-center gap-1">
@@ -97,13 +97,13 @@ export function RaisingLikeYouPanel() {
   if (isLoading && !data) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-56 rounded-[8px] border bg-card animate-pulse" />)}
+        {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-56 rounded-lg border bg-card animate-pulse" />)}
       </div>
     );
   }
   if (isError || !data) {
     return (
-      <div className="text-center py-20 bg-card border rounded-[8px]">
+      <div className="text-center py-20 bg-card border rounded-lg">
         <Users2 className="h-10 w-10 text-destructive mx-auto mb-3 opacity-50" />
         <h3 className="font-semibold">Couldn't load companies</h3>
         <Button variant="outline" size="sm" className="mt-3 h-10" onClick={() => refetch()}>Try again</Button>
@@ -127,7 +127,7 @@ export function RaisingLikeYouPanel() {
         <p className="text-xs text-muted-foreground flex items-center gap-1"><Info className="h-3.5 w-3.5" /> Add your sector and country to your profile (Founder DNA asks for them) to narrow this to companies like yours.</p>
       )}
       {data.items.length === 0 ? (
-        <div className="text-center py-20 bg-card border rounded-[8px] px-4">
+        <div className="text-center py-20 bg-card border rounded-lg px-4">
           <Users2 className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-50" />
           <h3 className="font-semibold">No tracked raises like yours yet</h3>
           <p className="text-sm text-muted-foreground mt-1">Companies appear here as we track their funding rounds.</p>

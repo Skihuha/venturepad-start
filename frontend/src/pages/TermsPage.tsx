@@ -2,12 +2,12 @@ export default function TermsPage() {
   return (
     <div className="space-y-8 pb-16">
       <div>
-        <h1 className="font-sans text-3xl font-bold">Terms of Service</h1>
+        <h1 className="text-3xl font-semibold">Terms of Service</h1>
         <p className="text-sm text-muted-foreground mt-2">Last updated: 10 December 2026 · Effective for all VenturePrep accounts</p>
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">1. Who we are</h2>
+        <h2 className="text-lg font-semibold">1. Who we are</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           VenturePrep ("we," "us," "the Platform") is an AI-powered fundraising readiness platform for founders,
           operated by HUHU Woodworks, registered in Kenya. These Terms govern your use of the
@@ -16,7 +16,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">2. What VenturePrep provides</h2>
+        <h2 className="text-lg font-semibold">2. What VenturePrep provides</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           VenturePrep offers AI-assisted tools including investor pitch simulation, pitch deck analysis and
           generation, voice and video delivery coaching, an investor discovery database and CRM, a founder
@@ -33,7 +33,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">3. Accounts</h2>
+        <h2 className="text-lg font-semibold">3. Accounts</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           You must provide accurate information when creating an account and are responsible for activity under
           your account. Authentication is handled via one-time passcodes and third-party sign-in through our
@@ -43,7 +43,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">4. Credits, payments, and refunds</h2>
+        <h2 className="text-lg font-semibold">4. Credits, payments, and refunds</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Certain features are metered using VenturePrep Credits, purchased in advance through our payment
           processor, Paystack. Prices are shown at the point of purchase and are non-refundable except: (a) where
@@ -56,7 +56,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">5. Your content</h2>
+        <h2 className="text-lg font-semibold">5. Your content</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           You retain ownership of the pitch decks, financial data, recordings, and other materials you upload
           ("Your Content"). You grant us a limited license to process Your Content solely to provide the
@@ -67,7 +67,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">6. Sharing with advisors and investors</h2>
+        <h2 className="text-lg font-semibold">6. Sharing with advisors and investors</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Features such as the Founder Vault data room and the advisor marketplace let you deliberately share
           specific files or information with named advisors or investors, including via time-limited or
@@ -77,7 +77,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">7. Acceptable use</h2>
+        <h2 className="text-lg font-semibold">7. Acceptable use</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           You agree not to: misuse the Platform to attack, scrape, or overload our systems; attempt to bypass
           usage limits, authentication, or access controls; upload content you do not have the right to share;
@@ -87,7 +87,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">8. Disclaimers and limitation of liability</h2>
+        <h2 className="text-lg font-semibold">8. Disclaimers and limitation of liability</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           The Platform and its AI-generated outputs are provided "as is," without warranty of any kind. AI
           outputs may be inaccurate or incomplete and should be independently verified before you rely on them
@@ -98,7 +98,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">9. Termination</h2>
+        <h2 className="text-lg font-semibold">9. Termination</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           You may delete your account at any time from Account Settings. We may suspend or terminate accounts
           that violate these Terms. Unused credits are non-refundable on voluntary account deletion, except
@@ -107,7 +107,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">10. Changes to these Terms</h2>
+        <h2 className="text-lg font-semibold">10. Changes to these Terms</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           We may update these Terms from time to time. Material changes will be notified via email or an
           in-app notice before they take effect.
@@ -115,7 +115,7 @@ export default function TermsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-sans text-lg font-semibold">11. Governing law and contact</h2>
+        <h2 className="text-lg font-semibold">11. Governing law and contact</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
           These Terms are governed by the laws of Kenya. For questions, contact us at <a href="mailto:skihuha@gmail.com" className="underline">skihuha@gmail.com</a>.
         </p>

@@ -186,7 +186,7 @@ function Stat({ label, value, note }: { label: string; value: number; note?: str
   return (
     <div className="rounded-lg border border-border p-2.5">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-bold tabular-nums">{value.toLocaleString()}</p>
+      <p className="text-lg font-semibold tabular-nums">{value.toLocaleString()}</p>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
     </div>
   );

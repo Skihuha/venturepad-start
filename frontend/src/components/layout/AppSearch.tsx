@@ -40,11 +40,11 @@ export function AppSearch({ founder }: { founder: boolean }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Search tools and pages"
-        className="h-10 min-w-10 px-2.5 rounded-[8px] flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent transition-all"
+        className="h-10 min-w-10 px-2.5 rounded-lg flex items-center gap-1.5 border border-border bg-secondary/30 text-muted-foreground hover:text-accent transition-all"
         data-testid="app-search"
       >
         <Search className="h-4 w-4" />
-        <kbd className="hidden lg:inline text-xs font-bold border border-border rounded px-1">/</kbd>
+        <kbd className="hidden lg:inline text-xs font-semibold border border-border rounded px-1">/</kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen} title="Search tools and pages">
         <CommandInput aria-label="Search tools and pages" placeholder="Search tools and pages…" />

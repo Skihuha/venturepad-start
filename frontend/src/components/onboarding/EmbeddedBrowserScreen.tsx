@@ -27,7 +27,7 @@ export function EmbeddedBrowserScreen({ onContinue }: { onContinue: () => void }
       <span className="mx-auto h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center">
         <Globe className="h-6 w-6" />
       </span>
-      <h1 className="text-xl font-extrabold">Open VenturePrep in your browser</h1>
+      <h1 className="text-xl font-semibold">Open VenturePrep in your browser</h1>
       <p className="text-sm text-muted-foreground">
         You opened this link inside an app (like WhatsApp or Instagram). Google sign-in doesn't work here.
         {isIOS ? " Tap the share icon, then \"Open in Safari\"." : " Tap the button below, or ⋮ then \"Open in browser\"."}

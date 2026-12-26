@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { useEffect, useState, type ReactNode } from "react";
+import { HomeRow } from "@/components/dashboard/HomeRow";
+import { useUrlState } from "@/hooks/use-url-state";
 import { RoleGoalCard } from "@/components/dashboard/RoleGoalCard";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Clock, CheckCircle, Pencil, Loader2, Network, ArrowRight } from "@/components/icons";
-import { Card } from "@/components/ui/card";
+import { Clock, CheckCircle, Loader2, ArrowRight } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -73,6 +75,15 @@ export default function InvestorDashboardPage() {
     queryFn: () => apiClient.get<AppStatus>("/investor/application-status"),
   });
 
+  // "Your fund" in MyGee's plan links to #home-fund-h: open that row and go to it.
+  const [row, setRow] = useUrlState<"none" | "fund" | "thesis">("open", "none", ["none", "fund", "thesis"]);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== "#home-fund-h") return;
+    setRow("fund");
+    document.getElementById("row-fund")?.scrollIntoView();
+  }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const verified = !!profile?.verified || appStatus?.status === "approved";
   const { data: ov } = useQuery({ queryKey: ["investor-overview"], queryFn: dealflow.overview, enabled: verified, retry: false });
   const pending = !verified && appStatus?.status === "pending";
@@ -91,20 +102,12 @@ export default function InvestorDashboardPage() {
   );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-sans text-2xl lg:text-3xl font-bold flex items-center gap-2">
-            <Landmark className="h-6 w-6 text-primary shrink-0" /> Home
-          </h1>
-          <p className="text-muted-foreground mt-1 truncate">
-            {isLoading ? "Loading…" : profile?.firm_name
-              ? `${profile.firm_name.trim()}${profile.title ? ` · ${profile.title}` : ""}`
-              : "Add your firm and thesis to get started"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+    <div className="space-y-6">
+      <PageHeader title="Home"
+        description={isLoading ? null : profile?.firm_name
+          ? `${profile.firm_name.trim()}${profile.title ? ` · ${profile.title}` : ""}`
+          : "Add your firm so founders know who's asking."}
+        actions={<>
           {verified && (
             <span className="inline-flex items-center gap-1 rounded-full bg-green-500/10 text-green-700 dark:text-green-400 px-3 py-1 text-xs font-semibold">
               <CheckCircle className="h-3.5 w-3.5" /> Verified
@@ -115,14 +118,8 @@ export default function InvestorDashboardPage() {
               <Clock className="h-3.5 w-3.5" /> Under review
             </span>
           )}
-          <Button asChild size="sm" variant="outline">
-            <Link to="/market-intelligence/graph"><Network className="h-3.5 w-3.5 mr-1.5" /> Investor graph</Link>
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={isLoading}>
-            <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit thesis
-          </Button>
-        </div>
-      </div>
+          <Button variant="outline" onClick={() => setEditing(true)} disabled={isLoading}>Edit thesis</Button>
+        </>} />
 
       <ApplicationStatusCard kind="investor" verified={verified} />
       <RoleGoalCard />
@@ -135,24 +132,20 @@ export default function InvestorDashboardPage() {
              accelerators see founders first: the press rarely covers the rounds they join. ── */}
       {earlyKind ? <>{founders}{market}</> : <>{market}{founders}</>}
 
-      {/* ── 4. Your fund: claim, confirm its rounds, its co-investors ── */}
-      <section className="space-y-4" aria-labelledby="home-fund-h">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="home-fund-h" className="text-lg font-semibold">Your fund</h2>
-          {ov?.claim?.status === "approved" && (
-            <Link to="/market-intelligence?tab=coinvestors" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Its co-investors <ArrowRight className="h-4 w-4" /></Link>
-          )}
-        </div>
-        {ov && <FundCard ov={ov} />}
-        <FundRoundsPanel />
-      </section>
-
-      {/* ── 4. Thesis ── */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Your thesis</h2>
-          <button className="min-h-10 text-sm font-semibold text-primary hover:underline" onClick={() => setEditing(true)}>Edit</button>
-        </div>
+      {/* ── 4. Set once, changed rarely: the fund and the thesis open when needed (?open=) ── */}
+      <div className="-mx-2 divide-y divide-border border-y border-border">
+        <HomeRow id="fund" title="Your fund" open={row === "fund"} onToggle={() => setRow(row === "fund" ? "none" : "fund")}
+          note={!ov ? null : ov.claim.status === "approved" ? ov.claim.fund?.name : ov.claim.status === "pending" ? "Being checked" : "Claim it so founders can find you"}>
+          <div className="space-y-4">
+            {ov?.claim?.status === "approved" && (
+              <Link to="/market-intelligence?tab=coinvestors" className="min-h-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Its co-investors <ArrowRight className="h-4 w-4" /></Link>
+            )}
+            {ov && <FundCard ov={ov} />}
+            <FundRoundsPanel />
+          </div>
+        </HomeRow>
+        <HomeRow id="thesis" title="Your thesis" open={row === "thesis"} onToggle={() => setRow(row === "thesis" ? "none" : "thesis")}
+          note={isLoading ? null : [profile?.target_sectors?.slice(0, 3).join(", "), profile && chequeText(profile)].filter(Boolean).join(" · ") || "Not set yet"}>
         {isLoading ? (
           <div className="h-16 rounded-lg bg-muted animate-pulse" />
         ) : (
@@ -168,14 +161,15 @@ export default function InvestorDashboardPage() {
             <ThesisField label="Impact" values={profile?.thesis_impact?.map((s) => labelOf(THESIS_IMPACT, s))} />
             <ThesisField label="Words you look for" values={profile?.thesis_keywords} />
             <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cheque size</p>
+              <p className="text-xs text-muted-foreground mb-1">Cheque size</p>
               <p className={profile && chequeText(profile) ? "" : "text-muted-foreground"}>
                 {(profile && chequeText(profile)) || "Not set"}
               </p>
             </div>
           </div>
         )}
-      </Card>
+        </HomeRow>
+      </div>
 
       {editing && !isLoading && <EditThesisDialog profile={profile} onClose={() => setEditing(false)} />}
     </div>
@@ -186,7 +180,7 @@ export default function InvestorDashboardPage() {
 function ThesisField({ label, values }: { label: string; values?: string[] }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
+      <p className="text-xs text-muted-foreground mb-1">{label}</p>
       {values?.length ? (
         <div className="flex flex-wrap gap-1.5">
           {values.map((v) => (
@@ -308,7 +302,7 @@ function Chips({ label, hint, options, selected, onChange }: {
   const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
   return (
     <fieldset className="space-y-1.5">
-      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</legend>
+      <legend className="text-xs font-semibold text-muted-foreground">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => {
           const on = selected.includes(o.value);
@@ -328,7 +322,7 @@ function Chips({ label, hint, options, selected, onChange }: {
 function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <label className={`block space-y-1.5 ${className ?? ""}`}>
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       {children}
     </label>
   );

@@ -179,11 +179,11 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
               <GCharacter pose="acknowledging" size="md" className="g-arrive h-36" animation="idle" title="MyGee, the VenturePrep giraffe, saying hello" />
               <GCelebrate id="signup" delayMs={700} />
             </div>
-            <DialogTitle className="mt-3 text-2xl font-extrabold">{C.hello(name)}</DialogTitle>
+            <DialogTitle className="mt-3 text-2xl font-semibold">{C.hello(name)}</DialogTitle>
             <DialogDescription className="mt-2 text-base text-muted-foreground">{C.helloBody}</DialogDescription>
             <GeeColourPicker where="onboarding" showHelp={false} className="mt-5 [&_[role=radiogroup]]:justify-center" />
             <button ref={beginRef} type="button" onClick={() => go("heard")} data-testid="onboard-begin"
-              className="mt-6 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2">
+              className="mt-6 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2">
               {C.helloCta} <ArrowRight className="h-5 w-5" />
             </button>
           </div>
@@ -195,7 +195,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
           </>
         ) : step === "plan" ? (
           <div className="g-rise" data-testid="onboard-plan">
-            <DialogTitle className="text-xl font-extrabold">{C.planTitle(name)}</DialogTitle>
+            <DialogTitle className="text-xl font-semibold">{C.planTitle(name)}</DialogTitle>
             <DialogDescription className="mt-1 text-sm text-muted-foreground">{C.planBody}</DialogDescription>
             {lastEcho && <GSpeechBubble message={lastEcho} className="mt-3" testId="onboard-echo" />}
             {saveFailed && <p className="mt-3 text-sm text-destructive" role="alert">{C.saveError}</p>}
@@ -208,12 +208,12 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
                 return (
                   <li key={k}>
                     <button type="button" onClick={() => { close(s.href); }} data-testid={`onboard-plan-${k}`}
-                      className={cn("w-full flex items-center gap-3 rounded-[10px] border p-3 min-h-[56px] text-left transition-colors",
+                      className={cn("w-full flex items-center gap-3 rounded-lg border p-3 min-h-[56px] text-left transition-colors",
                         i === 0 ? "border-2 border-primary bg-primary/5" : "border-border hover:border-primary/50")}>
-                      <span className={cn("h-7 w-7 shrink-0 rounded-full inline-flex items-center justify-center text-sm font-bold",
+                      <span className={cn("h-7 w-7 shrink-0 rounded-full inline-flex items-center justify-center text-sm font-semibold",
                         i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{i + 1}</span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">{i === 0 ? C.planStart : C.planThen}</span>
+                        <span className="block text-xs font-semibold text-muted-foreground">{i === 0 ? C.planStart : C.planThen}</span>
                         <span className="block text-sm font-semibold">{s.tool}</span>
                         <span className="block text-xs text-muted-foreground">{s.why}</span>
                       </span>
@@ -224,7 +224,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
               })}
             </ol>
             {mode === "first" && gift && giftLeft.length > 0 && (
-              <div className="mt-4 rounded-[10px] border border-accent/30 bg-accent/10 p-3 flex items-start gap-3" data-testid="welcome-gift">
+              <div className="mt-4 rounded-lg border border-accent/30 bg-accent/10 p-3 flex items-start gap-3" data-testid="welcome-gift">
                 <Gift className="h-5 w-5 text-accent shrink-0 mt-0.5" />
                 <div className="text-sm">
                   <p className="font-semibold">My gift to you: {giftLeft.join(", ")}</p>
@@ -235,7 +235,7 @@ export function OnboardingFlow({ userId, firstName, mode = "first", initial, onT
             {mode === "first" && <div className="mt-3"><WeeklyOptIn variant="tick" /></div>}
             {mode === "first" && (
               <button type="button" onClick={() => close(plan[0] ? STEPS[plan[0]].href : "/dashboard")} data-testid="onboard-plan-next"
-                className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center justify-center gap-2">
+                className="mt-4 w-full min-h-[48px] rounded-full bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2">
                 {plan[0] ? C.planGo(STEPS[plan[0]].tool) : C.helloCta} <ArrowRight className="h-5 w-5" />
               </button>
             )}

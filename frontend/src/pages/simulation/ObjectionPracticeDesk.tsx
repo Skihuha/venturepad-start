@@ -60,7 +60,7 @@ export default function ObjectionPracticeDesk() {
       <CardHeader className="bg-secondary/10 border-b border-border/50 p-4 sm:p-6">
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-5 w-5 text-accent" />
-          <CardTitle className="text-lg font-black">Objection Practice Desk</CardTitle>
+          <CardTitle className="text-lg font-semibold">Objection Practice Desk</CardTitle>
         </div>
         <CardDescription className="text-xs">
           Got pushback from an investor? Paste it here to generate data-backed, visionary, and low-friction reframing strategies.
@@ -71,7 +71,7 @@ export default function ObjectionPracticeDesk() {
           {/* Input Panel */}
           <div className="lg:col-span-5 space-y-4">
             <div className="space-y-1">
-              <label htmlFor="objection-practice-desk-investor-objection-pushback" className="text-xs font-black uppercase tracking-widest text-muted-foreground">
+              <label htmlFor="objection-practice-desk-investor-objection-pushback" className="text-xs font-semibold text-muted-foreground">
                 Investor Objection / Pushback
               </label>
               <Textarea id="objection-practice-desk-investor-objection-pushback"
@@ -85,7 +85,7 @@ export default function ObjectionPracticeDesk() {
             <Button
               onClick={handleReframer}
               disabled={loading || !objection.trim()}
-              className="w-full h-11 rounded-[8px] font-black text-black bg-accent hover:bg-accent/90 shadow-none"
+              className="w-full h-11 rounded-lg font-semibold text-black bg-accent hover:bg-accent/90 shadow-none"
             >
               {loading ? (
                 <>
@@ -95,7 +95,7 @@ export default function ObjectionPracticeDesk() {
               ) : (
                 <>
                   <Send className="mr-2 h-4 w-4" />
-                  Generate Reframes
+                  Show me better answers
                 </>
               )}
             </Button>
@@ -116,7 +116,7 @@ export default function ObjectionPracticeDesk() {
                   initial={{ opacity: 0, scale: 0.98 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0 }}
-                  className="h-[270px] border border-dashed rounded-[8px] flex flex-col items-center justify-center text-center p-6 bg-card/20 border-border/60"
+                  className="h-[270px] border border-dashed rounded-lg flex flex-col items-center justify-center text-center p-6 bg-card/20 border-border/60"
                 >
                   <div className="relative mb-4">
                     <div className="absolute inset-0 h-10 w-10 bg-accent/20 rounded-full animate-ping" />
@@ -124,7 +124,7 @@ export default function ObjectionPracticeDesk() {
                       <MessageSquare className="h-5 w-5 animate-pulse" />
                     </div>
                   </div>
-                  <h3 className="font-bold text-sm mb-0.5">Analyzing Objection Thesis</h3>
+                  <h3 className="font-semibold text-sm mb-0.5">Analyzing Objection Thesis</h3>
                   <p className="text-xs text-muted-foreground max-w-xs leading-normal">
                     Consulting Founder DNA, financial vault state, and historical benchmark objection reframes...
                   </p>
@@ -141,7 +141,7 @@ export default function ObjectionPracticeDesk() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
                           <Target className="h-4 w-4 text-emerald-500" />
-                          <span className="text-xs font-black text-foreground">Data-Backed Reframe</span>
+                          <span className="text-xs font-semibold text-foreground">Data-Backed Reframe</span>
                         </div>
                         <Button
                           size="icon"
@@ -164,7 +164,7 @@ export default function ObjectionPracticeDesk() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
                           <Lightbulb className="h-4 w-4 text-indigo-500" />
-                          <span className="text-xs font-black text-foreground">Visionary / Shift Reframe</span>
+                          <span className="text-xs font-semibold text-foreground">Visionary / Shift Reframe</span>
                         </div>
                         <Button
                           size="icon"
@@ -187,7 +187,7 @@ export default function ObjectionPracticeDesk() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
                           <MessageSquare className="h-4 w-4 text-brand-500" />
-                          <span className="text-xs font-black text-foreground">Low-Friction Close</span>
+                          <span className="text-xs font-semibold text-foreground">Low-Friction Close</span>
                         </div>
                         <Button
                           size="icon"
@@ -205,9 +205,9 @@ export default function ObjectionPracticeDesk() {
                   </Card>
                 </motion.div>
               ) : (
-                <div className="h-[270px] border border-dashed rounded-[8px] flex flex-col items-center justify-center text-center p-6 bg-secondary/5 border-border/40">
+                <div className="h-[270px] border border-dashed rounded-lg flex flex-col items-center justify-center text-center p-6 bg-secondary/5 border-border/40">
                   <Target className="h-6 w-6 text-muted-foreground/30 mb-2" />
-                  <h3 className="font-bold text-xs mb-0.5">Waiting for Objection Input</h3>
+                  <h3 className="font-semibold text-xs mb-0.5">Waiting for Objection Input</h3>
                   <p className="text-xs text-muted-foreground max-w-[200px] leading-normal">
                     Enter any pushback or query on the left to see real-time reframing strategies.
                   </p>

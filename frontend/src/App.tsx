@@ -1,3 +1,4 @@
+import { ConfirmHost } from "@/components/ui/confirm";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { claimDevice } from "@/lib/device-data";
 import { PageSkeleton } from "@/components/layout/PageSkeleton";
@@ -55,7 +56,6 @@ const AdminSimulatorPage = lazy(() => import("./pages/AdminSimulatorPage"));
 const MarketIntelligencePage = lazy(() => import("./pages/MarketIntelligencePage"));
 const GraphExplorerPage = lazy(() => import("./pages/GraphExplorerPage"));
 const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
-const AdvisorDashboardPage = lazy(() => import("./pages/AdvisorDashboardPage"));
 const AdvisorPanelPage = lazy(() => import("./pages/AdvisorPanelPage"));
 const AdvisorsPage = lazy(() => import("./pages/AdvisorsPage"));
 const AdvisorApplyPage = lazy(() => import("./pages/AdvisorApplyPage"));
@@ -126,7 +126,7 @@ const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 // Advisors have one home (the panel); founders keep their advisor-requests page here.
 function AdvisorHomeSwitch() {
   const role = useAuthStore((st) => st.user?.role);
-  return role === "advisor" ? <Navigate to="/advisor/panel" replace /> : <AdvisorDashboardPage />;
+  return <Navigate to={role === "advisor" ? "/advisor/panel" : "/advisors?tab=requests"} replace />;
 }
 const CompleteProfilePage = lazy(() => import("./pages/CompleteProfilePage"));
 const CompleteAdvisorApplicationPage = lazy(() => import("./pages/CompleteAdvisorApplicationPage"));
@@ -453,6 +453,7 @@ const App = () => {
       <TooltipProvider>
         <OfflineBanner />
         <Toaster />
+        <ConfirmHost />
         <Sonner />
         <BrowserRouter>
           <ScrollToTop />

@@ -41,9 +41,9 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div role="alert" data-testid="screen-error"
         className={`${this.props.full ? "min-h-screen" : "min-h-[60vh]"} grid place-items-center px-4 bg-background text-foreground`}>
-        <div className="max-w-md w-full rounded-xl border bg-card p-6 text-center">
+        <div className="max-w-md w-full rounded-lg border bg-card p-6 text-center">
           <AlertTriangle className="h-8 w-8 mx-auto text-muted-foreground" aria-hidden />
-          <h1 className="mt-3 text-xl font-bold">{chunk ? "This page didn't load" : "Something went wrong on this page"}</h1>
+          <h1 className="mt-3 text-xl font-semibold">{chunk ? "This page didn't load" : "Something went wrong on this page"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {chunk
               ? "The connection dropped, or we've just released a new version. Reloading usually fixes it."

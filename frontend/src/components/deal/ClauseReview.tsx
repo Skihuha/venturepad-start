@@ -15,7 +15,7 @@ const TONE: Record<Rating, { cls: string; Icon: typeof Info }> = {
 
 export function RatingBadge({ rating }: { rating: Rating }) {
   const { cls, Icon } = TONE[rating];
-  return <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-black uppercase tracking-wide", cls)}><Icon className="h-3 w-3" />{RATING_LABEL[rating]}</span>;
+  return <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ", cls)}><Icon className="h-3 w-3" />{RATING_LABEL[rating]}</span>;
 }
 
 export function ClauseReview({ checks, aiClauses, missing }: { checks: ClauseCheck[]; aiClauses: AiClause[]; missing: string[] }) {
@@ -29,11 +29,11 @@ export function ClauseReview({ checks, aiClauses, missing }: { checks: ClauseChe
       {checks.map((k) => <ClauseCard key={k.key} check={k} quotes={byTopic.get(k.key) ?? []} />)}
       {extra.length > 0 && (
         <Card className="p-4 space-y-3">
-          <h4 className="text-xs font-black uppercase tracking-wide text-muted-foreground">Other clauses in the document</h4>
+          <h4 className="text-xs font-semibold text-muted-foreground">Other clauses in the document</h4>
           {extra.map((c, n) => (
             <div key={n} className="space-y-1 text-xs border-t border-border/40 pt-2 first:border-0 first:pt-0">
-              {c.unusual && <span className="text-xs font-black uppercase text-amber-600">Unusual · </span>}
-              <span className="font-bold">{c.plain}</span>
+              {c.unusual && <span className="text-xs font-semibold text-amber-600">Unusual · </span>}
+              <span className="font-semibold">{c.plain}</span>
               {c.why && <p className="text-muted-foreground">Why investors ask: {c.why}</p>}
               {c.quote && <blockquote className="border-l-2 pl-2 italic text-muted-foreground">“{c.quote}”</blockquote>}
             </div>
@@ -42,7 +42,7 @@ export function ClauseReview({ checks, aiClauses, missing }: { checks: ClauseChe
       )}
       {missing.length > 0 && (
         <Card className="p-4 border-amber-500/30 bg-amber-500/5">
-          <h4 className="text-xs font-black mb-1">The document doesn't say</h4>
+          <h4 className="text-xs font-semibold mb-1">The document doesn't say</h4>
           <ul className="list-disc pl-4 text-xs text-muted-foreground space-y-0.5">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
           <p className="text-xs text-muted-foreground mt-2">Ask the investor to put these in writing before you sign.</p>
         </Card>
@@ -59,9 +59,9 @@ function ClauseCard({ check: k, quotes }: { check: ClauseCheck; quotes: AiClause
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-start gap-3 p-3 text-left hover:bg-secondary/30">
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-black">{k.title}</span>
+            <span className="text-sm font-semibold">{k.title}</span>
             <RatingBadge rating={k.rating} />
-            {unusual && <span className="text-xs font-black uppercase text-amber-600">Unusual wording</span>}
+            {unusual && <span className="text-xs font-semibold text-amber-600">Unusual wording</span>}
           </div>
           <p className="text-xs text-muted-foreground mt-0.5 truncate">{k.value}</p>
         </div>

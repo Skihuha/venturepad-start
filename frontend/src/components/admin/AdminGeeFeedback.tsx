@@ -28,7 +28,7 @@ export function AdminGeeFeedback({ days }: { days: number }) {
   const notes = (s?.notes ?? []).slice(0, all ? 30 : 5);
   return (
     <Card className="p-4 sm:p-5 space-y-3" data-testid="admin-gee-answer-feedback">
-      <h2 className="font-bold">MyGee's answers: what founders say</h2>
+      <h2 className="font-semibold">MyGee's answers: what founders say</h2>
       <p className="text-sm text-muted-foreground">Asked in the extension after a founder's 5th, 25th and 75th answer. Their reasons and note become wishes MyGee follows in every later answer.</p>
       {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : q.error ? <p className="text-sm text-destructive">Couldn't load this.</p> : !s?.replies ? (
         <p className="text-sm text-muted-foreground">No replies in this period yet.</p>

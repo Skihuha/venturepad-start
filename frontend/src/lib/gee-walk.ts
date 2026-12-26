@@ -23,8 +23,15 @@ export interface WalkStop {
 function menuFor(step: StepKey, phone: boolean): string {
   if (step === "funding") return phone ? "m-tab-funding" : "nav-opportunities";
   if (step === "dataroom") return phone ? "m-tab-more" : "nav-vault";
-  if (step === "crm" || step === "advisors") return phone ? "m-tab-more" : "home-workspace";
+  if (step === "crm" || step === "advisors") return phone ? "m-tab-more" : `nav-${step}`;
   return phone ? "m-tab-agents" : "nav-agents";
+}
+
+/** The left menu lists every tool by itself; the bar at the bottom holds them under Agents, and the tracker and advisors on Home. */
+const TOOL_ITEM: Partial<Record<StepKey, string>> = { dna: "nav-agent0", deck: "nav-agent1-deck", sim: "nav-agent2-sim", investors: "nav-agent-investors", dealroom: "nav-agent5-terms" };
+function otherNames(menu: string, plan: StepKey[]): string[] {
+  if (menu === "nav-agents") return [TOOL_ITEM[plan.find((p) => TOOL_ITEM[p]) ?? "dna"]!];
+  return menu === "nav-crm" || menu === "nav-advisors" ? ["home-workspace"] : [];
 }
 
 export function tourStops(o: { role: string | undefined; phone: boolean; goal?: Pick<GoalAnswers, "goal" | "win_30d"> | null }): WalkStop[] {
@@ -57,7 +64,8 @@ export function tourStops(o: { role: string | undefined; phone: boolean; goal?: 
   const home = stop(o.phone ? "m-tab-home" : "nav-dashboard");
   const m = order[0];
   const tools = toolsAt.get(m);
-  return [home, stop(m, tools ? G_WALK.yourPlan(tools.join(" and ")) : ""), chat];
+  const second = stop(m, tools ? G_WALK.yourPlan(tools.join(" and ")) : "");
+  return [home, { ...second, keys: [m, ...otherNames(m, plan)] }, chat];
 }
 
 /** The control a tool starts from; several names when the page has more than one state. */

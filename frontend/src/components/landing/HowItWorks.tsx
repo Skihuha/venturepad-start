@@ -16,7 +16,7 @@ function DemoCard({ label, children }: { label: string; children: ReactNode }) {
   const { ref, visible } = useGVisibility<HTMLDivElement>({ threshold: 0.3, once: true });
   return (
     <div ref={ref} className={cn("rounded-2xl border border-border/60 bg-card p-4 sm:p-5", visible && "demo-run")}>
-      <div className="flex items-center justify-between gap-3"><p className="text-sm font-bold">{label}</p><ExampleTag /></div>
+      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">{label}</p><ExampleTag /></div>
       <div className="mt-4 space-y-3">{children}</div>
     </div>
   );
@@ -28,14 +28,14 @@ function DeckDemo() {
     <DemoCard label={d.label}>
       <div className="demo-step rounded-xl border border-border/60 bg-background p-4" style={at(0.1)}>
         <p className="text-xs font-semibold text-muted-foreground">{d.slide}</p>
-        <p className="mt-2 text-lg font-bold leading-snug text-muted-foreground line-through decoration-red-500 decoration-2 demo-strike" style={at(2)}><span className="sr-only">{d.wasLabel}: </span>{d.was}</p>
+        <p className="mt-2 text-lg font-semibold leading-snug text-muted-foreground line-through decoration-red-500 decoration-2 demo-strike" style={at(2)}><span className="sr-only">{d.wasLabel}: </span>{d.was}</p>
       </div>
       <div className="demo-step rounded-xl bg-foreground/10 p-3" style={at(1)}>
         <p className="text-xs font-semibold text-muted-foreground">{d.askLabel}</p>
         <p className="mt-1 text-sm sm:text-base font-semibold leading-snug">{d.ask}</p>
       </div>
       <div className="demo-step border-l-4 border-emerald-500 pl-3" style={at(2.4)}>
-        <p className="text-xs font-bold text-emerald-600">{d.nowLabel}</p>
+        <p className="text-xs font-semibold text-emerald-600">{d.nowLabel}</p>
         <p className="mt-0.5 text-sm sm:text-base leading-snug">{d.now}</p>
       </div>
     </DemoCard>
@@ -52,8 +52,8 @@ function MatchDemo() {
         {d.funds.map((f, i) => (
           <li key={f.name} className="demo-step rounded-xl border border-border/60 bg-background p-3" style={at(0.7 + i * 0.6)}>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm sm:text-base font-bold">{f.name}</p>
-              <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-bold", FIT[f.fit])}>{f.fit}</span>
+              <p className="text-sm sm:text-base font-semibold">{f.name}</p>
+              <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", FIT[f.fit])}>{f.fit}</span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground leading-snug">{f.why}</p>
           </li>
@@ -75,18 +75,18 @@ export function HowItWorks() {
           {C.rows.map((r, i) => (
             <li key={r.key} className="grid gap-6 md:grid-cols-2 md:items-center md:gap-14" data-testid={`how-${r.key}`}>
               <div className={cn("min-w-0", i % 2 === 1 && "md:order-2")}>
-                <h3 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight"><span aria-hidden className="text-accent">{r.n}. </span>{r.title}</h3>
+                <h3 className="text-2xl md:text-3xl font-semibold tracking-tight leading-tight"><span aria-hidden className="text-accent">{r.n}. </span>{r.title}</h3>
                 <p className="mt-3 text-muted-foreground md:text-lg leading-relaxed">{r.body}</p>
                 <ul className="mt-4 space-y-2 hidden sm:block">
                   {r.points.map((p) => <li key={p} className="flex gap-2 text-sm md:text-base"><Check className="mt-1 h-4 w-4 shrink-0 text-accent" />{p}</li>)}
                 </ul>
-                <Link to={r.href} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 font-bold text-accent">{r.cta} <ArrowRight className="h-4 w-4" /></Link>
+                <Link to={r.href} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-accent">{r.cta} <ArrowRight className="h-4 w-4" /></Link>
               </div>
               <div className="min-w-0">{DEMOS[r.key]}</div>
             </li>
           ))}
         </ol>
-        <p className="mt-10 text-sm md:text-base text-muted-foreground">{C.more} <Link to="/tools" className="inline-flex min-h-[40px] items-center font-bold text-accent underline">{C.moreCta}</Link></p>
+        <p className="mt-10 text-sm md:text-base text-muted-foreground">{C.more} <Link to="/tools" className="inline-flex min-h-[40px] items-center font-semibold text-accent underline">{C.moreCta}</Link></p>
       </div>
     </section>
   );

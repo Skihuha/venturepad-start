@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Gauge, Play, Copy, Loader2, Info } from "@/components/icons";
+import { Play, Copy, Loader2, Info } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -219,10 +219,10 @@ export default function AdminLatencyPage() {
   const groups = Array.from(new Set(tests.map((t) => t.group)));
 
   return (
-    <div className="max-w-4xl mx-auto w-full space-y-6 pb-12">
+    <div className="max-w-4xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2"><Gauge className="h-6 w-6" /> Speed test</h1>
+          <h1 className="text-2xl font-semibold">Speed test</h1>
           <p className="text-sm text-muted-foreground mt-1">Measured from this device. Run it where your founders are, on phone and laptop.</p>
           <p className="text-xs text-muted-foreground mt-1">{envInfo}</p>
         </div>
@@ -264,7 +264,7 @@ export default function AdminLatencyPage() {
 
       {groups.map((g) => (
         <section key={g} aria-labelledby={`g-${g}`}>
-          <h2 id={`g-${g}`} className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{g}</h2>
+          <h2 id={`g-${g}`} className="text-xs font-semibold text-muted-foreground mb-2">{g}</h2>
           <div className="space-y-2">
             {tests.filter((t) => t.group === g).map((t) => {
               const s = results[t.id];
@@ -281,7 +281,7 @@ export default function AdminLatencyPage() {
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <dl className="grid grid-cols-3 gap-3 text-center text-xs tabular-nums">
-                        <div><dt className="text-muted-foreground">median</dt><dd className="font-bold text-base">{s?.median ?? "–"}</dd></div>
+                        <div><dt className="text-muted-foreground">median</dt><dd className="font-semibold text-base">{s?.median ?? "–"}</dd></div>
                         <div><dt className="text-muted-foreground">p90</dt><dd className="font-semibold">{s?.p90 ?? "–"}</dd></div>
                         <div><dt className="text-muted-foreground">first</dt><dd className="font-semibold">{s?.first ?? "–"}</dd></div>
                       </dl>

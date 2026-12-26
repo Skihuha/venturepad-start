@@ -1,17 +1,20 @@
+import { useUrlSearch } from "@/hooks/use-url-search";
+import { useUrlState } from "@/hooks/use-url-state";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { LoadError } from "@/components/layout/LoadError";
 import { openUrl, safeUrl } from "@/lib/safe-url";
 import { useState, useRef, useEffect } from "react";
 import { dataroomUrl } from "@/lib/auth-redirect";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { UserCheck, Star, Briefcase, Search, ArrowRight, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Play, Handshake, Lightbulb, Rocket, Trophy } from "@/components/icons";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { UserCheck, Star, Briefcase, Search, Send, Loader2, CheckCircle, Award, MessageSquare, Paperclip, FileText, ChevronLeft, Clock, Database, Globe, Upload, Video, Mic, Link2, Eye, Package, ThumbsUp, Share2, Timer, AlertCircle, RotateCcw, Linkedin, Calendar, Lock, CreditCard, Smartphone, Handshake, Lightbulb, Rocket, Trophy } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { kenyanPhone, paymentStatus, startCheckout, waitForPayment } from "@/lib/billing";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/use-toast";
@@ -127,11 +130,11 @@ function DeliverableViewer({ d, jobId, onAccepted }: { d: any; jobId: string; on
   const IconComp = typeIcon;
 
   return (
-    <div className="p-4 rounded-[8px] border bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 space-y-3">
+    <div className="p-4 rounded-lg border bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 space-y-3">
       <div className="flex items-center gap-2">
         <Package className="h-4 w-4 text-emerald-600" />
         <p className="font-semibold text-sm flex-1">Deliverable Ready</p>
-        <span className={cn("text-xs font-bold uppercase px-2 py-0.5 rounded-full",
+        <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full",
           d.status === "accepted" ? "bg-green-100 text-green-700" : "bg-emerald-100 text-emerald-700"
         )}>{d.status}</span>
       </div>
@@ -232,7 +235,7 @@ function ReviewForm({ jobId, onSubmitted }: { jobId: string; onSubmitted: () => 
       />
       <Button size="sm" className="gap-2" onClick={submit} disabled={loading || rating === 0}>
         {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ThumbsUp className="h-3 w-3" />}
-        Submit Review
+        Send review
       </Button>
     </Card>
   );
@@ -427,16 +430,16 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
       </button>
 
       {/* Header */}
-      <div className="bg-card border rounded-[8px] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-card border rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="font-sans font-bold text-xl">{job.service_type || "Review Request"}</h2>
+          <h2 className="font-semibold text-xl">{job.service_type || "Review Request"}</h2>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <p className="text-muted-foreground text-sm">
               With <span className="font-semibold text-foreground">{advisorName}</span>
             </p>
             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
               <span className={cn(
-                "text-xs font-bold px-2 py-0.5 rounded-full",
+                "text-xs font-semibold px-2 py-0.5 rounded-full",
                 job.turnaround_tier === "express" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
               )}>
                 {job.turnaround_tier === "express" ? <><Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Express</> : <><Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />Fast Track</>}
@@ -451,19 +454,19 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
         </div>
         <div className="flex flex-col items-end gap-1.5">
           <span className={cn(
-            "inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border",
+            "inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border",
             STATUS_COLORS[job.status] || "bg-muted text-muted-foreground border-border"
           )}>
             {job.status?.replace(/_/g, " ") || "Pending"}
           </span>
-          <p className="text-sm font-bold text-primary">{kes(job.price_usd)}</p>
+          <p className="text-sm font-semibold text-primary">{kes(job.price_usd)}</p>
         </div>
       </div>
 
       {/* Brief */}
       {job.description && (
         <Card className="p-4 bg-muted/30">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Your Brief</p>
+          <p className="text-xs font-semibold text-muted-foreground mb-1">Your Brief</p>
           <p className="text-sm leading-relaxed">{job.description}</p>
         </Card>
       )}
@@ -484,7 +487,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
       {/* Accepted deliverables */}
       {acceptedDeliverables.length > 0 && (
         <Card className="p-4 space-y-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-green-600 flex items-center gap-1.5">
+          <p className="text-xs font-semibold text-green-600 flex items-center gap-1.5">
             <CheckCircle className="h-3 w-3" /> Accepted Work
           </p>
           {acceptedDeliverables.map((d: any) => (
@@ -514,13 +517,13 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
           {messages.map((m: any, i: number) => (
             <div key={m.id || i} className={`flex ${m.role === "founder" ? "justify-end" : "justify-start"}`}>
               <div className={cn(
-                "max-w-[75%] rounded-[8px] p-3.5 text-sm",
+                "max-w-[75%] rounded-lg p-3.5 text-sm",
                 m.role === "founder"
                   ? "bg-primary text-primary-foreground rounded-br-sm"
                   : "bg-muted border rounded-bl-sm"
               )}>
                 {m.role !== "founder" && (
-                  <p className="text-xs font-bold text-primary mb-1 uppercase tracking-wide">{advisorName}</p>
+                  <p className="text-xs font-semibold text-primary mb-1">{advisorName}</p>
                 )}
                 <p className="whitespace-pre-wrap">{m.content}</p>
                 {m.file_url && (
@@ -540,7 +543,7 @@ function JobWorkspace({ job, allAdvisors, onBack, refetchJobs }: {
           ))}
           {chatLoading && (
             <div className="flex justify-end">
-              <div className="bg-primary/20 rounded-[8px] px-4 py-3">
+              <div className="bg-primary/20 rounded-lg px-4 py-3">
                 <Loader2 className="h-4 w-4 animate-spin" />
               </div>
             </div>
@@ -628,7 +631,7 @@ export default function AdvisorsPage() {
   }, []);
 
   // Browse state
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? ""); // ?q=lawyer from the Deal Room
+  const [search, setSearch] = useUrlSearch(); // ?q=lawyer from the Deal Room
   const [viewingAdvisor, setViewingAdvisor] = useState<any>(null);
   const { data: viewingAdvisorReviews = [] } = useQuery({
     queryKey: ["advisorReviews", viewingAdvisor?.id],
@@ -650,7 +653,7 @@ export default function AdvisorsPage() {
 
   // Workspace
   const [activeJob, setActiveJob] = useState<any>(null);
-  const [tab, setTab] = useState("browse");
+  const [tab, setTab] = useUrlState<"browse" | "requests">("tab", "browse", ["browse", "requests"]);
   const withdraw = async (job: any) => {
     try {
       await apiClient.patch(`/advisor/jobs/${job.id}/status?new_status=cancelled`, {});
@@ -860,40 +863,26 @@ export default function AdvisorsPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto w-full space-y-6 animate-fade-in py-4 pb-12">
+    <div className="space-y-6">
+      <PageHeader tool="advisors" description="Someone experienced reads your work and tells you what to fix. You see the fee first and pay only after they accept." />
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="h-10 w-10 rounded-[8px] bg-primary/10 flex items-center justify-center">
-              <UserCheck className="h-5 w-5 text-primary" />
-            </div>
-            <h1 className="font-sans text-3xl font-bold">Expert Advisors</h1>
-          </div>
-          <p className="text-muted-foreground">Someone experienced reads your work and tells you what to fix. You see the fee first and pay only after they accept.</p>
-        </div>
-      </div>
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="h-11">
-          <TabsTrigger value="browse" className="gap-2 px-5">Browse Experts</TabsTrigger>
-          <TabsTrigger value="requests" className="gap-2 px-5">
-            My Requests
+      <Tabs value={tab} onValueChange={(v) => setTab(v as "browse" | "requests")}>
+        <TabsList>
+          <TabsTrigger value="browse">Find an advisor</TabsTrigger>
+          <TabsTrigger value="requests">
+            Your requests
             {jobs.length > 0 && (
-              <span className="h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
-                {jobs.length}
-              </span>
+              <span className="tabular-nums text-muted-foreground">{jobs.length}</span>
             )}
           </TabsTrigger>
         </TabsList>
 
         {/* ── Browse tab ── */}
-        <TabsContent value="browse" className="mt-6 space-y-5">
+        <TabsContent value="browse" className="space-y-5">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name, expertise, sector, geography..."
+              placeholder="Search by name, expertise, sector or country"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-10 h-11"
@@ -958,14 +947,14 @@ export default function AdvisorsPage() {
                       }
                     }}
                     className={cn(
-                      "p-6 flex flex-col h-full bg-card hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-sm cursor-pointer transition-all border",
-                      idx === 0 && !search ? "border-primary/40 ring-1 ring-primary/20" : "border-border",
+                      "p-6 flex flex-col h-full bg-card cursor-pointer border transition-colors hover:border-foreground/30",
+                      "border-border",
                       adv.availability_status === "on_leave" ? "opacity-60 cursor-not-allowed" : "",
                       isLocked ? "bg-muted/10 border-rose-500/20 hover:border-rose-500/40 transition-colors" : ""
                     )}
                   >
                     {idx === 0 && !search && rating > 0 && (
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-widest mb-3">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-primary mb-3">
                         <Award className="h-3 w-3" /> Top rated
                       </div>
                     )}
@@ -975,21 +964,21 @@ export default function AdvisorsPage() {
                         <img src={adv.avatar_url} alt={adv.full_name} className="h-14 w-14 rounded-full object-cover shrink-0" />
                       ) : (
                         <div className={cn(
-                          "h-14 w-14 rounded-full flex items-center justify-center text-lg font-black shrink-0",
-                          idx === 0 ? "bg-primary text-primary-foreground" : "bg-zinc-600 text-white"
+                          "h-14 w-14 rounded-full flex items-center justify-center text-lg font-semibold shrink-0",
+                          "bg-muted text-foreground"
                         )}>
                           {adv.full_name?.split(" ").map((n: string) => n[0]).join("").slice(0, 2) || "?"}
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <h2 className="font-sans font-bold text-base leading-tight">{adv.full_name}</h2>
+                        <h2 className="font-semibold text-base leading-tight">{adv.full_name}</h2>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           {rating > 0 ? (
                             <span className="flex items-center gap-1 text-brand-500 text-xs font-semibold">
                               <Star className="h-3 w-3 fill-brand-500" /> {rating.toFixed(1)}
                             </span>
                           ) : (
-                            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300">New</span>
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300">New</span>
                           )}
                           {adv.jobs_completed > 0 && (
                             <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -999,15 +988,15 @@ export default function AdvisorsPage() {
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                           {adv.verified && (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400">
                               <CheckCircle className="h-3 w-3" /> Verified
                             </span>
                           )}
-                          <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full", avail.color)}>
+                          <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full", avail.color)}>
                             {avail.label}
                           </span>
                           {(adv.extra_data?.video_intro_url || adv.video_intro_url) && (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-600 dark:text-purple-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-purple-600 dark:text-purple-400">
                               <Video className="h-3 w-3" /> Video Intro
                             </span>
                           )}
@@ -1018,12 +1007,12 @@ export default function AdvisorsPage() {
                     {(adv.expertise || adv.expertise_areas)?.length > 0 && (
                       <div className="flex flex-wrap gap-1 mb-3">
                         {adv.advising_style && (
-                          <span className="px-2 py-0.5 rounded text-xs font-black uppercase tracking-wide bg-rose-500/10 text-rose-600 dark:text-rose-400 mr-1">
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 mr-1">
                             {adv.advising_style}
                           </span>
                         )}
                         {(adv.expertise || adv.expertise_areas).slice(0, 3).map((ex: string) => (
-                          <span key={ex} className="px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wide bg-primary/10 text-primary">
+                          <span key={ex} className="px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary">
                             {ex}
                           </span>
                         ))}
@@ -1033,7 +1022,7 @@ export default function AdvisorsPage() {
                     {adv.key_win && (
                       <div className="mb-3 px-3 py-2 bg-brand-500/10 border border-brand-500/20 rounded-lg flex items-center gap-2">
                         <Award className="h-4 w-4 text-brand-500 shrink-0" />
-                        <span className="text-xs font-bold text-brand-700 dark:text-brand-500">{adv.key_win}</span>
+                        <span className="text-xs font-semibold text-brand-700 dark:text-brand-500">{adv.key_win}</span>
                       </div>
                     )}
 
@@ -1043,9 +1032,9 @@ export default function AdvisorsPage() {
 
                     {adv.notable_alumni?.length > 0 && (
                       <div className="mb-3 flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Notable Clients:</span>
+                        <span className="text-xs font-semibold text-muted-foreground">Notable Clients:</span>
                         <div className="flex gap-1.5 flex-wrap">
-                          {adv.notable_alumni.map((a: string) => <span key={a} className="text-xs font-bold text-foreground px-1.5 py-0.5 bg-muted rounded">{a}</span>)}
+                          {adv.notable_alumni.map((a: string) => <span key={a} className="text-xs font-semibold text-foreground px-1.5 py-0.5 bg-muted rounded">{a}</span>)}
                         </div>
                       </div>
                     )}
@@ -1054,7 +1043,7 @@ export default function AdvisorsPage() {
                       const from = fromPriceUsd(adv);
                       return (
                         <div className="mb-3 rounded-lg border border-border px-3 py-2 text-xs" data-testid="advisor-price">
-                          <p className="font-bold">{from ? <>From {kes(from)}</> : "Hasn't set a fee yet"}{from && <span className="font-normal text-muted-foreground"> · standard delivery in 7 days</span>}</p>
+                          <p className="font-semibold">{from ? <>From {kes(from)}</> : "Hasn't set a fee yet"}{from && <span className="font-normal text-muted-foreground"> · standard delivery in 7 days</span>}</p>
                           <p className="text-muted-foreground mt-0.5">{from ? "You pay only after they accept. If they don't reply, nothing is charged and you can withdraw. We hold the money until you accept the work." : "You can ask for a review once they do."}</p>
                         </div>
                       );
@@ -1085,10 +1074,10 @@ export default function AdvisorsPage() {
                               setViewingAdvisor(adv);
                             }
                           }}
-                          className="gap-2 shadow-sm font-bold"
+                          className="gap-2 shadow-sm font-semibold"
                           disabled={adv.availability_status === "on_leave" || !fromPriceUsd(adv)}
                         >
-                          Request Review
+                          Ask for a review
                         </Button>
                       )}
                     </div>
@@ -1099,7 +1088,7 @@ export default function AdvisorsPage() {
           )}
         </TabsContent>
 
-        {/* ── My Requests tab ── */}
+        {/* ── Your requests tab ── */}
         <TabsContent value="requests" className="mt-6">
           {jobs.length === 0 ? (
             <Card className="p-12 text-center">
@@ -1127,26 +1116,26 @@ export default function AdvisorsPage() {
                   >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                       <div className="flex items-start gap-4">
-                        <div className="h-11 w-11 rounded-[8px] bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
+                        <div className="h-11 w-11 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
                           <MessageSquare className="h-5 w-5 text-primary" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap mb-1">
                             <h2 className="font-semibold text-base">{job.service_type || "Review Request"}</h2>
                             <span className={cn(
-                              "px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide border",
+                              "px-2 py-0.5 rounded-full text-xs font-semibold border",
                               STATUS_COLORS[job.status] || "bg-muted text-muted-foreground"
                             )}>
                               {job.status?.replace(/_/g, " ") || "Pending"}
                             </span>
                             {hasPendingDeliverable && (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">
                                 <Package className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle" />Deliverable Ready
                               </span>
                             )}
                             {job.turnaround_tier && job.turnaround_tier !== "standard" && (
                               <span className={cn(
-                                "text-xs font-bold px-2 py-0.5 rounded-full",
+                                "text-xs font-semibold px-2 py-0.5 rounded-full",
                                 job.turnaround_tier === "express" ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
                               )}>
                                 {job.turnaround_tier === "express" ? <Timer className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" /> : <Rocket className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle h-3 w-3" />}{job.turnaround_tier}
@@ -1162,10 +1151,10 @@ export default function AdvisorsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0" onClick={e => e.stopPropagation()}>
-                        {Number(job.price_usd) > 0 && <p className="font-bold text-primary">{kes(job.price_usd)}</p>}
+                        {Number(job.price_usd) > 0 && <p className="font-semibold text-primary">{kes(job.price_usd)}</p>}
                         {needsPayment(job) ? (
                           <Button 
-                            className="font-bold min-h-10"
+                            className="font-semibold min-h-10"
                             size="sm"
                             onClick={() => setPaymentJob(job)}
                           >
@@ -1199,13 +1188,13 @@ export default function AdvisorsPage() {
               <div className="h-14 w-14 rounded-full bg-brand-500/10 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle className="h-7 w-7 text-brand-500" />
               </div>
-              <h2 className="font-sans font-bold text-xl">Pay to start</h2>
+              <h2 className="font-semibold text-xl">Pay to start</h2>
               <p className="text-muted-foreground text-sm mt-1">
                 We hold your payment and release it to the advisor only when you accept the work.
               </p>
             </div>
 
-            <div className="bg-muted/40 rounded-[8px] p-4 space-y-2 text-sm">
+            <div className="bg-muted/40 rounded-lg p-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Service</span>
                 <span className="font-medium">{paymentJob.service_type}</span>
@@ -1216,7 +1205,7 @@ export default function AdvisorsPage() {
               </div>
               <div className="flex justify-between border-t pt-2 mt-2">
                 <span className="font-semibold text-foreground">Total</span>
-                <span className="font-bold text-primary text-base" data-testid="advisor-kes">{kes(paymentJob.price_usd)}</span>
+                <span className="font-semibold text-primary text-base" data-testid="advisor-kes">{kes(paymentJob.price_usd)}</span>
               </div>
               <p className="text-xs text-muted-foreground">Includes VAT. The final amount is confirmed by our server from the advisor's listed price.</p>
             </div>
@@ -1232,7 +1221,7 @@ export default function AdvisorsPage() {
                   <Label htmlFor="mpesa-phone" className="text-xs font-semibold text-foreground">M-Pesa number</Label>
                   <Input id="mpesa-phone" inputMode="tel" placeholder="0712 345 678" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} className="h-10" />
                 </div>
-                <Button onClick={handlePayMpesa} disabled={mpesaLoading || initializingPayment} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2" size="lg">
+                <Button onClick={handlePayMpesa} disabled={mpesaLoading || initializingPayment} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2" size="lg">
                   {mpesaLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
                   Pay with M-Pesa
                 </Button>
@@ -1259,7 +1248,7 @@ export default function AdvisorsPage() {
         <OverlayPanel title={`Request ${requestModal.full_name}`} onClose={() => { if (isSubmitting) return; setRequestModal(null); setSelectedVaultIds([]); setDocSource("none"); setTier("standard"); }}>
           <Card className="max-w-lg w-full p-6 shadow-none space-y-5 max-h-[90vh] overflow-y-auto">
             <div>
-              <h2 className="font-sans font-bold text-xl">Request {requestModal.full_name}</h2>
+              <h2 className="font-semibold text-xl">Request {requestModal.full_name}</h2>
               <p className="text-muted-foreground text-sm mt-1">Say what you need. You pay only after they accept, and you can withdraw until then.</p>
             </div>
 
@@ -1273,16 +1262,16 @@ export default function AdvisorsPage() {
                       key={pkg.name}
                       onClick={() => setSelectedPackage(pkg)}
                       className={cn(
-                        "w-full p-4 rounded-[8px] border text-left transition-all flex justify-between items-center",
+                        "w-full p-4 rounded-lg border text-left transition-all flex justify-between items-center",
                         selectedPackage?.name === pkg.name ? "border-primary bg-primary/5 shadow-none" : "bg-card hover:border-primary/30"
                       )}
                     >
                       <div className="flex flex-col">
-                        <p className="font-bold text-sm text-foreground">{pkg.name}</p>
+                        <p className="font-semibold text-sm text-foreground">{pkg.name}</p>
                         {pkg.description && <p className="text-xs text-muted-foreground mt-1">{pkg.description}</p>}
                       </div>
                       <div className="flex flex-col items-end">
-                        <p className="font-black text-lg text-primary ml-4 shrink-0">{kes(pkg.price_usd)}</p>
+                        <p className="font-semibold text-lg text-primary ml-4 shrink-0">{kes(pkg.price_usd)}</p>
                       </div>
                     </button>
                   ))}
@@ -1303,21 +1292,21 @@ export default function AdvisorsPage() {
                           key={t.value}
                           onClick={() => setTier(t.value)}
                           className={cn(
-                            "p-3 rounded-[8px] border text-left transition-all",
+                            "p-3 rounded-lg border text-left transition-all",
                             isActive ? t.activeColor + " shadow-sm" : "bg-card hover:border-primary/30"
                           )}
                         >
                           <TIcon className={cn("h-4 w-4 mb-1.5", isActive ? "text-primary" : "text-muted-foreground")} />
-                          <p className="font-bold text-sm">{t.label}</p>
+                          <p className="font-semibold text-sm">{t.label}</p>
                           <p className="text-xs text-muted-foreground">{t.days}</p>
-                          {price !== null && <p className="text-xs font-bold text-primary mt-1">{kes(price)}</p>}
+                          {price !== null && <p className="text-xs font-semibold text-primary mt-1">{kes(price)}</p>}
                         </button>
                       );
                     })}
                   </div>
                   {basePrice > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Estimated total: <span className="font-bold text-foreground">{kes(estimatedPrice)}</span>
+                      Estimated total: <span className="font-semibold text-foreground">{kes(estimatedPrice)}</span>
                       {tier !== "standard" && <span className="text-primary"> ({tierMultiplier}× multiplier)</span>}
                     </p>
                   )}
@@ -1354,7 +1343,7 @@ export default function AdvisorsPage() {
 
             {/* Structured Intake */}
             <div className="space-y-4 pt-2 border-t border-border/50">
-              <Label className="text-sm font-bold uppercase tracking-widest text-muted-foreground w-full flex">Structured Intake Brief</Label>
+              <Label className="text-sm font-semibold text-muted-foreground w-full flex">Structured Intake Brief</Label>
               
               <div className="space-y-1.5">
                  <Label htmlFor="advisors-what-is-the-hardest-objectio" className="text-xs font-semibold text-foreground">What is the hardest objection investors give you?</Label>
@@ -1447,22 +1436,22 @@ export default function AdvisorsPage() {
               {viewingAdvisor.avatar_url ? (
                 <img src={viewingAdvisor.avatar_url} alt={viewingAdvisor.full_name} className="h-20 w-20 rounded-full object-cover shrink-0 border-2 border-primary" />
               ) : (
-                <div className="h-20 w-20 rounded-full flex items-center justify-center text-2xl font-black text-primary-foreground shrink-0 bg-primary">
+                <div className="h-20 w-20 rounded-full flex items-center justify-center text-2xl font-semibold text-primary-foreground shrink-0 bg-primary">
                   {viewingAdvisor.full_name?.split(" ").map((n: string) => n[0]).join("").slice(0, 2) || "?"}
                 </div>
               )}
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-sans font-bold text-2xl leading-none">{viewingAdvisor.full_name}</h2>
+                  <h2 className="font-semibold text-2xl leading-none">{viewingAdvisor.full_name}</h2>
                   {viewingAdvisor.verified && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400 bg-green-500/10 px-2 py-0.5 rounded-full">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400 bg-green-500/10 px-2 py-0.5 rounded-full">
                       <CheckCircle className="h-3.5 w-3.5" /> Verified Expert
                     </span>
                   )}
                 </div>
                 
                 {viewingAdvisor.advising_style && (
-                  <span className="inline-block px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  <span className="inline-block px-2.5 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400">
                     Style: {viewingAdvisor.advising_style}
                   </span>
                 )}
@@ -1495,13 +1484,13 @@ export default function AdvisorsPage() {
             {/* Quick Metrics */}
             <div className="grid grid-cols-2 gap-3 text-center py-3 bg-muted/40 rounded-lg border">
               <div>
-                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Jobs done</p>
-                <p className="text-lg font-black text-foreground">{viewingAdvisor.jobs_completed || 0}</p>
+                <p className="text-xs text-muted-foreground font-semibold">Jobs done</p>
+                <p className="text-lg font-semibold text-foreground">{viewingAdvisor.jobs_completed || 0}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Rating</p>
+                <p className="text-xs text-muted-foreground font-semibold">Rating</p>
                 {(viewingAdvisor.avg_rating || viewingAdvisor.rating) > 0 ? (
-                  <p className="text-lg font-black text-brand-500 flex items-center justify-center gap-1">
+                  <p className="text-lg font-semibold text-brand-500 flex items-center justify-center gap-1">
                     <Star className="h-4 w-4 fill-brand-500" /> {(viewingAdvisor.avg_rating || viewingAdvisor.rating).toFixed(1)}
                   </p>
                 ) : <p className="text-sm font-semibold text-muted-foreground pt-1">No reviews yet</p>}
@@ -1511,20 +1500,20 @@ export default function AdvisorsPage() {
             {/* Focus Tags */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Expertise Areas</p>
+                <p className="text-xs font-semibold text-muted-foreground">Expertise Areas</p>
                 <div className="flex flex-wrap gap-1">
                   {(viewingAdvisor.expertise || viewingAdvisor.expertise_areas || []).map((ex: string) => (
-                    <span key={ex} className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-primary/10 text-primary">
+                    <span key={ex} className="px-2 py-0.5 rounded text-xs font-semibold bg-primary/10 text-primary">
                       {ex}
                     </span>
                   ))}
                 </div>
               </div>
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Deep Sectors Covered</p>
+                <p className="text-xs font-semibold text-muted-foreground">Deep Sectors Covered</p>
                 <div className="flex flex-wrap gap-1">
                   {(viewingAdvisor.sector_focus || []).map((s: string) => (
-                    <span key={s} className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-brand-500/10 text-brand-700 dark:text-brand-400">
+                    <span key={s} className="px-2 py-0.5 rounded text-xs font-semibold bg-brand-500/10 text-brand-700 dark:text-brand-400">
                       {s}
                     </span>
                   ))}
@@ -1534,12 +1523,12 @@ export default function AdvisorsPage() {
 
             {/* In-depth Vetting Q&A */}
             <div className="space-y-4 border-t pt-5">
-              <h3 className="font-sans font-bold text-sm uppercase tracking-wider text-primary border-b pb-1">Vetted Partner Insights</h3>
+              <h3 className="font-semibold text-sm text-primary border-b pb-1">Vetted Partner Insights</h3>
 
               <div className="space-y-3.5">
                 {viewingAdvisor.vetting_sweet_spot && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground"><Lightbulb className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />What is your sweet spot when advising early-stage founders?</p>
+                    <p className="text-xs font-semibold text-foreground"><Lightbulb className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />What is your sweet spot when advising early-stage founders?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_sweet_spot}"
                     </p>
@@ -1548,7 +1537,7 @@ export default function AdvisorsPage() {
 
                 {viewingAdvisor.vetting_experience && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground"><Briefcase className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />Which sectors/industries do you have the deepest direct operational experience in?</p>
+                    <p className="text-xs font-semibold text-foreground"><Briefcase className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />Which sectors/industries do you have the deepest direct operational experience in?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_experience}"
                     </p>
@@ -1557,7 +1546,7 @@ export default function AdvisorsPage() {
 
                 {viewingAdvisor.vetting_milestone && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground"><Trophy className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />Can you describe a key milestone you recently helped an early-stage startup achieve?</p>
+                    <p className="text-xs font-semibold text-foreground"><Trophy className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />Can you describe a key milestone you recently helped an early-stage startup achieve?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_milestone}"
                     </p>
@@ -1566,7 +1555,7 @@ export default function AdvisorsPage() {
 
                 {viewingAdvisor.vetting_philosophy && (
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-foreground"><Handshake className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />What is your typical turnaround time and advisory philosophy?</p>
+                    <p className="text-xs font-semibold text-foreground"><Handshake className="inline-block h-3.5 w-3.5 mr-1 -mt-0.5 align-middle text-primary" />What is your typical turnaround time and advisory philosophy?</p>
                     <p className="text-xs text-muted-foreground bg-muted/30 p-2.5 rounded-lg leading-relaxed italic">
                       "{viewingAdvisor.vetting_philosophy}"
                     </p>
@@ -1577,7 +1566,7 @@ export default function AdvisorsPage() {
 
             {/* Recent Reviews */}
             <div className="space-y-4 border-t pt-5">
-              <h3 className="font-sans font-bold text-sm uppercase tracking-wider text-primary border-b pb-1 flex items-center gap-2">
+              <h3 className="font-semibold text-sm text-primary border-b pb-1 flex items-center gap-2">
                 <Star className="h-4 w-4" /> Recent Founder Reviews
               </h3>
               <div className="space-y-3">
@@ -1614,9 +1603,9 @@ export default function AdvisorsPage() {
                   setSelectedPackage(viewingAdvisor.packages?.[0] || null);
                   setViewingAdvisor(null);
                 }}
-                className="gap-2 font-bold px-6 shadow-sm"
+                className="gap-2 font-semibold px-6 shadow-sm"
               >
-                Proceed to Request Review
+                Ask for a review
               </Button>
             </div>
           </Card>
@@ -1624,67 +1613,19 @@ export default function AdvisorsPage() {
       )}
 
       {lockedAdvisor && (
-        <OverlayPanel title={"This advisor is locked"} onClose={() => setLockedAdvisor(null)} className="bg-black/80 backdrop-blur-md">
-          <Card className="max-w-md w-full p-6 shadow-2xl relative border-rose-500/30 bg-background/95 animate-in fade-in zoom-in-95 overflow-hidden">
-            {/* Lock animation and decoration */}
-            <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl -mr-6 -mt-6" />
-            <div className="absolute bottom-0 left-0 w-32 h-32 bg-primary/10 rounded-full blur-2xl -ml-10 -mb-10" />
-
-            <div className="text-center space-y-4 relative">
-              <div className="mx-auto h-16 w-16 rounded-full bg-rose-500/10 flex items-center justify-center border border-rose-500/20 text-rose-500">
-                <Lock className="h-8 w-8" />
-              </div>
-
-              <div className="space-y-1">
-                <h3 className="font-sans font-black text-xl text-foreground tracking-tight">This advisor asks for a higher score</h3>
-                <p className="text-xs text-muted-foreground">They work with founders who have done some preparation first.</p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-muted/40 border border-border/60 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {lockedAdvisor.avatar_url ? (
-                      <img src={lockedAdvisor.avatar_url} alt={lockedAdvisor.full_name} className="h-8 w-8 rounded-full object-cover border" />
-                    ) : (
-                      <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground shrink-0">
-                        {lockedAdvisor.full_name?.split(" ").map((n: string) => n[0]).join("") || "?"}
-                      </div>
-                    )}
-                    <span className="text-xs font-bold">{lockedAdvisor.full_name}</span>
-                  </div>
-                  <span className="text-xs font-bold px-2 py-0.5 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-full">Score needed</span>
-                </div>
-
-                <div className="border-t pt-2.5 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Readiness score they ask for:</span>
-                  <span className="font-black text-rose-500">{lockedAdvisor.min_founder_score}+</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Your readiness score:</span>
-                  <span className="font-black text-foreground">{Math.round(founderScore)} / 100</span>
-                </div>
-
-                {/* Custom Progress bar */}
-                <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                  <div 
-                    className="bg-rose-500 h-1.5 rounded-full transition-all duration-500" 
-                    style={{ width: `${Math.min((founderScore / (lockedAdvisor.min_founder_score || 80)) * 100, 100)}%` }}
-                  />
-                </div>
-              </div>
-
+        <OverlayPanel title="This advisor asks for a higher score" onClose={() => setLockedAdvisor(null)}>
+          <Card className="max-w-md w-full p-6 space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-semibold text-lg">{lockedAdvisor.full_name} asks for a higher score</h3>
               <p className="text-sm text-muted-foreground">Your score comes from your Founder DNA, deck review and pitch practice. Doing any of them moves it.</p>
-
-              <div className="flex gap-2.5 pt-2">
-                <Button variant="outline" className="flex-1 font-bold text-xs" onClick={() => setLockedAdvisor(null)}>
-                  Close
-                </Button>
-                <a href="/simulation" className="flex-1">
-                  <Button className="w-full font-bold text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-md">
-                    <Play className="h-3.5 w-3.5" /> Practise my pitch
-                  </Button>
-                </a>
-              </div>
+            </div>
+            <dl className="text-sm space-y-1">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Readiness they ask for</dt><dd className="font-semibold tabular-nums">{lockedAdvisor.min_founder_score}+</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Yours today</dt><dd className="font-semibold tabular-nums">{Math.round(founderScore)}</dd></div>
+            </dl>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setLockedAdvisor(null)}>Close</Button>
+              <Button asChild><Link to="/simulation">Practise my pitch</Link></Button>
             </div>
           </Card>
         </OverlayPanel>

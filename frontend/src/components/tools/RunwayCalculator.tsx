@@ -52,7 +52,7 @@ export function RunwayCalculator() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-4 p-6 space-y-5 self-start">
-          <h2 className="font-bold text-sm uppercase tracking-widest text-muted-foreground">Cash & Burn</h2>
+          <h2 className="font-semibold text-sm text-muted-foreground">Cash & Burn</h2>
           {[
             { label: "Current Cash on Hand ($)", val: cashOnHand, set: setCashOnHand, icon: DollarSign, iconColor: "text-muted-foreground" },
             { label: "Monthly Gross Burn ($)", val: monthlyBurn, set: setMonthlyBurn, icon: TrendingDown, iconColor: "text-red-500" },
@@ -60,18 +60,18 @@ export function RunwayCalculator() {
             { label: "MoM Revenue Growth (%)", val: growthRate, set: setGrowthRate, icon: Calendar, iconColor: "text-muted-foreground" },
           ].map(({ label, val, set, icon: Icon, iconColor }) => (
             <div key={label} className="space-y-1.5">
-              <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">{label}</Label>
+              <Label className="text-xs font-semibold text-muted-foreground">{label}</Label>
               <div className="relative">
                 <Icon className={cn("absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4", iconColor)} />
-                <Input aria-label={label} type="number" className="pl-9 h-11 font-bold" value={val}
+                <Input aria-label={label} type="number" className="pl-9 h-11 font-semibold" value={val}
                   onChange={e => set(Number(e.target.value))} />
               </div>
             </div>
           ))}
-          <div className="p-3 rounded-[8px] bg-primary/5 border border-primary/10 flex gap-2">
+          <div className="p-3 rounded-lg bg-primary/5 border border-primary/10 flex gap-2">
             <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Net burn: <span className="font-bold text-foreground">{fmt(netBurn)}/mo</span> — the cash actually leaving your bank.
+              Net burn: <span className="font-semibold text-foreground">{fmt(netBurn)}/mo</span> — the cash actually leaving your bank.
             </p>
           </div>
         </Card>
@@ -79,27 +79,27 @@ export function RunwayCalculator() {
         <div className="lg:col-span-8 space-y-5">
           <div className="grid grid-cols-3 gap-4">
             <Card className={cn("p-5 border-b-4", status.border)}>
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Runway</p>
-              <p className="text-3xl font-black">{runwayMonths === Infinity ? "∞" : runwayMonths}</p>
-              <p className="text-xs text-muted-foreground mt-1 font-bold uppercase">Months</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Runway</p>
+              <p className="text-3xl font-semibold">{runwayMonths === Infinity ? "∞" : runwayMonths}</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Months</p>
               <Badge className={cn("mt-2 text-xs border-none", status.bg, status.color)}>{status.label}</Badge>
             </Card>
             <Card className="p-5 border-b-4 border-b-red-500">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Net Monthly Burn</p>
-              <p className="text-3xl font-black">{fmt(netBurn)}</p>
-              <p className="text-xs text-muted-foreground mt-1 font-bold uppercase">Capital Outflow</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Net Monthly Burn</p>
+              <p className="text-3xl font-semibold">{fmt(netBurn)}</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Capital Outflow</p>
             </Card>
             <Card className="p-5 border-b-4 border-b-emerald-500">
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">Default Alive?</p>
-              <p className={cn("text-3xl font-black", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Default Alive?</p>
+              <p className={cn("text-3xl font-semibold", monthlyRevenue >= monthlyBurn ? "text-green-500" : "text-brand-500")}>
                 {monthlyRevenue >= monthlyBurn ? "YES" : "NO"}
               </p>
-              <p className="text-xs text-muted-foreground mt-1 font-bold uppercase">Profitability Check</p>
+              <p className="text-xs text-muted-foreground mt-1 font-semibold">Profitability Check</p>
             </Card>
           </div>
 
           <Card className="p-6">
-            <h2 className="font-bold text-sm mb-1">Cash Projection — 24 Months</h2>
+            <h2 className="font-semibold text-sm mb-1">Cash Projection — 24 Months</h2>
             <p className="text-xs text-muted-foreground mb-5">Forecasted cash balance and revenue over time</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -126,8 +126,8 @@ export function RunwayCalculator() {
               </ResponsiveContainer>
             </div>
             <div className="flex gap-4 mt-3 justify-center">
-              <div className="flex items-center gap-1.5 text-xs font-bold"><div className="h-2.5 w-2.5 rounded-full bg-[#F5C518]" /> Cash Balance</div>
-              <div className="flex items-center gap-1.5 text-xs font-bold"><div className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Revenue</div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold"><div className="h-2.5 w-2.5 rounded-full bg-[#F5C518]" /> Cash Balance</div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold"><div className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Revenue</div>
             </div>
           </Card>
 
@@ -135,7 +135,7 @@ export function RunwayCalculator() {
             <div className="flex gap-3">
               <AlertCircle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
               <p className="text-sm text-muted-foreground leading-relaxed">
-                <span className="font-bold text-foreground">Strategy: </span>
+                <span className="font-semibold text-foreground">Strategy: </span>
                 {runwayMonths < 6
                   ? "Critical runway. Immediate action needed — cut costs or launch emergency fundraising now."
                   : runwayMonths < 12

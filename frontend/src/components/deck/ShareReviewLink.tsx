@@ -48,7 +48,7 @@ export function ShareReviewLink({ reviewId, title }: { reviewId: string; title: 
     <Card className="p-4 space-y-3" data-gee="deck-share-link" data-testid="deck-share-link">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-[200px]">
-          <p className="font-black text-sm">Share or download this review</p>
+          <p className="font-semibold text-sm">Share or download this review</p>
           <p className="text-xs text-muted-foreground">The PDF has every slide's notes. A share link shows a short preview; the person signs up to VenturePrep (free) to download the PDF.</p>
         </div>
         <Button size="sm" className="h-10" disabled={!!busy} onClick={pdf} data-testid="deck-download-pdf">

@@ -6,7 +6,7 @@ export function LiveBand({ counts }: { counts: { v: string; l: string }[] }) {
         {counts.map((s) => (
           <div key={s.l} className="min-w-0">
             <dt className="sr-only">{s.l}</dt>
-            <dd className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold [font-variant-numeric:tabular-nums]">{s.v}</dd>
+            <dd className="font-display text-3xl sm:text-4xl md:text-5xl font-semibold [font-variant-numeric:tabular-nums]">{s.v}</dd>
             <dd className="mt-1 text-xs sm:text-sm leading-tight text-muted-foreground">{s.l}</dd>
           </div>
         ))}

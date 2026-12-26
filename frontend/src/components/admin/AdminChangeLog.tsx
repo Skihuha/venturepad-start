@@ -49,7 +49,7 @@ export function AdminChangeLog() {
   return (
     <Card className="p-4 sm:p-6 space-y-4" data-testid="admin-change-log">
       <div>
-        <h3 className="font-bold text-lg">Change log</h3>
+        <h3 className="font-semibold text-lg">Change log</h3>
         <p className="text-sm text-muted-foreground">Every admin change, and every change to roles, payments, packages and settings. Entries can't be edited or deleted.</p>
       </div>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">No changes recorded yet.</p> : (

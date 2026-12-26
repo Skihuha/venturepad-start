@@ -33,7 +33,7 @@ export function ExchangeRateCard() {
   return (
     <Card className="p-6 space-y-3">
       <div>
-        <h2 className="font-sans font-semibold">Advisor prices: exchange rate</h2>
+        <h2 className="font-semibold">Advisor prices: exchange rate</h2>
         <p className="text-sm text-muted-foreground mt-0.5">Advisors price in US$; founders see and pay KES at this rate. New checkouts use it straight away.</p>
       </div>
       <div className="flex items-end gap-2">

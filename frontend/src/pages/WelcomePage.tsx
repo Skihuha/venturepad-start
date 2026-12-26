@@ -46,17 +46,17 @@ export default function WelcomePage() {
 
       <main id="main" tabIndex={-1} className="outline-none relative px-4 pb-16 max-w-xl mx-auto">
         {step === "hello" ? (
-          <section aria-labelledby="welcome-title" className="relative mt-2 rounded-3xl border border-border/60 bg-card/90 backdrop-blur-sm p-6 sm:p-8 text-center shadow-sm">
+          <section aria-labelledby="welcome-title" className="relative mt-2 rounded-lg border border-border/60 bg-card/90 backdrop-blur-sm p-6 sm:p-8 text-center shadow-sm">
             {/* MyGee arrives big, then settles; confetti as MyGee lands. */}
             <div className="relative flex justify-center">
               <GCharacter pose="acknowledging" size="md" className="g-arrive h-44 sm:h-52" animation="idle" title={H.artLabel} />
               <GCelebrate id="welcome-hello" delayMs={850} />
             </div>
-            <h1 id="welcome-title" className="g-rise mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight" style={{ animationDelay: "1s" }}>{H.heading}</h1>
+            <h1 id="welcome-title" className="g-rise mt-4 text-3xl sm:text-4xl font-semibold tracking-tight" style={{ animationDelay: "1s" }}>{H.heading}</h1>
             <div className="g-rise mt-4 space-y-3 text-base sm:text-lg text-muted-foreground leading-relaxed" style={{ animationDelay: "1.15s" }}>
               {H.lines.map((l) => <p key={l}>{l}</p>)}
             </div>
-            <p className="g-rise mt-5 text-lg font-bold text-accent" style={{ animationDelay: "1.3s" }}>{H.question}</p>
+            <p className="g-rise mt-5 text-lg font-semibold text-accent" style={{ animationDelay: "1.3s" }}>{H.question}</p>
             <div className="g-rise mt-6 flex flex-col gap-3" style={{ animationDelay: "1.4s" }}>
               <button type="button" className={`${CTA_PRIMARY} w-full`} onClick={() => { setStep("fork"); trackEvent("welcome_begin", {}); }} data-testid="welcome-begin">
                 {H.cta} <ArrowRight className="h-5 w-5" />
@@ -69,17 +69,17 @@ export default function WelcomePage() {
             {/* MyGee asks; the two answers are big cards. */}
             <div className="flex items-start gap-3">
               <GAvatar size="lg" facing className="mt-1" />
-              <div className="relative flex-1 rounded-2xl rounded-tl-sm border border-border/60 bg-card p-5 shadow-sm">
-                <h1 id="fork-title" className="text-2xl font-extrabold leading-tight">{F.heading}</h1>
+              <div className="relative flex-1 rounded-lg rounded-tl-sm border border-border/60 bg-card p-5 shadow-sm">
+                <h1 id="fork-title" className="text-2xl font-semibold leading-tight">{F.heading}</h1>
                 <p className="mt-2 text-muted-foreground">{F.body}</p>
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-accent/50 bg-card p-5 shadow-sm">
+            <div className="rounded-lg border-2 border-accent/50 bg-card p-5 shadow-sm">
               <div className="flex items-start gap-3">
                 <span aria-hidden className="text-2xl leading-none mt-0.5">🌱</span>
                 <div className="min-w-0">
-                  <h2 className="text-xl font-extrabold">{F.newTitle}</h2>
+                  <h2 className="text-xl font-semibold">{F.newTitle}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">{F.newBody}</p>
                 </div>
               </div>
@@ -89,11 +89,11 @@ export default function WelcomePage() {
               <Link to="/login?signup=1" className="mt-2 flex items-center justify-center min-h-[44px] text-sm font-semibold text-muted-foreground hover:text-foreground hover:underline underline-offset-2">{F.newAlt}</Link>
             </div>
 
-            <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+            <div className="rounded-lg border border-border/70 bg-card p-5 shadow-sm">
               <div className="flex items-start gap-3">
                 <span aria-hidden className="text-2xl leading-none mt-0.5">👋</span>
                 <div className="min-w-0">
-                  <h2 className="text-xl font-extrabold">{F.backTitle}</h2>
+                  <h2 className="text-xl font-semibold">{F.backTitle}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">{F.backBody}</p>
                 </div>
               </div>

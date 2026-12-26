@@ -337,9 +337,9 @@ export default function AuthCallbackPage() {
           <div className="flex justify-center mb-2">
             <VenturePrepLogo size="lg" />
           </div>
-          <div className="flex flex-col items-center gap-3 p-6 rounded-xl border border-destructive/30 bg-destructive/5">
+          <div className="flex flex-col items-center gap-3 p-6 rounded-lg border border-destructive/30 bg-destructive/5">
             <AlertCircle className="h-8 w-8 text-destructive" />
-            <h2 className="font-bold text-base">Sign-in failed</h2>
+            <h2 className="font-semibold text-base">Sign-in failed</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">{error}</p>
           </div>
           <button
