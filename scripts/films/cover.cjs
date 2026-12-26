@@ -1,0 +1,7 @@
+// Instagram cover images: node cover.cjs  -> final/<name>-instagram-cover.jpg (2160x3840, everything that matters inside the middle 3:4)
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+await Promise.all([['sim',8,'Pitch Simulator','Practise before it counts.','pitch-simulator'],['room',8,'Data Room','One link. You see the rest.','data-room']].map(async([f,t,h,s,n])=>{
+const p=await b.newPage({viewport:{width:556,height:976},deviceScaleFactor:4});p.setDefaultTimeout(110000);await p.goto(`${process.env.STAGE||'http://127.0.0.1:8123/scripts/films/stage.html'}?film=${f}&ar=P&pr=4`);await p.waitForFunction('window.ready');
+await p.evaluate(([t,h,s,y])=>{window.frame(t);const T=document.getElementById('t');for(const e of T.children)e.style.display='none';document.getElementById('c').style.top=y;
+const w=h.split(' '),o=document.createElement('div');o.innerHTML=`<div class=ex style="top:13.2cqh">Example</div><div class=h style="top:16.2cqh;font-size:7.2cqh">${w[0]} <span style="color:#4aa526">${w[1]}</span></div><div class=sub style="top:24.4cqh">${s}</div>`;document.getElementById('t').append(o)},[t,h,s,f==='sim'?'26px':'-4px']);
+await p.screenshot({path:`final/${n}-instagram-cover.jpg`,type:'jpeg',quality:95,clip:{x:0,y:0,width:540,height:960}});await p.close()}));await b.close()})()

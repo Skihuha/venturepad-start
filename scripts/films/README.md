@@ -7,6 +7,7 @@ A green giraffe coin leads each film and turns into the logo's giraffe at the en
 - `stage.html`: the page the film is drawn on. `render.cjs`: saves the frames.
 - `sound.py`: music and effects, made from scratch, timed to the same beat as the picture.
 - `finish.sh`: joins frames and sound into the Instagram, TikTok and X files.
+- `cover.cjs`: the two Instagram cover images, readable inside the profile grid crop.
 - `logo.json`, `ventureprep-logo-traced.svg`: the logo traced from the 331 x 200 PNG
   (`logo-trace.py`, then `logo-trace.js`). Replace it if the designer's original turns up.
 - `land.json`: dots for the globe (`land.mjs`, Natural Earth outlines).
