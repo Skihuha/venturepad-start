@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,6 +24,18 @@ describe("where the video opens", () => {
     expect(r.left + r.width).toBeLessThan(1400);
   });
   it("opens somewhere sensible when the cursor hasn't moved", () => expect(spotFor(null, { w: 1440, h: 900 }).left).toBeGreaterThan(100));
+});
+
+describe("the files", () => {
+  // Cheap and older phones decode H.264 only up to level 4.x; a higher one stutters or stays black there.
+  it.each(["frontend/src/assets/walkthrough/computer.mp4", "frontend/src/assets/walkthrough/phone.mp4", "extension/public/tour/walkthrough.mp4"])("%s plays on ordinary phones, and starts before it has all arrived", (f) => {
+    const b = readFileSync(resolve(__dirname, "../../..", f));
+    const avcC = b.indexOf("avcC");
+    expect(avcC).toBeGreaterThan(0);
+    expect(b[avcC + 7]).toBeLessThanOrEqual(41); // level x 10
+    expect(b.indexOf("moov")).toBeLessThan(b.indexOf("mdat"));
+    expect(b.length).toBeLessThan(3.2 * 1024 * 1024);
+  });
 });
 
 describe("progress", () => {
