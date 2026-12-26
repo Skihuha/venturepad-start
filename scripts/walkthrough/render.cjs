@@ -51,7 +51,7 @@ async function main() {
     const file = path.join(REPO, out), list = `${tmp}/${cut}.txt`;
     fs.writeFileSync(list, `file ${cut}0.mp4\nfile ${cut}1.mp4\n`);
     execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-i", `${file}.mp4`, "-map", "0:v", "-map", "1:a",
-      "-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-crf", "25", "-pix_fmt", "yuv420p", "-g", "300", "-bf", "5", ...BT709,
+      "-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-crf", "27", "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", "4.0", "-refs", "4", "-g", "150", "-bf", "5", ...BT709, // level 4.0: cheap and older phones
       "-c:a", "copy", "-map_metadata", "-1", "-movflags", "+faststart", `${tmp}/${cut}.mp4`]);
     fs.copyFileSync(`${tmp}/${cut}.mp4`, `${file}.mp4`);
     execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", "2.6", "-i", `${file}.mp4`, "-frames:v", "1", "-vf", "scale=720:720", "-q:v", "4", `${file}.jpg`]);
