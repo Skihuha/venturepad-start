@@ -2,7 +2,6 @@
 // What a signed-out visitor sees when they tap a tool on the homepage, instead
 // of the sign-in wall: what you get, a clearly labelled sample, what it costs,
 // and one button to start. Signed-in founders go straight to the tool.
-import { setPageTitle } from "@/lib/page-title";
 import { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Gift, Eye } from "@/components/icons";
@@ -11,13 +10,19 @@ import { useAuthStore } from "@/stores/auth-store";
 import { toolBySlug, TOOLS } from "@/lib/tools";
 import { trackEvent } from "@/lib/funnel";
 
+/** Tools whose content anyone can read already. */
+const OPEN_NOW: Record<string, { to: string; label: string; line: string }> = {
+  funding: { to: "/funding-calls", label: "See the calls open now", line: "Every open call is public, with its closing date and a link to the funder's own page. With an account you also get calls matched to your profile and reminders before they close." },
+  market: { to: "/africa-funding", label: "See African funding data", line: "Recent rounds, totals and median round sizes are public. With an account you can filter every round by country, sector and stage, and see who led and who invests together." },
+  events: { to: "/events", label: "See upcoming events", line: "Demo days, pitch nights and founder meetups across Africa and online, soonest first. Anyone can read the list; with an account you can add an event to your calendar." },
+};
+
 export default function ToolPreviewPage() {
   const { slug } = useParams();
   const tool = toolBySlug(slug);
   const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
-    if (tool) setPageTitle(tool.name);
     if (tool?.sample) trackEvent("sample_viewed", { tool: tool.slug });
   }, [tool]);
 
@@ -54,6 +59,19 @@ export default function ToolPreviewPage() {
               <li key={w} className="flex items-start gap-2"><Check className="h-5 w-5 text-accent shrink-0 mt-0.5" /> {w}</li>
             ))}
           </ul>
+        </section>
+
+        {OPEN_NOW[tool.slug] && (
+          <section className="space-y-2">
+            <h2 className="font-bold">Open to everyone</h2>
+            <p>{OPEN_NOW[tool.slug].line}</p>
+            <Link to={OPEN_NOW[tool.slug].to} className="inline-flex min-h-[40px] items-center gap-1 font-semibold text-accent">{OPEN_NOW[tool.slug].label} <ArrowRight className="h-4 w-4" /></Link>
+          </section>
+        )}
+
+        <section>
+          <h2 className="font-bold mb-3">Good to know</h2>
+          <ul className="list-disc pl-5 space-y-2">{tool.hints.map((h) => <li key={h}>{h}</li>)}</ul>
         </section>
 
         {tool.sample && (

@@ -84,6 +84,7 @@ fx_rates|Market data|Daily exchange rates.
 opportunities|Market data|Funding calls.
 networking_events|Market data|Events.
 ref_countries|Market data|ISO country list.
+public_pages|Market data|Finished public answer pages (investors by country and sector, funds, seed sizes), written nightly. Visitors read them one at a time through public_page().
 app_settings|Operations|Settings an admin can change. Written only through admin_set_setting.
 admin_audit_log|Operations|Every admin change. Cannot be edited.
 error_logs|Operations|Server failures. Removed 90 days after they are resolved.

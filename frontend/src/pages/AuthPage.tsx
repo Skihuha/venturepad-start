@@ -1,3 +1,4 @@
+import { firstSource } from "@/lib/traffic-source";
 import { rememberMatchStart, takeMatchStart } from "@/lib/match-start";
 import { cloudMe } from "@/lib/cloud-me";
 import { useState, useEffect } from "react";
@@ -405,7 +406,7 @@ export default function AuthPage() {
         },
       });
       if (error) throw error;
-      trackEvent("signup_done", { role: data.role, method: "email" });
+      trackEvent("signup_done", { role: data.role, method: "email", source: firstSource() });
 
       // Confirmation email: sent by Supabase Auth itself (Resend SMTP).
       // Welcome email: sent once on first sign-in (lib/welcome-email.ts).

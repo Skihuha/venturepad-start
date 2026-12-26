@@ -20,7 +20,7 @@ export function getSessionToken(): string {
 }
 
 export type FunnelEvent =
-  | "signup_step" | "signup_done" | "login_done"
+  | "landed" | "signup_step" | "signup_done" | "login_done"
   | "welcome_need" | "dna_started" | "dna_done"
   | "tool_open" | "first_result" | "paywall_seen" | "checkout_started" | "paid"
   | "tool_feedback" | "search_used" | "sample_viewed" | "install_prompt" | "home_visit"

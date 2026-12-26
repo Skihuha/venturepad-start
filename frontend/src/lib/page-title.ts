@@ -2,6 +2,8 @@
 // Browser tabs, history, bookmarks and screen readers all name a page by its
 // title. Pages about one record (a fund, a company) set their own name with
 // setPageTitle once it has loaded.
+import { seoFor } from "@/lib/seo";
+
 const SITE = "VenturePrep";
 export const HOME_TITLE = "VenturePrep — Everything between you and closing the round";
 
@@ -22,6 +24,7 @@ const TITLES: Record<string, string> = {
   "/admin/simulator": "Admin simulator", "/admin/investors/scraper": "Admin investors",
 };
 const PREFIXES: [string, string][] = [
+  ["/investors/", "Investors"], ["/africa-funding/", "African startup funding"], ["/guides/", "Guides"],
   ["/market-intelligence/investor/", "Investor profile"], ["/market-intelligence/company/", "Company profile"],
   ["/solutions/", "Solutions"], ["/tools/", "Tools"], ["/r/", "Shared deck review"], ["/dataroom/", "Data room"],
 ];
@@ -32,6 +35,9 @@ export function pageTitle(pathname: string, search = ""): string {
   const q = new URLSearchParams(search);
   if (path === "/") return q.has("d") ? `Data room · ${SITE}` : HOME_TITLE;
   if ((path === "/login" || path === "/auth") && (q.get("signup") === "1" || q.get("mode") === "signup")) return `Create your account · ${SITE}`;
+  // Public pages: the same title search engines are given (lib/seo.ts).
+  const pub = seoFor(path)?.title;
+  if (pub) return pub;
   const tab = path === "/market-intelligence" ? MARKET_TABS[q.get("tab") ?? ""] : undefined;
   const name = tab ?? TITLES[path] ?? PREFIXES.find(([p]) => path.startsWith(p))?.[1] ?? "Page not found";
   return `${name} · ${SITE}`;

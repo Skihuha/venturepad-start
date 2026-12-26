@@ -1,0 +1,23 @@
+# ── Fresh public pages every morning ─────────────────────────────────────────
+# Public pages (investors by country, funding calls, events, …) are written as HTML when the
+# site is built (frontend/scripts/prerender.mjs), so they are rebuilt daily after the nightly
+# database jobs, and after each database deploy (supabase-deploy.yml).
+# Needs the repository secret VERCEL_DEPLOY_HOOK: Vercel › Project › Settings › Git › Deploy
+# Hooks, branch main. The address starts a build, so treat it like a password.
+name: Daily rebuild
+on:
+  schedule:
+    - cron: "17 3 * * *" # 06:17 in Nairobi, after public-pages-nightly (05:26)
+  workflow_dispatch:
+permissions: {}
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+    steps:
+      - name: Ask Vercel for a new build
+        run: |
+          if [ -z "$HOOK" ]; then echo "::notice::VERCEL_DEPLOY_HOOK is not set: public pages refresh only when code is pushed."; exit 0; fi
+          curl -fsS -m 60 --retry 3 -X POST "$HOOK" -o /dev/null && echo "Build requested."

@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { pageTitle } from "@/lib/page-title";
+import { applySeo, isDataPage, seoFor } from "@/lib/seo";
 
 export function RouteAnnouncer() {
   const { pathname, search } = useLocation();
@@ -11,7 +12,10 @@ export function RouteAnnouncer() {
   const first = useRef(true);
   useLayoutEffect(() => {
     const t = pageTitle(pathname, search);
-    document.title = t;
+    // A page made from data (lib/public-pages.ts) sets its own once the data is there; until
+    // then a first load keeps what the build wrote into the HTML.
+    if (!isDataPage(pathname)) applySeo(pathname, new URLSearchParams(search).has("d") ? null : seoFor(pathname));
+    if (!isDataPage(pathname) || !first.current) document.title = t;
     if (first.current) { first.current = false; return; } // a full load is announced by the browser
     setSaid(t.split(" · ")[0]);
   }, [pathname, search]);

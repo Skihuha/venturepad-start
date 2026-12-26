@@ -12,6 +12,8 @@ import { ExternalLink } from "@/components/icons";
 import { supabase } from "@/lib/supabase";
 import { usd, roundDate } from "@/lib/market-explorer";
 import { periodLabel } from "@/components/market-intel/MonthlyReports";
+import { ReportCard } from "@/components/public/ReportCard";
+import { loadReports, reportSlug } from "@/lib/public-pages";
 import { trackEvent } from "@/lib/funnel";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -29,16 +31,6 @@ interface BenchRow {
   year: number; source: string; url: string; definition: string | null; note: string | null;
   their_count: number | null; their_unit: string; their_usd: number | null; ours: { count: number; usd: number; unit: string } | null;
 }
-interface PublicReport {
-  month: string; period: "month" | "quarter"; note: string | null;
-  body: {
-    rounds: number; sized: number; usd: number;
-    by_country: { country: string; rounds: number; usd: number }[]; by_sector: { sector: string; rounds: number; usd: number }[];
-    largest: { company: string; usd: number; stage: string | null }[]; top_leads: { name: string; rounds: number }[];
-    exits?: { count: number; usd: number };
-  };
-}
-
 const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
   const { data, error } = await supabase.rpc(fn as never, args as never);
   if (error) throw new Error(error.message);
@@ -99,31 +91,13 @@ function Compare() {
 }
 
 function Reports() {
-  const { data = [] } = useQuery({ queryKey: ["public-reports"], queryFn: () => rpc<PublicReport[]>("market_public_reports", { _limit: 6 }), staleTime: 60 * 60_000 });
+  const { data = [] } = useQuery({ queryKey: ["public-reports", 36], queryFn: () => loadReports(36), staleTime: 60 * 60_000 });
   if (!data.length) return null;
   return (
     <section className="space-y-3">
       <h2 className="text-xl font-bold">Monthly and quarterly reports</h2>
-      {data.map((r) => (
-        <Card key={r.month + r.period} className="p-4 space-y-3">
-          <h3 className="font-semibold">{periodLabel(r.month, r.period)}</h3>
-          <p className="text-sm">
-            {r.body.rounds} startup rounds{r.body.sized ? `, ${usd(r.body.usd)} across the ${r.body.sized} with a known size` : ""}.
-            {r.body.exits?.count ? ` Also ${r.body.exits.count} ${r.body.exits.count === 1 ? "exit" : "exits"}, counted apart.` : ""}
-          </p>
-          <div className="grid sm:grid-cols-2 gap-4 text-sm">
-            {r.body.by_country.length > 0 && <div><h4 className="font-semibold mb-1">Countries</h4>
-              <ul>{r.body.by_country.slice(0, 5).map((x) => <li key={x.country} className="flex justify-between"><span>{x.country}</span><span className="text-muted-foreground tabular-nums">{x.rounds} · {usd(x.usd || null)}</span></li>)}</ul></div>}
-            {r.body.by_sector.length > 0 && <div><h4 className="font-semibold mb-1">Sectors</h4>
-              <ul>{r.body.by_sector.slice(0, 5).map((x) => <li key={x.sector} className="flex justify-between"><span>{x.sector}</span><span className="text-muted-foreground tabular-nums">{x.rounds} · {usd(x.usd || null)}</span></li>)}</ul></div>}
-            {r.body.largest.length > 0 && <div><h4 className="font-semibold mb-1">Largest rounds</h4>
-              <ul>{r.body.largest.slice(0, 5).map((x) => <li key={x.company} className="flex justify-between gap-2"><span>{x.company}</span><span className="text-muted-foreground tabular-nums">{usd(x.usd)}{x.stage ? ` · ${x.stage}` : ""}</span></li>)}</ul></div>}
-            {r.body.top_leads.length > 0 && <div><h4 className="font-semibold mb-1">Most rounds led</h4>
-              <ul>{r.body.top_leads.slice(0, 5).map((x) => <li key={x.name} className="flex justify-between gap-2"><span>{x.name}</span><span className="text-muted-foreground tabular-nums">{x.rounds}</span></li>)}</ul></div>}
-          </div>
-          {r.note && <p className="text-sm text-muted-foreground">{r.note}</p>}
-        </Card>
-      ))}
+      {data.slice(0, 6).map((r) => <ReportCard key={r.month + r.period} r={r} link />)}
+      {data.length > 6 && <ul className="flex flex-wrap gap-x-4">{data.slice(6).map((r) => <li key={r.month + r.period}><Link to={`/africa-funding/${reportSlug(r)}`} className="underline inline-flex min-h-10 items-center text-sm">{periodLabel(r.month, r.period)}</Link></li>)}</ul>}
     </section>
   );
 }
@@ -142,6 +116,7 @@ export default function AfricaFundingPage() {
         <h1 className="text-3xl font-bold">African startup funding, round by round</h1>
         <p className="text-muted-foreground">Every round we can source from news, fund websites and funds themselves, each one linked to the articles it came from. Acquisitions and listings are counted apart from funding rounds.</p>
         <div className="flex flex-wrap gap-2">{cta}<Button asChild variant="outline" className="h-11"><Link to="/methodology">How we collect it</Link></Button></div>
+        <p className="text-sm"><Link to="/seed-round-size" className="underline inline-flex min-h-10 items-center mr-4">How big is a seed round?</Link><Link to="/investors" className="underline inline-flex min-h-10 items-center">Who invests, by country and sector</Link></p>
       </header>
 
       {error && <p className="text-sm text-muted-foreground">The numbers didn't load. Refresh to try again.</p>}

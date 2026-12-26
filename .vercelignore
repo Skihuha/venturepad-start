@@ -6,11 +6,11 @@ frontend/README.md
 backend/
 .venv/
 uploads/
-scripts/
+/scripts/
 docs/
 scratch/
 skills/
 *.md
 *.docx
-*.txt
+/*.txt
 node_modules/

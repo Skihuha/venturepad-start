@@ -127,3 +127,13 @@ jobs:
             case "$CODE" in 5*|000|404) echo "::error::$f answers $CODE"; bad=1;; esac
           done
           exit $bad
+
+      # The site was built when the push landed, before this migration ran: build it again so
+      # the public pages use the new database (see daily-rebuild.yml for the secret).
+      - name: Rebuild the public pages
+        if: steps.check.outputs.ready == 'true'
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::notice::VERCEL_DEPLOY_HOOK is not set: public pages refresh on the next push."; exit 0; fi
+          curl -fsS -m 60 --retry 3 -X POST "$HOOK" -o /dev/null || echo "::warning::Vercel didn't take the rebuild request."

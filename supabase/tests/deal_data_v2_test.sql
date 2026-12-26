@@ -92,8 +92,9 @@ INSERT INTO public.investors (slug, name) VALUES ('reread-inv', 'Reread Investor
 INSERT INTO public.deal_investors (deal_id, investor_id, role)
   SELECT d.id, i.id, 'unknown' FROM public.deals d, public.investors i WHERE d.source_url = 'https://old.test/reread-co2' AND i.slug = 'reread-inv';
 UPDATE public.deal_sources SET reread_at = now() WHERE url NOT LIKE 'https://old.test/%';
-SELECT pg_temp.check((SELECT array_agg(url) = ARRAY['https://old.test/reread-co2', 'https://old.test/reread-co'] FROM public.deal_v2_reread_next(5)),
-  're-read: unknown roles first');
+-- One at a time: the order of rows inside one answer isn't promised, which one is picked first is.
+SELECT pg_temp.check((SELECT array_agg(url) = ARRAY['https://old.test/reread-co2'] FROM public.deal_v2_reread_next(1)), 're-read: unknown roles first');
+SELECT pg_temp.check((SELECT array_agg(url) = ARRAY['https://old.test/reread-co'] FROM public.deal_v2_reread_next(5)), 're-read: then the rest');
 SELECT pg_temp.check((SELECT count(*) = 0 FROM public.deal_v2_reread_next(5)), 're-read: each article once');
 
 UPDATE public.deals SET amount_original = 1000000000, currency = 'NGN', amount_usd = NULL, date_announced = '2023-03-02'

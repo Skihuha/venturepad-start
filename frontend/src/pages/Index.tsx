@@ -83,7 +83,8 @@ function FaqItem({ q, a }: { q: string; a: string }) {
         <span className="font-semibold">{q}</span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180 text-accent")} />
       </button>
-      {open && <p className="px-5 pb-5 -mt-1 text-[15px] leading-relaxed text-muted-foreground">{a}</p>}
+      {/* Kept in the page when closed, so search engines and "find in page" can read it. */}
+      <p hidden={!open} className="px-5 pb-5 -mt-1 text-[15px] leading-relaxed text-muted-foreground">{a}</p>
     </div>
   );
 }
@@ -221,9 +222,9 @@ export default function Index() {
             <p className="text-sm font-semibold max-w-xs">{G_PERSONA.tagline}</p>
           </div>
           {[
-            { h: "Tools", items: [["Founder DNA", "/agent0"], ["Deck Doctor", "/deck/review"], ["Pitch Simulator", "/simulation"], ["Investor Match", "/investor-agent"], ["Deal Room", "/term-sheet"]] },
-            { h: "Explore", items: [["This week", "/this-week"], ["African funding data", "/africa-funding"], ["Events", "/events"], ["Tools", "/tools"], ["Pricing", "/#pricing"]] },
-            { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], [HUMAN_CHAT_READY ? "Contact us" : "WhatsApp channel", HUMAN_LINK]] },
+            { h: "Tools", items: [["Founder DNA", "/tools/founder-dna"], ["Deck Doctor", "/tools/deck-doctor"], ["Pitch Simulator", "/tools/simulator"], ["Investor Match", "/tools/investor-agent"], ["Deal Room", "/tools/deal-room"], ["Dilution calculator", "/tools/dilution-calculator"], ["All tools", "/tools"]] },
+            { h: "Explore", items: [["Investors by country", "/investors"], ["African funding data", "/africa-funding"], ["Funding calls", "/funding-calls"], ["Guides", "/guides"], ["Events", "/events"], ["This week", "/this-week"], ["Pricing", "/#pricing"]] },
+            { h: "For", items: [["Pre-seed & seed", "/solutions/pre-seed-and-seed"], ["Seed to Series A", "/solutions/seed-to-series-a"], ["Accelerators", "/solutions/accelerators"], ["About us", "/about"], [HUMAN_CHAT_READY ? "Contact us" : "WhatsApp channel", HUMAN_LINK]] },
           ].map((col) => (
             <div key={col.h}>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground mb-2">{col.h}</p>
